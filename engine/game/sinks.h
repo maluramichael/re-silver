@@ -2,7 +2,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
+#include "core/bytes.h"
 #include "core/vec3.h"
 
 namespace silver::game {
@@ -18,6 +20,9 @@ public:
     // play_loaded_sound (162): Tonnummer `number` (ab 1) aus Satz `set`, `loop` bei Modus -1. `has_pos`/`pos`:
     // Ort im Raum, falls das Skript einen nennt (Bedeutung des vierten Arguments vermutet).
     virtual void play_sound(int32_t /*handle*/, int32_t /*set*/, int32_t /*number*/, bool /*loop*/, bool /*has_pos*/, const Vec3& /*pos*/) {}
+    // Ton nach Dateiname unter sound/ ("fireball", ohne Endung), für Zauber (engine/game/magic.h), deren Töne
+    // nicht über sfxdefs.sct laufen (Zuordnung nach Dateinamen, vermutet).
+    virtual void play_file(int32_t /*handle*/, const std::string& /*name*/, bool /*has_pos*/, const Vec3& /*pos*/) {}
     virtual void stop_sound(int32_t /*handle*/) {}
     virtual void set_volume(int32_t /*handle*/, int32_t /*volume*/) {}
     // play_bgm (200) mit Namen wie "VERDANTE", leerer Name = Musik aus (stop_bgm, 88).
@@ -40,11 +45,31 @@ public:
     virtual void effect(uint32_t /*function*/, const int32_t* /*args*/, size_t /*argc*/) {}
 };
 
-// Gegenstände: Kreismenü, Inventar, Gegenstände im Raum. Platzhalter.
+class GameSession;
+class GameApiImpl;
+
+// Gegenstände: Rucksack, Ausrüstung, Gegenstände im Raum, Schlösser (docs/module-gegenstaende.md). Anders als die
+// übrigen Schnittstellen bestimmt sie den Ablauf der Skripte mit (create_item, get_char_item_if_equiped liefern
+// Kennungen, auf die die Skripte verzweigen); die Umsetzung ItemSystem (game/items_system.h) ist darum selbst
+// deterministisch und ohne Fenster. Grundfassung: nichts bedient, kein Schloss.
 class ItemSink {
 public:
     virtual ~ItemSink() = default;
-    virtual void item_event(uint32_t /*function*/, const int32_t* /*args*/, size_t /*argc*/) {}
+    // Skriptfunktion der Gruppe Gegenstand. true = bedient, Rückgabe in result; false = der Kern zählt sie als
+    // Platzhalter und gibt sie an die NullApi.
+    virtual bool item_call(GameSession& /*s*/, const GameApiImpl& /*api*/, uint32_t /*function*/,
+                           const int32_t* /*args*/, size_t /*argc*/, int32_t& /*result*/) {
+        return false;
+    }
+    // Nach jedem Takt (Aufheben am Ziel, Anzeigen, Figuren, die mit Gegenständen verschwinden).
+    virtual void tick(GameSession& /*s*/) {}
+    // Ausgang mit Schloss, das noch nicht aufgeschlossen ist (chars/door_key.sct).
+    virtual bool exit_locked(const GameSession& /*s*/, int /*exit*/) const { return false; }
+    // Spielstand (game/savegame.cpp): eigener Zustand als Binärform. save_state liefert false, wenn es nichts zu
+    // speichern gibt; check_state wirft bei unlesbaren Daten, ohne etwas zu ändern; load_state setzt ihn.
+    virtual bool save_state(std::vector<uint8_t>& /*out*/) const { return false; }
+    virtual void check_state(ByteView /*in*/) const {}
+    virtual void load_state(ByteView /*in*/) {}
 };
 
 // Dialoge: Meldungen der Dialoglogik (game/dialog_runner.h, docs/module-dialoge.md). Der Zustand liegt in der

@@ -1,6 +1,7 @@
 #include "game/savegame.h"
 
 #include "game/dialog_runner.h"
+#include "game/magic.h"
 
 #include <direct.h>  // _mkdir (CRT, auf XP vorhanden; engine/game bindet keinen Windows-Kopf ein)
 
@@ -160,6 +161,7 @@ std::vector<uint8_t> SaveAccess::save(const GameSession& s) {
         w.u32(uint32_t(a.waypoint_index));
         w.vec(a.move_dir), w.b(a.move_dir_active);
         w.i32(a.hp), w.i32(a.hp_max), w.i32(a.mp), w.i32(a.mp_max);
+        w.f32(a.time_scale);  // Version 4
     }
 
     w.count(s.room_anims_.size());
@@ -214,6 +216,19 @@ std::vector<uint8_t> SaveAccess::save(const GameSession& s) {
     w.str(d.room_trigger_);
     w.i32(d.break_), w.i32(d.answer_), w.i32(d.saved_input_);
     w.u32(d.serial_), w.i32(d.next_speech_);
+
+    // Version 3: Gegenstände (Rucksäcke, Ausrüstung, Boden, Gold, Munition, Schlösser) über die Senke.
+    std::vector<uint8_t> items;
+    const bool has_items = s.sinks_.items && s.sinks_.items->save_state(items);
+    w.b(has_items);
+    w.count(items.size());
+    w.bytes.insert(w.bytes.end(), items.begin(), items.end());
+
+    // Version 4: Magie (Kugeln, Stufen, Effekte, Geschosse, laufende Zauber, Verlangsamung, Zufall).
+    std::vector<uint8_t> magic;
+    s.magic_->write_state(magic);
+    w.count(magic.size());
+    w.bytes.insert(w.bytes.end(), magic.begin(), magic.end());
     return w.bytes;
 }
 
@@ -262,6 +277,7 @@ void SaveAccess::load(GameSession& s, ByteView state) {
         a.waypoint_index = r.u32();
         a.move_dir = r.vec(), a.move_dir_active = r.b();
         a.hp = r.i32(), a.hp_max = r.i32(), a.mp = r.i32(), a.mp_max = r.i32();
+        if (version >= 4) a.time_scale = r.f32();
         if (actors.count(a.handle)) throw std::runtime_error("Spielstand: Figur doppelt");
         actors[a.handle] = a;
     }
@@ -340,6 +356,20 @@ void SaveAccess::load(GameSession& s, ByteView state) {
         brk = r.i32(), answer = r.i32(), saved_input = r.i32();
         serial = r.u32(), next_speech = r.i32();
     }
+    bool has_items = false;
+    ByteView items_state;
+    if (version >= 3) {
+        has_items = r.b();
+        items_state = r.take(r.count(0));
+        // Vor dem Ersetzen prüfen, damit ein kaputter Stand die Session unverändert lässt.
+        if (has_items && s.sinks_.items) s.sinks_.items->check_state(items_state);
+    }
+    ByteView magic_state;
+    const bool has_magic = version >= 4;
+    if (has_magic) {
+        magic_state = r.take(r.count(0));
+        s.magic_->read_state(magic_state, false);  // nur prüfen
+    }
     if (r.remaining() != 0) throw std::runtime_error("Spielstand: Daten hinter dem Zustand");
     if (primary < 0 || (!party.empty() && primary >= int(party.size())))
         throw std::runtime_error("Spielstand: primärer Held außerhalb der Gruppe");
@@ -397,6 +427,8 @@ void SaveAccess::load(GameSession& s, ByteView state) {
     d.room_trigger_ = room_trigger;
     d.break_ = brk, d.answer_ = answer, d.saved_input_ = saved_input;
     d.serial_ = serial, d.next_speech_ = next_speech;
+    if (has_items && s.sinks_.items) s.sinks_.items->load_state(items_state);
+    if (has_magic) s.magic_->read_state(magic_state, true);
 
     // Ton: Musik und Raumgeräusche in Schleife wieder anwerfen (gleiche Kennungen wie vorher).
     s.sinks_.audio->play_music(s.music_);

@@ -234,10 +234,20 @@ void apply_brightness(const Surface& in, Surface& out, const unsigned char lut[2
 
 }  // namespace
 
+// -shell oder ohne Ansichtsoption (nur -data): silver.exe ohne Argumente startet das Spiel wie das Original
+// (Logo, Intro, Hauptmenü). Die Ansichten zum Prüfen (-room, -model, -video, ...) bleiben über ihre Optionen.
 bool shell_requested() {
-    for (int i = 1; i < __argc; ++i)
-        if (std::string(__argv[i]) == "-shell") return true;
-    return false;
+    bool only_data = true;
+    for (int i = 1; i < __argc; ++i) {
+        const std::string a = __argv[i];
+        if (a == "-shell") return true;
+        if (a == "-data") {
+            ++i;
+            continue;
+        }
+        only_data = false;
+    }
+    return only_data;
 }
 
 int run_game_shell() {
@@ -536,7 +546,7 @@ int run_game_shell() {
                 stop_sounds();
                 game.reset(new GameView(data, device.get()));
                 game->set_energy_bars(settings.energy_always);
-                game->session().new_game();
+                game->new_game();
                 log_line("Neues Spiel in %s", game->session().room().name.c_str());
                 break;
             case ShellFlow::Request::Kind::LoadGame:

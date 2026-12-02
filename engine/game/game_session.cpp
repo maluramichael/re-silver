@@ -8,6 +8,7 @@
 #include "core/log.h"
 #include "game/dialog_runner.h"
 #include "game/game_api_impl.h"
+#include "game/magic.h"
 #include "scene/room_scene.h"
 #include "script/vm.h"
 
@@ -56,6 +57,7 @@ GameSession::GameSession(const GameData& data, Sinks sinks)
     if (!sinks_.items) sinks_.items = &null_items_;
     if (!sinks_.dialog) sinks_.dialog = &null_dialog_;
     api_.reset(new GameApiImpl(*this));
+    magic_.reset(new MagicSystem(*this));
     vm_.reset(new ScriptVm(*api_, vars_));
     dialog_.reset(new DialogRunner(*this));
 }
@@ -124,6 +126,7 @@ void GameSession::reset_state() {
     dialog_->reset();
     vars_.clear();
     init_scene_fields();
+    magic_->reset();
 }
 
 void GameSession::new_game() { start_in(kNewGameRoom, -1); }
@@ -205,8 +208,8 @@ void GameSession::set_anim(Actor& a, const std::string& path, uint32_t frames, b
 }
 
 float GameSession::speed(const Actor& a) const {
-    if (!a.set) return a.running ? 15.0f : 7.6f;
-    return a.running ? a.set->run_speed : a.set->walk_speed;
+    if (!a.set) return (a.running ? 15.0f : 7.6f) * a.time_scale;
+    return (a.running ? a.set->run_speed : a.set->walk_speed) * a.time_scale;
 }
 
 bool GameSession::walk_to(Actor& a, const Vec3& target, bool straight) {
@@ -317,7 +320,7 @@ void GameSession::update_actor(Actor& a) {
     }
 
     update_move_anim(a);
-    a.frame += 1.0f;
+    a.frame += a.time_scale;
     if (a.frame >= float(a.anim_frames)) {
         if (a.one_shot) {
             a.one_shot = false;
@@ -407,6 +410,10 @@ void GameSession::apply(const Command& c) {
     case Command::Kind::DialogAnswer: dialog_->answer_question(c.yes); break;
     case Command::Kind::DialogHeroes: dialog_->choose_heroes(c.heroes); break;
     case Command::Kind::DialogClose: dialog_->close_trade(); break;
+    case Command::Kind::SelectOrb:
+    case Command::Kind::CastSpell:
+        magic_->apply(c);
+        break;
     case Command::Kind::None:
         break;
     }
@@ -416,6 +423,7 @@ bool GameSession::exit_blocked(int exit) const {
     if (!room_) return true;
     const RoomExit* e = room_->exit(exit);
     if (!e || e->target.empty()) return true;
+    if (sinks_.items->exit_locked(*this, exit)) return true;  // Schloss aus door_key.sct (game/items_system.h)
     static const uint32_t b = global_index("door_restriction_p");
     const int32_t list = vars_.global(b);
     if (list && vm_->is_data_address(list)) {
@@ -513,6 +521,7 @@ void GameSession::enter_room(const std::string& name, int arrival_exit, bool pla
     }
     room_anims_.clear();
     waypoints_.clear();
+    magic_->leave_room();
     force_scroll_ = false;
     vars_.set_global(global_index("door_restriction_p"), 0);
     dialog_->enter_room(room_->name);
@@ -535,6 +544,7 @@ void GameSession::tick() {
     for (const Command& c : cmds) apply(c);
 
     for (auto& kv : actors_) update_actor(kv.second);
+    magic_->tick();
     for (auto it = actors_.begin(); it != actors_.end();) {
         if (!it->second.hero && it->second.gone) it = actors_.erase(it);
         else ++it;
@@ -550,6 +560,7 @@ void GameSession::tick() {
 
     update_camera(false);
     ++tick_;
+    sinks_.items->tick(*this);
 
     if (!pending_room_.empty()) {
         const std::string target = pending_room_;
@@ -592,6 +603,7 @@ uint64_t GameSession::state_hash() const {
     for (const RoomAnim& r : room_anims_) fnv(h, r.name.data(), r.name.size());
     fnv_i(h, int64_t(dialog_->hash()));
     fnv_i(h, input_system_);
+    fnv_i(h, int64_t(magic_->state_hash()));
     return h;
 }
 
