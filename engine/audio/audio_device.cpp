@@ -59,6 +59,8 @@ AudioDevice::AudioDevice(HWND window, const GameData& data, uint32_t rate) : dat
     start_thread();
 }
 
+double AudioDevice::latency_seconds() const { return output_ ? kAheadMs / 1000.0 : 0.0; }
+
 void AudioDevice::open_direct_sound(HWND window) {
     check(DirectSoundCreate8(nullptr, ds_.put(), nullptr), "DirectSoundCreate8");
     // PRIORITY erlaubt, das Format des primären Puffers zu setzen; sonst bliebe er bei 22 kHz 8 Bit.

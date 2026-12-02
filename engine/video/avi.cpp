@@ -154,6 +154,21 @@ AviFile parse_avi(ByteView file) {
         }
         pos += 8 + size + (size & 1);
     }
+    // OpenDML: Dateien über 1 GB setzen 'movi' in weiteren RIFF-Blöcken 'AVIX' fort (OpenDML AVI File Format
+    // Extensions 1.02, Matrox 1996). Die Originale und die gewandelten Filme bleiben darunter; gelesen wird es
+    // trotzdem, damit eine Wandlung mit höherer Qualität nicht still abgeschnitten wird.
+    size_t next = riff_end + (riff_end & 1);
+    while (next + 12 <= file.size && fourcc(file, next) == "RIFF" && fourcc(file, next + 8) == "AVIX") {
+        const size_t end = std::min(file.size, next + 8 + size_t(file.read<uint32_t>(next + 4)));
+        size_t p = next + 12;
+        while (p + 8 <= end) {
+            const uint32_t size = file.read<uint32_t>(p + 4);
+            if (size > end - p - 8) throw std::runtime_error("AVI: AVIX-Block über das Dateiende");
+            if (fourcc(file, p) == "LIST" && fourcc(file, p + 8) == "movi") walk_movi(file, p + 12, p + 8 + size, avi);
+            p += 8 + size + (size & 1);
+        }
+        next = end + (end & 1);
+    }
     if (!have_avih) throw std::runtime_error("AVI: avih fehlt");
     if (!have_movi) throw std::runtime_error("AVI: movi fehlt");
     if (avi.streams.size() != avi.header.streams) throw std::runtime_error("AVI: Stromzahl passt nicht zu avih");
