@@ -42,6 +42,7 @@ Abhängigkeiten nur von oben nach unten: `app` → `platform`, `gfx` → `assets
 | `engine/assets/` | `game_data` (Spielverzeichnis, Dateisuche, Raumliste), `image` (Palette, RAW), `room_pak` (PAK), `room_data` (Verdeckung, Geometrie, Kamera, Farbwürfel; `docs/module-room.md`), `sprite_sheet` (SPR), `dialog` (ENG), `model` (CHR), `animation` (ANM/AN2; `docs/module-figuren.md`), `script` (SCT; `docs/module-script.md`) |
 | `engine/gfx/` | `surface` (Bildspeicher, 8-Bit-Bild mit Palette zeichnen, BMP speichern), `rasterizer` (Dreiecke mit Z-Puffer und Textur), `math3d.h`, `model_draw` (Skelettlage, CHR zeichnen) |
 | `engine/platform/` | `window` (Win32-Fenster, Tasten, Maus, Ausgabe per GDI) |
+| `engine/gamedata/` | Spieldaten und Regeln: Figuren, Animationen je Aktion, Gegenstände, Zauber, Gegner aus den Datenskripten (`game_database.h`), Regeln (`rules.h`); `docs/module-spieldaten.md`, Ansicht `-gamedata` |
 | `app/` | silver.exe: `-data`, `-room gebiet/raum` (Bild auf/ab blättert, Pfeile scrollen, `-overlay` zeigt Geometrie und Verdeckung, Tab schaltet weiter, `-scroll x,y`), `-model chars/x/x.chr [-anim datei] [-model-yaw grad]` (`app/model_view`), `-raw datei`, `-sprite datei`, `-scale n`, `-quit s` (unbeaufsichtigt, ohne Fehlerdialog), `-shot datei.bmp`, `-shot-at s` |
 | `tests/` | silver_test.exe `<spielverzeichnis> [filter]`: alle Leser gegen alle Dateien (`test_assets`, `test_room_data`, `test_script`, `test_model_anim`) |
 

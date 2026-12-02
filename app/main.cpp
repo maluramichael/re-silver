@@ -27,6 +27,7 @@
 #include "audio_preview.h"
 #include "core/file.h"
 #include "core/log.h"
+#include "gamedata_view.h"
 #include "gfx/surface.h"
 #include "model_view.h"
 #include "platform/window.h"
@@ -131,6 +132,7 @@ void draw_sprites(Surface& s, const GameData& data, const std::string& rel) {
 
 int run() {
     if (ui_view_requested()) return run_ui_view();  // -menu, -ui-demo, -dialog, -font, -map (app/ui_views.h)
+    if (gamedata_view_requested()) return run_gamedata_view();  // -gamedata (app/gamedata_view.h)
     Options opt = parse_options();
     log_open(path_join(exe_directory(), "silver.log"));
     GameData data(opt.data);
