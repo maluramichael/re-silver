@@ -26,6 +26,8 @@
 #include "core/log.h"
 #include "game/game_session.h"
 #include "game/input.h"
+#include "game/magic.h"
+#include "game/magic_input.h"
 #include "gfx/surface.h"
 #include "platform/window.h"
 #include "scene/room_scene.h"
@@ -34,6 +36,7 @@
 #include "ui/hud.h"
 #include "ui/ui_assets.h"
 #include "video/smacker.h"
+#include "magic_view.h"
 
 namespace silver {
 
@@ -52,6 +55,11 @@ struct Options {
     std::string shot;
     double shot_at = 1;
     bool mute = false;
+    // Magie (docs/module-magie.md): Kugeln der Gruppe, Stufe, Gegner zum Ausprobieren, modernes Tastenschema.
+    std::vector<int> orbs;
+    int orb_level = 1;
+    std::vector<std::string> enemies;  // name:x,z
+    bool magic_modern = false;
 };
 
 Options parse_options() {
@@ -73,6 +81,17 @@ Options parse_options() {
         else if (a == "-shot") o.shot = next();
         else if (a == "-shot-at") o.shot_at = std::atof(next().c_str());
         else if (a == "-mute") o.mute = true;
+        else if (a == "-orbs") {
+            const std::string v = next();
+            if (v == "all") for (int k = 0; k < kOrbCount; ++k) o.orbs.push_back(k);
+            else {
+                std::stringstream ss(v);
+                std::string item;
+                while (std::getline(ss, item, ',')) o.orbs.push_back(std::atoi(item.c_str()));
+            }
+        } else if (a == "-orb-level") o.orb_level = std::atoi(next().c_str());
+        else if (a == "-enemy") o.enemies.push_back(next());
+        else if (a == "-magic-modern") o.magic_modern = true;
         else throw std::runtime_error("unbekannte Option für -game: " + a);
     }
     if (o.data.empty()) o.data = exe_directory();
@@ -85,7 +104,8 @@ Options parse_options() {
 
 struct ScriptEvent {
     int64_t tick = 0;
-    std::string kind;  // press, rpress, move, key, shot, quit
+    std::string kind;  // press, rpress, move, key, shot, quit, orb (Magie)
+    bool ctrl = false;  // ctrlclick: Strg gehalten (Zauber, docs/module-magie.md)
     int x = 0, y = 0;
     int key = 0;
     std::string file;
@@ -96,6 +116,8 @@ int key_code(const std::string& k) {
     if (k == "quote") return 0xde;
     if (k == "esc") return VK_ESCAPE;
     if (k == "space") return VK_SPACE;
+    if (k.size() >= 2 && (k[0] == 'f' || k[0] == 'F') && std::isdigit(static_cast<unsigned char>(k[1])))
+        return 0x6f + std::atoi(k.c_str() + 1);  // F1 = 0x70
     if (k.size() == 1) return std::toupper(static_cast<unsigned char>(k[0]));
     throw std::runtime_error("-input: unbekannte Taste " + k);
 }
@@ -124,6 +146,18 @@ std::vector<ScriptEvent> parse_input_script(const std::string& text) {
         } else if (k == "click" || k == "rclick" || k == "move") {
             e.kind = k == "click" ? "press" : (k == "rclick" ? "rpress" : "move");
             e.x = num(1), e.y = num(2);
+            out.push_back(e);
+            t += 1;
+        } else if (k == "ctrlclick") {
+            e.kind = "press";
+            e.ctrl = true;
+            e.x = num(1), e.y = num(2);
+            out.push_back(e);
+            t += 1;
+        } else if (k == "orb") {
+            e.kind = "orb";
+            e.x = num(1);
+            e.y = f.size() > 2 ? num(2) : -1;
             out.push_back(e);
             t += 1;
         } else if (k == "dclick") {
@@ -163,6 +197,11 @@ public:
         } catch (const std::exception& e) {
             log_line("Tontabelle: %s", e.what());
         }
+    }
+    void play_file(int32_t handle, const std::string& name, bool, const Vec3&) override {
+        SoundParams p;
+        const SoundHandle h = dev_.play(sound_file(name), p);
+        if (h) handles_[handle] = h;
     }
     void play_sound(int32_t handle, int32_t set, int32_t number, bool loop, bool, const Vec3&) override {
         const SoundEntry* e = table_.entry(set, number);
@@ -215,7 +254,7 @@ struct AnimPlayer {
 
 class GameRenderer {
 public:
-    explicit GameRenderer(const GameData& data) : data_(data) {
+    explicit GameRenderer(const GameData& data) : data_(data), magic_(data) {
         std::vector<uint8_t> f = read_file(data.path("sprites/shadow.spr"));
         SpriteSheet sheet = parse_sprite_sheet({f.data(), f.size()});
         shadow_ = make_shadow_blob(decode_sprite(sheet, 0).image, 0);
@@ -228,6 +267,7 @@ public:
         for (const auto& kv : g.actors()) {
             const Actor& a = kv.second;
             if (!a.set || a.set->model.empty()) continue;
+            if (magic_.hidden(g, a)) continue;
             const Model* m = model(a.set->model);
             if (!m) continue;
             SceneActor sa;
@@ -246,7 +286,9 @@ public:
             }
             list.push_back(std::move(sa));
         }
+        magic_.add_models(g, list);
         scene_->draw(s, g.scroll_x(), g.scroll_y(), list);
+        magic_.draw(s, *scene_, g);
     }
 
 private:
@@ -339,6 +381,7 @@ private:
     }
 
     const GameData& data_;
+    MagicView magic_;
     ShadowBlob shadow_;
     std::string room_;
     int changes_ = -1;
@@ -437,12 +480,23 @@ int run_game_app() {
     if (opt.room.empty()) g.new_game();
     else g.start_in(opt.room, opt.arrive);
     for (const std::string& h : opt.heroes) g.add_hero(h);
+    for (int o : opt.orbs) g.magic().give_orb(o, opt.orb_level >= 3 ? 60 : opt.orb_level == 2 ? 20 : 0);
+    if (!opt.orbs.empty()) g.submit(Command::select_orb(opt.orbs[0], std::max(0, opt.orb_level - 1)));
+    for (const std::string& e : opt.enemies) {
+        const size_t c = e.find(':');
+        float x = 0, z = 0;
+        if (c == std::string::npos || std::sscanf(e.c_str() + c + 1, "%f,%f", &x, &z) != 2) continue;
+        Vec3 pos{x, g.primary_actor() ? g.primary_actor()->position.y : 0, z}, gp;
+        if (g.room().mesh.ground(pos, gp)) pos = gp;
+        g.magic().spawn_enemy(e.substr(0, c), pos);
+    }
 
     ui::UiAssets assets(data);
     ui::Hud hud(assets);
     ui::MouseCursor cursor(assets.sprites("mouse"));
     GameRenderer renderer(data);
     ClassicInput input;
+    MagicInput magic_input(opt.magic_modern ? MagicInput::Scheme::Modern : MagicInput::Scheme::Classic);
     Surface screen(out_w, out_h);
 
     const bool scripted = !opt.input.empty();
@@ -471,7 +525,8 @@ int run_game_app() {
             while (next_event < events.size() && events[next_event].tick <= g.ticks()) {
                 const ScriptEvent& e = events[next_event++];
                 if (e.kind == "press" || e.kind == "rpress" || e.kind == "move") script_mx = e.x, script_my = e.y;
-                if (e.kind == "press") in.ui.left_pressed = in.ui.left_down = true;
+                if (e.kind == "press") in.ui.left_pressed = in.ui.left_down = true, in.ctrl = e.ctrl;
+                if (e.kind == "orb") g.submit(Command::select_orb(e.x, e.y));
                 if (e.kind == "rpress") in.ui.right_pressed = in.ui.right_down = true;
                 if (e.kind == "key") in.ui.key_pressed[e.key & 0xff] = true;
                 if (e.kind == "shot") shots.push_back(e.file);
@@ -504,6 +559,7 @@ int run_game_app() {
             in.ui.left_pressed = in.ui.right_pressed = false;
         }
         std::vector<Command> cmds;
+        if (magic_input.update(in, g, cmds)) in.ui.left_pressed = false;  // Strg plus Klick: Zauber
         input.update(in, g, cmds);
         for (const Command& c : cmds) {
             log_line("Takt %lld: Befehl %s", (long long)g.ticks(), describe(c).c_str());
@@ -532,6 +588,7 @@ int run_game_app() {
         cursor.set_kind(hv.kind == Hover::Kind::Exit ? ui::MouseCursor::Exit
                         : hv.kind == Hover::Kind::ExitBlocked ? ui::MouseCursor::ExitBlocked
                                                              : ui::MouseCursor::Arrow);
+        if (magic_input.cursor() >= 0) cursor.set_kind(magic_input.cursor());
         cursor.update(in.ui.time);
         cursor.draw(screen, assets.palette(), in.ui.mouse_x, in.ui.mouse_y);
         win.present(screen);

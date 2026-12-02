@@ -25,6 +25,10 @@ struct Command {
         SelectHero,   // Held `hero` (0 bis 2) wählen; `add`: zur Auswahl hinzufügen statt allein wählen (Alt)
         SelectAll,    // alle Helden wählen (Handbuch S. 6: Taste ')
         CycleHero,    // nächsten gewählten Helden zum primären machen (Tab, Handbuch S. 6)
+        SelectOrb,    // Magie (engine/game/magic.h): Kugel `orb` (0 bis 7) für den Helden `hero` (-1 = primär)
+                      // ausrüsten, `level` (0 bis 2, -1 = unverändert) wählen (Handbuch S. 13: F1 bis F3)
+        CastSpell,    // Magie: Zauber der ausgerüsteten Kugel wirken, `area` Flächenzauber um den Zaubernden,
+                      // sonst Fernzauber auf `target_actor` oder, ohne Ziel, auf den Punkt `target`
     };
 
     // Aktionen nach Handbuch S. 6 und 7 (klassisch: Strg plus Maus; modern: eigene Tasten).
@@ -39,7 +43,10 @@ struct Command {
     int hero = -1;           // SelectHero: Platz in der Gruppe
     bool add = false;        // SelectHero: hinzufügen
     Action action = Action::None;
-    int32_t target_actor = 0;  // Action: Kennung einer Figur, 0 = automatisch
+    int32_t target_actor = 0;  // Action, CastSpell: Kennung einer Figur, 0 = automatisch
+    int orb = -1;            // SelectOrb: Kugel 0 bis 7 (Reihenfolge der item_table: Feuer ... Licht)
+    int level = -1;          // SelectOrb: Stufe 0 bis 2
+    bool area = false;       // CastSpell: Flächenzauber
 
     static Command move_to(const Vec3& p, bool run) {
         Command c;
@@ -74,6 +81,22 @@ struct Command {
         c.kind = Kind::Action;
         c.action = a;
         c.target_actor = target;
+        return c;
+    }
+    static Command select_orb(int orb, int level = -1, int hero = -1) {
+        Command c;
+        c.kind = Kind::SelectOrb;
+        c.orb = orb;
+        c.level = level;
+        c.hero = hero;
+        return c;
+    }
+    static Command cast(bool area, int32_t target = 0, const Vec3& point = Vec3()) {
+        Command c;
+        c.kind = Kind::CastSpell;
+        c.area = area;
+        c.target_actor = target;
+        c.target = point;
         return c;
     }
     static Command simple(Kind k) {

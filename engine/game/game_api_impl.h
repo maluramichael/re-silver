@@ -88,6 +88,13 @@ public:
     int32_t create_enemy(int32_t enemy_type, int32_t id, int32_t position_ptr, int32_t face) override;
     int32_t char_attack(int32_t src_char, int32_t dest_char) override;
 
+    // ---- Effekte (game/magic.h; Umsetzung in game/magic_api.cpp) ----
+    int32_t set_door_particle_effect(int32_t door_num, int32_t intensity, int32_t type, int32_t time_length) override;
+    int32_t play_tele_effect_at_pos(int32_t position_ptr, int32_t num) override;
+    int32_t play_3d_fx(int32_t fx_name, int32_t pos_ptr1, int32_t pos_ptr2, int32_t duration) override;
+    int32_t apply_effect_on_char(int32_t src_fx_ptr, int32_t set, int32_t num, int32_t char_ptr) override;
+    int32_t remove_effect(int32_t effect_ptr) override;
+
     // ---- Ton ----
     int32_t stop_bgm(int32_t unknown) override;
     int32_t play_loaded_sound(int32_t sound_num, int32_t mode, int32_t sound_set, int32_t pos_ptr) override;

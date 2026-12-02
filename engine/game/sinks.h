@@ -18,6 +18,9 @@ public:
     // play_loaded_sound (162): Tonnummer `number` (ab 1) aus Satz `set`, `loop` bei Modus -1. `has_pos`/`pos`:
     // Ort im Raum, falls das Skript einen nennt (Bedeutung des vierten Arguments vermutet).
     virtual void play_sound(int32_t /*handle*/, int32_t /*set*/, int32_t /*number*/, bool /*loop*/, bool /*has_pos*/, const Vec3& /*pos*/) {}
+    // Ton nach Dateiname unter sound/ ("fireball", ohne Endung), für Zauber (engine/game/magic.h), deren Töne
+    // nicht über sfxdefs.sct laufen (Zuordnung nach Dateinamen, vermutet).
+    virtual void play_file(int32_t /*handle*/, const std::string& /*name*/, bool /*has_pos*/, const Vec3& /*pos*/) {}
     virtual void stop_sound(int32_t /*handle*/) {}
     virtual void set_volume(int32_t /*handle*/, int32_t /*volume*/) {}
     // play_bgm (200) mit Namen wie "VERDANTE", leerer Name = Musik aus (stop_bgm, 88).
