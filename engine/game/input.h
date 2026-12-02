@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -20,9 +21,10 @@ struct InputFrame {
 
 // Was unter der Maus liegt (für den Mauszeiger: Ausgangssymbol, gesperrter Ausgang, Handbuch S. 6).
 struct Hover {
-    enum class Kind { None, Floor, Exit, ExitBlocked };
+    enum class Kind { None, Floor, Exit, ExitBlocked, Talk };
     Kind kind = Kind::None;
     int exit = -1;
+    int32_t actor = 0;  // Talk: Figur, die ein Klick anspricht (Mund-Zeiger, Handbuch S. 15)
 };
 
 // Austauschbares Eingabeschema: übersetzt Maus und Tasten in Commands. Die Logik kennt nur Commands.
@@ -59,5 +61,8 @@ private:
 void output_to_background(const GameSession& s, const InputFrame& in, int x, int y, int& bx, int& by);
 // Ausgang unter einem Hintergrundpixel (Türfläche projiziert, nächste zur Kamera), -1 wenn keiner.
 int exit_at(const GameSession& s, int bg_x, int bg_y);
+// Figur unter einem Hintergrundpixel, die man ansprechen kann (GameSession::can_talk), 0 wenn keine. Trefferfläche:
+// Rechteck um Füße und Kopf im Bild (Höhe 220 Einheiten, Breite 45 % der Höhe; eigene Wahl, David ist 231 groß).
+int32_t talk_actor_at(const GameSession& s, int bg_x, int bg_y);
 
 }  // namespace silver::game

@@ -1,5 +1,7 @@
 #include "game/savegame.h"
 
+#include "game/dialog_runner.h"
+
 #include <direct.h>  // _mkdir (CRT, auf XP vorhanden; engine/game bindet keinen Windows-Kopf ein)
 
 #include <algorithm>
@@ -108,7 +110,9 @@ public:
     static std::vector<uint8_t> save(const GameSession& s);
     static void load(GameSession& s, ByteView state);
     static bool can_save(const GameSession& s) {
-        return s.room_ && s.pending_room_.empty() && !(s.vm_ && s.vm_->waiting());
+        // Nicht mitten in einem Dialog: dessen Ablauf (Zeile, Sprache) ist kein Teil des Spielstands; das Original
+        // speichert beim Chronisten nach dem Gespräch (Handbuch S. 4).
+        return s.room_ && s.pending_room_.empty() && !(s.vm_ && s.vm_->waiting()) && !s.dialog_->active();
     }
 };
 
@@ -116,6 +120,7 @@ std::vector<uint8_t> SaveAccess::save(const GameSession& s) {
     if (!s.room_) throw std::runtime_error("Spielstand: kein Raum geladen");
     if (s.vm_ && s.vm_->waiting())
         throw std::runtime_error("Spielstand: Raumskript wartet mitten in einem Lauf (im nächsten Takt speichern)");
+    if (s.dialog_->active()) throw std::runtime_error("Spielstand: mitten in einem Dialog (danach speichern)");
     Writer w;
     w.u32(kSessionStateVersion);
     w.str(s.room_->name);
@@ -199,6 +204,16 @@ std::vector<uint8_t> SaveAccess::save(const GameSession& s) {
     w.count(ns.handles_by_id.size());
     for (const auto& kv : ns.handles_by_id) w.i32(kv.first), w.i32(kv.second);
     w.i32(ns.next_handle), w.u32(ns.random), w.i32(ns.timer_start);
+
+    // Version 2: Dialogzustand, den die Raumskripte setzen und abfragen (264, 268, 110/269, 74, 109).
+    const DialogRunner& d = *s.dialog_;
+    w.count(d.topics_.size());
+    for (const auto& kv : d.topics_) w.str(kv.first), w.i32(kv.second);
+    w.count(d.char_triggers_.size());
+    for (const auto& kv : d.char_triggers_) w.i32(kv.first), w.str(kv.second);
+    w.str(d.room_trigger_);
+    w.i32(d.break_), w.i32(d.answer_), w.i32(d.saved_input_);
+    w.u32(d.serial_), w.i32(d.next_speech_);
     return w.bytes;
 }
 
@@ -307,6 +322,24 @@ void SaveAccess::load(GameSession& s, ByteView state) {
         ns.handles_by_id[k] = r.i32();
     }
     ns.next_handle = r.i32(), ns.random = r.u32(), ns.timer_start = r.i32();
+    std::map<std::string, int32_t> topics;
+    std::map<int32_t, std::string> char_triggers;
+    std::string room_trigger = "NULL";
+    int32_t brk = 0, answer = -1, saved_input = 1, next_speech = 1;
+    uint32_t serial = 0;
+    if (version >= 2) {
+        for (size_t n = r.count(8); n > 0; --n) {
+            std::string k = r.str();
+            topics[k] = r.i32();
+        }
+        for (size_t n = r.count(8); n > 0; --n) {
+            const int32_t a = r.i32();
+            char_triggers[a] = r.str();
+        }
+        room_trigger = r.str();
+        brk = r.i32(), answer = r.i32(), saved_input = r.i32();
+        serial = r.u32(), next_speech = r.i32();
+    }
     if (r.remaining() != 0) throw std::runtime_error("Spielstand: Daten hinter dem Zustand");
     if (primary < 0 || (!party.empty() && primary >= int(party.size())))
         throw std::runtime_error("Spielstand: primärer Held außerhalb der Gruppe");
@@ -356,6 +389,14 @@ void SaveAccess::load(GameSession& s, ByteView state) {
     s.api_->next_sound_ = next_sound;
     s.api_->next_room_anim_ = next_room_anim;
     s.api_->set_state(ns);
+    // Dialog: ENG des Raums laden wie beim Betreten, dann den Zustand der Skriptseite zurücksetzen.
+    DialogRunner& d = *s.dialog_;
+    d.enter_room(room);
+    d.topics_ = std::move(topics);
+    d.char_triggers_ = std::move(char_triggers);
+    d.room_trigger_ = room_trigger;
+    d.break_ = brk, d.answer_ = answer, d.saved_input_ = saved_input;
+    d.serial_ = serial, d.next_speech_ = next_speech;
 
     // Ton: Musik und Raumgeräusche in Schleife wieder anwerfen (gleiche Kennungen wie vorher).
     s.sinks_.audio->play_music(s.music_);

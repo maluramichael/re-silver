@@ -1,0 +1,139 @@
+# Modul Dialoge: Gespräche im Spiel
+
+Stand 02.12.2026, GOG-Fassung 1.23 deutsch (Build 22789). Baut auf dem Spielkern (`docs/module-spiel.md`), dem Dialogfenster (`docs/module-oberflaeche.md`, Abschnitt Dialoge), der Sprachzuordnung (`docs/module-ton.md`) und der Skript-VM (`docs/module-vm.md`) auf. Code: `engine/game/dialog_runner.h/.cpp`, `engine/game/dialog_codes.h/.cpp`, Darstellung `app/game_dialog.h/.cpp`, Test `tests/test_dialog.cpp` (Filter `dialog_`).
+
+"Belegt" heißt: steht im Test oder ist an den Spieldaten und Skripten gezählt. "Vermutet" heißt: Deutung aus den Fundstellen ohne Gegenprobe am laufenden Original. "Offen" heißt: unbekannt, die Engine trifft eine benannte Annahme.
+
+## Quellen
+
+- Spieldaten: alle `levels/<gebiet>/<raum>/<raum>.eng` und `levels/global/global/global.eng` (Format `engine/assets/dialog.h`), alle Raumskripte `<raum>.sct`, `chars/charstat.sct`, die Sprach-WAV in den Raumordnern.
+- silver-sct (nadavshemesh, ohne Lizenz, nur gelesen): `docs/catalog/functions.md` und `func_refs/*.md` für die Funktionen 74, 75, 92, 101, 109, 110, 171, 219, 223, 264, 268, 269, 295; `docs/catalog/characters.md` (Spalte "Dialog ID"); die Übersetzungen `out/boilintr.tsct`, `burntedg.tsct`, `dockside.tsct`, `cld_rd_3.tsct`, `h_camptp.tsct`, `rayalley.tsct`, `tavern01.tsct`, `vivhouse.tsct`, `charstat.tsct` zum Verständnis. Nichts übernommen, nichts ausgeführt.
+- Handbuch der GOG-Fassung (`manual.pdf`): S. 15 "Speaking with characters" (Mauszeiger wird zum Mund, Linksklick spricht, Klick oder Leertaste blättert), "Organising your party" (Gefährtenwahl mit Porträts, rotes Kreuz, Haken), S. 16 "Buying items" (Händler), S. 14 Taste "Skip Dialogue: Space Bar".
+- Erhebungen mit Python über die ENG und die silver-sct-Übersetzungen (Skripte im Scratchpad, nicht im Repo); die tragenden Zahlen prüft der Test mit eigenem C++ über die echten SCT.
+
+## Aufbau
+
+| Datei | Inhalt |
+|---|---|
+| `engine/game/dialog_runner.h/.cpp` | `DialogRunner`: Dialogzustand der Session (Phase, Thema, Schritt, BREAK, Antwort, Auslöser, Themenwahl, Sprache, Gefährtenwahl), Klick auf Figuren |
+| `engine/game/dialog_codes.h/.cpp` | VORLÄUFIG: Dreibuchstaben-Kürzel aus `charstat.sct` (`tricode_names_pp`), Dialogname einer Figur, Heldenkürzel |
+| `engine/game/game_api_impl.*` | Skriptfunktionen 74, 75, 92, 101 (Feld 13), 109, 110, 171, 219, 223, 264, 268, 269, 295; `set_input_system` während eines Dialogs |
+| `engine/game/command.h` | neue Befehle `Talk`, `DialogNext`, `DialogAnswer`, `DialogHeroes`, `DialogClose` |
+| `engine/game/input.*` | `Hover::Kind::Talk`, `talk_actor_at` (Figur unter der Maus), Klick schickt `Talk` |
+| `engine/game/sinks.h` | `AudioSink::play_speech`; `DialogSink` meldet Beginn, Zeile, BREAK, Ende |
+| `engine/game/game_session.*` | `dialog()`, `can_talk`, `set_companions`, `input_system`; Befehle während eines Dialogs gesperrt; `state_hash` mit Dialogzustand |
+| `app/game_dialog.h/.cpp` | `GameDialogView`: zeigt die aktuelle Zeile mit `ui::DialogPanel`, Gefährtenwahl, Händler-Platzhalter, macht aus Eingaben Befehle |
+| `app/game_app.cpp` | eingehängt: Dialog vor HUD und Welt, Mund-Zeiger, Sprache über `AudioDevice` |
+
+Die Logik bleibt ohne Fenster und deterministisch: die Darstellung schickt nur Befehle, die Sprechdauer rechnet die Logik aus dem WAV-Kopf (nicht aus der Wiedergabe). Koop später: der Gastgeber schickt `DialogNext` usw., alle sehen denselben Zustand.
+
+## Skriptseite: wie Dialoge starten und Ergebnisse zurückkommen
+
+Aufrufe in allen Raumskripten (belegt, Test `dialog_script_events`): 75 `start_dialog` 406, 110 `load_next_dialog` 283, 269 `load_dialog_by_number` 284, 264 (silver-sct `func_108`) 78, 268 (`func_10c`) 144.
+
+| Nr | Name | Umsetzung | Beleg |
+|---|---|---|---|
+| 75 | `start_dialog(ereignis, auslöser)` | startet das Ereignis aus der ENG des Raums, sonst aus `global.eng`; Namen ohne Groß-/Kleinschreibung, Leerzeichen am Rand zählen nicht (`boneyrd3` schreibt `" NULL"`) | 617 verschiedene Paare mit festen Zeichenketten stehen in den ENG und lassen sich starten, 22 fehlen (siehe unten), 34 haben eine Variable als Auslöser |
+| 109 | `func_6d()` | Nummer des letzten `BREAKn` im laufenden Dialog, 0 nach dem Start | davhouse fragt nacheinander `== 1`, `2`, `3`, `4`, später `13`, `14`; boilintr `== 1` nach dem einzigen BREAK1 |
+| 223 | `resume_conversation()` | setzt einen an `BREAKn` angehaltenen Dialog fort | boilintr: nach BREAK1 spielt der Hauswart `jangive`, gibt den Schlüssel, dann 223 |
+| 74 | `func_4a()` | Antwort auf die letzte Frage: 1 ja, 0 nein, -1 noch keine | 12 Fundstellen, alle `switch(74)` mit `case 1`/`case 0` oder `== 0`, ausgewertet nach einer Frage mit `?` (dockside, cld_rd_3, h_camptp, rayalley, tavern01, h_orout, exbarrac) |
+| 219 | `func_db()` | Antwort zurücksetzen | 20 Fundstellen, alle direkt nach der Auswertung von 74 |
+| 264 | `func_108(auslöser)` | Auslöser aller Klickdialoge des Raums | dockside setzt `"ACT_3"`/`"ACT_4"`, die Kapitänsereignisse heißen `DVDCAP:ACT_3`, `DVDCAP:ACT_4` |
+| 268 | `func_10c(figur, auslöser)` | Auslöser einer Figur, 0 = wieder der des Raums | burntedg nach dem Gespräch `func_10c(NMAYOR, "act2")`, kein Ereignis hat `act2`: er spricht nicht mehr; Chronist `func_10c(fade_chronicler, 0)`, gespielt wird `DVDCHR:NULL` |
+| 269 | `load_dialog_by_number(ereignis, auslöser, n)` | Thema `n` für das Ereignis merken (startet nichts) | Chronist: `CHRONE` bis `CHRFOUR`, Nummer aus `chronicler_variation`; danach wartet das Skript auf den Klick (295) |
+| 110 | `load_next_dialog(ereignis, auslöser)` | nächstes Thema, Rückgabe seine Nummer, am letzten bleibt es stehen | Chronist speichert die Rückgabe in `chronicler_variation`; die Themenliste endet mit `CHRTWO` doppelt (vermutet: Endlosschleife auf "Erzählt mir von Euren Taten") |
+| 295 | `func_127(figur)` | wurde die Figur angeklickt (Spielvariable `clicked_character`)? | 81 Fundstellen; die Skripte setzen `clicked_character = 0` danach selbst (burntedg "clicked on char") |
+| 101 | `func_65(figur, 13)` | 17, solange die Figur Partner eines laufenden Klickdialogs ist | vermutet: alle 13 Fundstellen mit Feld 13 vergleichen mit 17 und leiten die Auswertung eines Klickdialogs ein (rayalley "talking to villager"); andere Felder bleiben bei der NullApi |
+| 171 | `func_ab(abstand, lage)` | ein Held der Gruppe höchstens so weit (waagrecht) von der Lage | vermutet: burntedg `func_ab(1400, &position)`, danach "in radius" und der Bürgermeister spricht die Gruppe an; 35 Fundstellen, immer Abstand und Lage |
+| 92 | `func_5c(figur)` | Einmal-Animation der Figur fertig | vermutet: folgt in den Skripten auf `play_char_anim` (boilintr `jangive`, dockside William) |
+
+Eingabesystem (273/118): Belegt ist, dass Skripte nach einem Dialog auf `get_input_sys() != 4` warten (297 Aufrufe von 118, viele davon so; boilintr, burntedg, tavern01). Umsetzung: beim Start wird es 4 (vorheriger Wert gemerkt), an einem `BREAKn` wieder der vorherige Wert, bei 223 wieder 4, am Ende der vorherige Wert. Ruft ein Skript während eines laufenden Dialogs `set_input_system`, gilt der Wert erst danach (eigene Wahl; tavern01 setzt an einem BREAK 2 und ruft dann 223, das passt dazu).
+
+### Takt während eines Dialogs
+
+Belegt, dass Skript 1 weiterläuft: an einem `BREAKn` muss das Skript den Stand sehen und 223 rufen (boilintr Fall 1 und 2, tavern01 Fall 2 bis 7), sonst stünde jeder Dialog mit BREAK für immer. Ob das Spiel zwischen zwei BREAKs anhält, ist offen; die Engine lässt alles weiterlaufen (Skripte, Figuren, Raumanimationen), sperrt aber die Spielereingabe (Gehen, Laufen, Ausgänge, Aktionen, Ansprechen), solange das Eingabesystem 4 ist. Die frühere Vermutung in `docs/module-vm.md` ("die Engine hält das Spiel an") ist damit für die Skripte widerlegt.
+
+### Fehlende Ereignisse
+
+22 Paare aus festen Zeichenketten fehlen in der ENG ihres Raums und in `global.eng` (Test): Chronist-Ereignisse `DVDCHR`, `SEKCHR`, `VIVCHR`, `JUGCHR`, `CAGCHR`, `CHICHR` in gno/gnosnake, haven/h_campbt, verdante/barrlink (je 6) und `CHICHR` in gno/screen1, dazu `S_DVDCAG`, `S_DVDCHI`, `S_DVDJUG` in verdante/gorge. Die Engine startet dann nichts und protokolliert es; das Eingabesystem bleibt, Skripte, die auf `!= 4` warten, laufen weiter. Was das Original tut, ist offen (`global.eng` hat ein Ereignis `CHRONICLER`, vielleicht der Ersatz).
+
+## Klick auf eine Figur
+
+Handbuch S. 15: über einer Figur wird der Mauszeiger zum Mund (`mouse.spr` Bild 9), Linksklick spricht sie an.
+
+- Ereignisname (belegt): Kürzel des sprechenden Helden plus Kürzel der Figur, `DVDMAY` = David spricht den Bürgermeister (MAYOR) an. Von den 834 Ereignissen, die kein Skript nennt, bestehen 677 aus zwei Kürzeln der Liste in `charstat.sct`, bei allen 677 ist das erste ein Heldenkürzel (DVD 187, SEK 107, VIV 103, JUG 94, CAG 84, CHI 83; Python-Zählung, Test `dialog_script_events`). Die übrigen 157 sind Oberflächentexte in `global.eng`, Kampfrufe, Ereignisse mit Vorsilbe (`B_HERNO`) und Ähnliches.
+- Kürzel (belegt): `charstat.sct` Skript 0 setzt `tricode_names_pp` auf Zeigerpaare (Kürzel, Name), 130 Einträge (Test `dialog_codes`: DAVID DVD, MAYOR MAY, JANITOR JAN, CHRONICL CHR, OLDVILL VOM, BOATMAN BOM ...). Die Namen haben Reste hinter dem Namen ("MAYORri", "CHRONICLpts"); ein Name passt, wenn er Anfang des Eintrags ist und kein Großbuchstabe folgt (eigene Regel, deckt alle geprüften Fälle). Der Name einer Figur kommt aus ihrer create_char-Kennung wie der Modellordner (`NMAYOR` → MAYOR).
+- Auslöser: der der Figur (268), sonst der des Raums (264), sonst `NULL`. Belegt für die Hälfte: von 128 festen Auslösern aus 264/268 sind 58 Auslöser eines Ereignisses der Raum-ENG, 59 kommen in keiner ENG vor ("ARSE", "bug1205", "act2" beim Bürgermeister): vermutet ein absichtlicher Wert, der das Gespräch sperrt. 11 stehen nur in anderen ENG (meist `ACT2` gegen `ACT_2` geschrieben; offen, ob das Original solche Schreibweisen gleichsetzt).
+- Ablauf: steht der Held weiter als 260 Einheiten weg, geht er erst hin (eigene Wahl), dann drehen sich beide zueinander, `clicked_character` wird die Figur, der Dialog startet. Dass der Held sich zuwendet, ist indirekt belegt (burntedg dreht bei Klickdialogen nur die übrigen Helden per Skript, beim Skriptdialog auch den Sprecher); dass die Figur sich zuwendet, ist vermutet. Beginnt unterwegs ein Skriptdialog (burntedg: nach 120 Takten im Umkreis spricht der Bürgermeister zuerst), bleibt der Held stehen.
+- Mund-Zeiger nur, wenn es zum Helden, zur Figur und zum Auslöser ein Ereignis gibt (eigene Wahl); Helden der eigenen Gruppe und Gegner spricht man nicht an. Trefferfläche: Rechteck um Füße und Kopf im Bild (Höhe 220 Einheiten).
+
+## Ablauf eines Dialogs
+
+Phasen (`DialogPhase`): Zeile, Pause (BREAK), Frage, Gefährtenwahl, Händler.
+
+- Zeile: Text, Sprecher, Farbe wie im Dialogfenster. Sprache: `speech_file(ordner, antwort)` im Ordner der ENG (Raum oder `global/global`), `AudioSink::play_speech`. Dauer aus dem WAV-Kopf in Takten (`WaveInfo`, aufgerundet; `dvdanyth.wav` 68 Takte).
+- Weiterschalten: am Ende der Sprache plus 6 Takte Pause (eigene Wahl), ohne Sprache nur per Klick oder Leertaste (Handbuch S. 15, S. 14). Ein Klick schaltet die Seite weiter, auf der letzten Seite die Zeile (beendet die Sprache). Seiten einer gesprochenen Zeile folgen im Verhältnis zur Sprechdauer (Darstellung, eigene Wahl). Ob das Original von selbst weiterschaltet, ist offen; die Optionen kennen "nur Text", "nur Sprache", "Sprache und Text" (`global.eng` COM_TEXT, COM_SPE, COM_D&S), `set_auto_advance(false)` ist für "nur Text" vorbereitet.
+- `BREAKn` (BREAK1 bis BREAK18; BREAK1 in 128 Themen, Themen je Name gezählt): Pause, siehe oben.
+- `INTERUPT` und `INTERUP2` (56 und 8 Themen, je Name gezählt): vor ihnen endet die Zeile ohne Pause. Vermutet: der nächste Sprecher fällt ins Wort; 55 der 64 Zeilen davor enden mit "..." (Bürgermeister: "Entschuldigt bitte, könntet ihr..." INTERUPT "Wie könnt ihr es wagen"). `INTERUP2` steht beim Bürgermeister als zweite Unterbrechung im selben Thema; ob die Ziffer mehr bedeutet, ist offen.
+- `?` (Frage, Ja/Nein): nach der Zeile Haken und Kreuz; die Antwort geht an Funktion 74. Belegt an rayalley (Test `dialog_question`): DVDVOM endet mit `?VOMBUY`, ja → das Skript startet `O_HERMON` ("Ich weiß, das ist 'ne Menge Geld", weil das Gold, Funktion 134, noch 0 ist), nein → `O_HERNO`. Fast immer ist `?` die letzte Zeile eines Themas.
+- `+` (Gefährtenwahl): Porträts der Helden im Raum außer David (Handbuch: "The portraits of those heroes present are displayed"), Klick wählt ab oder an (rotes Kreuz), Haken bestätigt; David und höchstens zwei. Gewählte Figuren werden Helden und folgen, abgewählte bleiben als Figuren im Raum (Handbuch: "they will usually return to the Rebel camp", das Zurückgehen fehlt noch). Porträts aus `c_ports.spr` nach Ansicht gewählt (vermutet: 0 Cagen, 1 Chiaro, 2 David, 3 Vivienne, 4 Jug, 5 Sekune; die Leiste nimmt für Sekune noch 3).
+- `$` (Händler): Platzhalter mit Hinweis, Haken oder Kreuz schließt (Handbuch S. 16 beschreibt Preise, Klick kauft, rechte Taste storniert; kommt mit den Gegenständen).
+
+Startet ein Skript einen Dialog, während einer läuft, endet der alte (eigene Wahl, protokolliert). Raumwechsel beendet jeden Dialog.
+
+## Test (`tests/test_dialog.cpp`)
+
+| Fall | Inhalt |
+|---|---|
+| `dialog_codes` | 130 Kürzel aus charstat.sct, Zuordnungen, Dialogname aus der Kennung |
+| `dialog_script_events` | alle Raumskripte mit eigenem C++ durchsucht: 617 Ereignisse gefunden und gestartet, genau 22 fehlen, 677 Klickereignisse aus Held plus Figur, Auslöser aus 264/268 |
+| `dialog_boilintr` | gno/boilintr act1: Skript startet S_DVDJAN nach 102 Takten, Eingabesystem 2 → 4 → 2, erste Zeile DVDANYTH mit `levels/gno/boilintr/dvdanyth.wav`, Gehen gesperrt, ohne Klick bis BREAK1, Skript ruft 223 nach `jangive`, Ende, 10 Sprachdateien, danach geht David durch Ausgang 0 nach gno/boilarea; mit Klicks dieselbe Folge |
+| `dialog_click_mayor` | verdante/burntedg: Klick auf NMAYOR (Ereignis DVDMAY:NULL), David geht hin; der Bürgermeister spricht zuerst (S_DVDMAY), BREAK1 und 223 durch das Skript, danach Auslöser act2, kein Gespräch mehr |
+| `dialog_question` | rain/rayalley: Klick auf noldvill, Frage ?VOMBUY, 74 = -1, ja und nein, Skript startet O_HERMON bzw. O_HERNO |
+| `dialog_input` | ClassicInput: Mund-Zeiger über dem Bürgermeister, Klick wird `Command::Talk` |
+| `dialog_choose_and_trade` | vivhouse S_VIVJOI: Gefährtenwahl ab- und wieder anwählen; h_orout B_SELECT:ALL: Händler-Platzhalter schließen |
+
+## Bildbelege
+
+Im Bilderordner der Karte (BMP und PNG), Entwicklungsrechner, 640 x 480, mit `-input` erzeugt, `-mute`:
+
+| Datei | Inhalt |
+|---|---|
+| `dialog-hauswart-1`, `-2`, `-3`, `-break` | `-game gno/boilintr`: Skript startet das Gespräch; David (blaue Schrift, Porträt) "Hallo...?", Hauswart (rot) "Verschwinde, fremde Kreatur", bis "Ihr wart nett zu dem alten Hauswart ... ist ein Schlüssel." vor BREAK1 |
+| `dialog-mund-zeiger` | `-game rain/rayalley`: Mauszeiger über dem Dorfbewohner wird zum Mund |
+| `dialog-klick-dorfbewohner` | nach dem Klick: David ist hingegangen, Gespräch DVDVOM läuft |
+| `dialog-frage-janein` | Frage ?VOMBUY mit Haken und Kreuz |
+| `dialog-frage-antwort-ja` | nach Klick auf den Haken: das Skript startet O_HERMON ("Ich weiß, das ist 'ne Menge Geld ...") |
+| `dialog-buergermeister-1`, `-2`, `-3` | `-game verdante/burntedg`: Mund über dem Bürgermeister, Klick, David geht los, der Bürgermeister spricht zuerst (S_DVDMAY, graue Schrift), David bleibt stehen |
+
+## Belegt, vermutet, offen
+
+Belegt: Ereignisname der Klickdialoge aus zwei Kürzeln (677 von 677 mit Held vorn); Kürzelliste in charstat.sct; 617 Skriptereignisse in den ENG, 22 fehlen; BREAKn hält an und 223 setzt fort (sonst liefen boilintr und burntedg nicht durch, beide im Test); Skripte laufen während eines Dialogs; Eingabesystem 4 während des Dialogs; Antwort einer Frage über 74 mit 1/0 und Rücksetzen über 219 (Fundstellen); Sprachdatei je Antwort; boilintr- und rayalley-Abläufe im Test.
+
+Vermutet: Bedeutung von 101 (Feld 13 = 17 im Gespräch), 171 (Gruppe im Umkreis), 92 (Animation fertig), 264/268 als Auslöser von Raum und Figur, 0 bei 268 = Raum; Auslöser ohne Ereignis sperren das Gespräch; INTERUPT als Unterbrechung; die Figur dreht sich zum Helden; Porträts der Gefährtenwahl.
+
+Offen: ob das Original zwischen BREAKs das Spiel anhält; ob es am Ende der Sprache selbst weiterschaltet und wie lange die Pause ist; Ziffer in INTERUP2; was bei fehlenden Ereignissen geschieht (CHRONICLER in global.eng?); `ACT2` gegen `ACT_2`; Hingehen vor dem Gespräch (Abstand); Händler mit Waren (Gegenstände fehlen); Rückweg abgewählter Gefährten ins Rebellenlager; Zuordnung Sprecher zu `bigports` (nur David = 1); Bedeutung von Eingabesystem 1 und 2.
+
+## Schnittstelle
+
+```cpp
+#include "game/dialog_runner.h"
+
+const DialogRunner& d = session.dialog();
+d.phase();            // None, Line, Break, Question, ChooseHeroes, Trade
+d.line();             // aktuelle Antwort (ui::DialogStep: Name, Sprecher, Farbe, Text, Vorzeichen) oder nullptr
+d.speech_path();      // "levels/gno/boilintr/dvdanyth.wav", leer ohne Sprache
+d.speech_ticks();     // Dauer in Takten; d.line_start() Takt des Beginns
+d.serial();           // ändert sich bei jedem Wechsel von Zeile oder Phase
+d.hero_candidates();  // Gefährtenwahl
+session.can_talk(handle);                      // Mund-Zeiger
+session.submit(Command::talk(handle));         // ansprechen
+session.submit(Command::simple(Command::Kind::DialogNext));
+session.submit(Command::dialog_answer(true));
+session.submit(Command::dialog_heroes({sekune}));
+session.submit(Command::simple(Command::Kind::DialogClose));
+```
+
+`AudioSink::play_speech(handle, path)` spielt, `stop_sound(handle)` beendet; `DialogSink` meldet `dialog_started`, `dialog_line`, `dialog_break`, `dialog_ended`. Darstellung: `app/game_dialog.h` (`GameDialogView::update` vor HUD und Welt, `draw` nach dem HUD).
+
+Beim Zusammenführen nachzutragen (nicht hier geändert, um Konflikte zu vermeiden): `docs/module-spiel.md` Tabelle "Skriptfunktionen", Zeile Platzhalter (Dialog 75 ist jetzt umgesetzt, Verweis hierher) und "Nächste Schritte" 2; `docs/module-vm.md` "Offen: ob Dialoge die Skripte anhalten" (beantwortet: nein, siehe oben); `docs/xp-build.md` Meilenstein 5 "Dialog mit einem Bewohner" (erreicht).

@@ -6,6 +6,7 @@
 #include "assets/game_data.h"
 #include "core/file.h"
 #include "core/log.h"
+#include "game/dialog_runner.h"
 #include "game/game_session.h"
 #include "script/vm.h"
 #include "video/room_anim.h"
@@ -597,14 +598,111 @@ int32_t GameApiImpl::force_scroll_to_pos(int32_t pos_ptr) {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// Dialog: Platzhalter, ein Dialog gilt als sofort beendet.
+// Dialog (game/dialog_runner.h, Belege in docs/module-dialoge.md). Namen nach silver-sct, Bedeutung der
+// unbenannten Funktionen aus ihren Fundstellen erschlossen (vermutet, Gegenprobe in den Skripten genannt).
 
 int32_t GameApiImpl::start_dialog(int32_t start_dialog, int32_t end_dialog) {
-    s_.sinks_.dialog->start_dialog(str(start_dialog), str(end_dialog));
-    log_line("Takt %lld: start_dialog(%s, %s) (Platzhalter)", (long long)s_.tick_, str(start_dialog).c_str(),
-             str(end_dialog).c_str());
-    const int32_t a[] = {start_dialog, end_dialog};
-    return placeholder(75, a, 2);
+    handled(75);
+    s_.dialog_->start(str(start_dialog), str(end_dialog));
+    return 0;
+}
+
+// 110: nächstes Thema eines Ereignisses für den nächsten Klickdialog, Rückgabe = seine Nummer (Chronist: wird als
+// chronicler_variation gemerkt und beim nächsten Betreten mit 269 gesetzt). Am letzten Thema bleibt es stehen.
+int32_t GameApiImpl::load_next_dialog(int32_t dialog_name_ptr_1, int32_t dialog_name_ptr_2) {
+    handled(110);
+    return s_.dialog_->load_next(str(dialog_name_ptr_1), str(dialog_name_ptr_2));
+}
+
+int32_t GameApiImpl::resume_conversation() {
+    handled(223);
+    s_.dialog_->resume();
+    return 0;
+}
+
+// 264 (silver-sct func_108): Auslöser aller Klickdialoge des Raums ("ACT_3"; dockside setzt ihn vor den
+// Gesprächen mit dem Kapitän, dessen Ereignisse DVDCAP:ACT_3 heißen).
+int32_t GameApiImpl::fn_264(int32_t a0) {
+    handled(264);
+    s_.dialog_->set_room_trigger(vm().is_data_address(a0) ? str(a0) : std::string());
+    return 0;
+}
+
+// 268 (silver-sct func_10c): Auslöser einer Figur (burntedg: NMAYOR "act2" nach dem Gespräch, dazu gibt es kein
+// Ereignis, er spricht also nicht mehr); 0 = wieder der Auslöser des Raums (Chronist: 0, Ereignis DVDCHR:NULL).
+int32_t GameApiImpl::fn_268(int32_t a0, int32_t a1) {
+    handled(268);
+    if (actor(a0)) s_.dialog_->set_char_trigger(a0, vm().is_data_address(a1) ? str(a1) : std::string());
+    return 0;
+}
+
+int32_t GameApiImpl::load_dialog_by_number(int32_t dialog_name_ptr_1, int32_t dialog_name_ptr_2, int32_t dialog) {
+    handled(269);
+    s_.dialog_->load_by_number(str(dialog_name_ptr_1), str(dialog_name_ptr_2), dialog);
+    return 0;
+}
+
+// 74 (func_4a): Antwort auf die letzte Frage, 1 ja, 0 nein, -1 offen (switch(74) case 1 / case 0 in 12 Fundstellen).
+int32_t GameApiImpl::fn_74() {
+    handled(74);
+    return s_.dialog_->answer();
+}
+
+// 109 (func_6d): Nummer des letzten BREAKn im laufenden Dialog (davhouse fragt 1, 2, 3, 4 nacheinander ab).
+int32_t GameApiImpl::fn_109() {
+    handled(109);
+    return s_.dialog_->break_number();
+}
+
+// 219 (func_db): Antwort zurücksetzen (folgt in allen 20 Fundstellen auf die Auswertung von 74).
+int32_t GameApiImpl::fn_219() {
+    handled(219);
+    s_.dialog_->clear_answer();
+    return 0;
+}
+
+// 295 (func_127): wurde diese Figur angeklickt? Spielvariable clicked_character (die Skripte setzen sie danach
+// selbst auf 0, burntedg "clicked on char").
+int32_t GameApiImpl::fn_295(int32_t a0) {
+    handled(295);
+    static uint32_t clicked = GameVars::kGlobalCount;
+    if (clicked == GameVars::kGlobalCount)
+        for (uint32_t b = 0; b < GameVars::kGlobalCount; ++b)
+            if (global_var_name(b) && std::string(global_var_name(b)) == "clicked_character") clicked = b;
+    return a0 != 0 && s_.vars_.global(clicked) == a0 ? 1 : 0;
+}
+
+// 92 (func_5c): Einmal-Animation der Figur fertig (vermutet: folgt in den Skripten auf play_char_anim, boilintr
+// wartet so auf "jangive", bevor der Dialog weitergeht).
+int32_t GameApiImpl::fn_92(int32_t a0) {
+    handled(92);
+    const Actor* a = actor(a0);
+    return a && !a->one_shot ? 1 : 0;
+}
+
+// 101 (func_65) mit Feld 13: Zustand einer Figur; 17 heißt "im Gespräch" (vermutet: alle 13 Fundstellen mit Feld 13
+// vergleichen mit 17 und stehen vor der Auswertung eines Klickdialogs, rayalley "talking to villager"). Andere Felder
+// (2: Kampfzustand der Bossgegner) bleiben bei der NullApi.
+int32_t GameApiImpl::fn_101(int32_t a0, int32_t a1) {
+    if (a1 == 13) {
+        handled(101);
+        return s_.dialog_->active() && s_.dialog_->partner() == a0 ? 17 : 0;
+    }
+    const int32_t a[] = {a0, a1};
+    return NullApi::unhandled(101, a, 2);
+}
+
+// 171 (func_ab): ist ein Held der Gruppe höchstens a0 Einheiten (waagrecht) von der Lage a1 entfernt? (vermutet:
+// burntedg "in radius" mit 1400 um den Bürgermeister, danach spricht er die Gruppe an; 35 Fundstellen, immer
+// Abstand und Lage).
+int32_t GameApiImpl::fn_171(int32_t a0, int32_t a1) {
+    handled(171);
+    Vec3 p;
+    if (!resolve_pos(a1, p)) return 0;
+    for (const PartyMember& m : s_.party_)
+        if (const Actor* a = s_.actor(m.handle))
+            if (dist_xz(a->position, p) <= float(a0)) return 1;
+    return 0;
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -619,7 +717,9 @@ int32_t GameApiImpl::get_input_sys() {
 
 int32_t GameApiImpl::set_input_system(int32_t type) {
     handled(273);
-    s_.input_system_ = type;
+    // Während eines Dialogs bleibt es bei 4; der Wert gilt danach (docs/module-dialoge.md, eigene Wahl).
+    if (s_.dialog_->blocks_input()) s_.dialog_->set_saved_input(type);
+    else s_.input_system_ = type;
     return 0;
 }
 
