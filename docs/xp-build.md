@@ -50,6 +50,7 @@ Abhängigkeiten nur von oben nach unten: `app` → `game` → `scene`, `world`, 
 | `engine/audio/` | WAV (IMA-ADPCM), Mischer, DirectSound, Tontabelle aus `sfxdefs.sct`, Musik (`docs/module-ton.md`) |
 | `engine/video/` | Smacker-Dekoder, Raumanimationen, AVI-Leser (`docs/module-video.md`) |
 | `engine/ui/` | Schriften, Widgets, Mauszeiger, Hauptmenü, Leiste, Kreismenü, Inventar, Dialogfenster, Weltkarte (`docs/module-oberflaeche.md`) |
+| `engine/gamedata/` | Spieldaten und Regeln: Figuren, Animationen je Aktion, Gegenstände, Zauber, Gegner aus den Datenskripten (`game_database.h`), Regeln (`rules.h`); `docs/module-spieldaten.md`, Ansicht `-gamedata` |
 | `app/` | silver.exe: `-data`, `-room gebiet/raum` (Bild auf/ab blättert, Pfeile scrollen, `-overlay` zeigt Geometrie und Verdeckung, Tab schaltet weiter, `-scroll x,y`), `-model chars/x/x.chr [-anim datei] [-model-yaw grad]` (`app/model_view`), `-raw datei`, `-sprite datei`, `-scale n`, `-quit s` (unbeaufsichtigt, ohne Fehlerdialog), `-shot datei.bmp`, `-shot-at s` |
 | `tests/` | silver_test.exe `<spielverzeichnis> [filter]`: alle Leser gegen alle Dateien, dazu je Modul ein `test_*.cpp` |
 
