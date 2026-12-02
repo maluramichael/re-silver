@@ -1,0 +1,150 @@
+#include "game/items_view.h"
+
+#include <algorithm>
+#include <map>
+
+#include "game/game_session.h"
+#include "game/items_system.h"
+#include "gamedata/game_database.h"
+
+namespace silver::game {
+
+namespace {
+
+ui::Icon icon_of(const ItemInfo* i) {
+    ui::Icon c;
+    if (i && !i->icon.sheet.empty()) c.sheet = i->icon.sheet, c.frame = i->icon.frame;
+    return c;
+}
+
+const char* ammo_kind_of(int type) {
+    switch (type) {
+    case 8: case 10: case 11: return "Arrows";   // Schleuder und Bögen: Pfeile (Schleuder vermutet)
+    case 14: return "Fire";                     // Feuerbogen
+    case 9: return "Knives";
+    case 12: return "Axes";
+    case 13: return "Bombs";
+    default: return nullptr;
+    }
+}
+
+}  // namespace
+
+int pie_category_of(const ItemSystem& items, int type) {
+    const ItemInfo* i = items.info(type);
+    if (!i || !i->icon.sheet.size()) return -1;
+    if (type == ItemSystem::kGold || type == ItemSystem::kQuiver || type == ItemSystem::kFireQuiver) return -1;
+    switch (items.slot_of(type)) {
+    case EquipSlot::Weapon: return int(ui::PieCategory::HandWeapons);
+    case EquipSlot::Ranged: return i->kind == ItemKind::Vial ? int(ui::PieCategory::Backpack) : int(ui::PieCategory::Ranged);
+    case EquipSlot::Orb: return int(ui::PieCategory::MagicOrbs);
+    case EquipSlot::Magic: return int(ui::PieCategory::MagicItems);
+    case EquipSlot::Shield: return int(ui::PieCategory::Shields);
+    case EquipSlot::Special: return int(ui::PieCategory::Specials);
+    default: break;
+    }
+    if (i->kind == ItemKind::Food) return int(ui::PieCategory::Food);
+    return int(ui::PieCategory::Backpack);
+}
+
+void fill_item_view(const GameSession& s, const ItemSystem& items, int current, ui::PartyView& out) {
+    const ItemsState& st = items.state();
+    std::string cur_key;
+    std::vector<std::string> keys;
+    for (size_t i = 0; i < s.party().size(); ++i) {
+        const Actor* a = s.actor(s.party()[i].handle);
+        keys.push_back(a ? ItemSystem::hero_key(*a) : std::string());
+    }
+    if (current >= 0 && size_t(current) < keys.size()) cur_key = keys[size_t(current)];
+    out.current = current;
+
+    // Je Art: Zahl in der Gruppe, Vertreter (bevorzugt beim Helden current), ausgerüstet beim Helden current.
+    struct Group {
+        int type = -1;
+        int count = 0;
+        const ItemInstance* rep = nullptr;
+        bool rep_current = false;
+        bool equipped = false;
+    };
+    std::map<int, Group> groups;
+    std::vector<int> order;  // Reihenfolge des ersten Auftretens: deterministisch nach Kennung
+    std::vector<const ItemInstance*> all = items.party_items(s);
+    std::sort(all.begin(), all.end(), [](const ItemInstance* a, const ItemInstance* b) { return a->uid < b->uid; });
+    for (const ItemInstance* it : all) {
+        Group& g = groups[it->type];
+        if (g.type < 0) g.type = it->type, order.push_back(it->type);
+        g.count += std::max(1, it->count);
+        const bool mine = it->owner == cur_key;
+        if (!g.rep || (mine && !g.rep_current) || (mine && it->equipped)) g.rep = it, g.rep_current = mine;
+        if (mine && it->equipped) g.equipped = true;
+    }
+    std::sort(order.begin(), order.end());  // nach Gegenstandsnummer wie in item_table
+
+    for (auto& v : out.items) v.clear();
+    out.potions.clear(), out.keys.clear(), out.story.clear(), out.inventory.clear();
+    for (int type : order) {
+        const Group& g = groups[type];
+        const ItemInfo* i = items.info(type);
+        if (!i) continue;
+        ui::ItemView v;
+        v.id = g.rep->uid;
+        v.icon = icon_of(i);
+        v.name_key = i->key;
+        v.count = g.count > 1 || i->kind == ItemKind::Food || i->kind == ItemKind::Potion || i->kind == ItemKind::Vial
+                      ? g.count : -1;
+        v.equipped = g.equipped;
+        const EquipSlot slot = items.slot_of(type);
+        if (slot == EquipSlot::Orb) v.level = std::max(1, g.rep->level);
+        if (slot == EquipSlot::Magic || slot == EquipSlot::Special) v.charge = std::max(0, std::min(100, g.rep->charge));
+        if (slot == EquipSlot::Shield && i->value_a > 0) {
+            const int str = g.rep->strength < 0 ? i->value_a : g.rep->strength;
+            v.charge = std::max(0, std::min(100, str * 100 / i->value_a));
+        }
+        if (const char* k = ammo_kind_of(type)) {
+            const AmmoKind* ak = items.data().ammo_kind(k);
+            if (ak && ak->max > 0) v.charge = std::max(0, std::min(100, items.ammo(k) * 100 / ak->max));
+        }
+        if (v.icon.valid()) out.inventory.push_back(v);
+        const int cat = pie_category_of(items, type);
+        if (cat < 0) continue;
+        if (cat == int(ui::PieCategory::Backpack)) {
+            if (i->kind == ItemKind::Potion || i->kind == ItemKind::Vial) out.potions.push_back(v);
+            else if (i->kind == ItemKind::Key && i->category == -3) out.keys.push_back(v);
+            else out.story.push_back(v);
+        } else {
+            out.items[size_t(cat)].push_back(v);
+        }
+    }
+    out.gold = st.gold;
+    out.arrows = items.ammo("Arrows");
+    if (st.picked_up >= 0) out.picked_up = icon_of(items.info(st.picked_up));
+    else out.picked_up = ui::Icon();
+
+    // Je Held: Schild (Balken), Kugel (neben dem Porträt), Werte aus der GameDatabase.
+    for (size_t h = 0; h < out.heroes.size() && h < keys.size(); ++h) {
+        ui::HeroView& hv = out.heroes[h];
+        if (const ItemInstance* sh = items.equipped(keys[h], EquipSlot::Shield)) {
+            const ItemInfo* i = items.info(sh->type);
+            hv.shield_max = i ? std::max(1, i->value_a) : 1;
+            hv.shield = sh->strength < 0 ? hv.shield_max : sh->strength;
+        } else {
+            hv.shield = hv.shield_max = 0;
+        }
+        const ItemInstance* orb = items.equipped(keys[h], EquipSlot::Orb);
+        hv.orb = orb && orb->type >= 0 && orb->type < 8 ? orb->type : -1;
+        if (const CharacterInfo* c = items.db().character(keys[h])) {
+            if (c->has_stats) {
+                hv.level = std::max(1, c->stats.level);
+                hv.strength = c->stats.strength;
+                hv.dexterity = c->stats.dexterity;
+                hv.ranged_skill = c->stats.ranged;
+                hv.constitution = c->stats.constitution;
+                hv.wisdom = c->stats.wisdom;
+                hv.armour = c->stats.armour;
+            }
+            if (!c->display_name.empty()) hv.name = c->display_name;
+        }
+    }
+}
+
+}  // namespace silver::game

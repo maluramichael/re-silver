@@ -129,6 +129,8 @@ public:
     const LevelTable& levels() const { return levels_; }
     const std::map<int32_t, Actor>& actors() const { return actors_; }
     const Actor* actor(int32_t handle) const;
+    // Für Bausteine neben dem Kern, die Figuren ändern (Gegenstände: essen, trinken, Aufheben-Animation).
+    Actor* mutable_actor(int32_t handle) { return find(handle); }
     const std::vector<PartyMember>& party() const { return party_; }
     int primary() const { return primary_; }
     const Actor* primary_actor() const;

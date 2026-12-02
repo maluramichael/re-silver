@@ -371,6 +371,7 @@ bool GameSession::exit_blocked(int exit) const {
     if (!room_) return true;
     const RoomExit* e = room_->exit(exit);
     if (!e || e->target.empty()) return true;
+    if (sinks_.items->exit_locked(*this, exit)) return true;  // Schloss aus door_key.sct (game/items_system.h)
     static const uint32_t b = global_index("door_restriction_p");
     const int32_t list = vars_.global(b);
     if (list && vm_->is_data_address(list)) {
@@ -501,6 +502,7 @@ void GameSession::tick() {
 
     update_camera(false);
     ++tick_;
+    sinks_.items->tick(*this);
 
     if (!pending_room_.empty()) {
         const std::string target = pending_room_;

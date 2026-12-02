@@ -1,4 +1,5 @@
 #include "game_app.h"
+#include "game_items_ui.h"
 
 #include <windows.h>
 
@@ -26,6 +27,8 @@
 #include "core/log.h"
 #include "game/game_session.h"
 #include "game/input.h"
+#include "game/items_system.h"
+#include "gamedata/game_database.h"
 #include "gfx/surface.h"
 #include "platform/window.h"
 #include "scene/room_scene.h"
@@ -52,6 +55,7 @@ struct Options {
     std::string shot;
     double shot_at = 1;
     bool mute = false;
+    std::vector<std::string> items;  // GameItemsUi::apply_options: Paare (Schalter, Wert)
 };
 
 Options parse_options() {
@@ -73,6 +77,7 @@ Options parse_options() {
         else if (a == "-shot") o.shot = next();
         else if (a == "-shot-at") o.shot_at = std::atof(next().c_str());
         else if (a == "-mute") o.mute = true;
+        else if (GameItemsUi::is_option(a)) o.items.push_back(a), o.items.push_back(next());
         else throw std::runtime_error("unbekannte Option für -game: " + a);
     }
     if (o.data.empty()) o.data = exe_directory();
@@ -221,7 +226,7 @@ public:
         shadow_ = make_shadow_blob(decode_sprite(sheet, 0).image, 0);
     }
 
-    void draw(Surface& s, const GameSession& g) {
+    void draw(Surface& s, const GameSession& g, GameItemsUi* items = nullptr) {
         sync(g);
         update_room_anims(g);
         std::vector<SceneActor> list;
@@ -244,8 +249,10 @@ public:
             } else {
                 sa.pose = model_rest_pose(*m);
             }
+            if (items) items->decorate(g, a, sa);  // Waffe und Schild an der Hand
             list.push_back(std::move(sa));
         }
+        if (items) items->add_ground(g, list);  // Gegenstände am Boden
         scene_->draw(s, g.scroll_x(), g.scroll_y(), list);
     }
 
@@ -428,18 +435,30 @@ int run_game_app() {
         device.reset(new AudioDevice(win.handle(), data));
         audio.reset(new DeviceAudio(*device, data));
     }
+    // Gegenstände (docs/module-gegenstaende.md): Spieldaten und Regeln für das ItemSystem.
+    const GameDatabase db = load_game_database(data);
+    ItemSystem items(db, load_items_data(data));
+    for (const std::string& w : items.data().warnings) log_line("Gegenstände: %s", w.c_str());
     GameSession::Sinks sinks;
     sinks.audio = audio.get();
+    sinks.items = &items;
     GameSession g(data, sinks);
     Viewport view;
     view.width = out_w, view.height = out_h;
     g.set_viewport(view);
-    if (opt.room.empty()) g.new_game();
+    if (opt.room.empty()) items.new_game(), g.new_game();
     else g.start_in(opt.room, opt.arrive);
     for (const std::string& h : opt.heroes) g.add_hero(h);
 
     ui::UiAssets assets(data);
     ui::Hud hud(assets);
+    GameItemsUi items_ui(data, assets, items);
+    items_ui.apply_options(opt.items, g);
+    auto items_view = [&]() {
+        ui::PartyView v = party_view(g);
+        items_ui.fill(g, v);
+        return v;
+    };
     ui::MouseCursor cursor(assets.sprites("mouse"));
     GameRenderer renderer(data);
     ClassicInput input;
@@ -496,15 +515,17 @@ int run_game_app() {
             in.alt = win.key_down(VK_MENU), in.ctrl = win.key_down(VK_CONTROL), in.shift = win.key_down(VK_SHIFT);
         }
 
+        // Gegenstände zuerst (Kreismenü, Inventar, Handel verbrauchen die Eingabe; Klick auf Gegenstände im Raum).
+        const bool items_took = items_ui.update(in, g);
         // Porträts vor der Welt (Handbuch S. 6: Klick auf einen Helden).
-        const ui::PartyView pv = party_view(g);
-        const ui::HudAction ha = hud.update(in.ui, pv);
+        const ui::PartyView pv = items_view();
+        const ui::HudAction ha = items_took ? ui::HudAction() : hud.update(in.ui, pv);
         if (ha.kind != ui::HudAction::None) {
             g.submit(Command::select_hero(ha.hero, ha.kind == ui::HudAction::AddHero || in.alt));
             in.ui.left_pressed = in.ui.right_pressed = false;
         }
         std::vector<Command> cmds;
-        input.update(in, g, cmds);
+        if (!items_took) input.update(in, g, cmds);
         for (const Command& c : cmds) {
             log_line("Takt %lld: Befehl %s", (long long)g.ticks(), describe(c).c_str());
             g.submit(c);
@@ -526,12 +547,16 @@ int run_game_app() {
             log_room(g);
         }
 
-        renderer.draw(screen, g);
-        hud.draw(screen, party_view(g), in.ui.time);
+        renderer.draw(screen, g, &items_ui);
+        const ui::PartyView shown = items_view();
+        hud.draw(screen, shown, in.ui.time);
+        items_ui.draw(screen, g, shown, in.ui.time);
         const Hover hv = input.hover();
         cursor.set_kind(hv.kind == Hover::Kind::Exit ? ui::MouseCursor::Exit
                         : hv.kind == Hover::Kind::ExitBlocked ? ui::MouseCursor::ExitBlocked
                                                              : ui::MouseCursor::Arrow);
+        if (items_ui.cursor_kind() >= 0) cursor.set_kind(items_ui.cursor_kind());
+        items_ui.draw_cursor(screen, in.ui.mouse_x, in.ui.mouse_y);
         cursor.update(in.ui.time);
         cursor.draw(screen, assets.palette(), in.ui.mouse_x, in.ui.mouse_y);
         win.present(screen);

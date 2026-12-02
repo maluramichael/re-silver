@@ -1,0 +1,837 @@
+#include "game/items_system.h"
+
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+
+#include "core/log.h"
+#include "game/animation_set.h"
+#include "game/game_api_impl.h"
+#include "game/game_session.h"
+#include "gamedata/game_database.h"
+#include "gamedata/rules.h"
+#include "script/game_vars.h"
+
+namespace silver::game {
+
+namespace {
+
+float dist_xz(const Vec3& a, const Vec3& b) {
+    const float dx = a.x - b.x, dz = a.z - b.z;
+    return std::sqrt(dx * dx + dz * dz);
+}
+
+uint32_t global_var(const char* name) {
+    for (uint32_t b = 0; b < GameVars::kGlobalCount; ++b) {
+        const char* n = global_var_name(b);
+        if (n && std::string(n) == name) return b;
+    }
+    return GameVars::kGlobalCount;
+}
+
+// Mengenargument von add_item_to_char (drittes) und put_item_in_position (viertes): beim Gold steht die Menge im
+// hohen Halbwort, das niedrige ist 0x0201 (belegt: 47 Aufrufe mit 5, 15, 25, 50, 100, 125, 200, 300 Gold,
+// docs/module-gegenstaende.md). Sonst 0 oder 1.
+int amount_of(int32_t packed) {
+    const int hi = int((uint32_t(packed) >> 16) & 0xffff);
+    return hi > 0 ? hi : 1;
+}
+
+}  // namespace
+
+ItemSystem::ItemSystem(const GameDatabase& db, ItemsData data) : db_(db), data_(std::move(data)) {}
+
+// ---------------------------------------------------------------------------------------------------------
+// Abfragen
+
+const ItemInfo* ItemSystem::info(int type) const { return db_.item(type); }
+
+std::string ItemSystem::hero_key_of(const std::string& id) {
+    std::string s = lower_ascii(id);
+    if (s.size() > 1 && std::strchr("hnfbi", s[0])) s.erase(0, 1);
+    while (!s.empty() && !std::isalpha(static_cast<unsigned char>(s.back()))) s.pop_back();
+    return s;
+}
+
+std::string ItemSystem::hero_key(const Actor& a) {
+    if (a.set && !a.set->folder.empty()) return a.set->folder;
+    return hero_key_of(a.id);
+}
+
+EquipSlot ItemSystem::slot_of(int type) const {
+    const ItemInfo* it = info(type);
+    if (!it) return EquipSlot::Count;
+    switch (it->category) {
+    case 2: return EquipSlot::Orb;
+    case 3: return EquipSlot::Ranged;
+    case 4: return EquipSlot::Magic;
+    case 6: return EquipSlot::Shield;
+    case 7: return EquipSlot::Weapon;
+    case 8: return EquipSlot::Special;
+    default: break;
+    }
+    if (it->kind == ItemKind::Vial) return EquipSlot::Ranged;           // Handbuch S. 16: Phiolen ausrüsten, werfen
+    if (it->kind == ItemKind::HandWeapon) return EquipSlot::Weapon;     // Gegnerwaffen (rapier, cutlass, ...)
+    if (it->kind == ItemKind::Shield) return EquipSlot::Shield;         // nemshld
+    return EquipSlot::Count;
+}
+
+bool ItemSystem::two_handed(int type) const {
+    const ItemInfo* it = info(type);
+    return it && it->hands == 2;
+}
+
+bool ItemSystem::stacks(int type) const {
+    const ItemInfo* it = info(type);
+    if (!it) return false;
+    return it->kind == ItemKind::Food || it->kind == ItemKind::Potion || it->kind == ItemKind::Vial ||
+           type == kMagicOrb;
+}
+
+int ItemSystem::price(int type) const {
+    const ItemInfo* it = info(type);
+    return it ? it->raw[3] : 0;
+}
+
+std::vector<const ItemInstance*> ItemSystem::hero_items(const std::string& hero) const {
+    std::vector<const ItemInstance*> out;
+    for (const ItemInstance& it : state_.items)
+        if (it.place == ItemPlace::Hero && it.owner == hero) out.push_back(&it);
+    return out;
+}
+
+std::vector<const ItemInstance*> ItemSystem::party_items(const GameSession& s) const {
+    std::vector<const ItemInstance*> out;
+    for (const PartyMember& m : s.party()) {
+        const Actor* a = s.actor(m.handle);
+        if (!a) continue;
+        for (const ItemInstance* it : hero_items(hero_key(*a))) out.push_back(it);
+    }
+    return out;
+}
+
+std::vector<const ItemInstance*> ItemSystem::actor_items(int32_t actor) const {
+    std::vector<const ItemInstance*> out;
+    for (const ItemInstance& it : state_.items)
+        if (it.place == ItemPlace::Actor && it.actor == actor) out.push_back(&it);
+    return out;
+}
+
+std::vector<const ItemInstance*> ItemSystem::ground_items(const std::string& room) const {
+    std::vector<const ItemInstance*> out;
+    for (const ItemInstance& it : state_.items)
+        if (it.place == ItemPlace::Ground && it.room == room) out.push_back(&it);
+    return out;
+}
+
+const ItemInstance* ItemSystem::equipped(const std::string& hero, EquipSlot slot) const {
+    for (const ItemInstance& it : state_.items)
+        if (it.place == ItemPlace::Hero && it.owner == hero && it.equipped && slot_of(it.type) == slot) return &it;
+    return nullptr;
+}
+
+const ItemInstance* ItemSystem::in_hand(const std::string& hero) const {
+    auto a = state_.active.find(hero);
+    if (a != state_.active.end())
+        if (const ItemInstance* it = equipped(hero, EquipSlot(a->second))) return it;
+    return equipped(hero, EquipSlot::Weapon);
+}
+
+bool ItemSystem::is_party_hero(const GameSession& s, int32_t handle) const {
+    for (const PartyMember& m : s.party())
+        if (m.handle == handle) return true;
+    return false;
+}
+
+bool ItemSystem::party_has(const GameSession& s, int type) const { return party_count(s, type) > 0; }
+
+int ItemSystem::party_count(const GameSession& s, int type) const {
+    int n = 0;
+    for (const ItemInstance* it : party_items(s))
+        if (it->type == type) n += std::max(1, it->count);
+    return n;
+}
+
+ItemInstance* ItemSystem::hero_item_of_type(const std::string& hero, int type, bool equipped_only) {
+    for (ItemInstance& it : state_.items)
+        if (it.place == ItemPlace::Hero && it.owner == hero && it.type == type && (!equipped_only || it.equipped))
+            return &it;
+    return nullptr;
+}
+
+ItemInstance* ItemSystem::party_item_of_type(const GameSession& s, int type) {
+    for (const PartyMember& m : s.party()) {
+        const Actor* a = s.actor(m.handle);
+        if (!a) continue;
+        if (ItemInstance* it = hero_item_of_type(hero_key(*a), type, false)) return it;
+    }
+    return nullptr;
+}
+
+ItemInstance* ItemSystem::ground_item_of_type(const std::string& room, int type) {
+    for (ItemInstance& it : state_.items)
+        if (it.place == ItemPlace::Ground && it.room == room && it.type == type) return &it;
+    return nullptr;
+}
+
+std::string ItemSystem::taken_key(const std::string& room, int type, const Vec3& pos) const {
+    char buf[96];
+    std::snprintf(buf, sizeof(buf), "#%d#%d,%d,%d", type, int(std::lround(pos.x)), int(std::lround(pos.y)),
+                  int(std::lround(pos.z)));
+    return room + buf;
+}
+
+std::string ItemSystem::lock_room_key(const std::string& room, int exit) const {
+    return lower_ascii(room) + "#" + std::to_string(exit);
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Handlungen
+
+void ItemSystem::new_game() {
+    state_ = ItemsState();
+    pending_uid_ = pending_actor_ = 0;
+    last_room_changes_ = -1;
+    actor_pos_.clear();
+    give("david", 16);
+    give("david", 48);
+}
+
+ItemInstance& ItemSystem::make(int type, int count) {
+    ItemInstance it;
+    it.uid = kItemBase + state_.next_uid++;
+    it.type = type;
+    it.count = std::max(1, count);
+    if (const ItemInfo* i = info(type)) {
+        if (i->kind == ItemKind::Shield) it.strength = i->value_a;
+    }
+    state_.items.push_back(it);
+    return state_.items.back();
+}
+
+void ItemSystem::add_to_hero(ItemInstance& it, const std::string& hero) {
+    if (stacks(it.type)) {
+        for (ItemInstance& o : state_.items) {
+            if (&o == &it || o.place != ItemPlace::Hero || o.owner != hero || o.type != it.type) continue;
+            o.count += std::max(1, it.count);
+            it.place = ItemPlace::Gone;
+            it.count = 0;
+            return;
+        }
+    }
+    it.place = ItemPlace::Hero;
+    it.owner = hero;
+    it.actor = 0;
+    it.room.clear();
+    it.equipped = false;
+}
+
+int32_t ItemSystem::give(const std::string& hero, int type, int count, bool equip_now) {
+    if (!info(type)) return 0;
+    count = std::max(1, count);
+    // Gold und Köcher gehen in den Vorrat der Gruppe (Handbuch S. 12: Gold und Pfeile im Inventar).
+    auto ammo_add = [&](const char* kind, int n) {
+        const AmmoKind* k = data_.ammo_kind(kind);
+        int& v = state_.ammo[kind];
+        v += n;
+        if (k && k->max > 0) v = std::min(v, k->max);
+    };
+    if (type == kGold) {
+        const AmmoKind* k = data_.ammo_kind("Money");
+        state_.gold = std::min(state_.gold + count, k && k->max > 0 ? k->max : 1000000);
+        ItemInstance& it = make(type, count);
+        return it.uid;  // bleibt Gone: die Kennung zählt nur für das Skript
+    }
+    if (type == kQuiver || type == kFireQuiver) {
+        const AmmoKind* k = data_.ammo_kind(type == kQuiver ? "Arrows" : "Fire");
+        const ItemInfo* i = info(type);
+        const int per = i && i->value_a > 0 ? i->value_a : (k ? k->per_pickup : 15);
+        ammo_add(type == kQuiver ? "Arrows" : "Fire", per * count);
+        return make(type, count).uid;
+    }
+    if (const ItemInfo* i = info(type)) {
+        if (i->kind == ItemKind::Thrown) {
+            const char* kind = type == 9 ? "Knives" : type == 12 ? "Axes" : type == 13 ? "Bombs" : nullptr;
+            if (kind) {
+                const AmmoKind* k = data_.ammo_kind(kind);
+                ammo_add(kind, (k ? k->per_pickup : 10) * count);
+            }
+            if (ItemInstance* have = hero_item_of_type(hero, type, false)) {
+                if (equip_now) equip(hero, have->uid);
+                return have->uid;
+            }
+        }
+    }
+    if (stacks(type)) {
+        if (ItemInstance* have = hero_item_of_type(hero, type, false)) {
+            have->count += count;
+            return have->uid;
+        }
+    }
+    const int32_t uid = make(type, count).uid;
+    ItemInstance* it = state_.find(uid);
+    add_to_hero(*it, hero);
+    if (equip_now) equip(hero, uid);
+    return uid;
+}
+
+int32_t ItemSystem::give_actor(const GameSession& s, int32_t actor, int type, int count, bool equip_now, bool keep) {
+    if (!info(type)) return 0;
+    if (stacks(type) || type == kGold) {
+        for (ItemInstance& o : state_.items)
+            if (o.place == ItemPlace::Actor && o.actor == actor && o.type == type) {
+                o.count += std::max(1, count);
+                return o.uid;
+            }
+    }
+    ItemInstance& it = make(type, count);
+    it.place = ItemPlace::Actor;
+    it.actor = actor;
+    it.room = s.has_room() ? s.room().name : std::string();
+    it.keep = keep;
+    if (equip_now && slot_of(type) != EquipSlot::Count) {
+        const EquipSlot slot = slot_of(type);
+        for (ItemInstance& o : state_.items)
+            if (o.place == ItemPlace::Actor && o.actor == actor && o.equipped && slot_of(o.type) == slot) o.equipped = false;
+        state_.items.back().equipped = true;
+    }
+    if (const Actor* a = s.actor(actor)) actor_pos_[actor] = a->position;
+    return state_.items.back().uid;
+}
+
+bool ItemSystem::equip(const std::string& hero, int32_t uid) {
+    ItemInstance* it = state_.find(uid);
+    if (!it || it->place != ItemPlace::Hero || it->owner != hero) return false;
+    const EquipSlot slot = slot_of(it->type);
+    if (slot == EquipSlot::Count) return false;
+    const bool two = two_handed(it->type) || slot == EquipSlot::Ranged || slot == EquipSlot::Orb;
+    for (ItemInstance& o : state_.items) {
+        if (o.place != ItemPlace::Hero || o.owner != hero || !o.equipped || &o == it) continue;
+        const EquipSlot os = slot_of(o.type);
+        bool off = os == slot;
+        // Handbuch S. 11: Schilde nicht zusammen mit Fernwaffen oder Kugeln, die brauchen beide Hände. Dazu
+        // beidhändige Handwaffen (Wort 5 = 2, Doppelschwerter; vermutet).
+        if (two && os == EquipSlot::Shield) off = true;
+        if (slot == EquipSlot::Shield && (os == EquipSlot::Ranged || os == EquipSlot::Orb || two_handed(o.type)))
+            off = true;
+        if (off) o.equipped = false;
+    }
+    it->equipped = true;
+    if (slot == EquipSlot::Weapon || slot == EquipSlot::Ranged || slot == EquipSlot::Orb || slot == EquipSlot::Magic)
+        state_.active[hero] = int(slot);
+    if (slot == EquipSlot::Shield) state_.active[hero] = int(EquipSlot::Weapon);
+    return true;
+}
+
+bool ItemSystem::unequip(int32_t uid) {
+    ItemInstance* it = state_.find(uid);
+    if (!it || !it->equipped) return false;
+    it->equipped = false;
+    return true;
+}
+
+bool ItemSystem::transfer(int32_t uid, const std::string& to_hero) {
+    ItemInstance* it = state_.find(uid);
+    if (!it || it->place != ItemPlace::Hero || to_hero.empty()) return false;
+    if (it->owner == to_hero) return true;
+    if (it->count > 1) {
+        // vom Stapel einen abgeben
+        it->count -= 1;
+        const int type = it->type;
+        const int32_t n = make(type, 1).uid;
+        add_to_hero(*state_.find(n), to_hero);
+        return true;
+    }
+    it->equipped = false;
+    add_to_hero(*it, to_hero);
+    return true;
+}
+
+void ItemSystem::consume_one(ItemInstance& it) {
+    if (--it.count <= 0) {
+        it.count = 0;
+        it.equipped = false;
+        it.place = ItemPlace::Gone;
+    }
+}
+
+void ItemSystem::play(GameSession& s, Actor& a, const char* anim) {
+    const AnimInfo* info = s.characters().anim(a.set ? a.set->folder : std::string(), anim);
+    if (!info || a.moving()) return;
+    a.anim = info->path;
+    a.anim_frames = info->frames ? info->frames : 1;
+    a.frame = 0;
+    a.one_shot = true;
+    a.state = ActorState::Action;
+}
+
+bool ItemSystem::consume(GameSession& s, Actor& hero, ItemInstance& it) {
+    const ItemInfo* i = info(it.type);
+    if (!i) return false;
+    const std::string key = hero_key(hero);
+    if (i->kind == ItemKind::Food) {
+        // Handbuch S. 11: Nahrung heilt je nach Art (Wort 20, rules::heal_amount).
+        hero.hp = std::min(std::max(hero.hp_max, hero.hp), hero.hp + rules::heal_amount(*i));
+        play(s, hero, "eat");
+    } else if (i->kind == ItemKind::Potion) {
+        // Handbuch S. 16: Tränke heilen oder schützen. Heiltrank: Wort 20 (rules::heal_amount); Magietrank: Wort 20
+        // als Magiepunkte (eigene Regel nach dem Namen "Magietrank"); die übrigen wirken Wort 21 Takte lang (Stärke,
+        // Schutz, Unverwundbarkeit; vermutet, die Wirkung selbst setzt der Kampf um).
+        const int heal = rules::heal_amount(*i);
+        if (heal > 0) {
+            hero.hp = std::min(std::max(hero.hp_max, hero.hp), hero.hp + heal);
+        } else if (i->key == "M_POTION") {
+            hero.mp = std::min(std::max(hero.mp_max, hero.mp), hero.mp + i->value_a);
+        } else {
+            PotionEffect e;
+            e.hero = key;
+            e.type = it.type;
+            e.until_tick = s.ticks() + std::max(1, i->value_b);
+            state_.effects.push_back(e);
+        }
+        play(s, hero, "drink");
+    } else {
+        return false;
+    }
+    consume_one(it);
+    return true;
+}
+
+bool ItemSystem::use(GameSession& s, int32_t hero_actor, int32_t uid) {
+    Actor* hero = s.mutable_actor(hero_actor);
+    ItemInstance* it = state_.find(uid);
+    if (!hero || !it || it->place != ItemPlace::Hero) return false;
+    const std::string key = hero_key(*hero);
+    const ItemInfo* i = info(it->type);
+    if (!i) return false;
+    if (i->kind == ItemKind::Food || i->kind == ItemKind::Potion) return consume(s, *hero, *it);
+    if (slot_of(it->type) == EquipSlot::Count) return false;
+    if (it->owner == key && it->equipped) return unequip(uid);
+    if (it->owner != key) {
+        // Tausch: der Gegenstand wechselt zum Helden, der ihn ausrüstet (Kugeln gibt es nur einmal, Handbuch S. 11).
+        if (it->count > 1) {
+            transfer(uid, key);
+            ItemInstance* mine = hero_item_of_type(key, it->type, false);
+            return mine && equip(key, mine->uid);
+        }
+        transfer(uid, key);
+    }
+    return equip(key, uid);
+}
+
+int32_t ItemSystem::drop(GameSession& s, int32_t uid, const Vec3& pos) {
+    ItemInstance* it = state_.find(uid);
+    if (!it || it->place == ItemPlace::Gone || !s.has_room()) return 0;
+    int32_t target = uid;
+    if (it->count > 1 && stacks(it->type)) {
+        it->count -= 1;
+        const int type = it->type;
+        target = make(type, 1).uid;
+    }
+    ItemInstance* d = state_.find(target);
+    d->place = ItemPlace::Ground;
+    d->owner.clear();
+    d->actor = 0;
+    d->equipped = false;
+    d->room = s.room().name;
+    d->pos = pos;
+    return target;
+}
+
+void ItemSystem::picked_up(const GameSession& s, int type) {
+    state_.picked_up = type;
+    state_.picked_up_until = s.ticks() + kPickedUpTicks;
+}
+
+bool ItemSystem::pick_up(GameSession& s, int32_t hero_actor, int32_t uid) {
+    Actor* hero = s.mutable_actor(hero_actor);
+    ItemInstance* it = state_.find(uid);
+    if (!hero || !it || it->place != ItemPlace::Ground || !s.has_room() || it->room != s.room().name) return false;
+    state_.taken.insert(taken_key(it->room, it->type, it->pos));
+    const int type = it->type, count = it->count;
+    const std::string key = hero_key(*hero);
+    if (type == kGold || type == kQuiver || type == kFireQuiver) {
+        it->place = ItemPlace::Gone;
+        give(key, type, count);
+    } else if (type == kMagicOrb) {
+        // Handbuch S. 13: die blauen Kugeln der Gegner füllen die Magie. Menge: Wort 20 (10, vermutet).
+        const ItemInfo* i = info(type);
+        hero->mp = std::min(std::max(hero->mp_max, hero->mp), hero->mp + (i ? std::max(1, i->value_a) : 10) * count);
+        it->place = ItemPlace::Gone;
+    } else if (info(type) && info(type)->kind == ItemKind::Thrown) {
+        it->place = ItemPlace::Gone;
+        give(key, type, count);
+    } else {
+        add_to_hero(*it, key);
+    }
+    play(s, *hero, "duck");  // Aufheben: "Duck" (gen_anim.sct Platz 33), vermutet, eine eigene gibt es nicht
+    picked_up(s, type);
+    if (pending_uid_ == uid) cancel_pickup();
+    return true;
+}
+
+bool ItemSystem::loot(GameSession& s, int32_t hero_actor, int32_t chest) {
+    Actor* hero = s.mutable_actor(hero_actor);
+    if (!hero || actor_items(chest).empty()) return false;
+    const std::string key = hero_key(*hero);
+    int last = -1;
+    for (size_t i = 0; i < state_.items.size(); ++i) {
+        ItemInstance& it = state_.items[i];
+        if (it.place != ItemPlace::Actor || it.actor != chest) continue;
+        const int type = it.type, count = it.count;
+        last = type;
+        if (type == kGold || type == kQuiver || type == kFireQuiver ||
+            (info(type) && info(type)->kind == ItemKind::Thrown)) {
+            it.place = ItemPlace::Gone;
+            give(key, type, count);  // kann state_.items wachsen lassen: it nicht mehr benutzen
+        } else {
+            add_to_hero(state_.items[i], key);
+        }
+    }
+    play(s, *hero, "duck");
+    if (last >= 0) picked_up(s, last);
+    if (pending_chest_ == chest) cancel_pickup();
+    return true;
+}
+
+void ItemSystem::request_loot(int32_t hero_actor, int32_t chest) {
+    cancel_pickup();
+    pending_actor_ = hero_actor;
+    pending_chest_ = chest;
+}
+
+void ItemSystem::request_pickup(int32_t hero_actor, int32_t uid) {
+    cancel_pickup();
+    pending_actor_ = hero_actor;
+    pending_uid_ = uid;
+}
+
+const DoorKey* ItemSystem::lock_of(const GameSession& s, int exit) const {
+    if (!s.has_room()) return nullptr;
+    return data_.door_key(s.room().name, exit);
+}
+
+bool ItemSystem::exit_locked(const GameSession& s, int exit) const {
+    const DoorKey* k = lock_of(s, exit);
+    if (!k) return false;
+    static const uint32_t open_all = global_var("open_all_doors");
+    if (s.vars().global(open_all) != 0) return false;  // havenadd setzt open_all_doors = 1 (Bedeutung vermutet)
+    return state_.unlocked.count(lock_room_key(s.room().name, exit)) == 0;
+}
+
+bool ItemSystem::try_unlock(GameSession& s, int exit) {
+    const DoorKey* k = lock_of(s, exit);
+    if (!k) return false;
+    const std::string key = lock_room_key(s.room().name, exit);
+    if (state_.unlocked.count(key)) return true;
+    if (!party_item_of_type(s, k->item)) return false;
+    // Der Schlüssel bleibt im Rucksack: gno/screen3 fragt bei jedem Betreten create_item(57) und öffnet die Tür nur
+    // dann (Skript 14 und 11); wäre er verbraucht, käme beim Wiederkommen der Hinweis des Wächters (Skript 12).
+    state_.unlocked.insert(key);
+    log_line("Gegenstände: Ausgang %d in %s mit %s aufgeschlossen", exit, s.room().name.c_str(),
+             info(k->item) ? info(k->item)->key.c_str() : "?");
+    return true;
+}
+
+int32_t ItemSystem::trader_near(const GameSession& s, float radius) const {
+    const Actor* p = s.primary_actor();
+    if (!p) return 0;
+    int32_t best = 0;
+    float best_d = radius;
+    for (const auto& kv : s.actors()) {
+        const Actor& a = kv.second;
+        if (a.hero || a.enemy || actor_items(a.handle).empty()) continue;
+        const float d = dist_xz(a.position, p->position);
+        if (d <= best_d) best_d = d, best = a.handle;
+    }
+    return best;
+}
+
+TradeRequest ItemSystem::trade_request(const GameSession& s, int32_t trader) const {
+    TradeRequest r;
+    if (trader == 0) trader = trader_near(s);
+    const Actor* a = s.actor(trader);
+    if (!a) return r;
+    r.trader = trader;
+    r.trader_id = a->id;
+    r.gold = state_.gold;
+    for (const ItemInstance* it : actor_items(trader)) {
+        if (it->type == kGold) continue;
+        auto o = std::find_if(r.offers.begin(), r.offers.end(), [&](const TradeOffer& x) { return x.item == it->type; });
+        if (o != r.offers.end()) {
+            o->stock += std::max(1, it->count);
+            continue;
+        }
+        TradeOffer t;
+        t.item = it->type;
+        t.price = price(it->type);
+        t.stock = std::max(1, it->count);
+        t.owned = party_count(s, it->type);
+        r.offers.push_back(t);
+    }
+    return r;
+}
+
+bool ItemSystem::buy(GameSession& s, int32_t trader, int type, const std::string& hero) {
+    bool sells = false;
+    for (const ItemInstance* it : actor_items(trader)) sells = sells || it->type == type;
+    const int p = price(type);
+    if (!sells || p <= 0 || state_.gold < p) return false;
+    state_.gold -= p;
+    give(hero, type);
+    static const uint32_t bought = global_var("items_bought");
+    s.vars().set_global(bought, s.vars().global(bought) + 1);  // exbarrac, h_orout prüfen if(items_bought)
+    return true;
+}
+
+void ItemSystem::drop_all(GameSession& s, int32_t actor, const Vec3& pos) {
+    float off = 0;
+    for (ItemInstance& it : state_.items) {
+        if (it.place != ItemPlace::Actor || it.actor != actor) continue;
+        if (it.keep) {
+            it.place = ItemPlace::Gone;
+            continue;
+        }
+        it.place = ItemPlace::Ground;
+        it.equipped = false;
+        it.actor = 0;
+        it.room = s.has_room() ? s.room().name : it.room;
+        it.pos = pos;
+        it.pos.x += off;  // mehrere Gegenstände nebeneinander (eigene Wahl)
+        off += 40;
+    }
+}
+
+int ItemSystem::ammo(const std::string& kind) const {
+    auto it = state_.ammo.find(kind);
+    return it == state_.ammo.end() ? 0 : it->second;
+}
+
+bool ItemSystem::consume_ammo(const std::string& kind, int n) {
+    auto it = state_.ammo.find(kind);
+    if (it == state_.ammo.end() || it->second < n) return false;
+    it->second -= n;
+    return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Takt
+
+void ItemSystem::tick(GameSession& s) {
+    if (!s.has_room()) return;
+    if (last_room_changes_ != s.room_changes()) {
+        // Neuer Raum: die Figuren des alten sind fort, ihre Gegenstände mit ihnen (Händlerwaren legt das Skript
+        // beim Betreten wieder an).
+        for (ItemInstance& it : state_.items)
+            if (it.place == ItemPlace::Actor && it.room != s.room().name) it.place = ItemPlace::Gone;
+        actor_pos_.clear();
+        last_room_changes_ = s.room_changes();
+        room_ = s.room().name;
+    }
+    // Figuren, die mit Gegenständen im Raum verschwinden (Tod, remove_char), lassen sie fallen (vermutet: gnolast
+    // nimmt dem Großvater das Schwert mit fn_182 ab, bevor remove_char ihn entfernt).
+    for (ItemInstance& it : state_.items) {
+        if (it.place != ItemPlace::Actor) continue;
+        const Actor* a = s.actor(it.actor);
+        if (a) {
+            actor_pos_[it.actor] = a->position;
+            continue;
+        }
+        auto p = actor_pos_.find(it.actor);
+        if (p == actor_pos_.end() || it.keep) {
+            it.place = ItemPlace::Gone;
+            continue;
+        }
+        drop_all(s, it.actor, p->second);
+    }
+    // Aufheben nach dem Hinlaufen.
+    if (pending_uid_) {
+        const ItemInstance* it = state_.find(pending_uid_);
+        const Actor* a = s.actor(pending_actor_);
+        if (!it || !a || it->place != ItemPlace::Ground || it->room != s.room().name) {
+            cancel_pickup();
+        } else if (dist_xz(a->position, it->pos) <= kPickupReach) {
+            if (Actor* m = s.mutable_actor(pending_actor_)) {
+                m->path.clear();
+                m->path_index = 0;
+            }
+            pick_up(s, pending_actor_, pending_uid_);
+        } else if (!a->moving()) {
+            cancel_pickup();  // steht, aber nicht angekommen (Weg versperrt)
+        }
+    }
+    if (pending_chest_) {
+        const Actor* a = s.actor(pending_actor_);
+        const Actor* c = s.actor(pending_chest_);
+        if (!a || !c) {
+            cancel_pickup();
+        } else if (dist_xz(a->position, c->position) <= kPickupReach + 80) {  // Truhen sind breiter (eigene Wahl)
+            if (Actor* m = s.mutable_actor(pending_actor_)) {
+                m->path.clear();
+                m->path_index = 0;
+            }
+            loot(s, pending_actor_, pending_chest_);
+        } else if (!a->moving()) {
+            cancel_pickup();
+        }
+    }
+    // Ablauf der Trankwirkungen.
+    state_.effects.erase(std::remove_if(state_.effects.begin(), state_.effects.end(),
+                                        [&](const PotionEffect& e) { return e.until_tick <= s.ticks(); }),
+                         state_.effects.end());
+    // Ladung der magischen Gegenstände und Spezialangriffe (Handbuch S. 11, 12; Dauer rules.h, eigene Regel).
+    const int64_t t = s.ticks();
+    const int magic_every = std::max(1, int(rules::kItemChargeSeconds * rules::kAnimFps / 100));
+    const int special_every = std::max(1, int(rules::kSpecialChargeSeconds * rules::kAnimFps / 100));
+    for (ItemInstance& it : state_.items) {
+        if (it.place != ItemPlace::Hero || it.charge >= 100) continue;
+        const EquipSlot slot = slot_of(it.type);
+        if ((slot == EquipSlot::Magic && t % magic_every == 0) || (slot == EquipSlot::Special && t % special_every == 0))
+            ++it.charge;
+    }
+    if (state_.picked_up >= 0 && t >= state_.picked_up_until) state_.picked_up = -1;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Skriptfunktionen. Namen nach silver-sct docs/catalog/functions.md, Bedeutung aus den Aufrufen in out/*.tsct
+// erschlossen (nur gelesen); Belege je Funktion in docs/module-gegenstaende.md.
+
+bool ItemSystem::item_call(GameSession& s, const GameApiImpl& api, uint32_t fn, const int32_t* a, size_t n,
+                           int32_t& result) {
+    auto arg = [&](size_t i) { return i < n ? a[i] : 0; };
+    auto actor_of = [&](int32_t ptr) -> const Actor* {
+        if (const Actor* x = s.actor(ptr)) return x;
+        return ptr == 0 ? s.primary_actor() : nullptr;  // control_char_p ohne Wert: gesteuerter Held (eigene Wahl)
+    };
+    auto owner_matches = [&](const ItemInstance& it, const Actor& c) {
+        if (is_party_hero(s, c.handle)) return it.place == ItemPlace::Hero && it.owner == hero_key(c);
+        return it.place == ItemPlace::Actor && it.actor == c.handle;
+    };
+    ++calls_[fn];
+    result = 0;
+    switch (fn) {
+    case 6: {  // add_item_to_char(Figur, Nummer, Menge|ausgerüstet, behalten)
+        const Actor* c = actor_of(arg(0));
+        if (!c || !info(arg(1))) return true;
+        const int count = amount_of(arg(2));
+        const bool eq = (arg(2) & 1) != 0;
+        if (is_party_hero(s, c->handle)) result = give(hero_key(*c), arg(1), count, eq && arg(1) != kGold);
+        else result = give_actor(s, c->handle, arg(1), count, eq, arg(3) != 0);
+        return true;
+    }
+    case 48: {  // create_item(Nummer): Gegenstand dieser Art im Rucksack der Gruppe, sonst 0
+        if (ItemInstance* it = party_item_of_type(s, arg(0))) result = it->uid;
+        return true;
+    }
+    case 96: {  // fn_96(Figur, Gegenstand): ablegen (gnolast, moss: vor dem Abgeben)
+        ItemInstance* it = state_.find(arg(1));
+        if (it) it->equipped = false;
+        return true;
+    }
+    case 97: {  // char_remove_magic_and_weapons(Figur): Waffen, Fernwaffen, Kugeln, magische Gegenstände ablegen
+        const Actor* c = actor_of(arg(0));
+        if (!c) return true;
+        for (ItemInstance& it : state_.items) {
+            const EquipSlot sl = slot_of(it.type);
+            if (it.equipped && owner_matches(it, *c) &&
+                (sl == EquipSlot::Weapon || sl == EquipSlot::Ranged || sl == EquipSlot::Orb || sl == EquipSlot::Magic))
+                it.equipped = false;
+        }
+        return true;
+    }
+    case 154: {  // put_item_in_position(Lage, Nummer, a, Menge): Gegenstand in den Raum legen, Rückgabe Kennung
+        Vec3 p;
+        if (!api.resolve_pos(arg(0), p) || !info(arg(1)) || !s.has_room()) return true;
+        const std::string& room = s.room().name;
+        if (state_.taken.count(taken_key(room, arg(1), p))) return true;  // schon aufgehoben: bleibt weg
+        for (const ItemInstance& it : state_.items)
+            if (it.place == ItemPlace::Ground && it.room == room && it.type == arg(1) && dist_xz(it.pos, p) < 1.0f &&
+                std::fabs(it.pos.y - p.y) < 1.0f) {
+                result = it.uid;  // liegt schon da (Raum erneut betreten)
+                return true;
+            }
+        ItemInstance& it = make(arg(1), amount_of(arg(3)));
+        it.place = ItemPlace::Ground;
+        it.room = room;
+        it.pos = p;
+        it.flags = arg(2);
+        result = it.uid;
+        return true;
+    }
+    case 174:    // get_char_item_if_equiped(Figur, Nummer)
+    case 176: {  // get_char_item_if_exists(Figur, Nummer); bei Helden: Rucksack der Gruppe (vermutet)
+        const Actor* c = actor_of(arg(0));
+        if (!c) return true;
+        const bool hero = is_party_hero(s, c->handle);
+        if (fn == 176 && hero) {
+            if (ItemInstance* it = party_item_of_type(s, arg(1))) result = it->uid;
+            return true;
+        }
+        for (const ItemInstance& it : state_.items)
+            if (it.type == arg(1) && owner_matches(it, *c) && (fn == 176 || it.equipped)) {
+                result = it.uid;
+                break;
+            }
+        return true;
+    }
+    case 175: {  // fn_175(Nummer): Gegenstand dieser Art liegt im Raum (swamp2, screen7, mill1), sonst 0
+        if (!s.has_room()) return true;
+        if (ItemInstance* it = ground_item_of_type(s.room().name, arg(0))) result = it->uid;
+        return true;
+    }
+    case 181: {  // remove_item_from_pie(Gegenstand): aus dem Rucksack nehmen (verbraucht, abgegeben)
+        if (ItemInstance* it = state_.find(arg(0)))
+            if (it->place == ItemPlace::Hero) consume_one(*it);
+        return true;
+    }
+    case 182: {  // fn_182(Figur, Gegenstand): der Figur abnehmen (gnolast, river, cld_rd_3; vermutet)
+        if (ItemInstance* it = state_.find(arg(1)))
+            if (it->place == ItemPlace::Hero || it->place == ItemPlace::Actor) consume_one(*it);
+        return true;
+    }
+    case 184:  // load_item(Nummer): Modell vorladen; die Darstellung lädt bei Bedarf
+        return true;
+    case 202: {  // fn_202(Figur, Gegenstand, 0): Figur nimmt den Gegenstand vom Boden (h_oracle, ice_tomb, secret)
+        const Actor* c = actor_of(arg(0));
+        ItemInstance* it = state_.find(arg(1));
+        if (!c || !it || it->place != ItemPlace::Ground) return true;
+        if (is_party_hero(s, c->handle)) {
+            pick_up(s, c->handle, it->uid);
+        } else {
+            state_.taken.insert(taken_key(it->room, it->type, it->pos));
+            it->place = ItemPlace::Actor;
+            it->actor = c->handle;
+        }
+        result = arg(1);
+        return true;
+    }
+    case 229: {  // toggle_or_use_char_item(Figur, Gegenstand): ausrüsten/ablegen oder benutzen
+        const Actor* c = actor_of(arg(0));
+        ItemInstance* it = state_.find(arg(1));
+        if (!c || !it) return true;
+        if (is_party_hero(s, c->handle)) {
+            use(s, c->handle, it->uid);
+        } else if (it->place == ItemPlace::Actor) {
+            it->equipped = !it->equipped;
+        }
+        return true;
+    }
+    case 247: {  // fn_247(Kugel, Stufe): Stufe einer Kugel setzen (Blitz 1 und 2 in s_throne, teleroom; vermutet)
+        if (ItemInstance* it = state_.find(arg(0))) it->level = std::max(1, std::min(3, arg(1)));
+        return true;
+    }
+    case 249: {  // fn_249(Gegenstand, 100): nach dem Geben oben rechts zeigen (Handbuch S. 9; vermutet)
+        if (const ItemInstance* it = state_.find(arg(0))) {
+            state_.picked_up = it->type;
+            state_.picked_up_until = s.ticks() + std::max(1, arg(1));
+        }
+        return true;
+    }
+    default:
+        return false;  // 253 und andere: offen, Platzhalter
+    }
+}
+
+}  // namespace silver::game
