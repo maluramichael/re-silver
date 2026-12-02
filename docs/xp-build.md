@@ -28,13 +28,15 @@ GOG-Fassung 1.23 deutsch (Build 22789), installiert (Pfad in `.local/machine.jso
 ## Technik
 
 - C++17, CMake, Visual Studio 2022 mit Toolset v141_xp, Win32, statische Runtime, Windows SDK 7.1A, Mindestversion 5.01. Bauen: `pwsh -File tools/build.ps1` (baut und testet gegen `game_dir`).
-- Grafik bis Meilenstein 2: Software-Renderer in 32 Bit (`gfx/surface`), Ausgabe per GDI `StretchDIBits`. Begründung: die Räume sind vorgerenderte 8-Bit-Hintergründe mit eigener Palette, das läuft auf jedem XP ohne Geräteverlust. Für die 3D-Figuren (Meilenstein 3) wird entschieden, ob ein eigener Software-Rasterer reicht (wenige hundert Flächen je Figur, 8-Bit-Texturen) oder Direct3D 9 nötig ist.
+- Grafik: Software-Renderer in 32 Bit (`gfx/surface`, `gfx/rasterizer`), Ausgabe per GDI `StretchDIBits`. Begründung: die Räume sind vorgerenderte 8-Bit-Hintergründe mit eigener Palette, das läuft auf jedem XP ohne Geräteverlust. Für die Figuren reicht der eigene Rasterer (wenige hundert Flächen je Figur), Direct3D 9 ist nicht nötig.
+- Ton: eigener Mischer über DirectSound (`dsound.dll`, auf XP SP3 vorhanden), IMA-ADPCM selbst dekodiert.
+- Filme: eigener Smacker-Dekoder; die 4 AVI (Indeo 3.2) werden laut Michael (02.12.2026) einmalig mit dem ffmpeg des Nutzers in ein Format gewandelt, das die Engine selbst dekodiert (`docs/module-video.md`).
 - Entpacken: eigenes RNC ProPack Methode 1 (`core/rnc`), mit beiden Prüfsummen.
 - Keine API ab Vista, keine neueren CRT-DLLs. Prüfen mit `dumpbin /imports`.
 
 ### Aufbau
 
-Abhängigkeiten nur von oben nach unten: `app` → `platform`, `gfx` → `assets` → `core`. `assets` kennt kein Windows-Grafik-API (nur Dateisuche), `gfx` liest keine Dateien.
+Abhängigkeiten nur von oben nach unten: `app` → `game` → `scene`, `world`, `script`, `ui`, `audio`, `video` → `gfx`, `assets` → `core`. `assets` kennt kein Windows-Grafik-API (nur Dateisuche), `gfx` liest keine Dateien, die Spiellogik braucht kein Fenster.
 
 | Ort | Inhalt |
 |---|---|
@@ -42,8 +44,14 @@ Abhängigkeiten nur von oben nach unten: `app` → `platform`, `gfx` → `assets
 | `engine/assets/` | `game_data` (Spielverzeichnis, Dateisuche, Raumliste), `image` (Palette, RAW), `room_pak` (PAK), `room_data` (Verdeckung, Geometrie, Kamera, Farbwürfel; `docs/module-room.md`), `sprite_sheet` (SPR), `dialog` (ENG), `model` (CHR), `animation` (ANM/AN2; `docs/module-figuren.md`), `script` (SCT; `docs/module-script.md`) |
 | `engine/gfx/` | `surface` (Bildspeicher, 8-Bit-Bild mit Palette zeichnen, BMP speichern), `rasterizer` (Dreiecke mit Z-Puffer und Textur), `math3d.h`, `model_draw` (Skelettlage, CHR zeichnen) |
 | `engine/platform/` | `window` (Win32-Fenster, Tasten, Maus, Ausgabe per GDI) |
+| `engine/world/` | Laufdaten, NavMesh mit Wegsuche, Mausklick auf den Boden, Ausgänge, Zonen- und Raumtabelle, Ankunftspunkte (`docs/module-navigation.md`) |
+| `engine/scene/` | `room_scene`: Figuren mit der Raumkamera in den Raum, Verdeckung, Schatten, Waffen an Knoten (`docs/module-szene.md`) |
+| `engine/script/` | Skript-VM, GameApi mit allen 313 Funktionen, Funktionstabelle, Spielvariablen, NullApi (`docs/module-vm.md`) |
+| `engine/audio/` | WAV (IMA-ADPCM), Mischer, DirectSound, Tontabelle aus `sfxdefs.sct`, Musik (`docs/module-ton.md`) |
+| `engine/video/` | Smacker-Dekoder, Raumanimationen, AVI-Leser (`docs/module-video.md`) |
+| `engine/ui/` | Schriften, Widgets, Mauszeiger, Hauptmenü, Leiste, Kreismenü, Inventar, Dialogfenster, Weltkarte (`docs/module-oberflaeche.md`) |
 | `app/` | silver.exe: `-data`, `-room gebiet/raum` (Bild auf/ab blättert, Pfeile scrollen, `-overlay` zeigt Geometrie und Verdeckung, Tab schaltet weiter, `-scroll x,y`), `-model chars/x/x.chr [-anim datei] [-model-yaw grad]` (`app/model_view`), `-raw datei`, `-sprite datei`, `-scale n`, `-quit s` (unbeaufsichtigt, ohne Fehlerdialog), `-shot datei.bmp`, `-shot-at s` |
-| `tests/` | silver_test.exe `<spielverzeichnis> [filter]`: alle Leser gegen alle Dateien (`test_assets`, `test_room_data`, `test_script`, `test_model_anim`) |
+| `tests/` | silver_test.exe `<spielverzeichnis> [filter]`: alle Leser gegen alle Dateien, dazu je Modul ein `test_*.cpp` |
 
 ## Meilensteine
 
@@ -52,12 +60,12 @@ Jeder Meilenstein endet mit einem Lauf auf dem Entwicklungsrechner (`-shot`) und
 | Nr | Inhalt | Fertig, wenn | Stand |
 |---|---|---|---|
 | 1 | Archive und Bilder: RNC, PAK, RAW, Paletten, SPR, ENG, CHR lesen, Testrahmen gegen alle Dateien | alle 308 PAK, 50 SPR, 119 ENG, 388 CHR lesbar | erledigt 02.12.2026 (nur Entwicklungsrechner) |
-| 2 | Räume zeichnen: Hintergrund mit Scrollen, Abschnitte 3 bis 6 der PAK deuten (Verdeckung, Geometrie, Kamera), Raumskript SCT lesen (Ausgänge, Startpunkte) | ein Raum steht im Fenster, scrollt, Ausgänge führen in den nächsten Raum | teilweise: Scrollen, Abschnitte 3 bis 6 gedeutet und am Drahtgitter geprüft, alle 461 SCT lesbar; offen: Laufnetz, Ausgänge aus den Skripten, Raumwechsel |
-| 3 | Figuren und Animationen: CHR mit Textur zeichnen (Kamera aus dem PAK), ANM abspielen, David und Bewohner an ihren Plätzen, Verdeckung durch den Hintergrund | David steht animiert im Raum | teilweise: David und andere Figuren texturiert mit Skelett, ANM spielt (Lauf, Schlag); offen: Figur im Raum mit Raumkamera und Verdeckung, Waffen an der Hand |
-| 4 | Steuerung und Kampf: Laufen per Maus auf der Raumgeometrie, Gruppe, Angriff, Treffer, Lebenspunkte, Gegner-KI aus den Skripten | ein Kampf in einem frühen Raum lässt sich spielen | offen |
-| 5 | Menü und Oberfläche: Titelbild, Hauptmenü, Inventar und Zauber aus den SPR, Schriften, Dialoge aus den ENG mit Antworten | vom Titel ins Spiel, Dialog mit einem Bewohner | offen |
-| 6 | Ton: WAV über DirectSound, Sprachausgabe zu den Dialogen, Musik | Schritte, Stimmen, Musik | offen |
-| 7 | Zwischensequenzen: eigener Smacker-Decoder für die SMK (Intro, Raumanimationen) | Intro läuft, animierte Raumteile bewegen sich | offen |
+| 2 | Räume zeichnen: Hintergrund mit Scrollen, Abschnitte 3 bis 6 der PAK deuten (Verdeckung, Geometrie, Kamera), Raumskript SCT lesen (Ausgänge, Startpunkte) | ein Raum steht im Fenster, scrollt, Ausgänge führen in den nächsten Raum | erledigt bis auf den Spielablauf: Scrollen, Raumdaten, Laufnetz mit Wegsuche, Ausgänge (Flächen mit Flag 3) mit Ziel und Ankunft, Raumwechsel in der Ansicht `-nav` |
+| 3 | Figuren und Animationen: CHR mit Textur zeichnen (Kamera aus dem PAK), ANM abspielen, David und Bewohner an ihren Plätzen, Verdeckung durch den Hintergrund | David steht animiert im Raum | erledigt: Figuren texturiert mit Skelett und Animation im Raum, Raumkamera, Verdeckung, Schatten, Schwert an der Hand (`-actor`) |
+| 4 | Steuerung und Kampf: Laufen per Maus auf der Raumgeometrie, Gruppe, Angriff, Treffer, Lebenspunkte, Gegner-KI aus den Skripten | ein Kampf in einem frühen Raum lässt sich spielen | läuft: Spielkern (dritte Runde) |
+| 5 | Menü und Oberfläche: Titelbild, Hauptmenü, Inventar und Zauber aus den SPR, Schriften, Dialoge aus den ENG mit Antworten | vom Titel ins Spiel, Dialog mit einem Bewohner | Bausteine fertig (Menü, Leiste, Kreismenü, Inventar, Dialoge, Karte, alle Schriften); Anbindung an das Spiel offen |
+| 6 | Ton: WAV über DirectSound, Sprachausgabe zu den Dialogen, Musik | Schritte, Stimmen, Musik | Baustein fertig (alle 3.231 WAV, Musik, Tontabelle, Sprachdateien zu Antworten); Anbindung an das Spiel offen |
+| 7 | Zwischensequenzen: eigener Smacker-Decoder für die SMK (Intro, Raumanimationen) | Intro läuft, animierte Raumteile bewegen sich | Smacker fertig (alle 362, Raumanimationen an Skriptlage); AVI-Wandlung läuft (dritte Runde) |
 | 8 | Ganzes Spiel: Ablauf vom Intro über Menü und alle Gebiete bis zum Abspann, Speichern und Laden, Gefährten, Händler | das Spiel lässt sich von Anfang bis Ende durchspielen | offen |
 | 9 | Koop-Mehrspieler (Michael 02.12.2026: "Kirsche auf der Sahne, ganz am Ende", erst nach Meilenstein 8) | zwei bis drei Spieler spielen die Geschichte gemeinsam im LAN | offen |
 
