@@ -58,6 +58,17 @@ Jeder Meilenstein endet mit einem Lauf auf dem Entwicklungsrechner (`-shot`) und
 | 5 | Menü und Oberfläche: Titelbild, Hauptmenü, Inventar und Zauber aus den SPR, Schriften, Dialoge aus den ENG mit Antworten | vom Titel ins Spiel, Dialog mit einem Bewohner | offen |
 | 6 | Ton: WAV über DirectSound, Sprachausgabe zu den Dialogen, Musik | Schritte, Stimmen, Musik | offen |
 | 7 | Zwischensequenzen: eigener Smacker-Decoder für die SMK (Intro, Raumanimationen) | Intro läuft, animierte Raumteile bewegen sich | offen |
+| 8 | Ganzes Spiel: Ablauf vom Intro über Menü und alle Gebiete bis zum Abspann, Speichern und Laden, Gefährten, Händler | das Spiel lässt sich von Anfang bis Ende durchspielen | offen |
+| 9 | Koop-Mehrspieler (02.12.2026: "Kirsche auf der Sahne, ganz am Ende", erst nach Meilenstein 8) | zwei bis drei Spieler spielen die Geschichte gemeinsam im LAN | offen |
+
+### Meilenstein 9: Koop (Planskizze, erst ganz am Ende)
+
+- Idee: Silver führt bis zu drei Helden gleichzeitig (Handbuch: Auswahl mit 1 bis 3). Jeder Mitspieler steuert einen Helden der Gruppe, der Gastgeber den Rest; ohne Mitspieler bleibt alles wie im Einzelspiel.
+- Gastgeber führt allein Spiellogik, Skript-VM, Gegner-KI und Zufall; Mitspieler schicken nur Eingaben (Ziele, Angriffe, Kreismenü-Aktionen) und bekommen Zustandsänderungen (Lagen, Animationen, Treffer, Inventar, Raumwechsel). Das verträgt Unterschiede in Bildrate und Rechenleistung besser als Gleichschritt (Lockstep) und passt dazu, dass die Raumskripte Spielvariablen global ändern.
+- Netz: Winsock 2 über TCP (auf XP vorhanden, keine weitere DLL), Suche im LAN per UDP-Rundruf, feste Taktrate der Spiellogik (Voraussetzung: Logik und Darstellung sind bis dahin getrennt, `engine/game` ohne Fenster).
+- Regeln für Dialoge, Zwischensequenzen und Raumwechsel: alle Spieler sehen sie gemeinsam, der Gastgeber blättert; Raumwechsel nur, wenn die Gruppe zusammen ist (wie im Original, wo Helden folgen).
+- Spielstände gehören dem Gastgeber, Mitspieler bringen keinen eigenen Stand mit.
+- Vorarbeit, die schon jetzt gilt: Spiellogik deterministisch und ohne Fenster halten, Eingaben als Befehlsobjekte (`Command`) statt direkter Maus-/Tastenabfragen in der Logik.
 
 ## Parallele Arbeit
 
