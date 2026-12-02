@@ -30,7 +30,7 @@ Speichern beim Chronisten: `open_chronicler_save()` führt aus dem Spiel direkt 
 
 Gruppe besiegt: `GameView::party_dead()` meldet den Tod aller Helden aus dem Kampf (`CombatSystem::party_dead`, 40 Takte nach dem Tod des letzten, damit die Todesanimation zu sehen ist; eigene Wahl), dann geht der Ablauf nach GameOver. Rückfall `party_defeated(session)`: alle Helden tot (`Actor::dead`) oder mit bekannten Werten ohne Lebenspunkte. Handbuch S. 16 Hinweis e sagt, der Großvater greife ein, wenn David dem Tod nahe ist; wie das Original den Tod der Gruppe zeigt, ist offen.
 
-Spielende: `game_completed()` beendet das Spiel und spielt `intro/outroa.smk`, danach Hauptmenü. Auslöser fehlt noch; vermutet ist das Ende der Raumskripte unter `levels/outro/` (e_onship nennt OUT2.AVI und OUTCOMP.AVI).
+Spielende: `game_completed()` beendet das Spiel und spielt `intro/outroa.smk`, danach Hauptmenü. Auslöser ist `end_game` (38) in outro/e_onship nach OUTCOMP.AVI, gemeldet über `MovieSink` (`docs/module-handlung.md`). Filme aus Raumskripten (203, 204) spielt der Ablauf mit `play_game_movie` und kehrt danach ins Spiel zurück (Auftrag `GameMovieDone`).
 
 ### Was vor dem Menü läuft
 

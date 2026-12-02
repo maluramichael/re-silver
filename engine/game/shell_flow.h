@@ -34,7 +34,9 @@ public:
     };
 
     struct Request {
-        enum class Kind { PlayMovie, NewGame, LoadGame, EndGame, Quit };
+        // GameMovieDone: ein Film aus einem Raumskript ist zu Ende oder übersprungen, die Ansicht ruft
+        // GameSession::finish_movie() (docs/module-handlung.md).
+        enum class Kind { PlayMovie, NewGame, LoadGame, EndGame, Quit, GameMovieDone };
         Kind kind;
         int slot = -1;         // LoadGame
         std::string movie;     // PlayMovie
@@ -71,7 +73,10 @@ public:
     void main_menu();                  // GameMenu/GameOver: MAIN
     void quit();                       // QUIT bestätigt
     void party_defeated();             // Playing: alle Helden tot
-    void game_completed();             // Playing: Spielende erreicht (Abspann)
+    void game_completed();             // Playing: Spielende erreicht (end_game, 38): Abspann, dann Hauptmenü
+    // Playing: ein Raumskript spielt einen Film (203, 204, MovieSink). Zustand Movie, danach zurück ins Spiel mit
+    // dem Auftrag GameMovieDone; Esc oder Klick überspringt wie bei den anderen Filmen.
+    void play_game_movie(const std::string& movie);
 
     void set_save_allowed(bool on) { save_allowed_ = on; }
     bool save_allowed() const { return save_allowed_; }
@@ -87,6 +92,7 @@ private:
     State after_movies_ = State::MainMenu;
     bool in_game_ = false;
     bool save_from_chronicler_ = false;
+    bool game_movie_ = false;  // der laufende Film kommt aus einem Raumskript
     State load_return_ = State::MainMenu;  // wohin "zurück" von der Laden-Seite führt
     bool save_allowed_ = true;
     std::vector<Request> requests_;
