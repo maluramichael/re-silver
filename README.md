@@ -11,7 +11,7 @@ This started in 2018 as a reverse engineering notebook with the goal of an open 
 
 ## Status
 
-Every file format the game uses is read: room archives, room data (camera, geometry, occlusion), sprites, fonts, dialogs, room scripts, 3D models, animations, sounds (IMA ADPCM) and Smacker videos. On top of that the engine already has a script interpreter for all room scripts, characters drawn into the pre-rendered rooms with the room camera and correct occlusion, sound and music over DirectSound, Smacker cutscenes and room animations, and the user interface (main menu, pie menu, inventory, dialogs, world map) with the original fonts and German texts. Next: the game itself, walking, room changes, combat, items, magic, saving. Plan and milestones: [docs/xp-build.md](docs/xp-build.md) (German). File formats with what is verified and what is still a guess: [docs/formate.md](docs/formate.md) (German).
+Every file format the game uses is read: room archives, room data (camera, geometry, occlusion), sprites, fonts, dialogs, room scripts, 3D models, animations, sounds (IMA ADPCM) and Smacker videos. On top of that the engine already has a script interpreter for all room scripts, characters drawn into the pre-rendered rooms with the room camera and correct occlusion, sound and music over DirectSound, Smacker cutscenes and room animations, and the user interface (main menu, pie menu, inventory, dialogs, world map) with the original fonts and German texts. Floors, stairs and exits are decoded from the room data, with path finding and room changes. Next: the game itself, putting it all together into a playable game with combat, items, magic and saving. Plan and milestones: [docs/xp-build.md](docs/xp-build.md) (German). File formats with what is verified and what is still a guess: [docs/formate.md](docs/formate.md) (German).
 
 ## Screenshots
 
@@ -35,8 +35,10 @@ All images are rendered by this engine from the original game files.
 | Occlusion from the room data: behind a table and behind flowers | The pie menu (inventory, spells, ranged combat) and party portraits |
 | ![World map](docs/images/world-map.png) | ![Cutscene](docs/images/cutscene-boat.png) |
 | World map with the places from `map.sct` | Smacker cutscene, own decoder |
-| ![Outro](docs/images/cutscene-outro.png) | |
-| Frame from the outro cutscene | |
+| ![Outro](docs/images/cutscene-outro.png) | ![Walk path](docs/images/navigation-path.png) |
+| Frame from the outro cutscene | Walkable floors (green), exits (purple) and a planned path (yellow) |
+| ![Path over stairs](docs/images/navigation-stairs.png) | |
+| Path finding across stairs between floor levels | |
 
 ## Building
 
