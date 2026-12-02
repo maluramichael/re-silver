@@ -1,5 +1,6 @@
 // silver.exe: Ansicht für die Meilensteine 1 bis 3 (Bilder, Räume mit Raumdaten, Figuren aus den Original-Daten).
 //   silver.exe [-data <spielverzeichnis>] [-room gebiet/raum [-overlay] [-scroll x,y] | -raw levels/menu.raw |
+//              [-actor chars/david/david.chr[:anim[:x,z[:grad[:waffe[@knoten]]]]] ...] |
 //              -sprite sprites/mouse.spr | -model chars/david/david.chr [-anim chars/anims/run.anm] [-model-yaw grad]]
 //              [-scale n] [-quit s] [-shot datei.bmp] [-shot-at s]
 // Ohne -data: Verzeichnis der Exe. Ohne Ansicht: Titelbild levels/menu.raw.
@@ -24,6 +25,7 @@
 #include "model_view.h"
 #include "platform/window.h"
 #include "room_overlay.h"
+#include "room_scene_view.h"
 
 using namespace silver;
 
@@ -43,6 +45,7 @@ struct Options {
     double shot_at = 1;
     bool overlay = false;
     int scroll_x = 0, scroll_y = 0;
+    std::vector<std::string> actors;  // -actor, mehrfach (app/room_scene_view.h)
 };
 
 Options parse_options() {
@@ -67,6 +70,7 @@ Options parse_options() {
         else if (a == "-shot") o.shot = next();
         else if (a == "-shot-at") o.shot_at = std::atof(next().c_str());
         else if (a == "-overlay") o.overlay = true;
+        else if (a == "-actor") o.actors.push_back(next());
         else if (a == "-scroll") std::sscanf(next().c_str(), "%d,%d", &o.scroll_x, &o.scroll_y);
         else throw std::runtime_error("unbekannte Option " + a);
     }
@@ -108,8 +112,11 @@ int run() {
     std::vector<std::string> rooms;
     size_t room_index = 0;
     std::unique_ptr<ModelView> model_view;
+    std::unique_ptr<RoomSceneView> scene_view;
     RoomView room_view(data);
-    if (!opt.model.empty()) {
+    if (!opt.room.empty() && !opt.actors.empty()) {
+        scene_view.reset(new RoomSceneView(data, opt.room, opt.actors, opt.scroll_x, opt.scroll_y));
+    } else if (!opt.model.empty()) {
         model_view.reset(new ModelView(data, opt.model, opt.anim, float(opt.model_yaw)));
     } else if (!opt.room.empty()) {
         rooms = list_rooms(data);
@@ -143,7 +150,10 @@ int run() {
             }
         }
         page_held = page;
-        if (model_view) {
+        if (scene_view) {
+            scene_view->update(&win, t);
+            scene_view->draw(screen);
+        } else if (model_view) {
             model_view->update(&win, t);
             model_view->draw(screen);
         } else if (room_view.loaded() && room_view.update(win, screen.width(), screen.height())) {
