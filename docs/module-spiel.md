@@ -29,7 +29,9 @@ Stand 02.12.2026, GOG-Fassung 1.23 deutsch. Der Spielkern verbindet die gelesene
 
 ## Wo ein neues Spiel beginnt
 
-Belegt: in `verdante/davhouse` mit `room_state` 1.
+Neu (Meilenstein 8, `docs/module-handlung.md`): ein neues Spiel beginnt mit dem Vorspiel in `verdante/dockside` Zustand 1 ohne David; dessen Skript schickt per 230 nach `verdante/davhouse` Zustand 1, und dort gilt alles Folgende (vermutet aus der Skriptlogik, Begründung in `docs/module-handlung.md`). `GameSession::start_in(GameSession::kHomeRoom)` startet wie bisher direkt in davhouse act1.
+
+Belegt: davhouse act1 beginnt mit `room_state` 1.
 
 - `levels/levels.sct` hat je Raum 16 Wörter (Name, 15 Wörter, `docs/module-navigation.md`). Das Wort an Versatz 8 ist in allen 397 Tabellenräumen 1 (Test `game_new_game`), und `room_state` liegt laut silver-sct `gamevar.c` an `scene_info_p` + 8. Vermutet: `scene_info_p` zeigt genau auf diesen Satz, die Wörter sind die Anfangswerte der Raumzustände. Der Kern legt deshalb beim neuen Spiel alle 15 Wörter je Raum als Raumfelder an (`GameSession::init_scene_fields`).
 - `davhouse.sct` Skript 0 ruft bei `room_state` 1 das Skript, das `log_string("act1")` schreibt, David mit `create_char(&init_position, "HDAVID", 75, 13)` anlegt, den Großvater mit `create_enemy(98, ...)`, die Musik `dfight` startet und David zum Großvater gehen lässt; `door_restriction_p` sperrt die Ausgänge 0 und 1. Kein anderer Raum legt David mit `create_char` an (Erhebung: nur `HDAVID` in davhouse, sonst `get_char_handle(65536)`).
@@ -79,7 +81,7 @@ Bedient von `GameApiImpl` (Bedeutung nach silver-sct, vermutet, wo nicht anders 
 | Sonstiges | 273/118 Eingabesystem, 205 `log_string` | Eingabesystem nur gemerkt; ob 2 die Spielereingabe sperrt, ist offen |
 | Gegenstände | 6, 48, 96, 97, 154, 174 bis 176, 181, 182, 184, 202, 229, 247, 249 über `ItemSink` an `ItemSystem` | `docs/module-gegenstaende.md` |
 | Dialoge | 75 und Verwandte über `DialogRunner` | `docs/module-dialoge.md` |
-| Platzhalter | Kampf 67, 150, 151, 199 (`CombatSink`, Gegner als Figuren) | nächste Runde |
+| Kampf | 1, 2, 13, 15, 19, 25, 47, 55, 67, 72, 81, 92, 129, 150, 151, 199, 210, 214, 263, 266 über `CombatSystem` (Funktionen ohne eigene Methode erst an `CombatSink::script_call`, 174 ohne Gegenstände-Baustein ebenfalls) | `docs/module-kampf.md` |
 
 Alles andere geht an `NullApi::unhandled` (zählt, Standardwerte, Zufall und Zeitgeber aus `engine/script/null_api.h`) und erscheint am Ende im Log (`Skriptfunktionen ohne Umsetzung`). Die Platzhalter zählen dort mit. Häufig ohne Umsetzung (30 Räume je 100 Takte: 2.011 Aufrufe): 138, 211 (Zufall, absichtlich NullApi), 297/213 (Zeitgeber, NullApi), 13, 19, 106, 288.
 
@@ -94,7 +96,7 @@ Raumzustand: `GameVars` lebt über das ganze Spiel; Raumfelder je "gebiet/raum".
 
 ## Eingabe und Befehle (Koop-Vorarbeit)
 
-Die Logik kennt nur `Command` (Raumkoordinaten, nicht Bildschirm). `ClassicInput` übersetzt nach Handbuch S. 6: Linksklick auf den Boden geht (Mausstrahl auf die Böden), Doppelklick (0,4 s, 8 Pixel, eigene Wahl) läuft, Klick auf eine Türfläche (projiziertes Polygon, 6 Pixel Rand) geht hinaus, 1 bis 3 wählt (mit Alt hinzufügen), `'` wählt alle, Tab macht den nächsten gewählten zum primären Helden, Klick auf ein Porträt wählt (über `ui::Hud`). Strg plus Klick (Kampf) ist noch nicht gebaut. Test `game_input`, `game_party`.
+Die Logik kennt nur `Command` (Raumkoordinaten, nicht Bildschirm). `ClassicInput` übersetzt nach Handbuch S. 6: Linksklick auf den Boden geht (Mausstrahl auf die Böden), Doppelklick (0,4 s, 8 Pixel, eigene Wahl) läuft, Klick auf eine Türfläche (projiziertes Polygon, 6 Pixel Rand) geht hinaus, 1 bis 3 wählt (mit Alt hinzufügen), `'` wählt alle, Tab macht den nächsten gewählten zum primären Helden, Klick auf ein Porträt wählt (über `ui::Hud`). Strg plus Klick und die Mausgesten des Kampfs, dazu `ModernInput`: `docs/module-kampf.md` (Steuerung). Test `game_input`, `game_party`.
 
 Determinismus (Test `game_determinism`): zwei Läufe mit derselben Befehlsfolge (gehen, laufen, Ausgang) ergeben denselben `state_hash` (Raum, Takt, Figuren auf 1/16 Einheit, Gruppe, Ausschnitt, alle globalen Spielvariablen, Musik, Raumanimationen); eine andere Folge einen anderen. Zufall kommt nur aus dem festen Generator der NullApi.
 
@@ -147,12 +149,12 @@ Belegt (Test oder Daten): Startraum davhouse mit `room_state` 1 aus levels.sct i
 
 Vermutet: 20 Takte je Sekunde; Wörter der Raumtabelle als Anfangswerte der Raumfelder; Bedeutung der bedienten Funktionen nach Katalog (Tabelle oben); Rückgabe von `play_bgm`; Wiederholen bei `play_2d_anim`; Lautstärke in sfxdefs Wort 3; Porträtwahl.
 
-Offen: Startraum in der Exe und was davor läuft; echte Figurnummern (charstat.sct, engine/gamedata); Nullrichtung und Drehsinn der Gradzahlen in `create_char`; Bedeutung von Eingabesystem 2 und 4, `set_scene_overwrite_act`, Funktion 138, 13, 19, 106, 288; Merker (viertes Argument) von `play_2d_anim`; Dialoge, Gegenstände, Kampf (Platzhalter); Umweg in gno/boilarea; Lauf auf dem XP-Testrechner (in der Werkstatt).
+Offen: Startraum in der Exe und was davor läuft; echte Figurnummern (charstat.sct, engine/gamedata); Nullrichtung und Drehsinn der Gradzahlen in `create_char`; Bedeutung von Eingabesystem 2 und 4, `set_scene_overwrite_act`, Funktion 138, 13, 19, 106, 288; Merker (viertes Argument) von `play_2d_anim`; Umweg in gno/boilarea; Lauf auf dem XP-Testrechner (in der Werkstatt).
 
 ## Nächste Schritte
 
 1. engine/gamedata anbinden (Spieldaten liegen vor, `docs/module-spieldaten.md`): `resolve_animations` und die Figurnummern ersetzen, `CombatSink::enemy_character` mit der Gegnertabelle füllen.
 2. Dialoge: erledigt (`docs/module-dialoge.md`); Skript 1 läuft während des Dialogs weiter, Eingabesystem 4.
-3. Kampf mit Strg-Gesten und `Command::Action`, Gegner-KI (`play_char_ai_script`, Generatoren).
+3. Kampf: erledigt und mit Dialogen, Gegenständen, Magie und Spielstand zusammengeführt, `docs/module-kampf.md` (Figuren aus engine/gamedata, Übungskampf in davhouse mit echten Dialogen bis zum Skriptende, ein Weg für Schaden, Heilung und Tod, Ausrüstung der Helden aus dem Rucksack, Kampfzustand im Spielstand Version 5, Spielablauf mit Lebensbalken, Angriffszeiger, Steuerschema aus den Einstellungen und Game Over). Offen dort: Gegnergeneratoren, KI-Tabellen.
 4. Gegenstände, Kreismenü und Inventar an `ItemSink`: erledigt, `docs/module-gegenstaende.md`.
 5. Modernes Steuerschema und Breitbild nach den Vorbereitungen oben.

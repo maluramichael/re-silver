@@ -22,7 +22,9 @@
 #include "game/savegame.h"
 #include "game/settings.h"
 #include "game/shell_flow.h"
+#include "game/story.h"
 #include "game_app.h"
+#include "game_story.h"
 #include "gfx/surface.h"
 #include "platform/window.h"
 #include "ui/cursor.h"
@@ -49,6 +51,8 @@ struct Options {
     double quit_after = 0;
     std::string shot;
     double shot_at = 1;
+    bool combat_bot = false;  // -combat-bot: Autopilot im Spiel (app/game_combat.h), für Bildbelege
+    std::string controls;     // -controls classic|modern: überschreibt "steuerung" aus silver.ini
 };
 
 Options parse_options() {
@@ -70,6 +74,8 @@ Options parse_options() {
         else if (a == "-quit") o.quit_after = std::atof(next().c_str());
         else if (a == "-shot") o.shot = next();
         else if (a == "-shot-at") o.shot_at = std::atof(next().c_str());
+        else if (a == "-combat-bot") o.combat_bot = true;
+        else if (a == "-controls") o.controls = next();
         else throw std::runtime_error("unbekannte Option für -shell: " + a);
     }
     if (o.data.empty()) o.data = exe_directory();
@@ -85,7 +91,8 @@ constexpr int kScriptFps = 20;
 
 struct ScriptEvent {
     int64_t frame = 0;
-    std::string kind;  // press, release, rpress, rrelease, move, key, type, shot, die, end, chronicler, quit
+    std::string kind;  // press, release, rpress, rrelease, move, key, type, shot, die, end, chronicler, quit,
+                       // goto, var, map (Handlung, docs/module-handlung.md)
     int x = 0, y = 0;
     int key = 0;
     std::string text;
@@ -160,6 +167,20 @@ std::vector<ScriptEvent> parse_script(const std::string& text) {
             e.kind = "shot", e.text = p.size() > 1 ? p[1] : "shot.bmp";
             out.push_back(e);
             f += 1;  // eigenes Bild: folgende Ereignisse wirken erst danach
+        } else if (k == "goto") {
+            // goto,gebiet/raum[,zustand]: Gruppe sofort dorthin (GameSession::debug_goto)
+            e.kind = "goto", e.text = p.size() > 1 ? p[1] : "", e.x = p.size() > 2 ? num(2) : 0;
+            out.push_back(e);
+            f += 1;
+        } else if (k == "var") {
+            // var,wort,wert: Datenwort des Raumskripts (GameSession::debug_set_script_var)
+            e.kind = "var", e.x = num(1), e.y = num(2);
+            out.push_back(e);
+            f += 1;
+        } else if (k == "map") {
+            e.kind = "map";  // Karte geben
+            out.push_back(e);
+            f += 1;
         } else if (k == "die" || k == "end" || k == "chronicler" || k == "quit") {
             e.kind = k;
             out.push_back(e);
@@ -257,6 +278,8 @@ int run_game_shell() {
     std::vector<std::string> warnings;
     Settings settings = load_settings(opt.ini, &warnings);
     for (const std::string& w : warnings) log_line("%s: %s", opt.ini.c_str(), w.c_str());
+    if (opt.controls == "modern") settings.controls = Settings::ControlScheme::Modern;
+    else if (opt.controls == "classic") settings.controls = Settings::ControlScheme::Classic;
     log_line("silver.exe Ablauf, Daten %s, Spielstände %s, Einstellungen %s", data.root().c_str(), opt.saves.c_str(),
              opt.ini.c_str());
 
@@ -288,6 +311,9 @@ int run_game_shell() {
 
     std::unique_ptr<GameView> game;
     std::unique_ptr<VideoView> video;
+    // Filme und Spielende aus den Raumskripten (MovieSink, docs/module-handlung.md).
+    MovieRequests story_movies;
+    std::vector<ScriptEvent> story_events;  // goto, var, map: im nächsten Spielbild ausführen
 
     double video_start = 0;
     bool movie_failed = false;
@@ -319,6 +345,7 @@ int run_game_shell() {
         brightness_table(settings.brightness, lut);
         if (device) apply_audio_settings(settings, *device);
         if (game) game->set_energy_bars(settings.energy_always);
+        if (game) game->set_modern_controls(settings.controls == Settings::ControlScheme::Modern);
         try {
             save_settings(opt.ini, settings);  // Handbuch S. 5: "all settings are automatically saved"
         } catch (const std::exception& e) {
@@ -373,6 +400,7 @@ int run_game_shell() {
                 if (e.kind == "die") ev_die = true;
                 if (e.kind == "end") ev_end = true;
                 if (e.kind == "chronicler") ev_chron = true;
+                if (e.kind == "goto" || e.kind == "var" || e.kind == "map") story_events.push_back(e);
                 if (e.kind == "quit") running = false;
             }
             in.ui.mouse_x = smx, in.ui.mouse_y = smy;
@@ -391,6 +419,7 @@ int run_game_shell() {
             for (int k = 1; k < 256; ++k) {
                 const bool d = win.key_down(k);
                 in.ui.key_pressed[k] = d && !keys[k];
+                in.key_down[k] = d;  // gehaltene Tasten (modernes Schema: W/A/S/D, Schild)
                 keys[k] = d;
             }
             in.alt = win.key_down(VK_MENU), in.ctrl = win.key_down(VK_CONTROL), in.shift = win.key_down(VK_SHIFT);
@@ -481,8 +510,28 @@ int run_game_shell() {
                     ticks = std::min(10, int(tick_acc));
                     tick_acc -= ticks;
                 }
+                GameSession& gs = game->session();
+                for (const ScriptEvent& e : story_events) {
+                    try {
+                        if (e.kind == "goto") gs.debug_goto(e.text, e.x);
+                        if (e.kind == "var") gs.debug_set_script_var(uint32_t(e.x), e.y);
+                        if (e.kind == "map") gs.story().give_map();
+                    } catch (const std::exception& ex) {
+                        log_line("%s: %s", e.kind.c_str(), ex.what());
+                    }
+                }
+                story_events.clear();
                 game->update(in, ticks);
-                if (ev_die || party_defeated(game->session())) {
+                if (!story_movies.movie.empty()) {
+                    flow.play_game_movie(story_movies.movie);
+                    story_movies.movie.clear();
+                } else if (story_movies.ended) {
+                    story_movies.ended = false;
+                    flow.game_completed();
+                    break;
+                }
+                // Tod der Gruppe (CombatSystem, nach der Todesanimation) oder Ereignis "die" im Eingabeskript.
+                if (ev_die || game->party_dead() || party_defeated(game->session())) {
                     flow.party_defeated();
                     game_menu.open(ui::GameMenu::Mode::GameOver, false);
                 }
@@ -546,6 +595,10 @@ int run_game_shell() {
                 stop_sounds();
                 game.reset(new GameView(data, device.get()));
                 game->set_energy_bars(settings.energy_always);
+                game->set_modern_controls(settings.controls == Settings::ControlScheme::Modern);
+                game->set_combat_bot(opt.combat_bot);
+                story_movies = MovieRequests();
+                game->session().set_movie_sink(&story_movies);
                 game->new_game();
                 log_line("Neues Spiel in %s", game->session().room().name.c_str());
                 break;
@@ -556,7 +609,11 @@ int run_game_shell() {
                     stop_sounds();
                     load_session(v->session(), {g.session.data(), g.session.size()});
                     game = std::move(v);
+                    story_movies = MovieRequests();
+                    game->session().set_movie_sink(&story_movies);
                     game->set_energy_bars(settings.energy_always);
+                    game->set_modern_controls(settings.controls == Settings::ControlScheme::Modern);
+                    game->set_combat_bot(opt.combat_bot);
                     game->reset_renderer();
                     log_line("Spielstand %d geladen: \"%s\", %s, Takt %lld", r.slot + 1, g.info.name.c_str(),
                              g.info.room.c_str(), (long long)g.info.ticks);
@@ -573,6 +630,9 @@ int run_game_shell() {
                 break;
             case ShellFlow::Request::Kind::Quit:
                 running = false;
+                break;
+            case ShellFlow::Request::Kind::GameMovieDone:
+                if (game) game->session().finish_movie();  // die Logik läuft weiter
                 break;
             }
         }

@@ -11,6 +11,7 @@
 #include "assets/game_data.h"
 #include "check.h"
 #include "core/file.h"
+#include "game/combat.h"
 #include "game/game_session.h"
 #include "game/magic.h"
 #include "game/savegame.h"
@@ -23,6 +24,12 @@ using namespace silver::game;
 using silver::test::check;
 
 namespace {
+
+std::string fmt(const char* f, double a = 0, double b = 0) {
+    char buf[300];
+    std::snprintf(buf, sizeof(buf), f, a, b);
+    return buf;
+}
 
 const RoomExit* open_exit(const GameSession& s) {
     for (const RoomExit& e : s.room().exits)
@@ -91,7 +98,7 @@ std::string temp_dir(const std::string& name) { return path_join(exe_directory()
 // Neues Spiel (davhouse mit Skript 0 und 1, David, Großvater, Musik) und gno/boilarea mit Raumwechsel.
 SILVER_TEST(savegame_exact) {
     GameData data(game_dir);
-    roundtrip(data, "neues Spiel, Stand bei Takt 100", [](GameSession& s) { s.new_game(); }, 100, 400);
+    roundtrip(data, "neues Spiel, Stand bei Takt 100", [](GameSession& s) { s.start_in(GameSession::kHomeRoom); }, 100, 400);
     roundtrip(data, "boilarea, Stand vor dem Ausgang", [](GameSession& s) { s.start_in("gno/boilarea"); }, 90, 500);
     roundtrip(data, "boilarea, Stand nach dem Raumwechsel",
               [](GameSession& s) {
@@ -106,7 +113,7 @@ SILVER_TEST(savegame_exact) {
 SILVER_TEST(savegame_contents) {
     GameData data(game_dir);
     GameSession s(data);
-    s.new_game();
+    s.start_in(GameSession::kHomeRoom);
     for (int i = 0; i < 40; ++i) s.tick();
     s.vars().set_scene_field("gno/boilarea", GameVars::kRoomState, 7);
     s.vars().set_global(GameVars::kClickedDoor, 3);
@@ -238,7 +245,7 @@ SILVER_TEST(savegame_store) {
     for (int i = 0; i < 5; ++i) store.remove(i);
     check(store.list().size() == 5 && !store.entry(0).used, "leere Ablage: 5 freie Plätze");
     GameSession s(data);
-    s.new_game();
+    s.start_in(GameSession::kHomeRoom);
     for (int i = 0; i < 30; ++i) s.tick();
     SaveGame g = capture_save(s, "Erster Stand");
     std::vector<uint32_t> img(640 * 480, 0x336699);
@@ -348,4 +355,82 @@ SILVER_TEST(savegame_magic_in_flight) {
     const Actor* eb = b.actor(enemy);
     check(ea && eb && ea->hp == eb->hp && ea->hp < ea->hp_max, "gleicher Treffer am Gegner nach dem Laden");
     check(a.state_hash() == b.state_hash(), "gleicher Zustand 60 Takte nach dem Laden");
+}
+
+// Spielstand Version 5: mitten im Kampf speichern (ein Hieb läuft, Gegner verletzt, Gegner-KI greift an), in eine
+// andere Session laden, mit denselben Befehlen weiterspielen: gleicher Ausgang (Lebenspunkte, Tote, Zustand).
+SILVER_TEST(savegame_combat_midfight) {
+    GameData data(game_dir);
+    static constexpr int32_t kGrunt = 156;  // chartemp.sct "fsgrunt"
+    auto prepare = [](GameSession& s) {
+        s.start_in("gno/boilarea", 0);
+        s.magic().enemy_ai = false;
+        s.tick();
+        const Actor* d = s.primary_actor();
+        const float dz[2] = {260, -300};
+        for (int k = 0; k < 2; ++k) {
+            Vec3 p = d->position + Vec3{180, 0, dz[k]}, g;
+            if (s.room().mesh.ground(p, g)) p = g;
+            s.combat()->spawn_enemy(kGrunt, k, p, 180);
+        }
+    };
+    // David schlägt alle 4 Takte den nächsten Gegner, wenn er frei ist (hängt nur vom Zustand ab).
+    auto play = [](GameSession& s) {
+        const Actor* d = s.primary_actor();
+        const CombatSystem* cs = s.combat();
+        if (!d || d->dead) return;
+        const Fighter* f = cs->fighter(d->handle);
+        const int32_t foe = cs->nearest_hostile(d->handle, 3000, 0);
+        if (foe && f && f->phase == Phase::Idle && s.ticks() % 4 == 0) s.submit(Command::act(Command::Action::Slash, foe));
+    };
+    auto midfight = [](const GameSession& s) {
+        bool swing = false, hurt = false;
+        for (const auto& kv : s.actors()) {
+            const Fighter* f = s.combat()->fighter(kv.first);
+            if (f && (f->phase == Phase::Attack || f->phase == Phase::Hit)) swing = true;
+            if (kv.second.enemy && kv.second.hp < kv.second.hp_max && !kv.second.dead) hurt = true;
+        }
+        return swing && hurt;
+    };
+    GameSession a(data);
+    prepare(a);
+    std::vector<uint8_t> state;
+    for (int i = 0; i < 400 && state.empty(); ++i) {
+        play(a);
+        a.tick();
+        if (midfight(a) && can_save(a)) state = save_session(a);
+    }
+    check(!state.empty(), fmt("gespeichert mitten im Kampf (Takt %.0f, ein Hieb oder Treffer läuft, Gegner verletzt)",
+                              double(a.ticks())));
+    if (state.empty()) return;
+    GameSession b(data);
+    b.start_in("gno/goingdwn");
+    load_session(b, {state.data(), state.size()});
+    check(a.state_hash() == b.state_hash(), "gleicher Zustand direkt nach dem Laden");
+    int same = 0, n = 0;
+    for (int i = 0; i < 600; ++i) {
+        play(a), play(b);
+        a.tick(), b.tick();
+        ++n;
+        same += a.state_hash() == b.state_hash();
+    }
+    // Ausgang: lebende Gegner und Summe der Lebenspunkte aller Figuren.
+    auto summary = [](const GameSession& s, int& alive, int& hp) {
+        alive = 0, hp = 0;
+        for (const auto& kv : s.actors()) {
+            alive += kv.second.enemy && !kv.second.dead ? 1 : 0;
+            hp += kv.second.hp;
+        }
+    };
+    int alive_a = 0, hp_a = 0, alive_b = 0, hp_b = 0;
+    summary(a, alive_a, hp_a);
+    summary(b, alive_b, hp_b);
+    std::printf("     nach 600 Takten: lebende Gegner %d / %d, Lebenspunkte gesamt %d / %d\n", alive_a, alive_b, hp_a, hp_b);
+    check(same == n, fmt("600 Takte nach dem Laden in jedem Takt gleicher Zustand (%.0f von %.0f)", same, n));
+    check(alive_a < 2 && alive_a == alive_b && hp_a == hp_b, "gleicher Ausgang: Gegner gefallen, gleiche Lebenspunkte");
+    const Fighter* fa = a.combat()->fighter(a.primary_actor()->handle);
+    const Fighter* fb = b.combat()->fighter(b.primary_actor()->handle);
+    check(fa && fb && fa->hits_dealt == fb->hits_dealt && fa->hits_taken == fb->hits_taken,
+          fmt("Trefferzähler Davids gleich (%.0f ausgeteilt, %.0f eingesteckt)", fa ? fa->hits_dealt : -1,
+              fa ? fa->hits_taken : -1));
 }

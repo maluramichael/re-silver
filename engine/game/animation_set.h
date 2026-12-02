@@ -7,6 +7,8 @@
 
 namespace silver {
 class GameData;
+struct CharacterInfo;
+struct GameDatabase;
 }
 
 namespace silver::game {
@@ -26,8 +28,14 @@ namespace silver::game {
 //   - Werte: HP und MAGIC aus Skript 0 der Figurendatei (Spielvariablen character_stats_p + 28 und + 32).
 //   - Geschwindigkeit: Fortbewegung von Knoten 0 je Bild in der Geh- bzw. Laufanimation (walk.anm 228 Einheiten in
 //     30 Bildern, docs/module-figuren.md); ein Bild = ein Logiktakt (docs/module-spiel.md).
+//
+// Seit der Kampfrunde: kennt engine/gamedata die Figur (GameDatabase::character(Ordner)), kommen Modell, Stehen,
+// Gehen, Laufen, Werte und Figurnummer von dort (provisional = false, info zeigt auf den Datenbankeintrag); die
+// Heuristik oben bleibt der Rückfall für Kennungen ohne Datenbankeintrag.
 struct AnimationSet {
-    bool provisional = true;   // immer true, solange die Heuristik gilt
+    bool provisional = true;   // true: nur Heuristik, false: aus engine/gamedata
+    const silver::CharacterInfo* info = nullptr;  // Datenbankeintrag, nullptr ohne
+    int32_t char_handle = 0;   // Figurnummer aus charstat.sct (David 65536), 0 ohne Eintrag
     std::string id;            // Kennung wie im Skript
     std::string folder;        // chars/<folder>/, leer wenn nicht gefunden
     std::string model;         // Pfad unter silver/, leer = unsichtbar (Gegenstände, unbekannte Figuren)
@@ -56,14 +64,21 @@ public:
     const AnimationSet& get(const std::string& character_id);
     // Animation nach Namen ("pfew", "stdstill"): erst chars/<folder>/, dann chars/anims/. nullptr, wenn keine.
     const AnimInfo* anim(const std::string& folder, const std::string& name);
+    // Animation nach Pfad unter silver/ ("chars/david/revslice.an2"), nullptr, wenn keine.
+    const AnimInfo* anim_file(const std::string& rel);
     // Ordner einer Kennung (Heuristik oben), leer wenn keiner.
     std::string folder_for(const std::string& character_id) const;
     // Allgemeine Bewegungstabelle aus gen_anim.sct: Ereignis -> Name.
     const std::map<int, std::string>& general_table();
+    // Spieldaten (engine/gamedata), einmal je Spielverzeichnis geladen und im Prozess geteilt (rund 340 ms).
+    // nullptr, wenn das Laden scheitert (dann gilt nur die Heuristik).
+    const silver::GameDatabase* database();
 
 private:
     AnimationSet resolve(const std::string& id);
     const GameData& data_;
+    const silver::GameDatabase* db_ = nullptr;
+    bool db_tried_ = false;
     std::set<std::string> chr_files_;  // "chars/imp/imp.chr", klein
     std::map<std::string, std::unique_ptr<AnimationSet>> sets_;
     std::map<std::string, std::unique_ptr<AnimInfo>> anims_;  // Schlüssel: Pfad; nullptr = fehlt

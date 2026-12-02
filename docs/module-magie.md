@@ -18,7 +18,7 @@ Stand 02.12.2026, GOG-Fassung 1.23 deutsch (Build 22789). Code: `engine/game/mag
 | `engine/game/magic_fx.h/.cpp` | Effektskripte aus `fxscrdef.sct` lesen und abspielen (Licht- und Ausblendstufe, Töne) |
 | `engine/game/magic_api.cpp` | Skriptfunktionen 64, 232, 244, 246, 286 als Methoden von `GameApiImpl` |
 | `engine/game/magic_input.h/.cpp` | `MagicInput`: Bedienung klassisch (Strg plus Klick, F1 bis F3, 8) und modern (1 bis 8, Q, E) |
-| `engine/game/damage.h/.cpp` | `apply_damage`, `apply_heal`, `is_defeated`: schmale Schnittstelle für Magie und Kampf |
+| `engine/game/damage.h/.cpp` | `apply_damage`, `apply_heal`, `is_defeated`: schmale Schnittstelle für Magie und Kampf, geht an `CombatSystem::take_damage`/`heal` |
 | `engine/scene/effects_sprite.h/.cpp` | Effektblätter laden, Alpha-Tabellen, Billboards mit Raumkamera und Verdeckung, Striche, Lichtstufe |
 | `engine/scene/effects_particles.h/.cpp` | Teilchen ohne Zustand für RAIN, SNOW, DRIP, SJET, FIRE, FHOLE, SPARK, ROCKFALL, WISP und eigene (AREA, DOOR, TELE, HEAL) |
 | `app/magic_view.h/.cpp` | liest `MagicSystem` und zeichnet in die Raumszene des Spiels |
@@ -48,7 +48,7 @@ DamageResult r = apply_damage(session, ziel, d); // r.dealt, r.killed
 apply_heal(session, ziel, 30);
 ```
 
-Schaden: der Aufrufer rechnet mit `engine/gamedata/rules.h` (Zauber: `rules::spell_damage` und `rules::apply_armour`), `apply_damage` bucht nur. Fällt `hp` auf 0, spielt ein Gegner seine Todesanimation (Platz 38 "DieTwist" der Bewegungstabelle oder seine Überschreibung), bleibt am letzten Bild 3 s liegen und verlässt dann den Raum; Helden bleiben stehen (Entscheidung beim Spielablauf). Hat der Kampf-Baustein eine eigene Schnittstelle, wird beim Zusammenführen angeglichen.
+Schaden: der Aufrufer rechnet mit `engine/gamedata/rules.h` (Zauber: `rules::spell_damage` und `rules::apply_armour`), `apply_damage` bucht nur. Seit der Zusammenführung mit dem Kampf (02.12.2026) gibt es einen Weg für Leben und Tod (`docs/module-kampf.md`, Abschnitt "Schaden und Heilung"): `apply_damage` und `apply_heal` gehen an `CombatSystem`, ein Zaubertreffer zählt wie ein Hieb (Merker "getroffen", Trefferzähler, der Getroffene wird aufmerksam und nimmt den Zaubernden als Ziel, Trefferanimation), bei 0 stirbt die Figur über `CombatSystem::kill` (Gegner: Todesanimation Platz 38, Liegezeit, Raum verlassen; Helden: nächster Held primär, alle tot: Game Over im Spielablauf). `MagicSystem::note_defeat` merkt dann nur das Ereignis `Defeat`; die eigene Todesanimation der Magie (3 s liegen, dann den Raum verlassen) gilt nur noch mit einem fremden `CombatSink`. Lebenspunkte stehen in `Actor::hp`/`hp_max`, Mana allein bei der Magie (`Actor::mp`/`mp_max`, Erholung hier, nicht im Kampf).
 
 ## Kugeln und Zauber
 
@@ -143,6 +143,7 @@ Aufruf: `silver.exe -data <spiel> -game palace/s_throne -orbs 0,1,3,4 [-orb-leve
 Alles in `MagicSystem` ist einfache Daten ohne Zeiger auf Bilddaten (Kennungen und Takte sind Logikwerte):
 
 - dauerhaft: `owned_` (Kugeln der Gruppe), `uses_` (Einsätze je Kugel, daraus die Stufe), `heroes_` je Held (`HeroMagic`: ausgerüstete Kugel, gewählte Stufe je Kugel, Bruchteil der Magieerholung, `ready_tick`, `last_orb`); Mana selbst steht in `Actor::mp`/`mp_max`.
+- Stand: im Spielstand seit Version 4 (`MagicSystem::write_state`); `dying_` ist seit der Zusammenführung mit dem Kampf nur noch für Sessions ohne `CombatSystem` belegt (der Tod steht in `Actor::dead` und im Kampfzustand, Spielstand Version 5).
 - im Raum, mit Dauer: `effects_` (`Effect`: Art, Bild als Blattname/Animation/Bilder/Art/Tabelle/Größe, Emitter mit Name, Lagen, Richtung, Zahl, Halbmesser, Saat, Dauer, Lage, Figur, Versatz, Start, Ende, Effektskript als Liste und Nummer), `projectiles_`, `pending_` (Zauber zwischen Animation und Abschuss), `dying_` (Figur, Takt des Verlassens), `slowed_` (Figur, Ende) zusammen mit `Actor::time_scale`, `enemy_ready_`.
 - Zufall: `rng_` (xorshift64), `next_` (nächste Effektkennung).
 - nicht speichern: `events_` (Prüfhilfe), `look_ticks_` und `sprites_` (Zwischenspeicher, aus den Daten neu ableitbar).

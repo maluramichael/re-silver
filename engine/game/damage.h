@@ -5,14 +5,15 @@ namespace silver::game {
 
 class GameSession;
 
-// Schmale Schnittstelle für Schaden und Heilung an Figuren, für Magie (engine/game/magic.h) und Kampf. Die Rechnung
-// (Trefferchance, Waffe, Zauberstärke, Rüstung) macht der Aufrufer mit engine/gamedata/rules.h; hier wird nur der
-// fertige Betrag auf die Lebenspunkte der Figur (Actor::hp) gebucht. Deterministisch, ohne Zufall.
+// Schmale Schnittstelle für Schaden und Heilung an Figuren, für Magie (engine/game/magic.h), Skripte und alles, was
+// nicht selbst ein Nahkampfhieb ist. Die Rechnung (Trefferchance, Waffe, Zauberstärke, Rüstung) macht der Aufrufer
+// mit engine/gamedata/rules.h; hier wird nur der fertige Betrag gebucht. Deterministisch, ohne Zufall.
 //
-// Tod (eigene Regel, docs/module-magie.md): fällt hp auf 0, gilt die Figur als besiegt. Helden bleiben stehen (was
-// dann geschieht, entscheidet der Spielablauf); andere Figuren spielen ihre Todesanimation (Platz 38 "DieTwist" der
-// Bewegungstabelle, docs/module-spieldaten.md) und verlassen danach den Raum. Beim Zusammenführen mit dem Kampf
-// wird diese Schnittstelle angeglichen.
+// Ein Weg für Leben und Tod (docs/module-kampf.md): mit CombatSystem (Regelfall) gehen Schaden und Heilung durch
+// CombatSystem::take_damage/heal. Lebenspunkte stehen in Actor::hp/hp_max (gespiegelt im Objektfeld
+// character_stats_p + 28 für die Skripte), ein Zaubertreffer zählt wie ein Hieb (Merker "getroffen",
+// Trefferzähler, der Getroffene wird aufmerksam), bei 0 stirbt die Figur über CombatSystem::kill (Gegner:
+// Todesanimation, Liegezeit, verlassen den Raum; Helden: nächster Held wird primär, alle tot: party_dead).
 
 enum class DamageKind : uint8_t { Melee, Ranged, Magic, Script };
 

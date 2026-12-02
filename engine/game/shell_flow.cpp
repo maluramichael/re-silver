@@ -31,6 +31,10 @@ void ShellFlow::request(Request::Kind k, int slot, const std::string& movie) {
 void ShellFlow::play_next_movie() {
     if (movies_.empty()) {
         movie_.clear();
+        if (game_movie_) {
+            game_movie_ = false;
+            request(Request::Kind::GameMovieDone);
+        }
         go(after_movies_);
         return;
     }
@@ -42,6 +46,7 @@ void ShellFlow::play_next_movie() {
 
 void ShellFlow::start(bool with_intro) {
     in_game_ = false;
+    game_movie_ = false;
     movies_.clear();
     for (const std::string& m : startup_movies(with_intro)) movies_.push_back(m);
     after_movies_ = State::MainMenu;
@@ -153,10 +158,20 @@ void ShellFlow::party_defeated() {
     if (state_ == State::Playing) go(State::GameOver);
 }
 
+void ShellFlow::play_game_movie(const std::string& movie) {
+    if (state_ != State::Playing) return;
+    movies_.clear();
+    movies_.push_back(movie);
+    after_movies_ = State::Playing;
+    game_movie_ = true;
+    play_next_movie();
+}
+
 void ShellFlow::game_completed() {
     if (state_ != State::Playing) return;
     request(Request::Kind::EndGame);
     in_game_ = false;
+    game_movie_ = false;
     movies_.clear();
     movies_.push_back(kEndMovie);
     after_movies_ = State::MainMenu;
@@ -184,7 +199,7 @@ bool party_defeated(const GameSession& s) {
     if (s.party().empty()) return false;
     for (const PartyMember& m : s.party()) {
         const Actor* a = s.actor(m.handle);
-        if (a && (a->hp > 0 || a->hp_max <= 0)) return false;  // ohne bekannte Werte gilt der Held als lebend
+        if (a && !a->dead && (a->hp > 0 || a->hp_max <= 0)) return false;  // ohne Werte gilt der Held als lebend
     }
     return true;
 }

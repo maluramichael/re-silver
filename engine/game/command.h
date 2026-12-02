@@ -38,8 +38,10 @@ struct Command {
                       // sonst Fernzauber auf `target_actor` oder, ohne Ziel, auf den Punkt `target`
     };
 
-    // Aktionen nach Handbuch S. 6 und 7 (klassisch: Strg plus Maus; modern: eigene Tasten).
-    enum class Action : uint8_t { None, Slash, SwipeLeft, SwipeRight, Lunge, Backslash, Special, Dodge, Shield, Cast };
+    // Aktionen nach Handbuch S. 6 und 7 (klassisch: Strg plus Maus; modern: eigene Tasten). Ranged: Fernwaffe
+    // abfeuern (Handbuch S. 7 "Fire ranged weapon"). Shield gilt einen Takt und wird gehalten, solange der Befehl
+    // je Takt wiederkommt (docs/module-kampf.md).
+    enum class Action : uint8_t { None, Slash, SwipeLeft, SwipeRight, Lunge, Backslash, Special, Dodge, Shield, Cast, Ranged };
 
     Kind kind = Kind::None;
     int player = 0;          // Spieler, der den Befehl gibt (Koop später; heute immer 0)
@@ -75,6 +77,7 @@ struct Command {
     int orb = -1;            // SelectOrb: Kugel 0 bis 7 (Reihenfolge der item_table: Feuer ... Licht)
     int level = -1;          // SelectOrb: Stufe 0 bis 2
     bool area = false;       // CastSpell: Flächenzauber
+    bool has_point = false;    // Action: `target` ist ein Bodenpunkt, zu dem sich der Held dreht (Klick ins Leere)
 
     static Command move_to(const Vec3& p, bool run) {
         Command c;

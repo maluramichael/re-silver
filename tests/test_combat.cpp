@@ -1,0 +1,617 @@
+// Kampf (engine/game/combat*, docs/module-kampf.md) ohne Fenster: Figuren aus engine/gamedata, Treffer bei
+// Reichweite, Verfehlen außerhalb, Schaden und Tod, Schild und Ausweichen, Gegner nähert sich und greift an,
+// Gesten des klassischen Schemas, modernes Schema, der Übungskampf in verdante/davhouse bis zu seinem Skriptende,
+// Determinismus.
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+#include "assets/animation.h"
+#include "assets/game_data.h"
+#include "assets/model.h"
+#include "check.h"
+#include "core/file.h"
+#include "game/combat.h"
+#include "game/dialog_runner.h"
+#include "game/game_session.h"
+#include "game/input.h"
+#include "gamedata/rules.h"
+#include "gfx/model_draw.h"
+#include "script/vm.h"
+
+using namespace silver;
+using namespace silver::game;
+using silver::test::check;
+
+namespace {
+
+float dist_xz(const Vec3& a, const Vec3& b) { return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z)); }
+
+std::string fmt(const char* f, double a = 0, double b = 0, double c = 0) {
+    char buf[300];
+    std::snprintf(buf, sizeof(buf), f, a, b, c);
+    return buf;
+}
+
+constexpr int32_t kGrunt = 156;  // chartemp.sct: "fsgrunt" (davhouse act2: start_grunt)
+
+// Prüfraum: gno/boilarea (ohne Gegner im Skript). David steht an der Ankunft; Punkt in Blickrichtung im Abstand d.
+Vec3 ahead(const Actor& a, float d, float turn = 0) {
+    const float r = (a.yaw + turn) * 3.14159265f / 180.0f;
+    return a.position + Vec3{std::sin(r) * d, 0, std::cos(r) * d};
+}
+
+struct Arena {
+    GameSession s;
+    CombatSystem* cs;
+    explicit Arena(const GameData& data) : s(data) {
+        s.start_in("gno/boilarea");
+        cs = s.combat();
+        for (int i = 0; i < 5; ++i) s.tick();
+    }
+    const Actor& david() { return *s.primary_actor(); }
+    int32_t spawn(float d, float turn = 0, bool hold = true) {
+        const int32_t h = cs->spawn_enemy(kGrunt, 0, ahead(david(), d, turn), 0);
+        if (h && hold) {
+            int32_t r = 0;
+            const int32_t args[] = {h, -1};
+            cs->script_call(1, args, 2, r);  // fn_1(x, -1): steht still
+        }
+        return h;
+    }
+    void run(int ticks) {
+        for (int i = 0; i < ticks; ++i) s.tick();
+    }
+    int count(CombatEvent::Kind k, int32_t attacker = 0) const {
+        int n = 0;
+        for (const CombatEvent& e : cs->events())
+            if (e.kind == k && (!attacker || e.attacker == attacker)) ++n;
+        return n;
+    }
+};
+
+}  // namespace
+
+// Figuren und Gegner aus engine/gamedata statt der Heuristik; Figurnummern aus charstat.sct.
+SILVER_TEST(combat_data) {
+    GameData data(game_dir);
+    GameSession s(data);
+    s.start_in(GameSession::kHomeRoom);  // new_game() beginnt mit dem Vorspiel ohne David
+    const Actor* d = s.primary_actor();
+    check(d && d->set && !d->set->provisional && d->set->info, "David kommt aus engine/gamedata (nicht vorläufig)");
+    check(d && d->handle_id == 65536, "David: Figurnummer 65536 aus charstat.sct");
+    check(d && d->hp == 96 && d->hp_max == 96, fmt("David: HP %.0f von %.0f (david.sct 96)", d ? d->hp : 0, d ? d->hp_max : 0));
+    CombatSystem* cs = s.combat();
+    check(cs != nullptr, "Session legt CombatSystem an");
+    if (!cs || !d) return;
+    const ItemInfo* w = cs->weapon_item(d->handle);
+    check(w && w->id == 16, "David führt das Kurzschwert 16 (david.sct fn_84(script_object, 16))");
+    check(w && w->reach == 160, fmt("Kurzschwert: Wort 15 = %.0f (Reichweite, vermutet)", w ? w->reach : 0));
+    check(std::fabs(cs->melee_reach(d->handle) - 230) < 1, fmt("David: Nahkampfreichweite %.0f", cs->melee_reach(d->handle)));
+    const GameDatabase* db = cs->database();
+    const CharacterInfo* sg = db ? db->character("sgrunt") : nullptr;
+    check(sg && sg->handle == 4128768, fmt("sgrunt: Kennung %.0f = 63 << 16 (davhouse wartet auf 4128768 und 4128771)",
+                                         sg ? sg->handle : 0));
+    check(cs->enemy_character(kGrunt) == "fsgrunt", "Gegnertyp 156 = fsgrunt (chartemp.sct)");
+    check(cs->enemy_character(98) == "hgrandad.", "Gegnertyp 98 = hgrandad. (davhouse act1)");
+    // Der Großvater aus davhouse act1 ist jetzt sichtbar und trägt seine Figurnummer.
+    const Actor* g = nullptr;
+    for (const auto& kv : s.actors())
+        if (kv.second.enemy) g = &kv.second;
+    check(g && g->set && g->set->model == "chars/grandad/grandad.chr", "Großvater sichtbar (chars/grandad/grandad.chr)");
+    check(g && g->handle_id == 393216, fmt("Großvater: Figurnummer %.0f (charstat GRANDAD 393216)", g ? g->handle_id : 0));
+    check(cs->side(g ? g->handle : 0) == Side::Neutral, "Großvater ist zu Beginn kein Feind (Vorsilbe h, Punkt)");
+    // Angriffsanimationen der Codes aus davhouse: David löst sie in seinem Ordner auf (AN2).
+    const CharacterInfo* dc = d->set->info;
+    int found = 0;
+    for (int slot : {0, 10, 12, 14, 16, 17})
+        for (const AnimEntry& e : dc->anims.attack)
+            if (e.group == 2 && e.slot == slot && !e.file.empty()) {
+                ++found;
+                std::printf("     Gruppe 2 Platz %2d: %-10s %-26s Code %d, Treffer Bild %d bis %d\n", slot, e.name.c_str(),
+                            e.file.c_str(), e.attack.code, e.attack.hit_from, e.attack.hit_to);
+                break;
+            }
+    check(found == 6, fmt("David: Schwertangriffe für alle 6 Übungscodes vorhanden (%.0f)", found));
+}
+
+// Treffer bei Reichweite, Schaden nach rules.h, Verfehlen außerhalb von Reichweite und Winkel.
+SILVER_TEST(combat_reach) {
+    GameData data(game_dir);
+    Arena a(data);
+    a.cs->set_always_hit(true);
+    const int32_t near = a.spawn(180);
+    check(near != 0, "Grunt angelegt");
+    if (!near) return;
+    const Actor* g = a.s.actor(near);
+    const int hp0 = g->hp;
+    a.s.submit(Command::act(Command::Action::Slash, near));
+    a.run(40);
+    const CharStats ds = a.cs->database()->character("david")->stats;
+    const CharStats gs = a.cs->database()->character("sgrunt")->stats;
+    const int expect = rules::apply_armour(
+        rules::melee_damage(ds, a.cs->database()->item(16), rules::AttackKind::Quick, 0.5), gs);
+    g = a.s.actor(near);
+    check(g && hp0 - g->hp == expect, fmt("Treffer aus 180: Schaden %.0f, erwartet %.0f (Kurzschwert 7 + STR 46/10, Rüstung 6)",
+                                          g ? hp0 - g->hp : -1, expect));
+    check(a.count(CombatEvent::Hit, a.david().handle) == 1, "ein Treffer");
+    const Fighter* gf = a.cs->fighter(near);
+    check(gf && gf->hits_taken == 1, "Grunt zählt einen Treffer");
+    check(a.s.vars().object_field(near, 4, 60) == 1, "character_combat_p+60 am Getroffenen gesetzt");
+    check(a.s.vars().object_field(a.david().handle, 4, 44) == attack_code::kQuick, "character_combat_p+44 = 28 (schneller Hieb)");
+
+    // Außer Reichweite: 600 Einheiten vor David, Hieb ins Leere.
+    Arena b(data);
+    b.cs->set_always_hit(true);
+    const int32_t far = b.spawn(600);
+    const int hpf = b.s.actor(far)->hp;
+    b.s.submit(Command::act(Command::Action::Slash, 0));
+    b.run(40);
+    check(b.count(CombatEvent::Swing, b.david().handle) == 1 && b.count(CombatEvent::Hit) == 0,
+          "Hieb außer Reichweite (600): geschwungen, kein Treffer");
+    check(b.s.actor(far)->hp == hpf, "Grunt in 600 unverletzt");
+
+    // Hinter David in Reichweite: der schnelle Hieb trifft nur vorn (±50 Grad), der Hieb nach hinten (Rückhand,
+    // Drehung um 180 Grad) trifft.
+    Arena c(data);
+    c.cs->set_always_hit(true);
+    const int32_t back = c.spawn(180, 180);
+    const float yaw0 = c.david().yaw;
+    Command q = Command::act(Command::Action::Slash, 0);
+    q.has_point = true;
+    q.target = ahead(c.david(), 300);
+    c.s.submit(q);
+    c.run(40);
+    check(c.count(CombatEvent::Hit) == 0, "Grunt hinter David: schneller Hieb nach vorn verfehlt");
+    check(std::fabs(c.david().yaw - yaw0) < 1, "David blickt weiter nach vorn");
+    c.s.submit(Command::act(Command::Action::Backslash, 0));
+    c.run(60);
+    check(c.count(CombatEvent::Hit, c.david().handle) == 1, "Hieb nach hinten (rslc180) trifft den Grunt hinter David");
+}
+
+// Schaden bis zum Tod: Todesanimation, zählt nicht mehr, verschwindet nach der Liegezeit.
+SILVER_TEST(combat_death) {
+    GameData data(game_dir);
+    Arena a(data);
+    a.cs->set_always_hit(true);
+    const int32_t g = a.spawn(180);
+    check(a.cs->enemies_alive() == 1, "ein lebender Feind (get_num_of_enemies)");
+    int swings = 0;
+    for (; swings < 10 && a.s.actor(g) && !a.s.actor(g)->dead; ++swings) {
+        a.s.submit(Command::act(Command::Action::Slash, g));
+        a.run(30);
+    }
+    const Actor* ga = a.s.actor(g);
+    check(ga && ga->dead && ga->hp == 0, fmt("Grunt (HP 15) tot nach %.0f Hieben", swings));
+    check(a.count(CombatEvent::Death) == 1, "Todesereignis");
+    check(a.cs->enemies_alive() == 0, "kein lebender Feind mehr");
+    check(ga && ga->hold && ga->anim.find("die") != std::string::npos, "Todesanimation bleibt auf dem letzten Bild");
+    a.run(120);
+    check(a.s.actor(g) == nullptr, "nach Todesanimation und Liegezeit aus dem Raum");
+}
+
+// Schild fängt ab, Ausweichen verhindert Schaden.
+SILVER_TEST(combat_defense) {
+    GameData data(game_dir);
+    Arena a(data);
+    a.cs->set_always_hit(true);
+    a.cs->equip(a.david().handle, 48);  // Holzschild (woodshld, davhouse Schildübung)
+    const int sh0 = a.david().shield;
+    check(sh0 > 0, fmt("Holzschild: Stärke %.0f (Wort 20)", sh0));
+    const int32_t g = a.spawn(170);
+    const int hp0 = a.david().hp;
+    int32_t r = 0;
+    const int32_t args[] = {g, a.david().handle};
+    a.cs->script_call(13, args, 3, r);  // Grunt: char_play_attack_anim(Grunt, 28, ...) als echter Hieb
+    a.cs->attack(g, a.david().handle, 0);
+    for (int i = 0; i < 30; ++i) {
+        a.s.submit(Command::act(Command::Action::Shield, 0));
+        a.s.tick();
+    }
+    check(a.count(CombatEvent::Blocked) >= 1, "Schild hält den Hieb");
+    check(a.david().hp == hp0 && a.david().shield < sh0, fmt("keine Lebenspunkte verloren, Schild %.0f -> %.0f", sh0, a.david().shield));
+
+    Arena b(data);
+    b.cs->set_always_hit(true);
+    const int32_t g2 = b.spawn(170);
+    b.cs->attack(g2, b.david().handle, 0);
+    int dodges = 0;
+    for (int i = 0; i < 120 && b.count(CombatEvent::Swing, g2) < 3; ++i) {
+        const Fighter* f = b.cs->fighter(g2);
+        if (f && f->phase == Phase::Attack && !f->hit_done && b.cs->fighter(b.david().handle)->phase == Phase::Idle) {
+            b.s.submit(Command::act(Command::Action::Dodge, 0));
+            ++dodges;
+        }
+        b.s.tick();
+    }
+    check(dodges > 0 && b.count(CombatEvent::Dodged) >= 1, fmt("Ausweichen: %.0f ausgewichene Hiebe", b.count(CombatEvent::Dodged)));
+}
+
+// Gegner bemerkt David, nähert sich und greift an.
+SILVER_TEST(combat_enemy_ai) {
+    GameData data(game_dir);
+    Arena a(data);
+    const int32_t g = a.spawn(900, 0, false);
+    check(g != 0, "Grunt in 900 angelegt, KI an");
+    const float d0 = dist_xz(a.s.actor(g)->position, a.david().position);
+    int first_swing = -1;
+    for (int i = 0; i < 400 && first_swing < 0; ++i) {
+        a.s.tick();
+        if (a.count(CombatEvent::Swing, g) > 0) first_swing = i;
+    }
+    const float d1 = dist_xz(a.s.actor(g)->position, a.david().position);
+    check(first_swing > 0, fmt("Grunt greift nach %.0f Takten an (Abstand vorher %.0f, dann %.0f)", first_swing, d0, d1));
+    check(d1 < 400, "Grunt hat sich genähert");
+    check(a.s.actor(g)->engaged == a.david().handle, "Grunt kämpft mit David");
+    a.run(400);
+    check(a.david().hp < a.david().hp_max, fmt("David verletzt: HP %.0f von %.0f", a.david().hp, a.david().hp_max));
+}
+
+// Gefährten kämpfen mit (Handbuch S. 7: die Nebenhelden greifen weiter an, bis der Gegner tot ist).
+SILVER_TEST(combat_companion) {
+    GameData data(game_dir);
+    Arena a(data);
+    const int32_t jug = a.s.add_hero("hjug");
+    a.run(5);
+    const int32_t g = a.spawn(500, 30, false);
+    a.run(200);
+    check(a.count(CombatEvent::Swing, jug) > 0, "Jug greift den Grunt von selbst an");
+    check(a.cs->fighter(jug) && a.cs->weapon_item(jug), "Jug führt seine Grundwaffe (jug.sct fn_84(…, 20))");
+    a.run(800);
+    const Actor* ga = a.s.actor(g);
+    check(!ga || ga->dead, "Grunt fällt ohne Zutun des Spielers");
+}
+
+// Klassische Gesten (Handbuch S. 6, 7) zu Befehlen.
+SILVER_TEST(combat_input_classic) {
+    GameData data(game_dir);
+    Arena a(data);
+    ClassicInput in;
+    std::vector<Command> out;
+    InputFrame f;
+    double t = 1.0;
+    auto step = [&](bool ctrl, bool ldown, bool rdown, int x, int y) {
+        InputFrame n;
+        n.ctrl = ctrl;
+        n.ui.mouse_x = x, n.ui.mouse_y = y;
+        n.ui.left_down = ldown, n.ui.right_down = rdown;
+        n.ui.left_pressed = ldown && !f.ui.left_down;
+        n.ui.left_released = !ldown && f.ui.left_down;
+        n.ui.right_pressed = rdown && !f.ui.right_down;
+        n.ui.right_released = !rdown && f.ui.right_down;
+        n.ui.time = t;
+        t += 0.05;
+        f = n;
+        in.update(n, a.s, out);
+    };
+    auto actions = [&]() {
+        std::vector<Command::Action> v;
+        for (const Command& c : out)
+            if (c.kind == Command::Kind::Action) v.push_back(c.action);
+        out.clear();
+        return v;
+    };
+    auto only = [&](Command::Action want) {
+        std::vector<Command::Action> v = actions();
+        return v.size() == 1 && v[0] == want;
+    };
+    step(true, true, false, 320, 300);
+    step(true, false, false, 320, 300);
+    check(only(Command::Action::Slash), "Strg plus Klick: schneller Hieb");
+    step(true, true, false, 320, 300);
+    step(true, true, false, 290, 302);
+    step(true, false, false, 290, 302);
+    check(only(Command::Action::SwipeLeft), "Strg, Taste gehalten, Maus nach links: Schwung links");
+    step(true, true, false, 320, 300);
+    step(true, true, false, 350, 299);
+    step(true, false, false, 350, 299);
+    check(only(Command::Action::SwipeRight), "Maus nach rechts: Schwung rechts");
+    step(true, true, false, 320, 300);
+    step(true, true, false, 321, 270);
+    step(true, false, false, 321, 270);
+    check(only(Command::Action::Lunge), "Maus nach vorn (oben): Ausfall");
+    step(true, true, false, 320, 300);
+    step(true, true, false, 320, 330);
+    step(true, false, false, 320, 330);
+    check(only(Command::Action::Backslash), "Maus nach hinten (unten): Rückhand");
+    step(true, true, false, 320, 300);
+    for (int i = 0; i < 15; ++i) step(true, true, false, 320, 300);
+    step(true, false, false, 320, 300);
+    check(only(Command::Action::Special), "Strg und linke Taste lange gehalten: Spezialangriff");
+    step(true, false, true, 320, 300);
+    step(true, false, false, 320, 300);
+    check(only(Command::Action::Dodge), "Strg und rechte Taste getippt: Ausweichen");
+    step(true, false, true, 320, 300);
+    for (int i = 0; i < 10; ++i) step(true, false, true, 320, 300);
+    std::vector<Command::Action> v = actions();
+    step(true, false, false, 320, 300);
+    check(!v.empty() && std::all_of(v.begin(), v.end(), [](Command::Action x) { return x == Command::Action::Shield; }) &&
+              actions().empty(),
+          fmt("Strg und rechte Taste gehalten: Schild (%.0f Befehle), loslassen: nichts weiter", v.size()));
+    step(false, true, false, 320, 300);
+    step(false, false, false, 320, 300);
+    bool walk = false;
+    for (const Command& c : out) walk |= c.kind == Command::Kind::MoveTo;
+    check(walk, "ohne Strg: Klick geht");
+    out.clear();
+    // Gegner unter der Maus: Zielfläche, mit Umschalt größer.
+    const int32_t g = a.spawn(400);
+    float px = 0, py = 0, dd = 0;
+    a.s.room().projection.project(a.s.actor(g)->position + Vec3{0, 120, 0}, px, py, dd);
+    const int sx = int(px) - a.s.scroll_x(), sy = int(py) - a.s.scroll_y();
+    int bx = 0, by = 0;
+    output_to_background(a.s, f, sx, sy, bx, by);
+    check(actor_at(a.s, bx, by, ClassicInput::kTargetMargin) == g, "Grunt unter der Maus erkannt");
+    // Rand des Umrisses suchen, dann 16 Pixel weiter: nur mit der größeren Zielfläche getroffen.
+    int edge = 0;
+    while (edge < 300 && actor_at(a.s, bx + edge, by, 0) == g) ++edge;
+    const int off = edge + 16;
+    check(actor_at(a.s, bx + off, by, ClassicInput::kTargetMargin) == 0 &&
+              actor_at(a.s, bx + off, by, ClassicInput::kTargetMarginShift) == g,
+          fmt("%.0f Pixel neben der Mitte (16 neben dem Umriss): nur mit Umschalt getroffen", off));
+    step(true, true, false, sx, sy);
+    check(in.hover().kind == Hover::Kind::Enemy && in.hover().actor == g, "Strg über dem Gegner: Schwertsymbol");
+    step(true, false, false, sx, sy);
+    std::vector<Command> cmds = out;
+    out.clear();
+    check(cmds.size() == 1 && cmds[0].target_actor == g, "Strg plus Klick auf den Gegner: Hieb mit Ziel");
+}
+
+// Modernes Schema: WASD relativ zur Kamera, Aktionstasten mit automatischem Ziel.
+SILVER_TEST(combat_input_modern) {
+    GameData data(game_dir);
+    Arena a(data);
+    ModernInput in;
+    std::vector<Command> out;
+    InputFrame f;
+    f.key_down['W'] = true;
+    in.update(f, a.s, out);
+    Vec3 right, forward;
+    camera_ground_axes(a.s, right, forward);
+    check(out.size() == 1 && out[0].kind == Command::Kind::MoveDir &&
+              std::fabs(out[0].direction.x - forward.x) < 0.01f && std::fabs(out[0].direction.z - forward.z) < 0.01f,
+          fmt("W: Richtung in die Tiefe des Bildes (%.2f, %.2f)", forward.x, forward.z));
+    const Vec3 p0 = a.david().position;
+    for (int i = 0; i < 20; ++i) {
+        out.clear();
+        in.update(f, a.s, out);
+        for (const Command& c : out) a.s.submit(c);
+        a.s.tick();
+    }
+    float px0 = 0, py0 = 0, px1 = 0, py1 = 0, d = 0;
+    a.s.room().projection.project(p0, px0, py0, d);
+    a.s.room().projection.project(a.david().position, px1, py1, d);
+    check(dist_xz(p0, a.david().position) > 100 && py1 < py0,
+          fmt("20 Takte W: David %.0f Einheiten weiter, im Bild %.0f Pixel nach oben", dist_xz(p0, a.david().position), py0 - py1));
+    f.key_down['W'] = false;
+    out.clear();
+    const int32_t g = a.spawn(200);
+    in.update(f, a.s, out);
+    f.ui.key_pressed['J'] = true;
+    out.clear();
+    in.update(f, a.s, out);
+    check(in.target() == g, "Ziel automatisch: der Grunt im Blickkegel");
+    bool slash = false;
+    for (const Command& c : out) slash |= c.kind == Command::Kind::Action && c.action == Command::Action::Slash && c.target_actor == g;
+    check(slash, "J: schneller Hieb auf das Ziel");
+    a.cs->set_always_hit(true);
+    for (const Command& c : out) a.s.submit(c);
+    a.run(30);
+    check(a.s.actor(g)->hp < a.s.actor(g)->hp_max, "modern: Treffer am Grunt");
+}
+
+// Trefferzeitpunkt: im Bild hit_from (Wort 5) ist die Waffenhand weiter vorn als zu Beginn der Animation (Beleg für
+// die Deutung von Wort 5 als Trefferbild, gemessen an Davids Schwertangriffen).
+SILVER_TEST(combat_hit_frame) {
+    GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("gno/boilarea");
+    const CharacterInfo* dc = s.combat()->database()->character("david");
+    std::vector<uint8_t> mb = read_file(data.path(dc->model));
+    Model m = parse_model({mb.data(), mb.size()});
+    int ok = 0, total = 0;
+    for (const AnimEntry& e : dc->anims.attack) {
+        if (e.group != 2 || e.file.empty() || e.attack.hit_from <= 0) continue;
+        if (e.slot != 0 && e.slot != 10 && e.slot != 12 && e.slot != 14) continue;
+        std::vector<uint8_t> ab = read_file(data.path(e.file));
+        Animation an = parse_animation({ab.data(), ab.size()});
+        if (an.other_layout) continue;
+        auto reach = [&](float frame) {
+            std::vector<AnimSample> smp = sample_animation(an, m.nodes.size(), frame);
+            if (!smp.empty()) smp[0].pos[0] = smp[0].pos[2] = smp[0].pos_first[0] = smp[0].pos_first[2] = 0;
+            Pose p = model_anim_pose(m, smp);
+            const Mat4& w = p[39];  // Schwertknoten (docs/module-szene.md)
+            return std::sqrt(w.m[3] * w.m[3] + w.m[11] * w.m[11]);  // waagrechter Abstand von der Körperachse
+        };
+        const float r0 = reach(0), rh = reach(float(e.attack.hit_from));
+        std::printf("     %-10s Bild 0: Hand %.0f, Bild %d: Hand %.0f\n", e.name.c_str(), r0, e.attack.hit_from, rh);
+        ++total;
+        if (rh > r0) ++ok;
+    }
+    check(total == 4 && ok == total, fmt("%.0f von %.0f Angriffen: Hand im Trefferbild weiter draußen als zu Beginn", ok, total));
+}
+
+namespace {
+
+// Spieler für den Übungskampf: liest die Hinweise SYSTEM/<übung> (start_dialog) und antwortet mit der verlangten
+// Aktion, sobald der Hinweis zu Ende ist; im Kampf schlägt David den nächsten Gegner. Die Dialoge laufen echt
+// (DialogRunner: Zeilen mit Sprachdauer, BREAKn, Eingabe gesperrt); der Spieler klickt jede Zeile nach einer kurzen
+// Lesezeit weiter (Command::DialogNext) und beantwortet Fragen mit Ja. Ereignisnamen kommen in der Schreibung der ENG
+// ("S_DVDHUR"), verglichen wird ohne Groß-/Kleinschreibung.
+std::string lower(std::string v) {
+    for (char& c : v) c = char(std::tolower(static_cast<unsigned char>(c)));
+    return v;
+}
+
+class TrainingDialogs : public DialogSink {
+public:
+    std::vector<std::string> log;
+    std::string pending;
+    void dialog_started(const std::string& event, const std::string& trigger, const std::string& /*topic*/) override {
+        const std::string e = lower(event), t = lower(trigger);
+        log.push_back(e == "system" ? "system:" + t : e);
+        if (e == "system") pending = t;
+    }
+};
+
+// Lesezeit je Zeile, bevor der Test-Spieler weiterklickt (eigene Wahl, 0,5 s).
+constexpr int kReadTicks = 10;
+
+void drive_dialog(GameSession& s) {
+    const DialogRunner& d = s.dialog();
+    if (d.phase() == DialogPhase::Line && s.ticks() - d.line_start() >= kReadTicks)
+        s.submit(Command::simple(Command::Kind::DialogNext));
+    else if (d.phase() == DialogPhase::Question)
+        s.submit(Command::dialog_answer(true));
+}
+
+struct TrainingResult {
+    int64_t ticks = 0;
+    uint64_t hash = 0;
+    int room_state = 0;
+    bool exit0_open = false, exit1_blocked = false;
+    std::vector<std::string> dialogs;
+    int david_hits = 0, grandad_hits = 0;
+    bool party_dead = false;
+    int deaths = 0;
+};
+
+// Ein Takt des Test-Spielers im Übungskampf (act2): Hinweise beantworten, Schild halten, im Kampf schlagen.
+void training_step(GameSession& s, TrainingDialogs& dlg, int& shield_ticks, int i) {
+    CombatSystem* cs = s.combat();
+    const Actor* d = s.primary_actor();
+    drive_dialog(s);
+    if (!d || s.dialog().blocks_input()) return;  // während eines Dialogs nimmt der Kern keine Handlung an
+    if (!dlg.pending.empty()) {
+        const std::string p = dlg.pending;
+        Command::Action a = Command::Action::None;
+        if (p == "attack") a = Command::Action::Slash;
+        else if (p == "lunge") a = Command::Action::Lunge;
+        else if (p == "swipe_r") a = Command::Action::SwipeRight;
+        else if (p == "swipe_l") a = Command::Action::SwipeLeft;
+        else if (p == "turn") a = Command::Action::Backslash;
+        else if (p == "dodge") a = Command::Action::Dodge;
+        else if (p == "shield") shield_ticks = 20;
+        if (a != Command::Action::None && cs->fighter(d->handle)->phase == Phase::Idle) {
+            s.submit(Command::act(a, 0));
+            dlg.pending.clear();
+        } else if (p == "shield" || a == Command::Action::None) {
+            dlg.pending.clear();
+        }
+    }
+    if (shield_ticks > 0) {
+        s.submit(Command::act(Command::Action::Shield, 0));
+        --shield_ticks;
+    }
+    // Kampf: nächster Feind, Klick auf ihn (außer Reichweite läuft David hin).
+    const int32_t foe = cs->nearest_hostile(d->handle, 3000, 0);
+    if (foe && dlg.pending.empty() && cs->fighter(d->handle)->phase == Phase::Idle && i % 4 == 0 &&
+        s.input_system() != 2)
+        s.submit(Command::act(Command::Action::Slash, foe));
+}
+
+// act1 und der Gang ins Haus: bis David nach dem Gespräch mit dem Großvater (s_dvdhur) ins Haus geht und zurück.
+void training_act1(GameSession& s, TrainingDialogs& dlg) {
+    auto step = [&]() {
+        drive_dialog(s);
+        s.tick();
+    };
+    auto talked = [&]() { return std::find(dlg.log.begin(), dlg.log.end(), "s_dvdhur") != dlg.log.end(); };
+    for (int i = 0; i < 6000 && !(talked() && !s.dialog().active()); ++i) step();
+    for (int i = 0; i < 40; ++i) step();
+    s.submit(Command::use_exit(2, true));
+    for (int i = 0; i < 600 && s.room().name != "verdante/davinner"; ++i) step();
+    for (int i = 0; i < 20; ++i) step();
+    s.submit(Command::use_exit(0, true));
+    for (int i = 0; i < 600 && s.room().name != "verdante/davhouse"; ++i) step();
+}
+
+TrainingResult run_training(const GameData& data) {
+    TrainingDialogs dlg;
+    GameSession::Sinks sinks;
+    sinks.dialog = &dlg;
+    GameSession s(data, sinks);
+    s.new_game();
+    TrainingResult r;
+    // act1: David geht zum Großvater, Gespräch "geh ins Haus und hol dein Schwert"; dann ins Haus (Ausgang 2) und
+    // zurück (davinner Ausgang 0): davhouse steht dann auf room_state 2 (act2, Übung).
+    training_act1(s, dlg);
+    CombatSystem* cs = s.combat();
+    const std::string room = "verdante/davhouse";
+    std::printf("     nach Haus und zurück: %s, room_state %d, Takt %lld\n", s.room().name.c_str(),
+                s.vars().scene_field(room, GameVars::kRoomState), (long long)s.ticks());
+    int shield_ticks = 0;
+    for (int i = 0; i < 30000; ++i) {
+        if (!s.primary_actor()) break;
+        training_step(s, dlg, shield_ticks, i);
+        s.tick();
+        if (s.vars().scene_field(room, GameVars::kRoomState) == 3) {
+            r.ticks = s.ticks();
+            break;
+        }
+        if (cs->party_dead()) break;
+    }
+    // Nach dem Ende noch etwas laufen lassen (Skript setzt die Sperre neu).
+    for (int i = 0; i < 5; ++i) s.tick();
+    r.room_state = s.vars().scene_field(room, GameVars::kRoomState);
+    r.exit0_open = s.room().name == room && !s.exit_blocked(0);
+    r.exit1_blocked = s.room().name == room && s.exit_blocked(1);
+    r.dialogs = dlg.log;
+    r.hash = s.state_hash();
+    r.party_dead = cs->party_dead();
+    for (const CombatEvent& e : cs->events()) r.deaths += e.kind == CombatEvent::Death ? 1 : 0;
+    for (const auto& kv : s.actors())
+        if (kv.second.id == "hgrandad.")
+            if (const Fighter* f = cs->fighter(kv.first)) r.grandad_hits = f->hits_taken;
+    if (const Fighter* f = cs->fighter(s.primary_actor()->handle)) r.david_hits = f->hits_taken;
+    return r;
+}
+
+bool has(const std::vector<std::string>& v, const std::string& x) { return std::find(v.begin(), v.end(), lower(x)) != v.end(); }
+
+}  // namespace
+
+// Der Übungskampf in verdante/davhouse (Handbuch S. 3: der Großvater übt mit David das Schwert) läuft bis zu seinem
+// Skriptende: room_state 3, door_restriction_p {1, -1}, Ausgang 0 (nach barabott) offen.
+SILVER_TEST(combat_training_davhouse) {
+    GameData data(game_dir);
+    TrainingResult r = run_training(data);
+    std::string seq;
+    for (const std::string& d : r.dialogs) seq += d + " ";
+    std::printf("     Dialoge: %s\n", seq.c_str());
+    check(has(r.dialogs, "s_dvdhur"), "act1: Großvater schickt David nach dem Schwert (s_dvdhur)");
+    check(has(r.dialogs, "E_DvdWel"), "Übung schneller Hieb (28) bestanden: E_DvdWel");
+    check(has(r.dialogs, "L_DvdWel"), "Übung Ausfall (29) bestanden: L_DvdWel");
+    check(has(r.dialogs, "R_DvdWel"), "Übung Schwung rechts (31) bestanden: R_DvdWel");
+    check(has(r.dialogs, "S_DvdWel"), "Übung Schwung links (30) bestanden: S_DvdWel");
+    check(has(r.dialogs, "T_DvdWel"), "Übung Drehung (16/17) bestanden: T_DvdWel");
+    check(has(r.dialogs, "D_DvdWel"), "Übung Ausweichen (Zustand 26) bestanden: D_DvdWel");
+    check(has(r.dialogs, "S_DvdPra"), "Übungskampf beginnt: S_DvdPra");
+    check(has(r.dialogs, "N_DvdJen") || has(r.dialogs, "S_DvdJen"),
+          fmt("Übungskampf nach 5 Treffern beendet (Großvater %.0f, David %.0f getroffen)", r.grandad_hits, r.david_hits));
+    check(has(r.dialogs, "grafug"), "Fuge erscheint (grafug)");
+    check(!r.party_dead, "David überlebt");
+    check(r.deaths == 2, fmt("genau die zwei übrigen Grunts fallen (%.0f Tote; in Zwischenszenen greift David nicht an)", r.deaths));
+    check(r.room_state == 3, fmt("Skriptende: room_state 3 nach %.0f Takten", double(r.ticks)));
+    check(r.exit0_open && r.exit1_blocked, "Ausgang 0 offen, Ausgang 1 weiter gesperrt (door_restriction_p {1, -1})");
+    TrainingResult again = run_training(data);
+    check(again.ticks == r.ticks && again.hash == r.hash, "zweiter Lauf gleich (deterministisch)");
+}
+
+// Ein Kampf mit KI auf beiden Seiten zweimal: gleicher Zustand.
+SILVER_TEST(combat_determinism) {
+    GameData data(game_dir);
+    uint64_t h[2] = {};
+    for (int k = 0; k < 2; ++k) {
+        Arena a(data);
+        a.s.add_hero("hjug");
+        a.spawn(700, 0, false);
+        a.spawn(800, 40, false);
+        a.run(600);
+        h[k] = a.s.state_hash();
+    }
+    check(h[0] == h[1], "zwei Läufe mit Gegner-KI und Gefährte: gleicher state_hash");
+}

@@ -7,8 +7,10 @@
 #include "assets/game_data.h"
 #include "core/log.h"
 #include "game/dialog_runner.h"
+#include "game/combat.h"
 #include "game/game_api_impl.h"
 #include "game/magic.h"
+#include "game/story.h"
 #include "scene/room_scene.h"
 #include "script/vm.h"
 
@@ -53,13 +55,20 @@ void fnv_f(uint64_t& h, float v) { fnv_i(h, int64_t(std::lround(double(v) * 16.0
 GameSession::GameSession(const GameData& data, Sinks sinks)
     : data_(data), sinks_(sinks), levels_(load_level_table(data)), chars_(data) {
     if (!sinks_.audio) sinks_.audio = &null_audio_;
-    if (!sinks_.combat) sinks_.combat = &null_combat_;
+    if (!sinks_.combat) {
+        own_combat_.reset(new CombatSystem());
+        sinks_.combat = own_combat_.get();
+    }
+    combat_ = dynamic_cast<CombatSystem*>(sinks_.combat);
     if (!sinks_.items) sinks_.items = &null_items_;
     if (!sinks_.dialog) sinks_.dialog = &null_dialog_;
+    if (!sinks_.movie) sinks_.movie = &null_movie_;
     api_.reset(new GameApiImpl(*this));
     magic_.reset(new MagicSystem(*this));
+    story_.reset(new Story(*this));
     vm_.reset(new ScriptVm(*api_, vars_));
     dialog_.reset(new DialogRunner(*this));
+    sinks_.combat->attach(*this);
 }
 
 GameSession::~GameSession() = default;
@@ -127,19 +136,49 @@ void GameSession::reset_state() {
     vars_.clear();
     init_scene_fields();
     magic_->reset();
+    sinks_.combat->attach(*this);  // Kampfzustand zurücksetzen
+    story_->reset();
 }
 
-void GameSession::new_game() { start_in(kNewGameRoom, -1); }
+// Vorspiel ohne David (docs/module-handlung.md): dockside Zustand 1 legt Fuge, den Herzog, William, Soldaten und drei
+// Frauen an, aber keinen Helden, und schickt am Ende per 230 nach davhouse; dort legt act1 David mit
+// create_char("HDAVID") an (game_api_impl.cpp nimmt ihn dann als David in die Gruppe).
+void GameSession::new_game() {
+    reset_state();
+    enter_room(kNewGameRoom, -1, true);
+}
 
-void GameSession::start_in(const std::string& room, int arrival_exit) {
+void GameSession::start_in(const std::string& room, int arrival_exit, int32_t state) {
     reset_state();
     Actor& d = create_actor("HDAVID", Vec3(), 0);
     d.hero = true;
     david_ = d.handle;
     party_.push_back({d.handle, true});
     primary_ = 0;
+    if (state > 0) vars_.set_scene_field(room, GameVars::kRoomState, state);
     enter_room(room, arrival_exit, true);
 }
+
+void GameSession::debug_goto(const std::string& room, int32_t state) {
+    SceneChange c;
+    c.room = room;
+    c.set_state = state > 0;
+    c.state = state;
+    c.why = "Werkzeug -goto";
+    story_->perform(c);
+}
+
+void GameSession::debug_set_script_var(uint32_t word, int32_t value) {
+    if (!vm_->loaded() || word >= vm_->data_words()) return;
+    vm_->set_data_var(word, value);
+    log_line("Takt %lld: Werkzeug: Datenwort %u des Raumskripts = %d", (long long)tick_, word, value);
+}
+
+void GameSession::finish_movie() { story_->finish_movie(); }
+
+bool GameSession::travel(int place) { return story_->travel(place); }
+
+void GameSession::set_movie_sink(MovieSink* m) { sinks_.movie = m ? m : &null_movie_; }
 
 bool GameSession::can_talk(int32_t handle) const { return dialog_->can_talk(handle); }
 
@@ -183,12 +222,14 @@ int32_t GameSession::add_hero(const std::string& id) {
     return a.handle;
 }
 
-Actor& GameSession::create_actor(const std::string& id, const Vec3& pos, float yaw) {
+Actor& GameSession::create_actor(const std::string& id, const Vec3& pos, float yaw, int32_t enemy_type) {
     Actor a;
     a.handle = GameApiImpl::kActorBase + 16 * next_handle_++;
     a.id = id;
     a.set = &chars_.get(id);
-    a.handle_id = a.set->folder == "david" ? 65536 : (next_handle_id_++ << 16);
+    // Figurnummer aus charstat.sct (engine/gamedata, David 65536), sonst eigene Nummer ab 1000 << 16.
+    a.handle_id = a.set->char_handle > 0 ? a.set->char_handle
+                  : a.set->folder == "david" ? 65536 : (next_handle_id_++ << 16);
     a.stand_anim = a.set->stand;
     a.stand_frames = a.set->stand_frames;
     a.hp = a.hp_max = a.set->hp;
@@ -196,11 +237,14 @@ Actor& GameSession::create_actor(const std::string& id, const Vec3& pos, float y
     a.position = pos;
     a.yaw = yaw;
     set_anim(a, a.stand_anim, a.stand_frames, false);
-    return actors_[a.handle] = a;
+    Actor& ref = actors_[a.handle] = a;
+    sinks_.combat->actor_created(ref.handle, enemy_type);
+    return ref;
 }
 
 void GameSession::set_anim(Actor& a, const std::string& path, uint32_t frames, bool one_shot) {
     a.one_shot = one_shot;
+    a.hold = false;
     if (a.anim == path && !one_shot) return;
     a.anim = path;
     a.anim_frames = frames ? frames : 1;
@@ -238,7 +282,9 @@ void GameSession::finish_path(Actor& a) {
         a.pending_exit = -1;
         const RoomExit* ex = room_ ? room_->exit(e) : nullptr;
         if (a.hero) {
-            if (ex && !ex->target.empty() && pending_room_.empty()) {
+            if (story_->exit_redirected(a.handle)) {
+                // 193 send_char_to_scene: der Ausgang führt in den Raum aus dem Skript (game/story.h)
+            } else if (ex && !ex->target.empty() && pending_room_.empty()) {
                 pending_room_ = ex->target;
                 pending_arrival_ = ex->target_exit;
             }
@@ -266,7 +312,14 @@ void GameSession::update_actor(Actor& a) {
     const Actor* lead = nullptr;
     float keep = 0;
     // Gefährten folgen dem primären Helden (Handbuch S. 6), Skriptfiguren über char_follow_char.
-    if (a.hero && !party_.empty() && a.handle != party_[size_t(primary_)].handle && a.pending_exit < 0) {
+    if (a.dead) {
+        // Tote bewegen sich nicht; die Todesanimation bleibt auf ihrem letzten Bild (hold).
+        a.path.clear();
+        a.path_index = 0;
+        a.move_dir_active = false;
+    } else if (a.engaged) {
+        // Im Kampf führt CombatSystem die Figur (annähern, zurückweichen): kein Folgen, keine Streife.
+    } else if (a.hero && !party_.empty() && a.handle != party_[size_t(primary_)].handle && a.pending_exit < 0) {
         lead = actor(party_[size_t(primary_)].handle);
         int slot = 1;
         for (size_t i = 0; i < party_.size(); ++i)
@@ -322,7 +375,9 @@ void GameSession::update_actor(Actor& a) {
     update_move_anim(a);
     a.frame += a.time_scale;
     if (a.frame >= float(a.anim_frames)) {
-        if (a.one_shot) {
+        if (a.one_shot && a.hold) {
+            a.frame = float(a.anim_frames) - 1.0f;
+        } else if (a.one_shot) {
             a.one_shot = false;
             set_anim(a, a.stand_anim, a.stand_frames, false);
             a.state = ActorState::Standing;
@@ -343,6 +398,7 @@ void GameSession::apply(const Command& c) {
     if (c.kind == Command::Kind::MoveTo || c.kind == Command::Kind::MoveDir || c.kind == Command::Kind::UseExit ||
         c.kind == Command::Kind::Stop)
         dialog_->cancel_talk();
+    if (p && p->dead) p = nullptr;  // tote Helden nehmen keine Befehle an
     switch (c.kind) {
     case Command::Kind::MoveTo:
         if (!p) break;
@@ -380,7 +436,8 @@ void GameSession::apply(const Command& c) {
         break;
     }
     case Command::Kind::Action:
-        if (p) sinks_.combat->attack(p->handle, c.target_actor, int(c.action));
+        if (p && c.has_point) sinks_.combat->attack_at(p->handle, c.target_actor, int(c.action), c.target);
+        else if (p) sinks_.combat->attack(p->handle, c.target_actor, int(c.action));
         break;
     case Command::Kind::SelectHero:
         if (c.hero < 0 || c.hero >= int(party_.size())) break;
@@ -507,11 +564,34 @@ void GameSession::place_party(int arrival_exit) {
     }
 }
 
-void GameSession::enter_room(const std::string& name, int arrival_exit, bool place) {
+// Lage aus einem Skript-Raumwechsel (230): alle Helden an diese Lage (auf den Boden gelegt), Gefährten versetzt.
+void GameSession::place_party_at(const Vec3& pos) {
+    if (!room_) return;
+    Vec3 start = pos, g;
+    if (room_->mesh.ground(pos, g)) start = g;
+    for (size_t i = 0; i < party_.size(); ++i) {
+        Actor* a = find(party_[i].handle);
+        if (!a) continue;
+        a->path.clear();
+        a->path_index = 0;
+        a->pending_exit = -1;
+        a->one_shot = false;
+        a->move_dir_active = false;
+        Vec3 p = start;
+        if (i > 0 && room_->mesh.ground(start + Vec3{-60.0f * float(i), 0, -60.0f * float(i)}, g)) p = g;
+        a->position = p;
+        update_move_anim(*a);
+    }
+}
+
+void GameSession::enter_room(const std::string& name, int arrival_exit, bool place, const SceneChange* change) {
     if (room_ && vm_->loaded()) vm_->leave();
     if (room_) sinks_.audio->stop_room_sounds();
     loop_sounds_.clear();
-    std::unique_ptr<Room> next = load_room(data_, levels_, name);
+    // 230: Zielzustand nach on_exit des alten Raums (vermutet; kein Fall in den Skripten, wo die Reihenfolge zählt).
+    if (change && change->set_state) vars_.set_scene_field(name, GameVars::kRoomState, change->state);
+    // Raumvariante (Raumfeld +4) beim Betreten: rep<n>.pak statt <raum>.pak (docs/module-handlung.md).
+    std::unique_ptr<Room> next = load_room(data_, levels_, name, vars_.scene_field(name, 4));
     // Neue VM je Raum: die alte zeigt auf das Skript des alten Raums.
     vm_.reset(new ScriptVm(*api_, vars_));
     room_ = std::move(next);
@@ -519,15 +599,21 @@ void GameSession::enter_room(const std::string& name, int arrival_exit, bool pla
         if (it->second.hero) ++it;
         else it = actors_.erase(it);
     }
+    sinks_.combat->room_entered();
     room_anims_.clear();
     waypoints_.clear();
     magic_->leave_room();
     force_scroll_ = false;
     vars_.set_global(global_index("door_restriction_p"), 0);
     dialog_->enter_room(room_->name);
-    if (place) place_party(arrival_exit);
-    log_line("Raum %s betreten (Ankunft Ausgang %d), %zu Ausgänge, Takt %lld", name.c_str(), arrival_exit,
-             room_->exits.size(), (long long)tick_);
+    if (place) {
+        if (change && change->has_pos) place_party_at(change->pos);
+        else place_party(change ? change->arrival : arrival_exit);
+    }
+    story_->entered(room_->name, change ? change->entry_door : arrival_exit);
+    log_line("Raum %s betreten (Ankunft Ausgang %d%s%s), Variante %d, %zu Ausgänge, Takt %lld", name.c_str(),
+             change ? change->arrival : arrival_exit, change ? ", " : "", change ? change->why.c_str() : "",
+             room_->variant, room_->exits.size(), (long long)tick_);
     update_camera(true);
     if (room_->has_script) {
         vm_->load(room_->script, room_->name, room_->zone);
@@ -537,12 +623,30 @@ void GameSession::enter_room(const std::string& name, int arrival_exit, bool pla
     ++room_changes_;
 }
 
+// Steuerwort der Raumanimationen (RoomAnim::flag_ptr): 1 startet eine wartende, -1 meldet das Ende (game/story.h).
+void GameSession::update_room_anim_flags() {
+    if (!vm_->loaded()) return;
+    for (RoomAnim& r : room_anims_) {
+        if (!r.flag_ptr || !vm_->is_data_address(r.flag_ptr)) continue;
+        const int32_t v = vm_->read_word(r.flag_ptr, 0);
+        if (r.paused) {
+            if (v == 1) r.paused = false, r.start_tick = tick_;
+            continue;
+        }
+        if (r.loop || v == -1) continue;
+        if (double(tick_ + 1 - r.start_tick) * 1000.0 / kTicksPerSecond >= double(r.frames) * r.frame_ms)
+            vm_->write_word(r.flag_ptr, 0, -1);
+    }
+}
+
 void GameSession::tick() {
-    if (!room_) return;
+    // Film aus einem Skript oder Spielende: die Logik steht (kein Takt), bis die Ansicht finish_movie() ruft.
+    if (!room_ || story_->waiting()) return;
     std::vector<Command> cmds;
     cmds.swap(queue_);
     for (const Command& c : cmds) apply(c);
 
+    sinks_.combat->tick();
     for (auto& kv : actors_) update_actor(kv.second);
     magic_->tick();
     for (auto it = actors_.begin(); it != actors_.end();) {
@@ -557,12 +661,22 @@ void GameSession::tick() {
     vars_.set_global(counter, vars_.global(counter) + 1);
     vars_.set_global(time, vars_.global(time) + 1);
     if (room_->has_script && vm_->loaded()) vm_->tick(1);
+    update_room_anim_flags();
 
     update_camera(false);
     ++tick_;
     sinks_.items->tick(*this);
 
-    if (!pending_room_.empty()) {
+    // Raumwechsel aus einem Skript (230, 193) geht einem Ausgang im selben Takt vor (game/story.h).
+    if (story_->has_change()) {
+        const SceneChange c = story_->take_change();
+        pending_room_.clear();
+        try {
+            story_->perform(c);
+        } catch (const std::exception& e) {
+            log_line("Raumwechsel nach %s: %s", c.room.c_str(), e.what());
+        }
+    } else if (!pending_room_.empty()) {
         const std::string target = pending_room_;
         const int arrival = pending_arrival_;
         pending_room_.clear();
@@ -597,6 +711,10 @@ uint64_t GameSession::state_hash() const {
         fnv_i(h, int(a.state));
         fnv_i(h, int64_t(a.path.size() - a.path_index));
         fnv(h, a.anim.data(), a.anim.size());
+        fnv_i(h, a.hp);
+        fnv_i(h, a.dead);
+        fnv_i(h, a.mp);
+        fnv_i(h, a.shield);
     }
     for (uint32_t b = 0; b < GameVars::kGlobalCount; ++b) fnv_i(h, vars_.global(b));
     fnv(h, music_.data(), music_.size());
@@ -604,6 +722,8 @@ uint64_t GameSession::state_hash() const {
     fnv_i(h, int64_t(dialog_->hash()));
     fnv_i(h, input_system_);
     fnv_i(h, int64_t(magic_->state_hash()));
+    fnv_i(h, int64_t(story_->hash()));
+    if (room_) fnv_i(h, room_->variant);
     return h;
 }
 

@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -24,6 +25,9 @@ class GameApiImpl;
 class SaveAccess;  // game/savegame.cpp: liest und setzt den ganzen Zustand für Spielstände
 class DialogRunner;
 class MagicSystem;
+class CombatSystem;
+class Story;  // game/story.h: Raumwechsel aus Skripten, Karte, Filme, Spielende
+struct SceneChange;
 
 // Feste Taktrate der Logik (Begründung docs/module-spiel.md): ein Takt = ein Bild der Figurenanimationen =
 // ein Durchlauf von Skript 1, script_time zählt Takte. Die Skripte warten in Animationsbildern (davhouse: nach
@@ -63,8 +67,18 @@ struct Actor {
     Vec3 move_dir;            // MoveDir dieses Takts
     bool move_dir_active = false;
 
-    int32_t hp = 0, hp_max = 0, mp = 0, mp_max = 0;  // aus dem Figurenskript (vorläufig)
+    // Lebenspunkte: eine Quelle für Kampf, Magie, Gegenstände und HUD (Schaden und Heilung über game/damage.h bzw.
+    // CombatSystem, gespiegelt im Objektfeld character_stats_p + 28). Magie: geführt von MagicSystem.
+    int32_t hp = 0, hp_max = 0, mp = 0, mp_max = 0;
     float time_scale = 1.0f;  // Zeitzauber (game/magic.h): Anteil von Geschwindigkeit und Animationstempo
+    int32_t shield = 0, shield_max = 0;              // Schildstärke (CombatSystem), 0 = kein Schild
+
+    // Kampf (engine/game/combat.h): hold = Einmal-Animation bleibt auf ihrem letzten Bild stehen (Tod), dead =
+    // tot (zählt nicht mehr als im Raum), engaged = Kennung des Gegners, mit dem die Figur kämpft (Gefährten folgen
+    // dann nicht dem primären Helden, Streifen ruhen).
+    bool hold = false;
+    bool dead = false;
+    int32_t engaged = 0;
 
     bool moving() const { return !path.empty() || move_dir_active; }
 };
@@ -79,6 +93,11 @@ struct RoomAnim {
     int64_t start_tick = 0;
     int frames = 0;           // aus dem SMK-Kopf
     double frame_ms = 100;
+    // Viertes Argument von 160: Satz im Datenabschnitt, Wort 0 steuert (vermutet, gno/teleroom "teleseat": das Skript
+    // setzt es auf 1 und wartet auf -1): 0 = wartet auf dem ersten Bild, 1 = spielt, die Logik schreibt -1, wenn eine
+    // Animation ohne Wiederholung zu Ende ist. 0 = ohne Satz (spielt sofort).
+    int32_t flag_ptr = 0;
+    bool paused = false;
 };
 
 // Sichtfenster in Hintergrundpixeln. Breitbild und 4K später: die Logik nimmt keine feste Größe an, der Ausschnitt
@@ -102,6 +121,7 @@ public:
         CombatSink* combat = nullptr;
         ItemSink* items = nullptr;
         DialogSink* dialog = nullptr;
+        MovieSink* movie = nullptr;  // Filme und Spielende aus Skripten (game/story.h)
     };
 
     GameSession(const GameData& data, Sinks sinks = Sinks());
@@ -109,12 +129,30 @@ public:
     GameSession(const GameSession&) = delete;
     GameSession& operator=(const GameSession&) = delete;
 
-    // Neues Spiel: Raumzustände aus levels.sct, Gruppe = David, Start in kNewGameRoom (docs/module-spiel.md).
-    static constexpr const char* kNewGameRoom = "verdante/davhouse";
+    // Neues Spiel: Raumzustände aus levels.sct, Start mit dem Vorspiel in verdante/dockside (Zustand 1, ohne David:
+    // Fuge holt die Frauen, danach 230 nach verdante/davhouse Zustand 1, wo create_char("HDAVID") David anlegt).
+    // Begründung docs/module-handlung.md (vermutet aus der Skriptlogik).
+    static constexpr const char* kNewGameRoom = "verdante/dockside";
+    static constexpr const char* kHomeRoom = "verdante/davhouse";  // act1: David und der Großvater
     void new_game();
-    // Spiel in einem beliebigen Raum (Prüfen, -game gebiet/raum): wie new_game, aber in `room`, Ankunft durch
-    // Ausgang `arrival_exit` (-1: Ankunft des ersten Ausgangs, sonst Mitte der größten Bodenfläche).
-    void start_in(const std::string& room, int arrival_exit = -1);
+    // Spiel in einem beliebigen Raum (Prüfen, -game gebiet/raum): Raumzustände aus levels.sct, Gruppe = David, in
+    // `room`, Ankunft durch Ausgang `arrival_exit` (-1: Ankunft des ersten Ausgangs, sonst Mitte der größten
+    // Bodenfläche). `state` > 0 setzt room_state des Raums vor dem Betreten (-state, Entwicklerwerkzeug).
+    void start_in(const std::string& room, int arrival_exit = -1, int32_t state = 0);
+    // Entwicklerwerkzeug (-goto im Eingabeskript): Gruppe sofort in `room`, room_state vorher auf `state` (> 0),
+    // Ankunft ohne Tür (get_entry_door -1). Wie ein Raumwechsel aus einem Skript, nur zwischen zwei Takten.
+    void debug_goto(const std::string& room, int32_t state = 0);
+    // Entwicklerwerkzeug (var im Eingabeskript): Datenwort des laufenden Raumskripts setzen. Für Zwischensequenzen,
+    // die auf noch fehlende Teile warten (Befehlslisten 277 der Figuren im Abspann, Kampf), docs/module-handlung.md.
+    void debug_set_script_var(uint32_t word, int32_t value);
+    // Handlung: Raumwechsel aus Skripten, Weltkarte, Filme, Spielende (game/story.h).
+    Story& story() { return *story_; }
+    const Story& story() const { return *story_; }
+    // Film aus einem Skript ist zu Ende (oder übersprungen): die Logik läuft weiter (MovieSink).
+    void finish_movie();
+    // Reise mit der Weltkarte zu Ort `place` (Index in story().map_places()); false, wenn sie nicht geht.
+    bool travel(int place);
+    void set_movie_sink(MovieSink* m);
     // Gefährten in die Gruppe nehmen (bis 3), Kennung wie in create_char ("hbeth"). Steht neben dem primären Helden.
     int32_t add_hero(const std::string& id);
     // Gefährtenwahl (Dialog '+', Handbuch S. 15): Gruppe = David und diese Figuren (höchstens 2). Figuren aus dem
@@ -153,7 +191,8 @@ public:
     DialogRunner& dialog() { return *dialog_; }
     // Spricht ein Klick auf diese Figur sie an (Mund-Zeiger, Handbuch S. 15)?
     bool can_talk(int32_t handle) const;
-    // Eingabesystem der Skripte (273/118): 4 während eines Dialogs.
+    // Eingabesystem der Skripte (273/118): 4 während eines Dialogs; davhouse setzt 1, wenn der Spieler handeln soll,
+    // und 2 in Zwischenszenen. Ob 2 die Eingabe sperrt, ist offen (docs/module-kampf.md); der Kern sperrt nicht.
     int32_t input_system() const { return input_system_; }
     GameVars& vars() { return vars_; }
     const GameVars& vars() const { return vars_; }
@@ -178,24 +217,35 @@ public:
     // Prüfsumme über den Zustand (Raum, Takt, Figuren, Gruppe, Ausschnitt, Spielvariablen) für Determinismus.
     uint64_t state_hash() const;
 
+    // Kampf (Grundfassung CombatSystem, engine/game/combat.h; nullptr nur, wenn ein fremder Sink übergeben wurde).
+    CombatSink& combat_sink() { return *sinks_.combat; }
+    CombatSystem* combat() { return combat_; }
+    const CombatSystem* combat() const { return combat_; }
+    AudioSink& audio_sink() { return *sinks_.audio; }
+
 private:
     friend class GameApiImpl;
     friend class SaveAccess;
     friend class DialogRunner;
     friend class MagicSystem;
+    friend class CombatSystem;
+    friend class Story;
 
     void reset_state();
     void init_scene_fields();
-    void enter_room(const std::string& name, int arrival_exit, bool place_party);
+    // change: Raumwechsel aus Skript, Karte oder Werkzeug (Zielzustand, feste Lage, Eingangstür), sonst nullptr.
+    void enter_room(const std::string& name, int arrival_exit, bool place_party, const SceneChange* change = nullptr);
     void place_party(int arrival_exit);
+    void place_party_at(const Vec3& pos);
     void apply(const Command& c);
     void update_actor(Actor& a);
     void update_camera(bool snap);
+    void update_room_anim_flags();
     void finish_path(Actor& a);
     void set_anim(Actor& a, const std::string& path, uint32_t frames, bool one_shot);
     void update_move_anim(Actor& a);
     bool walk_to(Actor& a, const Vec3& target, bool straight = false);
-    Actor& create_actor(const std::string& id, const Vec3& pos, float yaw);
+    Actor& create_actor(const std::string& id, const Vec3& pos, float yaw, int32_t enemy_type = -1);
     Actor* find(int32_t handle);
     int32_t david() const { return david_; }
     float speed(const Actor& a) const;
@@ -206,12 +256,16 @@ private:
     CombatSink null_combat_;
     ItemSink null_items_;
     DialogSink null_dialog_;
+    std::unique_ptr<CombatSink> own_combat_;   // CombatSystem, wenn kein Sink übergeben wurde
+    CombatSystem* combat_ = nullptr;           // own_combat_ oder ein übergebenes CombatSystem
+    MovieSink null_movie_;
     LevelTable levels_;
     CharacterLibrary chars_;
     GameVars vars_;
     std::unique_ptr<GameApiImpl> api_;
     std::unique_ptr<DialogRunner> dialog_;
     std::unique_ptr<MagicSystem> magic_;
+    std::unique_ptr<Story> story_;
     std::unique_ptr<ScriptVm> vm_;
     std::unique_ptr<Room> room_;
     Viewport view_;
@@ -225,7 +279,9 @@ private:
     std::vector<Command> queue_;
     std::vector<RoomAnim> room_anims_;
     std::vector<Vec3> waypoints_;
-    std::map<std::pair<std::string, int32_t>, Vec3> room_memory_;
+    // Raumgedächtnis (7, 216, 77, 124, 191, 192): je Raum und Kennung drei Werte. Satz der Skripte: {id, a, b, c}
+    // (docs/module-handlung.md). Gilt das ganze Spiel.
+    std::map<std::pair<std::string, int32_t>, std::array<int32_t, 3>> room_memory_;
     std::string music_;
     // Laufende Töne in Schleife (play_loaded_sound mit Modus -1), damit ein geladener Spielstand die Raumgeräusche
     // wieder anwirft, ohne Skript 0 erneut auszuführen (docs/module-ablauf.md). Schlüssel: Kennung des Tons.

@@ -32,21 +32,46 @@ public:
     // Sprache einer Dialogzeile: WAV relativ zu silver/ (speech_file, docs/module-ton.md). Beenden mit stop_sound.
     // Die Logik rechnet die Dauer selbst aus dem Dateikopf (docs/module-dialoge.md), der Empfänger spielt nur.
     virtual void play_speech(int32_t /*handle*/, const std::string& /*path*/) {}
+    // Kampfgeräusch: sound/<name>.wav (Schwert, Treffer, Schreie; Zuordnung in engine/game/combat_sounds.cpp).
+    virtual void play_named(const std::string& /*name*/, bool /*has_pos*/, const Vec3& /*pos*/) {}
 };
 
-// Kampf: Gegner anlegen, Angriffe, Effekte. Platzhalter, die nächste Runde füllt ihn (Gegnertabelle aus
-// engine/gamedata). Rückgabe: Kennung einer Figur nach Art eines create_char-Namens ("fimp"), damit der Kern eine
-// sichtbare Figur anlegen kann; leer = unsichtbare Figur (nur Lage, damit Skripte mit ihr weiterarbeiten).
+class GameSession;
+
+// Kampf (docs/module-kampf.md). Anders als die übrigen Sinks gehört der Kampf zur Spiellogik: die Grundfassung
+// ist CombatSystem (engine/game/combat.h), das GameSession selbst anlegt, wenn kein eigener Sink übergeben wird;
+// Tests können eine abgeleitete Fassung übergeben. Die Session meldet Figuren, Takte und Befehle; Skriptfunktionen
+// des Kampfs, die GameApiImpl nicht selbst bedient, landen in script_call.
 class CombatSink {
 public:
     virtual ~CombatSink() = default;
+    // Einmal aus dem Konstruktor der Session.
+    virtual void attach(GameSession& /*session*/) {}
+    // Figurenname für einen Gegnertyp (create_enemy), wie ein create_char-Name ("fsgrunt"); leer = unsichtbar.
     virtual std::string enemy_character(int32_t /*enemy_type*/) { return std::string(); }
+    // Figur angelegt (create_char, create_enemy, Gruppe). enemy_type -1 bei Figuren ohne Gegnertyp.
+    virtual void actor_created(int32_t /*handle*/, int32_t /*enemy_type*/) {}
+    // Angriff: Befehl des Spielers (Command::Action, Ziel 0 = automatisch) oder char_attack aus dem Skript
+    // (action 0 = "greife an, bis anders befohlen").
     virtual void attack(int32_t /*attacker*/, int32_t /*target*/, int /*action*/) {}
+    // Befehl mit Blickpunkt (klassisch: Strg plus Klick auf den Boden).
+    virtual void attack_at(int32_t attacker, int32_t target, int action, const Vec3& /*point*/) {
+        attack(attacker, target, action);
+    }
     virtual void effect(uint32_t /*function*/, const int32_t* /*args*/, size_t /*argc*/) {}
+    // Neuer Raum betreten (alle Nicht-Helden sind entfernt).
+    virtual void room_entered() {}
+    // Ein Takt, vor dem Bewegen der Figuren.
+    virtual void tick() {}
+    // Skriptfunktion, die GameApiImpl nicht überschreibt: true und result, wenn der Kampf sie bedient.
+    virtual bool script_call(uint32_t /*function*/, const int32_t* /*args*/, size_t /*argc*/, int32_t& /*result*/) {
+        return false;
+    }
 };
 
 class GameSession;
 class GameApiImpl;
+struct Actor;
 
 // Gegenstände: Rucksack, Ausrüstung, Gegenstände im Raum, Schlösser (docs/module-gegenstaende.md). Anders als die
 // übrigen Schnittstellen bestimmt sie den Ablauf der Skripte mit (create_item, get_char_item_if_equiped liefern
@@ -70,6 +95,19 @@ public:
     virtual bool save_state(std::vector<uint8_t>& /*out*/) const { return false; }
     virtual void check_state(ByteView /*in*/) const {}
     virtual void load_state(ByteView /*in*/) {}
+
+    // Für den Kampf (game/combat.h): Ausrüstung eines Helden aus dem Rucksack. true = die Senke führt die Ausrüstung
+    // dieser Figur (dann gilt nur sie, auch "nichts ausgerüstet"); false = der Kampf nimmt seine eigene (Grundwaffe aus
+    // fn_84, Gegner aus chartemp.sct). Gegenstandsnummern -1 = keiner; shield_strength -1 = volle Stärke.
+    struct HeroEquipment {
+        int weapon = -1, ranged = -1, shield = -1;
+        int shield_strength = -1;
+    };
+    virtual bool hero_equipment(const GameSession& /*s*/, const Actor& /*hero*/, HeroEquipment& /*out*/) const {
+        return false;
+    }
+    // Der Schild des Helden hat im Kampf Stärke verloren (0 = zerbrochen, Handbuch S. 11).
+    virtual void shield_worn(GameSession& /*s*/, const Actor& /*hero*/, int /*strength*/) {}
 };
 
 // Dialoge: Meldungen der Dialoglogik (game/dialog_runner.h, docs/module-dialoge.md). Der Zustand liegt in der
@@ -83,6 +121,18 @@ public:
     virtual void dialog_line(const std::string& /*reply*/, const std::string& /*speaker*/, const std::string& /*speech*/) {}
     virtual void dialog_break(int32_t /*number*/) {}
     virtual void dialog_ended(const std::string& /*event*/) {}
+};
+
+// Filme und Spielende aus den Raumskripten (game/story.h, docs/module-handlung.md): play_movie (203, Smacker) und
+// play_avi (204) melden den Film relativ zu silver/ ("intro/boat2.smk", "intro/out2.avi"); die Logik steht, bis die
+// Ansicht GameSession::finish_movie() ruft (kein Takt, deterministisch). end_game (38) meldet das Ende; danach steht
+// die Logik ganz. Der Spielablauf (app/game_shell, ShellFlow) spielt die Filme und zeigt nach dem Ende Abspann und
+// Hauptmenü. Grundfassung: nichts (wer keine Filme zeigt, ruft finish_movie selbst).
+class MovieSink {
+public:
+    virtual ~MovieSink() = default;
+    virtual void play_movie(const std::string& /*rel*/) {}
+    virtual void game_completed() {}
 };
 
 }  // namespace silver::game

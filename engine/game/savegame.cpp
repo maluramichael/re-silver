@@ -1,11 +1,15 @@
 #include "game/savegame.h"
 
+#include "game/combat.h"
 #include "game/dialog_runner.h"
 #include "game/magic.h"
+#include "game/story.h"
 
 #include <direct.h>  // _mkdir (CRT, auf XP vorhanden; engine/game bindet keinen Windows-Kopf ein)
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <ctime>
@@ -113,7 +117,9 @@ public:
     static bool can_save(const GameSession& s) {
         // Nicht mitten in einem Dialog: dessen Ablauf (Zeile, Sprache) ist kein Teil des Spielstands; das Original
         // speichert beim Chronisten nach dem Gespräch (Handbuch S. 4).
-        return s.room_ && s.pending_room_.empty() && !(s.vm_ && s.vm_->waiting()) && !s.dialog_->active();
+        // Nicht während eines Films aus einem Skript, nach dem Spielende oder mit anstehendem Raumwechsel (230, 193).
+        return s.room_ && s.pending_room_.empty() && !(s.vm_ && s.vm_->waiting()) && !s.dialog_->active() &&
+               !s.story_->waiting() && !s.story_->has_change();
     }
 };
 
@@ -122,9 +128,12 @@ std::vector<uint8_t> SaveAccess::save(const GameSession& s) {
     if (s.vm_ && s.vm_->waiting())
         throw std::runtime_error("Spielstand: Raumskript wartet mitten in einem Lauf (im nächsten Takt speichern)");
     if (s.dialog_->active()) throw std::runtime_error("Spielstand: mitten in einem Dialog (danach speichern)");
+    if (s.story_->waiting() || s.story_->has_change())
+        throw std::runtime_error("Spielstand: Film, Spielende oder Raumwechsel steht an");
     Writer w;
     w.u32(kSessionStateVersion);
     w.str(s.room_->name);
+    w.i32(s.room_->variant);  // Version 6: das geladene Archiv (das Raumfeld +4 kann sich seit dem Betreten geändert haben)
     w.i64(s.tick_);
     w.i32(s.scroll_x_), w.i32(s.scroll_y_);
     w.b(s.force_scroll_);
@@ -162,6 +171,10 @@ std::vector<uint8_t> SaveAccess::save(const GameSession& s) {
         w.vec(a.move_dir), w.b(a.move_dir_active);
         w.i32(a.hp), w.i32(a.hp_max), w.i32(a.mp), w.i32(a.mp_max);
         w.f32(a.time_scale);  // Version 4
+        // Version 5: Kampffelder der Figur (Schild, Todesbild halten, tot, Gegner im Kampf).
+        w.i32(a.shield), w.i32(a.shield_max);
+        w.b(a.hold), w.b(a.dead);
+        w.i32(a.engaged);
     }
 
     w.count(s.room_anims_.size());
@@ -169,11 +182,13 @@ std::vector<uint8_t> SaveAccess::save(const GameSession& s) {
         w.i32(r.handle), w.str(r.name), w.str(r.path);
         w.i32(r.x), w.i32(r.y), w.b(r.loop);
         w.i64(r.start_tick), w.i32(r.frames), w.f64(r.frame_ms);
+        w.i32(r.flag_ptr), w.b(r.paused);  // Version 6
     }
     w.count(s.waypoints_.size());
     for (const Vec3& p : s.waypoints_) w.vec(p);
     w.count(s.room_memory_.size());
-    for (const auto& kv : s.room_memory_) w.str(kv.first.first), w.i32(kv.first.second), w.vec(kv.second);
+    for (const auto& kv : s.room_memory_)
+        w.str(kv.first.first), w.i32(kv.first.second), w.i32(kv.second[0]), w.i32(kv.second[1]), w.i32(kv.second[2]);
     w.count(s.loop_sounds_.size());
     for (const auto& kv : s.loop_sounds_)
         w.i32(kv.first), w.i32(kv.second.set), w.i32(kv.second.number), w.b(kv.second.has_pos), w.vec(kv.second.pos);
@@ -229,6 +244,18 @@ std::vector<uint8_t> SaveAccess::save(const GameSession& s) {
     s.magic_->write_state(magic);
     w.count(magic.size());
     w.bytes.insert(w.bytes.end(), magic.begin(), magic.end());
+
+    // Version 5: Kampf (Kämpfer je Figur mit Seite, KI, Ausrüstung, laufendem Angriff, Zeitpunkten; Zufall;
+    // Gruppe tot). Leer, wenn die Session einen fremden CombatSink hat.
+    std::vector<uint8_t> combat;
+    if (s.combat_) s.combat_->write_state(combat);
+    w.count(combat.size());
+    w.bytes.insert(w.bytes.end(), combat.begin(), combat.end());
+    // Version 6: Handlung (Eingangstür, besuchte Räume, Karte, Türmerker, 193 unterwegs).
+    std::vector<uint8_t> story;
+    s.story_->write_state(story);
+    w.count(story.size());
+    w.bytes.insert(w.bytes.end(), story.begin(), story.end());
     return w.bytes;
 }
 
@@ -240,6 +267,7 @@ void SaveAccess::load(GameSession& s, ByteView state) {
                                  std::to_string(kSessionStateVersion));
     // Erst alles lesen, dann ersetzen.
     const std::string room = r.str();
+    const int variant = version >= 6 ? r.i32() : 0;  // vor Version 6 lud der Kern immer <raum>.pak
     const int64_t tick = r.i64();
     const int scroll_x = r.i32(), scroll_y = r.i32();
     const bool force_scroll = r.b();
@@ -278,6 +306,11 @@ void SaveAccess::load(GameSession& s, ByteView state) {
         a.move_dir = r.vec(), a.move_dir_active = r.b();
         a.hp = r.i32(), a.hp_max = r.i32(), a.mp = r.i32(), a.mp_max = r.i32();
         if (version >= 4) a.time_scale = r.f32();
+        if (version >= 5) {
+            a.shield = r.i32(), a.shield_max = r.i32();
+            a.hold = r.b(), a.dead = r.b();
+            a.engaged = r.i32();
+        }
         if (actors.count(a.handle)) throw std::runtime_error("Spielstand: Figur doppelt");
         actors[a.handle] = a;
     }
@@ -287,14 +320,22 @@ void SaveAccess::load(GameSession& s, ByteView state) {
         a.handle = r.i32(), a.name = r.str(), a.path = r.str();
         a.x = r.i32(), a.y = r.i32(), a.loop = r.b();
         a.start_tick = r.i64(), a.frames = r.i32(), a.frame_ms = r.f64();
+        if (version >= 6) a.flag_ptr = r.i32(), a.paused = r.b();
     }
     std::vector<Vec3> waypoints(r.count(12));
     for (Vec3& p : waypoints) p = r.vec();
-    std::map<std::pair<std::string, int32_t>, Vec3> memory;
+    std::map<std::pair<std::string, int32_t>, std::array<int32_t, 3>> memory;
     for (size_t n = r.count(20); n > 0; --n) {
         std::string k = r.str();
         const int32_t id = r.i32();
-        memory[std::make_pair(k, id)] = r.vec();
+        std::array<int32_t, 3>& m = memory[std::make_pair(k, id)];
+        if (version >= 6) {
+            for (int32_t& v : m) v = r.i32();
+        } else {
+            // bis Version 5 als Lage (float) gespeichert, die Werte sind ganzzahlig
+            const Vec3 p = r.vec();
+            m = {int32_t(std::lround(p.x)), int32_t(std::lround(p.y)), int32_t(std::lround(p.z))};
+        }
     }
     std::map<int32_t, GameSession::LoopSound> loops;
     for (size_t n = r.count(25); n > 0; --n) {
@@ -370,12 +411,24 @@ void SaveAccess::load(GameSession& s, ByteView state) {
         magic_state = r.take(r.count(0));
         s.magic_->read_state(magic_state, false);  // nur prüfen
     }
+    ByteView combat_state;
+    const bool has_combat = version >= 5;
+    if (has_combat) {
+        combat_state = r.take(r.count(0));
+        if (s.combat_ && combat_state.size) s.combat_->read_state(combat_state, false);  // nur prüfen
+    }
+    ByteView story_state;
+    const bool has_story = version >= 6;
+    if (has_story) {
+        story_state = r.take(r.count(0));
+        s.story_->read_state(story_state, false);  // nur prüfen
+    }
     if (r.remaining() != 0) throw std::runtime_error("Spielstand: Daten hinter dem Zustand");
     if (primary < 0 || (!party.empty() && primary >= int(party.size())))
         throw std::runtime_error("Spielstand: primärer Held außerhalb der Gruppe");
 
     // Raum laden (kann werfen; die Session ist bis hier unverändert).
-    std::unique_ptr<Room> next = load_room(s.data_, s.levels_, room);
+    std::unique_ptr<Room> next = load_room(s.data_, s.levels_, room, variant);
     for (auto& kv : actors) kv.second.set = &s.chars_.get(kv.second.id);
     std::unique_ptr<ScriptVm> vm(new ScriptVm(*s.api_, s.vars_));
     const int32_t keep_level = s.vars_.global(GameVars::kCurrentLevel);
@@ -429,6 +482,16 @@ void SaveAccess::load(GameSession& s, ByteView state) {
     d.serial_ = serial, d.next_speech_ = next_speech;
     if (has_items && s.sinks_.items) s.sinks_.items->load_state(items_state);
     if (has_magic) s.magic_->read_state(magic_state, true);
+    // Kampf: nach den Figuren (Fighter::info kommt aus ihnen). Ältere Stände: Kämpfer neu anlegen.
+    if (s.combat_) {
+        if (has_combat && combat_state.size) s.combat_->read_state(combat_state, true);
+        else s.combat_->rebuild_from_actors();
+    }
+    if (has_story) {
+        s.story_->read_state(story_state, true);
+    } else {
+        s.story_->entered(room, -1);  // ältere Stände: Eingangstür unbekannt, nur der Raum gilt als besucht
+    }
 
     // Ton: Musik und Raumgeräusche in Schleife wieder anwerfen (gleiche Kennungen wie vorher).
     s.sinks_.audio->play_music(s.music_);

@@ -28,9 +28,9 @@ Stand 02.12.2026, GOG-Fassung 1.23 deutsch. Der Ablauf legt sich um das Spiel (`
 
 Speichern beim Chronisten: `open_chronicler_save()` führt aus dem Spiel direkt auf die Speichern-Seite und danach zurück ins Spiel (Handbuch S. 4). Noch ruft es niemand auf: die Dialoge (eigener Baustein) müssen es auslösen, wenn das Gespräch mit dem Chronisten das Speichern anbietet. Bis dahin erlaubt die Einstellung `speichern_ueberall` (Vorgabe ja) das Speichern im Spielmenü; das ist eine Abweichung vom Original.
 
-Gruppe besiegt: Platzhalter, bis der Kampf Schaden macht. `party_defeated(session)` ist wahr, wenn alle Helden mit bekannten Werten keine Lebenspunkte mehr haben. Handbuch S. 16 Hinweis e sagt, der Großvater greife ein, wenn David dem Tod nahe ist; wie das Original den Tod der Gruppe zeigt, ist offen.
+Gruppe besiegt: `GameView::party_dead()` meldet den Tod aller Helden aus dem Kampf (`CombatSystem::party_dead`, 40 Takte nach dem Tod des letzten, damit die Todesanimation zu sehen ist; eigene Wahl), dann geht der Ablauf nach GameOver. Rückfall `party_defeated(session)`: alle Helden tot (`Actor::dead`) oder mit bekannten Werten ohne Lebenspunkte. Handbuch S. 16 Hinweis e sagt, der Großvater greife ein, wenn David dem Tod nahe ist; wie das Original den Tod der Gruppe zeigt, ist offen.
 
-Spielende: `game_completed()` beendet das Spiel und spielt `intro/outroa.smk`, danach Hauptmenü. Auslöser fehlt noch; vermutet ist das Ende der Raumskripte unter `levels/outro/` (e_onship nennt OUT2.AVI und OUTCOMP.AVI).
+Spielende: `game_completed()` beendet das Spiel und spielt `intro/outroa.smk`, danach Hauptmenü. Auslöser ist `end_game` (38) in outro/e_onship nach OUTCOMP.AVI, gemeldet über `MovieSink` (`docs/module-handlung.md`). Filme aus Raumskripten (203, 204) spielt der Ablauf mit `play_game_movie` und kehrt danach ins Spiel zurück (Auftrag `GameMovieDone`).
 
 ### Was vor dem Menü läuft
 
@@ -83,6 +83,8 @@ Unbekannte Abschnitte werden übersprungen, eine neuere Version, eine falsche Pr
 | Spielvariablen | alle 102 globalen, alle Objektfelder, die Raumfelder aller Räume (Raumzustände aus levels.sct und alle Änderungen der Skripte), Gebietsfelder |
 | Raumskript | alle Datenwörter des laufenden Raumskripts (Datenvariablen gelten je Raumbesuch, `docs/module-vm.md`; darin halten die Skripte Merker und Figurkennungen) |
 | Skriptschnittstelle | geladene Animationsnamen, Zähler für Ton- und Animationskennungen, Zustand der NullApi (Kennungen je Nummer, Zufallsgenerator, Zeitgeber) |
+| Dialog, Gegenstände, Magie | ab Version 2, 3, 4 (`docs/module-dialoge.md`, `docs/module-gegenstaende.md`, `docs/module-magie.md`) |
+| Kampf | ab Version 5: Kampffelder je Figur (`shield`, `shield_max`, `hold`, `dead`, `engaged`) und der Zustand des `CombatSystem` (Kämpfer mit Seite, KI, Ausrüstung, laufendem Angriff und Zeitpunkten, Zufall, Gruppe tot; `docs/module-kampf.md`, Abschnitt Spielstand). Ältere Stände: Kämpfer werden aus den Figuren neu angelegt |
 
 Nicht gespeichert: Sichtfenster (Darstellung), Zähler der Skriptfunktionen, Befehlsliste (gespeichert wird zwischen zwei Takten). Speichern geht nicht, solange ein Skriptlauf angehalten ist (`can_save`; die Originalskripte halten nie an, `docs/module-vm.md`).
 
@@ -111,7 +113,7 @@ Handbuch S. 5: alle Einstellungen werden automatisch gespeichert; die Engine sch
 | `lautstaerke_effekte`, `_musik`, `_sprache` | 0 bis 100 | SFX_VOL, MUS_VOL, SPEC_VOL; an die Kategorien des Mischers, quadratisch (eigene Wahl), 0 ist aus |
 | `intro` | ja/nein | eigene: Logo und Intro beim Start |
 | `speichern_ueberall` | ja/nein | eigene: Speichern im Spielmenü statt nur beim Chronisten |
-| `steuerung` | klassisch, modern | vorbereitet für Meilenstein 9 |
+| `steuerung` | klassisch, modern | wirkt im Spiel (`GameView::set_modern_controls`): klassisch `ClassicInput` mit Strg-Gesten und Magie per Strg plus Klick, modern `ModernInput` (W/A/S/D, Aktionstasten, `docs/module-kampf.md`) und Magie auf 1 bis 8, Q, E; `-controls classic|modern` überschreibt; noch nicht im Optionsmenü |
 | `fenster_faktor`, `vollbild`, `aufloesung` (z. B. 1920x1080), `seitenverhaeltnis` (4:3, 16:9, 16:10), `filter` (pixel, glatt, kanten) | | vorbereitet für Meilenstein 9; heute wirkt nur `fenster_faktor` |
 
 Eine Schwierigkeitsstufe gibt es im Original nicht (belegt: weder Handbuch S. 5 noch die Menütexte in global.eng nennen eine). Unbekannte Schlüssel und unlesbare Werte werden übergangen und ins Log geschrieben, Werte auf ihren Bereich geklemmt (Test `settings_ini`).
@@ -119,11 +121,12 @@ Eine Schwierigkeitsstufe gibt es im Original nicht (belegt: weder Handbuch S. 5 
 ## Ansicht `-shell`
 
 ```
-silver.exe -data <spiel> -shell [-no-intro] [-saves <ordner>] [-ini <datei>] [-mute] [-scale n]
+silver.exe -data <spiel> -shell [-no-intro] [-saves <ordner>] [-ini <datei>] [-mute] [-scale n] [-controls classic|modern] [-combat-bot]
 silver.exe ... -shell -input "wait,2;click,320,353;wait,4;key,esc;click,320,174;type, Anfang;key,return;shot,a.bmp;quit"
 ```
 
 - Wird später der Standardstart ohne Optionen.
+- `-controls` überschreibt `steuerung` aus silver.ini; `-combat-bot` lässt den Autopiloten des Kampfs David spielen (Bildbelege, `docs/module-kampf.md`). Mit `-no-intro` läuft der Titelfilm noch: der erste Klick überspringt ihn, erst der zweite trifft das Hauptmenü (`wait,1;click,320,353;wait,1;click,320,353` startet ein neues Spiel).
 - Eingabeskript: ein Bild = 1/20 s, ein Logiktakt je Bild. `click` drückt und lässt im nächsten Bild los (Knöpfe lösen beim Loslassen aus), `type,text` tippt, `key,esc|return|space|back|del|up|down|pgup|pgdn|<zeichen>`, `die` meldet die Gruppe als besiegt, `end` das Spielende, `chronicler` öffnet die Speichern-Seite wie beim Chronisten, `shot,datei.bmp` belegt ein eigenes Bild.
 - Log (`silver.log`): jeder Zustandswechsel mit Bildnummer, Filme, Speichern und Laden mit Raum und Takt.
 
@@ -132,7 +135,7 @@ silver.exe ... -shell -input "wait,2;click,320,353;wait,4;key,esc;click,320,174;
 | Für | Was |
 |---|---|
 | Dialoge | `ShellFlow::open_chronicler_save()` wenn der Chronist das Speichern anbietet; `Settings::subtitles()`, `speech()`. Im Ablauf läuft das Spiel über `GameView` (unten), der Dialog muss dort eingehängt werden wie in `run_game_app` |
-| Spieldaten, Kampf | neue Felder in `Actor` oder der Session in `SaveAccess::save/load` (`engine/game/savegame.cpp`) ergänzen und `kSessionStateVersion` erhöhen; `party_defeated` nimmt Lebenspunkte aus `Actor::hp` |
+| Spieldaten, Kampf | neue Felder in `Actor` oder der Session in `SaveAccess::save/load` (`engine/game/savegame.cpp`) ergänzen und `kSessionStateVersion` erhöhen (Kampf: Version 5); Game Over über `GameView::party_dead` |
 | Gegenstände | `SaveGame::items` (Abschnitt ITEM) ist vorbereitet |
 | Video | Ablauf benutzt nur `VideoView(data, datei, false, false)`, `update(t)`, `finished()`, `draw()` |
 | Spielende | `ShellFlow::game_completed()` aus dem Skript des letzten Raums |

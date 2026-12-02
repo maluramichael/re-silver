@@ -7,6 +7,7 @@
 #include "core/file.h"
 #include "core/log.h"
 #include "game/dialog_runner.h"
+#include "game/combat.h"
 #include "game/game_session.h"
 #include "script/vm.h"
 #include "video/room_anim.h"
@@ -75,13 +76,21 @@ int32_t GameApiImpl::create_char(int32_t pos_ptr, int32_t char_string_id, int32_
     std::string id = str(char_string_id);
     if (id.empty()) id = "unbekannt";
     Actor* a = nullptr;
-    if (s_.chars_.folder_for(id) == "david" && s_.david_) {
+    const bool is_david = s_.chars_.folder_for(id) == "david";
+    if (is_david && s_.david_) {
         a = s_.find(s_.david_);
     }
     if (!a) {
         a = &s_.create_actor(id, pos, float(face));
         const std::string l = lower_ascii(id);
-        if (l[0] == 'h' && l.back() != '.' && s_.party_.size() < 3) {
+        if (is_david && !s_.david_) {
+            // Neues Spiel nach dem Vorspiel (verdante/dockside ohne David, game/story.h): davhouse act1 legt David an,
+            // er wird David und primärer Held.
+            a->hero = true;
+            s_.david_ = a->handle;
+            s_.party_.insert(s_.party_.begin(), PartyMember{a->handle, true});
+            s_.primary_ = 0;
+        } else if (l[0] == 'h' && l.back() != '.' && s_.party_.size() < 3) {
             a->hero = true;
             s_.party_.push_back({a->handle, false});
         }
@@ -208,13 +217,17 @@ int32_t GameApiImpl::get_char_pos(int32_t char_ptr) {
 int32_t GameApiImpl::get_char_handle(int32_t char_handle_id) {
     handled(105);
     for (const auto& kv : s_.actors_)
-        if (kv.second.handle_id == char_handle_id) return kv.first;
+        if (kv.second.handle_id == char_handle_id && !kv.second.dead) return kv.first;  // Tote zählen nicht
     return 0;
 }
 
+// 22: belegt liefert es die Figur (chains/room3 setzt script_object auf die Rückgabe, winter/palace33 Skript 8 nimmt
+// sie als DAVID), nicht nur 0/1 (docs/funktionen.tsv).
 int32_t GameApiImpl::is_char_handle_in_level(int32_t char_handle_id) {
     handled(22);
-    return get_char_handle(char_handle_id) ? 1 : 0;
+    for (const auto& kv : s_.actors_)
+        if (kv.second.handle_id == char_handle_id) return kv.first;
+    return 0;
 }
 
 int32_t GameApiImpl::get_david_char() {
@@ -356,13 +369,33 @@ int32_t GameApiImpl::char_follow_char(int32_t char1_ptr, int32_t char2_ptr) {
     return 0;
 }
 
+// 25 (silver-sct func_19)(Figur, Ziel): zum Ziel gehen, vermutet nach davhouse act2: set_char_running(David),
+// func_19(David, Großvater), danach wartet das Skript mit is_char_at_pos(David, Lage des Großvaters, 300) auf die
+// Ankunft; 18 der 56 Aufrufe gehen zu get_selected_hero(). Die Figur bleibt 120 Einheiten vor dem Ziel stehen
+// (eigene Wahl, wie char_approach_char_pos).
+int32_t GameApiImpl::fn_25(int32_t a0, int32_t a1) {
+    handled(25);
+    Actor* a = actor(a0);
+    const Actor* b = actor(a1);
+    if (!a || !b || a == b) return 0;
+    const float d = dist_xz(a->position, b->position);
+    Vec3 target = b->position;
+    if (d > 1) target = a->position + (b->position - a->position) * (std::max(0.0f, d - 120.0f) / d);
+    a->pending_exit = -1;
+    s_.walk_to(*a, target);
+    return 0;
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // Raum
 
 // 7 und 216: Lage unter einer Nummer je Raum merken (über Raumbesuche hinweg) und in ein Datenfeld zurückschreiben.
+// 7 save_room_memory(id, a, b, c) und 216 load_room_memory(id, &satz): Raumgedächtnis des laufenden Raums. Der Satz
+// hat 4 Wörter {id, a, b, c}: exbarrac liest nach 216(333, &VAR_59) den Wert aus VAR_60, veranda nach 216(0, &VAR_40)
+// die Lage aus VAR_41 bis VAR_43 (docs/module-handlung.md). Andere Räume: game/story_api.cpp (77, 124, 191, 192).
 int32_t GameApiImpl::save_pos_to_room_memory(int32_t id, int32_t x, int32_t y, int32_t z) {
     handled(7);
-    if (s_.room_) s_.room_memory_[std::make_pair(s_.room_->name, id)] = {float(x), float(y), float(z)};
+    if (s_.room_) s_.room_memory_[std::make_pair(s_.room_->name, id)] = {x, y, z};
     return 0;
 }
 
@@ -371,9 +404,8 @@ int32_t GameApiImpl::load_pos_from_room_memory(int32_t id, int32_t unpack_memory
     if (!s_.room_) return 0;
     auto it = s_.room_memory_.find(std::make_pair(s_.room_->name, id));
     if (it == s_.room_memory_.end() || !vm().is_data_address(unpack_memory_location)) return 0;
-    vm().write_word(unpack_memory_location, 0, round_i(it->second.x));
-    vm().write_word(unpack_memory_location, 1, round_i(it->second.y));
-    vm().write_word(unpack_memory_location, 2, round_i(it->second.z));
+    vm().write_word(unpack_memory_location, 0, id);
+    for (int i = 0; i < 3; ++i) vm().write_word(unpack_memory_location, i + 1, it->second[size_t(i)]);
     return 1;
 }
 
@@ -390,7 +422,7 @@ int32_t GameApiImpl::char_exit_door(int32_t char_ptr, int32_t door_number) {
 }
 
 // 160: Raumanimation <name>.smk im Raumordner an SMACKER_X/Y (Spielvariablen 22, 23; docs/module-video.md).
-int32_t GameApiImpl::play_2d_anim(int32_t anim_name_ptr, int32_t on_repeat, int32_t /*a2*/, int32_t /*play_flag_ptr*/) {
+int32_t GameApiImpl::play_2d_anim(int32_t anim_name_ptr, int32_t on_repeat, int32_t /*a2*/, int32_t play_flag_ptr) {
     handled(160);
     if (!s_.room_) return 0;
     RoomAnim r;
@@ -400,6 +432,10 @@ int32_t GameApiImpl::play_2d_anim(int32_t anim_name_ptr, int32_t on_repeat, int3
     r.y = vm().vars().global(kGameVarSmackerY);
     r.loop = on_repeat != 0;
     r.start_tick = s_.tick_;
+    if (vm().is_data_address(play_flag_ptr)) {
+        r.flag_ptr = play_flag_ptr;
+        r.paused = vm().read_word(play_flag_ptr, 0) == 0;
+    }
     const std::string full = s_.data_.path(r.path);
     if (r.name.empty() || !file_exists(full)) {
         log_line("play_2d_anim: %s fehlt", r.path.c_str());
@@ -422,21 +458,19 @@ int32_t GameApiImpl::play_2d_anim(int32_t anim_name_ptr, int32_t on_repeat, int3
     return r.handle;
 }
 
-// fn_278 (silver-sct func_116 hexadezimal): setzt room_state eines anderen Raums. Belege: davinner setzt
-// ("verdante", "davhouse", 2), h_orout ("verdante", "davhouse", 5), boilarea beim Verlassen ("gno", "boilintr", 4);
-// davhouse kennt genau die Zustände 1 bis 6. Vermutet.
+// 278 set_room_state (silver-sct func_116 hexadezimal): setzt room_state eines anderen Raums. Belegt
+// (docs/funktionen.tsv): deadgate/boneyard loggt "set haven pondend to act3" vor 278(haven, pondend, 3).
 int32_t GameApiImpl::fn_278(int32_t zone, int32_t room, int32_t state) {
     handled(278);
-    const std::string key = lower_ascii(str(zone)) + "/" + lower_ascii(str(room));
-    vm().vars().set_scene_field(key, GameVars::kRoomState, state);
+    vm().vars().set_scene_field(room_key(zone, room), GameVars::kRoomState, state);
     return 0;
 }
 
-// 279: Bedeutung offen (docs/module-navigation.md); nur protokolliert.
-int32_t GameApiImpl::set_scene_overwrite_act(int32_t zone_name, int32_t room_name, int32_t door) {
+// 279 set_room_cleared (Katalogname set_scene_overwrite_act), belegt: schreibt is_room_cleared (Raumfeld +44) eines
+// anderen Raums; alle 6 Räume, die is_room_cleared == 2 abfragen, bekommen von 279 die 2 (docs/funktionen.tsv).
+int32_t GameApiImpl::set_scene_overwrite_act(int32_t zone_name, int32_t room_name, int32_t value) {
     handled(279);
-    log_line("set_scene_overwrite_act(%s, %s, %d) (offen, ohne Wirkung)", str(zone_name).c_str(),
-             str(room_name).c_str(), door);
+    vm().vars().set_scene_field(room_key(zone_name, room_name), GameVars::kRoomCleared, value);
     return 0;
 }
 
@@ -447,6 +481,12 @@ int32_t GameApiImpl::set_scene_overwrite_act(int32_t zone_name, int32_t room_nam
 int32_t GameApiImpl::item(uint32_t function, const int32_t* args, size_t argc) {
     int32_t result = 0;
     if (s_.sinks_.items->item_call(s_, *this, function, args, argc, result)) {
+        handled(function);
+        return result;
+    }
+    // Ohne Gegenstände-Baustein beantwortet der Kampf, was er selbst kennt (174: Kampfausrüstung, Grundwaffe aus
+    // fn_84), damit Raumskripte wie davhouse act2 auch in Sessions ohne ItemSystem weiterlaufen.
+    if (s_.sinks_.combat->script_call(function, args, argc, result)) {
         handled(function);
         return result;
     }
@@ -519,34 +559,61 @@ int32_t GameApiImpl::fn_253(int32_t a0, int32_t a1) {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// Kampf: Platzhalter. Gegner werden als Figuren angelegt, damit die Skripte sie bewegen können; sichtbar nur,
-// wenn CombatSink::enemy_character eine Kennung liefert (Gegnertabelle aus engine/gamedata, nächste Runde).
+// Kampf (engine/game/combat.h, docs/module-kampf.md): Gegner sind Figuren mit Gegnertyp; Figur, Werte und
+// Figurnummer kommen über CombatSink::enemy_character aus chartemp.sct und charstat.sct (engine/gamedata).
+// Weitere Kampffunktionen (13, 15, 19, 47, 55, 72, 92, 214, 263, ...) bedient CombatSystem über unhandled().
 
-int32_t GameApiImpl::kill_char(int32_t char_ptr) {
-    s_.sinks_.combat->effect(67, &char_ptr, 1);
-    if (Actor* a = actor(char_ptr))
-        if (!a->hero) a->gone = true;
-    return placeholder(67, &char_ptr, 1);
+int32_t GameApiImpl::unhandled(uint32_t function, const int32_t* args, size_t argc) {
+    int32_t result = 0;
+    if (s_.sinks_.combat->script_call(function, args, argc, result)) {
+        handled(function);
+        return result;
+    }
+    return NullApi::unhandled(function, args, argc);
 }
 
+// 67: Figur töten (Todesanimation, danach aus dem Raum; Helden bleiben liegen).
+int32_t GameApiImpl::kill_char(int32_t char_ptr) {
+    handled(67);
+    s_.sinks_.combat->effect(67, &char_ptr, 1);
+    if (!s_.combat_) {
+        if (Actor* a = actor(char_ptr))
+            if (!a->hero) a->gone = true;
+    }
+    return 0;
+}
+
+// 129: Zahl der lebenden Feinde im Raum (aft2arch, aftsquar, atro4: "== 0" als Bedingung für den nächsten Schritt).
 int32_t GameApiImpl::get_num_of_enemies() {
     handled(129);
+    if (s_.combat_) return s_.combat_->enemies_alive();
     int32_t n = 0;
     for (const auto& kv : s_.actors_)
-        if (kv.second.enemy) ++n;
+        if (kv.second.enemy && !kv.second.dead) ++n;
     return n;
 }
 
+namespace {
+
+// Figurnummer eines Gegners: Nummer aus charstat.sct plus zweites Argument von create_enemy. Beleg davhouse act2:
+// create_enemy(156, 0, ...) und (156, 3, ...) sind die beiden Grunts, auf die das Skript mit
+// is_char_handle_in_level(4128768) und (4128771) wartet (SGRUNT = 63 << 16, Test combat_handles).
+void set_enemy_handle(Actor& a, int32_t id) {
+    if (a.set && a.set->char_handle > 0) a.handle_id = a.set->char_handle + id;
+}
+
+}  // namespace
+
 int32_t GameApiImpl::create_enemy(int32_t enemy_type, int32_t id, int32_t position_ptr, int32_t face) {
-    const int32_t args[] = {enemy_type, id, position_ptr, face};
-    placeholder(151, args, 4);
+    handled(151);
     Vec3 pos;
     const bool has = resolve_pos(position_ptr, pos);
     std::string who = s_.sinks_.combat->enemy_character(enemy_type);
     const bool visible = !who.empty();
     if (!visible) who = "gegner" + std::to_string(enemy_type);
-    Actor& a = s_.create_actor(who, pos, float(face));
+    Actor& a = s_.create_actor(who, pos, float(face), enemy_type);
     a.enemy = true;
+    set_enemy_handle(a, id);
     if (!visible) a.set = nullptr, a.stand_anim.clear(), a.anim.clear();
     Vec3 g;
     if (has && s_.room_ && s_.room_->mesh.ground(pos, g) && std::fabs(g.y - pos.y) < 300) a.position = g;
@@ -554,8 +621,7 @@ int32_t GameApiImpl::create_enemy(int32_t enemy_type, int32_t id, int32_t positi
 }
 
 int32_t GameApiImpl::create_enemy_through_door(int32_t enemy_type, int32_t id, int32_t door, int32_t face) {
-    const int32_t args[] = {enemy_type, id, door, face};
-    placeholder(150, args, 4);
+    handled(150);
     std::string who = s_.sinks_.combat->enemy_character(enemy_type);
     const bool visible = !who.empty();
     if (!visible) who = "gegner" + std::to_string(enemy_type);
@@ -563,17 +629,19 @@ int32_t GameApiImpl::create_enemy_through_door(int32_t enemy_type, int32_t id, i
     Vec3 start;
     const bool through = s_.room_ && find_arrival(s_.room_->walk, door, arr);
     if (through) s_.room_->mesh.ground(arr.start, start);
-    Actor& a = s_.create_actor(who, start, float(face));
+    Actor& a = s_.create_actor(who, start, float(face), enemy_type);
     a.enemy = true;
+    set_enemy_handle(a, id);
     if (!visible) a.set = nullptr, a.stand_anim.clear(), a.anim.clear();
     if (through) s_.walk_to(a, arr.arrive);
     return a.handle;
 }
 
+// 199: src greift dest an, bis anders befohlen (fn_214 beendet das, davhouse act2).
 int32_t GameApiImpl::char_attack(int32_t src_char, int32_t dest_char) {
+    handled(199);
     s_.sinks_.combat->attack(src_char, dest_char, 0);
-    const int32_t a[] = {src_char, dest_char};
-    return placeholder(199, a, 2);
+    return 0;
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -749,7 +817,7 @@ int32_t GameApiImpl::fn_171(int32_t a0, int32_t a1) {
     if (!resolve_pos(a1, p)) return 0;
     for (const PartyMember& m : s_.party_)
         if (const Actor* a = s_.actor(m.handle))
-            if (dist_xz(a->position, p) <= float(a0)) return 1;
+            if (dist_xz(a->position, p) <= float(a0)) return m.handle;  // die Figur (atro/atro4 gibt sie an 250 weiter)
     return 0;
 }
 
