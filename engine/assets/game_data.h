@@ -14,8 +14,12 @@ public:
     const std::string& root() const { return root_; }
     // Pfad relativ zu <root>/silver, z. B. "levels/menu.raw".
     std::string path(const std::string& rel) const;
-    // Raumarchiv eines Raums "gebiet/raum" → <root>/silver/levels/gebiet/raum/raum.pak.
+    // Raumarchiv eines Raums "gebiet/raum" → <root>/silver/levels/gebiet/raum/raum.pak. Fehlt es, das erste PAK
+    // des Ordners (rain/scaledn1 hat nur rep1.pak, belegt).
     std::string room_pak(const std::string& room) const;
+    // Alle PAK eines Raumordners, sortiert. 26 Ordner haben neben <raum>.pak weitere (rep1.pak, bei
+    // verdante/dockside auch rep2/rep3; vermutet: andere Zustände des Raums), Test test_navigation.
+    std::vector<std::string> room_paks(const std::string& room) const;
     // Palette der Oberfläche (Sprites), <root>/fixed.pal.
     std::string fixed_palette() const;
 
@@ -26,7 +30,7 @@ private:
     std::string root_;
 };
 
-// Alle Räume "gebiet/raum", zu denen es ein PAK gibt.
+// Alle Räume "gebiet/raum", zu denen es ein PAK gibt, sortiert, jeder Ordner einmal (280 bei GOG 1.23).
 std::vector<std::string> list_rooms(const GameData& data);
 
 }  // namespace silver

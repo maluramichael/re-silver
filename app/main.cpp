@@ -1,12 +1,8 @@
 // silver.exe: Ansicht für die Meilensteine 1 bis 3 (Bilder, Räume mit Raumdaten, Figuren aus den Original-Daten).
-//   silver.exe [-data <spielverzeichnis>] [-room gebiet/raum [-overlay] [-scroll x,y] | -raw levels/menu.raw |
-//              [-actor chars/david/david.chr[:anim[:x,z[:grad[:waffe[@knoten]]]]] ...] |
-//              -sprite sprites/mouse.spr | -model chars/david/david.chr [-anim chars/anims/run.anm] [-model-yaw grad] |
-//              -video intro/silver2.smk [-loop] [-no-room]]
-//              [-scale n] [-quit s] [-shot datei.bmp] [-shot-at s] [-script-trace gebiet/raum]
-//              [-sound sound/hoot.wav] [-music VERDANTE]
-// -script-trace schreibt die Skriptaufrufe eines Raums (Skript 0 und 50 Takte) nach silver.log (app/script_trace.h).
-//   Oberfläche (Meilenstein 5): -menu, -ui-demo, -dialog gebiet/raum[:ereignis], -font name, -map (app/ui_views.h)
+//   silver.exe [-data <spielverzeichnis>] [-room gebiet/raum [-overlay] [-scroll x,y]
+//              [-nav [-nav-path x,y] [-nav-exit n]] | -raw levels/menu.raw |
+//              -sprite sprites/mouse.spr | -model chars/david/david.chr [-anim chars/anims/run.anm] [-model-yaw grad]]
+//              [-scale n] [-quit s] [-shot datei.bmp] [-shot-at s]
 // Ohne -data: Verzeichnis der Exe. Ohne Ansicht: Titelbild levels/menu.raw.
 // Tasten: bei -room blättert Bild auf/ab durch alle Räume, Pfeile scrollen, Tab schaltet die Überlagerung der
 // Raumdaten weiter (app/room_overlay.h); bei -model drehen die Pfeiltasten das Modell. Esc beendet.
@@ -29,6 +25,7 @@
 #include "gfx/surface.h"
 #include "model_view.h"
 #include "platform/window.h"
+#include "nav_view.h"
 #include "room_overlay.h"
 #include "script_trace.h"
 #include "video_view.h"
@@ -52,6 +49,8 @@ struct Options {
     std::string shot;
     double shot_at = 1;
     bool overlay = false;
+    NavViewOptions nav;  // -nav, -nav-path x,y, -nav-exit n (app/nav_view.h)
+    bool nav_on = false;
     int scroll_x = 0, scroll_y = 0;
     std::string script_trace;
     std::string sound;
@@ -84,12 +83,9 @@ Options parse_options() {
         else if (a == "-shot") o.shot = next();
         else if (a == "-shot-at") o.shot_at = std::atof(next().c_str());
         else if (a == "-overlay") o.overlay = true;
-        else if (a == "-sound") o.sound = next();
-        else if (a == "-music") o.music = next();
-        else if (a == "-video") o.video = next();
-        else if (a == "-loop") o.loop = true;
-        else if (a == "-no-room") o.no_room = true;
-        else if (a == "-actor") o.actors.push_back(next());
+        else if (a == "-nav") o.nav_on = true;
+        else if (a == "-nav-path") o.nav.click = std::sscanf(next().c_str(), "%d,%d", &o.nav.click_x, &o.nav.click_y) == 2;
+        else if (a == "-nav-exit") o.nav.exit = std::atoi(next().c_str());
         else if (a == "-scroll") std::sscanf(next().c_str(), "%d,%d", &o.scroll_x, &o.scroll_y);
         else if (a == "-script-trace") o.script_trace = next();
         else throw std::runtime_error("unbekannte Option " + a);
@@ -128,7 +124,12 @@ int run() {
     log_open(path_join(exe_directory(), "silver.log"));
     GameData data(opt.data);
     log_line("silver.exe, Daten: %s", data.root().c_str());
-    if (!opt.script_trace.empty()) run_script_trace(data, opt.script_trace);
+    if (opt.nav_on && !opt.room.empty()) {
+        NavViewOptions n = opt.nav;
+        n.room = opt.room, n.scroll_x = opt.scroll_x, n.scroll_y = opt.scroll_y, n.scale = opt.scale;
+        n.quit_after = opt.quit_after, n.shot = opt.shot, n.shot_at = opt.shot_at;
+        return run_nav_view(data, n);
+    }
 
     Surface screen(640, 480);
     std::vector<std::string> rooms;
