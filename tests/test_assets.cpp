@@ -79,7 +79,8 @@ SILVER_TEST(room_paks) {
     });
     for (const auto& d : dims) std::printf("     Hintergrund %s: %d\n", d.first.c_str(), d.second);
     for (const auto& s : sizes) std::printf("     Abschnitte %s: %d\n", s.first.c_str(), s.second);
-    check(list_rooms(data).size() >= 300, "Raumliste aus den PAK");
+    // Ein Eintrag je Raumordner (308 PAK in 280 Ordnern, GOG 1.23), Prüfung der Einzelheiten in test_navigation.
+    check(list_rooms(data).size() >= 270, "Raumliste aus den PAK (" + std::to_string(list_rooms(data).size()) + ")");
 }
 
 SILVER_TEST(sprite_sheets) {

@@ -1,5 +1,6 @@
 // silver.exe: Ansicht für die Meilensteine 1 bis 3 (Bilder, Räume mit Raumdaten, Figuren aus den Original-Daten).
-//   silver.exe [-data <spielverzeichnis>] [-room gebiet/raum [-overlay] [-scroll x,y] | -raw levels/menu.raw |
+//   silver.exe [-data <spielverzeichnis>] [-room gebiet/raum [-overlay] [-scroll x,y]
+//              [-nav [-nav-path x,y] [-nav-exit n]] | -raw levels/menu.raw |
 //              -sprite sprites/mouse.spr | -model chars/david/david.chr [-anim chars/anims/run.anm] [-model-yaw grad]]
 //              [-scale n] [-quit s] [-shot datei.bmp] [-shot-at s]
 // Ohne -data: Verzeichnis der Exe. Ohne Ansicht: Titelbild levels/menu.raw.
@@ -23,6 +24,7 @@
 #include "gfx/surface.h"
 #include "model_view.h"
 #include "platform/window.h"
+#include "nav_view.h"
 #include "room_overlay.h"
 
 using namespace silver;
@@ -42,6 +44,8 @@ struct Options {
     std::string shot;
     double shot_at = 1;
     bool overlay = false;
+    NavViewOptions nav;  // -nav, -nav-path x,y, -nav-exit n (app/nav_view.h)
+    bool nav_on = false;
     int scroll_x = 0, scroll_y = 0;
 };
 
@@ -67,6 +71,9 @@ Options parse_options() {
         else if (a == "-shot") o.shot = next();
         else if (a == "-shot-at") o.shot_at = std::atof(next().c_str());
         else if (a == "-overlay") o.overlay = true;
+        else if (a == "-nav") o.nav_on = true;
+        else if (a == "-nav-path") o.nav.click = std::sscanf(next().c_str(), "%d,%d", &o.nav.click_x, &o.nav.click_y) == 2;
+        else if (a == "-nav-exit") o.nav.exit = std::atoi(next().c_str());
         else if (a == "-scroll") std::sscanf(next().c_str(), "%d,%d", &o.scroll_x, &o.scroll_y);
         else throw std::runtime_error("unbekannte Option " + a);
     }
@@ -103,6 +110,12 @@ int run() {
     log_open(path_join(exe_directory(), "silver.log"));
     GameData data(opt.data);
     log_line("silver.exe, Daten: %s", data.root().c_str());
+    if (opt.nav_on && !opt.room.empty()) {
+        NavViewOptions n = opt.nav;
+        n.room = opt.room, n.scroll_x = opt.scroll_x, n.scroll_y = opt.scroll_y, n.scale = opt.scale;
+        n.quit_after = opt.quit_after, n.shot = opt.shot, n.shot_at = opt.shot_at;
+        return run_nav_view(data, n);
+    }
 
     Surface screen(640, 480);
     std::vector<std::string> rooms;

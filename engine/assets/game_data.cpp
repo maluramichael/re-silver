@@ -42,7 +42,25 @@ std::string GameData::path(const std::string& rel) const { return path_join(path
 std::string GameData::room_pak(const std::string& room) const {
     size_t slash = room.find_last_of("/\\");
     std::string name = slash == std::string::npos ? room : room.substr(slash + 1);
-    return path("levels/" + room + "/" + name + ".pak");
+    const std::string main = path("levels/" + room + "/" + name + ".pak");
+    if (file_exists(main)) return main;
+    // Ordner ohne <raum>.pak (rain/scaledn1 hat nur rep1.pak): erstes PAK des Ordners nach Namen.
+    const std::vector<std::string> all = room_paks(room);
+    return all.empty() ? main : all.front();
+}
+
+std::vector<std::string> GameData::room_paks(const std::string& room) const {
+    std::vector<std::string> out;
+    const std::string dir = path("levels/" + room);
+    WIN32_FIND_DATAA fd;
+    HANDLE h = FindFirstFileA(path_join(dir, "*.pak").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return out;
+    do {
+        if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) out.push_back(path_join(dir, fd.cFileName));
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
+    std::sort(out.begin(), out.end());
+    return out;
 }
 
 std::string GameData::fixed_palette() const { return path_join(root_, "fixed.pal"); }
@@ -60,10 +78,12 @@ std::vector<std::string> list_rooms(const GameData& data) {
     for (const std::string& p : data.find("pak")) {
         std::string rel = lower(p).substr(base.size());
         for (char& c : rel) if (c == '\\') c = '/';
-        // gebiet/raum/raum.pak → gebiet/raum
+        // gebiet/raum/raum.pak → gebiet/raum; mehrere PAK je Ordner (rep1.pak, rep2.pak) ergeben einen Raum.
         size_t last = rel.find_last_of('/');
         if (last != std::string::npos) rooms.push_back(rel.substr(0, last));
     }
+    std::sort(rooms.begin(), rooms.end());
+    rooms.erase(std::unique(rooms.begin(), rooms.end()), rooms.end());
     return rooms;
 }
 
