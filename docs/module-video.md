@@ -62,12 +62,12 @@ Nicht an echten Daten geprüft (kein Film hat Ton): der Tonteil des Dekoders (DP
 
 Die Raumskripte setzen vor dem Aufruf von Spielfunktion 160 die Spielvariablen `SMACKER_X` und `SMACKER_Y`, Beispiel `gno/boilarea` Skript 14: X = 224, Y = 144, dann `play_2d_anim("boilbelt", 1, 1, 0)`. Namen aus dem Katalog von silver-sct. Eigener Befund: in der Datei tragen die beiden Spielvariablen die Nummern 22 und 23 (Operand `0 2 0 22 4`), der Katalog zählt sie als 23 und 24.
 
-Belegt (Test `room_anims`, alle 292 Raumskripte mit PAK):
+Belegt (Test `room_anims`, alle 264 Raumskripte mit PAK, jeder Raumordner einmal; die erste Zählung mit 413 Aufrufen enthielt Räume mit mehreren PAK doppelt, korrigiert bei der Zusammenführung mit der Navigation):
 
-- 413 Aufrufe von `play_2d_anim`, alle mit Namen aus dem Datenabschnitt; zu jedem liegt `<name>.smk` im Raumordner, und vor jedem steht im selben Skript eine Zuweisung von `SMACKER_X/Y`.
+- 325 Aufrufe von `play_2d_anim`, alle mit Namen aus dem Datenabschnitt; zu jedem liegt `<name>.smk` im Raumordner, und vor jedem steht im selben Skript eine Zuweisung von `SMACKER_X/Y`.
 - Mit `SMACKER_X/Y` als linker oberer Ecke in Hintergrundpixeln (nicht Bildschirm, auch in scrollenden Räumen) liegt jede Animation ganz im Hintergrund.
-- Das erste Bild gleicht dem Hintergrund an dieser Stelle im Mittel zu 86 % der Pixel (Farbe je Kanal auf 12 genau), 395 von 413 zu mindestens 50 %. Bei 395 von 413 ist die Skriptlage die beste Lage unter allen Verschiebungen bis 6 Pixel.
-- 369 von 413 Animationen haben die Palette ihres Raums (je Kanal auf 4 genau). Die Ansicht nimmt immer die Palette der SMK.
+- Das erste Bild gleicht dem Hintergrund an dieser Stelle im Mittel zu 87 % der Pixel (Farbe je Kanal auf 12 genau), 316 von 325 zu mindestens 50 %. Bei 317 von 325 ist die Skriptlage die beste Lage unter allen Verschiebungen bis 6 Pixel.
+- 308 von 325 Animationen haben die Palette ihres Raums (je Kanal auf 4 genau). Die Ansicht nimmt immer die Palette der SMK.
 - 318 der 356 Raum-SMK werden von einem Raumskript abgespielt. 38 nennt kein Skript, darunter alte Stände (`atro/atro8/oldatro8`, `haven/h_torain/oldsmack`) und Dateien mit dem Namen des Raums (`gno/boilarea/boilarea.smk` 200 x 280, `rain/river/river.smk`); wofür sie gedacht waren, ist offen.
 
 Ausreißer (Pixel gleich unter 50 %): `atro/atro8 at8open`, `chains/arches stairs`, `lmetalon/met_beam r_column`, `spires/la_madel dooropen`, `verdante/barrlink barrlink` (30 bis 50 %, Skriptlage trotzdem die beste: vermutet, das erste Bild zeigt einen anderen Zustand als der Hintergrund, etwa eine offene Tür), `verdante/dockside docksid2` und `dockboat` (11 und 29 %, eine Nachbarlage passt besser; offen, die Dateien gibt es auch in `verdante/docksid2`).

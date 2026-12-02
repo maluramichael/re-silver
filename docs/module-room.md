@@ -58,7 +58,7 @@ Folge von Blöcken; die Größen ergeben sich aus den Zählern (belegt: der Lese
 | | Flächen: je 48 Byte: 2 Zeiger, Hülle f32[6], Ebenenabstand f32, Flags u32, u32 ?, u16 Eckenzahl, u16 Gruppe |
 | | Block: u32 n, n x 12 Byte (Inhalt offen, sieht nach Tripeln mit großem dritten Wert aus) |
 | | Ecken: Eckenzahl x f32[3] |
-| | Rest: Flächennormalen, Wandkanten (je 2 Eckindizes, waagrechte Normale, 2 Zahlen, Länge), weitere Kantensätze, Knoten eines Laufnetzes mit Nachbarlisten (alles vermutet, offen) |
+| | Rest: Ebenennormalen je Gruppe, E Sätze, Laufdaten (Böden, Übergänge, Randkanten, Stufen), Knotensätze; gedeutet in `docs/module-navigation.md`, ebenso die K Türsätze bei 0x30 und die Türflächen (Flag 3) |
 
 Belegt:
 
@@ -72,8 +72,8 @@ Belegt:
 
 Vermutet / offen:
 
-- Bodenflächen sind die begehbaren Flächen (Meilenstein 4: Laufen per Maus). Die Gruppen könnten Objekte der Szene sein.
-- Raster nx x ny x nz über der Hülle: Suchhilfe für Flächen (Kollision, Mausstrahl). Zahl A, Zahl E, die K Sätze im Kopf und der Rest nach den Ecken sind noch nicht gedeutet.
+- Bodenflächen sind die begehbaren Flächen (am Bild bestätigt, `docs/module-navigation.md`). Die Gruppe ist der Index der Ebene (belegt dort).
+- Raster nx x ny x nz über der Hülle: Suchhilfe für Flächen (Kollision, Mausstrahl). Zahl A und der Inhalt des Rasters sind noch nicht gedeutet.
 
 ## Abschnitt 5: Kamera
 
@@ -108,7 +108,7 @@ Bilder (Bilderordner, Entwicklungsrechner, 02.12.2026): `m2-overlay-gno-boilarea
 
 ## Offene Punkte
 
-- Abschnitt 4: Inhalt von Raster, Dreiecksliste, Block nach den Flächen, K Sätzen im Kopf und dem Rest nach den Ecken (Normalen, Wandkanten, Laufnetz). Das Laufnetz ist für Meilenstein 4 nötig.
+- Abschnitt 4: Inhalt von Raster, Dreiecksliste und Block nach den Flächen. Laufdaten, Türsätze und Ebenen: `docs/module-navigation.md` (dort auch, was davon offen ist).
 - Abschnitt 3: Wahl der Nachbarlage in `hides` gegen das Original prüfen, sobald Figuren stehen (Meilenstein 3); Bedeutung des Kopfwerts 256; lmetalon/boar Kacheln 560 bis 599.
 - Zusatzsätze der Verdeckung mit den Raumanimationen (SMK, Meilenstein 7) verbinden.
-- Nebenbefund außerhalb dieses Moduls: `list_rooms`/`GameData::room_pak` setzen `gebiet/raum/raum.pak` voraus; `rain/scaledn1` hat nur `rep1.pak`, gno/boilarea, gno/entouter und weitere haben zusätzlich ein `rep1.pak` (zweiter Zustand des Raums, vermutet). `-room rain/scaledn1` schlägt deshalb fehl.
+- Nebenbefund außerhalb dieses Moduls (behoben, `docs/module-navigation.md`): `list_rooms` liefert jeden Raumordner einmal, `GameData::room_pak` nimmt bei fehlendem `<raum>.pak` das erste PAK des Ordners (`rain/scaledn1` hat nur `rep1.pak`). Wann `rep1.pak` als zweiter Zustand eines Raums gilt, ist offen.
