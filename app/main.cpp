@@ -162,7 +162,10 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
         return run();
     } catch (const std::exception& e) {
         log_line("Fehler: %s", e.what());
-        MessageBoxA(nullptr, e.what(), "silver.exe", MB_ICONERROR);
+        // Mit -quit läuft die Exe unbeaufsichtigt (Bildbelege, XP-Testrechner): kein Dialog, der den Lauf aufhält.
+        bool unattended = false;
+        for (int i = 1; i < __argc; ++i) unattended = unattended || std::string(__argv[i]) == "-quit";
+        if (!unattended) MessageBoxA(nullptr, e.what(), "silver.exe", MB_ICONERROR);
         return 1;
     }
 }
