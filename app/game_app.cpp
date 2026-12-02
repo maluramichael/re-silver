@@ -2,6 +2,7 @@
 #include "game_dialog.h"
 #include "game_items_ui.h"
 #include "game_combat.h"
+#include "game_story.h"
 
 #include <windows.h>
 
@@ -35,6 +36,7 @@
 #include "gamedata/game_database.h"
 #include "game/magic.h"
 #include "game/magic_input.h"
+#include "game/story.h"
 #include "gfx/surface.h"
 #include "platform/window.h"
 #include "scene/room_scene.h"
@@ -55,6 +57,7 @@ struct Options {
     std::string data;
     std::string room;  // leer: neues Spiel
     int arrive = -1;
+    int32_t state = 0;  // -state n: room_state des Startraums (Entwicklerwerkzeug, docs/module-handlung.md)
     std::vector<std::string> heroes;
     std::string input;
     int scale = 1;
@@ -84,6 +87,7 @@ Options parse_options() {
         else if (a == "-game") {
             if (i + 1 < __argc && __argv[i + 1][0] != '-') o.room = __argv[++i];
         } else if (a == "-arrive") o.arrive = std::atoi(next().c_str());
+        else if (a == "-state") o.state = std::atoi(next().c_str());
         else if (a == "-hero") o.heroes.push_back(next());
         else if (a == "-input") o.input = next();
         else if (a == "-scale") o.scale = std::atoi(next().c_str());
@@ -117,7 +121,7 @@ Options parse_options() {
 
 struct ScriptEvent {
     int64_t tick = 0;
-    std::string kind;  // press, rpress, move, key, shot, quit, orb (Magie)
+    std::string kind;  // press, rpress, move, key, shot, quit, orb (Magie), goto, var, map (Handlung)
     bool ctrl = false;  // ctrlclick: Strg gehalten (Zauber, docs/module-magie.md)
     int x = 0, y = 0;
     int key = 0;
@@ -210,6 +214,40 @@ std::vector<ScriptEvent> parse_input_script(const std::string& text) {
         } else if (k == "quit") {
             e.kind = "quit";
             out.push_back(e);
+        } else if (k == "goto") {
+            // goto,gebiet/raum[,zustand]: Gruppe sofort dorthin (GameSession::debug_goto)
+            e.kind = "goto";
+            e.file = f.size() > 1 ? f[1] : "";
+            e.x = f.size() > 2 ? num(2) : 0;
+            out.push_back(e);
+            t += 1;
+        } else if (k == "var") {
+            // var,wort,wert: Datenwort des Raumskripts setzen (GameSession::debug_set_script_var)
+            e.kind = "var";
+            e.x = num(1), e.y = num(2);
+            out.push_back(e);
+        } else if (k == "map") {
+            e.kind = "map";  // Karte geben (wie show_map ohne Öffnen)
+            out.push_back(e);
+        } else if (k == "exit") {
+            // exit,n oder exit,gebiet[/raum]: primären Helden durch Ausgang n bzw. den ersten Ausgang mit diesem Ziel
+            // schicken (wie ein Klick auf das Symbol)
+            e.kind = "exit";
+            e.file = f.size() > 1 ? f[1] : "";
+            e.x = std::isdigit(static_cast<unsigned char>(e.file.empty() ? 'x' : e.file[0])) ? num(1) : -1;
+            out.push_back(e);
+            t += 1;
+        } else if (k == "clickzone") {
+            // clickzone,art: Linksklick auf die Bildmitte der Klickfläche dieser Art (game/room.h RoomZone)
+            e.kind = "clickzone";
+            e.x = num(1);
+            out.push_back(e);
+            t += 1;
+        } else if (k == "walk") {
+            e.kind = "walk";  // walk,x,y,z: primären Helden zu diesem Raumpunkt laufen lassen
+            e.file = item;
+            out.push_back(e);
+            t += 1;
         } else {
             throw std::runtime_error("-input: unbekannter Befehl " + k);
         }
@@ -348,7 +386,7 @@ private:
         changes_ = g.room_changes();
         scene_.reset();
         players_.clear();
-        pak_file_ = read_file(data_.room_pak(room_));
+        pak_file_ = read_file(g.room().pak_path);  // Raumvariante rep<n>.pak (game/story.h)
         pak_.reset(new RoomPak(parse_room_pak({pak_file_.data(), pak_file_.size()})));
         rd_.reset(new RoomData(parse_room_data(*pak_)));
         scene_.reset(new RoomScene(*pak_, *rd_));
@@ -371,7 +409,7 @@ private:
             }
             if (!p.dec) continue;
             const double ms = double(g.ticks() - r.start_tick) * 1000.0 / kTicksPerSecond;
-            int64_t want = int64_t(ms / std::max(1.0, r.frame_ms)) + 1;
+            int64_t want = r.paused ? 1 : int64_t(ms / std::max(1.0, r.frame_ms)) + 1;  // wartet: erstes Bild
             if (!r.loop) want = std::min<int64_t>(want, std::max(1, r.frames));
             int budget = 64;
             bool changed = false;
@@ -481,6 +519,12 @@ void log_room(const GameSession& g) {
         log_line("  Ausgang %d -> %s (Ankunft %d)%s, Mitte im Bild %d,%d", e.exit, e.target.c_str(), e.target_exit,
                  g.exit_blocked(e.exit) ? " gesperrt" : "", int(x) - g.scroll_x(), int(y) - g.scroll_y());
     }
+    for (const RoomZone& z : g.room().zones) {
+        float x = 0, y = 0, d = 0;
+        g.room().projection.project(z.center, x, y, d);
+        log_line("  Klickfläche Art %d bei %.0f %.0f %.0f, Mitte im Bild %d,%d", z.type, z.center.x, z.center.y, z.center.z,
+                 int(x) - g.scroll_x(), int(y) - g.scroll_y());
+    }
     for (const auto& kv : g.actors()) {
         const Actor& a = kv.second;
         float x = 0, y = 0, d = 0;
@@ -537,7 +581,7 @@ int run_game_app() {
     view.width = out_w, view.height = out_h;
     g.set_viewport(view);
     if (opt.room.empty()) items.new_game(), g.new_game();
-    else g.start_in(opt.room, opt.arrive);
+    else g.start_in(opt.room, opt.arrive, opt.state);
     for (const std::string& h : opt.heroes) g.add_hero(h);
     for (int o : opt.orbs) g.magic().give_orb(o, opt.orb_level >= 3 ? 60 : opt.orb_level == 2 ? 20 : 0);
     if (!opt.orbs.empty()) g.submit(Command::select_orb(opt.orbs[0], std::max(0, opt.orb_level - 1)));
@@ -570,6 +614,8 @@ int run_game_app() {
     bool party_dead = false;
     install_combat_signals(g, &party_dead);
     log_line("Steuerung: %s", opt.controls.c_str());
+    GameMapOverlay map_overlay(assets);
+    GameMovieOverlay movie_overlay(data);
     Surface screen(out_w, out_h);
 
     const bool scripted = !opt.input.empty();
@@ -587,7 +633,10 @@ int run_game_app() {
     bool running = true;
     std::string last_room = g.room().name;
     log_room(g);
+    // Eingabeskript nach Bildern (ein Bild = ein Takt, solange kein Film und keine Karte die Logik anhält).
+    int64_t frame_no = 0;
     while (running && win.pump_messages()) {
+        const int64_t frame = frame_no++;
         QueryPerformanceCounter(&now);
         const double t = double(now.QuadPart - start.QuadPart) / double(freq.QuadPart);
 
@@ -596,8 +645,8 @@ int run_game_app() {
         in.output_w = out_w, in.output_h = out_h;
         std::vector<std::string> shots;
         if (scripted) {
-            in.ui.time = double(g.ticks()) / kTicksPerSecond;
-            while (next_event < events.size() && events[next_event].tick <= g.ticks()) {
+            in.ui.time = double(frame) / kTicksPerSecond;
+            while (next_event < events.size() && events[next_event].tick <= frame) {
                 const ScriptEvent& e = events[next_event++];
                 if (e.kind == "press" || e.kind == "rpress" || e.kind == "move" || e.kind == "down" ||
                     e.kind == "rdown" || e.kind == "drag")
@@ -611,11 +660,35 @@ int run_game_app() {
                 if (e.kind == "hold") script_keys[e.key & 0xff] = true, in.ui.key_pressed[e.key & 0xff] = true;
                 if (e.kind == "release") script_keys[e.key & 0xff] = false;
                 if (e.kind == "press") in.ui.left_pressed = in.ui.left_down = true, in.ctrl = in.ctrl || e.ctrl;
+                if (e.kind == "clickzone") {
+                    for (const RoomZone& z : g.room().zones) {
+                        float zx = 0, zy = 0, zd = 0;
+                        if (z.type != e.x || !g.room().projection.project(z.center, zx, zy, zd)) continue;
+                        script_mx = int(zx) - g.scroll_x(), script_my = int(zy) - g.scroll_y();
+                        in.ui.left_pressed = in.ui.left_down = true;
+                        log_line("Takt %lld: Klick auf Klickfläche %d bei %d,%d", (long long)g.ticks(), z.type, script_mx,
+                                 script_my);
+                        break;
+                    }
+                }
                 if (e.kind == "orb") g.submit(Command::select_orb(e.x, e.y));
                 if (e.kind == "rpress") in.ui.right_pressed = in.ui.right_down = true;
                 if (e.kind == "key") in.ui.key_pressed[e.key & 0xff] = true;
                 if (e.kind == "shot") shots.push_back(e.file);
                 if (e.kind == "quit") running = false;
+                if (e.kind == "goto") g.debug_goto(e.file, e.x);
+                if (e.kind == "var") g.debug_set_script_var(uint32_t(e.x), e.y);
+                if (e.kind == "map") g.story().give_map();
+                if (e.kind == "exit") {
+                    int n = e.x;
+                    for (const RoomExit& x : g.room().exits)
+                        if (n < 0 && !e.file.empty() && x.target.compare(0, e.file.size(), e.file) == 0) n = x.exit;
+                    if (n >= 0) g.submit(Command::use_exit(n, true));
+                }
+                if (e.kind == "walk") {
+                    Vec3 p;
+                    if (std::sscanf(e.file.c_str(), "walk,%f,%f,%f", &p.x, &p.y, &p.z) == 3) g.submit(Command::move_to(p, true));
+                }
                 if (e.kind == "press" || e.kind == "rpress") break;  // ein Klick je Takt
             }
             in.ui.mouse_x = script_mx, in.ui.mouse_y = script_my;
@@ -646,7 +719,12 @@ int run_game_app() {
         // Dialog zuerst (docs/module-dialoge.md), dann Gegenstände (Kreismenü, Inventar, Handel verbrauchen die
         // Eingabe; Klick auf Gegenstände im Raum), dann Porträts (Handbuch S. 6: Klick auf einen Helden), dann die Welt.
         std::vector<Command> cmds;
-        if (!dialog_view.update(in.ui, g, cmds)) {
+        // Handlung (docs/module-handlung.md): Film aus einem Skript oder Weltkarte halten die Logik an.
+        const bool movie = movie_overlay.update(in, g, t);
+        if (movie_overlay.credits_done()) running = false;
+        const bool paused = movie || map_overlay.update(in, g);
+        if (!paused) story_click_zones(in, g);
+        if (!paused && !dialog_view.update(in.ui, g, cmds)) {
             const bool items_took = items_ui.update(in, g);
             const ui::PartyView pv = items_view();
             const ui::HudAction ha = items_took ? ui::HudAction() : hud.update(in.ui, pv);
@@ -666,9 +744,16 @@ int run_game_app() {
         }
 
         // Feste Taktrate: im Skriptbetrieb genau ein Takt je Bild (reproduzierbar), sonst nach der Uhr.
-        if (scripted) {
+        if (paused) {
+            if (scripted) {
+                const double due = double(frame_no) / kTicksPerSecond;
+                if (due > t) Sleep(DWORD((due - t) * 1000.0));
+            } else {
+                Sleep(5);
+            }
+        } else if (scripted) {
             g.tick();
-            const double due = double(g.ticks()) / kTicksPerSecond;
+            const double due = double(frame_no) / kTicksPerSecond;
             if (due > t) Sleep(DWORD((due - t) * 1000.0));
         } else {
             const int64_t want = int64_t(t * kTicksPerSecond);
@@ -681,6 +766,23 @@ int run_game_app() {
             log_room(g);
         }
 
+        if (movie) {
+            movie_overlay.draw(screen);
+        } else if (map_overlay.is_open()) {
+            map_overlay.draw(screen);
+            cursor.set_kind(ui::MouseCursor::Arrow);
+            cursor.update(in.ui.time);
+            cursor.draw(screen, assets.palette(), in.ui.mouse_x, in.ui.mouse_y);
+        }
+        if (movie || map_overlay.is_open()) {
+            win.present(screen);
+            for (const std::string& f : shots) {
+                screen.save_bmp(f);
+                log_line("Bild gespeichert: %s (%s)", f.c_str(), movie ? "Film" : "Weltkarte");
+            }
+            if (opt.quit_after > 0 && t >= opt.quit_after) break;
+            continue;
+        }
         renderer.draw(screen, g, &items_ui);
         draw_combat_overlay(screen, g);
         const ui::PartyView shown = items_view();
@@ -736,7 +838,7 @@ struct GameView::Impl {
         : data(d), db(load_game_database(d)), items(db, load_items_data(d)),
           audio(device ? new DeviceAudio(*device, d) : nullptr), session(d, sinks_for(audio.get(), &items, &bot)),
           assets(d), hud(assets), cursor(assets.sprites("mouse")), renderer(new GameRenderer(d)), dialog_view(assets),
-          items_ui(d, assets, items) {
+          items_ui(d, assets, items), map_overlay(assets) {
         for (const std::string& w : items.data().warnings) log_line("Gegenstände: %s", w.c_str());
         Viewport view;
         view.width = 640, view.height = 480;
@@ -780,6 +882,7 @@ struct GameView::Impl {
     std::unique_ptr<MagicInput> magic_input;
     bool bot_on = false;
     bool modern = false;
+    GameMapOverlay map_overlay;  // Weltkarte (docs/module-handlung.md)
     std::string last_room;
     int64_t dead_ticks = 0;  // Takte seit dem Tod der Gruppe
 };
@@ -818,6 +921,9 @@ void GameView::update(const InputFrame& frame, int ticks) {
     Impl& m = *impl_;
     GameSession& g = m.session;
     InputFrame in = frame;
+    // Weltkarte offen: kein Takt (docs/module-handlung.md). Film aus einem Skript: die Logik steht von selbst.
+    if (m.map_overlay.update(in, g)) return;
+    story_click_zones(in, g);
     // Reihenfolge wie bei -game: Dialog, Gegenstände, Porträts, Welt.
     std::vector<Command> cmds;
     if (g.has_room() && !m.dialog_view.update(in.ui, g, cmds)) {
@@ -852,6 +958,14 @@ void GameView::draw(Surface& s, const InputFrame& in, bool overlay) {
     GameSession& g = m.session;
     if (!g.has_room()) {
         s.clear(0);
+        return;
+    }
+    if (m.map_overlay.is_open()) {
+        m.map_overlay.draw(s);
+        if (!overlay) return;
+        m.cursor.set_kind(ui::MouseCursor::Arrow);
+        m.cursor.update(in.ui.time);
+        m.cursor.draw(s, m.assets.palette(), in.ui.mouse_x, in.ui.mouse_y);
         return;
     }
     m.renderer->draw(s, g, &m.items_ui);

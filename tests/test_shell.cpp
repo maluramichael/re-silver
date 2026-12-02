@@ -261,9 +261,9 @@ SILVER_TEST(shell_save_load_cycle) {
     };
     f.new_game();
     run();
-    check(game && game->room().name == "verdante/davhouse", "Neues Spiel in davhouse");
+    check(game && game->room().name == GameSession::kNewGameRoom, "Neues Spiel im Vorspiel (verdante/dockside)");
     check(!party_defeated(*game), "Gruppe lebt");
-    for (int i = 0; i < 80; ++i) game->tick();
+    for (int i = 0; i < 40; ++i) game->tick();  // vor dem ersten Gespräch des Vorspiels (Takt 53)
     f.escape();
     f.open_save();
     store.write(1, capture_save(*game, "Test"));
@@ -278,7 +278,7 @@ SILVER_TEST(shell_save_load_cycle) {
     f.open_load();
     f.load(1);
     run();
-    check(game && game->state_hash() == saved_hash && game->ticks() == 80,
+    check(game && game->state_hash() == saved_hash && game->ticks() == 40,
           "geladen: Zustand wie beim Speichern (Takt " + std::to_string(game ? game->ticks() : -1) + ")");
     check(f.state() == State::Playing, "Spiel läuft nach dem Laden");
     store.remove(1);

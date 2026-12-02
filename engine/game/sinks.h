@@ -123,4 +123,16 @@ public:
     virtual void dialog_ended(const std::string& /*event*/) {}
 };
 
+// Filme und Spielende aus den Raumskripten (game/story.h, docs/module-handlung.md): play_movie (203, Smacker) und
+// play_avi (204) melden den Film relativ zu silver/ ("intro/boat2.smk", "intro/out2.avi"); die Logik steht, bis die
+// Ansicht GameSession::finish_movie() ruft (kein Takt, deterministisch). end_game (38) meldet das Ende; danach steht
+// die Logik ganz. Der Spielablauf (app/game_shell, ShellFlow) spielt die Filme und zeigt nach dem Ende Abspann und
+// Hauptmenü. Grundfassung: nichts (wer keine Filme zeigt, ruft finish_movie selbst).
+class MovieSink {
+public:
+    virtual ~MovieSink() = default;
+    virtual void play_movie(const std::string& /*rel*/) {}
+    virtual void game_completed() {}
+};
+
 }  // namespace silver::game

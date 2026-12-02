@@ -29,7 +29,9 @@ Stand 02.12.2026, GOG-Fassung 1.23 deutsch. Der Spielkern verbindet die gelesene
 
 ## Wo ein neues Spiel beginnt
 
-Belegt: in `verdante/davhouse` mit `room_state` 1.
+Neu (Meilenstein 8, `docs/module-handlung.md`): ein neues Spiel beginnt mit dem Vorspiel in `verdante/dockside` Zustand 1 ohne David; dessen Skript schickt per 230 nach `verdante/davhouse` Zustand 1, und dort gilt alles Folgende (vermutet aus der Skriptlogik, Begründung in `docs/module-handlung.md`). `GameSession::start_in(GameSession::kHomeRoom)` startet wie bisher direkt in davhouse act1.
+
+Belegt: davhouse act1 beginnt mit `room_state` 1.
 
 - `levels/levels.sct` hat je Raum 16 Wörter (Name, 15 Wörter, `docs/module-navigation.md`). Das Wort an Versatz 8 ist in allen 397 Tabellenräumen 1 (Test `game_new_game`), und `room_state` liegt laut silver-sct `gamevar.c` an `scene_info_p` + 8. Vermutet: `scene_info_p` zeigt genau auf diesen Satz, die Wörter sind die Anfangswerte der Raumzustände. Der Kern legt deshalb beim neuen Spiel alle 15 Wörter je Raum als Raumfelder an (`GameSession::init_scene_fields`).
 - `davhouse.sct` Skript 0 ruft bei `room_state` 1 das Skript, das `log_string("act1")` schreibt, David mit `create_char(&init_position, "HDAVID", 75, 13)` anlegt, den Großvater mit `create_enemy(98, ...)`, die Musik `dfight` startet und David zum Großvater gehen lässt; `door_restriction_p` sperrt die Ausgänge 0 und 1. Kein anderer Raum legt David mit `create_char` an (Erhebung: nur `HDAVID` in davhouse, sonst `get_char_handle(65536)`).

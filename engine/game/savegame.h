@@ -28,7 +28,9 @@ constexpr uint32_t kSaveVersion = 1;
 // Version 4 (02.12.2026): Magie (MagicSystem::write_state) und Actor::time_scale.
 // Version 5 (02.12.2026): Kampf (CombatSystem::write_state) und die Kampffelder der Figuren (shield, shield_max,
 // hold, dead, engaged). Ältere bleiben lesbar (Kämpfer werden dann aus den Figuren neu angelegt).
-constexpr uint32_t kSessionStateVersion = 5;
+// Version 6 (02.12.2026): Handlung (game/story.h: Eingangstür, besuchte Räume, Karte, Türmerker, 193), Raumvariante
+// des geladenen Raums, Raumgedächtnis als drei Ganzzahlen statt Lage. Ältere bleiben lesbar.
+constexpr uint32_t kSessionStateVersion = 6;
 
 // Plätze: das Handbuch (S. 4) nennt keine Zahl, sagt aber "To scroll through the saved game slots, use the up and
 // down cursor keys", also mehr Plätze als die Liste auf einmal zeigt. 20 ist eigene Wahl (offen).
