@@ -11,9 +11,9 @@ namespace silver {
 // Spielfunktion 160 die Spielvariablen 22 und 23 (Operand 0 2 0 22 4); der Katalog in silver-reversing-sct
 // (docs/catalog/functions.md, gamevars.md, nur gelesen) nennt sie play_2d_anim(Name, Wiederholen, 1, Merker) und
 // SMACKER_X, SMACKER_Y, zählt die Spielvariablen aber ab 1 (dort 23 und 24; eigener Befund).
-// Belegt (tests/test_video.cpp, alle 413 Aufrufe): mit diesen Werten als linke obere Ecke in Hintergrundpixeln
-// liegen die Bilder ganz im Hintergrund, gleichen ihm im Mittel an 86 % der Pixel, und bei 395 ist genau diese
-// Lage die beste. 369 haben die Palette ihres Raums. docs/module-video.md.
+// Belegt (tests/test_video.cpp, alle 325 Aufrufe): mit diesen Werten als linke obere Ecke in Hintergrundpixeln
+// liegen die Bilder ganz im Hintergrund, gleichen ihm im Mittel an 87 % der Pixel, und bei 317 ist genau diese
+// Lage die beste. 308 haben die Palette ihres Raums. docs/module-video.md.
 
 constexpr uint32_t kScriptFnPlay2dAnim = 160;
 constexpr uint32_t kGameVarSmackerX = 22;

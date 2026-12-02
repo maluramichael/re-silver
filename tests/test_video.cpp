@@ -316,8 +316,9 @@ SILVER_TEST(room_anims) {
                 "%zu mit bester Lage; %zu von %zu Raum-SMK benutzt\n",
                 scripts, calls, resolved, with_pos, inside, same_pal, match_n ? 100.0 * match_sum / match_n : 0.0,
                 match_good, match_n, match_best, used, smk_used.size());
-    check(calls == 413 && resolved == calls && with_pos == calls,
-          "room_anims: 413 Aufrufe play_2d_anim, alle mit SMK im Raumordner und SMACKER_X/Y davor");
+    // Jeder Raumordner einmal (list_rooms seit der Navigation ohne Doppelte für rep1.pak usw.).
+    check(calls == 325 && resolved == calls && with_pos == calls,
+          "room_anims: 325 Aufrufe play_2d_anim, alle mit SMK im Raumordner und SMACKER_X/Y davor");
     // 38 Raum-SMK nennt kein Skript (darunter "old*" und solche mit dem Namen des Raums); Verwendung offen.
     check(smk_used.size() == 356 && used == 318, "room_anims: 318 der 356 SMK unter levels/ werden abgespielt");
     check(inside == with_pos, "room_anims: alle Lagen liegen ganz im Hintergrund");
