@@ -3,7 +3,7 @@
 //              [-nav [-nav-path x,y] [-nav-exit n]] | -raw levels/menu.raw |
 //              [-actor chars/david/david.chr[:anim[:x,z[:grad[:waffe[@knoten]]]]] ...] |
 //              -sprite sprites/mouse.spr | -model chars/david/david.chr [-anim chars/anims/run.anm] [-model-yaw grad] |
-//              -video intro/silver2.smk [-loop] [-no-room]]
+//              -video intro/silver2.smk [-loop] [-no-room] [-video-dir ordner] [-video-start s]]
 //              [-scale n] [-quit s] [-shot datei.bmp] [-shot-at s] [-script-trace gebiet/raum]
 //              [-sound sound/hoot.wav] [-music VERDANTE]
 // -script-trace schreibt die Skriptaufrufe eines Raums (Skript 0 und 50 Takte) nach silver.log (app/script_trace.h).
@@ -62,7 +62,9 @@ struct Options {
     std::string script_trace;
     std::string sound;
     std::string music;
-    std::string video;  // -video datei [-loop] [-no-room] (app/video_view.h)
+    std::string video;  // -video datei [-loop] [-no-room] [-video-dir ordner] (app/video_view.h)
+    std::string video_dir;
+    double video_start = 0;
     bool loop = false;
     bool no_room = false;
     std::vector<std::string> actors;  // -actor, mehrfach (app/room_scene_view.h)
@@ -93,6 +95,8 @@ Options parse_options() {
         else if (a == "-sound") o.sound = next();
         else if (a == "-music") o.music = next();
         else if (a == "-video") o.video = next();
+        else if (a == "-video-dir") o.video_dir = next();
+        else if (a == "-video-start") o.video_start = std::atof(next().c_str());
         else if (a == "-loop") o.loop = true;
         else if (a == "-no-room") o.no_room = true;
         else if (a == "-actor") o.actors.push_back(next());
@@ -154,7 +158,8 @@ int run() {
     RoomView room_view(data);
     std::unique_ptr<VideoView> video_view;
     if (!opt.video.empty()) {
-        video_view.reset(new VideoView(data, opt.video, opt.loop, !opt.no_room));
+        video_view.reset(new VideoView(data, opt.video, opt.loop, !opt.no_room, opt.video_dir));
+        video_view->seek(opt.video_start);
         video_view->draw(screen);
     } else if (!opt.room.empty() && !opt.actors.empty()) {
         scene_view.reset(new RoomSceneView(data, opt.room, opt.actors, opt.scroll_x, opt.scroll_y));
@@ -177,6 +182,7 @@ int run() {
 
     Window win("Silver (re-silver)", 640 * opt.scale, 480 * opt.scale);
     AudioPreview audio(win.handle(), data, opt.sound, opt.music);
+    if (video_view) video_view->start_audio(win.handle());
     const DWORD start = GetTickCount();
     bool shot_done = opt.shot.empty();
     bool page_held = false;
