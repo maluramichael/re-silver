@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "core/bytes.h"
+#include "core/vec3.h"
 
 namespace silver {
 
@@ -11,10 +12,6 @@ struct RoomPak;
 // Raumdaten aus den Abschnitten 3 bis 6 eines Raumarchivs (assets/room_pak.h). Eigene Deutung, silvie kennt
 // diese Abschnitte nicht. Befunde, Belege und offene Punkte: docs/module-room.md. "Belegt" heißt: an allen
 // 308 PAK geprüft (tests/test_room_data.cpp) oder am Bild gegengeprüft (Bilderordner, docs/module-room.md).
-
-struct Vec3 {
-    float x = 0, y = 0, z = 0;
-};
 
 // ---------------------------------------------------------------------------------------------------------
 // Abschnitt 3: Verdeckung. Der Hintergrund ist in Kacheln zu 32 x 32 Pixel geteilt. Jede Kachel hat 0 bis n

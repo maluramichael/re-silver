@@ -1,17 +1,12 @@
 #pragma once
 #include <cmath>
 
+#include "core/vec3.h"
+
 namespace silver {
 
-// Kleine 3D-Mathematik für Figuren: Vektoren, 4x4-Matrizen (Spaltenvektoren, m[zeile * 4 + spalte]) und
-// Quaternionen (x, y, z, w). Rechtshändig, y oben, wie die Knotenlagen der CHR (Kopf bei +y, belegt an david.chr).
-struct Vec3 {
-    float x = 0, y = 0, z = 0;
-};
-
-inline Vec3 operator+(Vec3 a, Vec3 b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
-inline Vec3 operator-(Vec3 a, Vec3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
-inline Vec3 operator*(Vec3 a, float s) { return {a.x * s, a.y * s, a.z * s}; }
+// Kleine 3D-Mathematik für Figuren: Vektoren (core/vec3.h), 4x4-Matrizen (Spaltenvektoren, m[zeile * 4 + spalte])
+// und Quaternionen (x, y, z, w). Rechtshändig, y oben, wie die Knotenlagen der CHR (Kopf bei +y, belegt an david.chr).
 
 struct Quat {
     float x = 0, y = 0, z = 0, w = 1;
