@@ -12,6 +12,7 @@
 #include "check.h"
 #include "core/file.h"
 #include "game/game_session.h"
+#include "game/magic.h"
 #include "game/savegame.h"
 #include "game/settings.h"
 #include "script/vm.h"
@@ -309,4 +310,42 @@ SILVER_TEST(settings_ini) {
     brightness_table(100, lut);
     check(identity && lut[128] > 128 && lut[0] == 0 && lut[255] == 255, "Helligkeit: 50 unverändert, 100 heller");
     check(volume_gain(0) == 0.0f && volume_gain(100) == 1.0f && volume_gain(50) == 0.25f, "Lautstärke quadratisch");
+}
+
+// Magie im Spielstand (Version 4): gespeichert, während ein Feuerball fliegt und der Gegner noch lebt; nach dem
+// Laden trifft er im selben Takt mit demselben Schaden, Kugeln, Stufen und Zufall sind gleich.
+SILVER_TEST(savegame_magic_in_flight) {
+    GameData data(game_dir);
+    auto prepare = [](GameSession& s, int32_t& enemy) {
+        s.start_in("gno/boilarea", 0);
+        s.magic().enemy_ai = false;
+        s.magic().give_orb(0, 0);
+        s.magic().equip(s.primary_actor()->handle, 0);
+        s.tick();
+        const Actor* d = s.primary_actor();
+        Vec3 p = d->position + Vec3{500, 0, 0}, g;
+        if (s.room().mesh.ground(p, g)) p = g;
+        enemy = s.magic().spawn_enemy("fsgrunt", p);
+        s.magic().cast(d->handle, false, enemy, Vec3());
+    };
+    GameSession a(data);
+    int32_t enemy = 0;
+    prepare(a, enemy);
+    std::vector<uint8_t> state;
+    for (int i = 0; i < 40 && state.empty(); ++i) {
+        a.tick();
+        if (!a.magic().projectiles().empty() && can_save(a)) state = save_session(a);
+    }
+    check(!state.empty(), "gespeichert, während das Geschoss fliegt");
+    if (state.empty()) return;
+    GameSession b(data);
+    b.start_in("gno/goingdwn");
+    load_session(b, {state.data(), state.size()});
+    check(b.magic().projectiles().size() == a.magic().projectiles().size() && b.magic().has_orb(0),
+          "nach dem Laden: Geschoss in der Luft, Kugel vorhanden");
+    for (int i = 0; i < 60; ++i) a.tick(), b.tick();
+    const Actor* ea = a.actor(enemy);
+    const Actor* eb = b.actor(enemy);
+    check(ea && eb && ea->hp == eb->hp && ea->hp < ea->hp_max, "gleicher Treffer am Gegner nach dem Laden");
+    check(a.state_hash() == b.state_hash(), "gleicher Zustand 60 Takte nach dem Laden");
 }
