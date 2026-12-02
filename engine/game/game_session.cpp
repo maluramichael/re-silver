@@ -7,6 +7,7 @@
 #include "assets/game_data.h"
 #include "core/log.h"
 #include "game/dialog_runner.h"
+#include "game/combat.h"
 #include "game/game_api_impl.h"
 #include "game/magic.h"
 #include "scene/room_scene.h"
@@ -53,13 +54,18 @@ void fnv_f(uint64_t& h, float v) { fnv_i(h, int64_t(std::lround(double(v) * 16.0
 GameSession::GameSession(const GameData& data, Sinks sinks)
     : data_(data), sinks_(sinks), levels_(load_level_table(data)), chars_(data) {
     if (!sinks_.audio) sinks_.audio = &null_audio_;
-    if (!sinks_.combat) sinks_.combat = &null_combat_;
+    if (!sinks_.combat) {
+        own_combat_.reset(new CombatSystem());
+        sinks_.combat = own_combat_.get();
+    }
+    combat_ = dynamic_cast<CombatSystem*>(sinks_.combat);
     if (!sinks_.items) sinks_.items = &null_items_;
     if (!sinks_.dialog) sinks_.dialog = &null_dialog_;
     api_.reset(new GameApiImpl(*this));
     magic_.reset(new MagicSystem(*this));
     vm_.reset(new ScriptVm(*api_, vars_));
     dialog_.reset(new DialogRunner(*this));
+    sinks_.combat->attach(*this);
 }
 
 GameSession::~GameSession() = default;
@@ -127,6 +133,7 @@ void GameSession::reset_state() {
     vars_.clear();
     init_scene_fields();
     magic_->reset();
+    sinks_.combat->attach(*this);  // Kampfzustand zurücksetzen
 }
 
 void GameSession::new_game() { start_in(kNewGameRoom, -1); }
@@ -183,12 +190,14 @@ int32_t GameSession::add_hero(const std::string& id) {
     return a.handle;
 }
 
-Actor& GameSession::create_actor(const std::string& id, const Vec3& pos, float yaw) {
+Actor& GameSession::create_actor(const std::string& id, const Vec3& pos, float yaw, int32_t enemy_type) {
     Actor a;
     a.handle = GameApiImpl::kActorBase + 16 * next_handle_++;
     a.id = id;
     a.set = &chars_.get(id);
-    a.handle_id = a.set->folder == "david" ? 65536 : (next_handle_id_++ << 16);
+    // Figurnummer aus charstat.sct (engine/gamedata, David 65536), sonst eigene Nummer ab 1000 << 16.
+    a.handle_id = a.set->char_handle > 0 ? a.set->char_handle
+                  : a.set->folder == "david" ? 65536 : (next_handle_id_++ << 16);
     a.stand_anim = a.set->stand;
     a.stand_frames = a.set->stand_frames;
     a.hp = a.hp_max = a.set->hp;
@@ -196,11 +205,14 @@ Actor& GameSession::create_actor(const std::string& id, const Vec3& pos, float y
     a.position = pos;
     a.yaw = yaw;
     set_anim(a, a.stand_anim, a.stand_frames, false);
-    return actors_[a.handle] = a;
+    Actor& ref = actors_[a.handle] = a;
+    sinks_.combat->actor_created(ref.handle, enemy_type);
+    return ref;
 }
 
 void GameSession::set_anim(Actor& a, const std::string& path, uint32_t frames, bool one_shot) {
     a.one_shot = one_shot;
+    a.hold = false;
     if (a.anim == path && !one_shot) return;
     a.anim = path;
     a.anim_frames = frames ? frames : 1;
@@ -266,7 +278,14 @@ void GameSession::update_actor(Actor& a) {
     const Actor* lead = nullptr;
     float keep = 0;
     // Gefährten folgen dem primären Helden (Handbuch S. 6), Skriptfiguren über char_follow_char.
-    if (a.hero && !party_.empty() && a.handle != party_[size_t(primary_)].handle && a.pending_exit < 0) {
+    if (a.dead) {
+        // Tote bewegen sich nicht; die Todesanimation bleibt auf ihrem letzten Bild (hold).
+        a.path.clear();
+        a.path_index = 0;
+        a.move_dir_active = false;
+    } else if (a.engaged) {
+        // Im Kampf führt CombatSystem die Figur (annähern, zurückweichen): kein Folgen, keine Streife.
+    } else if (a.hero && !party_.empty() && a.handle != party_[size_t(primary_)].handle && a.pending_exit < 0) {
         lead = actor(party_[size_t(primary_)].handle);
         int slot = 1;
         for (size_t i = 0; i < party_.size(); ++i)
@@ -322,7 +341,9 @@ void GameSession::update_actor(Actor& a) {
     update_move_anim(a);
     a.frame += a.time_scale;
     if (a.frame >= float(a.anim_frames)) {
-        if (a.one_shot) {
+        if (a.one_shot && a.hold) {
+            a.frame = float(a.anim_frames) - 1.0f;
+        } else if (a.one_shot) {
             a.one_shot = false;
             set_anim(a, a.stand_anim, a.stand_frames, false);
             a.state = ActorState::Standing;
@@ -343,6 +364,7 @@ void GameSession::apply(const Command& c) {
     if (c.kind == Command::Kind::MoveTo || c.kind == Command::Kind::MoveDir || c.kind == Command::Kind::UseExit ||
         c.kind == Command::Kind::Stop)
         dialog_->cancel_talk();
+    if (p && p->dead) p = nullptr;  // tote Helden nehmen keine Befehle an
     switch (c.kind) {
     case Command::Kind::MoveTo:
         if (!p) break;
@@ -380,7 +402,8 @@ void GameSession::apply(const Command& c) {
         break;
     }
     case Command::Kind::Action:
-        if (p) sinks_.combat->attack(p->handle, c.target_actor, int(c.action));
+        if (p && c.has_point) sinks_.combat->attack_at(p->handle, c.target_actor, int(c.action), c.target);
+        else if (p) sinks_.combat->attack(p->handle, c.target_actor, int(c.action));
         break;
     case Command::Kind::SelectHero:
         if (c.hero < 0 || c.hero >= int(party_.size())) break;
@@ -519,6 +542,7 @@ void GameSession::enter_room(const std::string& name, int arrival_exit, bool pla
         if (it->second.hero) ++it;
         else it = actors_.erase(it);
     }
+    sinks_.combat->room_entered();
     room_anims_.clear();
     waypoints_.clear();
     magic_->leave_room();
@@ -543,6 +567,7 @@ void GameSession::tick() {
     cmds.swap(queue_);
     for (const Command& c : cmds) apply(c);
 
+    sinks_.combat->tick();
     for (auto& kv : actors_) update_actor(kv.second);
     magic_->tick();
     for (auto it = actors_.begin(); it != actors_.end();) {
@@ -597,6 +622,10 @@ uint64_t GameSession::state_hash() const {
         fnv_i(h, int(a.state));
         fnv_i(h, int64_t(a.path.size() - a.path_index));
         fnv(h, a.anim.data(), a.anim.size());
+        fnv_i(h, a.hp);
+        fnv_i(h, a.dead);
+        fnv_i(h, a.mp);
+        fnv_i(h, a.shield);
     }
     for (uint32_t b = 0; b < GameVars::kGlobalCount; ++b) fnv_i(h, vars_.global(b));
     fnv(h, music_.data(), music_.size());

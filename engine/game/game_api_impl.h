@@ -66,6 +66,7 @@ public:
     int32_t play_char_anim(int32_t char_ptr, int32_t anim_name_ptr, int32_t unknown) override;
     int32_t char_unfollow_char(int32_t char_ptr) override;
     int32_t char_follow_char(int32_t char1_ptr, int32_t char2_ptr) override;
+    int32_t fn_25(int32_t a0, int32_t a1) override;  // zu einer Figur gehen (Kampfrunde, vermutet)
 
     // ---- Raum ----
     int32_t save_pos_to_room_memory(int32_t id, int32_t x, int32_t y, int32_t z) override;
@@ -93,7 +94,10 @@ public:
     int32_t fn_249(int32_t a0, int32_t a1) override;
     int32_t fn_253(int32_t a0, int32_t a1) override;
 
-    // ---- Kampf (Platzhalter, Gegner werden als Figuren angelegt) ----
+    // Skriptfunktionen ohne eigene Methode: zuerst der Kampf (CombatSink::script_call), sonst NullApi.
+    int32_t unhandled(uint32_t function, const int32_t* args, size_t argc) override;
+
+    // ---- Kampf (engine/game/combat.h) ----
     int32_t kill_char(int32_t char_ptr) override;
     int32_t get_num_of_enemies() override;
     int32_t create_enemy_through_door(int32_t enemy_type, int32_t id, int32_t door, int32_t face) override;

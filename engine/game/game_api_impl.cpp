@@ -7,6 +7,7 @@
 #include "core/file.h"
 #include "core/log.h"
 #include "game/dialog_runner.h"
+#include "game/combat.h"
 #include "game/game_session.h"
 #include "script/vm.h"
 #include "video/room_anim.h"
@@ -208,7 +209,7 @@ int32_t GameApiImpl::get_char_pos(int32_t char_ptr) {
 int32_t GameApiImpl::get_char_handle(int32_t char_handle_id) {
     handled(105);
     for (const auto& kv : s_.actors_)
-        if (kv.second.handle_id == char_handle_id) return kv.first;
+        if (kv.second.handle_id == char_handle_id && !kv.second.dead) return kv.first;  // Tote zählen nicht
     return 0;
 }
 
@@ -356,6 +357,23 @@ int32_t GameApiImpl::char_follow_char(int32_t char1_ptr, int32_t char2_ptr) {
     return 0;
 }
 
+// 25 (silver-sct func_19)(Figur, Ziel): zum Ziel gehen, vermutet nach davhouse act2: set_char_running(David),
+// func_19(David, Großvater), danach wartet das Skript mit is_char_at_pos(David, Lage des Großvaters, 300) auf die
+// Ankunft; 18 der 56 Aufrufe gehen zu get_selected_hero(). Die Figur bleibt 120 Einheiten vor dem Ziel stehen
+// (eigene Wahl, wie char_approach_char_pos).
+int32_t GameApiImpl::fn_25(int32_t a0, int32_t a1) {
+    handled(25);
+    Actor* a = actor(a0);
+    const Actor* b = actor(a1);
+    if (!a || !b || a == b) return 0;
+    const float d = dist_xz(a->position, b->position);
+    Vec3 target = b->position;
+    if (d > 1) target = a->position + (b->position - a->position) * (std::max(0.0f, d - 120.0f) / d);
+    a->pending_exit = -1;
+    s_.walk_to(*a, target);
+    return 0;
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // Raum
 
@@ -450,6 +468,12 @@ int32_t GameApiImpl::item(uint32_t function, const int32_t* args, size_t argc) {
         handled(function);
         return result;
     }
+    // Ohne Gegenstände-Baustein beantwortet der Kampf, was er selbst kennt (174: Kampfausrüstung, Grundwaffe aus
+    // fn_84), damit Raumskripte wie davhouse act2 auch in Sessions ohne ItemSystem weiterlaufen.
+    if (s_.sinks_.combat->script_call(function, args, argc, result)) {
+        handled(function);
+        return result;
+    }
     return placeholder(function, args, argc);
 }
 
@@ -519,34 +543,61 @@ int32_t GameApiImpl::fn_253(int32_t a0, int32_t a1) {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// Kampf: Platzhalter. Gegner werden als Figuren angelegt, damit die Skripte sie bewegen können; sichtbar nur,
-// wenn CombatSink::enemy_character eine Kennung liefert (Gegnertabelle aus engine/gamedata, nächste Runde).
+// Kampf (engine/game/combat.h, docs/module-kampf.md): Gegner sind Figuren mit Gegnertyp; Figur, Werte und
+// Figurnummer kommen über CombatSink::enemy_character aus chartemp.sct und charstat.sct (engine/gamedata).
+// Weitere Kampffunktionen (13, 15, 19, 47, 55, 72, 92, 214, 263, ...) bedient CombatSystem über unhandled().
 
-int32_t GameApiImpl::kill_char(int32_t char_ptr) {
-    s_.sinks_.combat->effect(67, &char_ptr, 1);
-    if (Actor* a = actor(char_ptr))
-        if (!a->hero) a->gone = true;
-    return placeholder(67, &char_ptr, 1);
+int32_t GameApiImpl::unhandled(uint32_t function, const int32_t* args, size_t argc) {
+    int32_t result = 0;
+    if (s_.sinks_.combat->script_call(function, args, argc, result)) {
+        handled(function);
+        return result;
+    }
+    return NullApi::unhandled(function, args, argc);
 }
 
+// 67: Figur töten (Todesanimation, danach aus dem Raum; Helden bleiben liegen).
+int32_t GameApiImpl::kill_char(int32_t char_ptr) {
+    handled(67);
+    s_.sinks_.combat->effect(67, &char_ptr, 1);
+    if (!s_.combat_) {
+        if (Actor* a = actor(char_ptr))
+            if (!a->hero) a->gone = true;
+    }
+    return 0;
+}
+
+// 129: Zahl der lebenden Feinde im Raum (aft2arch, aftsquar, atro4: "== 0" als Bedingung für den nächsten Schritt).
 int32_t GameApiImpl::get_num_of_enemies() {
     handled(129);
+    if (s_.combat_) return s_.combat_->enemies_alive();
     int32_t n = 0;
     for (const auto& kv : s_.actors_)
-        if (kv.second.enemy) ++n;
+        if (kv.second.enemy && !kv.second.dead) ++n;
     return n;
 }
 
+namespace {
+
+// Figurnummer eines Gegners: Nummer aus charstat.sct plus zweites Argument von create_enemy. Beleg davhouse act2:
+// create_enemy(156, 0, ...) und (156, 3, ...) sind die beiden Grunts, auf die das Skript mit
+// is_char_handle_in_level(4128768) und (4128771) wartet (SGRUNT = 63 << 16, Test combat_handles).
+void set_enemy_handle(Actor& a, int32_t id) {
+    if (a.set && a.set->char_handle > 0) a.handle_id = a.set->char_handle + id;
+}
+
+}  // namespace
+
 int32_t GameApiImpl::create_enemy(int32_t enemy_type, int32_t id, int32_t position_ptr, int32_t face) {
-    const int32_t args[] = {enemy_type, id, position_ptr, face};
-    placeholder(151, args, 4);
+    handled(151);
     Vec3 pos;
     const bool has = resolve_pos(position_ptr, pos);
     std::string who = s_.sinks_.combat->enemy_character(enemy_type);
     const bool visible = !who.empty();
     if (!visible) who = "gegner" + std::to_string(enemy_type);
-    Actor& a = s_.create_actor(who, pos, float(face));
+    Actor& a = s_.create_actor(who, pos, float(face), enemy_type);
     a.enemy = true;
+    set_enemy_handle(a, id);
     if (!visible) a.set = nullptr, a.stand_anim.clear(), a.anim.clear();
     Vec3 g;
     if (has && s_.room_ && s_.room_->mesh.ground(pos, g) && std::fabs(g.y - pos.y) < 300) a.position = g;
@@ -554,8 +605,7 @@ int32_t GameApiImpl::create_enemy(int32_t enemy_type, int32_t id, int32_t positi
 }
 
 int32_t GameApiImpl::create_enemy_through_door(int32_t enemy_type, int32_t id, int32_t door, int32_t face) {
-    const int32_t args[] = {enemy_type, id, door, face};
-    placeholder(150, args, 4);
+    handled(150);
     std::string who = s_.sinks_.combat->enemy_character(enemy_type);
     const bool visible = !who.empty();
     if (!visible) who = "gegner" + std::to_string(enemy_type);
@@ -563,17 +613,19 @@ int32_t GameApiImpl::create_enemy_through_door(int32_t enemy_type, int32_t id, i
     Vec3 start;
     const bool through = s_.room_ && find_arrival(s_.room_->walk, door, arr);
     if (through) s_.room_->mesh.ground(arr.start, start);
-    Actor& a = s_.create_actor(who, start, float(face));
+    Actor& a = s_.create_actor(who, start, float(face), enemy_type);
     a.enemy = true;
+    set_enemy_handle(a, id);
     if (!visible) a.set = nullptr, a.stand_anim.clear(), a.anim.clear();
     if (through) s_.walk_to(a, arr.arrive);
     return a.handle;
 }
 
+// 199: src greift dest an, bis anders befohlen (fn_214 beendet das, davhouse act2).
 int32_t GameApiImpl::char_attack(int32_t src_char, int32_t dest_char) {
+    handled(199);
     s_.sinks_.combat->attack(src_char, dest_char, 0);
-    const int32_t a[] = {src_char, dest_char};
-    return placeholder(199, a, 2);
+    return 0;
 }
 
 // ---------------------------------------------------------------------------------------------------------

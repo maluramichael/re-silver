@@ -49,6 +49,8 @@ struct Options {
     double quit_after = 0;
     std::string shot;
     double shot_at = 1;
+    bool combat_bot = false;  // -combat-bot: Autopilot im Spiel (app/game_combat.h), für Bildbelege
+    std::string controls;     // -controls classic|modern: überschreibt "steuerung" aus silver.ini
 };
 
 Options parse_options() {
@@ -70,6 +72,8 @@ Options parse_options() {
         else if (a == "-quit") o.quit_after = std::atof(next().c_str());
         else if (a == "-shot") o.shot = next();
         else if (a == "-shot-at") o.shot_at = std::atof(next().c_str());
+        else if (a == "-combat-bot") o.combat_bot = true;
+        else if (a == "-controls") o.controls = next();
         else throw std::runtime_error("unbekannte Option für -shell: " + a);
     }
     if (o.data.empty()) o.data = exe_directory();
@@ -257,6 +261,8 @@ int run_game_shell() {
     std::vector<std::string> warnings;
     Settings settings = load_settings(opt.ini, &warnings);
     for (const std::string& w : warnings) log_line("%s: %s", opt.ini.c_str(), w.c_str());
+    if (opt.controls == "modern") settings.controls = Settings::ControlScheme::Modern;
+    else if (opt.controls == "classic") settings.controls = Settings::ControlScheme::Classic;
     log_line("silver.exe Ablauf, Daten %s, Spielstände %s, Einstellungen %s", data.root().c_str(), opt.saves.c_str(),
              opt.ini.c_str());
 
@@ -319,6 +325,7 @@ int run_game_shell() {
         brightness_table(settings.brightness, lut);
         if (device) apply_audio_settings(settings, *device);
         if (game) game->set_energy_bars(settings.energy_always);
+        if (game) game->set_modern_controls(settings.controls == Settings::ControlScheme::Modern);
         try {
             save_settings(opt.ini, settings);  // Handbuch S. 5: "all settings are automatically saved"
         } catch (const std::exception& e) {
@@ -391,6 +398,7 @@ int run_game_shell() {
             for (int k = 1; k < 256; ++k) {
                 const bool d = win.key_down(k);
                 in.ui.key_pressed[k] = d && !keys[k];
+                in.key_down[k] = d;  // gehaltene Tasten (modernes Schema: W/A/S/D, Schild)
                 keys[k] = d;
             }
             in.alt = win.key_down(VK_MENU), in.ctrl = win.key_down(VK_CONTROL), in.shift = win.key_down(VK_SHIFT);
@@ -482,7 +490,8 @@ int run_game_shell() {
                     tick_acc -= ticks;
                 }
                 game->update(in, ticks);
-                if (ev_die || party_defeated(game->session())) {
+                // Tod der Gruppe (CombatSystem, nach der Todesanimation) oder Ereignis "die" im Eingabeskript.
+                if (ev_die || game->party_dead() || party_defeated(game->session())) {
                     flow.party_defeated();
                     game_menu.open(ui::GameMenu::Mode::GameOver, false);
                 }
@@ -546,6 +555,8 @@ int run_game_shell() {
                 stop_sounds();
                 game.reset(new GameView(data, device.get()));
                 game->set_energy_bars(settings.energy_always);
+                game->set_modern_controls(settings.controls == Settings::ControlScheme::Modern);
+                game->set_combat_bot(opt.combat_bot);
                 game->new_game();
                 log_line("Neues Spiel in %s", game->session().room().name.c_str());
                 break;
@@ -557,6 +568,8 @@ int run_game_shell() {
                     load_session(v->session(), {g.session.data(), g.session.size()});
                     game = std::move(v);
                     game->set_energy_bars(settings.energy_always);
+                    game->set_modern_controls(settings.controls == Settings::ControlScheme::Modern);
+                    game->set_combat_bot(opt.combat_bot);
                     game->reset_renderer();
                     log_line("Spielstand %d geladen: \"%s\", %s, Takt %lld", r.slot + 1, g.info.name.c_str(),
                              g.info.room.c_str(), (long long)g.info.ticks);

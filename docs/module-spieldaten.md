@@ -94,7 +94,7 @@ Eine eigene Aufheben-Animation ist nicht zu erkennen (offen; "Duck" auf 33 wäre
 - Wort 4 ist vermutet der Knoten, mit dem getroffen wird: ULPunch 23, URPunch 19, Tritt 34, alle Schwertangriffe 19, Bär 8. Dazu passt Wort 6 der Gegenstände (Waffen 19, Schilde und Bögen 23): 19 ist die Waffenhand, 23 die andere. Wörter 5 und 6 vermutet das Bildfenster des Treffers (RChop 9 bis 15).
 - Fehler im Original (belegt): Platz 9 der Schwertgruppen heißt wie Platz 8 "rchp180a"; `chars/anims/rchp180c.anm` gibt es, keine Tabelle nennt sie.
 
-Aktion je Platz (vermutet nach Namen und Handbuch S. 6, 7): 0, 1 schneller Hieb ("Quick slash/jab"), 6 bis 9 Hieb mit Drehung, 10 Ausfall ("Lunge", lstab = Stoß), 12 Hieb von oben (HeadChop), 14 Rückhand ("Backslash", revslice), 16 und 17 Schwung links und rechts ("Left/Right swipe", rslc180a/c), 18 Hieb nach oben, 20 bis 27 Spezial.
+Nachtrag Kampfrunde (`docs/module-kampf.md`, belegt über das Übungsskript in verdante/davhouse): Platz 12 (Code 30, HeadChop) ist der Schwung links, Platz 14 (Code 31, revslice) der Schwung rechts, 16/17 (rslc180a/c) die Übung "turn", vermutet die Rückhand des Handbuchs. Die folgende Deutung ist damit für 12, 14, 16 und 17 überholt. Aktion je Platz (vermutet nach Namen und Handbuch S. 6, 7): 0, 1 schneller Hieb ("Quick slash/jab"), 6 bis 9 Hieb mit Drehung, 10 Ausfall ("Lunge", lstab = Stoß), 12 Hieb von oben (HeadChop), 14 Rückhand ("Backslash", revslice), 16 und 17 Schwung links und rechts ("Left/Right swipe", rslc180a/c), 18 Hieb nach oben, 20 bis 27 Spezial.
 
 ### Überschreibungen in den Figurenskripten (belegt)
 

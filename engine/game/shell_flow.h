@@ -29,7 +29,7 @@ public:
         GameSave,     // Speichern-Seite (aus dem Spielmenü oder beim Chronisten)
         GameLoad,     // Laden-Seite im Spiel
         GameOptions,  // Optionen im Spiel
-        GameOver,     // Gruppe tot (Platzhalter bis zum Kampf): Laden, Hauptmenü, Beenden
+        GameOver,     // Gruppe tot (CombatSystem::party_dead über GameView::party_dead): Laden, Hauptmenü, Beenden
         Quit,         // Programm beenden
     };
 
@@ -94,7 +94,7 @@ private:
 
 const char* state_name(ShellFlow::State s);
 
-// Alle Helden der Gruppe ohne Lebenspunkte (Platzhalter für den Tod der Gruppe, bis der Kampf Schaden macht).
+// Alle Helden der Gruppe tot (Actor::dead) oder ohne Lebenspunkte; Rückfall neben CombatSystem::party_dead.
 bool party_defeated(const GameSession& s);
 
 }  // namespace silver::game

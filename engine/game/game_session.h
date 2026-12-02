@@ -24,6 +24,7 @@ class GameApiImpl;
 class SaveAccess;  // game/savegame.cpp: liest und setzt den ganzen Zustand für Spielstände
 class DialogRunner;
 class MagicSystem;
+class CombatSystem;
 
 // Feste Taktrate der Logik (Begründung docs/module-spiel.md): ein Takt = ein Bild der Figurenanimationen =
 // ein Durchlauf von Skript 1, script_time zählt Takte. Die Skripte warten in Animationsbildern (davhouse: nach
@@ -63,8 +64,18 @@ struct Actor {
     Vec3 move_dir;            // MoveDir dieses Takts
     bool move_dir_active = false;
 
-    int32_t hp = 0, hp_max = 0, mp = 0, mp_max = 0;  // aus dem Figurenskript (vorläufig)
+    // Lebenspunkte: eine Quelle für Kampf, Magie, Gegenstände und HUD (Schaden und Heilung über game/damage.h bzw.
+    // CombatSystem, gespiegelt im Objektfeld character_stats_p + 28). Magie: geführt von MagicSystem.
+    int32_t hp = 0, hp_max = 0, mp = 0, mp_max = 0;
     float time_scale = 1.0f;  // Zeitzauber (game/magic.h): Anteil von Geschwindigkeit und Animationstempo
+    int32_t shield = 0, shield_max = 0;              // Schildstärke (CombatSystem), 0 = kein Schild
+
+    // Kampf (engine/game/combat.h): hold = Einmal-Animation bleibt auf ihrem letzten Bild stehen (Tod), dead =
+    // tot (zählt nicht mehr als im Raum), engaged = Kennung des Gegners, mit dem die Figur kämpft (Gefährten folgen
+    // dann nicht dem primären Helden, Streifen ruhen).
+    bool hold = false;
+    bool dead = false;
+    int32_t engaged = 0;
 
     bool moving() const { return !path.empty() || move_dir_active; }
 };
@@ -153,7 +164,8 @@ public:
     DialogRunner& dialog() { return *dialog_; }
     // Spricht ein Klick auf diese Figur sie an (Mund-Zeiger, Handbuch S. 15)?
     bool can_talk(int32_t handle) const;
-    // Eingabesystem der Skripte (273/118): 4 während eines Dialogs.
+    // Eingabesystem der Skripte (273/118): 4 während eines Dialogs; davhouse setzt 1, wenn der Spieler handeln soll,
+    // und 2 in Zwischenszenen. Ob 2 die Eingabe sperrt, ist offen (docs/module-kampf.md); der Kern sperrt nicht.
     int32_t input_system() const { return input_system_; }
     GameVars& vars() { return vars_; }
     const GameVars& vars() const { return vars_; }
@@ -178,11 +190,18 @@ public:
     // Prüfsumme über den Zustand (Raum, Takt, Figuren, Gruppe, Ausschnitt, Spielvariablen) für Determinismus.
     uint64_t state_hash() const;
 
+    // Kampf (Grundfassung CombatSystem, engine/game/combat.h; nullptr nur, wenn ein fremder Sink übergeben wurde).
+    CombatSink& combat_sink() { return *sinks_.combat; }
+    CombatSystem* combat() { return combat_; }
+    const CombatSystem* combat() const { return combat_; }
+    AudioSink& audio_sink() { return *sinks_.audio; }
+
 private:
     friend class GameApiImpl;
     friend class SaveAccess;
     friend class DialogRunner;
     friend class MagicSystem;
+    friend class CombatSystem;
 
     void reset_state();
     void init_scene_fields();
@@ -195,7 +214,7 @@ private:
     void set_anim(Actor& a, const std::string& path, uint32_t frames, bool one_shot);
     void update_move_anim(Actor& a);
     bool walk_to(Actor& a, const Vec3& target, bool straight = false);
-    Actor& create_actor(const std::string& id, const Vec3& pos, float yaw);
+    Actor& create_actor(const std::string& id, const Vec3& pos, float yaw, int32_t enemy_type = -1);
     Actor* find(int32_t handle);
     int32_t david() const { return david_; }
     float speed(const Actor& a) const;
@@ -206,6 +225,8 @@ private:
     CombatSink null_combat_;
     ItemSink null_items_;
     DialogSink null_dialog_;
+    std::unique_ptr<CombatSink> own_combat_;   // CombatSystem, wenn kein Sink übergeben wurde
+    CombatSystem* combat_ = nullptr;           // own_combat_ oder ein übergebenes CombatSystem
     LevelTable levels_;
     CharacterLibrary chars_;
     GameVars vars_;
