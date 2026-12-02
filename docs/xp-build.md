@@ -39,11 +39,11 @@ Abhängigkeiten nur von oben nach unten: `app` → `platform`, `gfx` → `assets
 | Ort | Inhalt |
 |---|---|
 | `engine/core/` | `bytes.h` (ByteView, ByteReader), `file` (lesen, schreiben, MappedFile), `rnc` (RNC ProPack), `log` |
-| `engine/assets/` | `game_data` (Spielverzeichnis, Dateisuche, Raumliste), `image` (Palette, RAW), `room_pak` (PAK), `sprite_sheet` (SPR), `dialog` (ENG), `model` (CHR) |
-| `engine/gfx/` | `surface` (Bildspeicher, 8-Bit-Bild mit Palette zeichnen, BMP speichern) |
+| `engine/assets/` | `game_data` (Spielverzeichnis, Dateisuche, Raumliste), `image` (Palette, RAW), `room_pak` (PAK), `room_data` (Verdeckung, Geometrie, Kamera, Farbwürfel; `docs/module-room.md`), `sprite_sheet` (SPR), `dialog` (ENG), `model` (CHR), `animation` (ANM/AN2; `docs/module-figuren.md`), `script` (SCT; `docs/module-script.md`) |
+| `engine/gfx/` | `surface` (Bildspeicher, 8-Bit-Bild mit Palette zeichnen, BMP speichern), `rasterizer` (Dreiecke mit Z-Puffer und Textur), `math3d.h`, `model_draw` (Skelettlage, CHR zeichnen) |
 | `engine/platform/` | `window` (Win32-Fenster, Tasten, Maus, Ausgabe per GDI) |
-| `app/` | silver.exe: `-data`, `-room gebiet/raum` (Bild auf/ab blättert durch alle Räume), `-raw datei`, `-sprite datei`, `-scale n`, `-quit s`, `-shot datei.bmp`, `-shot-at s` |
-| `tests/` | silver_test.exe `<spielverzeichnis> [filter]`: alle Leser gegen alle Dateien |
+| `app/` | silver.exe: `-data`, `-room gebiet/raum` (Bild auf/ab blättert, Pfeile scrollen, `-overlay` zeigt Geometrie und Verdeckung, Tab schaltet weiter, `-scroll x,y`), `-model chars/x/x.chr [-anim datei] [-model-yaw grad]` (`app/model_view`), `-raw datei`, `-sprite datei`, `-scale n`, `-quit s` (unbeaufsichtigt, ohne Fehlerdialog), `-shot datei.bmp`, `-shot-at s` |
+| `tests/` | silver_test.exe `<spielverzeichnis> [filter]`: alle Leser gegen alle Dateien (`test_assets`, `test_room_data`, `test_script`, `test_model_anim`) |
 
 ## Meilensteine
 
@@ -52,8 +52,8 @@ Jeder Meilenstein endet mit einem Lauf auf dem Entwicklungsrechner (`-shot`) und
 | Nr | Inhalt | Fertig, wenn | Stand |
 |---|---|---|---|
 | 1 | Archive und Bilder: RNC, PAK, RAW, Paletten, SPR, ENG, CHR lesen, Testrahmen gegen alle Dateien | alle 308 PAK, 50 SPR, 119 ENG, 388 CHR lesbar | erledigt 02.12.2026 (nur Entwicklungsrechner) |
-| 2 | Räume zeichnen: Hintergrund mit Scrollen, Abschnitte 3 bis 6 der PAK deuten (Verdeckung, Geometrie, Kamera), Raumskript SCT lesen (Ausgänge, Startpunkte) | ein Raum steht im Fenster, scrollt, Ausgänge führen in den nächsten Raum | offen |
-| 3 | Figuren und Animationen: CHR mit Textur zeichnen (Kamera aus dem PAK), ANM abspielen, David und Bewohner an ihren Plätzen, Verdeckung durch den Hintergrund | David steht animiert im Raum | offen |
+| 2 | Räume zeichnen: Hintergrund mit Scrollen, Abschnitte 3 bis 6 der PAK deuten (Verdeckung, Geometrie, Kamera), Raumskript SCT lesen (Ausgänge, Startpunkte) | ein Raum steht im Fenster, scrollt, Ausgänge führen in den nächsten Raum | teilweise: Scrollen, Abschnitte 3 bis 6 gedeutet und am Drahtgitter geprüft, alle 461 SCT lesbar; offen: Laufnetz, Ausgänge aus den Skripten, Raumwechsel |
+| 3 | Figuren und Animationen: CHR mit Textur zeichnen (Kamera aus dem PAK), ANM abspielen, David und Bewohner an ihren Plätzen, Verdeckung durch den Hintergrund | David steht animiert im Raum | teilweise: David und andere Figuren texturiert mit Skelett, ANM spielt (Lauf, Schlag); offen: Figur im Raum mit Raumkamera und Verdeckung, Waffen an der Hand |
 | 4 | Steuerung und Kampf: Laufen per Maus auf der Raumgeometrie, Gruppe, Angriff, Treffer, Lebenspunkte, Gegner-KI aus den Skripten | ein Kampf in einem frühen Raum lässt sich spielen | offen |
 | 5 | Menü und Oberfläche: Titelbild, Hauptmenü, Inventar und Zauber aus den SPR, Schriften, Dialoge aus den ENG mit Antworten | vom Titel ins Spiel, Dialog mit einem Bewohner | offen |
 | 6 | Ton: WAV über DirectSound, Sprachausgabe zu den Dialogen, Musik | Schritte, Stimmen, Musik | offen |
@@ -61,4 +61,6 @@ Jeder Meilenstein endet mit einem Lauf auf dem Entwicklungsrechner (`-shot`) und
 
 ## Parallele Arbeit
 
-Ab Meilenstein 2 arbeiten mehrere Agenten in eigenen Git-Worktrees (`.claude/worktrees/`, gitignored) an getrennten Modulen; `engine/CMakeLists.txt` sammelt die Quellen per Glob, deshalb braucht niemand eine gemeinsame Dateiliste. Ein Integrationsschritt führt die Zweige zusammen, baut, testet und zeichnet die Bilder. Jeder Zweig bringt seine Tests mit (`tests/test_<modul>.cpp`).
+Seit 02.12.2026 arbeiten mehrere Agenten in eigenen Git-Worktrees (`.claude/worktrees/`, gitignored) an getrennten Modulen; `engine/CMakeLists.txt` sammelt die Quellen per Glob, deshalb braucht niemand eine gemeinsame Dateiliste. Ein Integrationsschritt führt die Zweige zusammen, baut, testet und zeichnet die Bilder. Jeder Zweig bringt seine Tests mit (`tests/test_<modul>.cpp`).
+
+Erste Runde (02.12.2026): drei Zweige parallel (Raumskripte, Raumdaten, Figuren), danach zusammengeführt; Konflikte gab es nur in `app/main.cpp` und `app/CMakeLists.txt`. Neue Ansichten deshalb weiter als eigene Datei unter `app/` anlegen und in `main.cpp` nur einhängen.

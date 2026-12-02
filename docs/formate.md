@@ -8,14 +8,14 @@ Unter `silver/` liegen 10.284 Dateien (1,63 GB): `chars/` (Figuren, Animationen)
 
 | Endung | Zahl | Inhalt | Stand |
 |---|---|---|---|
-| `.pak` | 308 | Raumarchiv: Hintergrund, Palette, Raumdaten | belegt (Hintergrund), Rest vermutet |
-| `.chr` | 388 | 3D-Modell mit Textur und Skelett | belegt (Aufbau), Darstellung offen |
-| `.anm` | 1.591 | Animationen zu den Modellen | offen |
-| `.an2`, `.as`, `.s3d` | 14, 67, 36 | weitere Animations- und Formdaten (`chars/anims/shapes`) | offen |
+| `.pak` | 308 | Raumarchiv: Hintergrund, Palette, Verdeckung, Geometrie, Kamera, Farbwürfel | belegt, Teile der Geometrie offen (`docs/module-room.md`) |
+| `.chr` | 388 | 3D-Modell mit Textur und Skelett | belegt, Darstellung mit Textur und Skelett (`docs/module-figuren.md`) |
+| `.anm` | 1.591 | Animationen zu den Modellen | Aufbau belegt, Achsen am Bild belegt (`docs/module-figuren.md`) |
+| `.an2`, `.as`, `.s3d` | 14, 67, 36 | AN2 wie ANM lesbar; `.as` sind Quelltexte aus 3D Studio; `.s3d` offen | teils (`docs/module-figuren.md`) |
 | `.spr` | 50 | Spritesammlung der Oberfläche | belegt |
 | `.raw` | 2 | Vollbild (Titel `levels/menu.raw`, `levels/global/jarrah.raw`) | belegt |
 | `.eng` | 119 | Dialogtexte, verschlüsselt | belegt |
-| `.sct` | 461 | Raumskripte | offen, Beschreibung in silver-sct |
+| `.sct` | 461 | Raumskripte | belegt, Bedeutung der Funktionen offen (`docs/module-script.md`) |
 | `.smk` | 362 | Smacker-Filme (Zwischensequenzen, Raumanimationen) | offen |
 | `.wav` | 3.231 | Ton und Sprache | offen |
 | `.ogg`, `.smg`, `.ogv` | 3.231, 359, 4 | Zusätze der GOG-Fassung (Ogg-Fassungen der WAV, `.smg` neben jedem `.smk`, Theora neben den AVI) | nicht gebraucht, die Engine nimmt die Originalformate |
@@ -39,12 +39,12 @@ Entpackt eine Folge längenpräfixierter Abschnitte (u32 Länge, Daten), bei all
 | 0 | 44 | RAW-Kopf des Hintergrunds | belegt |
 | 1 | 768 | Palette des Raums | belegt |
 | 2 | Breite x Höhe | Hintergrundbild, 8 Bit | belegt, Bild sieht richtig aus (`gno/boilarea`) |
-| 3 | schwankt (`gno/boilarea`: 238.936) | beginnt mit kleinen u32 (`0x14, 0x0f, 0x20, 0x100`), dann Versätze | vermutet: Verdeckung (Bildteile vor den Figuren) |
-| 4 | schwankt (275.572) | viele f32 (`-3146.0`, `3356.0`, ...) und Speicheradressen | vermutet: 3D-Geometrie des Raums (Boden, Wände, Wege) |
-| 5 | immer 112 | 28 f32 | vermutet: Kamera, mit der der Hintergrund gerendert wurde (Lage, Drehung, Brennweite) |
-| 6 | 262.144 bei `gno/boilarea` | Bytes, die wie Palettenindizes langsam steigen | vermutet: Farbtabelle für Licht oder Mischung (4 x 256 x 256) |
+| 3 | schwankt (`gno/boilarea`: 238.936) | Verdeckung: Kacheln 32x32 mit Tiefenlagen (16.16) und 1-Bit-Masken als Läufe | belegt |
+| 4 | schwankt (275.572) | 3D-Geometrie: Raster, Indexliste, Dreiecke, Flächen zu 48 Byte, Ecken; Böden an den Flags erkennbar | Aufbau belegt, Raster, Dreiecke und Laufnetz offen |
+| 5 | immer 112 | Kamera: Brennweite, Auge, Ziel, Rollwinkel, Filmbreite (3D Studio), Rest 0 | belegt (Drahtgitter liegt auf dem Hintergrund) |
+| 6 | 262.144 | Farbwürfel 64x64x64: nächster Palettenindex zur Mitte jeder Farbzelle (alte Vermutung Licht-/Mischtabelle widerlegt) | belegt an allen 308 |
 
-Hintergründe: 179 Räume in 640x480, die übrigen größer in 45 Maßen bis 992x992, 960x1280 und 848x1440. Der Raum scrollt also (Meilenstein 2).
+Hintergründe: 179 Räume in 640x480, die übrigen größer in 45 Maßen bis 992x992, 960x1280 und 848x1440, die Ansicht scrollt. Einzelheiten, Belege und offene Punkte: `docs/module-room.md`. Nicht jeder Raumordner hat `<raum>.pak`: `rain/scaledn1` enthält nur `rep1.pak` (offen, `list_rooms` und `room_pak` setzen den Namen noch voraus).
 
 ## SPR (Sprites)
 
@@ -69,6 +69,8 @@ Abschnittsbaum (u32 Kennung, u32 Größe): `0x8000` Hülle, `0x8001` Wurzel mit 
 - `oldman.chr`: Knotenabschnitt mit Knotenzahl 0, erstem Feld 18 und 246 Byte in anderem Aufbau. Sonst ist das erste Feld 0 bis 6 und der Abschnitt genau 8 + 16 x Knotenzahl groß.
 - Ecken einer Fläche tragen im zweiten Feld Speicheradressen (`0x596b38`), vermutet ohne Bedeutung.
 
-## Noch nicht angesehen
+## Weitere Formate
 
-ANM, AN2, AS, S3D (Animation), SCT (Skripte, Beschreibung in silver-sct `docs/sct/*.md`), SMK (Smacker, öffentlich beschrieben), WAV (Standard-RIFF vermutet).
+- SCT (Raumskripte): `docs/module-script.md`. Erstes Wort ist eine Prüfsumme über alle folgenden Bytes (eigener Befund), Code als Anweisungsbaum gelesen.
+- ANM und AN2 (Animationen), Palette der Figuren (`fixed.pal`, Indizes 1 bis 119 in allen Raumpaletten gleich), Texturkoordinaten in 16.16: `docs/module-figuren.md`.
+- Noch nicht angesehen: S3D, SMK (Smacker, öffentlich beschrieben), WAV (Standard-RIFF vermutet).
