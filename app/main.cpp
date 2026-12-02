@@ -1,6 +1,7 @@
 // silver.exe: Ansicht für die Meilensteine 1 bis 3 (Bilder, Räume mit Raumdaten, Figuren aus den Original-Daten).
 //   silver.exe [-data <spielverzeichnis>] [-room gebiet/raum [-overlay] [-scroll x,y] | -raw levels/menu.raw |
-//              -sprite sprites/mouse.spr | -model chars/david/david.chr [-anim chars/anims/run.anm] [-model-yaw grad]]
+//              -sprite sprites/mouse.spr | -model chars/david/david.chr [-anim chars/anims/run.anm] [-model-yaw grad] |
+//              -video intro/silver2.smk [-loop] [-no-room]]
 //              [-scale n] [-quit s] [-shot datei.bmp] [-shot-at s] [-script-trace gebiet/raum]
 //              [-sound sound/hoot.wav] [-music VERDANTE]
 // -script-trace schreibt die Skriptaufrufe eines Raums (Skript 0 und 50 Takte) nach silver.log (app/script_trace.h).
@@ -28,6 +29,7 @@
 #include "platform/window.h"
 #include "room_overlay.h"
 #include "script_trace.h"
+#include "video_view.h"
 
 using namespace silver;
 
@@ -50,6 +52,9 @@ struct Options {
     std::string script_trace;
     std::string sound;
     std::string music;
+    std::string video;  // -video datei [-loop] [-no-room] (app/video_view.h)
+    bool loop = false;
+    bool no_room = false;
 };
 
 Options parse_options() {
@@ -76,6 +81,9 @@ Options parse_options() {
         else if (a == "-overlay") o.overlay = true;
         else if (a == "-sound") o.sound = next();
         else if (a == "-music") o.music = next();
+        else if (a == "-video") o.video = next();
+        else if (a == "-loop") o.loop = true;
+        else if (a == "-no-room") o.no_room = true;
         else if (a == "-scroll") std::sscanf(next().c_str(), "%d,%d", &o.scroll_x, &o.scroll_y);
         else if (a == "-script-trace") o.script_trace = next();
         else throw std::runtime_error("unbekannte Option " + a);
@@ -120,7 +128,11 @@ int run() {
     size_t room_index = 0;
     std::unique_ptr<ModelView> model_view;
     RoomView room_view(data);
-    if (!opt.model.empty()) {
+    std::unique_ptr<VideoView> video_view;
+    if (!opt.video.empty()) {
+        video_view.reset(new VideoView(data, opt.video, opt.loop, !opt.no_room));
+        video_view->draw(screen);
+    } else if (!opt.model.empty()) {
         model_view.reset(new ModelView(data, opt.model, opt.anim, float(opt.model_yaw)));
     } else if (!opt.room.empty()) {
         rooms = list_rooms(data);
@@ -155,7 +167,9 @@ int run() {
             }
         }
         page_held = page;
-        if (model_view) {
+        if (video_view) {
+            if (video_view->update(t)) video_view->draw(screen);
+        } else if (model_view) {
             model_view->update(&win, t);
             model_view->draw(screen);
         } else if (room_view.loaded() && room_view.update(win, screen.width(), screen.height())) {
