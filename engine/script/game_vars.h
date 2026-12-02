@@ -3,6 +3,7 @@
 #include <map>
 #include <string>
 #include <tuple>
+#include <utility>
 
 namespace silver {
 
@@ -63,6 +64,19 @@ public:
 
     // Alle Raumfelder löschen (Neues Spiel).
     void clear();
+
+    // Ganze Tabellen für Spielstände (engine/game/savegame): lesen und ersetzen.
+    using ObjectKey = std::tuple<int32_t, uint32_t, uint32_t>;
+    using NamedKey = std::pair<std::string, uint32_t>;
+    const std::map<ObjectKey, int32_t>& object_fields() const { return objects_; }
+    const std::map<NamedKey, int32_t>& scene_fields() const { return scenes_; }
+    const std::map<NamedKey, int32_t>& level_fields() const { return levels_; }
+    void replace_fields(std::map<ObjectKey, int32_t> objects, std::map<NamedKey, int32_t> scenes,
+                        std::map<NamedKey, int32_t> levels) {
+        objects_ = std::move(objects);
+        scenes_ = std::move(scenes);
+        levels_ = std::move(levels);
+    }
 
 private:
     int32_t globals_[kGlobalCount] = {};

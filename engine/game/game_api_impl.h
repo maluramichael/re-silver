@@ -9,11 +9,12 @@
 namespace silver::game {
 
 class GameSession;
+class SaveAccess;
 struct Actor;
 
 // GameApi des Spielkerns: bedient die Skriptfunktionen für Laufen, Figuren, Räume, Ausgänge, Raumzustand, Töne,
-// Musik, Raumanimationen und Kamera mit der GameSession. Kampf, Gegenstände und Dialoge gehen an die Platzhalter
-// (CombatSink, ItemSink, DialogSink in game/sinks.h). Alles andere fällt an NullApi::unhandled (zählt und liefert
+// Musik, Raumanimationen und Kamera mit der GameSession. Kampf und Gegenstände gehen an die Platzhalter
+// (CombatSink, ItemSink in game/sinks.h), Dialoge an game/dialog_runner.h. Alles andere fällt an NullApi::unhandled (zählt und liefert
 // die Standardwerte aus engine/script/null_api.h, auch Zufall und Zeitgeber). Namen und Bedeutung der Funktionen
 // nach silver-sct docs/catalog/functions.md und func_refs (nur gelesen, teils geraten); was hier jeweils
 // angenommen ist, steht an der Methode und in docs/module-spiel.md.
@@ -100,8 +101,20 @@ public:
     int32_t is_not_force_scrolling() override;
     int32_t force_scroll_to_pos(int32_t pos_ptr) override;
 
-    // ---- Dialog (Platzhalter) ----
+    // ---- Dialog (game/dialog_runner.h, docs/module-dialoge.md) ----
     int32_t start_dialog(int32_t start_dialog, int32_t end_dialog) override;
+    int32_t load_next_dialog(int32_t dialog_name_ptr_1, int32_t dialog_name_ptr_2) override;
+    int32_t resume_conversation() override;
+    int32_t fn_264(int32_t a0) override;
+    int32_t fn_268(int32_t a0, int32_t a1) override;
+    int32_t load_dialog_by_number(int32_t dialog_name_ptr_1, int32_t dialog_name_ptr_2, int32_t dialog) override;
+    int32_t fn_74() override;
+    int32_t fn_109() override;
+    int32_t fn_219() override;
+    int32_t fn_295(int32_t a0) override;
+    int32_t fn_92(int32_t a0) override;
+    int32_t fn_101(int32_t a0, int32_t a1) override;
+    int32_t fn_171(int32_t a0, int32_t a1) override;
 
     // ---- Sonstiges ----
     int32_t get_input_sys() override;
@@ -109,6 +122,7 @@ public:
     int32_t log_string(int32_t some_string) override;
 
 private:
+    friend class SaveAccess;  // game/savegame.cpp
     Actor* actor(int32_t char_ptr) const;
     void handled(uint32_t function);
     int32_t placeholder(uint32_t function, const int32_t* args, size_t argc);

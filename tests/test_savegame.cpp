@@ -1,0 +1,312 @@
+// Spielstände und Einstellungen (engine/game/savegame, engine/game/settings, docs/module-ablauf.md) ohne Fenster:
+// Laden stellt den Zustand exakt wieder her (gleiche Befehle danach, gleicher Zustand wie ohne Speichern), Format mit
+// Prüfsumme und Version, Ablage, Vorschaubild, silver.ini.
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+#include <functional>
+#include <string>
+#include <vector>
+
+#include "assets/game_data.h"
+#include "check.h"
+#include "core/file.h"
+#include "game/game_session.h"
+#include "game/savegame.h"
+#include "game/settings.h"
+#include "script/vm.h"
+#include "ui/main_menu.h"
+
+using namespace silver;
+using namespace silver::game;
+using silver::test::check;
+
+namespace {
+
+const RoomExit* open_exit(const GameSession& s) {
+    for (const RoomExit& e : s.room().exits)
+        if (!s.exit_blocked(e.exit)) return &e;
+    return nullptr;
+}
+
+// Befehlsfolge je Takt (abhängig vom Takt und vom Zustand, damit sie nach dem Laden gleich weiterläuft).
+void commands(GameSession& s, int64_t t) {
+    const Actor* p = s.primary_actor();
+    if (!p) return;
+    if (t == 5) s.submit(Command::move_to(p->position + Vec3{200, 0, 300}, false));
+    if (t == 60) s.submit(Command::move_to(p->position + Vec3{-150, 0, 100}, true));
+    if (t == 130) {
+        if (const RoomExit* e = open_exit(s)) s.submit(Command::use_exit(e->exit, true));
+    }
+    if (t == 420) s.submit(Command::move_to(p->position + Vec3{120, 0, -80}, false));
+}
+
+using Starter = std::function<void(GameSession&)>;
+
+// Läuft `total` Takte ohne Unterbrechung und dieselben Takte mit Speichern bei `save_at` und Laden in eine andere
+// Session (die vorher in einem fremden Raum lief). Vergleicht Hash und den ganzen gespeicherten Zustand am Ende.
+void roundtrip(const GameData& data, const std::string& what, const Starter& start, int64_t save_at, int64_t total) {
+    GameSession a(data);
+    start(a);
+    std::vector<uint8_t> state;
+    std::string room_at_save;
+    // Gespeichert wird am ersten Takt ab save_at, an dem Speichern erlaubt ist (nicht mitten in einem Dialog,
+    // nicht während ein Skript wartet); das Spiel bietet Speichern nur dann an.
+    bool saved = false;
+    for (int64_t t = 0; t < total; ++t) {
+        if (!saved && t >= save_at && can_save(a)) {
+            state = save_session(a);
+            room_at_save = a.room().name;
+            save_at = t;
+            saved = true;
+        }
+        commands(a, t);
+        a.tick();
+    }
+    check(saved, what + ": Speichern möglich ab Takt " + std::to_string(save_at));
+    if (!saved) return;
+    GameSession b(data);
+    b.start_in("gno/goingdwn");  // anderer Zustand vorher, Laden muss alles ersetzen
+    for (int i = 0; i < 30; ++i) b.tick();
+    load_session(b, {state.data(), state.size()});
+    check(b.ticks() == save_at && b.room().name == room_at_save,
+          what + ": nach dem Laden Takt " + std::to_string(b.ticks()) + " in " + b.room().name);
+    const std::vector<uint8_t> again = save_session(b);
+    check(again == state, what + ": Laden und wieder Speichern ergibt dieselben Bytes (" + std::to_string(state.size()) + ")");
+    for (int64_t t = save_at; t < total; ++t) {
+        commands(b, t);
+        b.tick();
+    }
+    check(a.state_hash() == b.state_hash(), what + ": gleicher Zustand am Ende (" + a.room().name + ", " +
+                                                std::to_string(a.room_changes()) + " Raumwechsel)");
+    if (can_save(a) && can_save(b))
+        check(save_session(a) == save_session(b), what + ": gesamter Zustand gleich (Figuren, Spielvariablen, Skriptdaten)");
+}
+
+std::string temp_dir(const std::string& name) { return path_join(exe_directory(), name); }
+
+}  // namespace
+
+// Neues Spiel (davhouse mit Skript 0 und 1, David, Großvater, Musik) und gno/boilarea mit Raumwechsel.
+SILVER_TEST(savegame_exact) {
+    GameData data(game_dir);
+    roundtrip(data, "neues Spiel, Stand bei Takt 100", [](GameSession& s) { s.new_game(); }, 100, 400);
+    roundtrip(data, "boilarea, Stand vor dem Ausgang", [](GameSession& s) { s.start_in("gno/boilarea"); }, 90, 500);
+    roundtrip(data, "boilarea, Stand nach dem Raumwechsel",
+              [](GameSession& s) {
+                  s.start_in("gno/boilarea");
+                  s.add_hero("hsekune");
+              },
+              200, 520);
+    roundtrip(data, "Stand bei Takt 0", [](GameSession& s) { s.start_in("verdante/burntedg"); }, 0, 200);
+}
+
+// Gespeichert wird der Raumzustand aller Räume (levels.sct-Werte und Änderungen durch Skripte).
+SILVER_TEST(savegame_contents) {
+    GameData data(game_dir);
+    GameSession s(data);
+    s.new_game();
+    for (int i = 0; i < 40; ++i) s.tick();
+    s.vars().set_scene_field("gno/boilarea", GameVars::kRoomState, 7);
+    s.vars().set_global(GameVars::kClickedDoor, 3);
+    const std::vector<uint8_t> st = save_session(s);
+    GameSession b(data);
+    b.new_game();
+    load_session(b, {st.data(), st.size()});
+    check(b.vars().scene_field("gno/boilarea", GameVars::kRoomState) == 7, "Raumzustand eines anderen Raums kommt mit");
+    check(b.vars().scene_field("verdante/davhouse", GameVars::kRoomState) == s.vars().scene_field("verdante/davhouse", GameVars::kRoomState),
+          "Raumzustand davhouse kommt mit");
+    check(b.vars().global(GameVars::kClickedDoor) == 3, "globale Spielvariable kommt mit");
+    check(b.actors().size() == s.actors().size() && b.party().size() == s.party().size(), "Figuren und Gruppe");
+    check(b.music() == s.music(), "Musik: " + b.music());
+    check(b.vm().loaded() && b.vm().data_words() == s.vm().data_words(), "Datenvariablen des Raumskripts");
+    bool same_data = true;
+    for (uint32_t i = 0; i < s.vm().data_words(); ++i) same_data = same_data && s.vm().data_var(i) == b.vm().data_var(i);
+    check(same_data, "Datenvariablen gleich");
+    std::printf("     Zustand %zu Byte, %zu Figuren, %zu Raumfelder\n", st.size(), s.actors().size(),
+                s.vars().scene_fields().size());
+}
+
+// Fehler beim Laden lassen die Session unverändert.
+SILVER_TEST(savegame_load_errors) {
+    GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("gno/boilarea");
+    for (int i = 0; i < 20; ++i) s.tick();
+    std::vector<uint8_t> st = save_session(s);
+    GameSession b(data);
+    b.new_game();
+    for (int i = 0; i < 10; ++i) b.tick();
+    const uint64_t before = b.state_hash();
+    auto fails = [&](std::vector<uint8_t> bytes, const std::string& what) {
+        bool threw = false;
+        try {
+            load_session(b, {bytes.data(), bytes.size()});
+        } catch (const std::exception& e) {
+            threw = true;
+            std::printf("     %s: %s\n", what.c_str(), e.what());
+        }
+        check(threw && b.state_hash() == before, what + ": Ausnahme, Session unverändert");
+    };
+    std::vector<uint8_t> v = st;
+    v[0] = 99;  // Zustandsversion
+    fails(v, "neuere Zustandsversion");
+    fails(std::vector<uint8_t>(st.begin(), st.begin() + st.size() / 2), "abgeschnitten");
+    v = st;
+    // Raumname "gno/boilarea" (12 Zeichen) durch einen unbekannten gleicher Länge ersetzen.
+    const std::string fake = "gno/xxxxxxxx";
+    std::copy(fake.begin(), fake.end(), v.begin() + 8);
+    fails(v, "unbekannter Raum");
+}
+
+SILVER_TEST(savegame_file_format) {
+    SaveGame g;
+    g.info.name = "Davids Haus";
+    g.info.saved_at = 1764680000;
+    g.info.room = "verdante/davhouse";
+    g.info.ticks = 12345;
+    g.preview.width = 4, g.preview.height = 2;
+    g.preview.pixels = {0x102030, 0x405060, 0x708090, 0xa0b0c0, 0xffffff, 0, 0x123456, 0x654321};
+    g.session = {1, 2, 3, 4, 5};
+    SaveItem it;
+    it.owner = 7, it.type = 42, it.count = 3;
+    g.items.push_back(it);
+    const std::vector<uint8_t> f = encode_save(g);
+    const SaveGame d = decode_save({f.data(), f.size()});
+    check(d.info.name == g.info.name && d.info.saved_at == g.info.saved_at && d.info.room == g.info.room &&
+              d.info.ticks == g.info.ticks && d.info.version == kSaveVersion,
+          "INFO zurückgelesen");
+    check(d.preview.pixels == g.preview.pixels && d.preview.width == 4, "Vorschaubild zurückgelesen");
+    check(d.session == g.session, "Zustand zurückgelesen");
+    check(d.items.size() == 1 && d.items[0].type == 42 && d.items[0].count == 3, "Gegenstandsliste zurückgelesen");
+    const SaveGame info = decode_save({f.data(), f.size()}, true);
+    check(info.session.empty() && info.info.name == g.info.name, "nur Kopf lesen");
+
+    auto throws = [](std::vector<uint8_t> b, const std::string& what) {
+        bool t = false;
+        try {
+            decode_save({b.data(), b.size()});
+        } catch (const std::exception& e) {
+            t = true;
+            std::printf("     %s: %s\n", what.c_str(), e.what());
+        }
+        check(t, what + " wird abgelehnt");
+    };
+    std::vector<uint8_t> bad = f;
+    bad[30] ^= 1;
+    throws(bad, "ein Bit gekippt");
+    bad = f;
+    bad[4] = 2;  // Version 2, Prüfsumme neu
+    const uint32_t c = crc32({bad.data(), bad.size() - 4});
+    std::memcpy(bad.data() + bad.size() - 4, &c, 4);
+    throws(bad, "neuere Formatversion");
+    throws(std::vector<uint8_t>(f.begin(), f.begin() + 10), "zu kurz");
+
+    // Unbekannter Abschnitt wird übergangen: "XTRA" vor die Prüfsumme setzen, Abschnittszahl erhöhen.
+    std::vector<uint8_t> ext(f.begin(), f.end() - 4);
+    const uint8_t extra[] = {'X', 'T', 'R', 'A', 3, 0, 0, 0, 9, 9, 9};
+    ext.insert(ext.end(), extra, extra + sizeof(extra));
+    ext[8] = 5;
+    const uint32_t c2 = crc32({ext.data(), ext.size()});
+    const uint8_t* cp = reinterpret_cast<const uint8_t*>(&c2);
+    ext.insert(ext.end(), cp, cp + 4);
+    bool ok = true;
+    try {
+        ok = decode_save({ext.data(), ext.size()}).session == g.session;
+    } catch (const std::exception&) {
+        ok = false;
+    }
+    check(ok, "unbekannter Abschnitt wird übergangen");
+    check(crc32({reinterpret_cast<const uint8_t*>("123456789"), 9}) == 0xcbf43926u, "CRC-32 Prüfwert 0xCBF43926");
+}
+
+SILVER_TEST(savegame_preview) {
+    std::vector<uint32_t> img(640 * 480, 0x204060);
+    for (int y = 0; y < 4; ++y)
+        for (int x = 0; x < 4; ++x) img[size_t(y) * 640 + x] = (x + y) % 2 ? 0xffffff : 0;
+    const SavePreview p = make_preview(img.data(), 640, 480);
+    check(p.width == kPreviewWidth && p.height == kPreviewHeight && p.pixels.size() == 160u * 120u, "160x120");
+    check(p.pixels[1] == 0x204060 && p.pixels[160 * 120 - 1] == 0x204060, "Fläche behält die Farbe");
+    check(p.pixels[0] == 0x7f7f7f, "4x4 Schachbrett wird gemittelt (0x7f7f7f)");
+}
+
+SILVER_TEST(savegame_store) {
+    GameData data(game_dir);
+    const std::string dir = temp_dir("test_saves");
+    SaveStore store(dir, 5);
+    for (int i = 0; i < 5; ++i) store.remove(i);
+    check(store.list().size() == 5 && !store.entry(0).used, "leere Ablage: 5 freie Plätze");
+    GameSession s(data);
+    s.new_game();
+    for (int i = 0; i < 30; ++i) s.tick();
+    SaveGame g = capture_save(s, "Erster Stand");
+    std::vector<uint32_t> img(640 * 480, 0x336699);
+    g.preview = make_preview(img.data(), 640, 480);
+    store.write(2, g);
+    const SaveStore::Entry e = store.entry(2);
+    check(e.used && !e.broken && e.info.name == "Erster Stand" && e.info.room == "verdante/davhouse" && e.info.ticks == 30,
+          "Platz 3 belegt: " + e.info.name + ", " + e.info.room + ", " + format_save_time(e.info.saved_at) + ", " +
+              format_play_time(e.info.ticks));
+    check(e.preview.width == 160 && e.preview.pixels[0] == 0x336699, "Vorschaubild aus der Liste");
+    check(store.path(2).find("save03.sav") != std::string::npos, "Dateiname save03.sav");
+    const SaveGame r = store.read(2);
+    GameSession b(data);
+    b.start_in("gno/boilarea");
+    load_session(b, {r.session.data(), r.session.size()});
+    check(b.state_hash() == s.state_hash(), "aus der Datei geladen: gleicher Zustand");
+    // Kaputte Datei: als belegt, aber beschädigt gemeldet.
+    std::vector<uint8_t> junk(100, 0x55);
+    write_file(store.path(4), junk);
+    const SaveStore::Entry k = store.entry(4);
+    check(k.used && k.broken, "beschädigte Datei erkannt: " + k.error);
+    check(store.remove(2) && !store.exists(2), "löschen");
+    store.remove(4);
+    check(format_play_time(20 * 3723) == "1:02:03", "Spielzeit 1:02:03");
+}
+
+SILVER_TEST(settings_ini) {
+    Settings s;
+    check(s.dialogue == Settings::Dialogue::Both && s.subtitles() && s.speech(), "Vorgaben: Text und Sprache");
+    s.brightness = 70;
+    s.menu_auto_close = true;
+    s.energy_always = false;
+    s.dialogue = Settings::Dialogue::Speech;
+    s.left_hand_mouse = true;
+    s.sfx_volume = 0, s.music_volume = 35, s.speech_volume = 80;
+    s.play_intro = false;
+    s.controls = Settings::ControlScheme::Modern;
+    s.window_scale = 2;
+    s.output_width = 1920, s.output_height = 1080;
+    s.aspect = Settings::Aspect::Wide16x9;
+    s.filter = Settings::Filter::Smooth;
+    std::vector<std::string> w;
+    const Settings r = parse_settings(format_settings(s), &w);
+    check(r == s && w.empty(), "silver.ini schreiben und lesen ergibt dieselben Werte");
+    check(!r.subtitles(), "Dialog Sprache: keine Untertitel");
+
+    w.clear();
+    const Settings g = parse_settings("[x]\nhelligkeit=250\nlautstaerke_musik=abc\nunbekannt=1\nkaputt\n; kommentar\n", &w);
+    check(g.brightness == 100 && g.music_volume == 100 && w.size() == 3,
+          "geklemmt, unlesbar und unbekannt gemeldet (" + std::to_string(w.size()) + " Meldungen)");
+
+    ui::MenuSettings m = to_menu(s);
+    Settings back;
+    from_menu(back, m);
+    check(back.brightness == 70 && back.dialogue == Settings::Dialogue::Speech && back.music_volume == 35 &&
+              back.left_hand_mouse,
+          "Optionsmenü hin und zurück");
+
+    const std::string path = temp_dir("test_silver.ini");
+    save_settings(path, s);
+    check(load_settings(path) == s, "Datei schreiben und lesen");
+    std::remove(path.c_str());
+    check(load_settings(path) == Settings(), "fehlende Datei: Vorgaben");
+
+    unsigned char lut[256];
+    brightness_table(50, lut);
+    bool identity = true;
+    for (int i = 0; i < 256; ++i) identity = identity && lut[i] == i;
+    brightness_table(100, lut);
+    check(identity && lut[128] > 128 && lut[0] == 0 && lut[255] == 255, "Helligkeit: 50 unverändert, 100 heller");
+    check(volume_gain(0) == 0.0f && volume_gain(100) == 1.0f && volume_gain(50) == 0.25f, "Lautstärke quadratisch");
+}

@@ -6,6 +6,7 @@
 
 #include "assets/game_data.h"
 #include "core/log.h"
+#include "game/dialog_runner.h"
 #include "game/game_api_impl.h"
 #include "scene/room_scene.h"
 #include "script/vm.h"
@@ -56,6 +57,7 @@ GameSession::GameSession(const GameData& data, Sinks sinks)
     if (!sinks_.dialog) sinks_.dialog = &null_dialog_;
     api_.reset(new GameApiImpl(*this));
     vm_.reset(new ScriptVm(*api_, vars_));
+    dialog_.reset(new DialogRunner(*this));
 }
 
 GameSession::~GameSession() = default;
@@ -109,6 +111,7 @@ void GameSession::reset_state() {
     waypoints_.clear();
     room_memory_.clear();
     music_.clear();
+    loop_sounds_.clear();
     tick_ = 0;
     force_scroll_ = false;
     input_system_ = 1;
@@ -118,6 +121,7 @@ void GameSession::reset_state() {
     placeholder_.clear();
     api_->clear();
     api_->reset();
+    dialog_->reset();
     vars_.clear();
     init_scene_fields();
 }
@@ -132,6 +136,34 @@ void GameSession::start_in(const std::string& room, int arrival_exit) {
     party_.push_back({d.handle, true});
     primary_ = 0;
     enter_room(room, arrival_exit, true);
+}
+
+bool GameSession::can_talk(int32_t handle) const { return dialog_->can_talk(handle); }
+
+void GameSession::set_companions(const std::vector<int32_t>& handles) {
+    std::vector<PartyMember> next;
+    next.push_back({david_, true});
+    for (int32_t h : handles) {
+        Actor* a = find(h);
+        if (!a || h == david_ || next.size() >= 3) continue;
+        a->hero = true;
+        a->follow = 0;
+        a->waypoints.clear();
+        next.push_back({h, true});
+    }
+    for (const PartyMember& m : party_) {
+        bool kept = false;
+        for (const PartyMember& n : next) kept = kept || n.handle == m.handle;
+        Actor* a = find(m.handle);
+        if (!kept && a) {
+            a->hero = false;
+            a->path.clear();
+            a->path_index = 0;
+        }
+    }
+    party_ = next;
+    primary_ = 0;
+    log_line("Takt %lld: Gefährtenwahl, Gruppe hat %zu Helden", (long long)tick_, party_.size());
 }
 
 int32_t GameSession::add_hero(const std::string& id) {
@@ -300,6 +332,14 @@ void GameSession::update_actor(Actor& a) {
 
 void GameSession::apply(const Command& c) {
     Actor* p = party_.empty() ? nullptr : find(party_[size_t(primary_)].handle);
+    // Während eines Dialogs (Eingabesystem 4) bewegt der Spieler niemanden (docs/module-dialoge.md).
+    if (dialog_->blocks_input() && (c.kind == Command::Kind::MoveTo || c.kind == Command::Kind::MoveDir ||
+                                    c.kind == Command::Kind::UseExit || c.kind == Command::Kind::Action ||
+                                    c.kind == Command::Kind::Talk))
+        return;
+    if (c.kind == Command::Kind::MoveTo || c.kind == Command::Kind::MoveDir || c.kind == Command::Kind::UseExit ||
+        c.kind == Command::Kind::Stop)
+        dialog_->cancel_talk();
     switch (c.kind) {
     case Command::Kind::MoveTo:
         if (!p) break;
@@ -362,6 +402,11 @@ void GameSession::apply(const Command& c) {
             }
         }
         break;
+    case Command::Kind::Talk: dialog_->talk(c.target_actor); break;
+    case Command::Kind::DialogNext: dialog_->next(); break;
+    case Command::Kind::DialogAnswer: dialog_->answer_question(c.yes); break;
+    case Command::Kind::DialogHeroes: dialog_->choose_heroes(c.heroes); break;
+    case Command::Kind::DialogClose: dialog_->close_trade(); break;
     case Command::Kind::None:
         break;
     }
@@ -457,6 +502,7 @@ void GameSession::place_party(int arrival_exit) {
 void GameSession::enter_room(const std::string& name, int arrival_exit, bool place) {
     if (room_ && vm_->loaded()) vm_->leave();
     if (room_) sinks_.audio->stop_room_sounds();
+    loop_sounds_.clear();
     std::unique_ptr<Room> next = load_room(data_, levels_, name);
     // Neue VM je Raum: die alte zeigt auf das Skript des alten Raums.
     vm_.reset(new ScriptVm(*api_, vars_));
@@ -469,6 +515,7 @@ void GameSession::enter_room(const std::string& name, int arrival_exit, bool pla
     waypoints_.clear();
     force_scroll_ = false;
     vars_.set_global(global_index("door_restriction_p"), 0);
+    dialog_->enter_room(room_->name);
     if (place) place_party(arrival_exit);
     log_line("Raum %s betreten (Ankunft Ausgang %d), %zu Ausgänge, Takt %lld", name.c_str(), arrival_exit,
              room_->exits.size(), (long long)tick_);
@@ -492,6 +539,8 @@ void GameSession::tick() {
         if (!it->second.hero && it->second.gone) it = actors_.erase(it);
         else ++it;
     }
+
+    dialog_->tick();
 
     static const uint32_t counter = global_index("scene_counter");
     static const uint32_t time = global_index("time");
@@ -541,6 +590,8 @@ uint64_t GameSession::state_hash() const {
     for (uint32_t b = 0; b < GameVars::kGlobalCount; ++b) fnv_i(h, vars_.global(b));
     fnv(h, music_.data(), music_.size());
     for (const RoomAnim& r : room_anims_) fnv(h, r.name.data(), r.name.size());
+    fnv_i(h, int64_t(dialog_->hash()));
+    fnv_i(h, input_system_);
     return h;
 }
 

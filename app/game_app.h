@@ -1,6 +1,40 @@
 #pragma once
+#include <memory>
 
 namespace silver {
+
+class AudioDevice;
+class GameData;
+class Surface;
+namespace game {
+class GameSession;
+struct InputFrame;
+}  // namespace game
+
+// Eingebettetes Spiel für den Spielablauf (app/game_shell.h): dieselbe Darstellung, HUD, Eingabe und Tonanbindung wie
+// -game, aber ohne eigenes Fenster und ohne eigene Schleife. Der Ablauf ruft je Bild update() (nur wenn das Spiel
+// läuft) und draw().
+class GameView {
+public:
+    GameView(const GameData& data, AudioDevice* audio);  // audio darf nullptr sein (stumm)
+    ~GameView();
+    GameView(const GameView&) = delete;
+    GameView& operator=(const GameView&) = delete;
+
+    game::GameSession& session();
+    // Eingabe an Porträts und Eingabeschema, dann `ticks` Logiktakte.
+    void update(const game::InputFrame& in, int ticks);
+    // Raum und Figuren, mit HUD und Mauszeiger, wenn `overlay`.
+    void draw(Surface& s, const game::InputFrame& in, bool overlay);
+    // Nach dem Laden eines Spielstands: Darstellung neu aufbauen (Raumanimationen, Hintergrund).
+    void reset_renderer();
+    void set_energy_bars(bool always) { energy_always_ = always; }
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+    bool energy_always_ = true;
+};
 
 // Spiel (Meilenstein 4, Grundgerüst Meilenstein 8; docs/module-spiel.md). Eigene Befehlszeile:
 //   silver.exe [-data <dir>] -game [gebiet/raum] [-arrive n] [-hero kennung ...] [-input "skript"]

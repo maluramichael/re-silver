@@ -1,4 +1,5 @@
 #include "game_app.h"
+#include "game_dialog.h"
 
 #include <windows.h>
 
@@ -24,6 +25,7 @@
 #include "audio/sound_table.h"
 #include "core/file.h"
 #include "core/log.h"
+#include "game/dialog_runner.h"
 #include "game/game_session.h"
 #include "game/input.h"
 #include "gfx/surface.h"
@@ -187,6 +189,12 @@ public:
     void play_music(const std::string& name) override {
         if (name.empty()) dev_.stop_music();
         else dev_.play_music(name);
+    }
+    void play_speech(int32_t handle, const std::string& path) override {
+        SoundParams p;
+        p.category = SoundCategory::Speech;
+        const SoundHandle h = dev_.play(path, p);
+        if (h) handles_[handle] = h;
     }
     void stop_room_sounds() override {
         for (auto& kv : handles_) dev_.stop(kv.second);
@@ -440,6 +448,7 @@ int run_game_app() {
 
     ui::UiAssets assets(data);
     ui::Hud hud(assets);
+    GameDialogView dialog_view(assets);
     ui::MouseCursor cursor(assets.sprites("mouse"));
     GameRenderer renderer(data);
     ClassicInput input;
@@ -496,15 +505,16 @@ int run_game_app() {
             in.alt = win.key_down(VK_MENU), in.ctrl = win.key_down(VK_CONTROL), in.shift = win.key_down(VK_SHIFT);
         }
 
-        // Porträts vor der Welt (Handbuch S. 6: Klick auf einen Helden).
-        const ui::PartyView pv = party_view(g);
-        const ui::HudAction ha = hud.update(in.ui, pv);
-        if (ha.kind != ui::HudAction::None) {
-            g.submit(Command::select_hero(ha.hero, ha.kind == ui::HudAction::AddHero || in.alt));
-            in.ui.left_pressed = in.ui.right_pressed = false;
-        }
+        // Dialog zuerst (docs/module-dialoge.md), dann Porträts (Handbuch S. 6: Klick auf einen Helden), dann die Welt.
         std::vector<Command> cmds;
-        input.update(in, g, cmds);
+        if (!dialog_view.update(in.ui, g, cmds)) {
+            const ui::HudAction ha = hud.update(in.ui, party_view(g));
+            if (ha.kind != ui::HudAction::None) {
+                g.submit(Command::select_hero(ha.hero, ha.kind == ui::HudAction::AddHero || in.alt));
+                in.ui.left_pressed = in.ui.right_pressed = false;
+            }
+            input.update(in, g, cmds);
+        }
         for (const Command& c : cmds) {
             log_line("Takt %lld: Befehl %s", (long long)g.ticks(), describe(c).c_str());
             g.submit(c);
@@ -528,8 +538,10 @@ int run_game_app() {
 
         renderer.draw(screen, g);
         hud.draw(screen, party_view(g), in.ui.time);
-        const Hover hv = input.hover();
-        cursor.set_kind(hv.kind == Hover::Kind::Exit ? ui::MouseCursor::Exit
+        dialog_view.draw(screen, g);
+        const Hover hv = g.dialog().blocks_input() ? Hover() : input.hover();
+        cursor.set_kind(hv.kind == Hover::Kind::Talk ? ui::MouseCursor::Talk
+                        : hv.kind == Hover::Kind::Exit ? ui::MouseCursor::Exit
                         : hv.kind == Hover::Kind::ExitBlocked ? ui::MouseCursor::ExitBlocked
                                                              : ui::MouseCursor::Arrow);
         cursor.update(in.ui.time);
@@ -557,6 +569,89 @@ int run_game_app() {
     log_counts("Skriptfunktionen an Platzhalter", g.placeholder_counts());
     log_counts("Skriptfunktionen ohne Umsetzung (NullApi)", g.unhandled_counts());
     return 0;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// GameView: das Spiel ohne eigene Schleife, für den Spielablauf (app/game_shell.cpp). Gleiche Teile wie oben.
+
+struct GameView::Impl {
+    Impl(const GameData& d, AudioDevice* device)
+        : data(d), audio(device ? new DeviceAudio(*device, d) : nullptr), session(d, sinks_for(audio.get())), assets(d),
+          hud(assets), cursor(assets.sprites("mouse")), renderer(new GameRenderer(d)) {
+        Viewport view;
+        view.width = 640, view.height = 480;
+        session.set_viewport(view);
+    }
+    static GameSession::Sinks sinks_for(AudioSink* a) {
+        GameSession::Sinks s;
+        s.audio = a;
+        return s;
+    }
+
+    const GameData& data;
+    std::unique_ptr<DeviceAudio> audio;
+    GameSession session;
+    ui::UiAssets assets;
+    ui::Hud hud;
+    ui::MouseCursor cursor;
+    std::unique_ptr<GameRenderer> renderer;
+    ClassicInput input;
+    std::string last_room;
+};
+
+GameView::GameView(const GameData& data, AudioDevice* audio) : impl_(new Impl(data, audio)) {}
+GameView::~GameView() = default;
+
+GameSession& GameView::session() { return impl_->session; }
+
+void GameView::reset_renderer() {
+    impl_->renderer.reset(new GameRenderer(impl_->data));
+    impl_->input = ClassicInput();
+}
+
+void GameView::update(const InputFrame& frame, int ticks) {
+    Impl& m = *impl_;
+    GameSession& g = m.session;
+    InputFrame in = frame;
+    ui::PartyView pv = party_view(g);
+    pv.energy_bars = energy_always_;
+    const ui::HudAction ha = m.hud.update(in.ui, pv);
+    if (ha.kind != ui::HudAction::None) {
+        g.submit(Command::select_hero(ha.hero, ha.kind == ui::HudAction::AddHero || in.alt));
+        in.ui.left_pressed = in.ui.right_pressed = false;
+    }
+    std::vector<Command> cmds;
+    m.input.update(in, g, cmds);
+    for (const Command& c : cmds) {
+        log_line("Takt %lld: Befehl %s", (long long)g.ticks(), describe(c).c_str());
+        g.submit(c);
+    }
+    for (int i = 0; i < ticks; ++i) g.tick();
+    if (g.has_room() && g.room().name != m.last_room) {
+        m.last_room = g.room().name;
+        log_line("Takt %lld: jetzt in %s", (long long)g.ticks(), m.last_room.c_str());
+        log_room(g);
+    }
+}
+
+void GameView::draw(Surface& s, const InputFrame& in, bool overlay) {
+    Impl& m = *impl_;
+    GameSession& g = m.session;
+    if (!g.has_room()) {
+        s.clear(0);
+        return;
+    }
+    m.renderer->draw(s, g);
+    if (!overlay) return;
+    ui::PartyView pv = party_view(g);
+    pv.energy_bars = energy_always_;
+    m.hud.draw(s, pv, in.ui.time);
+    const Hover hv = m.input.hover();
+    m.cursor.set_kind(hv.kind == Hover::Kind::Exit ? ui::MouseCursor::Exit
+                      : hv.kind == Hover::Kind::ExitBlocked ? ui::MouseCursor::ExitBlocked
+                                                           : ui::MouseCursor::Arrow);
+    m.cursor.update(in.ui.time);
+    m.cursor.draw(s, m.assets.palette(), in.ui.mouse_x, in.ui.mouse_y);
 }
 
 }  // namespace silver
