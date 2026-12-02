@@ -1,0 +1,634 @@
+#include "game/game_api_impl.h"
+
+#include <algorithm>
+#include <cmath>
+
+#include "assets/game_data.h"
+#include "core/file.h"
+#include "core/log.h"
+#include "game/game_session.h"
+#include "script/vm.h"
+#include "video/room_anim.h"
+#include "video/smacker.h"
+
+namespace silver::game {
+
+namespace {
+
+float dist_xz(const Vec3& a, const Vec3& b) {
+    const float dx = a.x - b.x, dz = a.z - b.z;
+    return std::sqrt(dx * dx + dz * dz);
+}
+
+float yaw_to(const Vec3& from, const Vec3& to, float fallback) {
+    const float dx = to.x - from.x, dz = to.z - from.z;
+    if (std::fabs(dx) < 0.01f && std::fabs(dz) < 0.01f) return fallback;
+    return std::atan2(dx, dz) * 180.0f / 3.14159265358979f;
+}
+
+int32_t round_i(float v) { return int32_t(std::lround(v)); }
+
+}  // namespace
+
+void GameApiImpl::reset() {
+    anims_.clear();
+    next_sound_ = 1;
+    next_room_anim_ = 1;
+}
+
+Actor* GameApiImpl::actor(int32_t char_ptr) const { return s_.find(char_ptr); }
+
+void GameApiImpl::handled(uint32_t function) { ++s_.handled_[function]; }
+
+int32_t GameApiImpl::placeholder(uint32_t function, const int32_t* args, size_t argc) {
+    ++s_.placeholder_[function];
+    return NullApi::unhandled(function, args, argc);
+}
+
+std::string GameApiImpl::str(int32_t ptr) const { return vm().read_string(ptr); }
+
+bool GameApiImpl::resolve_pos(int32_t ptr, Vec3& out) const {
+    if (ptr >= kPosBase && ptr < kPosBase + 0x01000000) {
+        const Actor* a = s_.actor(kActorBase + (ptr - kPosBase));
+        if (!a) return false;
+        out = a->position;
+        return true;
+    }
+    if (!vm().is_data_address(ptr)) return false;
+    out = {float(vm().read_word(ptr, 0)), float(vm().read_word(ptr, 1)), float(vm().read_word(ptr, 2))};
+    return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Figuren
+
+// create_char(Lage, Kennung, Richtung, Anfangszustand), 147. Kennung "HDAVID" holt David aus der Gruppe (davhouse
+// act1 legt ihn so an; in den übrigen Räumen holen die Skripte ihn mit get_char_handle(65536)). Weitere Kennungen
+// mit h und ohne Punkt am Ende ("hsekune") kommen in die Gruppe (silver-sct characters.md: h = spielbar, h...'.' =
+// Freund, nicht spielbar; vermutet). Richtung: Gradzahl wie in RoomScene (Nullrichtung und Drehsinn offen,
+// docs/module-szene.md). Der Anfangszustand (13 meist, 14 Truhen, 16 Fledermäuse, 17 Mimiks) wird nicht gedeutet.
+int32_t GameApiImpl::create_char(int32_t pos_ptr, int32_t char_string_id, int32_t face, int32_t /*init_state*/) {
+    handled(147);
+    Vec3 pos;
+    const bool has_pos = resolve_pos(pos_ptr, pos);
+    std::string id = str(char_string_id);
+    if (id.empty()) id = "unbekannt";
+    Actor* a = nullptr;
+    if (s_.chars_.folder_for(id) == "david" && s_.david_) {
+        a = s_.find(s_.david_);
+    }
+    if (!a) {
+        a = &s_.create_actor(id, pos, float(face));
+        const std::string l = lower_ascii(id);
+        if (l[0] == 'h' && l.back() != '.' && s_.party_.size() < 3) {
+            a->hero = true;
+            s_.party_.push_back({a->handle, false});
+        }
+    }
+    if (has_pos) {
+        Vec3 g;
+        if (s_.room_ && s_.room_->mesh.ground(pos, g) && std::fabs(g.y - pos.y) < 300) pos = g;
+        a->position = pos;
+    }
+    a->yaw = float(face);
+    a->path.clear();
+    a->path_index = 0;
+    a->pending_exit = -1;
+    return a->handle;
+}
+
+int32_t GameApiImpl::char_walk_to(int32_t char_ptr, int32_t x, int32_t y, int32_t z) {
+    handled(24);
+    Actor* a = actor(char_ptr);
+    if (!a) return 0;
+    a->pending_exit = -1;
+    if (!s_.walk_to(*a, {float(x), float(y), float(z)})) log_line("char_walk_to: kein Weg für %s", a->id.c_str());
+    return 0;
+}
+
+int32_t GameApiImpl::char_walk_to_pos(int32_t char_ptr, int32_t position_ptr) {
+    handled(26);
+    Actor* a = actor(char_ptr);
+    Vec3 p;
+    if (!a || !resolve_pos(position_ptr, p)) return 0;
+    a->pending_exit = -1;
+    s_.walk_to(*a, p);
+    return 0;
+}
+
+int32_t GameApiImpl::set_char_running(int32_t char_ptr) {
+    handled(32);
+    if (Actor* a = actor(char_ptr)) a->running = true;
+    return 0;
+}
+
+int32_t GameApiImpl::set_char_walking(int32_t char_ptr) {
+    handled(34);
+    if (Actor* a = actor(char_ptr)) a->running = false;
+    return 0;
+}
+
+// 35: zu einer anderen Figur gehen und im Abstand `radius` stehen bleiben (vermutet nach dem Namen).
+int32_t GameApiImpl::char_approach_char_pos(int32_t src_char_ptr, int32_t dest_char_ptr, int32_t radius) {
+    handled(35);
+    Actor* a = actor(src_char_ptr);
+    const Actor* b = actor(dest_char_ptr);
+    if (!a || !b) return 0;
+    const float d = dist_xz(a->position, b->position);
+    Vec3 target = b->position;
+    if (d > 1) {
+        const float k = std::max(0.0f, d - float(radius)) / d;
+        target = a->position + (b->position - a->position) * k;
+    }
+    s_.walk_to(*a, target);
+    return 0;
+}
+
+// 37: steht die Figur (kein Weg, keine Einmal-Animation)? Unbekannte Figuren gelten als stehend (wie NullApi).
+int32_t GameApiImpl::is_char_standing(int32_t char_ptr) {
+    handled(37);
+    const Actor* a = actor(char_ptr);
+    if (!a) return 1;
+    return !a->moving() && !a->one_shot ? 1 : 0;
+}
+
+int32_t GameApiImpl::char_turn_to_pos(int32_t char_ptr, int32_t pos_ptr) {
+    handled(53);
+    Actor* a = actor(char_ptr);
+    Vec3 p;
+    if (a && resolve_pos(pos_ptr, p)) a->yaw = yaw_to(a->position, p, a->yaw);
+    return 0;
+}
+
+// Wegpunkte (8, 16, 63): create_waypoint legt einen Punkt in eine Liste des Raums (Rückgabe wird in den Skripten
+// nie benutzt), add_waypoint_to_char gibt der Figur den Punkt mit diesem Index (courtyrd: 0 bis 3 nach vier
+// create_waypoint), clear_char_waypoints leert die Liste. Die Figur geht die Punkte reihum ab (vermutet: Streife).
+int32_t GameApiImpl::create_waypoint(int32_t x, int32_t y, int32_t z) {
+    handled(8);
+    s_.waypoints_.push_back({float(x), float(y), float(z)});
+    return int32_t(s_.waypoints_.size() - 1);
+}
+
+int32_t GameApiImpl::add_waypoint_to_char(int32_t char_ptr, int32_t waypoint) {
+    handled(16);
+    if (Actor* a = actor(char_ptr)) a->waypoints.push_back(waypoint);
+    return 0;
+}
+
+int32_t GameApiImpl::clear_char_waypoints() {
+    handled(63);
+    s_.waypoints_.clear();
+    return 0;
+}
+
+int32_t GameApiImpl::char_stop(int32_t char_ptr) {
+    handled(95);
+    if (Actor* a = actor(char_ptr)) {
+        a->path.clear();
+        a->path_index = 0;
+        a->pending_exit = -1;
+    }
+    return 0;
+}
+
+int32_t GameApiImpl::get_char_handle_id(int32_t char_ptr) {
+    handled(102);
+    const Actor* a = actor(char_ptr);
+    return a ? a->handle_id : 0;
+}
+
+// 103: Lage einer Figur als "Zeiger"; die Skripte geben ihn nur an andere Funktionen weiter
+// (char_turn_to_pos(x, get_char_pos(y)), silver-sct func_refs/103.md).
+int32_t GameApiImpl::get_char_pos(int32_t char_ptr) {
+    handled(103);
+    return actor(char_ptr) ? kPosBase + (char_ptr - kActorBase) : 0;
+}
+
+int32_t GameApiImpl::get_char_handle(int32_t char_handle_id) {
+    handled(105);
+    for (const auto& kv : s_.actors_)
+        if (kv.second.handle_id == char_handle_id) return kv.first;
+    return 0;
+}
+
+int32_t GameApiImpl::is_char_handle_in_level(int32_t char_handle_id) {
+    handled(22);
+    return get_char_handle(char_handle_id) ? 1 : 0;
+}
+
+int32_t GameApiImpl::get_david_char() {
+    handled(112);
+    return s_.david_;
+}
+
+int32_t GameApiImpl::get_selected_hero() {
+    handled(114);
+    const Actor* p = s_.primary_actor();
+    return p ? p->handle : 0;
+}
+
+int32_t GameApiImpl::get_char_x(int32_t char_ptr) {
+    handled(119);
+    const Actor* a = actor(char_ptr);
+    return a ? round_i(a->position.x) : 0;
+}
+
+int32_t GameApiImpl::get_char_y(int32_t char_ptr) {
+    handled(120);
+    const Actor* a = actor(char_ptr);
+    return a ? round_i(a->position.y) : 0;
+}
+
+int32_t GameApiImpl::get_char_z(int32_t char_ptr) {
+    handled(121);
+    const Actor* a = actor(char_ptr);
+    return a ? round_i(a->position.z) : 0;
+}
+
+int32_t GameApiImpl::is_char_at_pos(int32_t char_ptr, int32_t pos_ptr, int32_t radius) {
+    handled(168);
+    const Actor* a = actor(char_ptr);
+    Vec3 p;
+    if (!a || !resolve_pos(pos_ptr, p)) return 0;
+    return dist_xz(a->position, p) <= float(std::max(radius, 1)) ? 1 : 0;
+}
+
+// 178: Figur aus dem Raum nehmen. Helden der Gruppe bleiben (eigene Wahl: sonst verschwände David).
+int32_t GameApiImpl::remove_char(int32_t char_ptr) {
+    handled(178);
+    Actor* a = actor(char_ptr);
+    if (a && !a->hero) a->gone = true;
+    return 0;
+}
+
+int32_t GameApiImpl::load_anim(int32_t anim_name_ptr) {
+    handled(183);
+    anims_.push_back(lower_ascii(str(anim_name_ptr)));
+    return kAnimBase + int32_t(anims_.size() - 1);
+}
+
+// 187: Tabelle wie override_movement_anims_table (je Eintrag 6 Wörter: Name, Ereignis, ...); Ereignis 0 ersetzt
+// die Stehanimation (davhouse: {"stdstill", 0, 0, 5, 0, 0} für HDAVID).
+int32_t GameApiImpl::load_char_anim(int32_t char_ptr, int32_t anim_table) {
+    handled(187);
+    Actor* a = actor(char_ptr);
+    if (!a || !vm().is_data_address(anim_table)) return 0;
+    for (int i = 0; i < 64; ++i) {
+        const int32_t name = vm().read_word(anim_table, i * 6);
+        if (name == 0 || !vm().is_data_address(name)) break;
+        const int32_t event = vm().read_word(anim_table, i * 6 + 1);
+        if (event != 0) continue;
+        if (const AnimInfo* info = s_.chars_.anim(a->set ? a->set->folder : std::string(), str(name))) {
+            a->stand_anim = info->path;
+            a->stand_frames = info->frames;
+        }
+    }
+    return 0;
+}
+
+// 198: gerade Linie ohne Laufnetz (Flugwege in verdante/dockside liegen 1.000 bis 2.100 über dem Boden,
+// docs/module-navigation.md).
+int32_t GameApiImpl::fly_to_pos(int32_t char_ptr, int32_t is_run, int32_t pos_ptr) {
+    handled(198);
+    Actor* a = actor(char_ptr);
+    Vec3 p;
+    if (!a || !resolve_pos(pos_ptr, p)) return 0;
+    a->running = is_run != 0;
+    s_.walk_to(*a, p, true);
+    return 0;
+}
+
+int32_t GameApiImpl::chars_face_opposite(int32_t char1_ptr, int32_t char2_ptr) {
+    handled(227);
+    Actor* a = actor(char1_ptr);
+    Actor* b = actor(char2_ptr);
+    if (!a || !b) return 0;
+    a->yaw = yaw_to(a->position, b->position, a->yaw);
+    b->yaw = yaw_to(b->position, a->position, b->yaw);
+    return 0;
+}
+
+int32_t GameApiImpl::char_teleport_to_pos(int32_t char_ptr, int32_t position_ptr, int32_t /*unknown*/) {
+    handled(267);
+    Actor* a = actor(char_ptr);
+    Vec3 p;
+    if (!a || !resolve_pos(position_ptr, p)) return 0;
+    Vec3 g;
+    if (s_.room_ && s_.room_->mesh.ground(p, g) && std::fabs(g.y - p.y) < 300) p = g;
+    a->position = p;
+    a->path.clear();
+    a->path_index = 0;
+    return 0;
+}
+
+// 300: Einmal-Animation aus load_anim; danach steht die Figur wieder (is_char_standing wartet darauf, vermutet).
+int32_t GameApiImpl::play_char_anim(int32_t char_ptr, int32_t anim_name_ptr, int32_t /*unknown*/) {
+    handled(300);
+    Actor* a = actor(char_ptr);
+    if (!a) return 0;
+    std::string name;
+    if (anim_name_ptr >= kAnimBase && anim_name_ptr < kAnimBase + int32_t(anims_.size()))
+        name = anims_[size_t(anim_name_ptr - kAnimBase)];
+    else if (vm().is_data_address(anim_name_ptr))
+        name = str(anim_name_ptr);
+    const AnimInfo* info = s_.chars_.anim(a->set ? a->set->folder : std::string(), name);
+    if (!info) {
+        log_line("play_char_anim: Animation %s für %s fehlt", name.c_str(), a->id.c_str());
+        return 0;
+    }
+    a->path.clear();
+    a->path_index = 0;
+    s_.set_anim(*a, info->path, info->frames, true);
+    a->state = ActorState::Action;
+    return 0;
+}
+
+int32_t GameApiImpl::char_unfollow_char(int32_t char_ptr) {
+    handled(304);
+    if (Actor* a = actor(char_ptr)) a->follow = 0;
+    return 0;
+}
+
+int32_t GameApiImpl::char_follow_char(int32_t char1_ptr, int32_t char2_ptr) {
+    handled(305);
+    if (Actor* a = actor(char1_ptr)) a->follow = actor(char2_ptr) ? char2_ptr : 0;
+    return 0;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Raum
+
+// 7 und 216: Lage unter einer Nummer je Raum merken (über Raumbesuche hinweg) und in ein Datenfeld zurückschreiben.
+int32_t GameApiImpl::save_pos_to_room_memory(int32_t id, int32_t x, int32_t y, int32_t z) {
+    handled(7);
+    if (s_.room_) s_.room_memory_[std::make_pair(s_.room_->name, id)] = {float(x), float(y), float(z)};
+    return 0;
+}
+
+int32_t GameApiImpl::load_pos_from_room_memory(int32_t id, int32_t unpack_memory_location) {
+    handled(216);
+    if (!s_.room_) return 0;
+    auto it = s_.room_memory_.find(std::make_pair(s_.room_->name, id));
+    if (it == s_.room_memory_.end() || !vm().is_data_address(unpack_memory_location)) return 0;
+    vm().write_word(unpack_memory_location, 0, round_i(it->second.x));
+    vm().write_word(unpack_memory_location, 1, round_i(it->second.y));
+    vm().write_word(unpack_memory_location, 2, round_i(it->second.z));
+    return 1;
+}
+
+// 44: Figur durch Ausgang n schicken (eigene Nummer aus Byte 3 der Türfläche, docs/module-navigation.md). Ein Held
+// wechselt dann den Raum, andere Figuren verschwinden.
+int32_t GameApiImpl::char_exit_door(int32_t char_ptr, int32_t door_number) {
+    handled(44);
+    Actor* a = actor(char_ptr);
+    const RoomExit* e = s_.room_ ? s_.room_->exit(door_number) : nullptr;
+    if (!a || !e) return 0;
+    if (!s_.walk_to(*a, e->walk_to)) s_.walk_to(*a, e->walk_to, true);
+    a->pending_exit = door_number;
+    return 0;
+}
+
+// 160: Raumanimation <name>.smk im Raumordner an SMACKER_X/Y (Spielvariablen 22, 23; docs/module-video.md).
+int32_t GameApiImpl::play_2d_anim(int32_t anim_name_ptr, int32_t on_repeat, int32_t /*a2*/, int32_t /*play_flag_ptr*/) {
+    handled(160);
+    if (!s_.room_) return 0;
+    RoomAnim r;
+    r.name = lower_ascii(str(anim_name_ptr));
+    r.path = "levels/" + s_.room_->name + "/" + r.name + ".smk";
+    r.x = vm().vars().global(kGameVarSmackerX);
+    r.y = vm().vars().global(kGameVarSmackerY);
+    r.loop = on_repeat != 0;
+    r.start_tick = s_.tick_;
+    const std::string full = s_.data_.path(r.path);
+    if (r.name.empty() || !file_exists(full)) {
+        log_line("play_2d_anim: %s fehlt", r.path.c_str());
+        return 0;
+    }
+    try {
+        MappedFile f(full);
+        const SmackerHeader h = parse_smacker_header(f.view());
+        r.frames = int(h.frames);
+        r.frame_ms = h.frame_ms();
+    } catch (const std::exception& e) {
+        log_line("play_2d_anim %s: %s", r.path.c_str(), e.what());
+        return 0;
+    }
+    r.handle = kRoomAnimBase + next_room_anim_++;
+    auto& list = s_.room_anims_;
+    list.erase(std::remove_if(list.begin(), list.end(), [&](const RoomAnim& o) { return o.name == r.name; }),
+               list.end());
+    list.push_back(r);
+    return r.handle;
+}
+
+// fn_278 (silver-sct func_116 hexadezimal): setzt room_state eines anderen Raums. Belege: davinner setzt
+// ("verdante", "davhouse", 2), h_orout ("verdante", "davhouse", 5), boilarea beim Verlassen ("gno", "boilintr", 4);
+// davhouse kennt genau die Zustände 1 bis 6. Vermutet.
+int32_t GameApiImpl::fn_278(int32_t zone, int32_t room, int32_t state) {
+    handled(278);
+    const std::string key = lower_ascii(str(zone)) + "/" + lower_ascii(str(room));
+    vm().vars().set_scene_field(key, GameVars::kRoomState, state);
+    return 0;
+}
+
+// 279: Bedeutung offen (docs/module-navigation.md); nur protokolliert.
+int32_t GameApiImpl::set_scene_overwrite_act(int32_t zone_name, int32_t room_name, int32_t door) {
+    handled(279);
+    log_line("set_scene_overwrite_act(%s, %s, %d) (offen, ohne Wirkung)", str(zone_name).c_str(),
+             str(room_name).c_str(), door);
+    return 0;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Gegenstände: Platzhalter
+
+int32_t GameApiImpl::add_item_to_char(int32_t char_ptr, int32_t item_type, int32_t is_equiped, int32_t is_dropped) {
+    const int32_t a[] = {char_ptr, item_type, is_equiped, is_dropped};
+    s_.sinks_.items->item_event(6, a, 4);
+    return placeholder(6, a, 4);
+}
+
+int32_t GameApiImpl::create_item(int32_t item_type) {
+    s_.sinks_.items->item_event(48, &item_type, 1);
+    return placeholder(48, &item_type, 1);
+}
+
+int32_t GameApiImpl::put_item_in_position(int32_t position_ptr, int32_t item_id, int32_t flag1, int32_t flag2) {
+    const int32_t a[] = {position_ptr, item_id, flag1, flag2};
+    s_.sinks_.items->item_event(154, a, 4);
+    return placeholder(154, a, 4);
+}
+
+int32_t GameApiImpl::remove_item_from_pie(int32_t item_ptr) {
+    s_.sinks_.items->item_event(181, &item_ptr, 1);
+    return placeholder(181, &item_ptr, 1);
+}
+
+int32_t GameApiImpl::load_item(int32_t item_type) {
+    s_.sinks_.items->item_event(184, &item_type, 1);
+    return placeholder(184, &item_type, 1);
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Kampf: Platzhalter. Gegner werden als Figuren angelegt, damit die Skripte sie bewegen können; sichtbar nur,
+// wenn CombatSink::enemy_character eine Kennung liefert (Gegnertabelle aus engine/gamedata, nächste Runde).
+
+int32_t GameApiImpl::kill_char(int32_t char_ptr) {
+    s_.sinks_.combat->effect(67, &char_ptr, 1);
+    if (Actor* a = actor(char_ptr))
+        if (!a->hero) a->gone = true;
+    return placeholder(67, &char_ptr, 1);
+}
+
+int32_t GameApiImpl::get_num_of_enemies() {
+    handled(129);
+    int32_t n = 0;
+    for (const auto& kv : s_.actors_)
+        if (kv.second.enemy) ++n;
+    return n;
+}
+
+int32_t GameApiImpl::create_enemy(int32_t enemy_type, int32_t id, int32_t position_ptr, int32_t face) {
+    const int32_t args[] = {enemy_type, id, position_ptr, face};
+    placeholder(151, args, 4);
+    Vec3 pos;
+    const bool has = resolve_pos(position_ptr, pos);
+    std::string who = s_.sinks_.combat->enemy_character(enemy_type);
+    const bool visible = !who.empty();
+    if (!visible) who = "gegner" + std::to_string(enemy_type);
+    Actor& a = s_.create_actor(who, pos, float(face));
+    a.enemy = true;
+    if (!visible) a.set = nullptr, a.stand_anim.clear(), a.anim.clear();
+    Vec3 g;
+    if (has && s_.room_ && s_.room_->mesh.ground(pos, g) && std::fabs(g.y - pos.y) < 300) a.position = g;
+    return a.handle;
+}
+
+int32_t GameApiImpl::create_enemy_through_door(int32_t enemy_type, int32_t id, int32_t door, int32_t face) {
+    const int32_t args[] = {enemy_type, id, door, face};
+    placeholder(150, args, 4);
+    std::string who = s_.sinks_.combat->enemy_character(enemy_type);
+    const bool visible = !who.empty();
+    if (!visible) who = "gegner" + std::to_string(enemy_type);
+    Arrival arr;
+    Vec3 start;
+    const bool through = s_.room_ && find_arrival(s_.room_->walk, door, arr);
+    if (through) s_.room_->mesh.ground(arr.start, start);
+    Actor& a = s_.create_actor(who, start, float(face));
+    a.enemy = true;
+    if (!visible) a.set = nullptr, a.stand_anim.clear(), a.anim.clear();
+    if (through) s_.walk_to(a, arr.arrive);
+    return a.handle;
+}
+
+int32_t GameApiImpl::char_attack(int32_t src_char, int32_t dest_char) {
+    s_.sinks_.combat->attack(src_char, dest_char, 0);
+    const int32_t a[] = {src_char, dest_char};
+    return placeholder(199, a, 2);
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Ton (docs/module-ton.md): Sätze aus sound/sfxdefs.sct, Musik sound/<name>.wav.
+
+int32_t GameApiImpl::stop_bgm(int32_t /*unknown*/) {
+    handled(88);
+    s_.music_.clear();
+    s_.sinks_.audio->play_music(std::string());
+    return 0;
+}
+
+int32_t GameApiImpl::play_loaded_sound(int32_t sound_num, int32_t mode, int32_t sound_set, int32_t pos_ptr) {
+    handled(162);
+    const int32_t h = kSoundBase + next_sound_++;
+    Vec3 p;
+    const bool has_pos = pos_ptr != 0 && resolve_pos(pos_ptr, p);
+    s_.sinks_.audio->play_sound(h, sound_set, sound_num, mode == -1, has_pos, p);
+    return h;
+}
+
+// 189: lädt einen Tonsatz; die Engine braucht nichts zu laden (Töne werden beim Spielen gelesen).
+int32_t GameApiImpl::load_sound_set(int32_t /*sound_num*/) {
+    handled(189);
+    return 0;
+}
+
+// 200: Musik. Rückgabe 1, wenn das Stück wechselt, 0 bei gleichem Namen (davhouse: if(play_bgm("VERDANTE"))
+// {...}; vermutet, docs/module-ton.md "Rückgabewert meldet, ob gewechselt wurde").
+int32_t GameApiImpl::play_bgm(int32_t name_ptr) {
+    handled(200);
+    const std::string name = str(name_ptr);
+    if (lower_ascii(name) == lower_ascii(s_.music_)) return 0;
+    s_.music_ = name;
+    s_.sinks_.audio->play_music(name);
+    return 1;
+}
+
+int32_t GameApiImpl::set_sound_volume(int32_t sound_ptr, int32_t volume) {
+    handled(284);
+    s_.sinks_.audio->set_volume(sound_ptr, volume);
+    return 0;
+}
+
+int32_t GameApiImpl::stop_playing_sound(int32_t sound_ptr) {
+    handled(293);
+    s_.sinks_.audio->stop_sound(sound_ptr);
+    return 0;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Kamera
+
+int32_t GameApiImpl::is_not_force_scrolling() {
+    handled(94);
+    return s_.force_scroll_ ? 0 : 1;
+}
+
+int32_t GameApiImpl::force_scroll_to_pos(int32_t pos_ptr) {
+    handled(255);
+    Vec3 p;
+    float px = 0, py = 0, depth = 0;
+    if (!s_.room_ || !resolve_pos(pos_ptr, p) || !s_.room_->projection.project(p, px, py, depth)) return 0;
+    s_.force_x_ = int(std::lround(px)) - s_.view_.width / 2;
+    s_.force_y_ = int(std::lround(py)) - s_.view_.height / 2;
+    s_.force_scroll_ = true;
+    return 0;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Dialog: Platzhalter, ein Dialog gilt als sofort beendet.
+
+int32_t GameApiImpl::start_dialog(int32_t start_dialog, int32_t end_dialog) {
+    s_.sinks_.dialog->start_dialog(str(start_dialog), str(end_dialog));
+    log_line("Takt %lld: start_dialog(%s, %s) (Platzhalter)", (long long)s_.tick_, str(start_dialog).c_str(),
+             str(end_dialog).c_str());
+    const int32_t a[] = {start_dialog, end_dialog};
+    return placeholder(75, a, 2);
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Sonstiges
+
+// 273/118: Eingabesystem (davhouse: 2 während der Anfangsszene, 1 danach, wartet auf != 4 nach dem Dialog).
+// Nur gemerkt; ob 2 die Spielereingabe sperrt, ist offen.
+int32_t GameApiImpl::get_input_sys() {
+    handled(118);
+    return s_.input_system_;
+}
+
+int32_t GameApiImpl::set_input_system(int32_t type) {
+    handled(273);
+    s_.input_system_ = type;
+    return 0;
+}
+
+int32_t GameApiImpl::log_string(int32_t some_string) {
+    handled(205);
+    static int logged = 0;
+    if (logged < 200) {
+        ++logged;
+        log_line("Skript %s: log_string(\"%s\")", s_.room_ ? s_.room_->name.c_str() : "?", str(some_string).c_str());
+    }
+    return 0;
+}
+
+}  // namespace silver::game

@@ -1,0 +1,215 @@
+#pragma once
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "core/vec3.h"
+#include "game/animation_set.h"
+#include "game/command.h"
+#include "game/room.h"
+#include "game/sinks.h"
+#include "script/game_vars.h"
+#include "world/exits.h"
+
+namespace silver {
+class GameData;
+class ScriptVm;
+}
+
+namespace silver::game {
+
+class GameApiImpl;
+
+// Feste Taktrate der Logik (Begründung docs/module-spiel.md): ein Takt = ein Bild der Figurenanimationen =
+// ein Durchlauf von Skript 1, script_time zählt Takte. Die Skripte warten in Animationsbildern (davhouse: nach
+// play_char_anim "pfew" mit 22 Bildern is_local_timer_greater_than(20); "tyrosumn" 42 Bilder, Wartezeit 40),
+// die Bildrate 20 je Sekunde ist vermutet (docs/module-figuren.md).
+constexpr int kTicksPerSecond = 20;
+
+enum class ActorState : uint8_t { Standing, Walking, Running, Action };
+
+// Eine Figur im Raum. Logik allein: Lage, Weg, Zustand, Animationsname und -bild; das Zeichnen liest das.
+struct Actor {
+    int32_t handle = 0;       // Kennung für die Skripte (nie 0)
+    int32_t handle_id = 0;    // Figurnummer der Skripte (David 65536, get_char_handle), sonst eigene Nummer
+    std::string id;           // Kennung wie in create_char ("HDAVID", "nimp")
+    const AnimationSet* set = nullptr;  // vorläufig (animation_set.h)
+    bool hero = false;
+    bool enemy = false;
+    bool gone = false;        // hat den Raum verlassen (char_exit_door), wird nach dem Takt entfernt
+    std::string stand_anim;   // Pfad unter silver/, leer = keiner
+    uint32_t stand_frames = 1;
+    std::string anim;         // laufende Animation (Pfad), leer = Ruhelage
+    uint32_t anim_frames = 1;
+    float frame = 0;          // Bild der laufenden Animation
+    bool one_shot = false;    // play_char_anim: einmal, danach Stehen
+
+    Vec3 position;
+    float yaw = 0;            // Grad, 0 = Blick nach +z, 90 = nach +x (Konvention der Szene)
+    std::vector<Vec3> path;   // Wegpunkte (Bodenpunkte), path_index = nächster
+    size_t path_index = 0;
+    bool fly = false;         // gerade Linie ohne Laufnetz (fly_to_pos)
+    bool running = false;     // set_char_running / set_char_walking, Klick: Doppelklick
+    ActorState state = ActorState::Standing;
+    int pending_exit = -1;    // läuft zu diesem Ausgang und geht hindurch
+    int32_t follow = 0;       // Kennung der Figur, der sie folgt (char_follow_char), 0 keine
+    std::vector<int> waypoints;  // Indizes in die Wegpunktliste des Raums (add_waypoint_to_char)
+    size_t waypoint_index = 0;
+    Vec3 move_dir;            // MoveDir dieses Takts
+    bool move_dir_active = false;
+
+    int32_t hp = 0, hp_max = 0, mp = 0, mp_max = 0;  // aus dem Figurenskript (vorläufig)
+
+    bool moving() const { return !path.empty() || move_dir_active; }
+};
+
+// Raumanimation (play_2d_anim, Funktion 160) an SMACKER_X/Y in Hintergrundpixeln (docs/module-video.md).
+struct RoomAnim {
+    int32_t handle = 0;
+    std::string name;         // wie im Skript
+    std::string path;         // levels/<gebiet>/<raum>/<name>.smk
+    int x = 0, y = 0;
+    bool loop = false;        // zweites Argument ungleich 0 (vermutet "on_repeat")
+    int64_t start_tick = 0;
+    int frames = 0;           // aus dem SMK-Kopf
+    double frame_ms = 100;
+};
+
+// Sichtfenster in Hintergrundpixeln. Breitbild und 4K später: die Logik nimmt keine feste Größe an, der Ausschnitt
+// wird für jede Breite berechnet; Räume schmaler als die Sicht stehen mittig (negativer Ausschnitt = Rand).
+struct Viewport {
+    int width = 640;
+    int height = 480;
+};
+
+struct PartyMember {
+    int32_t handle = 0;
+    bool selected = false;
+};
+
+// Ein Spielstand im Lauf: aktueller Raum, Gruppe, Figuren, Skript-VM, Spielvariablen. Ohne Fenster, ohne Uhr,
+// deterministisch: gleicher Startraum und gleiche Befehle je Takt ergeben denselben Zustand (state_hash).
+class GameSession {
+public:
+    struct Sinks {
+        AudioSink* audio = nullptr;
+        CombatSink* combat = nullptr;
+        ItemSink* items = nullptr;
+        DialogSink* dialog = nullptr;
+    };
+
+    GameSession(const GameData& data, Sinks sinks = Sinks());
+    ~GameSession();
+    GameSession(const GameSession&) = delete;
+    GameSession& operator=(const GameSession&) = delete;
+
+    // Neues Spiel: Raumzustände aus levels.sct, Gruppe = David, Start in kNewGameRoom (docs/module-spiel.md).
+    static constexpr const char* kNewGameRoom = "verdante/davhouse";
+    void new_game();
+    // Spiel in einem beliebigen Raum (Prüfen, -game gebiet/raum): wie new_game, aber in `room`, Ankunft durch
+    // Ausgang `arrival_exit` (-1: Ankunft des ersten Ausgangs, sonst Mitte der größten Bodenfläche).
+    void start_in(const std::string& room, int arrival_exit = -1);
+    // Gefährten in die Gruppe nehmen (bis 3), Kennung wie in create_char ("hbeth"). Steht neben dem primären Helden.
+    int32_t add_hero(const std::string& id);
+
+    void set_viewport(const Viewport& v);
+    const Viewport& viewport() const { return view_; }
+
+    // Befehl für den nächsten Takt.
+    void submit(const Command& c) { queue_.push_back(c); }
+    // Ein Logiktakt: Befehle, Figuren, Skript 1, Kamera, Raumwechsel.
+    void tick();
+    int64_t ticks() const { return tick_; }
+
+    const GameData& data() const { return data_; }
+    const Room& room() const { return *room_; }
+    bool has_room() const { return room_ != nullptr; }
+    const LevelTable& levels() const { return levels_; }
+    const std::map<int32_t, Actor>& actors() const { return actors_; }
+    const Actor* actor(int32_t handle) const;
+    const std::vector<PartyMember>& party() const { return party_; }
+    int primary() const { return primary_; }
+    const Actor* primary_actor() const;
+    const std::vector<RoomAnim>& room_anims() const { return room_anims_; }
+    const std::string& music() const { return music_; }
+    GameVars& vars() { return vars_; }
+    const GameVars& vars() const { return vars_; }
+    CharacterLibrary& characters() { return chars_; }
+
+    // Ausschnitt (linke obere Ecke in Hintergrundpixeln). Folgt dem primären Helden, Skripte können erzwingen.
+    int scroll_x() const { return scroll_x_; }
+    int scroll_y() const { return scroll_y_; }
+
+    // Ausgang gesperrt? (Spielvariable door_restriction_p zeigt auf eine Liste von Ausgangsnummern bis -1,
+    // davhouse act1: {0, 1, -1}; Handbuch S. 6: Tür mit Sperrzeichen). Auch gesperrt: Ziel nicht in levels.sct.
+    bool exit_blocked(int exit) const;
+
+    // Zähler je Skriptfunktion: von der Engine bedient / an einen Platzhalter (Sink) gegeben. Unbekanntes zählt
+    // die NullApi (unhandled_counts).
+    const std::map<uint32_t, uint64_t>& handled_counts() const { return handled_; }
+    const std::map<uint32_t, uint64_t>& placeholder_counts() const { return placeholder_; }
+    const std::map<uint32_t, uint64_t>& unhandled_counts() const;
+    const ScriptVm& vm() const { return *vm_; }
+    int room_changes() const { return room_changes_; }
+
+    // Prüfsumme über den Zustand (Raum, Takt, Figuren, Gruppe, Ausschnitt, Spielvariablen) für Determinismus.
+    uint64_t state_hash() const;
+
+private:
+    friend class GameApiImpl;
+
+    void reset_state();
+    void init_scene_fields();
+    void enter_room(const std::string& name, int arrival_exit, bool place_party);
+    void place_party(int arrival_exit);
+    void apply(const Command& c);
+    void update_actor(Actor& a);
+    void update_camera(bool snap);
+    void finish_path(Actor& a);
+    void set_anim(Actor& a, const std::string& path, uint32_t frames, bool one_shot);
+    void update_move_anim(Actor& a);
+    bool walk_to(Actor& a, const Vec3& target, bool straight = false);
+    Actor& create_actor(const std::string& id, const Vec3& pos, float yaw);
+    Actor* find(int32_t handle);
+    int32_t david() const { return david_; }
+    float speed(const Actor& a) const;
+
+    const GameData& data_;
+    Sinks sinks_;
+    AudioSink null_audio_;
+    CombatSink null_combat_;
+    ItemSink null_items_;
+    DialogSink null_dialog_;
+    LevelTable levels_;
+    CharacterLibrary chars_;
+    GameVars vars_;
+    std::unique_ptr<GameApiImpl> api_;
+    std::unique_ptr<ScriptVm> vm_;
+    std::unique_ptr<Room> room_;
+    Viewport view_;
+
+    std::map<int32_t, Actor> actors_;
+    std::vector<PartyMember> party_;
+    int primary_ = 0;
+    int32_t david_ = 0;
+    int32_t next_handle_ = 1;
+    int32_t next_handle_id_ = 1000;
+    std::vector<Command> queue_;
+    std::vector<RoomAnim> room_anims_;
+    std::vector<Vec3> waypoints_;
+    std::map<std::pair<std::string, int32_t>, Vec3> room_memory_;
+    std::string music_;
+    int64_t tick_ = 0;
+    int scroll_x_ = 0, scroll_y_ = 0;
+    bool force_scroll_ = false;
+    int force_x_ = 0, force_y_ = 0;
+    int32_t input_system_ = 1;
+    std::string pending_room_;
+    int pending_arrival_ = -1;
+    int room_changes_ = 0;
+    std::map<uint32_t, uint64_t> handled_, placeholder_;
+};
+
+}  // namespace silver::game

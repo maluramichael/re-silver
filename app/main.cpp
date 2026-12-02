@@ -7,6 +7,7 @@
 //              [-scale n] [-quit s] [-shot datei.bmp] [-shot-at s] [-script-trace gebiet/raum]
 //              [-sound sound/hoot.wav] [-music VERDANTE]
 // -script-trace schreibt die Skriptaufrufe eines Raums (Skript 0 und 50 Takte) nach silver.log (app/script_trace.h).
+//   Spiel (Meilenstein 4/8): -game [gebiet/raum] [-input "..."] (app/game_app.h)
 //   Oberfläche (Meilenstein 5): -menu, -ui-demo, -dialog gebiet/raum[:ereignis], -font name, -map (app/ui_views.h)
 // Ohne -data: Verzeichnis der Exe. Ohne Ansicht: Titelbild levels/menu.raw.
 // Tasten: bei -room blättert Bild auf/ab durch alle Räume, Pfeile scrollen, Tab schaltet die Überlagerung der
@@ -25,6 +26,7 @@
 #include "assets/room_pak.h"
 #include "assets/sprite_sheet.h"
 #include "audio_preview.h"
+#include "game_app.h"
 #include "core/file.h"
 #include "core/log.h"
 #include "gfx/surface.h"
@@ -130,6 +132,7 @@ void draw_sprites(Surface& s, const GameData& data, const std::string& rel) {
 }
 
 int run() {
+    if (game_requested()) return run_game_app();     // -game [gebiet/raum] (app/game_app.h)
     if (ui_view_requested()) return run_ui_view();  // -menu, -ui-demo, -dialog, -font, -map (app/ui_views.h)
     Options opt = parse_options();
     log_open(path_join(exe_directory(), "silver.log"));
