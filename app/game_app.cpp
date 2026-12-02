@@ -1,0 +1,562 @@
+#include "game_app.h"
+
+#include <windows.h>
+
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <map>
+#include <memory>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "assets/animation.h"
+#include "assets/game_data.h"
+#include "assets/model.h"
+#include "assets/room_data.h"
+#include "assets/room_pak.h"
+#include "assets/sprite_sheet.h"
+#include "audio/audio_device.h"
+#include "audio/sound_table.h"
+#include "core/file.h"
+#include "core/log.h"
+#include "game/game_session.h"
+#include "game/input.h"
+#include "gfx/surface.h"
+#include "platform/window.h"
+#include "scene/room_scene.h"
+#include "script/vm.h"
+#include "ui/cursor.h"
+#include "ui/hud.h"
+#include "ui/ui_assets.h"
+#include "video/smacker.h"
+
+namespace silver {
+
+using namespace silver::game;
+
+namespace {
+
+struct Options {
+    std::string data;
+    std::string room;  // leer: neues Spiel
+    int arrive = -1;
+    std::vector<std::string> heroes;
+    std::string input;
+    int scale = 1;
+    double quit_after = 0;
+    std::string shot;
+    double shot_at = 1;
+    bool mute = false;
+};
+
+Options parse_options() {
+    Options o;
+    for (int i = 1; i < __argc; ++i) {
+        std::string a = __argv[i];
+        auto next = [&]() -> std::string {
+            if (i + 1 >= __argc) throw std::runtime_error("Wert fehlt nach " + a);
+            return __argv[++i];
+        };
+        if (a == "-data") o.data = next();
+        else if (a == "-game") {
+            if (i + 1 < __argc && __argv[i + 1][0] != '-') o.room = __argv[++i];
+        } else if (a == "-arrive") o.arrive = std::atoi(next().c_str());
+        else if (a == "-hero") o.heroes.push_back(next());
+        else if (a == "-input") o.input = next();
+        else if (a == "-scale") o.scale = std::atoi(next().c_str());
+        else if (a == "-quit") o.quit_after = std::atof(next().c_str());
+        else if (a == "-shot") o.shot = next();
+        else if (a == "-shot-at") o.shot_at = std::atof(next().c_str());
+        else if (a == "-mute") o.mute = true;
+        else throw std::runtime_error("unbekannte Option für -game: " + a);
+    }
+    if (o.data.empty()) o.data = exe_directory();
+    if (o.scale < 1) o.scale = 1;
+    return o;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Eingabeskript (-input): Ereignisse auf Logiktakten.
+
+struct ScriptEvent {
+    int64_t tick = 0;
+    std::string kind;  // press, rpress, move, key, shot, quit
+    int x = 0, y = 0;
+    int key = 0;
+    std::string file;
+};
+
+int key_code(const std::string& k) {
+    if (k == "tab") return VK_TAB;
+    if (k == "quote") return 0xde;
+    if (k == "esc") return VK_ESCAPE;
+    if (k == "space") return VK_SPACE;
+    if (k.size() == 1) return std::toupper(static_cast<unsigned char>(k[0]));
+    throw std::runtime_error("-input: unbekannte Taste " + k);
+}
+
+std::vector<ScriptEvent> parse_input_script(const std::string& text) {
+    std::vector<ScriptEvent> out;
+    int64_t t = 0;
+    std::stringstream ss(text);
+    std::string item;
+    while (std::getline(ss, item, ';')) {
+        if (item.empty()) continue;
+        std::vector<std::string> f;
+        std::stringstream is(item);
+        std::string part;
+        while (std::getline(is, part, ',')) f.push_back(part);
+        const std::string& k = f[0];
+        auto num = [&](size_t i) {
+            if (i >= f.size()) throw std::runtime_error("-input: Wert fehlt in " + item);
+            return std::atoi(f[i].c_str());
+        };
+        ScriptEvent e;
+        e.tick = t;
+        if (k == "wait") {
+            t += int64_t(std::lround(std::atof(f.size() > 1 ? f[1].c_str() : "1") * kTicksPerSecond));
+            continue;
+        } else if (k == "click" || k == "rclick" || k == "move") {
+            e.kind = k == "click" ? "press" : (k == "rclick" ? "rpress" : "move");
+            e.x = num(1), e.y = num(2);
+            out.push_back(e);
+            t += 1;
+        } else if (k == "dclick") {
+            e.kind = "press";
+            e.x = num(1), e.y = num(2);
+            out.push_back(e);
+            e.tick = t + 2;  // zweiter Druck 0,1 s später (Doppelklick, game/input.h)
+            out.push_back(e);
+            t += 3;
+        } else if (k == "key") {
+            e.kind = "key";
+            e.key = key_code(f.size() > 1 ? f[1] : "");
+            out.push_back(e);
+            t += 1;
+        } else if (k == "shot") {
+            e.kind = "shot";
+            e.file = f.size() > 1 ? f[1] : "shot.bmp";
+            out.push_back(e);
+        } else if (k == "quit") {
+            e.kind = "quit";
+            out.push_back(e);
+        } else {
+            throw std::runtime_error("-input: unbekannter Befehl " + k);
+        }
+    }
+    return out;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Ton: AudioSink über AudioDevice und die Tontabelle aus sfxdefs.sct (docs/module-ton.md).
+
+class DeviceAudio : public AudioSink {
+public:
+    DeviceAudio(AudioDevice& dev, const GameData& data) : dev_(dev) {
+        try {
+            table_ = load_sound_table(data);
+        } catch (const std::exception& e) {
+            log_line("Tontabelle: %s", e.what());
+        }
+    }
+    void play_sound(int32_t handle, int32_t set, int32_t number, bool loop, bool, const Vec3&) override {
+        const SoundEntry* e = table_.entry(set, number);
+        if (!e || e->variants.empty()) return;
+        const SoundVariant& v = e->variants[e->random ? size_t(std::rand()) % e->variants.size() : 0];
+        if (v.name.empty()) return;
+        SoundParams p;
+        p.loop = loop;
+        // Wort 3 als Lautstärke (vermutet), 100 = voll.
+        p.volume = std::max(0.1f, std::min(1.0f, float(v.volume) / 100.0f));
+        const SoundHandle h = dev_.play(sound_file(v.name), p);
+        if (h) handles_[handle] = h;
+    }
+    void stop_sound(int32_t handle) override {
+        auto it = handles_.find(handle);
+        if (it != handles_.end()) dev_.stop(it->second), handles_.erase(it);
+    }
+    void set_volume(int32_t handle, int32_t volume) override {
+        auto it = handles_.find(handle);
+        if (it != handles_.end()) dev_.set_volume(it->second, std::max(0, volume) / 100.0f);
+    }
+    void play_music(const std::string& name) override {
+        if (name.empty()) dev_.stop_music();
+        else dev_.play_music(name);
+    }
+    void stop_room_sounds() override {
+        for (auto& kv : handles_) dev_.stop(kv.second);
+        handles_.clear();
+    }
+
+private:
+    AudioDevice& dev_;
+    SoundTable table_;
+    std::map<int32_t, SoundHandle> handles_;
+};
+
+// ---------------------------------------------------------------------------------------------------------
+// Darstellung: eigenes Raumarchiv (der Hintergrund wird für die Raumanimationen geändert), Figuren, Animationen.
+
+struct ModelFile {
+    std::vector<uint8_t> bytes;
+    Model model;
+};
+
+struct AnimPlayer {
+    std::unique_ptr<MappedFile> file;
+    std::unique_ptr<SmackerDecoder> dec;
+    int64_t decoded = 0;  // Zahl der next_frame-Aufrufe
+};
+
+class GameRenderer {
+public:
+    explicit GameRenderer(const GameData& data) : data_(data) {
+        std::vector<uint8_t> f = read_file(data.path("sprites/shadow.spr"));
+        SpriteSheet sheet = parse_sprite_sheet({f.data(), f.size()});
+        shadow_ = make_shadow_blob(decode_sprite(sheet, 0).image, 0);
+    }
+
+    void draw(Surface& s, const GameSession& g) {
+        sync(g);
+        update_room_anims(g);
+        std::vector<SceneActor> list;
+        for (const auto& kv : g.actors()) {
+            const Actor& a = kv.second;
+            if (!a.set || a.set->model.empty()) continue;
+            const Model* m = model(a.set->model);
+            if (!m) continue;
+            SceneActor sa;
+            sa.model = m;
+            sa.position = a.position;
+            sa.yaw_deg = a.yaw;
+            const Animation* an = a.anim.empty() ? nullptr : anim(a.anim);
+            if (an && !an->other_layout) {
+                std::vector<AnimSample> samples = sample_animation(*an, m->nodes.size(), a.frame);
+                // Knoten 0 trägt die Fortbewegung; die Logik bewegt die Figur selbst (docs/module-figuren.md).
+                if (!samples.empty())
+                    samples[0].pos[0] = samples[0].pos[2] = samples[0].pos_first[0] = samples[0].pos_first[2] = 0;
+                sa.pose = model_anim_pose(*m, samples);
+            } else {
+                sa.pose = model_rest_pose(*m);
+            }
+            list.push_back(std::move(sa));
+        }
+        scene_->draw(s, g.scroll_x(), g.scroll_y(), list);
+    }
+
+private:
+    void sync(const GameSession& g) {
+        if (scene_ && room_ == g.room().name && changes_ == g.room_changes()) return;
+        room_ = g.room().name;
+        changes_ = g.room_changes();
+        scene_.reset();
+        players_.clear();
+        pak_file_ = read_file(data_.room_pak(room_));
+        pak_.reset(new RoomPak(parse_room_pak({pak_file_.data(), pak_file_.size()})));
+        rd_.reset(new RoomData(parse_room_data(*pak_)));
+        scene_.reset(new RoomScene(*pak_, *rd_));
+        scene_->set_shadow(shadow_);
+    }
+
+    void update_room_anims(const GameSession& g) {
+        IndexedImage& bg = pak_->background.image;
+        for (const RoomAnim& r : g.room_anims()) {
+            AnimPlayer& p = players_[r.handle];
+            if (!p.dec) {
+                try {
+                    p.file.reset(new MappedFile(data_.path(r.path)));
+                    p.dec.reset(new SmackerDecoder(p.file->view()));
+                } catch (const std::exception& e) {
+                    log_line("Raumanimation %s: %s", r.path.c_str(), e.what());
+                    p.file.reset();
+                    continue;
+                }
+            }
+            if (!p.dec) continue;
+            const double ms = double(g.ticks() - r.start_tick) * 1000.0 / kTicksPerSecond;
+            int64_t want = int64_t(ms / std::max(1.0, r.frame_ms)) + 1;
+            if (!r.loop) want = std::min<int64_t>(want, std::max(1, r.frames));
+            int budget = 64;
+            bool changed = false;
+            while (p.decoded < want && budget-- > 0) {
+                if (!p.dec->next_frame(r.loop)) break;
+                ++p.decoded;
+                changed = true;
+            }
+            if (!changed && p.decoded > 0) continue;
+            // Farben der SMK über den Farbwürfel auf die Raumpalette (308 von 325 haben ohnehin die Raumpalette).
+            uint8_t map[256];
+            const Palette& pal = p.dec->palette();
+            for (int i = 0; i < 256; ++i) map[i] = rd_->colors.lookup(pal.rgb[i * 3], pal.rgb[i * 3 + 1], pal.rgb[i * 3 + 2]);
+            const IndexedImage& img = p.dec->image();
+            for (int y = 0; y < img.height; ++y) {
+                const int by = r.y + y;
+                if (by < 0 || by >= bg.height) continue;
+                for (int x = 0; x < img.width; ++x) {
+                    const int bx = r.x + x;
+                    if (bx < 0 || bx >= bg.width) continue;
+                    bg.pixels[size_t(by) * bg.width + bx] = map[img.pixels[size_t(y) * img.width + x]];
+                }
+            }
+        }
+    }
+
+    const Model* model(const std::string& rel) {
+        auto it = models_.find(rel);
+        if (it != models_.end()) return it->second ? &it->second->model : nullptr;
+        std::unique_ptr<ModelFile> m;
+        try {
+            m.reset(new ModelFile);
+            m->bytes = read_file(data_.path(rel));
+            m->model = parse_model({m->bytes.data(), m->bytes.size()});
+        } catch (const std::exception& e) {
+            log_line("Modell %s: %s", rel.c_str(), e.what());
+            m.reset();
+        }
+        const Model* p = m ? &m->model : nullptr;
+        models_[rel] = std::move(m);
+        return p;
+    }
+
+    const Animation* anim(const std::string& rel) {
+        auto it = anims_.find(rel);
+        if (it != anims_.end()) return it->second.get();
+        std::unique_ptr<Animation> a;
+        try {
+            std::vector<uint8_t> b = read_file(data_.path(rel));
+            a.reset(new Animation(parse_animation({b.data(), b.size()})));
+        } catch (const std::exception& e) {
+            log_line("Animation %s: %s", rel.c_str(), e.what());
+        }
+        const Animation* p = a.get();
+        anims_[rel] = std::move(a);
+        return p;
+    }
+
+    const GameData& data_;
+    ShadowBlob shadow_;
+    std::string room_;
+    int changes_ = -1;
+    std::vector<uint8_t> pak_file_;
+    std::unique_ptr<RoomPak> pak_;
+    std::unique_ptr<RoomData> rd_;
+    std::unique_ptr<RoomScene> scene_;
+    std::map<int32_t, AnimPlayer> players_;
+    std::map<std::string, std::unique_ptr<ModelFile>> models_;
+    std::map<std::string, std::unique_ptr<Animation>> anims_;
+};
+
+// Porträt in c_ports.spr nach Ordner der Figur. David 2, Sekune 3, Jug 4 wie in der Oberflächen-Demo
+// (docs/module-oberflaeche.md, vermutet); die übrigen sind offen.
+int portrait_for(const Actor& a) {
+    const std::string f = a.set ? a.set->folder : std::string();
+    if (f == "david") return 2;
+    if (f == "sekune") return 3;
+    if (f == "jug") return 4;
+    return 5;
+}
+
+ui::PartyView party_view(const GameSession& g) {
+    ui::PartyView p;
+    for (size_t i = 0; i < g.party().size(); ++i) {
+        const Actor* a = g.actor(g.party()[i].handle);
+        if (!a) continue;
+        ui::HeroView h;
+        h.name = a->id;
+        h.portrait = portrait_for(*a);
+        h.hp = a->hp, h.hp_max = std::max(1, a->hp_max);
+        h.mp = a->mp, h.mp_max = std::max(1, a->mp_max);
+        h.selected = g.party()[i].selected;
+        h.primary = int(i) == g.primary();
+        p.heroes.push_back(h);
+    }
+    p.current = g.primary();
+    return p;
+}
+
+// Ausgänge mit Lage im Bild (für Eingabeskripte: wohin klicken).
+void log_room(const GameSession& g) {
+    for (const RoomExit& e : g.room().exits) {
+        float x = 0, y = 0, d = 0;
+        g.room().projection.project(e.center, x, y, d);
+        log_line("  Ausgang %d -> %s (Ankunft %d)%s, Mitte im Bild %d,%d", e.exit, e.target.c_str(), e.target_exit,
+                 g.exit_blocked(e.exit) ? " gesperrt" : "", int(x) - g.scroll_x(), int(y) - g.scroll_y());
+    }
+    for (const auto& kv : g.actors()) {
+        const Actor& a = kv.second;
+        float x = 0, y = 0, d = 0;
+        g.room().projection.project(a.position, x, y, d);
+        log_line("  Figur %s (%s) bei %.0f %.0f %.0f, im Bild %d,%d", a.id.c_str(),
+                 a.set && !a.set->model.empty() ? a.set->model.c_str() : "unsichtbar", a.position.x, a.position.y,
+                 a.position.z, int(x) - g.scroll_x(), int(y) - g.scroll_y());
+    }
+}
+
+void log_counts(const char* title, const std::map<uint32_t, uint64_t>& m) {
+    std::vector<std::pair<uint64_t, uint32_t>> v;
+    for (const auto& kv : m) v.push_back({kv.second, kv.first});
+    std::sort(v.rbegin(), v.rend());
+    std::string line;
+    for (size_t i = 0; i < v.size() && i < 25; ++i) line += " " + std::to_string(v[i].second) + ":" + std::to_string(v[i].first);
+    log_line("%s (%zu Funktionen):%s", title, m.size(), line.c_str());
+}
+
+}  // namespace
+
+bool game_requested() {
+    for (int i = 1; i < __argc; ++i)
+        if (std::string(__argv[i]) == "-game") return true;
+    return false;
+}
+
+int run_game_app() {
+    Options opt = parse_options();
+    log_open(path_join(exe_directory(), "silver.log"));
+    GameData data(opt.data);
+    log_line("silver.exe Spiel, Daten: %s, Raum %s", data.root().c_str(), opt.room.empty() ? "(neues Spiel)" : opt.room.c_str());
+
+    const int out_w = 640, out_h = 480;  // Ausgabe; Breitbild später (Viewport getrennt)
+    Window win("Silver (re-silver)", out_w * opt.scale, out_h * opt.scale);
+    std::unique_ptr<AudioDevice> device;
+    std::unique_ptr<DeviceAudio> audio;
+    if (!opt.mute) {
+        device.reset(new AudioDevice(win.handle(), data));
+        audio.reset(new DeviceAudio(*device, data));
+    }
+    GameSession::Sinks sinks;
+    sinks.audio = audio.get();
+    GameSession g(data, sinks);
+    Viewport view;
+    view.width = out_w, view.height = out_h;
+    g.set_viewport(view);
+    if (opt.room.empty()) g.new_game();
+    else g.start_in(opt.room, opt.arrive);
+    for (const std::string& h : opt.heroes) g.add_hero(h);
+
+    ui::UiAssets assets(data);
+    ui::Hud hud(assets);
+    ui::MouseCursor cursor(assets.sprites("mouse"));
+    GameRenderer renderer(data);
+    ClassicInput input;
+    Surface screen(out_w, out_h);
+
+    const bool scripted = !opt.input.empty();
+    std::vector<ScriptEvent> events = scripted ? parse_input_script(opt.input) : std::vector<ScriptEvent>();
+    size_t next_event = 0;
+    int script_mx = out_w / 2, script_my = out_h / 2;
+
+    LARGE_INTEGER freq, start, now;
+    QueryPerformanceFrequency(&freq);
+    QueryPerformanceCounter(&start);
+    bool prev_left = false, prev_right = false, keys[256] = {};
+    bool shot_done = opt.shot.empty();
+    bool running = true;
+    std::string last_room = g.room().name;
+    log_room(g);
+    while (running && win.pump_messages()) {
+        QueryPerformanceCounter(&now);
+        const double t = double(now.QuadPart - start.QuadPart) / double(freq.QuadPart);
+
+        // Eingabe dieses Bilds.
+        InputFrame in;
+        in.output_w = out_w, in.output_h = out_h;
+        std::vector<std::string> shots;
+        if (scripted) {
+            in.ui.time = double(g.ticks()) / kTicksPerSecond;
+            while (next_event < events.size() && events[next_event].tick <= g.ticks()) {
+                const ScriptEvent& e = events[next_event++];
+                if (e.kind == "press" || e.kind == "rpress" || e.kind == "move") script_mx = e.x, script_my = e.y;
+                if (e.kind == "press") in.ui.left_pressed = in.ui.left_down = true;
+                if (e.kind == "rpress") in.ui.right_pressed = in.ui.right_down = true;
+                if (e.kind == "key") in.ui.key_pressed[e.key & 0xff] = true;
+                if (e.kind == "shot") shots.push_back(e.file);
+                if (e.kind == "quit") running = false;
+                if (e.kind == "press" || e.kind == "rpress") break;  // ein Klick je Takt
+            }
+            in.ui.mouse_x = script_mx, in.ui.mouse_y = script_my;
+        } else {
+            in.ui.time = t;
+            in.ui.mouse_x = win.mouse_seen() ? win.mouse_x() * out_w / std::max(1, win.width()) : out_w / 2;
+            in.ui.mouse_y = win.mouse_seen() ? win.mouse_y() * out_h / std::max(1, win.height()) : out_h / 2;
+            in.ui.left_down = win.mouse_left();
+            in.ui.right_down = win.mouse_right();
+            in.ui.left_pressed = in.ui.left_down && !prev_left;
+            in.ui.right_pressed = in.ui.right_down && !prev_right;
+            prev_left = in.ui.left_down, prev_right = in.ui.right_down;
+            for (int k = 1; k < 256; ++k) {
+                const bool d = win.key_down(k);
+                in.ui.key_pressed[k] = d && !keys[k];
+                keys[k] = d;
+            }
+            in.alt = win.key_down(VK_MENU), in.ctrl = win.key_down(VK_CONTROL), in.shift = win.key_down(VK_SHIFT);
+        }
+
+        // Porträts vor der Welt (Handbuch S. 6: Klick auf einen Helden).
+        const ui::PartyView pv = party_view(g);
+        const ui::HudAction ha = hud.update(in.ui, pv);
+        if (ha.kind != ui::HudAction::None) {
+            g.submit(Command::select_hero(ha.hero, ha.kind == ui::HudAction::AddHero || in.alt));
+            in.ui.left_pressed = in.ui.right_pressed = false;
+        }
+        std::vector<Command> cmds;
+        input.update(in, g, cmds);
+        for (const Command& c : cmds) {
+            log_line("Takt %lld: Befehl %s", (long long)g.ticks(), describe(c).c_str());
+            g.submit(c);
+        }
+
+        // Feste Taktrate: im Skriptbetrieb genau ein Takt je Bild (reproduzierbar), sonst nach der Uhr.
+        if (scripted) {
+            g.tick();
+            const double due = double(g.ticks()) / kTicksPerSecond;
+            if (due > t) Sleep(DWORD((due - t) * 1000.0));
+        } else {
+            const int64_t want = int64_t(t * kTicksPerSecond);
+            int guard = 0;
+            while (g.ticks() < want && guard++ < 10) g.tick();
+        }
+        if (g.room().name != last_room) {
+            log_line("Takt %lld: jetzt in %s", (long long)g.ticks(), g.room().name.c_str());
+            last_room = g.room().name;
+            log_room(g);
+        }
+
+        renderer.draw(screen, g);
+        hud.draw(screen, party_view(g), in.ui.time);
+        const Hover hv = input.hover();
+        cursor.set_kind(hv.kind == Hover::Kind::Exit ? ui::MouseCursor::Exit
+                        : hv.kind == Hover::Kind::ExitBlocked ? ui::MouseCursor::ExitBlocked
+                                                             : ui::MouseCursor::Arrow);
+        cursor.update(in.ui.time);
+        cursor.draw(screen, assets.palette(), in.ui.mouse_x, in.ui.mouse_y);
+        win.present(screen);
+
+        for (const std::string& f : shots) {
+            screen.save_bmp(f);
+            log_line("Bild gespeichert: %s (Takt %lld, %s)", f.c_str(), (long long)g.ticks(), g.room().name.c_str());
+        }
+        if (!shot_done && t >= opt.shot_at) {
+            screen.save_bmp(opt.shot);
+            log_line("Bild gespeichert: %s", opt.shot.c_str());
+            shot_done = true;
+        }
+        if (opt.quit_after > 0 && t >= opt.quit_after) break;
+        if (!scripted) Sleep(5);
+    }
+
+    const Actor* p = g.primary_actor();
+    log_line("Ende nach %lld Takten in %s, David bei %.0f %.0f %.0f, %zu Figuren, %d Raumwechsel", (long long)g.ticks(),
+             g.room().name.c_str(), p ? p->position.x : 0, p ? p->position.y : 0, p ? p->position.z : 0,
+             g.actors().size(), g.room_changes());
+    log_counts("Skriptfunktionen bedient", g.handled_counts());
+    log_counts("Skriptfunktionen an Platzhalter", g.placeholder_counts());
+    log_counts("Skriptfunktionen ohne Umsetzung (NullApi)", g.unhandled_counts());
+    return 0;
+}
+
+}  // namespace silver

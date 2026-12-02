@@ -312,6 +312,22 @@ bool NavMesh::ground(const Vec3& p, Vec3& out, int* floor) const {
     return f >= 0;
 }
 
+bool NavMesh::slide(const Vec3& from, const Vec3& delta, Vec3& out, float max_step) const {
+    const Vec3 tries[3] = {{delta.x, 0, delta.z}, {delta.x, 0, 0}, {0, 0, delta.z}};
+    for (const Vec3& d : tries) {
+        if (d.x == 0 && d.z == 0) continue;
+        const float x = from.x + d.x, z = from.z + d.z;
+        const int f = floor_at(x, z, from.y);
+        if (f < 0) continue;
+        const float y = height_at(f, x, z);
+        if (std::fabs(y - from.y) > max_step) continue;
+        out = {x, y, z};
+        return true;
+    }
+    out = from;
+    return false;
+}
+
 FloorHit NavMesh::raycast(const Vec3& origin, const Vec3& dir) const {
     FloorHit best;
     best.distance = std::numeric_limits<float>::max();

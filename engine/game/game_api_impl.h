@@ -1,0 +1,123 @@
+#pragma once
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "core/vec3.h"
+#include "script/null_api.h"
+
+namespace silver::game {
+
+class GameSession;
+struct Actor;
+
+// GameApi des Spielkerns: bedient die Skriptfunktionen für Laufen, Figuren, Räume, Ausgänge, Raumzustand, Töne,
+// Musik, Raumanimationen und Kamera mit der GameSession. Kampf, Gegenstände und Dialoge gehen an die Platzhalter
+// (CombatSink, ItemSink, DialogSink in game/sinks.h). Alles andere fällt an NullApi::unhandled (zählt und liefert
+// die Standardwerte aus engine/script/null_api.h, auch Zufall und Zeitgeber). Namen und Bedeutung der Funktionen
+// nach silver-sct docs/catalog/functions.md und func_refs (nur gelesen, teils geraten); was hier jeweils
+// angenommen ist, steht an der Methode und in docs/module-spiel.md.
+class GameApiImpl : public NullApi {
+public:
+    // Kennungsbereiche (frei gewählt, getrennt von NullApi::kHandleBase und ScriptVm::kDataBase).
+    static constexpr int32_t kActorBase = 0x00c00000;   // Figuren: Basis + 16 * n
+    static constexpr int32_t kAnimBase = 0x00d00000;    // load_anim
+    static constexpr int32_t kSoundBase = 0x00e00000;   // play_loaded_sound
+    static constexpr int32_t kRoomAnimBase = 0x00f00000;  // play_2d_anim
+    static constexpr int32_t kPosBase = 0x0c000000;     // get_char_pos: Lage einer Figur als "Zeiger"
+
+    explicit GameApiImpl(GameSession& s) : s_(s) {}
+
+    // Lage aus einem Skriptargument: Datenadresse mit drei Wörtern x, y, z oder Zeiger aus get_char_pos.
+    bool resolve_pos(int32_t ptr, Vec3& out) const;
+    const std::vector<std::string>& loaded_anims() const { return anims_; }
+    void reset();
+
+    // ---- Figur ----
+    int32_t create_waypoint(int32_t x, int32_t y, int32_t z) override;
+    int32_t add_waypoint_to_char(int32_t char_ptr, int32_t waypoint) override;
+    int32_t is_char_handle_in_level(int32_t char_handle_id) override;
+    int32_t char_walk_to(int32_t char_ptr, int32_t x, int32_t y, int32_t z) override;
+    int32_t char_walk_to_pos(int32_t char_ptr, int32_t position_ptr) override;
+    int32_t set_char_running(int32_t char_ptr) override;
+    int32_t set_char_walking(int32_t char_ptr) override;
+    int32_t char_approach_char_pos(int32_t src_char_ptr, int32_t dest_char_ptr, int32_t radius) override;
+    int32_t is_char_standing(int32_t char_ptr) override;
+    int32_t char_turn_to_pos(int32_t char_ptr, int32_t pos_ptr) override;
+    int32_t clear_char_waypoints() override;
+    int32_t char_stop(int32_t char_ptr) override;
+    int32_t get_char_handle_id(int32_t char_ptr) override;
+    int32_t get_char_pos(int32_t char_ptr) override;
+    int32_t get_char_handle(int32_t char_handle_id) override;
+    int32_t get_david_char() override;
+    int32_t get_selected_hero() override;
+    int32_t get_char_x(int32_t char_ptr) override;
+    int32_t get_char_y(int32_t char_ptr) override;
+    int32_t get_char_z(int32_t char_ptr) override;
+    int32_t create_char(int32_t pos_ptr, int32_t char_string_id, int32_t face, int32_t init_state) override;
+    int32_t is_char_at_pos(int32_t char_ptr, int32_t pos_ptr, int32_t radius) override;
+    int32_t remove_char(int32_t char_ptr) override;
+    int32_t load_anim(int32_t anim_name_ptr) override;
+    int32_t load_char_anim(int32_t char_ptr, int32_t anim_table) override;
+    int32_t fly_to_pos(int32_t char_ptr, int32_t is_run, int32_t pos_ptr) override;
+    int32_t chars_face_opposite(int32_t char1_ptr, int32_t char2_ptr) override;
+    int32_t char_teleport_to_pos(int32_t char_ptr, int32_t position_ptr, int32_t unknown) override;
+    int32_t play_char_anim(int32_t char_ptr, int32_t anim_name_ptr, int32_t unknown) override;
+    int32_t char_unfollow_char(int32_t char_ptr) override;
+    int32_t char_follow_char(int32_t char1_ptr, int32_t char2_ptr) override;
+
+    // ---- Raum ----
+    int32_t save_pos_to_room_memory(int32_t id, int32_t x, int32_t y, int32_t z) override;
+    int32_t char_exit_door(int32_t char_ptr, int32_t door_number) override;
+    int32_t play_2d_anim(int32_t anim_name_ptr, int32_t on_repeat, int32_t a2, int32_t play_flag_ptr) override;
+    int32_t load_pos_from_room_memory(int32_t id, int32_t unpack_memory_location) override;
+    int32_t fn_278(int32_t zone, int32_t room, int32_t state) override;
+    int32_t set_scene_overwrite_act(int32_t zone_name, int32_t room_name, int32_t door) override;
+
+    // ---- Gegenstand (Platzhalter) ----
+    int32_t add_item_to_char(int32_t char_ptr, int32_t item_type, int32_t is_equiped, int32_t is_dropped) override;
+    int32_t create_item(int32_t item_type) override;
+    int32_t put_item_in_position(int32_t position_ptr, int32_t item_id, int32_t flag1, int32_t flag2) override;
+    int32_t remove_item_from_pie(int32_t item_ptr) override;
+    int32_t load_item(int32_t item_type) override;
+
+    // ---- Kampf (Platzhalter, Gegner werden als Figuren angelegt) ----
+    int32_t kill_char(int32_t char_ptr) override;
+    int32_t get_num_of_enemies() override;
+    int32_t create_enemy_through_door(int32_t enemy_type, int32_t id, int32_t door, int32_t face) override;
+    int32_t create_enemy(int32_t enemy_type, int32_t id, int32_t position_ptr, int32_t face) override;
+    int32_t char_attack(int32_t src_char, int32_t dest_char) override;
+
+    // ---- Ton ----
+    int32_t stop_bgm(int32_t unknown) override;
+    int32_t play_loaded_sound(int32_t sound_num, int32_t mode, int32_t sound_set, int32_t pos_ptr) override;
+    int32_t load_sound_set(int32_t sound_num) override;
+    int32_t play_bgm(int32_t name_ptr) override;
+    int32_t set_sound_volume(int32_t sound_ptr, int32_t volume) override;
+    int32_t stop_playing_sound(int32_t sound_ptr) override;
+
+    // ---- Kamera ----
+    int32_t is_not_force_scrolling() override;
+    int32_t force_scroll_to_pos(int32_t pos_ptr) override;
+
+    // ---- Dialog (Platzhalter) ----
+    int32_t start_dialog(int32_t start_dialog, int32_t end_dialog) override;
+
+    // ---- Sonstiges ----
+    int32_t get_input_sys() override;
+    int32_t set_input_system(int32_t type) override;
+    int32_t log_string(int32_t some_string) override;
+
+private:
+    Actor* actor(int32_t char_ptr) const;
+    void handled(uint32_t function);
+    int32_t placeholder(uint32_t function, const int32_t* args, size_t argc);
+    std::string str(int32_t ptr) const;
+
+    GameSession& s_;
+    std::vector<std::string> anims_;   // load_anim: Namen, Kennung = kAnimBase + Index
+    int32_t next_sound_ = 1;
+    int32_t next_room_anim_ = 1;
+};
+
+}  // namespace silver::game
