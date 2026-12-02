@@ -66,6 +66,12 @@ public:
     // Figur auf den Boden stellen: Boden unter p (Höhe nahe p.y), sonst nächster Bodenpunkt.
     bool ground(const Vec3& p, Vec3& out, int* floor = nullptr) const;
 
+    // Bewegung um delta (Draufsicht) ohne Wegsuche, für das Laufen in eine Richtung (modernes Steuerschema,
+    // docs/module-spiel.md): liegt der Zielpunkt auf einem Boden höchstens max_step über oder unter der Figur,
+    // wird er genommen; sonst wird nur die x- oder nur die z-Komponente versucht (Gleiten an Wänden), sonst bleibt
+    // die Figur stehen. out steht auf dem Boden. Eigenes Verfahren, nicht aus dem Original.
+    bool slide(const Vec3& from, const Vec3& delta, Vec3& out, float max_step = 40.0f) const;
+
     // Schnitt eines Strahls mit allen Böden, nächster Treffer vor dem Ursprung.
     FloorHit raycast(const Vec3& origin, const Vec3& dir) const;
 

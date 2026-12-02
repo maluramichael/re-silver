@@ -1,0 +1,218 @@
+#include "game/animation_set.h"
+
+#include <cctype>
+#include <cmath>
+#include <vector>
+
+#include "assets/animation.h"
+#include "assets/game_data.h"
+#include "assets/script.h"
+#include "core/file.h"
+#include "core/log.h"
+#include "script/game_vars.h"
+#include "script/null_api.h"
+#include "script/vm.h"
+
+namespace silver::game {
+
+std::string lower_ascii(std::string s) {
+    for (char& c : s) c = char(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+}
+
+namespace {
+
+uint32_t find_global(const char* name) {
+    for (uint32_t b = 0; b < GameVars::kGlobalCount; ++b) {
+        const char* n = global_var_name(b);
+        if (n && std::string(n) == name) return b;
+    }
+    return GameVars::kGlobalCount;
+}
+
+std::string strip_tail(std::string s) {
+    while (!s.empty() && (s.back() == '.' || s.back() == '!' || s.back() == '*' || s.back() == ' ')) s.pop_back();
+    return s;
+}
+
+std::string strip_digits(std::string s) {
+    while (!s.empty() && std::isdigit(static_cast<unsigned char>(s.back()))) s.pop_back();
+    return s;
+}
+
+// Liest eine Tabelle von Einträgen zu `stride` Wörtern ab Adresse `table` (erstes Wort Zeiger auf einen Namen, bei
+// stride 6 das zweite Wort die Ereignisnummer); Ende mit Namenszeiger 0 oder außerhalb der Daten.
+std::map<int, std::string> read_anim_table(const ScriptVm& vm, int32_t table, int stride) {
+    std::map<int, std::string> out;
+    if (!vm.is_data_address(table)) return out;
+    for (int i = 0; i < 256; ++i) {
+        const int32_t name = vm.read_word(table, i * stride);
+        if (name == 0 || !vm.is_data_address(name)) break;
+        const int event = stride == 6 ? vm.read_word(table, i * stride + 1) : i;
+        const std::string s = lower_ascii(vm.read_string(name));
+        if (!s.empty() && !out.count(event)) out[event] = s;
+    }
+    return out;
+}
+
+}  // namespace
+
+CharacterLibrary::CharacterLibrary(const GameData& data) : data_(data) {
+    const std::string base = lower_ascii(data.path("chars/"));
+    for (const std::string& full : data.find("chr")) {
+        std::string p = lower_ascii(full);
+        for (char& c : p) if (c == '\\') c = '/';
+        std::string b = base;
+        for (char& c : b) if (c == '\\') c = '/';
+        if (p.compare(0, b.size(), b) == 0) chr_files_.insert("chars/" + p.substr(b.size()));
+    }
+}
+
+CharacterLibrary::~CharacterLibrary() = default;
+
+std::string CharacterLibrary::folder_for(const std::string& character_id) const {
+    const std::string s = strip_tail(lower_ascii(character_id));
+    std::vector<std::string> cand;
+    if (!s.empty() && std::string("hnfbi").find(s[0]) != std::string::npos) {
+        cand.push_back(s.substr(1));
+        cand.push_back(strip_digits(s.substr(1)));
+    }
+    cand.push_back(s);
+    cand.push_back(strip_digits(s));
+    for (const std::string& c : cand) {
+        if (c.empty()) continue;
+        if (chr_files_.count("chars/" + c + "/" + c + ".chr")) return c;
+    }
+    return std::string();
+}
+
+const std::map<int, std::string>& CharacterLibrary::general_table() {
+    if (general_loaded_) return general_;
+    general_loaded_ = true;
+    const std::string path = data_.path("chars/anims/gen_anim.sct");
+    if (!file_exists(path)) return general_;
+    try {
+        std::vector<uint8_t> bytes = read_file(path);
+        ScriptFile file = parse_script({bytes.data(), bytes.size()});
+        NullApi api;
+        GameVars vars;
+        ScriptVm vm(api, vars);
+        vm.load(file, "chars/anims", "chars");
+        vm.enter();
+        const uint32_t b = find_global("general_movement_anims_table_p");
+        general_ = read_anim_table(vm, vars.global(b), 5);
+    } catch (const std::exception& e) {
+        log_line("gen_anim.sct: %s", e.what());
+    }
+    return general_;
+}
+
+const AnimInfo* CharacterLibrary::anim(const std::string& folder, const std::string& name) {
+    const std::string n = lower_ascii(name);
+    std::vector<std::string> paths;
+    if (!folder.empty()) {
+        paths.push_back("chars/" + folder + "/" + n + ".anm");
+        paths.push_back("chars/" + folder + "/" + n + ".an2");
+    }
+    paths.push_back("chars/anims/" + n + ".anm");
+    for (const std::string& p : paths) {
+        auto it = anims_.find(p);
+        if (it == anims_.end()) {
+            std::unique_ptr<AnimInfo> info;
+            const std::string full = data_.path(p);
+            if (file_exists(full)) {
+                try {
+                    std::vector<uint8_t> bytes = read_file(full);
+                    Animation a = parse_animation({bytes.data(), bytes.size()});
+                    info.reset(new AnimInfo);
+                    info->path = p;
+                    info->frames = a.last_frame + 1;
+                    info->loop = a.loop != 0;
+                    for (const AnimVecTrack& t : a.positions) {
+                        if (t.node != 0 || t.keys.size() < 2) continue;
+                        const AnimVecKey& k0 = t.keys.front();
+                        const AnimVecKey& k1 = t.keys.back();
+                        if (k1.frame <= k0.frame) continue;
+                        const float dx = k1.v[0] - k0.v[0], dz = k1.v[2] - k0.v[2];
+                        info->root_motion = std::sqrt(dx * dx + dz * dz) / float(k1.frame - k0.frame);
+                    }
+                } catch (const std::exception& e) {
+                    log_line("Animation %s: %s", p.c_str(), e.what());
+                    info.reset();
+                }
+            }
+            it = anims_.emplace(p, std::move(info)).first;
+        }
+        if (it->second) return it->second.get();
+    }
+    return nullptr;
+}
+
+AnimationSet CharacterLibrary::resolve(const std::string& id) {
+    AnimationSet s;
+    s.id = id;
+    s.folder = folder_for(id);
+    if (!s.folder.empty()) s.model = "chars/" + s.folder + "/" + s.folder + ".chr";
+
+    // Figurenskript: Werte (Skript 0) und eigene Bewegungstabelle (Skript 1).
+    const std::string sct = "chars/" + s.folder + "/" + s.folder + ".sct";
+    if (!s.folder.empty() && file_exists(data_.path(sct))) {
+        try {
+            std::vector<uint8_t> bytes = read_file(data_.path(sct));
+            ScriptFile file = parse_script({bytes.data(), bytes.size()});
+            NullApi api;
+            GameVars vars;
+            ScriptVm vm(api, vars);
+            const int32_t object = 1;
+            vars.set_global(GameVars::kScriptObject, object);
+            vm.load(file, "chars/" + s.folder, "chars");
+            vm.enter();
+            vm.tick();
+            s.hp = vars.object_field(object, GameVars::kCharacterStats, 28);
+            s.mp = vars.object_field(object, GameVars::kCharacterStats, 32);
+            const int32_t holder = vars.global(find_global("override_movement_anims_table"));
+            if (vm.is_data_address(holder)) s.overrides = read_anim_table(vm, vm.read_word(holder, 0), 6);
+        } catch (const std::exception& e) {
+            log_line("Figurenskript %s: %s", sct.c_str(), e.what());
+        }
+    }
+
+    const std::map<int, std::string>& gen = general_table();
+    auto pick = [&](int event, const char* fallback, std::string& path, uint32_t& frames, float* speed) {
+        std::string name;
+        auto o = s.overrides.find(event);
+        if (o != s.overrides.end()) name = o->second;
+        else {
+            auto g = gen.find(event);
+            name = g != gen.end() ? g->second : fallback;
+        }
+        const AnimInfo* a = anim(s.folder, name);
+        if (!a && name != fallback) a = anim(s.folder, fallback);
+        if (!a) return;
+        path = a->path;
+        frames = a->frames;
+        if (speed && a->root_motion > 0.5f) *speed = a->root_motion;
+    };
+    pick(0, "ustand", s.stand, s.stand_frames, nullptr);
+    pick(2, "walk", s.walk, s.walk_frames, &s.walk_speed);
+    pick(8, "run", s.run, s.run_frames, &s.run_speed);
+    if (s.run_speed < s.walk_speed) s.run_speed = 2 * s.walk_speed;
+    return s;
+}
+
+const AnimationSet& CharacterLibrary::get(const std::string& character_id) {
+    const std::string key = lower_ascii(character_id);
+    auto it = sets_.find(key);
+    if (it != sets_.end()) return *it->second;
+    std::unique_ptr<AnimationSet> s(new AnimationSet(resolve(character_id)));
+    const AnimationSet& ref = *s;
+    sets_[key] = std::move(s);
+    return ref;
+}
+
+AnimationSet resolve_animations(const GameData& data, const std::string& character_id) {
+    CharacterLibrary lib(data);
+    return lib.get(character_id);
+}
+
+}  // namespace silver::game

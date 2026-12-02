@@ -1,0 +1,89 @@
+#pragma once
+#include <cstdint>
+#include <string>
+
+#include "core/vec3.h"
+
+namespace silver::game {
+
+// Eingabe an die Spiellogik als Befehlsobjekt (Koop-Vorarbeit aus docs/xp-build.md, Meilenstein 9): die Logik
+// fragt nie Maus oder Tasten ab, sondern bekommt je Takt eine Liste solcher Befehle. Ziele stehen in Raumkoordinaten
+// (nicht in Bildschirmpixeln), damit ein Gastgeber Befehle eines Mitspielers mit anderem Bildausschnitt ausführen
+// kann. Die Übersetzung von Maus und Tasten macht ein austauschbares Eingabeschema (engine/game/input.h: heute
+// "klassisch" wie im Handbuch, später "modern" mit WASD und Aktionstasten, docs/module-spiel.md).
+struct Command {
+    enum class Kind : uint8_t {
+        None,
+        MoveTo,       // primären Helden zu `target` schicken (Linksklick gehen, Doppelklick laufen: `run`)
+        MoveDir,      // primären Helden in Richtung `direction` (waagrecht, Raumkoordinaten) bewegen, solange der
+                      // Befehl je Takt wiederholt wird; Länge 0 = anhalten. Gleitet am Rand des Laufnetzes
+                      // (NavMesh::slide), keine Wegsuche. Für das moderne Schema (WASD relativ zur Kamera)
+        Stop,         // primären Helden anhalten
+        UseExit,      // primären Helden durch Ausgang `exit` schicken (Klick auf das Ausgangssymbol)
+        Action,       // Aktion `action` ohne Klickziel (Ziel: `target_actor`, sonst die Logik wählt den nächsten
+                      // Gegner im Blickkegel). Kampf ist noch Platzhalter (CombatSink, docs/module-spiel.md)
+        SelectHero,   // Held `hero` (0 bis 2) wählen; `add`: zur Auswahl hinzufügen statt allein wählen (Alt)
+        SelectAll,    // alle Helden wählen (Handbuch S. 6: Taste ')
+        CycleHero,    // nächsten gewählten Helden zum primären machen (Tab, Handbuch S. 6)
+    };
+
+    // Aktionen nach Handbuch S. 6 und 7 (klassisch: Strg plus Maus; modern: eigene Tasten).
+    enum class Action : uint8_t { None, Slash, SwipeLeft, SwipeRight, Lunge, Backslash, Special, Dodge, Shield, Cast };
+
+    Kind kind = Kind::None;
+    int player = 0;          // Spieler, der den Befehl gibt (Koop später; heute immer 0)
+    Vec3 target;             // MoveTo: Bodenpunkt in Raumkoordinaten
+    Vec3 direction;          // MoveDir: Richtung in der Bodenebene (x, z), Länge 0 bis 1 = Anteil der Geschwindigkeit
+    bool run = false;        // MoveTo, MoveDir, UseExit: laufen statt gehen
+    int exit = -1;           // UseExit: Ausgangsnummer im Raum (RoomExit::exit)
+    int hero = -1;           // SelectHero: Platz in der Gruppe
+    bool add = false;        // SelectHero: hinzufügen
+    Action action = Action::None;
+    int32_t target_actor = 0;  // Action: Kennung einer Figur, 0 = automatisch
+
+    static Command move_to(const Vec3& p, bool run) {
+        Command c;
+        c.kind = Kind::MoveTo;
+        c.target = p;
+        c.run = run;
+        return c;
+    }
+    static Command move_dir(const Vec3& d, bool run) {
+        Command c;
+        c.kind = Kind::MoveDir;
+        c.direction = d;
+        c.run = run;
+        return c;
+    }
+    static Command use_exit(int exit, bool run) {
+        Command c;
+        c.kind = Kind::UseExit;
+        c.exit = exit;
+        c.run = run;
+        return c;
+    }
+    static Command select_hero(int hero, bool add) {
+        Command c;
+        c.kind = Kind::SelectHero;
+        c.hero = hero;
+        c.add = add;
+        return c;
+    }
+    static Command act(Action a, int32_t target = 0) {
+        Command c;
+        c.kind = Kind::Action;
+        c.action = a;
+        c.target_actor = target;
+        return c;
+    }
+    static Command simple(Kind k) {
+        Command c;
+        c.kind = k;
+        return c;
+    }
+};
+
+// Lesbare Form für Protokolle.
+std::string describe(const Command& c);
+
+}  // namespace silver::game
