@@ -1,12 +1,16 @@
-// silver.exe: Ansicht für Meilenstein 1 und 2 (Bilder und Raumhintergründe aus den Original-Daten).
-//   silver.exe [-data <spielverzeichnis>] [-room gebiet/raum | -raw levels/menu.raw | -sprite sprites/mouse.spr]
+// silver.exe: Ansicht für die Meilensteine 1 bis 3 (Bilder, Räume mit Raumdaten, Figuren aus den Original-Daten).
+//   silver.exe [-data <spielverzeichnis>] [-room gebiet/raum [-overlay] [-scroll x,y] | -raw levels/menu.raw |
+//              -sprite sprites/mouse.spr | -model chars/david/david.chr [-anim chars/anims/run.anm] [-model-yaw grad]]
 //              [-scale n] [-quit s] [-shot datei.bmp] [-shot-at s]
 // Ohne -data: Verzeichnis der Exe. Ohne Ansicht: Titelbild levels/menu.raw.
-// Tasten: Bild auf/ab blättert durch alle Räume (bei -room), Esc beendet.
+// Tasten: bei -room blättert Bild auf/ab durch alle Räume, Pfeile scrollen, Tab schaltet die Überlagerung der
+// Raumdaten weiter (app/room_overlay.h); bei -model drehen die Pfeiltasten das Modell. Esc beendet.
 #include <windows.h>
 
+#include <cstdio>
 #include <cstdlib>
 #include <exception>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -17,7 +21,9 @@
 #include "core/file.h"
 #include "core/log.h"
 #include "gfx/surface.h"
+#include "model_view.h"
 #include "platform/window.h"
+#include "room_overlay.h"
 
 using namespace silver;
 
@@ -28,10 +34,15 @@ struct Options {
     std::string room;
     std::string raw;
     std::string sprite;
+    std::string model;
+    std::string anim;
+    double model_yaw = 0;
     int scale = 1;
     double quit_after = 0;
     std::string shot;
     double shot_at = 1;
+    bool overlay = false;
+    int scroll_x = 0, scroll_y = 0;
 };
 
 Options parse_options() {
@@ -48,10 +59,15 @@ Options parse_options() {
         else if (a == "-room") o.room = next();
         else if (a == "-raw") o.raw = next();
         else if (a == "-sprite") o.sprite = next();
+        else if (a == "-model") o.model = next();
+        else if (a == "-anim") o.anim = next();
+        else if (a == "-model-yaw") o.model_yaw = std::atof(next().c_str());
         else if (a == "-scale") o.scale = std::atoi(next().c_str());
         else if (a == "-quit") o.quit_after = std::atof(next().c_str());
         else if (a == "-shot") o.shot = next();
         else if (a == "-shot-at") o.shot_at = std::atof(next().c_str());
+        else if (a == "-overlay") o.overlay = true;
+        else if (a == "-scroll") std::sscanf(next().c_str(), "%d,%d", &o.scroll_x, &o.scroll_y);
         else throw std::runtime_error("unbekannte Option " + a);
     }
     if (o.data.empty()) o.data = exe_directory();
@@ -60,14 +76,6 @@ Options parse_options() {
 }
 
 ByteView view(const std::vector<uint8_t>& v) { return {v.data(), v.size()}; }
-
-void draw_room(Surface& s, const GameData& data, const std::string& room) {
-    std::vector<uint8_t> file = read_file(data.room_pak(room));
-    RoomPak pak = parse_room_pak(view(file));
-    s.clear(0);
-    s.blit(pak.background.image, pak.background.palette, 0, 0);
-    log_line("Raum %s: %dx%d", room.c_str(), pak.background.image.width, pak.background.image.height);
-}
 
 // Alle Bilder eines Spriteblatts im Raster, mit der Oberflächenpalette fixed.pal.
 void draw_sprites(Surface& s, const GameData& data, const std::string& rel) {
@@ -99,11 +107,18 @@ int run() {
     Surface screen(640, 480);
     std::vector<std::string> rooms;
     size_t room_index = 0;
-    if (!opt.room.empty()) {
+    std::unique_ptr<ModelView> model_view;
+    RoomView room_view(data);
+    if (!opt.model.empty()) {
+        model_view.reset(new ModelView(data, opt.model, opt.anim, float(opt.model_yaw)));
+    } else if (!opt.room.empty()) {
         rooms = list_rooms(data);
         for (size_t i = 0; i < rooms.size(); ++i)
             if (rooms[i] == opt.room) room_index = i;
-        draw_room(screen, data, opt.room);
+        room_view.load(opt.room);
+        room_view.set_overlay(opt.overlay ? RoomView::kBoth : RoomView::kNone);
+        room_view.set_scroll(opt.scroll_x, opt.scroll_y);
+        room_view.draw(screen);
     } else if (!opt.sprite.empty()) {
         draw_sprites(screen, data, opt.sprite);
     } else {
@@ -121,12 +136,19 @@ int run() {
         if (page && !page_held && !rooms.empty()) {
             room_index = (room_index + (win.key_down(VK_NEXT) ? 1 : rooms.size() - 1)) % rooms.size();
             try {
-                draw_room(screen, data, rooms[room_index]);
+                room_view.load(rooms[room_index]);
+                room_view.draw(screen);
             } catch (const std::exception& e) {
                 log_line("Raum %s: %s", rooms[room_index].c_str(), e.what());
             }
         }
         page_held = page;
+        if (model_view) {
+            model_view->update(&win, t);
+            model_view->draw(screen);
+        } else if (room_view.loaded() && room_view.update(win, screen.width(), screen.height())) {
+            room_view.draw(screen);
+        }
         win.present(screen);
         if (!shot_done && t >= opt.shot_at) {
             screen.save_bmp(opt.shot);
@@ -146,7 +168,10 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
         return run();
     } catch (const std::exception& e) {
         log_line("Fehler: %s", e.what());
-        MessageBoxA(nullptr, e.what(), "silver.exe", MB_ICONERROR);
+        // Mit -quit läuft die Exe unbeaufsichtigt (Bildbelege, XP-Testrechner): kein Dialog, der den Lauf aufhält.
+        bool unattended = false;
+        for (int i = 1; i < __argc; ++i) unattended = unattended || std::string(__argv[i]) == "-quit";
+        if (!unattended) MessageBoxA(nullptr, e.what(), "silver.exe", MB_ICONERROR);
         return 1;
     }
 }
