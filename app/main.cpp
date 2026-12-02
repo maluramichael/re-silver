@@ -1,12 +1,14 @@
 // silver.exe: Ansicht für Meilenstein 1 und 2 (Bilder und Raumhintergründe aus den Original-Daten).
-//   silver.exe [-data <spielverzeichnis>] [-room gebiet/raum | -raw levels/menu.raw | -sprite sprites/mouse.spr]
+//   silver.exe [-data <spielverzeichnis>] [-room gebiet/raum | -raw levels/menu.raw | -sprite sprites/mouse.spr |
+//              -model chars/david/david.chr [-anim chars/david/stdstill.anm] [-model-yaw grad]]
 //              [-scale n] [-quit s] [-shot datei.bmp] [-shot-at s]
 // Ohne -data: Verzeichnis der Exe. Ohne Ansicht: Titelbild levels/menu.raw.
-// Tasten: Bild auf/ab blättert durch alle Räume (bei -room), Esc beendet.
+// Tasten: Bild auf/ab blättert durch alle Räume (bei -room), Pfeiltasten drehen das Modell (bei -model), Esc beendet.
 #include <windows.h>
 
 #include <cstdlib>
 #include <exception>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -17,6 +19,7 @@
 #include "core/file.h"
 #include "core/log.h"
 #include "gfx/surface.h"
+#include "model_view.h"
 #include "platform/window.h"
 
 using namespace silver;
@@ -28,6 +31,9 @@ struct Options {
     std::string room;
     std::string raw;
     std::string sprite;
+    std::string model;
+    std::string anim;
+    double model_yaw = 0;
     int scale = 1;
     double quit_after = 0;
     std::string shot;
@@ -48,6 +54,9 @@ Options parse_options() {
         else if (a == "-room") o.room = next();
         else if (a == "-raw") o.raw = next();
         else if (a == "-sprite") o.sprite = next();
+        else if (a == "-model") o.model = next();
+        else if (a == "-anim") o.anim = next();
+        else if (a == "-model-yaw") o.model_yaw = std::atof(next().c_str());
         else if (a == "-scale") o.scale = std::atoi(next().c_str());
         else if (a == "-quit") o.quit_after = std::atof(next().c_str());
         else if (a == "-shot") o.shot = next();
@@ -99,7 +108,10 @@ int run() {
     Surface screen(640, 480);
     std::vector<std::string> rooms;
     size_t room_index = 0;
-    if (!opt.room.empty()) {
+    std::unique_ptr<ModelView> model_view;
+    if (!opt.model.empty()) {
+        model_view.reset(new ModelView(data, opt.model, opt.anim, float(opt.model_yaw)));
+    } else if (!opt.room.empty()) {
         rooms = list_rooms(data);
         for (size_t i = 0; i < rooms.size(); ++i)
             if (rooms[i] == opt.room) room_index = i;
@@ -127,6 +139,10 @@ int run() {
             }
         }
         page_held = page;
+        if (model_view) {
+            model_view->update(&win, t);
+            model_view->draw(screen);
+        }
         win.present(screen);
         if (!shot_done && t >= opt.shot_at) {
             screen.save_bmp(opt.shot);
