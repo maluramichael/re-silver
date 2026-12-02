@@ -1,0 +1,146 @@
+# Modul Oberfläche: Schriften, Menü, Spieloberfläche, Dialoge, Karte
+
+Stand 02.12.2026, geprüft an der GOG-Fassung 1.23 deutsch (Build 22789). Meilenstein 5 (`docs/xp-build.md`). Code: `engine/ui/`, Ansichten `app/ui_views.cpp`, Test `tests/test_ui.cpp` (Filter `ui`).
+
+"Belegt" heißt: an allen Dateien geprüft, steht im Test oder ist am Bildinhalt eindeutig. "Vermutet" heißt: Deutung ohne Gegenprobe, meist Lage und Verhalten, die nur das Original zeigen könnte. "Offen" heißt: Rohdaten bekannt, Bedeutung nicht.
+
+## Quellen
+
+- Spieldaten: `sprites/*.spr` (Format `docs/formate.md`), `levels/menu.raw`, `levels/jarrah.raw`, `levels/map.sct`, `levels/global/global/global.eng`, die ENG der Räume, `fixed.pal`.
+- Handbuch der GOG-Fassung (`manual.pdf`, englisch, 10 Seiten): Startmenü (S. 4), Optionen (S. 5), Energieanzeigen und Porträts (S. 8, 9), Kreismenü mit Untermenüs (S. 10 bis 12), Kugeln und Zauber (S. 13), Tasten (S. 14), Gefährtenwahl und Sprechen (S. 15), Händler (S. 16).
+- silver-sct (nur gelesen): Katalog der Skriptfunktionen, Nummern 75 `start_dialog(ereignis, auslöser)`, 110 `load_next_dialog`, 269 `load_dialog_by_number`.
+- silvie: nur das SPR-Format (schon in `engine/assets/sprite_sheet.h`).
+
+Kein Code übernommen. Das Original wurde nicht gestartet; alles zur Lage der Oberflächenteile ist darum vermutet.
+
+## Ansichten in silver.exe
+
+| Aufruf | Inhalt |
+|---|---|
+| `-menu [-menu-page main\|load\|options\|prefs\|sound\|quit]` | Hauptmenü auf dem Titelbild |
+| `-ui-demo [-ui-page hud\|pie\|orbs\|backpack\|inventar\|map]` | Spieloberfläche mit Beispielgruppe über einem Raum, Bild auf/ab blättert |
+| `-dialog gebiet/raum[:ereignis[:auslöser[:thema]]] [-ui-steps n]` | echter Dialog aus der ENG, Klick blättert, `-ui-steps` blättert vorab |
+| `-font name` | Zeichentabelle einer Schrift mit Beispieltext, Bild auf/ab wechselt die Schrift |
+| `-map` | Weltkarte |
+
+Dazu wie sonst `-scale`, `-quit`, `-shot`, `-shot-at`, außerdem `-mouse x,y` (Lage des Mauszeigers, solange die echte Maus nicht bewegt wurde). `app/main.cpp` gibt diese Aufrufe nur weiter.
+
+## Schriften (`ui/font`)
+
+| Datei | Bilder | Zuordnung | Fehlende Zeichen in den 119 ENG (von 167.580) |
+|---|---|---|---|
+| `font.spr` | 256 | Bild = Zeichencode Windows-1252 | 0 |
+| `systfont.spr` | 256 | wie font | 2: `*` und `+` (nur `global.eng`, "Ziffernblock *") |
+| `smalfont.spr` | 256 | wie font, nur Großbuchstaben, Ä Ö Ü ß; Bilder 2 bis 4 sind I, II, III, 10 bis 19 eine zweite Ziffernreihe | 123.247: a bis z, ä, ö, ü |
+| `mapfont.spr` | 256 | wie font, ohne Ziffern und Satzzeichen | 7.191: Ziffern und `! & * + , - . / : < = > ?` |
+| `sysfont2.spr` | 72 | A bis Z, a bis z, 0 bis 9, `? ! & ( ) , . : ; -` | 3.071: `' * + / < = >` und alle Umlaute samt ß |
+| `medfont.spr` | 77 | 0 bis 10 Punkte, dann sechsmal "0 bis 9, +" in Weiß, Gelb, Orange, Rot, Blau, Grün | 143.328: alles außer Ziffern und `+` |
+
+Belegt: die Zuordnung am Bild (Bildbelege `ui-font-*.png`), die Zahlen im Test. Die ENG enthalten genau diese Zeichen: druckbares ASCII, `\f` (710-mal), `\r` (35-mal) und Ä Ö Ü ß ä ö ü in Windows-1252 (196, 214, 220, 223, 228, 246, 252). Damit ist die alte Vermutung "Windows-1252" für die ENG belegt. Fehlende Zeichen sind in den 256er-Schriften 1x1-Platzhalter.
+
+`font.spr` enthält außerdem Oberflächenzeichen: Bild 3 und 5 rotes Kreuz, 4 und 6 grüner Haken (19x21), 7 und 8 Dreiecke nach oben und unten. Das Dialogfenster nutzt Haken und Kreuz für Ja/Nein (vermutet, passt zu den Fragen unten).
+
+Lage (vermutet): Anker eines Zeichens ist der Stift auf der Grundlinie, gezeichnet wird bei Stift + links, Grundlinie + oben, der Stift rückt um links + Breite + Abstand vor. Kein Zeichenbild hat einen leeren rechten Rand (geprüft an allen Schriften), der Abstand von 1 bis 2 Pixeln ist darum eigene Wahl. Das Leerzeichen ist in `font.spr` und `systfont.spr` ein 11x1-Bild; mit 11 Pixeln wirken die Lücken bei `systfont` viel zu breit, die Engine nimmt 8 (font) und 5 (systfont). Wie das Original vorrückt, ist offen.
+
+Steuerzeichen: `\f` teilt Seiten, `\r` bricht die Zeile (vermutet nach dem Inhalt: `\f` steht zwischen Sätzen, `\r` mitten im Satz). Danach wird an Leerzeichen umbrochen, überlange Wörter hart geteilt. Im Test passen alle 5.200 Zeilen (3.193 Seiten) aller Antworten in die Breite des Dialogfelds.
+
+### Sprecherfarben
+
+Das Feld "color" einer Antwort hat in allen 2.483 Antworten genau 8 Werte (belegt): RED 907, BLUE2 790, GREY 220, GREEN 179, PURPLE1 160, PURPLE2 127, BROWN 96, BLUE1 4. Die Schriften malen in der Graurampe 2 bis 15 von `fixed.pal`. `fixed.pal` hat in den Indizes 16 bis 119 (dem Teil, der in allen Raumpaletten gleich ist) genau sieben weitere Rampen: Rot 16 bis 28, Braun 37 bis 49, Grün 61 bis 73, Blau 74 bis 86, Blauviolett 87 bis 96, Violett 97 bis 109, Rosa 110 bis 119 (Bildbeleg `ui-palette-fixed.png`). Sieben Rampen plus Grau für acht Farbnamen: die Engine bildet die Graustufe auf die Rampe ab (vermutet, auch welche Rampe zu welchem Namen gehört; BLUE2 ist Davids Farbe).
+
+## Animationen (`ui/sprite_anim`)
+
+Die Indexliste einer SPR-Animation ist ein kleines Programm. Gezählt an allen 116 Programmen in 22 SPR (Test):
+
+| Befehl | Anzahl | Deutung | Stand |
+|---|---|---|---|
+| Wert ab 0 | | Bildnummer | belegt |
+| `-1 n` | 62 | Sprung zum Wort `n` des Datensatzes; der Datensatz hat 5 Kopfwörter (Bildzahl, Verzögerung, Indexzahl, erstes Bild, ?), `n = 5` ist der erste Listeneintrag | Aufbau belegt: 54-mal `n = 5`, 8-mal `n = 6` genau in `glass.spr`, wo `-7` vorne steht und übersprungen wird; Schleife vermutet |
+| `-4` | 52 | Halt, letztes Bild bleibt | vermutet, steht immer am Ende |
+| `-7` | 8 | nur `glass.spr`, erstes Wort, ohne Argument | offen, wird übergangen |
+| kein Befehl | 2 | `piepower.spr`: Liste aus einem Bild | wie Halt |
+
+Die Bildzahl im Datensatz ist in allen 116 Programmen die Zahl der Bildeinträge (belegt). `spinall.spr` nennt 74 Bilder bei 30 vorhandenen, der Spieler liefert für fehlende Nummern -1. Zeitbasis vermutet: ein Bild steht "Verzögerung" Takte, 60 Takte je Sekunde (`kTicksPerSecond`).
+
+## Mauszeiger (`ui/cursor`)
+
+`mouse.spr`, 39 Bilder. Die Lage im Bildkopf ist der Versatz vom Hotspot: belegt an den Rollpfeilen (Bild 1 Pfeil nach oben bei -7,0, Bild 2 nach unten bei -7,-18, Bild 4 nach rechts bei -15,-7; die Spitze liegt jeweils auf dem Anker, im Test pixelgenau geprüft). Zuordnung der Bilder (nach Ansicht, Bildbeleg `ui-sprites-mouse.png`; welche Situation welches Bild zeigt, ist vermutet nach dem Handbuch): 0 Pfeil, 1 bis 8 Rollpfeile, 9 Mund (Sprechen, S. 15), 10 Tür mit Sperrzeichen (S. 6), 11 Tür mit Pfeil, 12 Schwert (S. 7), 13 Lupe, 15 Truhe, 16 und 17 Hand (S. 9), 21 Kreuz, 22 zeigende Hand, 23 Buch, 24 Tür, 33 Hand mit grünem Schein (Flächenzauber, S. 13), 34 mit rotem Schein (Fernzauber). Die einzige Animation (25 26 27 28 27 26, Verzögerung 12, Schleife) zeigt auf 1x1-Platzhalter (belegt), ihr Zweck ist offen.
+
+## Bausteine (`ui/sprite_set`, `ui/widgets`)
+
+- `SpriteSet`: Spriteblatt mit Dateiinhalt und zwischengespeicherten Bildern, Zeichnen am Anker, an der Ecke oder als Balken (`draw_clipped`).
+- `hit_sprite`: pixelgenaue Trefferprüfung über die Deckmaske des SPR.
+- `Button` (löst beim Loslassen über dem Knopf aus), `Slider` (`slider.spr`: Leiste 160x16, Griffe 6x20 und 9x20), `ListBox` (Zeilen, Pfeiltasten und Bild auf/ab).
+- Eingabe als `UiInput` (Maus, Flanken, Tasten des Takts), die Oberfläche kennt kein Win32.
+
+## Hauptmenü (`ui/main_menu`)
+
+Hintergrund `levels/menu.raw`. Die Texte stehen in `global.eng`, Ereignis MENU: 313 Themen, 309 davon mit genau einer Antwort gleichen Namens (belegt). Seiten und Schlüssel:
+
+- Hauptmenü: START "Neues Spiel", LOAD "Laden", OPTIONS "Optionen", QUIT "Spiel beenden" (Handbuch S. 4 nennt START und LOAD).
+- Laden: Liste der Spielstände (EMPTY "<Leer>"), LOAD, BACK.
+- Optionen: PREFS "Einstellungen", SOUND, CON_KEY "Tastatur konfigurieren" (noch ohne Inhalt), BACK.
+- Einstellungen (Handbuch S. 5): BRIGHT (Schieber), MENU_SET, ENERGY (ALWAYS/BATTLES), AUTO_RAN, DIALOGUE (COM_TEXT, COM_SPE, COM_D&S), LFTMOUSE.
+- Sound: SFX_VOL, MUS_VOL, SPEC_VOL als Schieber.
+- Beenden: SURE "Sind Sie sicher?", YES, NO.
+
+Lage der Einträge, Schriftwahl (`font.spr` im Hauptmenü, `systfont.spr` in Listen) und Farben sind vermutet; das Titelbild hat keine Knöpfe.
+
+## Spieloberfläche (`ui/hud`)
+
+Handbuch S. 8: oben links die Porträts, der direkt gesteuerte Held grün, weitere ausgewählte blau umrandet, darunter drei Balken: Leben von Grün nach Rot, Magie von Weiß nach Dunkelblau, Schild lila. `c_panel.spr` hat genau diese Teile (belegt am Bildinhalt): Bild 17 schwarzer Balkengrund 22x5, Bilder 18 bis 22 Füllungen Weiß bis Dunkelblau, 23 bis 27 Grün, Gelb, Orange, Rot, Dunkelrot, 28 Lila, je 20x3. Die Schwellen (je 20 Prozent) sind vermutet. Porträts `c_ports.spr` (23 Bilder 22x30), graue Fassung der ersten 7 in `c_gports.spr`; `c_spells.spr` hat Bilder in Porträtgröße (Schild, Schwert, Mauer, Totenkopf, Flammen, Auge, Feuerring), vermutet Zauberwirkungen über dem Porträt. Oben rechts: aufgehobener Gegenstand (S. 9) und Spezialangriff (S. 8). Lage vermutet.
+
+## Kreismenü, Inventar, Zauberauswahl (`ui/pie_menu`, `ui/inventory`)
+
+Silver hat kein Inventarfenster im üblichen Sinn, sondern ein Kreismenü (Handbuch S. 10 bis 12): rechte Taste öffnet, die Maus wählt nach dem Winkel, links betritt ein Untermenü oder benutzt, rechts geht zurück. Acht Untermenüs: Handwaffen, Fernkampf, Kugeln, Magische Gegenstände, Schilde, Extras, Nahrung, Rucksack; im Rucksack Inventar, Tränke, Schlüssel und fünf Plätze für Story-Gegenstände. In der Mitte der Held (Klick oder Tab wechselt) mit Leben in weißen und Magie in blauen Zahlen (`medfont.spr`, beides S. 10).
+
+Teile aus den SPR: Feldring `c_items.spr` 3 und 4 (42x43), Ladering `piepower.spr` (57 Bilder 42x43 mit gleicher Lage: voller bis leerer Ring, passt genau auf den Feldring, belegt am Bild), grüner Edelstein `c_items.spr` 7 (S. 10: "a green gem is displayed"), große Gegenstandsbilder `p_main.spr`, `p_pack.spr`, `p_misc.spr`, kleine `c_weapon`, `c_shield`, `c_potion`, `c_food`, `c_rings`. Welches Bild welches Untermenü zeigt, ist nach den Handbuchbildern gewählt (vermutet); Radius und Lage ebenso.
+
+Zauberauswahl = Untermenü Kugeln: acht Kugeln (S. 13), Bilder `p_main.spr` 8 bis 15, Namen `F_MAGIC` "Feuerzauber" usw. aus `global.eng`, Stufe 1 bis 3 als römische Ziffer aus `smalfont.spr` (S. 13: "The number, bottom right, indicates the current level"). Die animierten Kugeln `fireorb.spr` bis `lightorb.spr` (16 Bilder, Schleife) zeigt die Engine neben dem Porträt des Helden, der sie trägt (vermutet; im Spiel sind sie wohl auch Geschosse).
+
+Inventarfenster (S. 12): alle Gegenstände der Gruppe, Werte des Helden (LEVEL, H_POINTS, MAGIC, STRENGTH, DEXT, R_SKILL, CONST, WISDOM, A_CLASS), Gold und Pfeile, M öffnet die Karte. Aufbau vermutet, ein Bild des Originals fehlt.
+
+## Dialoge (`ui/dialog_box`)
+
+Aufbau der ENG (belegt an allen 119): Ereignis (Name, Auslöser) → Themen → Einträge. Ein Eintrag ist eine Antwort (Sprecher, Farbe, Text) oder eine Aktion ohne Antwort; Aktionen sind nur `BREAKn`, `INTERUPT` und `INTERUPn` (842 in allen Themenabläufen, Test). Skripte starten Dialoge mit `start_dialog("S_DvdJan", "NULL")`, die ENG schreibt `S_DVDJAN`: Namen gelten ohne Groß-/Kleinschreibung. Hat ein Ereignis mehrere Themen (Chronist: `CHRONE` bis `CHRFOUR`), wählt die Spiellogik eines (Funktionen 110 und 269), hier per Nummer.
+
+Antwortauswahl (eigener Befund): Antwortnamen mit Vorzeichen.
+
+| Vorzeichen | Anzahl | Text | Deutung |
+|---|---|---|---|
+| `?` | 33 | 17 enden mit "?" ("Wollt ihr meine Warenliste einsehen?"), die übrigen sind Angebote ("Für nur 30 Goldstücke.") | Ja/Nein-Entscheidung (vermutet; die ENG haben passende Ereignisse `B_DVDYES`, `B_DVDNO`) |
+| `+` | 10 | "Wählt Eure Gefährten aus." | Gefährtenwahl (Handbuch S. 15) |
+| `$` | 4 | "Sucht euch aus, was ihr gebrauchen könnt." | Händler (Handbuch S. 16) |
+
+Das Dialogfenster zeigt Seite für Seite, Klick oder Leertaste blättert (Handbuch S. 15), bei `?` erscheinen Haken und Kreuz. Porträts: `bigports.spr` (Bild 0 Rahmen 52x80, dann 68 Gesichter um 44x60, Bilder 42, 43 und 67 sind 1x1-Platzhalter); welcher Sprecher welches Bild hat, ist offen, die Ansicht setzt nur DAVID auf Bild 1 (blonder Held wie auf der Packung, vermutet). Lage, Schrift (`font.spr`) und dunkles Feld sind vermutet.
+
+## Weltkarte (`ui/world_map`)
+
+`levels/map.sct`, Datenabschnitt: 29 Datensätze zu 9 Wörtern bis -1 (belegt): Gebiet, Raum, Zahl 0 bis 3 (offen, vermutet Eintrittspunkt), Name (Schlüssel in `global.eng`, alle vorhanden), 0, x, y, 0, 0. x/y sind Pixel im Kartenbild `levels/jarrah.raw` (960x720): alle 29 Orte liegen auf der Insel ihres Gebiets (Bildbeleg `ui-karte-alle-orte.png`), alle Räume haben ein Skript (Test). Handbuch S. 12: Name unter der Maus hervorheben, Klick reist. Nur besuchte Orte erscheinen (Liste von der Spiellogik). Beschriftung in `mapfont.spr` über dem Punkt (vermutet).
+
+## Schnittstelle zur Spiellogik
+
+Zustand rein, Aktionen raus, die Oberfläche ändert keinen Spielzustand.
+
+| Teil | rein | raus |
+|---|---|---|
+| `MainMenu` | `MenuSettings`, `SaveSlot`-Liste | `MenuAction`: NewGame, Load(Platz), Quit, SettingsChanged (dann `settings()` lesen) |
+| `Hud` | `PartyView` (Helden, Werte, Auswahl, Effekte, aufgehobener Gegenstand) | `HudAction`: SelectHero, AddHero |
+| `PieMenu` | `PartyView` (Gegenstände je Untermenü als `ItemView` mit Kennung, Bild, Zahl, Ladung, Stufe, ausgerüstet) | `PieAction`: Use(Untermenü, Kennung), OpenInventory, CycleHero, Close |
+| `InventoryWindow` | `PartyView` | `InventoryAction`: Close, CycleHero, OpenMap |
+| `DialogPanel` | `DialogScript` aus `build_dialog(eng, ereignis, auslöser, thema)` | `DialogAction`: Action(BREAKn), Answer(ja/nein), ChooseHeroes, Trade, Finished |
+| `WorldMap` | besuchte Orte | `MapAction`: Travel(Ort mit Gebiet, Raum, Wort 2), Close |
+
+Alle Teile zeichnen in einen `Surface` 640x480 und lesen `UiInput`; `UiAssets` lädt Paletten, Spriteblätter, Schriften und die Texte aus `global.eng` einmal.
+
+## Bildbelege
+
+Im Bilderordner (`screenshots` in `.local/machine.json`), je BMP und PNG: `ui-hauptmenue`, `ui-menue-laden`, `ui-menue-einstellungen`, `ui-menue-sound`, `ui-leiste`, `ui-kreismenue`, `ui-zauberauswahl`, `ui-rucksack`, `ui-inventar`, `ui-karte`, `ui-dialog-david`, `ui-dialog-umlaute` (Hauswart in Rot: "draußen", "Schlüssel"), `ui-dialog-frage` (Haken und Kreuz), `ui-font-font`, `ui-font-systfont`, `ui-font-smalfont`, `ui-font-mapfont`, `ui-font-medfont`, `ui-font-sysfont2`; dazu `ui-karte-alle-orte.png`, `ui-palette-fixed.png`, `ui-sprites-mouse.png`.
+
+## Belegt, vermutet, offen
+
+Belegt: Zeichenzuordnung aller sechs Schriften und ihre Lücken gegen alle ENG-Zeichen; Windows-1252 in den ENG; genau 8 Sprecherfarben; Aufbau der Animationsprogramme und Zählung der Befehle; Lage des Hotspots im Mauszeiger; Texte der Oberfläche in `global.eng`; Aktionen in den Themen nur BREAK und INTERUP; Vorzeichen `?`, `+`, `$` mit Anzahlen; Kartenorte mit Bildkoordinaten; Teile der Energiebalken in `c_panel.spr` passend zum Handbuch.
+
+Vermutet: alle Lagen auf dem Schirm (Menü, Leiste, Kreismenü, Inventar, Dialogfeld, Kartenbeschriftung); Abstand und Leerzeichenbreite der Schriften; Farbrampen je Sprecherfarbe; Zeitbasis 60 Takte je Sekunde; Bedeutung von `-1 n` als Schleife und `-4` als Halt; `\f` als Seite und `\r` als Zeile; `?` als Ja/Nein; Bildwahl der Untermenüs und Kugeln; Schwellen der Balkenfarben; Porträt DAVID = `bigports` 1; Namen der Helden zu `c_ports` 2, 3, 4 in der Demo.
+
+Offen: Befehl `-7` in `glass.spr`; Zweck der Mauszeiger-Animation auf Platzhaltern; Wort 2 der Kartenorte; Zuordnung Sprecher zu `bigports`; Bedeutung der Bilder 0 bis 5 (farbige Leisten 29x7) und 16 (orange Fläche 26x40) in `c_panel.spr`; Tastaturbelegung (CON_KEY); wie das Original Zeichen vorrückt.
