@@ -44,12 +44,7 @@ Abhängigkeiten nur von oben nach unten: `app` → `game` → `scene`, `world`, 
 | `engine/assets/` | `game_data` (Spielverzeichnis, Dateisuche, Raumliste), `image` (Palette, RAW), `room_pak` (PAK), `room_data` (Verdeckung, Geometrie, Kamera, Farbwürfel; `docs/module-room.md`), `sprite_sheet` (SPR), `dialog` (ENG), `model` (CHR), `animation` (ANM/AN2; `docs/module-figuren.md`), `script` (SCT; `docs/module-script.md`) |
 | `engine/gfx/` | `surface` (Bildspeicher, 8-Bit-Bild mit Palette zeichnen, BMP speichern), `rasterizer` (Dreiecke mit Z-Puffer und Textur), `math3d.h`, `model_draw` (Skelettlage, CHR zeichnen) |
 | `engine/platform/` | `window` (Win32-Fenster, Tasten, Maus, Ausgabe per GDI) |
-| `engine/world/` | Laufdaten, NavMesh mit Wegsuche, Mausklick auf den Boden, Ausgänge, Zonen- und Raumtabelle, Ankunftspunkte (`docs/module-navigation.md`) |
-| `engine/scene/` | `room_scene`: Figuren mit der Raumkamera in den Raum, Verdeckung, Schatten, Waffen an Knoten (`docs/module-szene.md`) |
-| `engine/script/` | Skript-VM, GameApi mit allen 313 Funktionen, Funktionstabelle, Spielvariablen, NullApi (`docs/module-vm.md`) |
-| `engine/audio/` | WAV (IMA-ADPCM), Mischer, DirectSound, Tontabelle aus `sfxdefs.sct`, Musik (`docs/module-ton.md`) |
-| `engine/video/` | Smacker-Dekoder, Raumanimationen, AVI-Leser (`docs/module-video.md`) |
-| `engine/ui/` | Schriften, Widgets, Mauszeiger, Hauptmenü, Leiste, Kreismenü, Inventar, Dialogfenster, Weltkarte (`docs/module-oberflaeche.md`) |
+| `engine/gamedata/` | Spieldaten und Regeln: Figuren, Animationen je Aktion, Gegenstände, Zauber, Gegner aus den Datenskripten (`game_database.h`), Regeln (`rules.h`); `docs/module-spieldaten.md`, Ansicht `-gamedata` |
 | `app/` | silver.exe: `-data`, `-room gebiet/raum` (Bild auf/ab blättert, Pfeile scrollen, `-overlay` zeigt Geometrie und Verdeckung, Tab schaltet weiter, `-scroll x,y`), `-model chars/x/x.chr [-anim datei] [-model-yaw grad]` (`app/model_view`), `-raw datei`, `-sprite datei`, `-scale n`, `-quit s` (unbeaufsichtigt, ohne Fehlerdialog), `-shot datei.bmp`, `-shot-at s` |
 | `tests/` | silver_test.exe `<spielverzeichnis> [filter]`: alle Leser gegen alle Dateien, dazu je Modul ein `test_*.cpp` |
 

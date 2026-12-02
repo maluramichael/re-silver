@@ -1,0 +1,94 @@
+#pragma once
+#include <string>
+#include <vector>
+
+#include "gamedata/game_database.h"
+
+namespace silver::rules {
+
+// Spielregeln für Kampf, Magie, Erholung, Erfahrung und Fortbewegung (docs/module-spieldaten.md, Abschnitt Regeln).
+//
+// Das Original nennt seine Formeln nirgends: das Handbuch (manual.pdf S. 6 bis 16) beschreibt nur die Bedienung,
+// die Datenskripte enthalten Werte, aber keine Rechnung. Deshalb gilt hier:
+//   - Zahlen aus den Daten (Figurenwerte, Waffenschaden, Schildstärke, Zauberkosten, Nahrung) kommen aus der
+//     GameDatabase; ihr Stand steht dort.
+//   - Jede Rechnung, die sie verbindet, ist eine "eigene Regel", im Handbuch begründet, und alle Stellschrauben
+//     stehen unten als Konstanten an einer Stelle.
+// Zufall kommt von außen (roll in [0, 1)), damit die Spiellogik deterministisch bleibt (docs/xp-build.md,
+// Meilenstein 9).
+
+// ---- Zeit und Fortbewegung ----
+constexpr double kAnimFps = 20.0;          // Bilder je Sekunde der ANM: vermutet (docs/module-figuren.md)
+constexpr float kWalkCycleDistance = 228;  // walk.anm, Knoten 0 in 30 Bildern: belegt (Test gamedata_walk_speed)
+constexpr int kWalkCycleFrames = 30;       // belegt, ebenda
+constexpr float kRunFallback = 2.0f;       // eigene Regel: ohne Laufanimation doppelte Gehgeschwindigkeit
+
+// Einheiten je Sekunde aus der Gehanimation der Figur (Weg je Zyklus / Bilder x kAnimFps); vermutet über kAnimFps.
+float walk_speed(const CharacterInfo& c);
+float run_speed(const CharacterInfo& c);
+
+// ---- Kampf (eigene Regeln) ----
+// Handbuch S. 6 und 7: schneller Hieb, Schwung links/rechts, Ausfall, Rückhand, Spezial; Ausweichen und Schild
+// wehren ab; S. 11: Schilde verlieren mit jedem abgefangenen Angriff Stärkepunkte und zerbrechen.
+enum class AttackKind { Quick, SwipeLeft, SwipeRight, Lunge, Back, Overhead, Special };
+
+constexpr int kHitBase = 75;            // Prozent Trefferchance bei gleicher Geschicklichkeit
+constexpr int kHitDexDivisor = 2;       // je 2 Punkte DEXTERITY Unterschied 1 Prozent
+constexpr int kHitArmourDivisor = 4;    // je 4 Punkte ARMOUR_CLASS 1 Prozent weniger
+constexpr int kHitMin = 10, kHitMax = 95;
+constexpr int kStrengthDivisor = 10;    // Bonus = STRENGTH / 10 (David 46 -> +4)
+constexpr int kRangedDivisor = 10;      // Fernkampfbonus = RANGED / 10
+constexpr int kWisdomDivisor = 10;      // Zauberbonus = WISDOM / 10
+constexpr int kUnarmedDamage = 3;       // Faustschlag ohne Waffe
+constexpr int kArmourScale = 100;       // Schaden x 100 / (100 + ARMOUR_CLASS)
+constexpr int kSpecialMultiplier = 3;   // Spezialangriff: dreifacher Ausfallschaden ("devastating", S. 8)
+constexpr int kVarianceMin = 80, kVarianceMax = 120;  // Prozent Streuung
+
+// Index in ItemInfo::damage für eine Angriffsart (vermutet, siehe ItemInfo::damage).
+int damage_slot(AttackKind k);
+// Trefferchance in Prozent für Nah- und Fernkampf.
+int hit_chance(const CharStats& attacker, const CharStats& defender);
+// Schaden vor Rüstung. weapon darf nullptr sein (unbewaffnet). roll in [0, 1) für die Streuung.
+int melee_damage(const CharStats& attacker, const ItemInfo* weapon, AttackKind kind, double roll);
+// Fernwaffen: Grundschaden aus damage.sct Wort 1 (vermutet, siehe GameDatabase::damage_table) plus RANGED-Bonus.
+int ranged_damage(const CharStats& attacker, int base_damage, double roll);
+// Zauber: SpellInfo::damage_ranged/damage_area der Stufe (0 bis 2) plus WISDOM-Bonus, mal level_factor.
+int spell_damage(const CharStats& caster, const SpellInfo& spell, int level, bool area, double roll);
+// Rüstung mindert jeden Treffer.
+int apply_armour(int damage, const CharStats& defender);
+// Schild: fängt den ganzen Treffer ab, solange Stärkepunkte da sind, und verliert so viele Punkte wie der Treffer
+// Schaden hat. Rückgabe: Schaden, der durchkommt (0 oder der Rest, wenn der Schild bricht).
+int shield_absorb(int& shield_points, int damage);
+
+// ---- Magie und Erholung (eigene Regeln) ----
+// Handbuch S. 13: "magic energy slowly recharges"; S. 11: magische Gegenstände laden sich langsam auf; S. 8:
+// Spezialangriffe laden sich auf. Lebenspunkte erholen sich nicht von selbst (Handbuch nennt nur Nahrung,
+// Tränke und den Feenring, S. 11, 16).
+constexpr double kMagicRegenPerSecond = 0.5;      // Magiepunkte je Sekunde bei WISDOM 0
+constexpr double kMagicRegenPerWisdom = 0.02;     // plus je WISDOM-Punkt
+constexpr double kHpRegenPerSecond = 0.0;
+constexpr double kSpecialChargeSeconds = 30.0;    // Spezialangriff voll aufgeladen
+constexpr double kItemChargeSeconds = 20.0;       // magischer Gegenstand voll aufgeladen
+double magic_regen(const CharStats& s);           // Punkte je Sekunde
+int spell_cost(const SpellInfo& spell, int level, bool area);
+// Nahrung und Heiltrank: ItemInfo::value_a (vermutet), höchstens bis zu den vollen Lebenspunkten.
+int heal_amount(const ItemInfo& item);
+
+// ---- Erfahrung und Aufstieg (eigene Regeln) ----
+// Das Handbuch kennt keine Erfahrungspunkte der Helden; die Skripte setzen Stufen selbst (set_char_lvl, 266,
+// siehe ScriptRefs::levels). Für Kugeln gilt S. 13: "the more it is used the quicker it becomes more powerful".
+constexpr int kOrbUsesPerLevel[2] = {20, 60};     // Einsätze bis Stufe 2 und 3
+constexpr int kXpPerEnemyLevel = 10;
+int xp_for_kill(const CharStats& enemy);
+int xp_for_level(int level);                       // nötige Gesamterfahrung für diese Stufe (Stufe 1: 0)
+CharStats level_up(const CharStats& s);            // Werte nach einem Aufstieg
+int orb_level(int uses);                           // 0 bis 2
+
+// Übersicht für das Log (-gamedata rules).
+std::vector<std::string> describe(const GameDatabase& db);
+
+}  // namespace silver::rules
+
+namespace silver {
+std::vector<std::string> describe_rules(const GameDatabase& db);
+}
