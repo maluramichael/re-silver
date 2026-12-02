@@ -1,0 +1,82 @@
+#pragma once
+#include <cstdint>
+#include <map>
+#include <string>
+#include <tuple>
+
+namespace silver {
+
+// Spielvariablen der Raumskripte (Operand `0 2 a b 4` und `0 4 a b 4`, docs/module-script.md).
+//
+// Art 2 (a immer 0): globale Variable Nummer b. Belegt kommen b = 0 bis 101 vor. Namen nach silver-reversing-sct
+// sct/game/gamevar.c und docs/catalog/gamevars.md (nur gelesen): der Katalogeintrag mit drittem Versatz b, also
+// Katalognummer b + 1 (Gegenprobe: die Aufrufzahlen je b in allen Dateien passen zu den Katalogzahlen, zum Beispiel
+// b = 91 script_time 583 zu 581, b = 37 script_object 803 zu 770, b = 83 chronicler_variation 426 zu 426).
+// b = 101 ist dort unbenannt (unknown_02_00_65, nur cld_rd_3 und wizard, setzen es nach dem Floß auf 1).
+//
+// Art 4: Feld mit Byteversatz b in einer Struktur, auf die Zeiger a zeigt (silver-sct: "Doppelzeiger"). Belegt
+// kommen a = 2, 3, 4, 5, 6, 7, 9, 11, 12 vor. Namen der Zeiger nach gamevar.c (3 character_stats_p, 9 scene_info_p,
+// ...). Vermutet aus den Übersetzungen (out/*.tsct): die Zeiger außer 8 und 9 beziehen sich auf das Objekt in
+// script_object (Skripte setzen "gamevar script_object = var X" direkt vor "*smack_object_p+2", Figurenskripte
+// setzen die Werte ihrer Figur), scene_info_p (9) auf den laufenden Raum (room_state, is_room_cleared, laut
+// gamevar.c "saved after leaving room"), level_info_p (8) auf das Gebiet.
+//
+// Hier liegen alle Werte in Tabellen: globale in einem Feld, Objektfelder je (Objekt, Zeiger, Versatz), Raumfelder
+// je (Raum, Versatz), Gebietsfelder je (Gebiet, Versatz). Die Engine kann Werte wie Lebenspunkte über object_field()
+// lesen und schreiben, bis die Figuren eigene Strukturen haben.
+class GameVars {
+public:
+    static constexpr uint32_t kGlobalCount = 102;  // b = 0 bis 101
+
+    // Bekannte globale Nummern (b).
+    static constexpr uint32_t kCurrentLevel = 0;   // Zeiger auf den Gebietsnamen (vermutet: Argument wie "gno")
+    static constexpr uint32_t kCurrentScene = 1;   // Zeiger auf den Raumnamen
+    static constexpr uint32_t kClickedDoor = 31;
+    static constexpr uint32_t kClickedCharacter = 32;
+    static constexpr uint32_t kScriptObject = 37;  // Bezugsobjekt der Art-4-Variablen
+    static constexpr uint32_t kControlChar = 68;
+    static constexpr uint32_t kScriptTime = 91;    // laut gamevar.c Zeit seit Betreten des Raums
+
+    // Bekannte Zeiger (a) und Felder (b) der Art 4.
+    static constexpr uint32_t kCharacterStats = 3;
+    static constexpr uint32_t kLevelInfo = 8;
+    static constexpr uint32_t kSceneInfo = 9;
+    static constexpr uint32_t kRoomState = 8;      // scene_info_p + 8
+    static constexpr uint32_t kRoomCleared = 44;   // scene_info_p + 44
+
+    int32_t global(uint32_t b) const { return b < kGlobalCount ? globals_[b] : 0; }
+    void set_global(uint32_t b, int32_t v) {
+        if (b < kGlobalCount) globals_[b] = v;
+    }
+
+    int32_t object_field(int32_t object, uint32_t ptr, uint32_t offset) const;
+    void set_object_field(int32_t object, uint32_t ptr, uint32_t offset, int32_t v);
+    int32_t scene_field(const std::string& room, uint32_t offset) const;
+    void set_scene_field(const std::string& room, uint32_t offset, int32_t v);
+    int32_t level_field(const std::string& level, uint32_t offset) const;
+    void set_level_field(const std::string& level, uint32_t offset, int32_t v);
+
+    // Zugriff wie im Skript: Art 2 oder 4, Felder a und b. room ist "gebiet/raum", level "gebiet".
+    // Gibt false zurück, wenn die Art unbekannt ist oder b außerhalb der globalen Tabelle liegt (Wert dann 0).
+    bool get(uint32_t kind, uint32_t a, uint32_t b, const std::string& room, const std::string& level, int32_t& out) const;
+    bool set(uint32_t kind, uint32_t a, uint32_t b, const std::string& room, const std::string& level, int32_t v);
+
+    // Alle Raumfelder löschen (Neues Spiel).
+    void clear();
+
+private:
+    int32_t globals_[kGlobalCount] = {};
+    std::map<std::tuple<int32_t, uint32_t, uint32_t>, int32_t> objects_;
+    std::map<std::pair<std::string, uint32_t>, int32_t> scenes_;
+    std::map<std::pair<std::string, uint32_t>, int32_t> levels_;
+};
+
+// Name einer globalen Variable (b) nach dem Katalog, nullptr außerhalb und für das unbenannte b = 101.
+const char* global_var_name(uint32_t b);
+// Name eines Zeigers der Art 4 nach gamevar.c, nullptr wenn unbekannt (a = 2 ist unbenannt).
+const char* object_pointer_name(uint32_t a);
+// Lesbarer Name wie in silver-sct: "script_time", "room_state", "STRENGTH", "*character_stats_p+27",
+// "unknown_04_02_10".
+std::string game_var_label(uint32_t kind, uint32_t a, uint32_t b);
+
+}  // namespace silver

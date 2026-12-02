@@ -2,6 +2,8 @@
 
 Stand 02.12.2026, geprüft an der GOG-Fassung 1.23 deutsch (Build 22789). Code: `engine/assets/script.h`, `engine/assets/script.cpp`, Test: `tests/test_script.cpp` (Filter `script`).
 
+Ausführung der Skripte (Interpreter, Funktionstabelle, Spielvariablen): `docs/module-vm.md`.
+
 "Belegt" heißt: der Leser liest alle 461 Dateien mit dieser Annahme fehlerfrei, und der Leser oder der Test prüft sie bei jedem Bau. "Vermutet" heißt: Deutung ohne Gegenprobe. "Offen" heißt: Rohdaten werden gelesen und aufbewahrt, die Bedeutung ist unbekannt.
 
 ## Quelle
