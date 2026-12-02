@@ -109,6 +109,7 @@ void GameSession::reset_state() {
     waypoints_.clear();
     room_memory_.clear();
     music_.clear();
+    loop_sounds_.clear();
     tick_ = 0;
     force_scroll_ = false;
     input_system_ = 1;
@@ -457,6 +458,7 @@ void GameSession::place_party(int arrival_exit) {
 void GameSession::enter_room(const std::string& name, int arrival_exit, bool place) {
     if (room_ && vm_->loaded()) vm_->leave();
     if (room_) sinks_.audio->stop_room_sounds();
+    loop_sounds_.clear();
     std::unique_ptr<Room> next = load_room(data_, levels_, name);
     // Neue VM je Raum: die alte zeigt auf das Skript des alten Raums.
     vm_.reset(new ScriptVm(*api_, vars_));

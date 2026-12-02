@@ -52,6 +52,8 @@ public:
     void set_save_slots(std::vector<SaveSlot> slots);
     Page page() const { return page_; }
     void open(Page p);
+    // false: Seiten über dem laufenden Spiel zeichnen statt über dem Titelbild (Optionen im Spielmenü).
+    void set_show_title(bool on) { show_title_ = on; }
 
     MenuAction update(const UiInput& in);
     void draw(Surface& s) const;
@@ -72,6 +74,7 @@ private:
     std::vector<Slider> sliders_;
     std::vector<std::string> slider_labels_;
     ListBox saves_;
+    bool show_title_ = true;
 };
 
 }  // namespace silver::ui
