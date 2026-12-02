@@ -11,7 +11,7 @@ This started in 2018 as a reverse engineering notebook with the goal of an open 
 
 ## Status
 
-Milestone 1 is done: every room archive, sprite sheet, dialog file, room script and 3D model of the game can be read. Parts of milestones 2 and 3 are in place: the viewer scrolls large room backgrounds and can overlay the room geometry, occlusion masks and camera decoded from the room archives, and it draws textured characters on their skeleton with their animations played back. Walking, combat, menus, sound and videos follow. Plan and milestones: [docs/xp-build.md](docs/xp-build.md) (German). File formats with what is verified and what is still a guess: [docs/formate.md](docs/formate.md) (German).
+Every file format the game uses is read: room archives, room data (camera, geometry, occlusion), sprites, fonts, dialogs, room scripts, 3D models, animations, sounds (IMA ADPCM) and Smacker videos. On top of that the engine already has a script interpreter for all room scripts, characters drawn into the pre-rendered rooms with the room camera and correct occlusion, sound and music over DirectSound, Smacker cutscenes and room animations, and the user interface (main menu, pie menu, inventory, dialogs, world map) with the original fonts and German texts. Next: the game itself, walking, room changes, combat, items, magic, saving. Plan and milestones: [docs/xp-build.md](docs/xp-build.md) (German). File formats with what is verified and what is still a guess: [docs/formate.md](docs/formate.md) (German).
 
 ## Screenshots
 
@@ -27,6 +27,16 @@ All images are rendered by this engine from the original game files.
 | Same overlay in a room shot from straight above | David, textured on his skeleton, mid-run (`chars/anims/run.anm`) |
 | ![Demon walking](docs/images/demon-walking.png) | ![Spell effect sprites](docs/images/sprites-spell-effects.png) |
 | A demon with its walk animation | Spell effect sprite sheet (`sprites/direct.spr`) |
+| ![Main menu](docs/images/main-menu.png) | ![Dialog](docs/images/dialog.png) |
+| Main menu with the original font and German texts from `global.eng` | Dialog line in a room, speaker colour and umlauts from the dialog file |
+| ![David in a room](docs/images/david-in-room.png) | ![David in the throne room](docs/images/david-throne-room.png) |
+| David placed in a room through the room's own camera, with shadow and sword | Same in the palace throne room |
+| ![Occlusion](docs/images/occlusion.png) | ![Pie menu](docs/images/pie-menu.png) |
+| Occlusion from the room data: behind a table and behind flowers | The pie menu (inventory, spells, ranged combat) and party portraits |
+| ![World map](docs/images/world-map.png) | ![Cutscene](docs/images/cutscene-boat.png) |
+| World map with the places from `map.sct` | Smacker cutscene, own decoder |
+| ![Outro](docs/images/cutscene-outro.png) | |
+| Frame from the outro cutscene | |
 
 ## Building
 
