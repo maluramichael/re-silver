@@ -3,6 +3,7 @@
 // Gesten des klassischen Schemas, modernes Schema, der Übungskampf in verdante/davhouse bis zu seinem Skriptende,
 // Determinismus.
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -14,6 +15,7 @@
 #include "check.h"
 #include "core/file.h"
 #include "game/combat.h"
+#include "game/dialog_runner.h"
 #include "game/game_session.h"
 #include "game/input.h"
 #include "gamedata/rules.h"
@@ -435,16 +437,36 @@ SILVER_TEST(combat_hit_frame) {
 namespace {
 
 // Spieler für den Übungskampf: liest die Hinweise SYSTEM/<übung> (start_dialog) und antwortet mit der verlangten
-// Aktion, im Kampf schlägt David den nächsten Gegner. Die Dialoge selbst sind der Platzhalter (sofort beendet).
+// Aktion, sobald der Hinweis zu Ende ist; im Kampf schlägt David den nächsten Gegner. Die Dialoge laufen echt
+// (DialogRunner: Zeilen mit Sprachdauer, BREAKn, Eingabe gesperrt); der Spieler klickt jede Zeile nach einer kurzen
+// Lesezeit weiter (Command::DialogNext) und beantwortet Fragen mit Ja. Ereignisnamen kommen in der Schreibung der ENG
+// ("S_DVDHUR"), verglichen wird ohne Groß-/Kleinschreibung.
+std::string lower(std::string v) {
+    for (char& c : v) c = char(std::tolower(static_cast<unsigned char>(c)));
+    return v;
+}
+
 class TrainingDialogs : public DialogSink {
 public:
     std::vector<std::string> log;
     std::string pending;
-    void start_dialog(const std::string& event, const std::string& trigger) override {
-        log.push_back(event == "SYSTEM" ? "SYSTEM:" + trigger : event);
-        if (event == "SYSTEM") pending = trigger;
+    void dialog_started(const std::string& event, const std::string& trigger, const std::string& /*topic*/) override {
+        const std::string e = lower(event), t = lower(trigger);
+        log.push_back(e == "system" ? "system:" + t : e);
+        if (e == "system") pending = t;
     }
 };
+
+// Lesezeit je Zeile, bevor der Test-Spieler weiterklickt (eigene Wahl, 0,5 s).
+constexpr int kReadTicks = 10;
+
+void drive_dialog(GameSession& s) {
+    const DialogRunner& d = s.dialog();
+    if (d.phase() == DialogPhase::Line && s.ticks() - d.line_start() >= kReadTicks)
+        s.submit(Command::simple(Command::Kind::DialogNext));
+    else if (d.phase() == DialogPhase::Question)
+        s.submit(Command::dialog_answer(true));
+}
 
 struct TrainingResult {
     int64_t ticks = 0;
@@ -457,6 +479,56 @@ struct TrainingResult {
     int deaths = 0;
 };
 
+// Ein Takt des Test-Spielers im Übungskampf (act2): Hinweise beantworten, Schild halten, im Kampf schlagen.
+void training_step(GameSession& s, TrainingDialogs& dlg, int& shield_ticks, int i) {
+    CombatSystem* cs = s.combat();
+    const Actor* d = s.primary_actor();
+    drive_dialog(s);
+    if (!d || s.dialog().blocks_input()) return;  // während eines Dialogs nimmt der Kern keine Handlung an
+    if (!dlg.pending.empty()) {
+        const std::string p = dlg.pending;
+        Command::Action a = Command::Action::None;
+        if (p == "attack") a = Command::Action::Slash;
+        else if (p == "lunge") a = Command::Action::Lunge;
+        else if (p == "swipe_r") a = Command::Action::SwipeRight;
+        else if (p == "swipe_l") a = Command::Action::SwipeLeft;
+        else if (p == "turn") a = Command::Action::Backslash;
+        else if (p == "dodge") a = Command::Action::Dodge;
+        else if (p == "shield") shield_ticks = 20;
+        if (a != Command::Action::None && cs->fighter(d->handle)->phase == Phase::Idle) {
+            s.submit(Command::act(a, 0));
+            dlg.pending.clear();
+        } else if (p == "shield" || a == Command::Action::None) {
+            dlg.pending.clear();
+        }
+    }
+    if (shield_ticks > 0) {
+        s.submit(Command::act(Command::Action::Shield, 0));
+        --shield_ticks;
+    }
+    // Kampf: nächster Feind, Klick auf ihn (außer Reichweite läuft David hin).
+    const int32_t foe = cs->nearest_hostile(d->handle, 3000, 0);
+    if (foe && dlg.pending.empty() && cs->fighter(d->handle)->phase == Phase::Idle && i % 4 == 0 &&
+        s.input_system() != 2)
+        s.submit(Command::act(Command::Action::Slash, foe));
+}
+
+// act1 und der Gang ins Haus: bis David nach dem Gespräch mit dem Großvater (s_dvdhur) ins Haus geht und zurück.
+void training_act1(GameSession& s, TrainingDialogs& dlg) {
+    auto step = [&]() {
+        drive_dialog(s);
+        s.tick();
+    };
+    auto talked = [&]() { return std::find(dlg.log.begin(), dlg.log.end(), "s_dvdhur") != dlg.log.end(); };
+    for (int i = 0; i < 6000 && !(talked() && !s.dialog().active()); ++i) step();
+    for (int i = 0; i < 40; ++i) step();
+    s.submit(Command::use_exit(2, true));
+    for (int i = 0; i < 600 && s.room().name != "verdante/davinner"; ++i) step();
+    for (int i = 0; i < 20; ++i) step();
+    s.submit(Command::use_exit(0, true));
+    for (int i = 0; i < 600 && s.room().name != "verdante/davhouse"; ++i) step();
+}
+
 TrainingResult run_training(const GameData& data) {
     TrainingDialogs dlg;
     GameSession::Sinks sinks;
@@ -466,47 +538,15 @@ TrainingResult run_training(const GameData& data) {
     TrainingResult r;
     // act1: David geht zum Großvater, Gespräch "geh ins Haus und hol dein Schwert"; dann ins Haus (Ausgang 2) und
     // zurück (davinner Ausgang 0): davhouse steht dann auf room_state 2 (act2, Übung).
-    for (int i = 0; i < 2000 && dlg.log.empty(); ++i) s.tick();
-    for (int i = 0; i < 40; ++i) s.tick();
-    s.submit(Command::use_exit(2, true));
-    for (int i = 0; i < 600 && s.room().name != "verdante/davinner"; ++i) s.tick();
-    for (int i = 0; i < 20; ++i) s.tick();
-    s.submit(Command::use_exit(0, true));
-    for (int i = 0; i < 600 && s.room().name != "verdante/davhouse"; ++i) s.tick();
+    training_act1(s, dlg);
     CombatSystem* cs = s.combat();
     const std::string room = "verdante/davhouse";
     std::printf("     nach Haus und zurück: %s, room_state %d, Takt %lld\n", s.room().name.c_str(),
                 s.vars().scene_field(room, GameVars::kRoomState), (long long)s.ticks());
     int shield_ticks = 0;
-    for (int i = 0; i < 20000; ++i) {
-        const Actor* d = s.primary_actor();
-        if (!d) break;
-        if (!dlg.pending.empty()) {
-            const std::string p = dlg.pending;
-            Command::Action a = Command::Action::None;
-            if (p == "attack") a = Command::Action::Slash;
-            else if (p == "lunge") a = Command::Action::Lunge;
-            else if (p == "swipe_r") a = Command::Action::SwipeRight;
-            else if (p == "swipe_l") a = Command::Action::SwipeLeft;
-            else if (p == "turn") a = Command::Action::Backslash;
-            else if (p == "dodge") a = Command::Action::Dodge;
-            else if (p == "shield") shield_ticks = 20;
-            if (a != Command::Action::None && cs->fighter(d->handle)->phase == Phase::Idle) {
-                s.submit(Command::act(a, 0));
-                dlg.pending.clear();
-            } else if (p == "shield") {
-                dlg.pending.clear();
-            }
-        }
-        if (shield_ticks > 0) {
-            s.submit(Command::act(Command::Action::Shield, 0));
-            --shield_ticks;
-        }
-        // Kampf: nächster Feind in Reichweite, sonst hingehen.
-        const int32_t foe = cs->nearest_hostile(d->handle, 3000, 0);
-        if (foe && dlg.pending.empty() && cs->fighter(d->handle)->phase == Phase::Idle && i % 4 == 0 &&
-            s.input_system() != 2)
-            s.submit(Command::act(Command::Action::Slash, foe));
+    for (int i = 0; i < 30000; ++i) {
+        if (!s.primary_actor()) break;
+        training_step(s, dlg, shield_ticks, i);
         s.tick();
         if (s.vars().scene_field(room, GameVars::kRoomState) == 3) {
             r.ticks = s.ticks();
@@ -530,7 +570,7 @@ TrainingResult run_training(const GameData& data) {
     return r;
 }
 
-bool has(const std::vector<std::string>& v, const std::string& x) { return std::find(v.begin(), v.end(), x) != v.end(); }
+bool has(const std::vector<std::string>& v, const std::string& x) { return std::find(v.begin(), v.end(), lower(x)) != v.end(); }
 
 }  // namespace
 

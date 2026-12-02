@@ -177,9 +177,11 @@ public:
 
     // Prüfhilfe: Gegner an einer Lage anlegen (sichtbar, wenn es die Figur gibt), Werte aus seinem Figurenskript.
     int32_t spawn_enemy(const std::string& id, const Vec3& pos);
-    // Gegner besiegt (damage.cpp): Todesanimation, dann verlässt er den Raum.
-    void note_defeat(int32_t actor);
-    bool defeated(int32_t actor) const { return dying_.count(actor) != 0; }
+    // Gegner besiegt (damage.cpp): Ereignis Defeat. animate (nur ohne CombatSystem): Todesanimation, dann verlässt er
+    // den Raum. Mit CombatSystem läuft der Tod über CombatSystem::kill (ein Weg für Kampf und Magie).
+    void note_defeat(int32_t actor, bool animate = true);
+    // Besiegt: Actor::dead (Kampf) oder Todesanimation der Magie ohne CombatSystem.
+    bool defeated(int32_t actor) const;
 
     // Länge eines Bildeffekts in Logiktakten (-1 Schleife).
     int64_t look_ticks(const SpriteLook& look);

@@ -1,11 +1,14 @@
 #include "game_combat.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 
 #include "assets/model.h"
 #include "core/log.h"
 #include "game/combat.h"
+#include "game/dialog_runner.h"
+#include "game/items_system.h"
 #include "game/game_session.h"
 #include "gfx/surface.h"
 
@@ -62,17 +65,26 @@ void install_combat_signals(GameSession& g, bool* party_dead) {
     if (!cs) return;
     cs->on_hero_died = [&g](int32_t hero) {
         const Actor* a = g.actor(hero);
-        log_line("Spielablauf (Platzhalter): Held %s ist gefallen", a ? a->id.c_str() : "?");
+        log_line("Kampf: Held %s ist gefallen", a ? a->id.c_str() : "?");
     };
     cs->on_party_dead = [party_dead]() {
-        log_line("Spielablauf (Platzhalter): alle Helden tot, Spiel vorbei");
+        log_line("Kampf: alle Helden tot, Spiel vorbei");
         if (party_dead) *party_dead = true;
     };
 }
 
-void CombatBot::start_dialog(const std::string& event, const std::string& trigger) {
-    if (event == "SYSTEM") pending_ = trigger;
-    else if (event == "s_dvdhur") talked_ = true;
+namespace {
+std::string lower(std::string v) {
+    for (char& c : v) c = char(std::tolower(static_cast<unsigned char>(c)));
+    return v;
+}
+}  // namespace
+
+// Ereignisnamen kommen in der Schreibung der ENG ("S_DVDHUR", "SYSTEM"), verglichen wird klein.
+void CombatBot::dialog_started(const std::string& event, const std::string& trigger, const std::string& /*topic*/) {
+    const std::string e = lower(event);
+    if (e == "system") pending_ = lower(trigger);
+    else if (e == "s_dvdhur") talked_ = true;
 }
 
 void CombatBot::update(GameSession& g, std::vector<Command>& out) {
@@ -80,6 +92,14 @@ void CombatBot::update(GameSession& g, std::vector<Command>& out) {
     CombatSystem* cs = g.combat();
     if (!d || !cs || !g.has_room()) return;
     const int64_t now = g.ticks();
+    // Echte Dialoge (DialogRunner): jede Zeile nach einer Lesezeit weiterklicken, Fragen mit Ja beantworten. Solange
+    // ein Dialog die Eingabe sperrt, nimmt der Kern keine Handlung an.
+    const DialogRunner& dlg = g.dialog();
+    if (dlg.phase() == DialogPhase::Line && now - dlg.line_start() >= kReadTicks)
+        out.push_back(Command::simple(Command::Kind::DialogNext));
+    else if (dlg.phase() == DialogPhase::Question)
+        out.push_back(Command::dialog_answer(true));
+    if (dlg.blocks_input()) return;
     if (g.room().name != room_) room_ = g.room().name, entered_at_ = now;
     const std::string house = "verdante/davhouse";
     // act1: nach dem Gespräch ins Haus (Ausgang 2), dort gleich wieder hinaus (Ausgang 0).
@@ -95,6 +115,25 @@ void CombatBot::update(GameSession& g, std::vector<Command>& out) {
         return;
     }
     if (room_ == "verdante/davinner" && talked_) {
+        // Im Haus holt David sein Schwert: Kurzschwert (16) und Holzschild (48) aus dem Rucksack ausrüsten
+        // (Kreismenü, Handbuch S. 10); davhouse act2 prüft get_char_item_if_equiped(HDAVID, 16).
+        if (items_ && now == entered_at_ + 5) {
+            // davhouse act1 nimmt beim Verlassen das Kurzschwert aus dem Rucksack (_on_exit, room_state 1:
+            // remove_item_from_pie(create_item(16))); wie David es in davinner zurückbekommt (Truhe, global_inventory_p),
+            // bildet der Gegenstände-Baustein noch nicht nach (offen). Der Autopilot gibt es ihm dann selbst.
+            const std::string key = ItemSystem::hero_key(*d);
+            bool has_sword = false;
+            for (const ItemInstance* it : items_->hero_items(key)) has_sword = has_sword || it->type == 16;
+            if (!has_sword) {
+                items_->give(key, 16);
+                log_line("Autopilot: Kurzschwert fehlt im Rucksack, gegeben");
+            }
+            for (const ItemInstance* it : items_->hero_items(ItemSystem::hero_key(*d)))
+                if ((it->type == 16 || it->type == 48) && !it->equipped) {
+                    const bool ok = items_->equip(ItemSystem::hero_key(*d), it->uid);
+                    log_line("Autopilot: Gegenstand %d ausrüsten: %s", it->type, ok ? "ja" : "nein");
+                }
+        }
         if (now == entered_at_ + 20) out.push_back(Command::use_exit(0, true));
         return;
     }

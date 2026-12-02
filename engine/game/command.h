@@ -52,7 +52,31 @@ struct Command {
     int hero = -1;           // SelectHero: Platz in der Gruppe
     bool add = false;        // SelectHero: hinzufügen
     Action action = Action::None;
-    int32_t target_actor = 0;  // Action: Kennung einer Figur, 0 = automatisch
+    int32_t target_actor = 0;  // Action: Kennung einer Figur, 0 = automatisch; Talk: angesprochene Figur
+    bool yes = false;          // DialogAnswer
+    std::vector<int32_t> heroes;  // DialogHeroes
+
+    static Command talk(int32_t actor) {
+        Command c;
+        c.kind = Kind::Talk;
+        c.target_actor = actor;
+        return c;
+    }
+    static Command dialog_answer(bool yes) {
+        Command c;
+        c.kind = Kind::DialogAnswer;
+        c.yes = yes;
+        return c;
+    }
+    static Command dialog_heroes(std::vector<int32_t> heroes) {
+        Command c;
+        c.kind = Kind::DialogHeroes;
+        c.heroes = std::move(heroes);
+        return c;
+    }
+    int orb = -1;            // SelectOrb: Kugel 0 bis 7 (Reihenfolge der item_table: Feuer ... Licht)
+    int level = -1;          // SelectOrb: Stufe 0 bis 2
+    bool area = false;       // CastSpell: Flächenzauber
     bool has_point = false;    // Action: `target` ist ein Bodenpunkt, zu dem sich der Held dreht (Klick ins Leere)
 
     static Command move_to(const Vec3& p, bool run) {

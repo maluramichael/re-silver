@@ -6,6 +6,7 @@
 
 #include "assets/game_data.h"
 #include "core/log.h"
+#include "game/dialog_runner.h"
 #include "game/combat.h"
 #include "game/game_api_impl.h"
 #include "game/magic.h"
@@ -63,6 +64,7 @@ GameSession::GameSession(const GameData& data, Sinks sinks)
     api_.reset(new GameApiImpl(*this));
     magic_.reset(new MagicSystem(*this));
     vm_.reset(new ScriptVm(*api_, vars_));
+    dialog_.reset(new DialogRunner(*this));
     sinks_.combat->attach(*this);
 }
 
@@ -130,6 +132,7 @@ void GameSession::reset_state() {
     dialog_->reset();
     vars_.clear();
     init_scene_fields();
+    magic_->reset();
     sinks_.combat->attach(*this);  // Kampfzustand zurücksetzen
 }
 
@@ -353,6 +356,14 @@ void GameSession::update_actor(Actor& a) {
 
 void GameSession::apply(const Command& c) {
     Actor* p = party_.empty() ? nullptr : find(party_[size_t(primary_)].handle);
+    // Während eines Dialogs (Eingabesystem 4) bewegt der Spieler niemanden (docs/module-dialoge.md).
+    if (dialog_->blocks_input() && (c.kind == Command::Kind::MoveTo || c.kind == Command::Kind::MoveDir ||
+                                    c.kind == Command::Kind::UseExit || c.kind == Command::Kind::Action ||
+                                    c.kind == Command::Kind::Talk))
+        return;
+    if (c.kind == Command::Kind::MoveTo || c.kind == Command::Kind::MoveDir || c.kind == Command::Kind::UseExit ||
+        c.kind == Command::Kind::Stop)
+        dialog_->cancel_talk();
     if (p && p->dead) p = nullptr;  // tote Helden nehmen keine Befehle an
     switch (c.kind) {
     case Command::Kind::MoveTo:
@@ -613,6 +624,8 @@ uint64_t GameSession::state_hash() const {
         fnv(h, a.anim.data(), a.anim.size());
         fnv_i(h, a.hp);
         fnv_i(h, a.dead);
+        fnv_i(h, a.mp);
+        fnv_i(h, a.shield);
     }
     for (uint32_t b = 0; b < GameVars::kGlobalCount; ++b) fnv_i(h, vars_.global(b));
     fnv(h, music_.data(), music_.size());

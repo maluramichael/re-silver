@@ -1,5 +1,6 @@
 #include "game/savegame.h"
 
+#include "game/combat.h"
 #include "game/dialog_runner.h"
 #include "game/magic.h"
 
@@ -162,6 +163,10 @@ std::vector<uint8_t> SaveAccess::save(const GameSession& s) {
         w.vec(a.move_dir), w.b(a.move_dir_active);
         w.i32(a.hp), w.i32(a.hp_max), w.i32(a.mp), w.i32(a.mp_max);
         w.f32(a.time_scale);  // Version 4
+        // Version 5: Kampffelder der Figur (Schild, Todesbild halten, tot, Gegner im Kampf).
+        w.i32(a.shield), w.i32(a.shield_max);
+        w.b(a.hold), w.b(a.dead);
+        w.i32(a.engaged);
     }
 
     w.count(s.room_anims_.size());
@@ -229,6 +234,13 @@ std::vector<uint8_t> SaveAccess::save(const GameSession& s) {
     s.magic_->write_state(magic);
     w.count(magic.size());
     w.bytes.insert(w.bytes.end(), magic.begin(), magic.end());
+
+    // Version 5: Kampf (Kämpfer je Figur mit Seite, KI, Ausrüstung, laufendem Angriff, Zeitpunkten; Zufall;
+    // Gruppe tot). Leer, wenn die Session einen fremden CombatSink hat.
+    std::vector<uint8_t> combat;
+    if (s.combat_) s.combat_->write_state(combat);
+    w.count(combat.size());
+    w.bytes.insert(w.bytes.end(), combat.begin(), combat.end());
     return w.bytes;
 }
 
@@ -278,6 +290,11 @@ void SaveAccess::load(GameSession& s, ByteView state) {
         a.move_dir = r.vec(), a.move_dir_active = r.b();
         a.hp = r.i32(), a.hp_max = r.i32(), a.mp = r.i32(), a.mp_max = r.i32();
         if (version >= 4) a.time_scale = r.f32();
+        if (version >= 5) {
+            a.shield = r.i32(), a.shield_max = r.i32();
+            a.hold = r.b(), a.dead = r.b();
+            a.engaged = r.i32();
+        }
         if (actors.count(a.handle)) throw std::runtime_error("Spielstand: Figur doppelt");
         actors[a.handle] = a;
     }
@@ -370,6 +387,12 @@ void SaveAccess::load(GameSession& s, ByteView state) {
         magic_state = r.take(r.count(0));
         s.magic_->read_state(magic_state, false);  // nur prüfen
     }
+    ByteView combat_state;
+    const bool has_combat = version >= 5;
+    if (has_combat) {
+        combat_state = r.take(r.count(0));
+        if (s.combat_ && combat_state.size) s.combat_->read_state(combat_state, false);  // nur prüfen
+    }
     if (r.remaining() != 0) throw std::runtime_error("Spielstand: Daten hinter dem Zustand");
     if (primary < 0 || (!party.empty() && primary >= int(party.size())))
         throw std::runtime_error("Spielstand: primärer Held außerhalb der Gruppe");
@@ -429,6 +452,11 @@ void SaveAccess::load(GameSession& s, ByteView state) {
     d.serial_ = serial, d.next_speech_ = next_speech;
     if (has_items && s.sinks_.items) s.sinks_.items->load_state(items_state);
     if (has_magic) s.magic_->read_state(magic_state, true);
+    // Kampf: nach den Figuren (Fighter::info kommt aus ihnen). Ältere Stände: Kämpfer neu anlegen.
+    if (s.combat_) {
+        if (has_combat && combat_state.size) s.combat_->read_state(combat_state, true);
+        else s.combat_->rebuild_from_actors();
+    }
 
     // Ton: Musik und Raumgeräusche in Schleife wieder anwerfen (gleiche Kennungen wie vorher).
     s.sinks_.audio->play_music(s.music_);

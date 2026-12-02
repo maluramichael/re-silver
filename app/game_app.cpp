@@ -1,4 +1,6 @@
 #include "game_app.h"
+#include "game_dialog.h"
+#include "game_items_ui.h"
 #include "game_combat.h"
 
 #include <windows.h>
@@ -25,6 +27,7 @@
 #include "audio/sound_table.h"
 #include "core/file.h"
 #include "core/log.h"
+#include "game/dialog_runner.h"
 #include "game/combat.h"
 #include "game/game_session.h"
 #include "game/input.h"
@@ -59,6 +62,12 @@ struct Options {
     std::string shot;
     double shot_at = 1;
     bool mute = false;
+    std::vector<std::string> items;  // GameItemsUi::apply_options: Paare (Schalter, Wert)
+    // Magie (docs/module-magie.md): Kugeln der Gruppe, Stufe, Gegner zum Ausprobieren, modernes Tastenschema.
+    std::vector<int> orbs;
+    int orb_level = 1;
+    std::vector<std::string> enemies;  // name:x,z
+    bool magic_modern = false;
     std::string controls = "classic";  // -controls classic|modern (Kampf, docs/module-kampf.md)
     bool combat_bot = false;           // -combat-bot: Autopilot für Bildbelege (app/game_combat.h)
 };
@@ -82,6 +91,18 @@ Options parse_options() {
         else if (a == "-shot") o.shot = next();
         else if (a == "-shot-at") o.shot_at = std::atof(next().c_str());
         else if (a == "-mute") o.mute = true;
+        else if (GameItemsUi::is_option(a)) o.items.push_back(a), o.items.push_back(next());
+        else if (a == "-orbs") {
+            const std::string v = next();
+            if (v == "all") for (int k = 0; k < kOrbCount; ++k) o.orbs.push_back(k);
+            else {
+                std::stringstream ss(v);
+                std::string item;
+                while (std::getline(ss, item, ',')) o.orbs.push_back(std::atoi(item.c_str()));
+            }
+        } else if (a == "-orb-level") o.orb_level = std::atoi(next().c_str());
+        else if (a == "-enemy") o.enemies.push_back(next());
+        else if (a == "-magic-modern") o.magic_modern = true;
         else if (a == "-controls") o.controls = next();
         else if (a == "-combat-bot") o.combat_bot = true;
         else throw std::runtime_error("unbekannte Option für -game: " + a);
@@ -307,8 +328,11 @@ public:
             } else {
                 sa.pose = model_rest_pose(*m);
             }
-            combat_attachments(g, a, m->nodes.size(), [this](const std::string& rel) { return model(rel); },
-                               sa.attachments);
+            // Helden: Waffe und Schild aus dem Rucksack (Gegenstände); andere Figuren: Ausrüstung des Kampfes.
+            if (items && a.hero) items->decorate(g, a, sa);
+            else
+                combat_attachments(g, a, m->nodes.size(), [this](const std::string& rel) { return model(rel); },
+                                   sa.attachments);
             list.push_back(std::move(sa));
         }
         if (items) items->add_ground(g, list);  // Gegenstände am Boden
@@ -504,7 +528,9 @@ int run_game_app() {
     for (const std::string& w : items.data().warnings) log_line("Gegenstände: %s", w.c_str());
     GameSession::Sinks sinks;
     sinks.audio = audio.get();
+    sinks.items = &items;
     CombatBot bot;
+    bot.set_items(&items);
     if (opt.combat_bot) sinks.dialog = &bot;
     GameSession g(data, sinks);
     Viewport view;
@@ -539,6 +565,8 @@ int run_game_app() {
     std::unique_ptr<InputScheme> input_scheme(opt.controls == "modern" ? static_cast<InputScheme*>(new ModernInput)
                                                                         : new ClassicInput);
     InputScheme& input = *input_scheme;
+    MagicInput magic_input(opt.magic_modern || opt.controls == "modern" ? MagicInput::Scheme::Modern
+                                                                         : MagicInput::Scheme::Classic);
     bool party_dead = false;
     install_combat_signals(g, &party_dead);
     log_line("Steuerung: %s", opt.controls.c_str());
@@ -582,7 +610,8 @@ int run_game_app() {
                 if (e.kind == "shift") script_shift = e.key != 0;
                 if (e.kind == "hold") script_keys[e.key & 0xff] = true, in.ui.key_pressed[e.key & 0xff] = true;
                 if (e.kind == "release") script_keys[e.key & 0xff] = false;
-                if (e.kind == "press") in.ui.left_pressed = in.ui.left_down = true;
+                if (e.kind == "press") in.ui.left_pressed = in.ui.left_down = true, in.ctrl = in.ctrl || e.ctrl;
+                if (e.kind == "orb") g.submit(Command::select_orb(e.x, e.y));
                 if (e.kind == "rpress") in.ui.right_pressed = in.ui.right_down = true;
                 if (e.kind == "key") in.ui.key_pressed[e.key & 0xff] = true;
                 if (e.kind == "shot") shots.push_back(e.file);
@@ -592,7 +621,7 @@ int run_game_app() {
             in.ui.mouse_x = script_mx, in.ui.mouse_y = script_my;
             if (script_left) in.ui.left_down = true;
             if (script_right) in.ui.right_down = true;
-            in.ctrl = script_ctrl, in.shift = script_shift;
+            in.ctrl = script_ctrl || in.ctrl, in.shift = script_shift;  // ctrlclick (Magie) oder ctrl-Ereignis (Kampf)
             for (int k = 0; k < 256; ++k) in.key_down[k] = script_keys[k];
         } else {
             in.ui.time = t;
@@ -617,7 +646,19 @@ int run_game_app() {
         // Dialog zuerst (docs/module-dialoge.md), dann Gegenstände (Kreismenü, Inventar, Handel verbrauchen die
         // Eingabe; Klick auf Gegenstände im Raum), dann Porträts (Handbuch S. 6: Klick auf einen Helden), dann die Welt.
         std::vector<Command> cmds;
-        input.update(in, g, cmds);
+        if (!dialog_view.update(in.ui, g, cmds)) {
+            const bool items_took = items_ui.update(in, g);
+            const ui::PartyView pv = items_view();
+            const ui::HudAction ha = items_took ? ui::HudAction() : hud.update(in.ui, pv);
+            if (ha.kind != ui::HudAction::None) {
+                g.submit(Command::select_hero(ha.hero, ha.kind == ui::HudAction::AddHero || in.alt));
+                in.ui.left_pressed = in.ui.right_pressed = false;
+            }
+            if (!items_took) {
+                if (magic_input.update(in, g, cmds)) in.ui.left_pressed = false;  // Strg plus Klick: Zauber
+                input.update(in, g, cmds);
+            }
+        }
         if (opt.combat_bot) bot.update(g, cmds);
         for (const Command& c : cmds) {
             log_line("Takt %lld: Befehl %s", (long long)g.ticks(), describe(c).c_str());
@@ -640,11 +681,15 @@ int run_game_app() {
             log_room(g);
         }
 
-        renderer.draw(screen, g);
+        renderer.draw(screen, g, &items_ui);
         draw_combat_overlay(screen, g);
-        hud.draw(screen, party_view(g), in.ui.time);
-        const Hover hv = input.hover();
-        cursor.set_kind(hv.kind == Hover::Kind::Enemy ? ui::MouseCursor::Attack
+        const ui::PartyView shown = items_view();
+        hud.draw(screen, shown, in.ui.time);
+        items_ui.draw(screen, g, shown, in.ui.time);
+        dialog_view.draw(screen, g);
+        const Hover hv = g.dialog().blocks_input() ? Hover() : input.hover();
+        cursor.set_kind(hv.kind == Hover::Kind::Talk ? ui::MouseCursor::Talk
+                        : hv.kind == Hover::Kind::Enemy ? ui::MouseCursor::Attack
                         : hv.kind == Hover::Kind::Exit ? ui::MouseCursor::Exit
                         : hv.kind == Hover::Kind::ExitBlocked ? ui::MouseCursor::ExitBlocked
                                                              : ui::MouseCursor::Arrow);
@@ -682,22 +727,35 @@ int run_game_app() {
 // ---------------------------------------------------------------------------------------------------------
 // GameView: das Spiel ohne eigene Schleife, für den Spielablauf (app/game_shell.cpp). Gleiche Teile wie oben.
 
+namespace {
+constexpr int64_t kGameOverDelayTicks = 40;  // Todesanimation des letzten Helden zeigen, dann Game Over (eigene Wahl)
+}  // namespace
+
 struct GameView::Impl {
     Impl(const GameData& d, AudioDevice* device)
         : data(d), db(load_game_database(d)), items(db, load_items_data(d)),
-          audio(device ? new DeviceAudio(*device, d) : nullptr), session(d, sinks_for(audio.get(), &items)), assets(d),
-          hud(assets), cursor(assets.sprites("mouse")), renderer(new GameRenderer(d)), dialog_view(assets),
+          audio(device ? new DeviceAudio(*device, d) : nullptr), session(d, sinks_for(audio.get(), &items, &bot)),
+          assets(d), hud(assets), cursor(assets.sprites("mouse")), renderer(new GameRenderer(d)), dialog_view(assets),
           items_ui(d, assets, items) {
         for (const std::string& w : items.data().warnings) log_line("Gegenstände: %s", w.c_str());
         Viewport view;
         view.width = 640, view.height = 480;
         session.set_viewport(view);
+        bot.set_items(&items);
+        install_combat_signals(session, nullptr);  // Log; Game Over über GameView::party_dead
+        make_input();
     }
-    static GameSession::Sinks sinks_for(AudioSink* a, ItemSink* i) {
+    // Der Autopilot hört die Dialoge immer mit (DialogSink wirkt nicht auf die Logik), handelt aber nur, wenn an.
+    static GameSession::Sinks sinks_for(AudioSink* a, ItemSink* i, DialogSink* d) {
         GameSession::Sinks s;
         s.audio = a;
         s.items = i;
+        s.dialog = d;
         return s;
+    }
+    void make_input() {
+        input.reset(modern ? static_cast<InputScheme*>(new ModernInput) : new ClassicInput);
+        magic_input.reset(new MagicInput(modern ? MagicInput::Scheme::Modern : MagicInput::Scheme::Classic));
     }
     ui::PartyView party(bool energy_always) const {
         ui::PartyView v = party_view(session);
@@ -710,6 +768,7 @@ struct GameView::Impl {
     const GameDatabase db;
     ItemSystem items;
     std::unique_ptr<DeviceAudio> audio;
+    CombatBot bot;  // vor der Session: sie bekommt ihn als DialogSink
     GameSession session;
     ui::UiAssets assets;
     ui::Hud hud;
@@ -717,9 +776,12 @@ struct GameView::Impl {
     std::unique_ptr<GameRenderer> renderer;
     GameDialogView dialog_view;
     GameItemsUi items_ui;
-    ClassicInput input;
-    MagicInput magic_input{MagicInput::Scheme::Classic};
+    std::unique_ptr<InputScheme> input;
+    std::unique_ptr<MagicInput> magic_input;
+    bool bot_on = false;
+    bool modern = false;
     std::string last_room;
+    int64_t dead_ticks = 0;  // Takte seit dem Tod der Gruppe
 };
 
 GameView::GameView(const GameData& data, AudioDevice* audio) : impl_(new Impl(data, audio)) {}
@@ -734,7 +796,22 @@ void GameView::new_game() {
 
 void GameView::reset_renderer() {
     impl_->renderer.reset(new GameRenderer(impl_->data));
-    impl_->input = ClassicInput();
+    impl_->make_input();
+    impl_->dead_ticks = 0;
+}
+
+void GameView::set_modern_controls(bool modern) {
+    if (impl_->modern == modern && impl_->input) return;
+    impl_->modern = modern;
+    impl_->make_input();
+    log_line("Steuerung: %s", modern ? "modern" : "klassisch");
+}
+
+void GameView::set_combat_bot(bool on) { impl_->bot_on = on; }
+
+bool GameView::party_dead() const {
+    const CombatSystem* cs = impl_->session.combat();
+    return cs && cs->party_dead() && impl_->dead_ticks >= kGameOverDelayTicks;
 }
 
 void GameView::update(const InputFrame& frame, int ticks) {
@@ -752,15 +829,17 @@ void GameView::update(const InputFrame& frame, int ticks) {
             in.ui.left_pressed = in.ui.right_pressed = false;
         }
         if (!items_took) {
-            if (m.magic_input.update(in, g, cmds)) in.ui.left_pressed = false;  // Strg plus Klick: Zauber
-            m.input.update(in, g, cmds);
+            if (m.magic_input->update(in, g, cmds)) in.ui.left_pressed = false;  // Strg plus Klick: Zauber
+            m.input->update(in, g, cmds);
         }
     }
+    if (m.bot_on && g.has_room()) m.bot.update(g, cmds);
     for (const Command& c : cmds) {
         log_line("Takt %lld: Befehl %s", (long long)g.ticks(), describe(c).c_str());
         g.submit(c);
     }
     for (int i = 0; i < ticks; ++i) g.tick();
+    if (const CombatSystem* cs = g.combat()) m.dead_ticks = cs->party_dead() ? m.dead_ticks + ticks : 0;
     if (g.has_room() && g.room().name != m.last_room) {
         m.last_room = g.room().name;
         log_line("Takt %lld: jetzt in %s", (long long)g.ticks(), m.last_room.c_str());
@@ -777,16 +856,18 @@ void GameView::draw(Surface& s, const InputFrame& in, bool overlay) {
     }
     m.renderer->draw(s, g, &m.items_ui);
     if (!overlay) return;
+    draw_combat_overlay(s, g);  // Lebensbalken über Gegnern im Kampf (app/game_combat.h)
     const ui::PartyView pv = m.party(energy_always_);
     m.hud.draw(s, pv, in.ui.time);
     m.items_ui.draw(s, g, pv, in.ui.time);
     m.dialog_view.draw(s, g);
-    const Hover hv = g.dialog().blocks_input() ? Hover() : m.input.hover();
+    const Hover hv = g.dialog().blocks_input() ? Hover() : m.input->hover();
     m.cursor.set_kind(hv.kind == Hover::Kind::Talk ? ui::MouseCursor::Talk
+                      : hv.kind == Hover::Kind::Enemy ? ui::MouseCursor::Attack
                       : hv.kind == Hover::Kind::Exit ? ui::MouseCursor::Exit
                       : hv.kind == Hover::Kind::ExitBlocked ? ui::MouseCursor::ExitBlocked
                                                            : ui::MouseCursor::Arrow);
-    if (m.magic_input.cursor() >= 0) m.cursor.set_kind(m.magic_input.cursor());
+    if (m.magic_input->cursor() >= 0) m.cursor.set_kind(m.magic_input->cursor());
     if (m.items_ui.cursor_kind() >= 0) m.cursor.set_kind(m.items_ui.cursor_kind());
     m.items_ui.draw_cursor(s, in.ui.mouse_x, in.ui.mouse_y);
     m.cursor.update(in.ui.time);

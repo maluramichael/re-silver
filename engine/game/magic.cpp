@@ -746,13 +746,21 @@ int32_t MagicSystem::spawn_enemy(const std::string& id, const Vec3& pos) {
     return a.handle;
 }
 
-void MagicSystem::note_defeat(int32_t handle) {
+bool MagicSystem::defeated(int32_t handle) const {
+    const Actor* a = s_.actor(handle);
+    return (a && a->dead) || dying_.count(handle) != 0;
+}
+
+void MagicSystem::note_defeat(int32_t handle, bool animate) {
     Actor* a = s_.find(handle);
     if (!a) return;
     MagicEvent e;
     e.kind = MagicEvent::Kind::Defeat;
     e.tick = now(), e.other = handle;
     events_.push_back(e);
+    if (!animate) return;
+    // Ohne CombatSystem (fremder CombatSink): eigene Todesanimation wie vor dem Zusammenführen.
+    a->dead = true;
     if (a->hero) return;
     int64_t len = 30;
     if (a->set && !a->set->folder.empty()) {

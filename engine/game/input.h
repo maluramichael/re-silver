@@ -22,10 +22,12 @@ struct InputFrame {
 
 // Was unter der Maus liegt (für den Mauszeiger: Ausgangssymbol, gesperrter Ausgang, Handbuch S. 6).
 struct Hover {
-    enum class Kind { None, Floor, Exit, ExitBlocked, Enemy };
+    enum class Kind { None, Floor, Exit, ExitBlocked, Talk, Enemy };
     Kind kind = Kind::None;
     int exit = -1;
-    int32_t actor = 0;  // Enemy: Figur unter der Maus (mit Strg oder Umschalt, Handbuch S. 7: Schwertsymbol)
+    // Talk: Figur, die ein Klick anspricht (Mund-Zeiger, Handbuch S. 15); Enemy: Figur unter der Maus (mit Strg oder
+    // Umschalt, Handbuch S. 7: Schwertsymbol).
+    int32_t actor = 0;
 };
 
 // Austauschbares Eingabeschema: übersetzt Maus und Tasten in Commands. Die Logik kennt nur Commands.

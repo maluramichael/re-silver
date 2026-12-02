@@ -142,8 +142,8 @@ void CombatSystem::think(Fighter& f, Actor& a) {
     const float d = dist_xz(a.position, t->position);
 
     // Rückzug bei wenig Lebenspunkten (nur Feinde; Gefährten kämpfen bis zuletzt).
-    if (side(a.handle) == Side::Foe && p.retreat_below > 0 && f.hp_max > 0 && !f.forced &&
-        double(a.hp) / double(f.hp_max) < p.retreat_below && now >= f.retreat_until + 200) {
+    if (side(a.handle) == Side::Foe && p.retreat_below > 0 && a.hp_max > 0 && !f.forced &&
+        double(a.hp) / double(a.hp_max) < p.retreat_below && now >= f.retreat_until + 200) {
         Vec3 away = a.position - t->position;
         const float len = std::sqrt(away.x * away.x + away.z * away.z);
         if (len > 1) {

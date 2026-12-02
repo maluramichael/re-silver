@@ -184,7 +184,7 @@ bool party_defeated(const GameSession& s) {
     if (s.party().empty()) return false;
     for (const PartyMember& m : s.party()) {
         const Actor* a = s.actor(m.handle);
-        if (a && (a->hp > 0 || a->hp_max <= 0)) return false;  // ohne bekannte Werte gilt der Held als lebend
+        if (a && !a->dead && (a->hp > 0 || a->hp_max <= 0)) return false;  // ohne Werte gilt der Held als lebend
     }
     return true;
 }

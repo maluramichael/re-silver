@@ -145,6 +145,37 @@ bool ItemSystem::is_party_hero(const GameSession& s, int32_t handle) const {
     return false;
 }
 
+bool ItemSystem::hero_equipment(const GameSession& s, const Actor& hero, HeroEquipment& out) const {
+    if (!hero.hero || !is_party_hero(s, hero.handle)) return false;
+    const std::string key = hero_key(hero);
+    // Ein Held mit leerem Rucksack (etwa ein Gefährte, dem noch nichts gegeben wurde) kämpft mit seiner Grundwaffe
+    // aus dem Figurenskript (fn_84), bis er etwas trägt (eigene Regel, docs/module-kampf.md).
+    bool any = false;
+    for (const ItemInstance& it : state_.items)
+        if (it.place == ItemPlace::Hero && it.owner == key) any = true;
+    if (!any) return false;
+    if (const ItemInstance* w = equipped(key, EquipSlot::Weapon)) out.weapon = w->type;
+    if (const ItemInstance* r = equipped(key, EquipSlot::Ranged)) out.ranged = r->type;
+    if (const ItemInstance* sh = equipped(key, EquipSlot::Shield)) {
+        out.shield = sh->type;
+        out.shield_strength = sh->strength;
+    }
+    return true;
+}
+
+void ItemSystem::shield_worn(GameSession& s, const Actor& hero, int strength) {
+    (void)s;
+    const std::string key = hero_key(hero);
+    for (ItemInstance& it : state_.items) {
+        if (it.place != ItemPlace::Hero || it.owner != key || !it.equipped || slot_of(it.type) != EquipSlot::Shield)
+            continue;
+        it.strength = std::max(0, strength);
+        // Handbuch S. 11: ein Schild ohne Stärke zerbricht; er verschwindet aus dem Rucksack (eigene Regel).
+        if (it.strength <= 0) consume_one(it);
+        return;
+    }
+}
+
 bool ItemSystem::party_has(const GameSession& s, int type) const { return party_count(s, type) > 0; }
 
 int ItemSystem::party_count(const GameSession& s, int type) const {

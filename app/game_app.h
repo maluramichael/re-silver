@@ -31,6 +31,13 @@ public:
     // Nach dem Laden eines Spielstands: Darstellung neu aufbauen (Raumanimationen, Hintergrund).
     void reset_renderer();
     void set_energy_bars(bool always) { energy_always_ = always; }
+    // Steuerschema aus den Einstellungen (Settings::controls, docs/module-ablauf.md): klassisch (ClassicInput, Magie
+    // mit Strg plus Klick und F1 bis F3) oder modern (ModernInput: W/A/S/D, Aktionstasten; Magie 1 bis 8, Q, E).
+    void set_modern_controls(bool modern);
+    // Autopilot (app/game_combat.h, -combat-bot): spielt David durch den Übungskampf, für Bildbelege im Spielablauf.
+    void set_combat_bot(bool on);
+    // Alle Helden tot (CombatSystem::party_dead) und die Todesanimation gezeigt (2 s, eigene Wahl): Game Over.
+    bool party_dead() const;
 
 private:
     struct Impl;

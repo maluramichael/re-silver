@@ -5,7 +5,9 @@
 #include <string>
 #include <vector>
 
+#include "core/bytes.h"
 #include "core/vec3.h"
+#include "game/damage.h"
 #include "game/sinks.h"
 #include "gamedata/game_database.h"
 #include "gamedata/rules.h"
@@ -76,8 +78,10 @@ struct Fighter {
     int32_t forced = 0;           // char_attack: Ziel, bis fn_214
     int32_t target = 0;           // aktuelles Ziel der KI
     int weapon = -1, shield = -1, ranged = -1;  // Gegenstandsnummern (weapons.sct), -1 keiner
-    int hp_max = 1, mp_max = 0;
-    double mp = 0;
+    // Lebenspunkte stehen in Actor::hp/hp_max (eine Quelle für Kampf, Magie, Gegenstände, HUD) und gespiegelt im
+    // Objektfeld character_stats_p + 28 für die Skripte. hp_seen ist der Wert, den die Engine zuletzt dorthin
+    // geschrieben hat: weicht das Feld davon ab, hat ein Skript es gesetzt ("gamevar HP = int 8"), und der Wert gilt.
+    int32_t hp_seen = -1;
     Phase phase = Phase::Idle;
     int64_t phase_start = 0;
     int phase_frames = 0;         // Länge der Kampfanimation in Takten
@@ -164,6 +168,21 @@ public:
     // Zielgenaue Schadensrechnung von außen (Tests): Zufall wird nicht gezogen, Treffer sicher.
     void set_always_hit(bool v) { always_hit_ = v; }
 
+    // Schaden und Heilung von außen (game/damage.h: Magie, Skripte, Fallen). Derselbe Weg wie ein Nahkampftreffer:
+    // Lebenspunkte, Merker "getroffen" (character_combat_p + 60), Trefferzähler, der Getroffene wird aufmerksam,
+    // Trefferanimation, bei 0 der Tod über kill(). d.amount ist schon nach Rüstung (der Aufrufer rechnet).
+    DamageResult take_damage(int32_t target, const DamageInfo& d);
+    int heal(int32_t target, int amount);
+    // Lebenspunkte setzen (Actor::hp und Objektfeld zugleich).
+    void set_hp(Actor& a, int hp);
+
+    // Spielstand (engine/game/combat_state.cpp, Spielstand Version 5): Kämpfer, Zufall, Gruppe tot. read_state wirft
+    // bei kaputten Daten, ohne etwas zu ändern (apply = false: nur prüfen).
+    void write_state(std::vector<uint8_t>& out) const;
+    void read_state(ByteView in, bool apply = true);
+    // Spielstände bis Version 4 (ohne Kampfzustand): Kämpfer für alle Figuren neu anlegen, Lebenspunkte behalten.
+    void rebuild_from_actors();
+
     // Signale an den Spielablauf (Platzhalter-Rückrufe, docs/module-kampf.md): ein Held stirbt, alle Helden tot.
     std::function<void(int32_t hero)> on_hero_died;
     std::function<void()> on_party_dead;
@@ -178,6 +197,7 @@ private:
     const Actor* actor(int32_t handle) const;
     void init_fighter(Fighter& f, Actor& a);
     void sync_actor(Fighter& f, Actor& a);
+    void sync_equipment(Fighter& f, Actor& a);
 
     // Kampfhandlungen
     bool start_attack(Fighter& f, Actor& a, int32_t code, int32_t target, bool has_point, const Vec3& point);
@@ -186,6 +206,9 @@ private:
     void raise_shield(Fighter& f, Actor& a, int ticks);
     void resolve_hit(Fighter& f, Actor& a);
     void apply_hit(Fighter& attacker, Actor& aa, Fighter& victim, Actor& va, int damage, int32_t code);
+    // Gemeinsamer Teil aller Treffer (Nahkampf, Fernkampf, Magie): bucht `amount` (nach Rüstung), Merker, Zähler,
+    // Aufmerksamkeit, Trefferanimation oder Tod. source 0 = ohne Angreifer.
+    DamageResult book_damage(Fighter& v, Actor& va, int32_t source, int amount, int32_t code, bool animate);
     void kill(Fighter& f, Actor& a);
     void play_combat_anim(Fighter& f, Actor& a, const std::string& path, uint32_t frames, Phase phase, bool hold);
     const AnimEntry* attack_entry(const Fighter& f, int slot) const;

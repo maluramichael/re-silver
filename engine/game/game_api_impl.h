@@ -125,8 +125,18 @@ public:
 
     // ---- Dialog (game/dialog_runner.h, docs/module-dialoge.md) ----
     int32_t start_dialog(int32_t start_dialog, int32_t end_dialog) override;
-    int32_t fn_109() override;
+    int32_t load_next_dialog(int32_t dialog_name_ptr_1, int32_t dialog_name_ptr_2) override;
     int32_t resume_conversation() override;
+    int32_t fn_264(int32_t a0) override;
+    int32_t fn_268(int32_t a0, int32_t a1) override;
+    int32_t load_dialog_by_number(int32_t dialog_name_ptr_1, int32_t dialog_name_ptr_2, int32_t dialog) override;
+    int32_t fn_74() override;
+    int32_t fn_109() override;
+    int32_t fn_219() override;
+    int32_t fn_295(int32_t a0) override;
+    int32_t fn_92(int32_t a0) override;
+    int32_t fn_101(int32_t a0, int32_t a1) override;
+    int32_t fn_171(int32_t a0, int32_t a1) override;
 
     // ---- Sonstiges ----
     int32_t get_input_sys() override;
@@ -145,7 +155,6 @@ private:
     std::vector<std::string> anims_;   // load_anim: Namen, Kennung = kAnimBase + Index
     int32_t next_sound_ = 1;
     int32_t next_room_anim_ = 1;
-    int32_t dialog_part_ = 0;   // Platzhalter fn_109: zuletzt erreichte Unterbrechung des Gesprächs
 };
 
 }  // namespace silver::game

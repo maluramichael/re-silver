@@ -266,9 +266,12 @@ void CombatSystem::init_fighter(Fighter& f, Actor& a) {
         set_stat(a, 32, s.magic);
         set_stat(a, 44, s.armour);
     }
-    f.hp_max = std::max(1, stat(a, 28));
-    f.mp_max = std::max(0, stat(a, 32));
-    f.mp = f.mp_max;
+    // Lebenspunkte: Actor::hp/hp_max sind die Quelle, das Objektfeld + 28 der Spiegel für die Skripte.
+    a.hp = std::max(0, stat(a, 28));
+    a.hp_max = std::max(1, a.hp);
+    f.hp_seen = a.hp;
+    // Magie: Actor::mp/mp_max führt MagicSystem (Kosten, Erholung); hier nur der Anfangswert, wenn die Figur keinen hat.
+    if (a.mp_max <= 0 && stat(a, 32) > 0) a.mp = a.mp_max = stat(a, 32);
     // Ausrüstung: Gegner aus chartemp.sct (ausgerüstete Gegenstände), sonst die Grundwaffe des Figurenskripts.
     if (f.enemy_type >= 0 && db_) {
         if (const EnemyType* e = db_->enemy(f.enemy_type))
@@ -282,12 +285,51 @@ void CombatSystem::init_fighter(Fighter& f, Actor& a) {
     sync_actor(f, a);
 }
 
+// Abgleich Actor::hp mit dem Objektfeld character_stats_p + 28: hat ein Skript das Feld seit dem letzten Abgleich
+// gesetzt (aftastep "gamevar HP = int 8"), gilt der Wert des Skripts; sonst gilt Actor::hp (Magie, Gegenstände,
+// Tests ändern dort) und wird ins Feld geschrieben.
 void CombatSystem::sync_actor(Fighter& f, Actor& a) {
-    a.hp = std::max(0, stat(a, 28));
-    if (a.hp > f.hp_max) f.hp_max = a.hp;
-    a.hp_max = f.hp_max;
-    a.mp = int(f.mp);
-    a.mp_max = f.mp_max;
+    const int field = stat(a, 28);
+    if (f.hp_seen >= 0 && field != f.hp_seen) a.hp = field;
+    if (a.hp < 0) a.hp = 0;
+    if (a.hp > a.hp_max) a.hp_max = a.hp;
+    if (field != a.hp) set_stat(a, 28, a.hp);
+    f.hp_seen = a.hp;
+}
+
+void CombatSystem::set_hp(Actor& a, int hp) {
+    a.hp = std::max(0, hp);
+    if (a.hp > a.hp_max) a.hp_max = a.hp;
+    set_stat(a, 28, a.hp);
+    if (Fighter* f = get(a.handle)) f->hp_seen = a.hp;
+}
+
+// Ausrüstung der Helden aus dem Rucksack (ItemSink::hero_equipment, Gegenstände-Baustein): in jedem Takt abgleichen,
+// damit Schaden, Reichweite und Schildstärke dem Kreismenü folgen. Ohne Gegenstände-Baustein bleibt die eigene
+// Ausrüstung (Grundwaffe aus fn_84). Gegner behalten immer ihre Kampfausrüstung aus chartemp.sct.
+void CombatSystem::sync_equipment(Fighter& f, Actor& a) {
+    if (!a.hero || !s_->sinks_.items) return;
+    ItemSink::HeroEquipment eq;
+    if (!s_->sinks_.items->hero_equipment(*s_, a, eq)) return;
+    if (f.weapon != eq.weapon) {
+        if (f.weapon >= 0) unequip(a.handle, f.weapon);
+        if (eq.weapon >= 0) equip(a.handle, eq.weapon);
+        f.weapon = eq.weapon;
+    }
+    if (f.ranged != eq.ranged) {
+        if (f.ranged >= 0) unequip(a.handle, f.ranged);
+        if (eq.ranged >= 0) equip(a.handle, eq.ranged);
+        f.ranged = eq.ranged;
+    }
+    if (f.shield != eq.shield) {
+        if (f.shield >= 0) unequip(a.handle, f.shield);
+        if (eq.shield >= 0) equip(a.handle, eq.shield);
+        f.shield = eq.shield;
+    }
+    if (f.shield >= 0) {
+        const int strength = eq.shield_strength < 0 ? a.shield_max : eq.shield_strength;
+        a.shield = std::min(a.shield_max, std::max(0, strength));
+    }
 }
 
 void CombatSystem::room_entered() {
@@ -669,33 +711,54 @@ void CombatSystem::apply_hit(Fighter& att, Actor& aa, Fighter& v, Actor& va, int
         const int rest = rules::shield_absorb(va.shield, damage);
         sound_block(va);
         event(CombatEvent::Blocked, aa.handle, va.handle, code, damage - rest);
+        // Helden: die Stärke gehört zum Schild im Rucksack (Gegenstände-Baustein), der ihn bei 0 zerbricht.
+        if (va.hero && s_->sinks_.items) s_->sinks_.items->shield_worn(*s_, va, va.shield);
         if (va.shield <= 0) unequip(va.handle, v.shield);  // zerbrochen
         if (rest <= 0) return;
         damage = rest;
     }
-    damage = rules::apply_armour(damage, stats(va));
-    int hp = stat(va, 28) - damage;
-    const Fighter* af = &att;
-    if ((v.type & kTypeSparring) && (af->type & kTypeSparring)) hp = std::max(1, hp);  // Übungskampf: nicht tödlich
-    set_stat(va, 28, hp);
+    (void)att;
+    book_damage(v, va, aa.handle, rules::apply_armour(damage, stats(va)), code, true);
+}
+
+DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, int amount, int32_t code,
+                                       bool animate) {
+    DamageResult r;
+    if (va.dead || va.gone) return r;
+    r.valid = true;
+    // Figuren ohne Werte (unsichtbare Gegner) bekommen 1 Lebenspunkt, damit sie besiegbar sind (eigene Regel aus
+    // game/damage.h).
+    if (va.hp_max <= 0 && va.hp <= 0) va.hp_max = 1, set_hp(va, 1);
+    amount = std::max(0, amount);
+    int hp = va.hp - amount;
+    Fighter* att = source ? get(source) : nullptr;
+    Actor* aa = source ? actor(source) : nullptr;
+    // Übungskampf (beide mit 0x04000000): nicht tödlich (eigene Regel).
+    if (att && (v.type & kTypeSparring) && (att->type & kTypeSparring)) hp = std::max(1, hp);
+    hp = std::max(0, hp);
+    r.dealt = va.hp - hp;
+    set_hp(va, hp);
     s_->vars_.set_object_field(va.handle, 4, 60, 1);  // character_combat_p+60: getroffen (belegt, combat.h)
-    ++att.hits_dealt;
+    if (att) ++att->hits_dealt;
     ++v.hits_taken;
-    event(CombatEvent::Hit, aa.handle, va.handle, code, damage);
-    log_line("Takt %lld: %s trifft %s (Code %d, %d Schaden, noch %d)", (long long)s_->tick_, aa.id.c_str(),
-             va.id.c_str(), code, damage, std::max(0, hp));
+    event(CombatEvent::Hit, source, va.handle, code, r.dealt);
+    log_line("Takt %lld: %s trifft %s (Code %d, %d Schaden, noch %d)", (long long)s_->tick_,
+             aa ? aa->id.c_str() : "?", va.id.c_str(), code, r.dealt, hp);
     sound_hit(v, va);
     v.alarmed = true;
     // Eigene Regel: ein angehaltener Feind (freeze_enemy, fn_1) wacht auf, wenn er getroffen wird; ausgenommen der
-    // Übungskampf und Figuren mit festem Ziel (char_attack), die das Skript führt.
+    // Übungskampf und Figuren mit festem Ziel (char_attack), die das Skript führt. Gilt für Hiebe, Pfeile und Zauber.
     if (!v.ai && !v.forced && !(v.type & kTypeSparring) && side(va.handle) == Side::Foe) v.ai = true;
-    if (v.ai && !v.forced && !v.target) v.target = aa.handle;
+    if (v.ai && !v.forced && !v.target && aa) v.target = source;
     if (hp <= 0) {
         kill(v, va);
-        return;
+        r.killed = true;
+        return r;
     }
+    if (!animate) return r;
     // Trefferanimation nach der Richtung des Angreifers: 21 HitFace (vorn), 65 HitBack, 66 HitL, 67 HitR
-    // (gen_anim.sct, Aktion vermutet nach den Namen).
+    // (gen_anim.sct, Aktion vermutet nach den Namen). Ohne Angreifer von vorn.
+    const float from = aa ? wrap180(yaw_to(va.position, aa->position, va.yaw) - va.yaw) : 0.0f;
     int slot = 21;
     if (std::fabs(from) > 135) slot = 65;
     else if (from > 45) slot = 66;
@@ -705,16 +768,32 @@ void CombatSystem::apply_hit(Fighter& att, Actor& aa, Fighter& v, Actor& va, int
     if (!e) e = move_entry(v, 64);
     if (const AnimInfo* info = e ? s_->chars_.anim_file(e->file) : nullptr)
         play_combat_anim(v, va, info->path, info->frames, Phase::Hit, false);
+    return r;
+}
+
+DamageResult CombatSystem::take_damage(int32_t target, const DamageInfo& d) {
+    Fighter* v = get(target);
+    Actor* va = actor(target);
+    if (!s_ || !v || !va) return DamageResult();
+    // Zauber und Pfeile spielen die Trefferanimation wie ein Hieb; Schaden aus Skripten (Fallen) ebenso.
+    return book_damage(*v, *va, d.source, d.amount, 0, true);
+}
+
+int CombatSystem::heal(int32_t target, int amount) {
+    Actor* a = actor(target);
+    if (!a || a->gone || a->dead || amount <= 0) return 0;
+    const int before = a->hp;
+    set_hp(*a, std::min(a->hp_max > 0 ? a->hp_max : a->hp + amount, a->hp + amount));
+    return a->hp - before;
 }
 
 void CombatSystem::kill(Fighter& f, Actor& a) {
     if (a.dead) return;
     a.dead = true;
-    a.hp = 0;
     a.engaged = 0;
     a.follow = 0;
     a.waypoints.clear();
-    set_stat(a, 28, 0);
+    set_hp(a, 0);
     f.forced = f.target = 0;
     f.pending_action = 0;
     for (auto& kv : fighters_) {
@@ -788,8 +867,16 @@ void CombatSystem::tick() {
             if (f.phase == Phase::Dead && !a->hero && now >= f.dead_at + kCorpseTicks) a->gone = true;
             continue;
         }
-        // Magie erholt sich langsam (rules::magic_regen, Handbuch S. 13).
-        if (f.mp < f.mp_max) f.mp = std::min(double(f.mp_max), f.mp + rules::magic_regen(stats(*a)) / 20.0);
+        // Lebenspunkte und Ausrüstung abgleichen (Skripte, Gegenstände, Magie haben seit dem letzten Takt geändert).
+        // Magie und ihre Erholung führt MagicSystem (Actor::mp), nicht der Kampf.
+        const int32_t hp_before = f.hp_seen;
+        sync_actor(f, *a);
+        sync_equipment(f, *a);
+        if (hp_before > 0 && a->hp <= 0) {
+            // Auf 0 gesetzt ohne Treffer (Skript, Gegenstand): derselbe Tod wie nach einem Hieb.
+            kill(f, *a);
+            continue;
+        }
 
         // Eine Skriptanimation (play_char_anim) oder ein Gehbefehl hat die Kampfanimation ersetzt.
         if (f.phase != Phase::Idle && f.phase != Phase::Shield && !a->one_shot && elapsed < f.phase_frames)
@@ -936,10 +1023,10 @@ bool CombatSystem::script_call(uint32_t function, const int32_t* args, size_t ar
         set_stat(*a, 16, s.ranged);
         set_stat(*a, 20, s.wisdom);
         set_stat(*a, 24, s.constitution);
-        set_stat(*a, 28, s.hp);
+        a->hp_max += std::max(0, s.hp - hp_before);
         set_stat(*a, 32, s.magic);
-        f->hp_max += std::max(0, s.hp - hp_before);
-        f->mp_max = std::max(f->mp_max, s.magic);
+        set_hp(*a, s.hp);
+        a->mp_max = std::max(a->mp_max, s.magic);
         return true;
     }
     default: return false;

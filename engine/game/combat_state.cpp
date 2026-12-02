@@ -1,0 +1,175 @@
+// Spielstand des Kampfs (game/savegame.cpp, Spielstand Version 5): alles aus CombatSystem, was die Logik bestimmt.
+// Nicht dabei: Fighter::info (ergibt sich aus der Figur bzw. dem Gegnertyp neu), events_ (Protokoll für Tests und
+// Darstellung, wirkt nicht auf den Ablauf), default_weapons_ (Zwischenspeicher aus den Figurenskripten), die Rückrufe
+// on_hero_died/on_party_dead (setzt die Ansicht) und always_hit_ (Prüfhilfe). Die Figurenfelder (hp, shield, hold,
+// dead, engaged) speichert SaveAccess mit den Figuren.
+// Feldfolge fest, little-endian wie x86; read wirft bei zu kurzen oder unplausiblen Daten, ohne etwas zu ändern.
+#include <map>
+#include <stdexcept>
+
+#include "game/combat.h"
+#include "game/game_session.h"
+
+namespace silver::game {
+namespace {
+
+constexpr uint32_t kCombatStateVersion = 1;
+
+class Out {
+public:
+    explicit Out(std::vector<uint8_t>& b) : b_(b) {}
+    template <typename T>
+    void raw(const T& v) {
+        const uint8_t* p = reinterpret_cast<const uint8_t*>(&v);
+        b_.insert(b_.end(), p, p + sizeof(T));
+    }
+    void i32(int32_t v) { raw(v); }
+    void u32(uint32_t v) { raw(v); }
+    void i64(int64_t v) { raw(v); }
+    void f32(float v) { raw(v); }
+    void u8(uint8_t v) { raw(v); }
+    void b(bool v) { u8(v ? 1 : 0); }
+
+private:
+    std::vector<uint8_t>& b_;
+};
+
+class In {
+public:
+    explicit In(ByteView v) : r_(v) {}
+    int32_t i32() { return r_.i32(); }
+    uint32_t u32() { return r_.u32(); }
+    int64_t i64() { return r_.read<int64_t>(); }
+    float f32() { return r_.read<float>(); }
+    uint8_t u8() { return r_.u8(); }
+    bool b() { return r_.u8() != 0; }
+    size_t count(size_t min_bytes) {
+        const uint32_t n = u32();
+        if (n > r_.remaining() / (min_bytes ? min_bytes : 1))
+            throw std::runtime_error("Kampf im Spielstand: Anzahl unplausibel");
+        return n;
+    }
+    size_t remaining() const { return r_.remaining(); }
+
+private:
+    ByteReader r_;
+};
+
+}  // namespace
+
+void CombatSystem::write_state(std::vector<uint8_t>& out) const {
+    Out o(out);
+    o.u32(kCombatStateVersion);
+    o.u32(rng_);
+    o.b(party_dead_);
+    o.u32(uint32_t(fighters_.size()));
+    for (const auto& kv : fighters_) {
+        const Fighter& f = kv.second;
+        o.i32(f.handle);
+        o.i32(f.enemy_type);
+        o.u8(uint8_t(f.prefix));
+        o.i32(f.ai_level);
+        o.i32(f.type);
+        o.b(f.ai), o.b(f.alarmed);
+        o.i32(f.forced), o.i32(f.target);
+        o.i32(f.weapon), o.i32(f.shield), o.i32(f.ranged);
+        o.i32(f.hp_seen);
+        o.u8(uint8_t(f.phase));
+        o.i64(f.phase_start);
+        o.i32(f.phase_frames);
+        o.i32(f.code);
+        o.u8(uint8_t(f.kind));
+        o.i32(f.hit_frame);
+        o.b(f.hit_done);
+        o.f32(f.reach), o.f32(f.arc_min), o.f32(f.arc_max);
+        o.i32(f.victim);
+        o.i64(f.shield_until);
+        o.i64(f.next_think), o.i64(f.cooldown_until), o.i64(f.repath_at), o.i64(f.retreat_until);
+        o.i64(f.dead_at);
+        o.i32(f.pending_action), o.i32(f.pending_target);
+        o.i64(f.pending_until);
+        o.i32(f.hits_taken), o.i32(f.hits_dealt);
+    }
+}
+
+void CombatSystem::read_state(ByteView view, bool apply) {
+    In in(view);
+    if (in.u32() != kCombatStateVersion) throw std::runtime_error("Kampf im Spielstand: unbekannte Fassung");
+    const uint32_t rng = in.u32();
+    const bool party_dead = in.b();
+    std::map<int32_t, Fighter> fighters;
+    for (size_t n = in.count(100); n > 0; --n) {
+        Fighter f;
+        f.handle = in.i32();
+        f.enemy_type = in.i32();
+        f.prefix = char(in.u8());
+        f.ai_level = in.i32();
+        f.type = in.i32();
+        f.ai = in.b(), f.alarmed = in.b();
+        f.forced = in.i32(), f.target = in.i32();
+        f.weapon = in.i32(), f.shield = in.i32(), f.ranged = in.i32();
+        f.hp_seen = in.i32();
+        const uint8_t phase = in.u8();
+        if (phase > uint8_t(Phase::Dead)) throw std::runtime_error("Kampf im Spielstand: unbekannte Phase");
+        f.phase = Phase(phase);
+        f.phase_start = in.i64();
+        f.phase_frames = in.i32();
+        f.code = in.i32();
+        f.kind = rules::AttackKind(in.u8());
+        f.hit_frame = in.i32();
+        f.hit_done = in.b();
+        f.reach = in.f32(), f.arc_min = in.f32(), f.arc_max = in.f32();
+        f.victim = in.i32();
+        f.shield_until = in.i64();
+        f.next_think = in.i64(), f.cooldown_until = in.i64(), f.repath_at = in.i64(), f.retreat_until = in.i64();
+        f.dead_at = in.i64();
+        f.pending_action = in.i32(), f.pending_target = in.i32();
+        f.pending_until = in.i64();
+        f.hits_taken = in.i32(), f.hits_dealt = in.i32();
+        if (fighters.count(f.handle)) throw std::runtime_error("Kampf im Spielstand: Kämpfer doppelt");
+        fighters[f.handle] = f;
+    }
+    if (in.remaining() != 0) throw std::runtime_error("Kampf im Spielstand: Daten hinter dem Zustand");
+    if (!apply) return;
+    rng_ = rng;
+    party_dead_ = party_dead;
+    events_.clear();
+    fighters_ = std::move(fighters);
+    // Fighter::info aus der Figur (Modell und Werte aus engine/gamedata) bzw. dem Gegnertyp, wie in actor_created.
+    for (auto& kv : fighters_) {
+        Fighter& f = kv.second;
+        const Actor* a = actor(f.handle);
+        f.info = a && a->set ? a->set->info : nullptr;
+        if (!f.info && db_ && f.enemy_type >= 0)
+            if (const EnemyType* e = db_->enemy(f.enemy_type))
+                if (e->character >= 0 && size_t(e->character) < db_->characters.size())
+                    f.info = &db_->characters[size_t(e->character)];
+    }
+}
+
+// Ohne Kämpfer im Stand (Spielstände bis Version 4): jede Figur wie frisch angelegt, aber mit ihren gespeicherten
+// Lebenspunkten. Kampfzustände (laufende Hiebe, Ziele) gab es dort nicht.
+void CombatSystem::rebuild_from_actors() {
+    fighters_.clear();
+    events_.clear();
+    party_dead_ = false;
+    for (auto& kv : s_->actors_) {
+        Actor& a = kv.second;
+        const int32_t hp = a.hp, hp_max = a.hp_max;
+        // Gegnertyp: die Figur trägt den Eintragsnamen aus chartemp.sct als Kennung ("fsgrunt", enemy_character).
+        int32_t type = -1;
+        if (a.enemy && db_)
+            for (const EnemyType& e : db_->enemies)
+                if (e.template_name == a.id) {
+                    type = e.id;
+                    break;
+                }
+        actor_created(a.handle, type);
+        if (get(a.handle) && hp_max > 0) {
+            a.hp_max = hp_max;
+            set_hp(a, hp);
+        }
+    }
+}
+
+}  // namespace silver::game

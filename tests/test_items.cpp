@@ -11,6 +11,7 @@
 #include "assets/game_data.h"
 #include "check.h"
 #include "core/file.h"
+#include "game/combat.h"
 #include "game/game_api_impl.h"
 #include "game/game_session.h"
 #include "game/items_data.h"
@@ -452,4 +453,40 @@ SILVER_TEST(items_state_roundtrip) {
         threw = true;
     }
     check(threw, "abgeschnittene Daten werfen");
+}
+
+// Ausrüstung im Kampf (docs/module-kampf.md): für Helden ist der Rucksack die Quelle. Nicht ausgerüstet kämpft David
+// mit den Fäusten, nach dem Ausrüsten im Kreismenü mit Kurzschwert und Holzschild; Schaden am Schild landet in der
+// Stärke des Gegenstands im Rucksack.
+SILVER_TEST(items_combat_equipment) {
+    World w(game_dir);
+    w.items.new_game();
+    w.s.start_in("gno/boilarea", 0);
+    w.s.tick();
+    const CombatSystem* cs = w.s.combat();
+    const int32_t d = w.david_handle();
+    const float fist = cs->melee_reach(d);
+    check(cs->fighter(d)->weapon == -1 && cs->fighter(d)->shield == -1 && w.david().shield_max == 0,
+          fmt("Rucksack ohne Ausrüstung: keine Waffe im Kampf (Reichweite %.0f, Grundwaffe aus fn_84 gilt nicht)", fist));
+    int32_t sword = 0, shield = 0;
+    for (const ItemInstance* it : w.items.hero_items("david")) {
+        if (it->type == 16) sword = it->uid;
+        if (it->type == 48) shield = it->uid;
+    }
+    check(w.items.equip("david", sword) && w.items.equip("david", shield), "Kurzschwert und Holzschild ausgerüstet");
+    w.s.tick();
+    const ItemInfo* sh = w.items.info(48);
+    check(cs->fighter(d)->weapon == 16 && cs->melee_reach(d) > fist,
+          fmt("Kampf folgt dem Rucksack: Kurzschwert, Reichweite %.0f", cs->melee_reach(d)));
+    check(cs->fighter(d)->shield == 48 && sh && w.david().shield_max == std::max(1, sh->value_a) &&
+              w.david().shield == w.david().shield_max,
+          fmt("Holzschild: Stärke %.0f von %.0f", w.david().shield, w.david().shield_max));
+    // Stärke im Rucksack gesenkt (wie nach Treffern): der Kampf übernimmt sie im nächsten Takt.
+    for (ItemInstance& it : w.items.state().items)
+        if (it.uid == shield) it.strength = 7;
+    w.s.tick();
+    check(w.david().shield == 7, fmt("Schildstärke aus dem Rucksack: %.0f", w.david().shield));
+    w.items.unequip(sword);
+    w.s.tick();
+    check(cs->fighter(d)->weapon == -1, "Schwert abgelegt: wieder ohne Waffe");
 }

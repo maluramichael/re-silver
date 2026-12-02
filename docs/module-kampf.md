@@ -1,6 +1,6 @@
 # Modul Kampf (Meilenstein 4)
 
-Stand 02.12.2026, GOG-Fassung 1.23 deutsch. Der Kampf gehört zur Spiellogik (`engine/game`, ohne Fenster, deterministisch): Angriffe als `Command::Action` mit Animation aus den Spieldaten, Trefferzeitpunkt und Treffergeometrie, Schaden über `engine/gamedata/rules.h`, Schild, Ausweichen, Treffer- und Todesanimation, Töne, Gegner-KI und mitkämpfende Gefährten, Tod von Gegnern, Helden und Gruppe. Dazu die Figuren aus `engine/gamedata` im Spielkern (statt der vorläufigen Heuristik) und der Übungskampf in `verdante/davhouse` bis zu seinem Skriptende.
+Stand 02.12.2026, GOG-Fassung 1.23 deutsch, zusammengeführt mit Dialogen, Gegenständen, Magie und Spielständen (Abschnitte "Schaden und Heilung", "Spielstand", "Spielablauf"). Der Kampf gehört zur Spiellogik (`engine/game`, ohne Fenster, deterministisch): Angriffe als `Command::Action` mit Animation aus den Spieldaten, Trefferzeitpunkt und Treffergeometrie, Schaden über `engine/gamedata/rules.h`, Schild, Ausweichen, Treffer- und Todesanimation, Töne, Gegner-KI und mitkämpfende Gefährten, Tod von Gegnern, Helden und Gruppe. Dazu die Figuren aus `engine/gamedata` im Spielkern (statt der vorläufigen Heuristik) und der Übungskampf in `verdante/davhouse` bis zu seinem Skriptende.
 
 "Belegt" heißt: an den Spieldaten oder Skripten geprüft, steht im Test (`tests/test_combat.cpp`, Filter `combat_`). "Vermutet" heißt: Deutung ohne Gegenprobe am Original. "Eigene Regel" heißt: das Original ist nicht belegbar, die Engine legt fest. "Offen" heißt: unbekannt.
 
@@ -18,10 +18,11 @@ Stand 02.12.2026, GOG-Fassung 1.23 deutsch. Der Kampf gehört zur Spiellogik (`e
 | `engine/game/combat_ai.cpp` | Gegner-KI und Gefährten: Ziel wählen, nähern, angreifen, abwehren, zurückweichen |
 | `engine/game/combat_sounds.cpp` | Kampfgeräusche über `AudioSink::play_named` |
 | `engine/game/combat_input.cpp` | Strg-Gesten von `ClassicInput`, `ModernInput`, `actor_at`, `camera_ground_axes` |
+| `engine/game/combat_state.cpp` | Kampfzustand im Spielstand (Version 5), Neuaufbau für ältere Stände |
 | `engine/game/animation_set.*` | `CharacterLibrary` nimmt Modell, Bewegung, Werte und Figurnummer aus `engine/gamedata` (Rückfall: Heuristik) |
-| `app/game_combat.h/.cpp` | Waffe und Schild an der Figur, Lebensbalken über Gegnern, Platzhalter-Signale, Autopilot `-combat-bot` |
+| `app/game_combat.h/.cpp` | Waffe und Schild an Figuren außer Helden, Lebensbalken über Gegnern, Rückrufe für Heldentod und Tod der Gruppe (Log), Autopilot `-combat-bot` |
 
-Haken in gemeinsamen Dateien (klein, abgegrenzt): `sinks.h` (`CombatSink` erweitert, `AudioSink::play_named`), `command.h` (`Action::Ranged`, `has_point`), `game_session.*` (Kampffelder an `Actor`, `CombatSystem` als Freund und Besitz der Session, Aufrufe in Takt, Raumwechsel, Figur anlegen, `input_system()`), `game_api_impl.*` (Kampfabschnitt, `unhandled` an `CombatSink::script_call`, Tote zählen nicht in `get_char_handle`, `fn_25`, Dialog-Platzhalter `fn_109` und `resume_conversation`), `input.*` (Gestenzustand, `Hover::Kind::Enemy`, `InputFrame::key_down`), `app/game_app.cpp` (Optionen, Eingabeskript, Ton, Anhänge, Overlay, Zeiger).
+Haken in gemeinsamen Dateien (klein, abgegrenzt): `sinks.h` (`CombatSink` erweitert, `AudioSink::play_named`), `command.h` (`Action::Ranged`, `has_point`), `game_session.*` (Kampffelder an `Actor`, `CombatSystem` als Freund und Besitz der Session, Aufrufe in Takt, Raumwechsel, Figur anlegen, `input_system()`), `game_api_impl.*` (Kampfabschnitt, `unhandled` an `CombatSink::script_call`, Gegenstandsfunktionen ohne `ItemSink`-Antwort ebenfalls, Tote zählen nicht in `get_char_handle`, `fn_25`), `damage.cpp` (Schaden und Heilung über den Kampf), `sinks.h` (`ItemSink::hero_equipment`, `shield_worn`), `items_system.*` (Ausrüstung für den Kampf), `savegame.*` (Version 5), `input.*` (Gestenzustand, `Hover::Kind::Enemy`, `InputFrame::key_down`), `app/game_app.cpp` (Optionen, Eingabeskript, Ton, Anhänge, Overlay, Zeiger, in `run_game_app` und `GameView`), `app/game_shell.cpp` (Steuerschema, Game Over, `-combat-bot`).
 
 `GameSession` legt das `CombatSystem` selbst an, wenn kein `CombatSink` übergeben wird; ein Test kann eine abgeleitete Fassung übergeben. Alle Skriptfunktionen ohne eigene Methode in `GameApiImpl` gehen erst an `CombatSink::script_call`, dann an `NullApi`. Überschreibt ein anderer Baustein später eine dieser Funktionen in `GameApiImpl` (zum Beispiel `get_char_item_if_equiped` die Gegenstände), gilt automatisch dessen Fassung.
 
@@ -33,7 +34,6 @@ Belegt (Test `combat_data`):
 - David kommt aus den Spieldaten, Figurnummer 65536, HP 96.
 - Gegner sind sichtbar: `create_enemy(98, ...)` in davhouse act1 ergibt `hgrandad.` mit `chars/grandad/grandad.chr` und der Figurnummer 393216 aus `charstat.sct`.
 - Figurnummer eines Gegners = Nummer aus `charstat.sct` + zweites Argument von `create_enemy`. Beleg: davhouse act2 legt die Grunts mit `create_enemy(156, 0..3, ...)` an und wartet am Ende auf `!is_char_handle_in_level(4128768) && !is_char_handle_in_level(4128771)`; `sgrunt` hat 4128768 = 63 << 16, die beiden Nummern gehören zu den Grunts mit id 0 und 3, genau den zweien, die nach Fuges Abgang übrig bleiben.
-- Der Bewohner im Spielkern-Test `game_room_scripts` (Hauswart in gno/boilintr) wird mit dem Dialog-Platzhalter nach 100 Takten fertig und schickt David hinaus; der Test prüft deshalb nach 60 Takten.
 
 ## Angriffe
 
@@ -87,19 +87,23 @@ Weitere Belege aus derselben Übung: `fn_55(Figur, 26)` ist Ausweichen ("dodge")
 | 81, 263 | `set_char_template`, `play_char_ai_script` | KI an | vermutet: swamp7 friert die Sumpfwesen ein und weckt sie mit diesen beiden, wenn David einen Bereich betritt; die KI-Tabelle von 263 ist offen |
 | 129 | `get_num_of_enemies` | lebende Feinde | vermutet |
 | 150, 151 | `create_enemy(_through_door)` | Figur aus `chartemp.sct`, Ausrüstung, Figurnummer | belegt (oben) |
-| 174 | `get_char_item_if_equiped` | aus der Kampfausrüstung | Platzhalter bis zum Gegenstände-Baustein |
+| 174 | `get_char_item_if_equiped` | `ItemSystem` (Rucksack); nur ohne Gegenstände-Baustein aus der Kampfausrüstung | Rückfall für Sessions ohne `ItemSink` (Tests) |
 | 199 | `char_attack(src, dest)` | festes Ziel, auch ohne KI und gegen Nichtfeinde | vermutet (davhouse Übungskampf) |
 | 266 | `set_char_lvl` | `rules::level_up` bis zur Stufe | eigene Regel |
 | 25 | `func_19(Figur, Ziel)` | zum Ziel gehen, 120 davor stehen | vermutet: davhouse wartet danach mit `is_char_at_pos(..., 300)` |
-| 109, 223 | `func_6d`, `resume_conversation` | Platzhalter: Nummer der zuletzt erreichten Unterbrechung BREAKn | Dialog-Baustein ersetzt das; Beleg: `grafug` hat BREAK1, BREAK2, ..., das Skript wartet nach `start_dialog` auf 1, nach jedem `resume_conversation` auf 2, 3, 4 |
+| 109, 223 | `func_6d`, `resume_conversation` | `DialogRunner` (`docs/module-dialoge.md`) | Beleg: `grafug` hat BREAK1, BREAK2, ..., das Skript wartet nach `start_dialog` auf 1, nach jedem `resume_conversation` auf 2, 3, 4; der Übungskampf läuft damit durch (Test) |
 
 Nicht umgesetzt: die Bereichsprüfungen `func_d1`/`func_8a` (wecken in swamp7 die Sumpfwesen; ohne sie wachen angehaltene Feinde erst auf, wenn sie getroffen werden, eigene Regel), Gegnergeneratoren `run_enemy_generator` (164) und `run_wandering_generator` (165), `fn_23` (func_17, vermutet "drehe dich zu"), Fallenlassen von Gegenständen (`EnemyItem::dropped`).
 
 ## Grundwaffe und Ausrüstung
 
-Skript 0 von David, Großvater, Sekune und Vivienne ruft `fn_84(script_object, 16)`, Jug `fn_84(script_object, 20)` (belegt, Erhebung über die Übersetzungen; die Engine liest den Aufruf selbst mit einer eigenen VM und `set_trace`). Vermutet: die Waffe, die die Figur von Haus aus führt. Bis es Ausrüstung über das Kreismenü gibt (Gegenstände-Baustein), gilt sie als ausgerüstet; davhouse act2 fragt mit `get_char_item_if_equiped(David, 16)` nach genau diesem Kurzschwert. Gegner rüsten die Gegenstände aus `chartemp.sct` mit "ausgerüstet" = 1 aus. Schnittstelle für den Gegenstände-Baustein: `CombatSystem::equip(Figur, Gegenstand)` und `unequip`.
+Skript 0 von David, Großvater, Sekune und Vivienne ruft `fn_84(script_object, 16)`, Jug `fn_84(script_object, 20)` (belegt, Erhebung über die Übersetzungen; die Engine liest den Aufruf selbst mit einer eigenen VM und `set_trace`). Vermutet: die Waffe, die die Figur von Haus aus führt.
 
-Darstellung: Waffe an Knoten 39, Schild an Knoten 41 (`docs/module-szene.md`, vermutet), Modell aus `ItemInfo::model`.
+Ausrüstung der Helden: der Rucksack (`ItemSystem`, `docs/module-gegenstaende.md`) ist die Quelle. `CombatSystem` fragt in jedem Takt `ItemSink::hero_equipment` und gleicht Waffe, Fernwaffe und Schild mit `equip`/`unequip` ab: Schaden (Waffenwert), Reichweite (Wort 15) und Schildstärke folgen dem Kreismenü. Die Stärke des Schilds steht im Gegenstand (`ItemInstance::strength`); fängt der Schild einen Hieb, meldet der Kampf die neue Stärke über `ItemSink::shield_worn`, bei 0 zerbricht der Schild und verschwindet aus dem Rucksack (Handbuch S. 11, Verschwinden eigene Regel). Nichts ausgerüstet heißt Fäuste; die Grundwaffe aus `fn_84` gilt nur ohne Gegenstände-Baustein (Tests, fremde Senken) und für Helden mit leerem Rucksack (etwa ein Gefährte, dem noch nichts gegeben wurde; eigene Regel, damit er nicht mit Fäusten kämpft). Gegner behalten die Kampfausrüstung aus `chartemp.sct` ("ausgerüstet" = 1). Test `items_combat_equipment`: ohne Ausrüstung keine Waffe; Kurzschwert und Holzschild im Kreismenü ausgerüstet ergeben Waffe 16 mit größerer Reichweite und Schild 48 mit voller Stärke; eine im Rucksack gesenkte Stärke gilt im nächsten Takt; abgelegt wieder ohne Waffe.
+
+davhouse act2 fragt mit `get_char_item_if_equiped(David, 16)` nach dem Kurzschwert (belegt, Skript): im echten Spiel muss David es also ausrüsten. Das neue Spiel gibt ihm Kurzschwert und Holzschild nicht ausgerüstet (`ItemSystem::new_game`, eigene Regel des Gegenstände-Bausteins). Befund beim Zusammenführen: davhouse act1 nimmt beim Verlassen das Kurzschwert wieder aus dem Rucksack (`_on_exit`, room_state 1: `remove_item_from_pie(shrtswrd)` mit `shrtswrd = create_item(16)`, das bei `ItemSystem` die Kennung des Schwerts im Rucksack liefert), und davinner wartet mit `fn_175(16)` darauf, dass ein Schwert im Raum liegt (setzt `global_inventory_p` und legt eine Truhe `btreasure` an). Wie David das Schwert dort zurückbekommt (Truhe, `global_inventory_p`), bildet der Gegenstände-Baustein noch nicht nach (offen); im echten Spiel bleibt act2 deshalb beim Hinweis `Grachase` hängen. Der Autopilot gibt David das Kurzschwert in davinner selbst und rüstet Schwert und Schild aus.
+
+Darstellung: Helden mit den Gegenständen aus dem Rucksack (`GameItemsUi::decorate`, Knoten aus Wort 6), andere Figuren mit der Kampfausrüstung (`combat_attachments`, Waffe an Knoten 39, Schild an Knoten 41, `docs/module-szene.md`, vermutet), Modell aus `ItemInfo::model`.
 
 ## KI
 
@@ -129,7 +133,8 @@ Belegt im Test: ein Grunt in 700 Einheiten bemerkt David, nähert sich und schl�
 
 - Gegner: Todesanimation (Platz 38, Großvater `diedrop`, sonst 85 oder 23) bleibt auf dem letzten Bild (`Actor::hold`), die Figur zählt sofort nicht mehr (`get_num_of_enemies`, `is_char_handle_in_level`, `get_char_handle`) und verschwindet 2 s nach der Animation (eigene Wahl; ob das Original Leichen liegen lässt, ist offen).
 - Räume: belegt ist nur, dass die Skripte selbst zählen und Ausgänge öffnen. davhouse act2 setzt nach dem Tod beider Grunts `room_state` 3 und `door_restriction_p` von {0, 1} auf {1}: Ausgang 0 (nach `verdante/barabott`) öffnet sich, Ausgang 1 (gorgback) bleibt gesperrt. Andere Räume prüfen `get_num_of_enemies() == 0` (aftsquar, atro4) oder setzen `is_room_cleared` selbst (atro1, arches: 171 Dateien lesen es). Die Engine setzt `is_room_cleared` nicht selbst.
-- Held: Todesanimation, `CombatSystem::on_hero_died`; war er primär, wird der nächste lebende Held primär (eigene Wahl). Alle Helden tot: `on_party_dead` und `party_dead()`. Die Ansicht `-game` hängt Platzhalter an, die ins Log schreiben (`app/game_combat.cpp`); der Spielablauf (`app/game_shell`) soll sie ersetzen.
+- Held: Todesanimation, `CombatSystem::on_hero_died`; war er primär, wird der nächste lebende Held primär (eigene Wahl). Alle Helden tot: `on_party_dead` und `party_dead()`. Die Rückrufe schreiben ins Log (`app/game_combat.cpp`); der Spielablauf (`app/game_shell`) fragt `GameView::party_dead()` und geht über `ShellFlow::party_defeated` nach Game Over (Laden, Hauptmenü, Beenden), 40 Takte nach dem Tod des letzten Helden, damit die Todesanimation zu sehen ist (eigene Wahl). `-game` läuft weiter.
+- Ein Weg für alle: Hieb, Pfeil, Zauber (`game/damage.h`) und Lebenspunkte, die ein Skript oder ein Gegenstand auf 0 setzt, enden in `CombatSystem::kill` (Abschnitt "Schaden und Heilung").
 
 ## Töne
 
@@ -152,7 +157,7 @@ Zahlen (eigene Wahl, das Handbuch nennt keine): Schwung ab 24 Pixel Mausweg, Spe
 
 ### Modern (Meilenstein 9, erste Fassung)
 
-`silver.exe -game -controls modern`. W/A/S/D bewegt relativ zur Raumkamera (Achsen `right` und `forward` aus PAK-Abschnitt 5 in die Bodenebene gelegt, `Command::MoveDir`, Gleiten über `NavMesh::slide`), Umschalt rennt; Hineinlaufen in eine Ausgangsschwelle (90 Einheiten) geht hinaus. Aktionstasten mit automatischem Ziel (nächster Feind im Kegel ±70 Grad bis 700, T wechselt): J Schlag, U Schwung links, O Schwung rechts, I Ausfall, K Rückhand, L Spezial, Leertaste Ausweichen, E halten Schild, F Fernkampf. Maus und Tasten des klassischen Schemas bleiben nutzbar. Belegung eigene Wahl, frei änderbar erst mit dem Optionsmenü (Meilenstein 9). Test `combat_input_modern`: W bewegt David im Bild nach oben, J trifft den Grunt im Blickkegel.
+`silver.exe -game -controls modern`, im Spielablauf `steuerung=modern` in silver.ini. W/A/S/D bewegt relativ zur Raumkamera (Achsen `right` und `forward` aus PAK-Abschnitt 5 in die Bodenebene gelegt, `Command::MoveDir`, Gleiten über `NavMesh::slide`), Umschalt rennt; Hineinlaufen in eine Ausgangsschwelle (90 Einheiten) geht hinaus. Aktionstasten mit automatischem Ziel (nächster Feind im Kegel ±70 Grad bis 700, T wechselt): J Schlag, U Schwung links, O Schwung rechts, I Ausfall, K Rückhand, L Spezial, Leertaste Ausweichen, E halten Schild, F Fernkampf. Maus und Tasten des klassischen Schemas bleiben nutzbar. Belegung eigene Wahl, frei änderbar erst mit dem Optionsmenü (Meilenstein 9). Test `combat_input_modern`: W bewegt David im Bild nach oben, J trifft den Grunt im Blickkegel.
 
 ### Eingabesystem
 
@@ -162,18 +167,35 @@ davhouse setzt `set_input_system(1)` genau dann, wenn der Spieler handeln soll, 
 
 Belegt im Test `combat_training_davhouse` (deterministisch, zwei Läufe gleich): neues Spiel, act1 (Großvater: "geh ins Haus und hol dein Schwert", `s_dvdhur`), David geht ins Haus (Ausgang 2) und zurück, davhouse steht auf `room_state` 2. Der Test-Spieler antwortet auf jeden Hinweis mit der verlangten Aktion; das Skript lobt alle sechs Übungen (`E_DvdWel`, `L_DvdWel`, `R_DvdWel`, `S_DvdWel`, `T_DvdWel`, `D_DvdWel`), startet den Übungskampf (`S_DvdPra`, `char_attack(Großvater, David)`), beendet ihn nach fünf Treffern zusammen (`N_DvdJen`: David führt), Jennifer geht Wäsche waschen, Fuge erscheint (`grafug`) und nimmt Jennifer mit, zwei Grunts bleiben und greifen an. David und der Großvater (jetzt Verbündeter mit KI) erschlagen sie; das Skript setzt `room_state` 3 und öffnet Ausgang 0. Nach 2.665 Takten (rund 2:13 min) ist das Skriptende erreicht, David überlebt, genau zwei Figuren sterben.
 
-Was dafür außer dem Kampf nötig war und als Platzhalter oder Vermutung drinsteht: Dialoge gelten als sofort beendet (`fn_109`, `resume_conversation`), das Kurzschwert als ausgerüstet (`fn_84`), `fn_25` (zum Großvater laufen), `fn_92` (Animation beendet).
+Seit der Zusammenführung laufen die Dialoge echt (`DialogRunner`: Zeilen mit Sprachdauer, BREAKn, Eingabesystem 4 sperrt die Handlungen des Spielers). Der Test-Spieler klickt jede Zeile nach 10 Takten weiter (`Command::DialogNext`, eigene Wahl wie ein lesender Spieler), beantwortet Fragen mit Ja und handelt erst, wenn kein Dialog die Eingabe sperrt; Ereignisnamen kommen in der Schreibung der ENG (`S_DVDHUR`, `SYSTEM`), verglichen wird ohne Groß-/Kleinschreibung. Ergebnis (Test, deterministisch): alle sechs Übungen gelobt, Übungskampf mit `N_DvdJen` beendet (je 8 Treffer am Großvater und an David), `grafug`, genau zwei Tote, `room_state` 3 nach 3.018 Takten (vorher mit sofort beendeten Dialogen 2.665), Ausgang 0 offen. Ohne Gegenstände-Baustein gilt das Kurzschwert als ausgerüstet (`fn_84`, Rückfall für 174). Vermutet bleiben `fn_25` (zum Großvater laufen) und `fn_92` (Animation beendet).
 
-Ohne Hand spielbar mit `silver.exe -game -combat-bot`: der Autopilot (`app/game_combat.cpp`) spielt wie der Test.
+Ohne Hand spielbar mit `silver.exe -game -combat-bot` oder im Spielablauf mit `silver.exe -shell -no-intro -combat-bot -input "wait,2;click,320,353;..."` (START im Hauptmenü): der Autopilot (`app/game_combat.cpp`) spielt wie der Test, klickt Dialogzeilen nach 30 Takten weiter und rüstet im Haus Schwert und Schild aus dem Rucksack aus.
 
-## Für den Spielstand
+## Schaden und Heilung (ein Weg mit der Magie)
 
-Dauerhafter Kampfzustand, den `SaveAccess` beim Zusammenführen aufnehmen soll (alles einfache Zahlen; `Fighter::info` ergibt sich aus der Figur neu):
+Eine Quelle der Wahrheit für Leben und Tod (Zusammenführung 02.12.2026, eigene Regel, begründet: vorher führten Kampf und Magie getrennte Lebenspunkte und getrennte Tode, ein Zauberschaden wurde vom Kampf im nächsten Takt überschrieben):
 
-- Je Figur (`Actor`): `hp`, `hp_max`, `mp`, `mp_max`, `shield`, `shield_max`, `dead`, `hold`, `engaged`.
-- Je Figur (`Fighter` in `CombatSystem`): `enemy_type`, `prefix`, `ai_level`, `type`, `ai`, `alarmed`, `forced`, `target`, `weapon`, `shield`, `ranged`, `hp_max`, `mp_max`, `mp`, `phase`, `phase_start`, `phase_frames`, `code`, `kind`, `hit_frame`, `hit_done`, `reach`, `arc_min`, `arc_max`, `victim`, `shield_until`, `next_think`, `cooldown_until`, `repath_at`, `retreat_until`, `dead_at`, `pending_action`, `pending_target`, `pending_until`, `hits_taken`, `hits_dealt`.
-- `CombatSystem`: `rng_` (Zufall), `party_dead_`; der Zwischenspeicher `default_weapons_` muss nicht mit.
-- In den Spielvariablen (schon im Spielstand, wenn `GameVars` gespeichert wird): Werte `character_stats_p` + 4 bis + 44 und `character_combat_p` + 44 und + 60 je Figur.
+- Lebenspunkte stehen in `Actor::hp`/`hp_max` (Kampf, Magie, Gegenstände, HUD lesen und schreiben dort). Für die Skripte gespiegelt im Objektfeld `character_stats_p` + 28. Der Kampf gleicht in jedem Takt ab: hat ein Skript das Feld seit dem letzten Abgleich gesetzt (`Fighter::hp_seen`, aftastep "gamevar HP = int 8"), gilt der Wert des Skripts, sonst gilt `Actor::hp`.
+- Magie (Mana) führt `MagicSystem` allein in `Actor::mp`/`mp_max` (Kosten, Erholung `rules::magic_regen`); der Kampf hat keine eigene Magie mehr (vorher doppelte Erholung, Test `magic_cost`: 5 Punkte in 5 s).
+- `apply_damage`/`apply_heal` (`game/damage.h`) gehen an `CombatSystem::take_damage`/`heal`. Ein Zaubertreffer zählt wie ein Hieb (`book_damage`): Merker `character_combat_p` + 60, Trefferzähler, Ereignis `Hit`, der Getroffene wird aufmerksam (`alarmed`, ein angehaltener Feind wacht auf, die KI nimmt den Zaubernden als Ziel), Trefferanimation, Übungskampf nicht tödlich.
+- Tod nur über `CombatSystem::kill` (Todesanimation, Liegezeit, Raum verlassen; Helden: nächster wird primär, alle tot: `party_dead`). Fallen die Lebenspunkte ohne Treffer auf 0 (Skript, Gegenstand), stirbt die Figur im nächsten Takt auf demselben Weg. `is_defeated` und `MagicSystem::defeated` lesen `Actor::dead`. Die eigene Todesanimation der Magie bleibt nur für Sessions mit fremdem `CombatSink`.
+
+Folgen für die Tests: Erwartungen, die vorher auf Platzhalterwerten standen, folgen jetzt den echten Figurenwerten aus `engine/gamedata` (David HP 96, MAGIC 37); die Regeln selbst sind unverändert. `magic_area_hits_many` (3 von 4 Grunts getroffen, der außerhalb unversehrt, Besiegter verlässt den Raum), `magic_heal` (David 96 - 50 + 30 = 76) und `magic_cost` laufen wieder.
+
+## Spielstand
+
+Spielstand Version 5 (`engine/game/savegame.cpp`, `engine/game/combat_state.cpp`):
+
+- Je Figur (`Actor`, mit den übrigen Figurenfeldern): `shield`, `shield_max`, `hold`, `dead`, `engaged`; `hp`, `hp_max`, `mp`, `mp_max` standen schon darin.
+- Abschnitt Kampf (eigene Fassung 1): Zufall `rng_`, `party_dead_`, je Kämpfer `handle`, `enemy_type`, `prefix`, `ai_level`, `type`, `ai`, `alarmed`, `forced`, `target`, `weapon`, `shield`, `ranged`, `hp_seen`, `phase`, `phase_start`, `phase_frames`, `code`, `kind`, `hit_frame`, `hit_done`, `reach`, `arc_min`, `arc_max`, `victim`, `shield_until`, `next_think`, `cooldown_until`, `repath_at`, `retreat_until`, `dead_at`, `pending_action`, `pending_target`, `pending_until`, `hits_taken`, `hits_dealt`.
+- Nicht gespeichert: `Fighter::info` (aus der Figur bzw. dem Gegnertyp neu), `events_` (Protokoll für Tests und Darstellung, wirkt nicht auf den Ablauf), `default_weapons_` (Zwischenspeicher), die Rückrufe, `always_hit_` (Prüfhilfe). Die Objektfelder `character_stats_p` und `character_combat_p` stecken in den Spielvariablen.
+- Ältere Stände (bis Version 4) bleiben lesbar: die Kämpfer werden aus den Figuren neu angelegt (Gegnertyp über die Kennung aus `chartemp.sct`), Lebenspunkte bleiben.
+
+Belegt im Test `savegame_combat_midfight`: in gno/boilarea zwei Grunts mit KI, David schlägt zu; gespeichert in Takt 42, während ein Hieb läuft und ein Grunt verletzt ist; in eine andere Session geladen ist der Zustand gleich, und 600 Takte mit denselben Befehlen bleiben in jedem Takt gleich (beide Grunts gefallen, gleiche Lebenspunkte, gleiche Trefferzähler). `savegame_exact` und `savegame_magic_in_flight` laufen mit Version 5.
+
+## Spielablauf (`GameView`)
+
+Das echte Spiel (`-shell`, `app/game_shell.cpp` über `GameView` in `app/game_app.cpp`) hat jetzt dieselben Kampfteile wie `-game`: Lebensbalken über Gegnern (`draw_combat_overlay`), Schwertzeiger über Gegnern (`Hover::Kind::Enemy`), Steuerschema aus den Einstellungen (`steuerung=klassisch|modern` in silver.ini, `Settings::controls`, `docs/module-ablauf.md`; `-controls` überschreibt) mit `ClassicInput` oder `ModernInput` und passendem `MagicInput`, gehaltene Tasten (`InputFrame::key_down`) für W/A/S/D, Tod der Gruppe nach Game Over (siehe Tod), Autopilot mit `-combat-bot`.
 
 ## Bildbelege
 
@@ -188,13 +210,14 @@ Im Bilderordner der Karte (`kampf-*`, BMP und PNG), Entwicklungsrechner, 640 x 4
 | `kampf-ausgang-offen-barabott` | Takt 3040: nach dem Tod beider Grunts ist Ausgang 0 offen, David ist durch ihn nach verdante/barabott gegangen |
 | `kampf-modern-swamp7`, `-treffer` | modernes Schema in verdante/swamp7: S bewegt David zu den angehaltenen Sumpfwesen, J schlägt das automatische Ziel (Schwertzeiger), das große Sumpfwesen wacht auf und wehrt sich; im zweiten Bild steht es vor David (Figuren verdecken einander, kein Abstand in der Tiefe) |
 | `kampf-gegner-sichtbar-burntedg` | verdante/burntedg: die vier Gegner aus `create_enemy` (flatnose, flatnosr), in der dritten Runde noch unsichtbar, jetzt mit Figur |
+| `integration-kampf-shell-vor-dem-angriff`, `integration-kampf-shell-grunt-faellt` | Spielablauf nach der Zusammenführung: `silver.exe -shell -no-intro -mute -combat-bot -input "wait,1;click,320,353;wait,1;click,320,353;wait,110;shot,..."`, echte Dialoge, Schwert und Schild aus dem Rucksack. Takt rund 3.660: nach Fuges Abgang (`grafug`) warten die Grunts links, David und der Großvater auf der Brücke, Lebensbalken über dem Großvater (im Übungskampf verletzt); Takt rund 3.740: ein Grunt fällt unter Davids Hieb, Lebensbalken über ihm und dem Großvater. Beide Grunts sterben in Takt 3.708 und 3.757 |
 
 ## Belegt, vermutet, offen
 
-Belegt: Angriffscodes 28 bis 31 und 16/17 mit Plätzen und Übungen; `fn_55`-Zustände 3, 24, 26; `character_combat_p` + 44 (letzter Angriff) und + 60 (getroffen); Figurnummer der Gegner = charstat + id; Gegner aus `chartemp.sct` sichtbar; `fn_84` in den Heldenskripten; der Übungskampf läuft mit diesen Bausteinen bis zu seinem Skriptende und öffnet Ausgang 0; Determinismus.
+Belegt: Angriffscodes 28 bis 31 und 16/17 mit Plätzen und Übungen; der Übungskampf läuft mit echten Dialogen bis zum Skriptende; Spielstand mitten im Kampf ergibt denselben Ausgang; `fn_55`-Zustände 3, 24, 26; `character_combat_p` + 44 (letzter Angriff) und + 60 (getroffen); Figurnummer der Gegner = charstat + id; Gegner aus `chartemp.sct` sichtbar; `fn_84` in den Heldenskripten; der Übungskampf läuft mit diesen Bausteinen bis zu seinem Skriptende und öffnet Ausgang 0; Determinismus.
 
 Vermutet: Trefferbild aus Wort 5 (Gegenprobe am Schwertknoten); Bedeutung der Typ-Bits; Rückhand = Drehhieb; Bedeutung von `fn_1`, `fn_2`, `fn_19`, `fn_25`, `fn_47`, `fn_92`, `fn_214`, `freeze_enemy`, `char_attack`; Trefferanimationen nach Richtung; Töne nach Dateinamen; Waffe an Knoten 39.
 
-Eigene Regeln: Reichweiten und Winkel, alle Formeln aus `rules.h`, KI-Zahlen, Übungskampf nicht tödlich, Liegezeit, Gestenschwellen, moderne Belegung.
+Eigene Regeln: Reichweiten und Winkel, alle Formeln aus `rules.h`, KI-Zahlen, Übungskampf nicht tödlich, Liegezeit, Gestenschwellen, moderne Belegung, ein Weg für Schaden und Tod (Zaubertreffer wie Hiebe), zerbrochener Schild verschwindet, 2 s bis Game Over.
 
-Offen: Gruppe der Angriffstabelle je Waffe; Wörter 3, 7 bis 9 der Angriffssätze; `fn_55` Zustände 6 und 13; `fn_210`; `play_char_ai_script` und die KI-Tabellen der Gegner außer Schlüssel 7; Gegnergeneratoren; Abstand zwischen Figuren; ob das Eingabesystem 2 sperrt; ob Leichen liegen bleiben; Spezialangriffe und Fernwaffen in der Hand der Helden (Gegenstände-Baustein); Lauf auf dem XP-Testrechner (in der Werkstatt).
+Offen: Gruppe der Angriffstabelle je Waffe; Wörter 3, 7 bis 9 der Angriffssätze; `fn_55` Zustände 6 und 13; `fn_210`; `play_char_ai_script` und die KI-Tabellen der Gegner außer Schlüssel 7; Gegnergeneratoren; Abstand zwischen Figuren; ob das Eingabesystem 2 sperrt; ob Leichen liegen bleiben; Spezialangriffe der Helden (Ausrüstung im Platz "Spezial", `ItemSystem`, noch nicht an den Kampf angebunden); Fernkampf der Helden braucht Munition (`ItemSystem::consume_ammo`, nicht angebunden); Lauf auf dem XP-Testrechner (in der Werkstatt).

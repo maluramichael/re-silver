@@ -29,6 +29,9 @@ public:
     virtual void play_music(const std::string& /*name*/) {}
     // Raum verlassen: alle Raumgeräusche (nicht die Musik) beenden.
     virtual void stop_room_sounds() {}
+    // Sprache einer Dialogzeile: WAV relativ zu silver/ (speech_file, docs/module-ton.md). Beenden mit stop_sound.
+    // Die Logik rechnet die Dauer selbst aus dem Dateikopf (docs/module-dialoge.md), der Empfänger spielt nur.
+    virtual void play_speech(int32_t /*handle*/, const std::string& /*path*/) {}
     // Kampfgeräusch: sound/<name>.wav (Schwert, Treffer, Schreie; Zuordnung in engine/game/combat_sounds.cpp).
     virtual void play_named(const std::string& /*name*/, bool /*has_pos*/, const Vec3& /*pos*/) {}
 };
@@ -68,6 +71,7 @@ public:
 
 class GameSession;
 class GameApiImpl;
+struct Actor;
 
 // Gegenstände: Rucksack, Ausrüstung, Gegenstände im Raum, Schlösser (docs/module-gegenstaende.md). Anders als die
 // übrigen Schnittstellen bestimmt sie den Ablauf der Skripte mit (create_item, get_char_item_if_equiped liefern
@@ -91,6 +95,19 @@ public:
     virtual bool save_state(std::vector<uint8_t>& /*out*/) const { return false; }
     virtual void check_state(ByteView /*in*/) const {}
     virtual void load_state(ByteView /*in*/) {}
+
+    // Für den Kampf (game/combat.h): Ausrüstung eines Helden aus dem Rucksack. true = die Senke führt die Ausrüstung
+    // dieser Figur (dann gilt nur sie, auch "nichts ausgerüstet"); false = der Kampf nimmt seine eigene (Grundwaffe aus
+    // fn_84, Gegner aus chartemp.sct). Gegenstandsnummern -1 = keiner; shield_strength -1 = volle Stärke.
+    struct HeroEquipment {
+        int weapon = -1, ranged = -1, shield = -1;
+        int shield_strength = -1;
+    };
+    virtual bool hero_equipment(const GameSession& /*s*/, const Actor& /*hero*/, HeroEquipment& /*out*/) const {
+        return false;
+    }
+    // Der Schild des Helden hat im Kampf Stärke verloren (0 = zerbrochen, Handbuch S. 11).
+    virtual void shield_worn(GameSession& /*s*/, const Actor& /*hero*/, int /*strength*/) {}
 };
 
 // Dialoge: Meldungen der Dialoglogik (game/dialog_runner.h, docs/module-dialoge.md). Der Zustand liegt in der
