@@ -155,6 +155,16 @@ SILVER_TEST(smacker_known) {
 SILVER_TEST(avi_headers) {
     GameData data(game_dir);
     std::vector<std::string> files = data.find("avi");
+    // Nur die Originale direkt unter silver/intro zählen. Gewandelte Fassungen (tools/convert-videos.ps1, Unterordner
+    // intro/re-silver oder anderswo) prüft tests/test_video_convert.cpp.
+    const std::string intro_dir = lower(data.path("intro/"));
+    files.erase(std::remove_if(files.begin(), files.end(),
+                               [&](const std::string& f) {
+                                   const std::string l = lower(f);
+                                   return l.compare(0, intro_dir.size(), intro_dir) != 0 ||
+                                          l.find('/', intro_dir.size()) != std::string::npos;
+                               }),
+                files.end());
     check(files.size() == 4, "avi: 4 Dateien (" + std::to_string(files.size()) + ")");
     for (const std::string& f : files) {
         const std::string name = f.substr(f.find_last_of("/\\") + 1);

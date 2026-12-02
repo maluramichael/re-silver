@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "audio/lock.h"
+#include "audio/pcm_feed.h"
 #include "audio/wave.h"
 
 namespace silver {
@@ -21,8 +22,9 @@ class MappedFile;
 // Kennung eines laufenden Tons. 0 heißt "kein Ton" (z. B. Datei fehlt). Kennungen werden nicht wiederverwendet.
 using SoundHandle = uint32_t;
 
-enum class SoundCategory : uint8_t { Effects = 0, Speech = 1, Music = 2 };
-constexpr size_t kSoundCategories = 3;
+// Film: Ton der Zwischensequenzen (engine/video/video_audio.h), eigene Lautstärke wie im Optionsmenü üblich.
+enum class SoundCategory : uint8_t { Effects = 0, Speech = 1, Music = 2, Film = 3 };
+constexpr size_t kSoundCategories = 4;
 
 struct SoundParams {
     SoundCategory category = SoundCategory::Effects;
@@ -65,6 +67,9 @@ public:
     // Erst `intro` einmal, dann nahtlos `then` (mit params.loop in Schleife), unter derselben Kennung. Für Musik
     // aus zwei Teilen (sound/rainpt1.wav, dann sound/rainpt2.wav; Zuordnung vermutet, docs/module-ton.md).
     SoundHandle play(std::unique_ptr<WaveStream> intro, std::unique_ptr<WaveStream> then, const SoundParams& params);
+    // Ton, den ein anderer Faden nachschiebt (Filmton). Die Stimme läuft, bis die Quelle geschlossen und leer ist;
+    // ist sie leer, aber offen, bleibt die Stimme stumm stehen (Aussetzer, feed->underruns()). params.loop gilt nicht.
+    SoundHandle play(std::shared_ptr<PcmFeed> feed, const SoundParams& params);
     void stop(SoundHandle h);
     void stop_all();
     void stop_category(SoundCategory c);
@@ -89,6 +94,7 @@ private:
         std::shared_ptr<const SoundClip> clip;
         std::unique_ptr<WaveStream> stream;
         std::unique_ptr<WaveStream> next;  // folgt, wenn stream zu Ende ist
+        std::shared_ptr<PcmFeed> feed;     // nachgeschobener Ton (Film)
         bool next_loop = false;
         uint16_t channels = 1;
         uint64_t frames = 0;           // Länge in Eingabe-Abtastpunkten
@@ -110,10 +116,11 @@ private:
     static void refill(Voice& v, uint64_t a);
     // Addiert die Stimme in mix_; false, wenn sie zu Ende ist.
     bool mix_voice(Voice& v, size_t frames);
+    bool mix_feed(Voice& v, size_t frames);
 
     uint32_t rate_;
     float master_ = 1.0f;
-    float category_volume_[kSoundCategories] = {1.0f, 1.0f, 1.0f};
+    float category_volume_[kSoundCategories] = {1.0f, 1.0f, 1.0f, 1.0f};
     SoundHandle next_handle_ = 1;
     CriticalSection lock_;
     std::vector<Voice> voices_;

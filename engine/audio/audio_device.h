@@ -65,6 +65,10 @@ public:
     std::shared_ptr<const SoundClip> clip(const std::string& rel_path);
     Mixer& mixer() { return mixer_; }
 
+    // Wie weit das Gemischte dem Hörbaren ungefähr voraus ist (Vorlauf des Ringpuffers), 0 ohne Ausgabe. Für die
+    // Filmuhr (engine/video/video_audio.h): gespielt ist, was der Mischer verarbeitet hat, minus diesen Vorlauf.
+    double latency_seconds() const;
+
     // Für Diagnose.
     uint64_t frames_written() const { return frames_written_; }
     uint32_t underruns() const { return underruns_; }

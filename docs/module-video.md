@@ -1,6 +1,6 @@
 # Modul Video: Smacker-Filme, AVI, Raumanimationen
 
-Stand 02.12.2026, geprüft an der GOG-Fassung 1.23 deutsch (Build 22789). Meilenstein 7. Code: `engine/video/smacker.h/.cpp` (Smacker-Dekoder), `engine/video/avi.h/.cpp` (AVI-Leser, IMA ADPCM), `engine/video/room_anim.h/.cpp` (Lage der Raumanimationen aus den Raumskripten), `engine/video/pcm.h` (Tonschnittstelle), Ansicht `app/video_view.h/.cpp`, Test `tests/test_video.cpp` (Filter `smacker`, `avi`, `ima`, `room_anim`).
+Stand 02.12.2026, geprüft an der GOG-Fassung 1.23 deutsch (Build 22789). Meilenstein 7. Code: `engine/video/smacker.h/.cpp` (Smacker-Dekoder), `engine/video/avi.h/.cpp` (AVI-Leser, IMA ADPCM), `engine/video/jpeg.h/.cpp` (Baseline-JPEG für die gewandelten Filme), `engine/video/converted_video.h/.cpp` (gewandelte AVI finden und Bild für Bild dekodieren), `engine/video/video_audio.h/.cpp` (Filmton an `engine/audio`, Filmuhr), `engine/video/room_anim.h/.cpp` (Lage der Raumanimationen aus den Raumskripten), `engine/video/pcm.h` (Tonschnittstelle), Werkzeug `tools/convert-videos.ps1`, Ansicht `app/video_view.h/.cpp`, Tests `tests/test_video.cpp` (Filter `smacker`, `avi`, `ima`, `room_anim`) und `tests/test_video_convert.cpp` (Filter `video_convert`, `video_audio`).
 
 "Belegt" heißt: an allen Dateien geprüft und im Test festgehalten, oder am Bild gegengeprüft. "Vermutet" heißt: Deutung ohne Gegenprobe. "Offen" heißt: nicht geklärt.
 
@@ -14,8 +14,10 @@ Stand 02.12.2026, geprüft an der GOG-Fassung 1.23 deutsch (Build 22789). Meilen
 | Microsoft "Multimedia Standards Update" (1994) und IMA "Recommended Practices for Enhancing Digital Audio Compatibility in Multimedia Systems" (1992) | IMA ADPCM: Blockaufbau, Schritt- und Indextabelle | öffentliche Beschreibung, Tabellen sind Teil der Norm |
 | FFmpeg `libavcodec/indeo3.c` (LGPL) | Lage von Version und Bildmaßen im Indeo-3-Bildkopf | nur gelesen, nichts übernommen |
 | silver-reversing-sct (nadavshemesh), `docs/catalog/functions.md`, `gamevars.md`, `out/*.tsct` | Namen `play_2d_anim` (Funktion 160), `SMACKER_X`, `SMACKER_Y` | nur gelesen (ohne Lizenz) |
-| ffmpeg 7.1.1 (Programm, auf dem Entwicklungsrechner installiert) | einmaliger Abgleich der dekodierten Bilder | nur als Prüfwerkzeug ausgeführt, nicht Teil der Engine |
-
+| ffmpeg 7.1.1 (Programm, auf dem Entwicklungsrechner installiert) | einmaliger Abgleich der dekodierten Bilder; Wandeln der 4 AVI beim Einrichten (`tools/convert-videos.ps1`, ffmpeg des Nutzers) | nur als Werkzeug ausgeführt, nicht Teil der Engine, nichts davon im Repo |
+| ITU-T T.81 / ISO/IEC 10918-1 (1992), "Digital compression and coding of continuous-tone still images" | Baseline-JPEG: Marker, DQT, DHT, SOF, SOS, DRI, Huffman-Codes (Anhang C), Dekodierung (F.2.2), Zickzack-Folge (A.6), IDCT-Formel (A.3.3) | öffentliche Norm, Dekoder danach eigenständig geschrieben; Zickzack und IDCT-Konstanten werden aus Regel und Formel berechnet, keine abgeschriebenen Tabellen |
+| JFIF 1.02 (Eric Hamilton, C-Cube Microsystems, 1992) | YCbCr-Umrechnung mit voller Spanne | öffentliche Beschreibung |
+| OpenDML AVI File Format Extensions 1.02 (Matrox, 1996) | `RIFF AVIX` für Dateien über 1 GB | öffentliche Beschreibung |
 ## Bestand
 
 | Art | Zahl | Ort |
@@ -93,15 +95,86 @@ Vermutet: Zusatzsätze ersetzen die Verdeckungskacheln unter einer Raumanimation
 - Jeder Videoblock beginnt mit einem 16-Byte-Bildkopf, dahinter steht bei allen 13.409 Bildern an Byte 16 die Version 32 und an Byte 28 und 30 Höhe und Breite des Films (Lage nach FFmpeg `indeo3.c`, an allen Bildern geprüft).
 - Der Ton dekodiert vollständig; seine Länge trifft die Videolänge auf 0,03 s (intro: 436,29 s Ton zu 436,32 s Bild), die Spitzen erreichen fast Vollaussteuerung. Prüffall `ima_adpcm_block` rechnet zwei Schritte von Hand nach der IMA-Tabelle nach.
 
-### Offen: Indeo 3 (Bild)
+### Indeo 3 (Bild): nicht dekodiert, stattdessen gewandelt
 
-Das Bild der AVI wird nicht dekodiert, die Ansicht zeigt einen Fortschrittsbalken und gibt den Ton an den Rückruf. Indeo 3 ist ein Vektorquantisierungs-Codec (laut FFmpeg `indeo3.c` und MultimediaWiki, nicht selbst geprüft: YUV-Ebenen in 7 Bit, Unterteilung der Ebenen in Zellen über einen Binärbaum, Zellen mit Deltacodes aus mehreren Codebüchern, Bewegungsvektoren für Zwischenbilder). Der Ablauf ließe sich in einigen hundert Zeilen nachbauen, das Hindernis sind die Codebücher (Deltatabellen): es gibt keine öffentliche Beschreibung mit diesen Tabellen, sie stehen nur im Intel-Codec (`ir32_32.dll`) und in den LGPL-Quellen von FFmpeg (`indeo3data.h`). Abschreiben ist nach den Regeln dieses Repos nicht erlaubt, und ein VfW-Codec darf nicht vorausgesetzt werden.
+Indeo 3 ist ein Vektorquantisierungs-Codec (laut FFmpeg `indeo3.c` und MultimediaWiki, nicht selbst geprüft: YUV-Ebenen in 7 Bit, Unterteilung der Ebenen in Zellen über einen Binärbaum, Zellen mit Deltacodes aus mehreren Codebüchern, Bewegungsvektoren für Zwischenbilder). Das Hindernis sind die Codebücher (Deltatabellen): es gibt keine öffentliche Beschreibung mit diesen Tabellen, sie stehen nur im Intel-Codec (`ir32_32.dll`) und in den LGPL-Quellen von FFmpeg (`indeo3data.h`). Abschreiben ist nach den Regeln dieses Repos nicht erlaubt, und ein VfW-Codec darf nicht vorausgesetzt werden.
 
-Plan, Entscheidung durch Michael:
+Entscheidung von Michael (02.12.2026): die 4 AVI werden beim Einrichten einmal mit dem ffmpeg des Nutzers gewandelt, die Engine spielt nur die gewandelte Fassung. Kein Indeo-Dekoder, kein System-Codec. Umsetzung im nächsten Abschnitt.
 
-1. Umwandeln beim Einrichten (Vorschlag): ein Werkzeug `tools/convert-avi.ps1` lässt ein vom Nutzer selbst installiertes ffmpeg die vier AVI aus seiner eigenen Spielkopie in ein einfaches eigenes Format (zum Beispiel 8-Bit-Bilder mit Palette und Lauflängen, oder Smacker-ähnlich) umwandeln; die Engine spielt nur dieses Format. Nichts Fremdes im Repo oder in der Exe, die Original-AVI bleiben unverändert. Nachteil: ein zusätzlicher Schritt beim Einrichten.
-2. Eigener Indeo-3-Dekoder, wenn eine lizenzsaubere Quelle der Tabellen gefunden wird (etwa eine veröffentlichte Beschreibung oder eine ausdrückliche Freigabe). Aufwand geschätzt zwei bis drei Arbeitstage mit Abgleich gegen ffmpeg wie bei Smacker.
-3. Ohne Bild: Intro als Ton mit Standbild (zum Beispiel Bilder aus `silver2.smk`) überbrücken.
+## Gewandelte Filme
+
+### Wahl des Formats (belegt am Intro)
+
+Probe: 20 s des Intros ab 60 s (500 Bilder), ffmpeg 7.1.1 auf dem Entwicklungsrechner, PSNR in RGB gegen das von ffmpeg dekodierte Indeo-Original (Filter `psnr`), Skript im Scratchpad.
+
+| Fassung | Größe für 20 s | PSNR (Mittel) | Zeit zum Wandeln |
+|---|---|---|---|
+| MJPEG `-q:v 2`, 4:2:0 | 14,4 MB | 40,1 dB | unter 1 s |
+| MJPEG `-q:v 3`, 4:2:0 | 10,4 MB | 38,4 dB | unter 1 s |
+| MJPEG `-q:v 5`, 4:2:0 | 6,8 MB | 36,3 dB | unter 1 s |
+| Cinepak (ffmpeg-Encoder, Vorgaben) | 15,8 MB | 35,7 dB | 274 s (0,55 s je Bild; das ganze Intro wäre rund 100 min) |
+
+Gewählt: **AVI mit Motion-JPEG (`MJPG`), YCbCr 4:2:0 volle Spanne (`yuvj420p`), Quantisierer 3, Ton unverändert kopiert** (`-c:a copy`, IMA ADPCM wie im Original).
+
+- Cinepak ist hier schlechter und größer, und der Encoder von ffmpeg braucht für das Intro über eine Stunde. MJPEG ist in jeder Hinsicht besser.
+- Baseline-JPEG ist durch eine öffentliche Norm vollständig beschrieben (T.81), der Dekoder ist eigenständig in rund 450 Zeilen geschrieben und braucht keine fremden Tabellen. Jedes Bild ist ein Schlüsselbild: Springen kostet nichts.
+- 4:2:0 verliert nichts gegenüber dem Original: Indeo 3 speichert die Farbe ohnehin nur in jedem vierten Punkt je Richtung (YVU9, laut FFmpeg `indeo3.c`, vermutet).
+- Quantisierer 3 statt 2: 38,4 dB ist auf dem Bildschirm nicht vom Original zu unterscheiden (Bildbelege unten), und die Dateien werden nicht größer als die Originale.
+- Ton kopieren statt neu kodieren: kein zweiter Verlust, der vorhandene IMA-Dekoder liest ihn, und der Test kann ihn Wert für Wert gegen das Original prüfen.
+
+### Werkzeug `tools/convert-videos.ps1` (Anleitung)
+
+```
+pwsh -File tools/convert-videos.ps1 [-Game <spiel>] [-Ffmpeg <ffmpeg.exe>] [-Target <ordner>] [-Quality 3] [-Force]
+```
+
+1. ffmpeg installieren (geprüft mit 7.1.1; nötig sind der Indeo-3-Dekoder und der MJPEG-Encoder, die jede vollständige Ausgabe hat). Gesucht wird in dieser Reihenfolge: `-Ffmpeg`, `ffmpeg` in `.local/machine.json`, `ffmpeg` im PATH. `ffprobe` daneben wird für die Prüfung benutzt, wenn es da ist.
+2. Werkzeug starten. Spielverzeichnis aus `-Game`, sonst `game_dir` in `.local/machine.json`. Ziel aus `-Target`, sonst `video_dir` in `.local/machine.json`, sonst `<spiel>/silver/intro/re-silver/`. Die Originale bleiben unverändert.
+3. Je Film: wandeln nach `<name>.avi.part`, prüfen, dann umbenennen. Prüfung: RIFF/AVI mit `MJPG` im Kopf; mit ffprobe Codec `mjpeg`, Maße und Bildzahl wie das Original, Tonstrom mit demselben Codec und derselben Zahl an Tonblöcken; ohne ffprobe dekodiert ffmpeg die Datei einmal und darf keinen Fehler melden. Schlägt etwas fehl, bleibt keine halbe Datei liegen.
+4. Erneuter Aufruf: fertige Dateien, die die Prüfung bestehen, werden übersprungen; `-Force` wandelt neu.
+5. `silver.exe -video intro/intro.avi` nimmt die gewandelte Fassung von selbst, wenn sie unter `intro/re-silver/` liegt; ein anderer Ordner braucht `-video-dir <ordner>`. Fehlt sie oder passt sie nicht zum Original (Bildzahl, Maße), läuft die alte Ansicht mit Ton und Fortschrittsbalken.
+
+Ergebnis auf dem Entwicklungsrechner (alle 4 Filme in wenigen Sekunden, das Intro allein 1,7 s mit 32 Fäden; zweimal gewandelt ergibt dieselbe Datei bis aufs Byte):
+
+| Film | Original | gewandelt |
+|---|---|---|
+| intro | 190,4 MB | 184,1 MB |
+| info | 1,4 MB | 2,6 MB |
+| out2 | 23,3 MB | 28,1 MB |
+| outcomp | 13,1 MB | 16,0 MB |
+
+Die gewandelten Dateien gehören wie alle Spieldaten nicht ins Repo.
+
+### Absatz für das README (englisch, öffentlich)
+
+> **Movies.** Silver's four AVI movies (`silver/intro/intro.avi`, `info.avi`, `out2.avi`, `outcomp.avi`) use Intel Indeo Video 3.2, which re-silver does not decode: there is no openly licensed description of its codebooks. Instead, convert them once with your own copy of ffmpeg: `pwsh -File tools/convert-videos.ps1 -Game "<your Silver folder>"`. The tool writes Motion-JPEG copies with the original sound to `silver/intro/re-silver/` (your original files stay untouched), skips files that are already converted and checks every result. re-silver decodes these copies with its own baseline JPEG decoder; without them, the movies play as sound with a progress bar. The Smacker movies (`.smk`) need no conversion.
+
+### Dekoder `engine/video/jpeg`
+
+Nach T.81 eigenständig geschrieben: SOF0/SOF1 mit 8 Bit, 1 oder 3 Komponenten, Abtastfaktoren 1, 2 und 4, DQT in 8 und 16 Bit, DHT (mehrere Tabellen je Segment), DRI und RSTn, verschachtelte und einzelne Scans, Füll- und Stopfbytes. Huffman über eine Suchtabelle für Codes bis 9 Bit, längere nach dem DECODE-Ablauf aus F.2.2.3. IDCT getrennt in Spalten und Zeilen, je 1-D mit Gerade/Ungerade-Zerlegung (22 Multiplikationen statt 64) in 13-Bit-Festkomma, Konstanten aus der Formel berechnet; Spalten und Zeilen nur mit DC-Wert werden abgekürzt. Farbe nach JFIF, Unterabtastung durch Wiederholen (nächster Nachbar). Abgelehnt mit Meldung: progressiv, arithmetisch, verlustfrei, 12 Bit, Bilder ohne Huffman-Tabelle (die Standardtabellen aus Anhang K sind nicht eingebaut, ffmpeg schreibt DHT in jedes Bild). `MjpegAvi` (`converted_video.h`) liest die gewandelte AVI über den vorhandenen AVI-Leser (jetzt auch mit OpenDML-`AVIX`, falls eine Wandlung mit höherer Qualität 1 GB überschreitet) und dekodiert Bild i auf Anfrage; ein leerer Videoblock zeigt das letzte Bild davor.
+
+### Belegt (Test `video_convert_*`, gewandelte Dateien auf dem Entwicklungsrechner)
+
+- Selbst gebaute JPEG im Test (eigener kleiner Schreiber mit Huffman-Codes nach Anhang C): Graubild nur DC ergibt genau 138 (DC 40 x Quantisierer 2 / 8 + 128); mit AC-Werten höchstens 1 Abweichung von der IDCT-Formel in double; Farbbild 32 x 16 in 4:2:0 mit zwei MCU, Restart-Intervall 1, ZRL-Läufen, zwei Huffman-Tabellen in einem Segment und einer 16-Bit-Quantisierungstabelle höchstens 2 Abweichung je Farbkanal von Formel plus JFIF-Umrechnung, zweite MCU nach RST0 gleich der ersten. Progressiv, fehlendes SOI und fehlende Huffman-Tabelle werden abgelehnt.
+- Alle 4 gewandelten Filme: `MJPG`, Maße und Bildzahl wie das Original (10.908, 185, 1.433, 883), 25 Bilder/s, 3 Komponenten mit Y 2 x 2 und Cb/Cr 1 x 1; alle 13.409 Bilder dekodieren, im Mittel 1,1 bis 1,6 ms je Bild (Entwicklungsrechner, Release).
+- Ton: IMA ADPCM wie im Original, alle Abtastwerte gleich (FNV-1a über den ganzen Strom: intro 19.240.507, info 162.720, out2 2.526.758, outcomp 1.557.283 Abtastpunkte). ffmpeg legt einen Tonblock je AVI-Block ab (intro 9.427 statt 437 Blöcke), der Leser kommt mit beidem zurecht.
+- Gegen das Indeo-Original: Mittelwerte von 4 x 2 Feldern je Kanal in 7 Bildern (intro 75, 2.500, 5.454, 10.800, info 92, out2 716, outcomp 441), Vergleichswerte einmalig von ffmpeg aus dem Original gerechnet und im Test festgehalten: höchstens 3 Abweichung (der Test erlaubt 4, damit andere Qualitätsstufen durchgehen).
+- Einmaliger Abgleich mit ffmpeg (Hilfsfall `video_convert_dump`, Skript im Scratchpad, nicht im Test), dieselben 7 Bilder: eigener Dekoder gegen ffmpeg-Dekoder der gewandelten Datei 49 bis 52 dB (mittlere Abweichung 0,3 bis 0,7, höchstens 4); gegen ffmpeg mit Farbe ebenfalls aus dem nächsten Nachbarn 53 bis 56 dB (info 72 dB). Der Rest ist Rundung der IDCT. Eigener Dekoder gegen Indeo-Original 37,4 bis 43,7 dB, ffmpeg-Dekoder gegen Indeo-Original 38,1 bis 43,7 dB: der Unterschied von bis zu 1 dB kommt aus der Farbe, die ffmpeg weich hochrechnet und die Engine wiederholt.
+
+Ohne gewandelte Dateien überspringen `video_convert_files` und `video_convert_reference` mit Hinweis; die übrigen Fälle laufen immer und brauchen kein ffmpeg. `avi_headers` zählt nur die Originale direkt unter `silver/intro` (sonst fände `GameData::find("avi")` mit gewandelter Fassung 8 statt 4 Dateien und prüfte die MJPEG-Kopien als Indeo). Belegt: die ganze Testsammlung ist mit und ohne Ordner `intro/re-silver` grün (zweiter Lauf mit vorübergehend umbenanntem Ordner).
+
+## Filmton und Uhr
+
+`engine/video/video_audio.h`: `VideoAudio` nimmt die `PcmBlock` der Dekoder an (Rückruf `callback()`), legt beim ersten Block eine `PcmFeed` (`engine/audio/pcm_feed.h`, neue Tonquelle, in die ein anderer Faden nachschiebt) mit dessen Rate und Kanälen an und startet sie im Mischer als Stimme der neuen Kategorie `SoundCategory::Film` (eigene Lautstärke). Weitere Spuren oder ein anderes Format werden verworfen und gezählt. `finish()` schließt die Quelle; die Stimme endet nach dem letzten Wert.
+
+- Der Mischer (`Mixer::play(std::shared_ptr<PcmFeed>, ...)`) zieht aus der Quelle wie aus einem Stream, mit derselben linearen Umrechnung der Abtastrate. Ist sie leer, aber offen, bleibt die Stimme stumm stehen (Aussetzer werden gezählt) und setzt mit dem nächsten Block nahtlos fort. Die Lage, bis zu der gemischt ist, meldet er an die Quelle zurück.
+- Filmuhr: läuft Ton, ist die Filmzeit = gemischte Abtastpunkte / Rate - Vorlauf des Ausgabepuffers (`AudioDevice::latency_seconds()`, 120 ms mit DirectSound, 0 ohne Ausgabe). Ohne Ton oder nach dem Tonende läuft sie mit der Wanduhr ab der letzten Tonlage weiter, ohne zu springen; sie steigt nie ab. Ohne Soundkarte mischt `AudioDevice` still im Takt der Uhr, die Filmuhr funktioniert also auch dann.
+- AVI: die Ansicht dekodiert den Ton eine halbe Sekunde vor der Filmzeit und übergibt ihn, das Bild folgt der Filmuhr. Mit `-video-start s` springt sie (Ton wird bis dahin ohne Ausgabe überlesen).
+- Smacker: der Ton steckt in jedem Bild und lässt sich ohne zweiten Dekoder nicht vorausdekodieren, deshalb läuft das Bild dort nach der Wanduhr und der Ton geht nur mit. Kein Smacker-Film von Silver hat Ton (oben), der Weg ist nur im Test mit selbst gebauten Blöcken geprüft, nicht mit echten Dateien.
+
+Belegt im Test `video_audio_bridge` (Mischer ohne Gerät): Werte gehen bei gleicher Rate unverändert durch; die Uhr ist gemischte Punkte / Rate; eine leere Quelle gibt Stille, zählt einen Aussetzer, die Uhr steht; Nachschub setzt nahtlos fort; fremde Spur verworfen; nach `finish()` endet die Stimme mit dem letzten Wert und die Uhr läuft frei weiter; 0,1 s mit 22050 Hz ergeben 4.410 Ausgabepunkte; Kategorie Film mit eigener Lautstärke; Vorlauf wird abgezogen.
+
+Belegt in silver.exe (Entwicklungsrechner, DirectSound): 20 s Intro ab Anfang, Log `Filmton: 20.41 s übergeben, 20.01 s gemischt, 0 Aussetzer`, `Ton: 20.0 s ausgegeben, 0 Aussetzer, 0 begrenzte Werte`, 487 Bilder dekodiert. Angehört wurde nichts; ob Bild und Ton für das Auge synchron sind, ist nur über die Rechnung belegt, nicht angesehen.
 
 ## Wiedergabe in silver.exe
 
@@ -109,22 +182,45 @@ Plan, Entscheidung durch Michael:
 silver.exe -data <spiel> -video intro/silver2.smk [-loop]
 silver.exe -data <spiel> -video levels/gno/boilarea/boilbelt.smk -loop      (im Raum an der Skriptlage)
 silver.exe -data <spiel> -video levels/gno/boilarea/boilbelt.smk -no-room   (allein, mittig)
-silver.exe -data <spiel> -video intro/intro.avi                             (Ton, Fortschrittsbalken)
+silver.exe -data <spiel> -video intro/intro.avi                             (gewandelte Fassung mit Bild und Ton)
+silver.exe -data <spiel> -video intro/intro.avi -video-start 218            (ab 218 s, für Bildbelege)
+silver.exe -data <spiel> -video intro/intro.avi -video-dir <ordner>         (gewandelte Fassung aus eigenem Ordner)
 ```
 
 - Bilder im Takt der Bildrate aus dem Kopf; liegt die Ansicht zurück, werden die fehlenden Bilder nachdekodiert (Differenzbilder brauchen jedes Vorbild). Mit `-loop` läuft der Film über das Ringbild weiter, ohne Ringbild wird neu begonnen. Ohne `-loop` bleibt das letzte Bild stehen.
 - Zwischensequenzen mittig in 640 x 480; die 656 Pixel breiten werden an den Seiten um je 8 Pixel beschnitten (wie das Original das macht, ist offen).
 - Raumanimationen: liegt die Datei in einem Raumordner und nennt das Raumskript sie, zeichnet die Ansicht den Raumhintergrund mit einem Ausschnitt um die Animation und die Animation an `SMACKER_X/Y`. Verdeckung von Figuren und die Zusatzsätze sind noch nicht eingebaut (Integration mit `RoomView`).
 - Bildbelege (Entwicklungsrechner, im Bilderordner der Karte, je BMP und PNG): `video-silver2-smk`, `video-boat2-smk`, `video-eroom3-smk`, `video-outroa-smk` (Zwischensequenzen), `video-raum-gno-boilarea-boilbelt` (Förderband an 224,144 deckungsgleich im Raum), `video-raum-chains-bigroom8-torch1-ydoppelt` (Y-verdoppelt), `video-intro-avi-platzhalter`.
+- AVI mit gewandelter Fassung: Bild mittig, Ton über `engine/audio` (Abschnitt "Filmton und Uhr"). Ohne gewandelte Fassung oder wenn sie nicht zum Original passt: Ton mit Fortschrittsbalken wie bisher (das Log nennt den Grund). Ohne `-loop` bleibt das letzte Bild stehen, mit `-loop` beginnen Bild und Ton von vorn.
+- Bildbelege gewandelte Filme (Entwicklungsrechner, Bilderordner der Karte, Vorsilbe `video2-`, je BMP und PNG aus silver.exe): `video2-intro-anfang-3s`, `video2-intro-mitte-218s`, `video2-intro-ende-425s`, `video2-info-3s`, `video2-out2-28s`, `video2-outcomp-17s`, `video2-intro-ohne-wandlung` (Rückfall auf den Balken). Vorher/nachher (nur PNG): `video2-intro-bild75-original-indeo-ffmpeg` und `video2-intro-bild5454-original-indeo-ffmpeg` (ffmpeg aus dem Indeo-Original) neben `video2-intro-bild75-eigen-mjpeg` und `video2-intro-bild5454-eigen-mjpeg` (eigener Dekoder, gewandelte Fassung). Selbst angesehen: keine Blockränder oder Farbsäume erkennbar, die Bildpaare sind mit bloßem Auge nicht zu unterscheiden.
 
 ## Tonschnittstelle
 
-`engine/video/pcm.h`: `PcmBlock` (Spur, Abtastrate, Kanäle, verschränkte 16-Bit-Werte, Zahl der Abtastzeitpunkte, Startzeit im Film) und `PcmCallback = std::function<void(const PcmBlock&)>`. `SmackerDecoder::set_audio_callback` und `AviAudioDecoder::next(cb)` liefern darüber; ohne Rückruf dekodiert Smacker den Ton gar nicht. Der Block gilt nur während des Aufrufs, der Empfänger kopiert ihn in seinen Puffer. Die Ansicht schreibt vorerst nur eine Zusammenfassung ins Log; `engine/audio` (eigener Baustein) muss nur den Rückruf bedienen. Der AVI-Ton wird eine halbe Sekunde vor der Bildzeit dekodiert, damit ein Tonpuffer gefüllt bleibt.
+`engine/video/pcm.h`: `PcmBlock` (Spur, Abtastrate, Kanäle, verschränkte 16-Bit-Werte, Zahl der Abtastzeitpunkte, Startzeit im Film) und `PcmCallback = std::function<void(const PcmBlock&)>`. `SmackerDecoder::set_audio_callback` und `AviAudioDecoder::next(cb)` liefern darüber; ohne Rückruf dekodiert Smacker den Ton gar nicht. Der Block gilt nur während des Aufrufs, der Empfänger kopiert ihn in seinen Puffer. Die Ansicht gibt die Blöcke über `VideoAudio` (Abschnitt "Filmton und Uhr") an `engine/audio` und schreibt eine Zusammenfassung ins Log. Der AVI-Ton wird eine halbe Sekunde vor der Bildzeit dekodiert, damit die Tonquelle gefüllt bleibt.
+
+Schnittstelle für andere Bausteine (Zwischensequenzen im Spielablauf):
+
+```cpp
+#include "video/converted_video.h"
+#include "video/video_audio.h"
+
+const std::string conv = converted_video_path(data, "intro/intro.avi");   // <spiel>/silver/intro/re-silver/intro.avi
+MappedFile file(conv);                                                     // vorher file_exists(conv) prüfen
+MjpegAvi film(file.view());                                               // wirft, wenn nicht MJPG
+const AviStream& ts = film.avi().streams[size_t(film.audio_stream())];
+AviAudioDecoder ton(file.view(), ts, film.audio_stream());
+VideoAudio bruecke(audio_device.mixer(), audio_device.latency_seconds());  // Kategorie Film
+// je Takt:
+const double t = bruecke.clock(wanduhr);                                  // Uhr am Ton, sonst Wanduhr
+while (ton.frames_done() < (t + 0.5) * ts.sample_rate && ton.next(bruecke.callback())) {}
+const std::vector<uint32_t>& bild = film.frame(size_t(t * film.frames_per_second()));  // 0x00RRGGBB
+// Tonende: bruecke.finish();  Optionsmenü: audio_device.set_category_volume(SoundCategory::Film, v)
+```
 
 ## Belegt, vermutet, offen
 
-Belegt: Smacker-Aufbau, Bäume, Blockarten, Palette und Ringbild an allen 362 Dateien, Bilder pixelgleich mit ffmpeg (361 Dateien); keine Tonspur in den SMK; Y-Verdopplung an torch1/torch2; Lage der Raumanimationen über `SMACKER_X/Y` (Spielvariablen 22/23) in Hintergrundpixeln; Zusatzsätze der Verdeckung liegen auf den Raumanimationen; AVI-Aufbau, Codec Indeo 3.2, IMA-ADPCM-Ton vollständig dekodiert und so lang wie das Bild.
+Belegt: Smacker-Aufbau, Bäume, Blockarten, Palette und Ringbild an allen 362 Dateien, Bilder pixelgleich mit ffmpeg (361 Dateien); keine Tonspur in den SMK; Y-Verdopplung an torch1/torch2; Lage der Raumanimationen über `SMACKER_X/Y` (Spielvariablen 22/23) in Hintergrundpixeln; Zusatzsätze der Verdeckung liegen auf den Raumanimationen; AVI-Aufbau, Codec Indeo 3.2, IMA-ADPCM-Ton vollständig dekodiert und so lang wie das Bild; gewandelte Filme (MJPEG): Bildzahl und Maße wie das Original, alle Bilder dekodierbar, Ton Wert für Wert gleich dem Original, Feldmittel wie das Indeo-Original; eigener JPEG-Dekoder gegen selbst gebaute Bilder und gegen ffmpeg (53 bis 56 dB bei gleicher Farbhochrechnung); Tonbrücke und Filmuhr am Mischer ohne Gerät; 20 s Intro in silver.exe ohne Aussetzer.
 
-Vermutet: Bilder auf 4 Byte aufgefüllt; Zusatzsätze ersetzen Verdeckungskacheln unter Animationen (je Bild oder für den Endzustand); erstes Bild der Ausreißer zeigt einen anderen Zustand als der Hintergrund.
+Vermutet: Bilder auf 4 Byte aufgefüllt; Indeo 3 speichert Farbe in 4:1:0 (YVU9), 4:2:0 verliert also nichts; Zusatzsätze ersetzen Verdeckungskacheln unter Animationen (je Bild oder für den Endzustand); erstes Bild der Ausreißer zeigt einen anderen Zustand als der Hintergrund.
 
-Offen: Indeo-3-Bild (Plan oben); Bedeutung der weiteren Argumente von `play_2d_anim` (Wiederholen, Merker) und wann das Original welche Animation startet; 38 Raum-SMK ohne Aufruf; Zuordnung Satz zu Bild bei `palace/s_circle`; Darstellung der 656 Pixel breiten Zwischensequenzen im Original; Smacker-Ton an echten Daten (kommt im Spiel nicht vor).
+Offen: Hörprobe und Ansehen der Synchronität (Bild zu Ton ist nur gerechnet); Lauf auf dem XP-Testrechner (Dekodierzeit je Bild dort; auf dem Entwicklungsrechner 1,1 bis 1,9 ms); ob das Original die AVI wie hier mittig in 640 x 480 mit schwarzen Rändern zeigt; weiches Hochrechnen der Farbe (brächte bis 1 dB); Smacker-Ton mit Uhr am Ton (bräuchte Vorausdekodieren); Bedeutung der weiteren Argumente von `play_2d_anim` (Wiederholen, Merker) und wann das Original welche Animation startet; 38 Raum-SMK ohne Aufruf; Zuordnung Satz zu Bild bei `palace/s_circle`; Darstellung der 656 Pixel breiten Zwischensequenzen im Original; Smacker-Ton an echten Daten (kommt im Spiel nicht vor).
