@@ -29,6 +29,8 @@
 #include "game/dialog_runner.h"
 #include "game/game_session.h"
 #include "game/input.h"
+#include "game/items_system.h"
+#include "gamedata/game_database.h"
 #include "game/magic.h"
 #include "game/magic_input.h"
 #include "gfx/surface.h"
@@ -58,6 +60,7 @@ struct Options {
     std::string shot;
     double shot_at = 1;
     bool mute = false;
+    std::vector<std::string> items;  // GameItemsUi::apply_options: Paare (Schalter, Wert)
     // Magie (docs/module-magie.md): Kugeln der Gruppe, Stufe, Gegner zum Ausprobieren, modernes Tastenschema.
     std::vector<int> orbs;
     int orb_level = 1;
@@ -84,6 +87,7 @@ Options parse_options() {
         else if (a == "-shot") o.shot = next();
         else if (a == "-shot-at") o.shot_at = std::atof(next().c_str());
         else if (a == "-mute") o.mute = true;
+        else if (GameItemsUi::is_option(a)) o.items.push_back(a), o.items.push_back(next());
         else if (a == "-orbs") {
             const std::string v = next();
             if (v == "all") for (int k = 0; k < kOrbCount; ++k) o.orbs.push_back(k);
@@ -296,6 +300,7 @@ public:
             if (items) items->decorate(g, a, sa);  // Waffe und Schild an der Hand
             list.push_back(std::move(sa));
         }
+        if (items) items->add_ground(g, list);  // Gegenstände am Boden
         magic_.add_models(g, list);
         scene_->draw(s, g.scroll_x(), g.scroll_y(), list);
         magic_.draw(s, *scene_, g);
@@ -577,8 +582,19 @@ int run_game_app() {
         // Dialog zuerst (docs/module-dialoge.md), dann Gegenstände (Kreismenü, Inventar, Handel verbrauchen die
         // Eingabe; Klick auf Gegenstände im Raum), dann Porträts (Handbuch S. 6: Klick auf einen Helden), dann die Welt.
         std::vector<Command> cmds;
-        if (magic_input.update(in, g, cmds)) in.ui.left_pressed = false;  // Strg plus Klick: Zauber
-        input.update(in, g, cmds);
+        if (!dialog_view.update(in.ui, g, cmds)) {
+            const bool items_took = items_ui.update(in, g);
+            const ui::PartyView pv = items_view();
+            const ui::HudAction ha = items_took ? ui::HudAction() : hud.update(in.ui, pv);
+            if (ha.kind != ui::HudAction::None) {
+                g.submit(Command::select_hero(ha.hero, ha.kind == ui::HudAction::AddHero || in.alt));
+                in.ui.left_pressed = in.ui.right_pressed = false;
+            }
+            if (!items_took) {
+                if (magic_input.update(in, g, cmds)) in.ui.left_pressed = false;  // Strg plus Klick: Zauber
+                input.update(in, g, cmds);
+            }
+        }
         for (const Command& c : cmds) {
             log_line("Takt %lld: Befehl %s", (long long)g.ticks(), describe(c).c_str());
             g.submit(c);
@@ -611,6 +627,8 @@ int run_game_app() {
                         : hv.kind == Hover::Kind::ExitBlocked ? ui::MouseCursor::ExitBlocked
                                                              : ui::MouseCursor::Arrow);
         if (magic_input.cursor() >= 0) cursor.set_kind(magic_input.cursor());
+        if (items_ui.cursor_kind() >= 0) cursor.set_kind(items_ui.cursor_kind());
+        items_ui.draw_cursor(screen, in.ui.mouse_x, in.ui.mouse_y);
         cursor.update(in.ui.time);
         cursor.draw(screen, assets.palette(), in.ui.mouse_x, in.ui.mouse_y);
         win.present(screen);
@@ -677,6 +695,7 @@ struct GameView::Impl {
     GameDialogView dialog_view;
     GameItemsUi items_ui;
     ClassicInput input;
+    MagicInput magic_input{MagicInput::Scheme::Classic};
     std::string last_room;
 };
 
@@ -709,7 +728,10 @@ void GameView::update(const InputFrame& frame, int ticks) {
             g.submit(Command::select_hero(ha.hero, ha.kind == ui::HudAction::AddHero || in.alt));
             in.ui.left_pressed = in.ui.right_pressed = false;
         }
-        if (!items_took) m.input.update(in, g, cmds);
+        if (!items_took) {
+            if (m.magic_input.update(in, g, cmds)) in.ui.left_pressed = false;  // Strg plus Klick: Zauber
+            m.input.update(in, g, cmds);
+        }
     }
     for (const Command& c : cmds) {
         log_line("Takt %lld: Befehl %s", (long long)g.ticks(), describe(c).c_str());
@@ -741,6 +763,7 @@ void GameView::draw(Surface& s, const InputFrame& in, bool overlay) {
                       : hv.kind == Hover::Kind::Exit ? ui::MouseCursor::Exit
                       : hv.kind == Hover::Kind::ExitBlocked ? ui::MouseCursor::ExitBlocked
                                                            : ui::MouseCursor::Arrow);
+    if (m.magic_input.cursor() >= 0) m.cursor.set_kind(m.magic_input.cursor());
     if (m.items_ui.cursor_kind() >= 0) m.cursor.set_kind(m.items_ui.cursor_kind());
     m.items_ui.draw_cursor(s, in.ui.mouse_x, in.ui.mouse_y);
     m.cursor.update(in.ui.time);

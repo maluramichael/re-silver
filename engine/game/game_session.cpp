@@ -405,6 +405,11 @@ void GameSession::apply(const Command& c) {
             }
         }
         break;
+    case Command::Kind::Talk: dialog_->talk(c.target_actor); break;
+    case Command::Kind::DialogNext: dialog_->next(); break;
+    case Command::Kind::DialogAnswer: dialog_->answer_question(c.yes); break;
+    case Command::Kind::DialogHeroes: dialog_->choose_heroes(c.heroes); break;
+    case Command::Kind::DialogClose: dialog_->close_trade(); break;
     case Command::Kind::SelectOrb:
     case Command::Kind::CastSpell:
         magic_->apply(c);
@@ -596,6 +601,8 @@ uint64_t GameSession::state_hash() const {
     for (uint32_t b = 0; b < GameVars::kGlobalCount; ++b) fnv_i(h, vars_.global(b));
     fnv(h, music_.data(), music_.size());
     for (const RoomAnim& r : room_anims_) fnv(h, r.name.data(), r.name.size());
+    fnv_i(h, int64_t(dialog_->hash()));
+    fnv_i(h, input_system_);
     fnv_i(h, int64_t(magic_->state_hash()));
     return h;
 }

@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "core/bytes.h"
 #include "core/vec3.h"
 #include "game/command.h"
 #include "game/magic_fx.h"
@@ -128,6 +129,10 @@ public:
     void apply(const Command& c);
     void tick();
     uint64_t state_hash() const;
+    // Spielstand (game/magic_state.cpp): ganzer Logikzustand. read_state wirft bei kaputten Daten; mit
+    // apply = false nur prüfen, ohne etwas zu ändern.
+    void write_state(std::vector<uint8_t>& out) const;
+    void read_state(ByteView in, bool apply = true);
 
     // ---- Kugeln ----
     // Die Gruppe besitzt eine Kugel (es gibt nur je eine, Handbuch S. 11). Gegenstände übernimmt später der

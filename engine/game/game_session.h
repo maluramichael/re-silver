@@ -21,6 +21,8 @@ class ScriptVm;
 namespace silver::game {
 
 class GameApiImpl;
+class SaveAccess;  // game/savegame.cpp: liest und setzt den ganzen Zustand für Spielstände
+class DialogRunner;
 class MagicSystem;
 
 // Feste Taktrate der Logik (Begründung docs/module-spiel.md): ein Takt = ein Bild der Figurenanimationen =
@@ -134,6 +136,8 @@ public:
     const LevelTable& levels() const { return levels_; }
     const std::map<int32_t, Actor>& actors() const { return actors_; }
     const Actor* actor(int32_t handle) const;
+    // Für Bausteine neben dem Kern, die Figuren ändern (Gegenstände: essen, trinken, Aufheben-Animation).
+    Actor* mutable_actor(int32_t handle) { return find(handle); }
     // Figur zum Ändern (Schaden, Heilung: game/damage.h; Magie: game/magic.h). nullptr, wenn es sie nicht gibt.
     Actor* actor_mut(int32_t handle) { return find(handle); }
     // Magie und Effekte (game/magic.h, docs/module-magie.md).
@@ -176,6 +180,8 @@ public:
 
 private:
     friend class GameApiImpl;
+    friend class SaveAccess;
+    friend class DialogRunner;
     friend class MagicSystem;
 
     void reset_state();
@@ -204,6 +210,7 @@ private:
     CharacterLibrary chars_;
     GameVars vars_;
     std::unique_ptr<GameApiImpl> api_;
+    std::unique_ptr<DialogRunner> dialog_;
     std::unique_ptr<MagicSystem> magic_;
     std::unique_ptr<ScriptVm> vm_;
     std::unique_ptr<Room> room_;
