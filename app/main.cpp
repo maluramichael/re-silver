@@ -1,9 +1,10 @@
-// silver.exe: Ansicht für Meilenstein 1 und 2 (Bilder und Raumhintergründe aus den Original-Daten).
-//   silver.exe [-data <spielverzeichnis>] [-room gebiet/raum | -raw levels/menu.raw | -sprite sprites/mouse.spr]
-//              [-scale n] [-quit s] [-shot datei.bmp] [-shot-at s] [-overlay] [-scroll x,y]
+// silver.exe: Ansicht für die Meilensteine 1 bis 3 (Bilder, Räume mit Raumdaten, Figuren aus den Original-Daten).
+//   silver.exe [-data <spielverzeichnis>] [-room gebiet/raum [-overlay] [-scroll x,y] | -raw levels/menu.raw |
+//              -sprite sprites/mouse.spr | -model chars/david/david.chr [-anim chars/anims/run.anm] [-model-yaw grad]]
+//              [-scale n] [-quit s] [-shot datei.bmp] [-shot-at s]
 // Ohne -data: Verzeichnis der Exe. Ohne Ansicht: Titelbild levels/menu.raw.
-// Tasten: Bild auf/ab blättert durch alle Räume (bei -room), Pfeile scrollen, Tab schaltet die Überlagerung
-// der Raumdaten weiter (app/room_overlay.h), Esc beendet.
+// Tasten: bei -room blättert Bild auf/ab durch alle Räume, Pfeile scrollen, Tab schaltet die Überlagerung der
+// Raumdaten weiter (app/room_overlay.h); bei -model drehen die Pfeiltasten das Modell. Esc beendet.
 #include <windows.h>
 
 #include <cstdio>
@@ -106,8 +107,11 @@ int run() {
     Surface screen(640, 480);
     std::vector<std::string> rooms;
     size_t room_index = 0;
+    std::unique_ptr<ModelView> model_view;
     RoomView room_view(data);
-    if (!opt.room.empty()) {
+    if (!opt.model.empty()) {
+        model_view.reset(new ModelView(data, opt.model, opt.anim, float(opt.model_yaw)));
+    } else if (!opt.room.empty()) {
         rooms = list_rooms(data);
         for (size_t i = 0; i < rooms.size(); ++i)
             if (rooms[i] == opt.room) room_index = i;
@@ -139,7 +143,12 @@ int run() {
             }
         }
         page_held = page;
-        if (room_view.update(win, screen.width(), screen.height())) room_view.draw(screen);
+        if (model_view) {
+            model_view->update(&win, t);
+            model_view->draw(screen);
+        } else if (room_view.loaded() && room_view.update(win, screen.width(), screen.height())) {
+            room_view.draw(screen);
+        }
         win.present(screen);
         if (!shot_done && t >= opt.shot_at) {
             screen.save_bmp(opt.shot);
