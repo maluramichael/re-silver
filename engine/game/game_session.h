@@ -21,8 +21,7 @@ class ScriptVm;
 namespace silver::game {
 
 class GameApiImpl;
-class SaveAccess;  // game/savegame.cpp: liest und setzt den ganzen Zustand für Spielstände
-class DialogRunner;
+class MagicSystem;
 
 // Feste Taktrate der Logik (Begründung docs/module-spiel.md): ein Takt = ein Bild der Figurenanimationen =
 // ein Durchlauf von Skript 1, script_time zählt Takte. Die Skripte warten in Animationsbildern (davhouse: nach
@@ -63,6 +62,7 @@ struct Actor {
     bool move_dir_active = false;
 
     int32_t hp = 0, hp_max = 0, mp = 0, mp_max = 0;  // aus dem Figurenskript (vorläufig)
+    float time_scale = 1.0f;  // Zeitzauber (game/magic.h): Anteil von Geschwindigkeit und Animationstempo
 
     bool moving() const { return !path.empty() || move_dir_active; }
 };
@@ -134,8 +134,11 @@ public:
     const LevelTable& levels() const { return levels_; }
     const std::map<int32_t, Actor>& actors() const { return actors_; }
     const Actor* actor(int32_t handle) const;
-    // Für Bausteine neben dem Kern, die Figuren ändern (Gegenstände: essen, trinken, Aufheben-Animation).
-    Actor* mutable_actor(int32_t handle) { return find(handle); }
+    // Figur zum Ändern (Schaden, Heilung: game/damage.h; Magie: game/magic.h). nullptr, wenn es sie nicht gibt.
+    Actor* actor_mut(int32_t handle) { return find(handle); }
+    // Magie und Effekte (game/magic.h, docs/module-magie.md).
+    MagicSystem& magic() { return *magic_; }
+    const MagicSystem& magic() const { return *magic_; }
     const std::vector<PartyMember>& party() const { return party_; }
     int primary() const { return primary_; }
     const Actor* primary_actor() const;
@@ -173,8 +176,7 @@ public:
 
 private:
     friend class GameApiImpl;
-    friend class SaveAccess;
-    friend class DialogRunner;
+    friend class MagicSystem;
 
     void reset_state();
     void init_scene_fields();
@@ -202,7 +204,7 @@ private:
     CharacterLibrary chars_;
     GameVars vars_;
     std::unique_ptr<GameApiImpl> api_;
-    std::unique_ptr<DialogRunner> dialog_;
+    std::unique_ptr<MagicSystem> magic_;
     std::unique_ptr<ScriptVm> vm_;
     std::unique_ptr<Room> room_;
     Viewport view_;
