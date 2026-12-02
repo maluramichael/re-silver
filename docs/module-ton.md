@@ -93,6 +93,10 @@ Der Name einer Antwort im Dialog (`levels/<gebiet>/<raum>/<raum>.eng`, `engine/a
 
 Einmalig mit Python gezählt, nicht im Test: 168 WAV in Raumordnern gehören zu keiner Antwort der ENG desselben Ordners (z. B. `levels/gno/gnosnake/chrone.wav` bis `chrfour.wav`, die `global.eng` nennt; `levels/haven/h_camptp/dvdchoo.wav` zu `+DVDCHOO2`). Wie das Spiel sie findet, ist offen. Ob die Sprache in der deutschen Fassung deutsch ist, ist nicht angehört.
 
+## Filmton (Nachtrag 02.12.2026)
+
+`pcm_feed.h/.cpp`: `PcmFeed`, eine Tonquelle, in die ein anderer Faden laufend PCM nachschiebt (Filmton aus `engine/video`). `Mixer::play(std::shared_ptr<PcmFeed>, params)` spielt sie wie einen Stream mit Umrechnung der Abtastrate; leer, aber offen heißt stumm stehen bleiben (Aussetzer gezählt), geschlossen und leer heißt Ende. Der Mischer meldet die gespielte Lage zurück (`frames_played`). Neue Kategorie `SoundCategory::Film` (Kennung 3, `kSoundCategories` jetzt 4) mit eigener Lautstärke. `AudioDevice::latency_seconds()` nennt den Vorlauf des Ringpuffers (120 ms mit DirectSound, 0 still) für die Filmuhr. Benutzt von `engine/video/video_audio.h`, Belege in `docs/module-video.md` (Abschnitt "Filmton und Uhr", Test `video_audio_bridge`).
+
 ## Schnittstelle für andere Bausteine
 
 ```cpp

@@ -70,6 +70,20 @@ SoundHandle Mixer::play(std::unique_ptr<WaveStream> intro, std::unique_ptr<WaveS
     return add(std::move(v), p, rate);
 }
 
+SoundHandle Mixer::play(std::shared_ptr<PcmFeed> feed, const SoundParams& params) {
+    if (!feed) return 0;
+    Voice v;
+    v.channels = feed->channels();
+    v.frames = 0;
+    v.buffer.resize(kStreamChunk * v.channels);
+    v.window = v.buffer.data();
+    const uint32_t rate = feed->rate();
+    v.feed = std::move(feed);
+    SoundParams p = params;
+    p.loop = false;
+    return add(std::move(v), p, rate);
+}
+
 SoundHandle Mixer::add(Voice v, const SoundParams& params, uint32_t rate) {
     ScopedLock guard(lock_);
     if (voices_.size() >= kMaxVoices) {
@@ -158,7 +172,49 @@ void Mixer::refill(Voice& v, uint64_t a) {
     v.window = v.buffer.data();
 }
 
+bool Mixer::mix_feed(Voice& v, size_t frames) {
+    PcmFeed& feed = *v.feed;
+    const size_t ch = v.channels;
+    const float cat = category_volume_[size_t(v.category)];
+    const float gl = v.volume * cat * (std::min)(1.0f, 1.0f - v.pan);
+    const float gr = v.volume * cat * (std::min)(1.0f, 1.0f + v.pan);
+    const float scale = 1.0f / 4294967296.0f;
+    bool alive = true;
+    for (size_t i = 0; i < frames; ++i) {
+        const uint64_t a = v.pos >> 32;
+        // Fenster muss a und den Nachbarpunkt a + 1 enthalten; sonst nachziehen.
+        if (a + 1 >= v.window_first + v.window_count) {
+            const uint64_t window_end = v.window_first + v.window_count;
+            const size_t keep = a < window_end ? size_t(window_end - a) : 0;
+            if (keep) std::memmove(v.buffer.data(), v.buffer.data() + size_t(a - v.window_first) * ch, keep * ch * 2);
+            v.window_first = a;
+            v.window_count = keep + feed.pull(v.buffer.data() + keep * ch, kStreamChunk - keep);
+            v.window = v.buffer.data();
+            const bool closed = feed.closed();
+            if (v.window_count == 0 && closed) {
+                alive = false;  // alles gespielt
+                break;
+            }
+            if (v.window_count < 2 && !closed) {
+                feed.add_underrun();  // Quelle hinkt hinterher: Rest dieses Aufrufs still, Lage bleibt stehen
+                break;
+            }
+        }
+        const int16_t* pa = v.window + size_t(a - v.window_first) * ch;
+        const int16_t* pb = a + 1 < v.window_first + v.window_count ? pa + ch : pa;
+        const float t = float(uint32_t(v.pos)) * scale;
+        const float l = pa[0] + (pb[0] - pa[0]) * t;
+        const float r = ch == 2 ? pa[1] + (pb[1] - pa[1]) * t : l;
+        mix_[i * 2] += l * gl;
+        mix_[i * 2 + 1] += r * gr;
+        v.pos += v.step;
+    }
+    feed.set_played(v.pos >> 32);
+    return alive;
+}
+
 bool Mixer::mix_voice(Voice& v, size_t frames) {
+    if (v.feed) return mix_feed(v, frames);
     uint64_t n = v.frames;
     uint64_t end = n << 32;
     int ch = v.channels;
