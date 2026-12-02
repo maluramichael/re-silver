@@ -1,6 +1,8 @@
 #pragma once
 #include <cstdint>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "core/vec3.h"
 
@@ -25,6 +27,11 @@ struct Command {
         SelectHero,   // Held `hero` (0 bis 2) wählen; `add`: zur Auswahl hinzufügen statt allein wählen (Alt)
         SelectAll,    // alle Helden wählen (Handbuch S. 6: Taste ')
         CycleHero,    // nächsten gewählten Helden zum primären machen (Tab, Handbuch S. 6)
+        Talk,         // Figur `target_actor` ansprechen (Klick mit Mund-Zeiger, Handbuch S. 15): hingehen, Dialog
+        DialogNext,   // Dialog: Zeile weiterschalten (Klick oder Leertaste, Handbuch S. 15)
+        DialogAnswer, // Dialog: Ja/Nein auf eine Frage ('?'), `yes`
+        DialogHeroes, // Dialog: Gefährtenwahl ('+') bestätigen, `heroes` = gewählte Figuren ohne David
+        DialogClose,  // Dialog: Händler ('$') verlassen
     };
 
     // Aktionen nach Handbuch S. 6 und 7 (klassisch: Strg plus Maus; modern: eigene Tasten).
@@ -39,7 +46,28 @@ struct Command {
     int hero = -1;           // SelectHero: Platz in der Gruppe
     bool add = false;        // SelectHero: hinzufügen
     Action action = Action::None;
-    int32_t target_actor = 0;  // Action: Kennung einer Figur, 0 = automatisch
+    int32_t target_actor = 0;  // Action: Kennung einer Figur, 0 = automatisch; Talk: angesprochene Figur
+    bool yes = false;          // DialogAnswer
+    std::vector<int32_t> heroes;  // DialogHeroes
+
+    static Command talk(int32_t actor) {
+        Command c;
+        c.kind = Kind::Talk;
+        c.target_actor = actor;
+        return c;
+    }
+    static Command dialog_answer(bool yes) {
+        Command c;
+        c.kind = Kind::DialogAnswer;
+        c.yes = yes;
+        return c;
+    }
+    static Command dialog_heroes(std::vector<int32_t> heroes) {
+        Command c;
+        c.kind = Kind::DialogHeroes;
+        c.heroes = std::move(heroes);
+        return c;
+    }
 
     static Command move_to(const Vec3& p, bool run) {
         Command c;

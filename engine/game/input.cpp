@@ -33,6 +33,13 @@ std::string describe(const Command& c) {
         break;
     case Command::Kind::SelectAll: std::snprintf(buf, sizeof(buf), "alle Helden"); break;
     case Command::Kind::CycleHero: std::snprintf(buf, sizeof(buf), "nächster Held"); break;
+    case Command::Kind::Talk: std::snprintf(buf, sizeof(buf), "ansprechen %d", int(c.target_actor)); break;
+    case Command::Kind::DialogNext: std::snprintf(buf, sizeof(buf), "Dialog weiter"); break;
+    case Command::Kind::DialogAnswer: std::snprintf(buf, sizeof(buf), "Dialog %s", c.yes ? "ja" : "nein"); break;
+    case Command::Kind::DialogHeroes:
+        std::snprintf(buf, sizeof(buf), "Gefährten %zu", c.heroes.size());
+        break;
+    case Command::Kind::DialogClose: std::snprintf(buf, sizeof(buf), "Händler verlassen"); break;
     default: std::snprintf(buf, sizeof(buf), "nichts"); break;
     }
     return buf;
@@ -100,6 +107,26 @@ int exit_at(const GameSession& s, int bg_x, int bg_y) {
     return best;
 }
 
+int32_t talk_actor_at(const GameSession& s, int bg_x, int bg_y) {
+    if (!s.has_room()) return 0;
+    const CameraProjection& pr = s.room().projection;
+    int32_t best = 0;
+    float best_depth = std::numeric_limits<float>::max();
+    for (const auto& kv : s.actors()) {
+        const Actor& a = kv.second;
+        float fx = 0, fy = 0, fd = 0, hx = 0, hy = 0, hd = 0;
+        if (!pr.project(a.position, fx, fy, fd) || !pr.project(a.position + Vec3{0, 220.0f, 0}, hx, hy, hd)) continue;
+        const float top = std::min(fy, hy), bottom = std::max(fy, hy);
+        const float half = std::max(8.0f, (bottom - top) * 0.225f);
+        const float cx = (fx + hx) * 0.5f;
+        if (float(bg_x) < cx - half || float(bg_x) > cx + half || float(bg_y) < top || float(bg_y) > bottom) continue;
+        if (fd >= best_depth || !s.can_talk(a.handle)) continue;
+        best_depth = fd;
+        best = a.handle;
+    }
+    return best;
+}
+
 void ClassicInput::update(const InputFrame& in, const GameSession& s, std::vector<Command>& out) {
     hover_ = Hover();
     const ui::UiInput& u = in.ui;
@@ -113,8 +140,12 @@ void ClassicInput::update(const InputFrame& in, const GameSession& s, std::vecto
     int bx = 0, by = 0;
     output_to_background(s, in, u.mouse_x, u.mouse_y, bx, by);
     const int e = exit_at(s, bx, by);
+    const int32_t who = talk_actor_at(s, bx, by);
     FloorHit hit;
-    if (e >= 0) {
+    if (who) {
+        hover_.kind = Hover::Kind::Talk;
+        hover_.actor = who;
+    } else if (e >= 0) {
         hover_.kind = s.exit_blocked(e) ? Hover::Kind::ExitBlocked : Hover::Kind::Exit;
         hover_.exit = e;
     } else {
@@ -130,7 +161,8 @@ void ClassicInput::update(const InputFrame& in, const GameSession& s, std::vecto
     last_click_ = dbl ? -10 : u.time;
     last_x_ = u.mouse_x;
     last_y_ = u.mouse_y;
-    if (hover_.kind == Hover::Kind::Exit) out.push_back(Command::use_exit(hover_.exit, dbl));
+    if (hover_.kind == Hover::Kind::Talk) out.push_back(Command::talk(hover_.actor));
+    else if (hover_.kind == Hover::Kind::Exit) out.push_back(Command::use_exit(hover_.exit, dbl));
     else if (hover_.kind == Hover::Kind::Floor) out.push_back(Command::move_to(hit.point, dbl));
 }
 

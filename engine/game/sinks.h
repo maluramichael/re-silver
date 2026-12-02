@@ -24,6 +24,9 @@ public:
     virtual void play_music(const std::string& /*name*/) {}
     // Raum verlassen: alle Raumgeräusche (nicht die Musik) beenden.
     virtual void stop_room_sounds() {}
+    // Sprache einer Dialogzeile: WAV relativ zu silver/ (speech_file, docs/module-ton.md). Beenden mit stop_sound.
+    // Die Logik rechnet die Dauer selbst aus dem Dateikopf (docs/module-dialoge.md), der Empfänger spielt nur.
+    virtual void play_speech(int32_t /*handle*/, const std::string& /*path*/) {}
 };
 
 // Kampf: Gegner anlegen, Angriffe, Effekte. Platzhalter, die nächste Runde füllt ihn (Gegnertabelle aus
@@ -44,13 +47,17 @@ public:
     virtual void item_event(uint32_t /*function*/, const int32_t* /*args*/, size_t /*argc*/) {}
 };
 
-// Dialoge (start_dialog 75 und Verwandte). Platzhalter: die Oberfläche (engine/ui/dialog_box) wird in der
-// nächsten Runde angebunden; bis dahin gilt ein Dialog als sofort beendet.
+// Dialoge: Meldungen der Dialoglogik (game/dialog_runner.h, docs/module-dialoge.md). Der Zustand liegt in der
+// Session (GameSession::dialog()), die Darstellung liest ihn je Bild; diese Meldungen sind für Protokoll, Tests und
+// spätere Empfänger (Koop: an Mitspieler senden). Nichts davon wirkt auf die Logik zurück.
 class DialogSink {
 public:
     virtual ~DialogSink() = default;
-    virtual void start_dialog(const std::string& /*event*/, const std::string& /*trigger*/) {}
-    virtual void dialog_event(uint32_t /*function*/, const int32_t* /*args*/, size_t /*argc*/) {}
+    virtual void dialog_started(const std::string& /*event*/, const std::string& /*trigger*/, const std::string& /*topic*/) {}
+    // Neue Zeile: Antwortname, Sprecher, Sprachdatei (leer ohne Sprache).
+    virtual void dialog_line(const std::string& /*reply*/, const std::string& /*speaker*/, const std::string& /*speech*/) {}
+    virtual void dialog_break(int32_t /*number*/) {}
+    virtual void dialog_ended(const std::string& /*event*/) {}
 };
 
 }  // namespace silver::game
