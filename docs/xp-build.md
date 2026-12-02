@@ -1,0 +1,64 @@
+# XP-Build: eigene Engine für Silver
+
+Ziel: für Silver (Spiral House / Infogrames, 1999) eine eigenständige Engine in C++ für Windows XP, die die Original-Spieldaten liest. Kein Code aus `silver.exe`, keine Hooks, keine Original-DLLs. Das alte Ziel dieses Repos ("open source silver engine", Vorbild KeeperFX für Dungeon Keeper) wird damit eingelöst. Aufbau und Arbeitsweise wie bei der Gruntz-Engine desselben Autors.
+
+## Ziel
+
+`silver.exe` startet auf einem XP-Rechner (XP SP3) aus dem Spielverzeichnis oder mit `-data <pfad>`, zeigt Titel und Menü, lädt einen Raum mit Hintergrund, Figuren und Skript und lässt David durch die Räume laufen, kämpfen und reden. Anspruch: klare Module mit festen Grenzen, RAII, Fehler als Ausnahmen mit lesbarer Meldung, jede Formatannahme mit Herkunft im Kommentar, belegt und vermutet getrennt (`docs/formate.md`).
+
+## Wissensquellen
+
+Nur gelesen, nichts kopiert, nichts aus den Klonen ausgeführt.
+
+| Quelle | Stand | Lizenz | Wofür |
+|---|---|---|---|
+| silvie von Lucas Petitiot (Asset-Extraktor in C), github.com/othias/silvie | `8f1c7eb` | GPL-3.0 | Feldfolgen von RAW, PAK, SPR, ENG, CHR; Schlüssel der ENG-Verknüpfung. Wegen GPL nur Formatwissen übernommen, Code eigenständig |
+| dernc von Jon Skeet (in silvie enthalten) | | | Ablauf von RNC ProPack Methode 1, eigenständig nachgebaut (`core/rnc.cpp`) |
+| silver-reversing-sct von nadavshemesh, github.com/nadavshemesh/silver-reversing-sct | `b4a1a8d` | keine angegeben | SCT-Skriptformat (`docs/sct/*.md`), Kataloge für Gegenstände, Gegner, Figuren, Räume, Töne, Spielvariablen und Skriptfunktionen. Enthält Exes, die nicht ausgeführt werden |
+| Eigene Funde dieses Repos (2018) | `classes/silver.CT`, `classes/silver.reclass`, `patches/window_mode` | Apache-2.0 | Lage von Spielerwerten im Speicher der Original-Exe (Lebenspunkte, Mana), Fenstermodus über einen d3d9-Proxy. Für die Engine nur als Hinweis auf Spielwerte |
+| Vortrag "Game Reverse Engineering 101" des Autors, github.com/maluramichael/silver-reverse-engineering-presentation | `6dd5da8` | Apache-2.0 | Hintergrund: Lebenspunkte als 4-Byte-Ganzzahl, Gegnerliste neben dem markierten Gegner. Keine Formatbeschreibungen |
+| Jarrah (Rekompilierung der Steam-Exe in C) | nicht mehr abrufbar (Dezember 2026) | | wäre nur Hintergrund gewesen, da aus der Original-Exe abgeleitet |
+
+Die GOG-Exe selbst ist eine SDL2/OpenGL-Portierung und wird nicht untersucht.
+
+## Spieldaten
+
+GOG-Fassung 1.23 deutsch (Build 22789), installiert (Pfad in `.local/machine.json` als `game_dir`, Vorlage `tools/machine.example.json`). Bestand und Formate: `docs/formate.md`. Nichts davon gehört ins Repo, `.gitignore` sperrt die Endungen.
+
+## Technik
+
+- C++17, CMake, Visual Studio 2022 mit Toolset v141_xp, Win32, statische Runtime, Windows SDK 7.1A, Mindestversion 5.01. Bauen: `pwsh -File tools/build.ps1` (baut und testet gegen `game_dir`).
+- Grafik bis Meilenstein 2: Software-Renderer in 32 Bit (`gfx/surface`), Ausgabe per GDI `StretchDIBits`. Begründung: die Räume sind vorgerenderte 8-Bit-Hintergründe mit eigener Palette, das läuft auf jedem XP ohne Geräteverlust. Für die 3D-Figuren (Meilenstein 3) wird entschieden, ob ein eigener Software-Rasterer reicht (wenige hundert Flächen je Figur, 8-Bit-Texturen) oder Direct3D 9 nötig ist.
+- Entpacken: eigenes RNC ProPack Methode 1 (`core/rnc`), mit beiden Prüfsummen.
+- Keine API ab Vista, keine neueren CRT-DLLs. Prüfen mit `dumpbin /imports`.
+
+### Aufbau
+
+Abhängigkeiten nur von oben nach unten: `app` → `platform`, `gfx` → `assets` → `core`. `assets` kennt kein Windows-Grafik-API (nur Dateisuche), `gfx` liest keine Dateien.
+
+| Ort | Inhalt |
+|---|---|
+| `engine/core/` | `bytes.h` (ByteView, ByteReader), `file` (lesen, schreiben, MappedFile), `rnc` (RNC ProPack), `log` |
+| `engine/assets/` | `game_data` (Spielverzeichnis, Dateisuche, Raumliste), `image` (Palette, RAW), `room_pak` (PAK), `sprite_sheet` (SPR), `dialog` (ENG), `model` (CHR) |
+| `engine/gfx/` | `surface` (Bildspeicher, 8-Bit-Bild mit Palette zeichnen, BMP speichern) |
+| `engine/platform/` | `window` (Win32-Fenster, Tasten, Maus, Ausgabe per GDI) |
+| `app/` | silver.exe: `-data`, `-room gebiet/raum` (Bild auf/ab blättert durch alle Räume), `-raw datei`, `-sprite datei`, `-scale n`, `-quit s`, `-shot datei.bmp`, `-shot-at s` |
+| `tests/` | silver_test.exe `<spielverzeichnis> [filter]`: alle Leser gegen alle Dateien |
+
+## Meilensteine
+
+Jeder Meilenstein endet mit einem Lauf auf dem Entwicklungsrechner (`-shot`) und, sobald er wieder da ist, auf dem XP-Testrechner (`pwsh -File tools/run-xp.ps1`), mit Bildern im Bilderordner (`screenshots` in `.local/machine.json`).
+
+| Nr | Inhalt | Fertig, wenn | Stand |
+|---|---|---|---|
+| 1 | Archive und Bilder: RNC, PAK, RAW, Paletten, SPR, ENG, CHR lesen, Testrahmen gegen alle Dateien | alle 308 PAK, 50 SPR, 119 ENG, 388 CHR lesbar | erledigt 02.12.2026 (nur Entwicklungsrechner) |
+| 2 | Räume zeichnen: Hintergrund mit Scrollen, Abschnitte 3 bis 6 der PAK deuten (Verdeckung, Geometrie, Kamera), Raumskript SCT lesen (Ausgänge, Startpunkte) | ein Raum steht im Fenster, scrollt, Ausgänge führen in den nächsten Raum | offen |
+| 3 | Figuren und Animationen: CHR mit Textur zeichnen (Kamera aus dem PAK), ANM abspielen, David und Bewohner an ihren Plätzen, Verdeckung durch den Hintergrund | David steht animiert im Raum | offen |
+| 4 | Steuerung und Kampf: Laufen per Maus auf der Raumgeometrie, Gruppe, Angriff, Treffer, Lebenspunkte, Gegner-KI aus den Skripten | ein Kampf in einem frühen Raum lässt sich spielen | offen |
+| 5 | Menü und Oberfläche: Titelbild, Hauptmenü, Inventar und Zauber aus den SPR, Schriften, Dialoge aus den ENG mit Antworten | vom Titel ins Spiel, Dialog mit einem Bewohner | offen |
+| 6 | Ton: WAV über DirectSound, Sprachausgabe zu den Dialogen, Musik | Schritte, Stimmen, Musik | offen |
+| 7 | Zwischensequenzen: eigener Smacker-Decoder für die SMK (Intro, Raumanimationen) | Intro läuft, animierte Raumteile bewegen sich | offen |
+
+## Parallele Arbeit
+
+Ab Meilenstein 2 arbeiten mehrere Agenten in eigenen Git-Worktrees (`.claude/worktrees/`, gitignored) an getrennten Modulen; `engine/CMakeLists.txt` sammelt die Quellen per Glob, deshalb braucht niemand eine gemeinsame Dateiliste. Ein Integrationsschritt führt die Zweige zusammen, baut, testet und zeichnet die Bilder. Jeder Zweig bringt seine Tests mit (`tests/test_<modul>.cpp`).

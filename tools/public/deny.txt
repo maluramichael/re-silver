@@ -1,0 +1,22 @@
+# Muster (erweiterte Regex, ohne Rücksicht auf Groß/klein) für git grep: jeder Treffer im
+# öffentlichen Baum bricht tools/publish-public.ps1 ab. Diese Datei selbst wird nicht veröffentlicht.
+192\.168\.
+\b10\.[0-9]+\.[0-9]+\.[0-9]+\b
+\b172\.(1[6-9]|2[0-9]|3[01])\.[0-9]+\.[0-9]+\b
+[a-z]:[/\\]users[/\\]
+[a-z]:[/\\]development
+\bvault\b
+\busagi\b
+\bbeast\b
+/tank/
+homelab
+kanboard
+malura\.org
+michael@
+\bauftrag von michael\b
+\bmichael (erlaubt|gibt|sagt|hat|will)\b
+start-my-day
+private-re-
+karte #
+#3279
+\.claude/screenshots

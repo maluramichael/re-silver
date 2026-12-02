@@ -1,0 +1,6 @@
+# Pfade, die nicht in den öffentlichen Spiegel kommen (tools/publish-public.ps1), je Zeile ein Pfad.
+# Arbeitsanweisungen für den Assistenten mit internen Abläufen und Rechnernamen:
+CLAUDE.md
+.claude
+# Sperrliste mit privaten Namen:
+tools/public/deny.txt
