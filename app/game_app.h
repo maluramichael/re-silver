@@ -22,6 +22,8 @@ public:
     GameView& operator=(const GameView&) = delete;
 
     game::GameSession& session();
+    // Neues Spiel mit Startausrüstung (Gegenstände) und Startraum.
+    void new_game();
     // Eingabe an Porträts und Eingabeschema, dann `ticks` Logiktakte.
     void update(const game::InputFrame& in, int ticks);
     // Raum und Figuren, mit HUD und Mauszeiger, wenn `overlay`.

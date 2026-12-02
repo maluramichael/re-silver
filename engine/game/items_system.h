@@ -1,0 +1,174 @@
+#pragma once
+#include <cstdint>
+#include <map>
+#include <string>
+#include <vector>
+
+#include "core/vec3.h"
+#include "game/items_data.h"
+#include "game/items_state.h"
+#include "game/sinks.h"
+
+namespace silver {
+struct GameDatabase;
+struct ItemInfo;
+}
+
+namespace silver::game {
+
+struct Actor;
+
+// Ein Angebot im Handelsfenster (Handbuch S. 16: Preis über dem Gegenstand, unten rechts die Zahl, die die Gruppe
+// schon hat).
+struct TradeOffer {
+    int item = -1;          // Gegenstandsnummer
+    int price = 0;          // Gold, aus item_table Wort 3 (vermutet, siehe ItemSystem::price)
+    int stock = 1;          // Menge beim Händler
+    int owned = 0;          // so viele trägt die Gruppe
+};
+
+// Anfrage des Dialogs an das Handelsfenster ($ in den Antworten, docs/module-oberflaeche.md). Die Waren eines
+// Händlers sind die Gegenstände, die das Raumskript der Händlerfigur mit add_item_to_char gibt (belegt:
+// exbarrac gibt NVILOWFAT Apfel, Gemüse, Brot, Käse, später Hähnchenkeule, Kuchen, Pastete, Ratte).
+struct TradeRequest {
+    int32_t trader = 0;     // Kennung der Händlerfigur
+    std::string trader_id;  // "NVILOWFAT"
+    std::vector<TradeOffer> offers;
+    int gold = 0;           // Gold der Gruppe
+    bool valid() const { return trader != 0 && !offers.empty(); }
+};
+
+// Gegenstände der Spiellogik: setzt die Skriptfunktionen der Gruppe Gegenstand um, führt Rucksack und Ausrüstung je
+// Held, Gegenstände im Raum, Gold, Munition, Schlösser und Handel. Deterministisch und ohne Fenster: Zufall gibt es
+// keinen, Zeit nur in Takten der Session. Die Oberfläche (app/game_items_ui) liest den Zustand und ruft die
+// Handlungen. Bedeutung der Skriptfunktionen und jede Annahme: docs/module-gegenstaende.md.
+class ItemSystem : public ItemSink {
+public:
+    // Kennungen für die Skripte: kItemBase + n (frei gewählt, zwischen NullApi::kHandleBase 0x00a00000 und den
+    // Figuren 0x00c00000).
+    static constexpr int32_t kItemBase = 0x00b00000;
+    // Besondere Gegenstandsnummern (weapons.sct, belegt über Namen und Texte).
+    static constexpr int kGold = 85;          // moneybag "GOLD"
+    static constexpr int kQuiver = 108;       // quiver "ARROWS"
+    static constexpr int kFireQuiver = 109;   // quiverb "FIRE_ARR"
+    static constexpr int kMagicOrb = 83;      // borb "MAGICORB": blaue Kugel, füllt Magie (Handbuch S. 13)
+    // Reichweite beim Aufheben (Einheiten in x/z, eigene Wahl: David ist 231 hoch, ein Schritt 228).
+    static constexpr float kPickupReach = 110.0f;
+    // Anzeige des aufgehobenen Gegenstands oben rechts (Takte, eigene Wahl; fn_249 nennt 100).
+    static constexpr int kPickedUpTicks = 100;
+
+    ItemSystem(const GameDatabase& db, ItemsData data);
+
+    // ---- ItemSink ----
+    bool item_call(GameSession& s, const GameApiImpl& api, uint32_t function, const int32_t* args, size_t argc,
+                   int32_t& result) override;
+    void tick(GameSession& s) override;
+    bool exit_locked(const GameSession& s, int exit) const override;
+    bool save_state(std::vector<uint8_t>& out) const override {
+        state_.write(out);
+        return true;
+    }
+    void check_state(ByteView in) const override { (void)ItemsState::read(in); }
+    void load_state(ByteView in) override { state_ = ItemsState::read(in); }
+
+    const GameDatabase& db() const { return db_; }
+    const ItemsData& data() const { return data_; }
+    ItemsState& state() { return state_; }
+    const ItemsState& state() const { return state_; }
+    void set_state(const ItemsState& st) { state_ = st; }
+
+    // Neues Spiel: leerer Zustand, David trägt Kurzschwert (16) und Holzschild (48), nicht ausgerüstet. Eigene
+    // Regel nach Handbuch S. 10 (Beispiel "equip the short sword and wooden shield") und davhouse act1 (prüft
+    // get_char_item_if_equiped(HDAVID, 16) und 48); kein Skript gibt sie (docs/module-gegenstaende.md).
+    void new_game();
+
+    // ---- Abfragen ----
+    const ItemInfo* info(int type) const;
+    static std::string hero_key(const Actor& a);            // Ordner der Figur ("david")
+    static std::string hero_key_of(const std::string& id);  // aus einer Kennung wie "HDAVID", "hsekune"
+    // Platz, an dem ein Gegenstand ausgerüstet wird; Count = nicht ausrüstbar (Nahrung, Tränke, Schlüssel, Story).
+    EquipSlot slot_of(int type) const;
+    bool two_handed(int type) const;                         // Wort 5 = 2 (vermutet, Handbuch S. 11)
+    std::vector<const ItemInstance*> hero_items(const std::string& hero) const;
+    std::vector<const ItemInstance*> party_items(const GameSession& s) const;   // alle Helden der Gruppe
+    std::vector<const ItemInstance*> actor_items(int32_t actor) const;
+    std::vector<const ItemInstance*> ground_items(const std::string& room) const;
+    const ItemInstance* equipped(const std::string& hero, EquipSlot slot) const;
+    // Was der Held in der Hand hat: die zuletzt gezogene Waffe (Handwaffe, Fernwaffe oder Kugel), sonst die Handwaffe.
+    const ItemInstance* in_hand(const std::string& hero) const;
+    bool party_has(const GameSession& s, int type) const;
+    int party_count(const GameSession& s, int type) const;
+    // Preis in Gold: item_table Wort 3. Vermutet: Nahrung 5 bis 50 heilt genau das Vierfache (Wort 20: 20 bis
+    // 200), Tränke 50 bis 200, Schlüssel 800, Story-Gegenstände 10000 (nicht zu kaufen).
+    int price(int type) const;
+    std::string lock_room_key(const std::string& room, int exit) const;
+
+    // ---- Handlungen (Oberfläche, Skripte, Tests) ----
+    // Gibt einem Helden einen Gegenstand (Gold und Köcher landen im Vorrat der Gruppe). Rückgabe: Kennung.
+    int32_t give(const std::string& hero, int type, int count = 1, bool equip = false);
+    // Gibt einer Figur im Raum einen Gegenstand (Händler, Gegner, Truhen).
+    int32_t give_actor(const GameSession& s, int32_t actor, int type, int count, bool equip, bool keep);
+    // Kreismenü "benutzen": ausrüsten/ablegen, essen, trinken (Handbuch S. 10, 11, 16). Gehört der Gegenstand einem
+    // anderen Helden, wechselt er zum Helden (Tausch). false, wenn nichts geschah.
+    bool use(GameSession& s, int32_t hero_actor, int32_t uid);
+    bool equip(const std::string& hero, int32_t uid);
+    bool unequip(int32_t uid);
+    bool transfer(int32_t uid, const std::string& to_hero);
+    // Legt einen Gegenstand (oder einen vom Stapel) an pos ab. Rückgabe: Kennung des Gegenstands am Boden.
+    int32_t drop(GameSession& s, int32_t uid, const Vec3& pos);
+    // Sofort aufheben (am Ziel). Spielt die Aufheben-Animation, wenn die Figur eine hat. false, wenn nicht möglich.
+    bool pick_up(GameSession& s, int32_t hero_actor, int32_t uid);
+    // Aufheben nach Hinlaufen: der Held geht (über einen MoveTo-Befehl der Oberfläche), tick hebt auf, sobald er
+    // in kPickupReach ist und steht.
+    void request_pickup(int32_t hero_actor, int32_t uid);
+    int32_t pending_pickup() const { return pending_uid_; }
+    void cancel_pickup() { pending_uid_ = 0, pending_actor_ = 0, pending_chest_ = 0; }
+    // Truhe öffnen (Handbuch S. 9 "Opening chests"): alles, was die Figur trägt, geht an den Helden. Sofort bzw.
+    // nach dem Hinlaufen wie beim Aufheben. Truhen sind Figuren mit Vorsilbe b ("btreasure", silver-sct
+    // characters.md), denen das Skript Gegenstände gibt (adesew11: Schriftrolle, Gold).
+    bool loot(GameSession& s, int32_t hero_actor, int32_t chest);
+    void request_loot(int32_t hero_actor, int32_t chest);
+    int32_t pending_loot() const { return pending_chest_; }
+    // Schlösser: Schlüssel des Ausgangs (door_key.sct), nullptr ohne Schloss.
+    const DoorKey* lock_of(const GameSession& s, int exit) const;
+    // Schließt auf, wenn die Gruppe den Schlüssel hat; der Schlüssel bleibt (Begründung in der .cpp). true = offen.
+    bool try_unlock(GameSession& s, int exit);
+    // Handel
+    int32_t trader_near(const GameSession& s, float radius = 600.0f) const;
+    TradeRequest trade_request(const GameSession& s, int32_t trader) const;
+    // Kauft einen Gegenstand für den Helden; zieht den Preis ab, setzt die Spielvariable items_bought.
+    bool buy(GameSession& s, int32_t trader, int type, const std::string& hero);
+    // Kampf: alles fallen lassen, was die Figur trägt (außer keep). Passiert auch von selbst, wenn eine Figur mit
+    // Gegenständen im selben Raum verschwindet (tick).
+    void drop_all(GameSession& s, int32_t actor, const Vec3& pos);
+    int ammo(const std::string& kind) const;
+    bool consume_ammo(const std::string& kind, int n = 1);
+
+    // Zähler der Skriptfunktionen (bedient / gesehen, Log).
+    const std::map<uint32_t, uint64_t>& calls() const { return calls_; }
+
+private:
+    ItemInstance& make(int type, int count);
+    ItemInstance* hero_item_of_type(const std::string& hero, int type, bool equipped_only);
+    ItemInstance* party_item_of_type(const GameSession& s, int type);
+    ItemInstance* ground_item_of_type(const std::string& room, int type);
+    bool stacks(int type) const;
+    void add_to_hero(ItemInstance& it, const std::string& hero);
+    void consume_one(ItemInstance& it);
+    bool consume(GameSession& s, Actor& hero, ItemInstance& it);
+    void play(GameSession& s, Actor& a, const char* anim);
+    void picked_up(const GameSession& s, int type);
+    std::string taken_key(const std::string& room, int type, const Vec3& pos) const;
+    bool is_party_hero(const GameSession& s, int32_t handle) const;
+
+    const GameDatabase& db_;
+    ItemsData data_;
+    ItemsState state_;
+    int32_t pending_uid_ = 0, pending_actor_ = 0, pending_chest_ = 0;
+    int last_room_changes_ = -1;
+    std::string room_;
+    std::map<int32_t, Vec3> actor_pos_;   // letzte Lage der Figuren mit Gegenständen
+    std::map<uint32_t, uint64_t> calls_;
+};
+
+}  // namespace silver::game

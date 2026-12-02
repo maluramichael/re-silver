@@ -75,12 +75,23 @@ public:
     int32_t fn_278(int32_t zone, int32_t room, int32_t state) override;
     int32_t set_scene_overwrite_act(int32_t zone_name, int32_t room_name, int32_t door) override;
 
-    // ---- Gegenstand (Platzhalter) ----
+    // ---- Gegenstand (an ItemSink, docs/module-gegenstaende.md) ----
     int32_t add_item_to_char(int32_t char_ptr, int32_t item_type, int32_t is_equiped, int32_t is_dropped) override;
     int32_t create_item(int32_t item_type) override;
+    int32_t fn_96(int32_t a0, int32_t a1) override;
+    int32_t char_remove_magic_and_weapons(int32_t char_ptr) override;
     int32_t put_item_in_position(int32_t position_ptr, int32_t item_id, int32_t flag1, int32_t flag2) override;
+    int32_t get_char_item_if_equiped(int32_t char_ptr, int32_t item_type) override;
+    int32_t fn_175(int32_t a0) override;
+    int32_t get_char_item_if_exists(int32_t char_ptr, int32_t item_type) override;
     int32_t remove_item_from_pie(int32_t item_ptr) override;
+    int32_t fn_182(int32_t a0, int32_t a1) override;
     int32_t load_item(int32_t item_type) override;
+    int32_t fn_202(int32_t a0, int32_t a1, int32_t a2) override;
+    int32_t toggle_or_use_char_item(int32_t char_ptr, int32_t item_ptr) override;
+    int32_t fn_247(int32_t a0, int32_t a1) override;
+    int32_t fn_249(int32_t a0, int32_t a1) override;
+    int32_t fn_253(int32_t a0, int32_t a1) override;
 
     // ---- Kampf (Platzhalter, Gegner werden als Figuren angelegt) ----
     int32_t kill_char(int32_t char_ptr) override;
@@ -126,6 +137,7 @@ private:
     Actor* actor(int32_t char_ptr) const;
     void handled(uint32_t function);
     int32_t placeholder(uint32_t function, const int32_t* args, size_t argc);
+    int32_t item(uint32_t function, const int32_t* args, size_t argc);  // Gegenstände: ItemSink, sonst Platzhalter
     std::string str(int32_t ptr) const;
 
     GameSession& s_;

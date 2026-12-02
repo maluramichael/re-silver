@@ -546,7 +546,7 @@ int run_game_shell() {
                 stop_sounds();
                 game.reset(new GameView(data, device.get()));
                 game->set_energy_bars(settings.energy_always);
-                game->session().new_game();
+                game->new_game();
                 log_line("Neues Spiel in %s", game->session().room().name.c_str());
                 break;
             case ShellFlow::Request::Kind::LoadGame:
