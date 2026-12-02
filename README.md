@@ -11,7 +11,7 @@ This started in 2018 as a reverse engineering notebook with the goal of an open 
 
 ## Status
 
-Every file format the game uses is read: room archives, room data (camera, geometry, occlusion), sprites, fonts, dialogs, room scripts, 3D models, animations, sounds (IMA ADPCM) and Smacker videos. On top of that the engine already has a script interpreter for all room scripts, characters drawn into the pre-rendered rooms with the room camera and correct occlusion, sound and music over DirectSound, Smacker cutscenes and room animations, and the user interface (main menu, pie menu, inventory, dialogs, world map) with the original fonts and German texts. Floors, stairs and exits are decoded from the room data, with path finding and room changes. Next: the game itself, putting it all together into a playable game with combat, items, magic and saving. Plan and milestones: [docs/xp-build.md](docs/xp-build.md) (German). File formats with what is verified and what is still a guess: [docs/formate.md](docs/formate.md) (German).
+Every file format the game uses is read: room archives, room data (camera, geometry, occlusion), sprites, fonts, dialogs, room scripts, 3D models, animations, sounds (IMA ADPCM) and Smacker videos. On top of that the engine already has a script interpreter for all room scripts, characters drawn into the pre-rendered rooms with the room camera and correct occlusion, sound and music over DirectSound, Smacker cutscenes and room animations, and the user interface (main menu, pie menu, inventory, dialogs, world map) with the original fonts and German texts. Floors, stairs and exits are decoded from the room data, with path finding and room changes. The game is playable in its first form: a new game starts at David's house, room scripts run and place villagers, the party walks and changes rooms with music and sound. Next: dialogs, combat, items, magic, saving, then modern controls with widescreen and 4K, and finally co-op. Plan and milestones: [docs/xp-build.md](docs/xp-build.md) (German). File formats with what is verified and what is still a guess: [docs/formate.md](docs/formate.md) (German).
 
 ## Screenshots
 
@@ -19,6 +19,10 @@ All images are rendered by this engine from the original game files.
 
 | | |
 |---|---|
+| ![New game](docs/images/game-new-game.png) | ![Party](docs/images/game-party.png) |
+| Playable: a new game starts at David's house, click to walk | The party follows David; companions selectable with 1 to 3 |
+| ![Villager](docs/images/game-npc.png) | |
+| The mayor, placed by the room script | |
 | ![Title screen](docs/images/title-screen.png) | ![Room in the Gnome caves](docs/images/room-gno-boilarea.png) |
 | Title screen (`levels/menu.raw`) | Pre-rendered room background, decoded from its RNC-packed room archive |
 | ![Room in the chains area](docs/images/room-chains-wozroom.png) | ![Room geometry overlay](docs/images/room-data-overlay-gno-boilarea.png) |
