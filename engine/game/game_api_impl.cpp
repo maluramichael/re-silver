@@ -543,6 +543,7 @@ int32_t GameApiImpl::play_loaded_sound(int32_t sound_num, int32_t mode, int32_t 
     Vec3 p;
     const bool has_pos = pos_ptr != 0 && resolve_pos(pos_ptr, p);
     s_.sinks_.audio->play_sound(h, sound_set, sound_num, mode == -1, has_pos, p);
+    if (mode == -1) s_.loop_sounds_[h] = {sound_set, sound_num, has_pos, p};  // für Spielstände
     return h;
 }
 
@@ -571,6 +572,7 @@ int32_t GameApiImpl::set_sound_volume(int32_t sound_ptr, int32_t volume) {
 
 int32_t GameApiImpl::stop_playing_sound(int32_t sound_ptr) {
     handled(293);
+    s_.loop_sounds_.erase(sound_ptr);
     s_.sinks_.audio->stop_sound(sound_ptr);
     return 0;
 }

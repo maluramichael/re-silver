@@ -164,8 +164,10 @@ MenuAction MainMenu::update(const UiInput& in) {
 }
 
 void MainMenu::draw(Surface& s) const {
-    s.clear(0);
-    s.blit(title_.image, title_.palette, (s.width() - title_.image.width) / 2, (s.height() - title_.image.height) / 2);
+    if (show_title_) {
+        s.clear(0);
+        s.blit(title_.image, title_.palette, (s.width() - title_.image.width) / 2, (s.height() - title_.image.height) / 2);
+    }
     const Font& big = assets_.font("font");
     const Font& sys = assets_.font("systfont");
     const Palette& normal = assets_.text_palette(TextColor::Grey);

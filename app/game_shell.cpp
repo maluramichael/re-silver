@@ -1,0 +1,644 @@
+#include "game_shell.h"
+
+#include <windows.h>
+
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <cstdlib>
+#include <memory>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "assets/game_data.h"
+#include "assets/image.h"
+#include "audio/audio_device.h"
+#include "core/file.h"
+#include "core/log.h"
+#include "game/game_session.h"
+#include "game/input.h"
+#include "game/savegame.h"
+#include "game/settings.h"
+#include "game/shell_flow.h"
+#include "game_app.h"
+#include "gfx/surface.h"
+#include "platform/window.h"
+#include "ui/cursor.h"
+#include "ui/game_menu.h"
+#include "ui/main_menu.h"
+#include "ui/ui_assets.h"
+#include "video_view.h"
+
+namespace silver {
+
+using namespace silver::game;
+using State = ShellFlow::State;
+
+namespace {
+
+struct Options {
+    std::string data;
+    bool no_intro = false;
+    std::string saves;
+    std::string ini;
+    bool mute = false;
+    int scale = 0;  // 0: aus silver.ini
+    std::string input;
+    double quit_after = 0;
+    std::string shot;
+    double shot_at = 1;
+};
+
+Options parse_options() {
+    Options o;
+    for (int i = 1; i < __argc; ++i) {
+        const std::string a = __argv[i];
+        auto next = [&]() -> std::string {
+            if (i + 1 >= __argc) throw std::runtime_error("Wert fehlt nach " + a);
+            return __argv[++i];
+        };
+        if (a == "-shell") continue;
+        else if (a == "-data") o.data = next();
+        else if (a == "-no-intro") o.no_intro = true;
+        else if (a == "-saves") o.saves = next();
+        else if (a == "-ini") o.ini = next();
+        else if (a == "-mute") o.mute = true;
+        else if (a == "-scale") o.scale = std::atoi(next().c_str());
+        else if (a == "-input") o.input = next();
+        else if (a == "-quit") o.quit_after = std::atof(next().c_str());
+        else if (a == "-shot") o.shot = next();
+        else if (a == "-shot-at") o.shot_at = std::atof(next().c_str());
+        else throw std::runtime_error("unbekannte Option für -shell: " + a);
+    }
+    if (o.data.empty()) o.data = exe_directory();
+    if (o.saves.empty()) o.saves = SaveStore::default_dir();
+    if (o.ini.empty()) o.ini = default_settings_path();
+    return o;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Eingabeskript: Ereignisse auf Bildern zu 1/20 s.
+
+constexpr int kScriptFps = 20;
+
+struct ScriptEvent {
+    int64_t frame = 0;
+    std::string kind;  // press, release, rpress, rrelease, move, key, type, shot, die, end, chronicler, quit
+    int x = 0, y = 0;
+    int key = 0;
+    std::string text;
+};
+
+int key_code(const std::string& k) {
+    if (k == "esc") return VK_ESCAPE;
+    if (k == "return") return VK_RETURN;
+    if (k == "space") return VK_SPACE;
+    if (k == "tab") return VK_TAB;
+    if (k == "back") return VK_BACK;
+    if (k == "del") return VK_DELETE;
+    if (k == "up") return VK_UP;
+    if (k == "down") return VK_DOWN;
+    if (k == "pgup") return VK_PRIOR;
+    if (k == "pgdn") return VK_NEXT;
+    if (k.size() == 1) return std::toupper(static_cast<unsigned char>(k[0]));
+    throw std::runtime_error("-input: unbekannte Taste " + k);
+}
+
+std::vector<ScriptEvent> parse_script(const std::string& text) {
+    std::vector<ScriptEvent> out;
+    int64_t f = 0;
+    std::stringstream ss(text);
+    std::string item;
+    while (std::getline(ss, item, ';')) {
+        if (item.empty()) continue;
+        std::vector<std::string> p;
+        std::stringstream is(item);
+        std::string part;
+        while (std::getline(is, part, ',')) p.push_back(part);
+        const std::string& k = p[0];
+        auto num = [&](size_t i) {
+            if (i >= p.size()) throw std::runtime_error("-input: Wert fehlt in " + item);
+            return std::atoi(p[i].c_str());
+        };
+        ScriptEvent e;
+        e.frame = f;
+        if (k == "wait") {
+            f += int64_t(std::lround(std::atof(p.size() > 1 ? p[1].c_str() : "1") * kScriptFps));
+        } else if (k == "click" || k == "rclick") {
+            const bool right = k == "rclick";
+            e.x = num(1), e.y = num(2);
+            e.kind = right ? "rpress" : "press";
+            out.push_back(e);
+            e.kind = right ? "rrelease" : "release";
+            e.frame = f + 1;
+            out.push_back(e);
+            f += 2;
+        } else if (k == "dclick") {
+            e.x = num(1), e.y = num(2);
+            for (int n = 0; n < 2; ++n) {
+                e.kind = "press", e.frame = f + 2 * n;
+                out.push_back(e);
+                e.kind = "release", e.frame = f + 2 * n + 1;
+                out.push_back(e);
+            }
+            f += 4;
+        } else if (k == "move") {
+            e.kind = "move", e.x = num(1), e.y = num(2);
+            out.push_back(e);
+            f += 1;
+        } else if (k == "key") {
+            e.kind = "key", e.key = key_code(p.size() > 1 ? p[1] : "");
+            out.push_back(e);
+            f += 1;
+        } else if (k == "type") {
+            e.kind = "type", e.text = item.size() > 5 ? item.substr(5) : std::string();
+            out.push_back(e);
+            f += 1;
+        } else if (k == "shot") {
+            e.kind = "shot", e.text = p.size() > 1 ? p[1] : "shot.bmp";
+            out.push_back(e);
+            f += 1;  // eigenes Bild: folgende Ereignisse wirken erst danach
+        } else if (k == "die" || k == "end" || k == "chronicler" || k == "quit") {
+            e.kind = k;
+            out.push_back(e);
+            f += 1;
+        } else {
+            throw std::runtime_error("-input: unbekannter Befehl " + k);
+        }
+    }
+    std::stable_sort(out.begin(), out.end(), [](const ScriptEvent& a, const ScriptEvent& b) { return a.frame < b.frame; });
+    return out;
+}
+
+// Getippte Zeichen aus den Tasten dieses Bilds (Namen der Spielstände). Windows-1252 wie die Schriften.
+std::string typed_from_keys(const ui::UiInput& in, bool shift) {
+    std::string s;
+    for (int k = 'A'; k <= 'Z'; ++k)
+        if (in.key(k)) s += char(shift ? k : k - 'A' + 'a');
+    for (int k = '0'; k <= '9'; ++k)
+        if (in.key(k)) s += char(k);
+    if (in.key(VK_SPACE)) s += ' ';
+    if (in.key(VK_OEM_MINUS)) s += shift ? '_' : '-';
+    if (in.key(VK_OEM_PERIOD)) s += '.';
+    if (in.key(VK_OEM_COMMA)) s += ',';
+    return s;
+}
+
+// Lesbarer Ort zu "gebiet/raum": Raumname aus global.eng, wenn es ihn gibt (DAVHOUSE "Davids Haus"), sonst das Gebiet
+// (VERDANTE, GNO, ...) mit dem Ordnernamen des Raums.
+std::string place_name(const ui::UiStrings& t, const std::string& room) {
+    const size_t slash = room.find('/');
+    std::string zone = room.substr(0, slash), name = slash == std::string::npos ? std::string() : room.substr(slash + 1);
+    auto upper = [](std::string s) {
+        for (char& c : s) c = char(std::toupper(static_cast<unsigned char>(c)));
+        return s;
+    };
+    if (!name.empty() && t.has(upper(name))) return t.get(upper(name));
+    const std::string z = t.has(upper(zone)) ? t.get(upper(zone)) : zone;
+    return name.empty() ? z : z + " (" + name + ")";
+}
+
+std::vector<ui::SaveSlotView> slot_views(const SaveStore& store, const ui::UiStrings& t) {
+    std::vector<ui::SaveSlotView> out;
+    for (const SaveStore::Entry& e : store.list()) {
+        ui::SaveSlotView v;
+        v.used = e.used;
+        v.broken = e.broken;
+        v.name = e.info.name;
+        v.place = place_name(t, e.info.room);
+        v.date = format_save_time(e.info.saved_at);
+        v.play_time = format_play_time(e.info.ticks);
+        v.preview_w = e.preview.width, v.preview_h = e.preview.height;
+        v.preview = e.preview.pixels;
+        if (e.broken) log_line("Spielstand %s: %s", store.path(int(out.size())).c_str(), e.error.c_str());
+        out.push_back(std::move(v));
+    }
+    return out;
+}
+
+void apply_brightness(const Surface& in, Surface& out, const unsigned char lut[256], bool identity) {
+    const uint32_t* s = in.pixels();
+    uint32_t* d = out.pixels();
+    const size_t n = size_t(in.width()) * in.height();
+    if (identity) {
+        std::copy(s, s + n, d);
+        return;
+    }
+    for (size_t i = 0; i < n; ++i) {
+        const uint32_t c = s[i];
+        d[i] = (uint32_t(lut[(c >> 16) & 0xff]) << 16) | (uint32_t(lut[(c >> 8) & 0xff]) << 8) | lut[c & 0xff];
+    }
+}
+
+}  // namespace
+
+bool shell_requested() {
+    for (int i = 1; i < __argc; ++i)
+        if (std::string(__argv[i]) == "-shell") return true;
+    return false;
+}
+
+int run_game_shell() {
+    const Options opt = parse_options();
+    log_open(path_join(exe_directory(), "silver.log"));
+    GameData data(opt.data);
+    std::vector<std::string> warnings;
+    Settings settings = load_settings(opt.ini, &warnings);
+    for (const std::string& w : warnings) log_line("%s: %s", opt.ini.c_str(), w.c_str());
+    log_line("silver.exe Ablauf, Daten %s, Spielstände %s, Einstellungen %s", data.root().c_str(), opt.saves.c_str(),
+             opt.ini.c_str());
+
+    const int out_w = 640, out_h = 480;  // Ausgabe; Breitbild später (settings.output_width/height vorbereitet)
+    const int scale = std::max(1, opt.scale > 0 ? opt.scale : settings.window_scale);
+    Window win("Silver (re-silver)", out_w * scale, out_h * scale);
+    win.set_escape_closes(false);
+    std::unique_ptr<AudioDevice> device;
+    if (!opt.mute) {
+        device.reset(new AudioDevice(win.handle(), data));
+        apply_audio_settings(settings, *device);
+    }
+
+    ui::UiAssets assets(data);
+    ui::MainMenu menu(assets);
+    menu.set_settings(to_menu(settings));
+    ui::MainMenu options(assets);  // Optionen im Spiel: dieselben Seiten über dem Spiel
+    options.set_show_title(false);
+    ui::GameMenu game_menu(assets);
+    ui::SaveLoadPage page(assets);
+    ui::MouseCursor cursor(assets.sprites("mouse"));
+    SaveStore store(opt.saves);
+    const std::vector<uint8_t> title_file = read_file(data.path("levels/menu.raw"));
+    const RawImage title = parse_raw({title_file.data(), title_file.size()});
+
+    ShellFlow flow;
+    flow.set_save_allowed(settings.save_anywhere);
+    flow.start(settings.play_intro && !opt.no_intro);
+
+    std::unique_ptr<GameView> game;
+    std::unique_ptr<VideoView> video;
+
+    double video_start = 0;
+    bool movie_failed = false;
+    SavePreview preview;  // Bild des Spiels beim Öffnen des Spielmenüs, für den nächsten Spielstand
+
+    Surface screen(out_w, out_h), shown(out_w, out_h);
+    unsigned char lut[256];
+    brightness_table(settings.brightness, lut);
+
+    const bool scripted = !opt.input.empty();
+    const std::vector<ScriptEvent> events = scripted ? parse_script(opt.input) : std::vector<ScriptEvent>();
+    size_t next_event = 0;
+    int64_t frame_no = 0;
+    int smx = out_w / 2, smy = out_h / 2;
+    bool sleft = false, sright = false;
+
+    LARGE_INTEGER freq, start, now;
+    QueryPerformanceFrequency(&freq);
+    QueryPerformanceCounter(&start);
+    double last_t = 0, tick_acc = 0;
+    bool prev_left = false, prev_right = false, keys[256] = {};
+    bool shot_done = opt.shot.empty();
+    State logged = State::Quit;
+
+    auto settings_changed = [&](const ui::MenuSettings& m) {
+        from_menu(settings, m);
+        menu.set_settings(to_menu(settings));
+        options.set_settings(to_menu(settings));
+        brightness_table(settings.brightness, lut);
+        if (device) apply_audio_settings(settings, *device);
+        if (game) game->set_energy_bars(settings.energy_always);
+        try {
+            save_settings(opt.ini, settings);  // Handbuch S. 5: "all settings are automatically saved"
+        } catch (const std::exception& e) {
+            log_line("Einstellungen: %s", e.what());
+        }
+    };
+    auto open_page = [&](ui::SaveLoadPage::Mode m) {
+        if (game && game->session().has_room()) page.set_default_name(place_name(assets.strings(), game->session().room().name));
+        page.open(m, slot_views(store, assets.strings()));
+    };
+    auto capture_preview = [&](const InputFrame& in) {
+        if (!game) return;
+        game->draw(screen, in, false);
+        preview = make_preview(screen.pixels(), screen.width(), screen.height());
+    };
+    auto stop_sounds = [&]() {
+        if (device) device->stop_all();
+    };
+
+    bool running = true;
+    while (running && win.pump_messages()) {
+        QueryPerformanceCounter(&now);
+        const double wall = double(now.QuadPart - start.QuadPart) / double(freq.QuadPart);
+        const double t = scripted ? double(frame_no) / kScriptFps : wall;
+        const double dt = std::max(0.0, std::min(0.5, t - last_t));
+        last_t = t;
+
+        // ---- Eingabe ----
+        InputFrame in;
+        in.output_w = out_w, in.output_h = out_h;
+        in.ui.time = t;
+        std::string typed;
+        std::vector<std::string> shots;
+        bool ev_die = false, ev_end = false, ev_chron = false;
+        if (scripted) {
+            const bool was_left = sleft, was_right = sright;
+            while (next_event < events.size() && events[next_event].frame <= frame_no) {
+                const ScriptEvent& e = events[next_event++];
+                if (e.kind == "press" || e.kind == "release" || e.kind == "rpress" || e.kind == "rrelease" || e.kind == "move")
+                    smx = e.x, smy = e.y;
+                if (e.kind == "press") sleft = true;
+                if (e.kind == "release") sleft = false;
+                if (e.kind == "rpress") sright = true;
+                if (e.kind == "rrelease") sright = false;
+                if (e.kind == "key") {
+                    in.ui.key_pressed[e.key & 0xff] = true;
+                    if ((e.key >= 'A' && e.key <= 'Z') || (e.key >= '0' && e.key <= '9') || e.key == VK_SPACE)
+                        typed += e.key >= 'A' && e.key <= 'Z' ? char(e.key - 'A' + 'a') : char(e.key);
+                }
+                if (e.kind == "type") typed += e.text;
+                if (e.kind == "shot") shots.push_back(e.text);
+                if (e.kind == "die") ev_die = true;
+                if (e.kind == "end") ev_end = true;
+                if (e.kind == "chronicler") ev_chron = true;
+                if (e.kind == "quit") running = false;
+            }
+            in.ui.mouse_x = smx, in.ui.mouse_y = smy;
+            in.ui.left_down = sleft, in.ui.right_down = sright;
+            in.ui.left_pressed = sleft && !was_left, in.ui.left_released = !sleft && was_left;
+            in.ui.right_pressed = sright && !was_right, in.ui.right_released = !sright && was_right;
+        } else {
+            in.ui.mouse_x = win.mouse_seen() ? win.mouse_x() * out_w / std::max(1, win.width()) : out_w / 2;
+            in.ui.mouse_y = win.mouse_seen() ? win.mouse_y() * out_h / std::max(1, win.height()) : out_h / 2;
+            bool l = win.mouse_left(), r = win.mouse_right();
+            if (settings.left_hand_mouse) std::swap(l, r);  // Handbuch S. 5: "Reverses the mouse buttons"
+            in.ui.left_down = l, in.ui.right_down = r;
+            in.ui.left_pressed = l && !prev_left, in.ui.left_released = !l && prev_left;
+            in.ui.right_pressed = r && !prev_right, in.ui.right_released = !r && prev_right;
+            prev_left = l, prev_right = r;
+            for (int k = 1; k < 256; ++k) {
+                const bool d = win.key_down(k);
+                in.ui.key_pressed[k] = d && !keys[k];
+                keys[k] = d;
+            }
+            in.alt = win.key_down(VK_MENU), in.ctrl = win.key_down(VK_CONTROL), in.shift = win.key_down(VK_SHIFT);
+            typed = typed_from_keys(in.ui, in.shift);
+        }
+        const bool esc = in.ui.key(VK_ESCAPE);
+
+        // ---- Ereignisse an den Ablauf ----
+        const State st = flow.state();
+        switch (st) {
+        case State::Movie: {
+            const bool skip = esc || in.ui.key(VK_SPACE) || in.ui.key(VK_RETURN) || in.ui.left_pressed;
+            if (skip) {
+                log_line("Film %s übersprungen", flow.movie().c_str());
+                flow.movie_finished();
+            } else if (!video) {
+                if (movie_failed) flow.movie_finished();  // sonst kommt der Film erst mit den Aufträgen dieses Bilds
+            } else {
+                video->update(t - video_start);
+                if (video->finished()) flow.movie_finished();
+            }
+            break;
+        }
+        case State::MainMenu:
+        case State::MainOptions: {
+            const ui::MenuAction a = menu.update(in.ui);
+            if (a.kind == ui::MenuAction::NewGame) flow.new_game();
+            else if (a.kind == ui::MenuAction::Quit) flow.quit();
+            else if (a.kind == ui::MenuAction::SettingsChanged) settings_changed(menu.settings());
+            const ui::MainMenu::Page p = menu.page();
+            if (p == ui::MainMenu::Page::Load) {
+                menu.open(ui::MainMenu::Page::Main);
+                flow.open_load();
+                open_page(ui::SaveLoadPage::Mode::Load);
+            } else if (flow.state() == State::MainMenu &&
+                       (p == ui::MainMenu::Page::Options || p == ui::MainMenu::Page::Prefs || p == ui::MainMenu::Page::Sound)) {
+                flow.open_options();
+            } else if (flow.state() == State::MainOptions && p == ui::MainMenu::Page::Main) {
+                flow.back();
+            }
+            break;
+        }
+        case State::MainLoad:
+        case State::GameLoad:
+        case State::GameSave: {
+            const ui::SavePageAction a = page.update(in.ui, typed);
+            if (a.kind == ui::SavePageAction::Back) {
+                flow.back();
+                if (flow.state() == State::GameMenu) game_menu.open(ui::GameMenu::Mode::Pause, flow.save_allowed());
+                if (flow.state() == State::GameOver) game_menu.open(ui::GameMenu::Mode::GameOver, false);
+            } else if (a.kind == ui::SavePageAction::Load) {
+                flow.load(a.slot);
+            } else if (a.kind == ui::SavePageAction::Delete) {
+                const bool ok = store.remove(a.slot);
+                log_line("Spielstand %d gelöscht: %s", a.slot + 1, ok ? "ja" : "nein");
+                page.set_slots(slot_views(store, assets.strings()));
+            } else if (a.kind == ui::SavePageAction::Save && game) {
+                try {
+                    SaveGame g = capture_save(game->session(), a.name);
+                    g.preview = preview;
+                    store.write(a.slot, g);
+                    log_line("Spielstand %d gespeichert: \"%s\", %s, Takt %lld, %zu Byte Zustand", a.slot + 1, a.name.c_str(),
+                             g.info.room.c_str(), (long long)g.info.ticks, g.session.size());
+                    flow.saved();
+                    if (flow.state() == State::GameMenu) game_menu.open(ui::GameMenu::Mode::Pause, flow.save_allowed());
+                } catch (const std::exception& e) {
+                    log_line("Speichern: %s", e.what());
+                    page.set_message(e.what());
+                }
+            }
+            break;
+        }
+        case State::Playing:
+            if (esc) {
+                capture_preview(in);
+                flow.escape();
+                game_menu.open(ui::GameMenu::Mode::Pause, flow.save_allowed() && game && can_save(game->session()));
+            } else if (ev_chron) {
+                capture_preview(in);
+                flow.open_chronicler_save();
+                open_page(ui::SaveLoadPage::Mode::Save);
+            } else if (ev_end) {
+                flow.game_completed();
+            } else if (game) {
+                int ticks = 1;
+                if (!scripted) {
+                    tick_acc += dt * kTicksPerSecond;
+                    ticks = std::min(10, int(tick_acc));
+                    tick_acc -= ticks;
+                }
+                game->update(in, ticks);
+                if (ev_die || party_defeated(game->session())) {
+                    flow.party_defeated();
+                    game_menu.open(ui::GameMenu::Mode::GameOver, false);
+                }
+            }
+            break;
+        case State::GameMenu:
+        case State::GameOver: {
+            const ui::GameMenuAction a = game_menu.update(in.ui);
+            switch (a.kind) {
+            case ui::GameMenuAction::Resume: flow.resume(); break;
+            case ui::GameMenuAction::Save:
+                flow.open_save();
+                open_page(ui::SaveLoadPage::Mode::Save);
+                break;
+            case ui::GameMenuAction::Load:
+                flow.open_load();
+                open_page(ui::SaveLoadPage::Mode::Load);
+                break;
+            case ui::GameMenuAction::Options:
+                flow.open_options();
+                options.set_settings(to_menu(settings));
+                options.open(ui::MainMenu::Page::Options);
+                break;
+            case ui::GameMenuAction::MainMenu: flow.main_menu(); break;
+            case ui::GameMenuAction::Quit: flow.quit(); break;
+            case ui::GameMenuAction::None: break;
+            }
+            break;
+        }
+        case State::GameOptions: {
+            const ui::MenuAction a = options.update(in.ui);
+            if (a.kind == ui::MenuAction::SettingsChanged) settings_changed(options.settings());
+            if (options.page() == ui::MainMenu::Page::Main) {
+                flow.back();
+                game_menu.open(ui::GameMenu::Mode::Pause, flow.save_allowed());
+            }
+            break;
+        }
+        case State::Quit:
+            running = false;
+            break;
+        }
+        if (tick_acc > 0 && flow.state() != State::Playing) tick_acc = 0;
+
+        // ---- Aufträge ----
+        for (const ShellFlow::Request& r : flow.take_requests()) {
+            switch (r.kind) {
+            case ShellFlow::Request::Kind::PlayMovie:
+                video.reset();
+                movie_failed = false;
+                try {
+                    video.reset(new VideoView(data, r.movie, false, false));
+                    video_start = t;
+                    log_line("Film %s", r.movie.c_str());
+                } catch (const std::exception& e) {
+                    log_line("Film %s: %s", r.movie.c_str(), e.what());
+                    movie_failed = true;  // fehlender oder kaputter Film: im nächsten Bild weiter
+                }
+                break;
+            case ShellFlow::Request::Kind::NewGame:
+                stop_sounds();
+                game.reset(new GameView(data, device.get()));
+                game->set_energy_bars(settings.energy_always);
+                game->session().new_game();
+                log_line("Neues Spiel in %s", game->session().room().name.c_str());
+                break;
+            case ShellFlow::Request::Kind::LoadGame:
+                try {
+                    SaveGame g = store.read(r.slot);
+                    std::unique_ptr<GameView> v(new GameView(data, device.get()));
+                    stop_sounds();
+                    load_session(v->session(), {g.session.data(), g.session.size()});
+                    game = std::move(v);
+                    game->set_energy_bars(settings.energy_always);
+                    game->reset_renderer();
+                    log_line("Spielstand %d geladen: \"%s\", %s, Takt %lld", r.slot + 1, g.info.name.c_str(),
+                             g.info.room.c_str(), (long long)g.info.ticks);
+                } catch (const std::exception& e) {
+                    log_line("Laden: %s", e.what());
+                    flow.load_failed();
+                    open_page(ui::SaveLoadPage::Mode::Load);
+                    page.set_message(e.what());
+                }
+                break;
+            case ShellFlow::Request::Kind::EndGame:
+                stop_sounds();
+                game.reset();
+                break;
+            case ShellFlow::Request::Kind::Quit:
+                running = false;
+                break;
+            }
+        }
+        if (flow.state() != State::Movie && video) video.reset();
+        if (flow.state() != logged) {
+            log_line("Ablauf: %s (Bild %lld)", state_name(flow.state()), (long long)frame_no);
+            logged = flow.state();
+        }
+
+        // ---- Zeichnen ----
+        const State ds = flow.state();
+        bool menu_cursor = true;
+        switch (ds) {
+        case State::Movie:
+            screen.clear(0);
+            if (video) video->draw(screen);
+            menu_cursor = false;
+            break;
+        case State::MainMenu:
+        case State::MainOptions:
+            menu.draw(screen);
+            break;
+        case State::MainLoad:
+            screen.clear(0);  // nur das Titelbild, ohne die Einträge des Hauptmenüs
+            screen.blit(title.image, title.palette, (out_w - title.image.width) / 2, (out_h - title.image.height) / 2);
+            page.draw(screen);
+            break;
+        case State::Playing:
+            if (game) game->draw(screen, in, true);
+            menu_cursor = false;
+            break;
+        case State::GameMenu:
+        case State::GameOver:
+        case State::GameSave:
+        case State::GameLoad:
+        case State::GameOptions:
+            if (game) game->draw(screen, in, false);
+            else screen.clear(0);
+            if (ds == State::GameMenu || ds == State::GameOver) game_menu.draw(screen);
+            else if (ds == State::GameOptions) options.draw(screen);
+            else page.draw(screen);
+            break;
+        case State::Quit:
+            break;
+        }
+        if (menu_cursor) {
+            cursor.set_kind(ui::MouseCursor::Arrow);
+            cursor.update(t);
+            cursor.draw(screen, assets.palette(), in.ui.mouse_x, in.ui.mouse_y);
+        }
+        apply_brightness(screen, shown, lut, settings.brightness == 50);
+        win.present(shown);
+
+        for (const std::string& f : shots) {
+            shown.save_bmp(f);
+            log_line("Bild gespeichert: %s (%s, Bild %lld)", f.c_str(), state_name(flow.state()), (long long)frame_no);
+        }
+        if (!shot_done && wall >= opt.shot_at) {
+            shown.save_bmp(opt.shot);
+            log_line("Bild gespeichert: %s", opt.shot.c_str());
+            shot_done = true;
+        }
+        if (opt.quit_after > 0 && wall >= opt.quit_after) break;
+        ++frame_no;
+        if (scripted) {
+            QueryPerformanceCounter(&now);
+            const double el = double(now.QuadPart - start.QuadPart) / double(freq.QuadPart);
+            const double due = double(frame_no) / kScriptFps;
+            if (due > el) Sleep(DWORD((due - el) * 1000.0));
+        } else {
+            Sleep(5);
+        }
+    }
+    game.reset();
+    log_line("Ablauf beendet in %s", state_name(flow.state()));
+    return 0;
+}
+
+}  // namespace silver

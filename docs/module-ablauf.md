@@ -1,0 +1,175 @@
+# Modul Ablauf: Spielablauf, Menüs, Spielstände, Einstellungen (Meilenstein 8)
+
+Stand 02.12.2026, GOG-Fassung 1.23 deutsch. Der Ablauf legt sich um das Spiel (`docs/module-spiel.md`): Firmenlogo, Intro, Titel, Hauptmenü, Spiel, Spielmenü mit Speichern, Laden und Optionen, Gruppe besiegt, Abspann. Code: `engine/game/shell_flow`, `engine/game/savegame`, `engine/game/settings`, `engine/ui/game_menu`, Ansicht `app/game_shell`. Tests: `tests/test_shell.cpp` (Filter `shell`), `tests/test_savegame.cpp` (Filter `savegame`, `settings`).
+
+"Belegt" heißt: steht im Test, ist an den Spieldaten geprüft oder steht im Handbuch. "Vermutet" heißt: Deutung ohne Gegenprobe am Original (das Original wurde nicht gestartet, die Exe nicht untersucht). "Offen" heißt: unbekannt, die Engine trifft eine benannte Annahme.
+
+## Quellen
+
+- Handbuch der GOG-Fassung (`manual.pdf`): S. 4 "Starting a game" (START beginnt ein neues Spiel, LOAD lädt), "Loading/saving in game" (Esc öffnet das Optionsmenü mit "Load"; gespeichert wird beim Chronisten, dann "Save Screen": leeren Platz anklicken, Namen eingeben, "Save"; Pfeiltasten blättern; Entf löscht), S. 5 "Setting up options" und "Sound" ("NOTE: Once set, all settings are automatically saved"), S. 16 Hinweis e (der Großvater greift ein, wenn David dem Tod nahe ist).
+- `levels/global/global/global.eng`, Ereignis MENU: Texte der Menüs (mit `ui::UiStrings`, Auszug unten). Ereignis CHRONICLER mit den Themen CHRONE, CHRTWO, CHRTHREE, CHRFOUR.
+- Filme unter `silver/intro/`, Bilder einmalig mit ffmpeg 7.1.1 als Prüfwerkzeug angesehen (nicht Teil der Engine, wie in `docs/module-video.md`).
+- Suche nach Filmnamen in allen `.sct` (Zeichenketten): `gno/teleroom` nennt BOAT2, `levels.sct` S_BOXRLO, `outro/e_cori_1` boxrlo, `outro/e_room_2` eroom3, `outro/e_throne` spindown, `outro/e_onship` OUT2.AVI und OUTCOMP.AVI.
+
+## Ablauf (`engine/game/shell_flow.h`)
+
+`ShellFlow` ist eine Zustandsmaschine ohne Fenster. Die Ansicht meldet Ereignisse und führt Aufträge aus (`Request`: Film spielen, neues Spiel, Stand laden, Spiel beenden, Programm beenden). Alle Übergänge stehen im Test `shell_transitions`.
+
+| Zustand | Inhalt | Weiter mit |
+|---|---|---|
+| Movie | Film läuft, Esc, Leertaste, Eingabe oder Klick überspringt den einen Film | nächster Film, danach Hauptmenü |
+| MainMenu | `ui::MainMenu` auf `levels/menu.raw`: Neues Spiel, Laden, Optionen, Spiel beenden (fragt nach) | Playing, MainLoad, MainOptions, Quit |
+| MainLoad, MainOptions | Laden-Seite, Optionen (Seiten des Hauptmenüs) | Esc zurück; Laden: Playing |
+| Playing | Spiel läuft (`GameView`, ein Logiktakt je 1/20 s) | Esc: GameMenu; Gruppe tot: GameOver; Spielende: Abspann |
+| GameMenu | Spiel angehalten, Menü darüber: Weiter, Speichern, Laden, Optionen, Hauptmenü, Spiel beenden (die letzten beiden fragen SURE) | Esc oder Weiter: Playing |
+| GameSave, GameLoad, GameOptions | Seiten über dem angehaltenen Spiel | Esc zurück ins Spielmenü |
+| GameOver | "Game Over" (GAME_O) mit Laden, Hauptmenü, Spiel beenden | Laden, MainMenu, Quit |
+| Quit | Programmende | |
+
+Speichern beim Chronisten: `open_chronicler_save()` führt aus dem Spiel direkt auf die Speichern-Seite und danach zurück ins Spiel (Handbuch S. 4). Noch ruft es niemand auf: die Dialoge (eigener Baustein) müssen es auslösen, wenn das Gespräch mit dem Chronisten das Speichern anbietet. Bis dahin erlaubt die Einstellung `speichern_ueberall` (Vorgabe ja) das Speichern im Spielmenü; das ist eine Abweichung vom Original.
+
+Gruppe besiegt: Platzhalter, bis der Kampf Schaden macht. `party_defeated(session)` ist wahr, wenn alle Helden mit bekannten Werten keine Lebenspunkte mehr haben. Handbuch S. 16 Hinweis e sagt, der Großvater greife ein, wenn David dem Tod nahe ist; wie das Original den Tod der Gruppe zeigt, ist offen.
+
+Spielende: `game_completed()` beendet das Spiel und spielt `intro/outroa.smk`, danach Hauptmenü. Auslöser fehlt noch; vermutet ist das Ende der Raumskripte unter `levels/outro/` (e_onship nennt OUT2.AVI und OUTCOMP.AVI).
+
+### Was vor dem Menü läuft
+
+Belegt am Bild (ffmpeg, Bilder 20, 90, 170 bzw. Übersichten):
+
+| Datei | Inhalt | Kopf |
+|---|---|---|
+| `intro/info.avi` | Infogrames-Logo, die Schleifen werden gezeichnet und eingefärbt | 640 x 480, 185 Bilder, 25/s (7,4 s) |
+| `intro/intro.avi` | Geschichte: Bibliothek, Buch des Chronisten, Silvers Palast, Silver | 640 x 224, 10.908 Bilder (436 s) |
+| `intro/silver2.smk` | Schriftzug "SILVER" mit Drache auf dunklem Grund | 640 x 480, 100 Bilder plus Ringbild, 25/s |
+| `intro/outroa.smk` | Säulen, Sonnenuntergang, Kugel, Schiff auf See | 640 x 224, 2.039 Bilder, 24/s (85 s) |
+
+Belegt: keines der vier nennt ein Raumskript (Suche oben), sie gehören also zur Exe. Vermutet: Reihenfolge info.avi, intro.avi, silver2.smk, Hauptmenü (übliche Folge Verlag, Intro, Titel; das Titelbild `menu.raw` zeigt denselben Schriftzug wie silver2.smk). Offen: ob das Intro bei jedem Start läuft, ob silver2.smk zwischen Intro und Menü oder anders liegt. Mit `intro=nein` in silver.ini oder `-no-intro` läuft nur der Titel.
+
+Das Bild der AVI dekodiert die Engine noch nicht (Indeo 3, `docs/module-video.md`); der Ablauf benutzt nur `VideoView` (`app/video_view.h`) und bekommt die gewandelten Filme ohne Änderung, sobald die Ansicht sie spielt. Bis dahin zeigt der Platzhalter der Ansicht ein leeres Bild.
+
+## Spielmenü und Seiten (`engine/ui/game_menu.h`)
+
+Texte aus global.eng, Ereignis MENU (belegt vorhanden): CONTINUE "Weiter", SAVE "Speichern", LOAD "Laden", OPTIONS "Optionen", MAIN "Hauptmenü", QUIT "Spiel beenden", SURE "Sind Sie sicher?", YES, NO, BACK "Zurück", EMPTY "<Leer>", REPLACE "Vorhandene Datei ersetzen?", GAME_O "Game Over", dazu unbenutzt DRV_FULL "Laufwerk voll", DRV_NOT "Laufwerk nicht bereit". Dass das Original im Spielmenü genau diese Einträge zeigt, ist vermutet (CONTINUE, MAIN, SAVE, REPLACE und GAME_O gibt es sonst nirgends zu benutzen); Lage und Schrift sind eigene Wahl.
+
+- `GameMenu`: Pause (sechs Einträge, Speichern abschaltbar) oder Game Over (drei Einträge). Esc ist "Weiter".
+- `SaveLoadPage`: Liste der Plätze (13 Zeilen sichtbar, Pfeiltasten und Bild auf/ab blättern, Rollbalken), rechts das Vorschaubild 160 x 120 des gewählten Stands mit Name, Ort, Datum, Spielzeit. Speichern: ein Platz wird gewählt, der Name vorgeschlagen (Ort, etwa "Davids Haus") und getippt (Buchstaben, Ziffern, Leertaste, Rücktaste, bis 32 Zeichen), Eingabe oder "Speichern" schreibt; ein belegter Platz fragt REPLACE. Entf löscht nach Rückfrage SURE (eigene Wahl, das Handbuch nennt keine Rückfrage). Beschädigte Dateien stehen als "(beschädigt)" in der Liste.
+- Optionen im Spiel: dieselben Seiten wie im Hauptmenü (`ui::MainMenu` mit `set_show_title(false)` über dem Spiel).
+- Ort: Raumname aus global.eng, wenn es ihn gibt (DAVHOUSE "Davids Haus", belegt vorhanden), sonst Gebietsname (VERDANTE, GNO, ...) mit Raumordner.
+
+## Spielstände (`engine/game/savegame.h`)
+
+Eigenes Format; das Format des Originals ist unbekannt und wird nicht nachgebaut.
+
+```
+"RSAV", u32 Formatversion (1), u32 Zahl der Abschnitte
+je Abschnitt: 4 Zeichen Kennung, u32 Länge, Inhalt
+  INFO  Name, Zeitpunkt (Sekunden seit 1970), Raum, Takt
+  PREV  u16 Breite, u16 Höhe, RGB je Pixel (160 x 120)
+  SESS  Zustand der Session, eigene Versionsnummer (1)
+  ITEM  Gegenstände: u32 Anzahl, je 5 Werte (Besitzer, Art, Anzahl, Ladung, Merker), heute leer
+u32 CRC-32 (Polynom 0xEDB88320, Prüfwert "123456789" = 0xCBF43926) über alles davor
+```
+
+Unbekannte Abschnitte werden übersprungen, eine neuere Version, eine falsche Prüfsumme oder eine abgeschnittene Datei werden mit Meldung abgelehnt (Test `savegame_file_format`). Eine Datei ist etwa 75 KB groß (Zustand rund 19,6 KB, Bild 57,6 KB).
+
+### Inhalt des Zustands (SESS)
+
+| Teil | Felder |
+|---|---|
+| Session | Raum, Takt, Ausschnitt, Zwangsrollen, Eingabesystem, Zahl der Raumwechsel, Musik, Zähler der Kennungen, primärer Held, David |
+| Gruppe | Kennung und Auswahl je Held |
+| Figuren | alle Felder von `Actor`: Kennungen, Skriptkennung, Held/Gegner, Ruhe- und laufende Animation mit Bild, Lage, Blickrichtung, Weg mit Fortschritt, Flug, Laufen, Zustand, Ausgang, Folgen, Wegpunkte, Richtung, Lebens- und Zauberpunkte. `set` wird beim Laden über die Kennung neu aufgelöst |
+| Raum | Raumanimationen (Kennung, Datei, Lage, Schleife, Starttakt, Bildzahl, Bilddauer), Wegpunkte, Raumgedächtnis, Töne in Schleife |
+| Spielvariablen | alle 102 globalen, alle Objektfelder, die Raumfelder aller Räume (Raumzustände aus levels.sct und alle Änderungen der Skripte), Gebietsfelder |
+| Raumskript | alle Datenwörter des laufenden Raumskripts (Datenvariablen gelten je Raumbesuch, `docs/module-vm.md`; darin halten die Skripte Merker und Figurkennungen) |
+| Skriptschnittstelle | geladene Animationsnamen, Zähler für Ton- und Animationskennungen, Zustand der NullApi (Kennungen je Nummer, Zufallsgenerator, Zeitgeber) |
+
+Nicht gespeichert: Sichtfenster (Darstellung), Zähler der Skriptfunktionen, Befehlsliste (gespeichert wird zwischen zwei Takten). Speichern geht nicht, solange ein Skriptlauf angehalten ist (`can_save`; die Originalskripte halten nie an, `docs/module-vm.md`).
+
+Laden liest erst alles, lädt den Raum und prüft die Zahl der Datenwörter (andere Spieldaten fallen so auf), erst dann wird die Session ersetzt; bei einem Fehler bleibt sie unverändert (Test `savegame_load_errors`). Danach laufen Musik und die Raumgeräusche in Schleife mit ihren alten Kennungen wieder an. Skript 0 läuft beim Laden nicht.
+
+Belegt (Test `savegame_exact`): vier Läufe (neues Spiel in davhouse mit Stand bei Takt 100; gno/boilarea vor und nach einem Raumwechsel, mit Sekune in der Gruppe; verdante/burntedg bei Takt 0) werden mitten im Lauf gespeichert, in eine Session geladen, die vorher in einem anderen Raum lief, und mit denselben Befehlen weitergespielt. Ergebnis: gleicher `state_hash` und Byte für Byte derselbe gespeicherte Zustand wie ohne Unterbrechung, auch über Raumwechsel nach dem Laden. Gegenprobe: ohne Wiederherstellen der Datenwörter und der NullApi schlagen 10 der Prüfungen fehl. Dazu `shell_save_load_cycle`: Neues Spiel, 80 Takte, Speichern über das Spielmenü, weiterspielen, Hauptmenü, Laden: Zustand wie beim Speichern.
+
+### Plätze und Ablage
+
+- 20 Plätze, `save01.sav` bis `save20.sav`. Das Handbuch nennt keine Zahl, aber "To scroll through the saved game slots, use the up and down cursor keys": es gibt mehr Plätze, als die Liste zeigt (13 sichtbar). Die Zahl ist eigene Wahl (offen).
+- Ordner `<exe>/saves` (Option `-saves`). Begründung: XP hat für Spiele keinen eigenen Benutzerordner, das Spiel läuft aus seinem Ordner, `silver.ini` liegt daneben, der Ordner ist leicht zu sichern. Auf neueren Windows-Fassungen in einem schreibgeschützten Ordner (Programme) schlägt das Schreiben mit Meldung fehl; dann `-saves` setzen.
+- Geschrieben wird erst eine Zwischendatei, dann ersetzt (ein Abbruch beim Schreiben zerstört den alten Stand nicht).
+
+## Einstellungen (`engine/game/settings.h`, `<exe>/silver.ini`)
+
+Handbuch S. 5: alle Einstellungen werden automatisch gespeichert; die Engine schreibt silver.ini bei jeder Änderung im Optionsmenü. Eigene einfache Datei, Schlüssel in ASCII:
+
+| Schlüssel | Wert | Herkunft |
+|---|---|---|
+| `helligkeit` | 0 bis 100, 50 unverändert | Handbuch S. 5 (BRIGHT); Umsetzung als Gamma 2 bis 0,5 vor der Ausgabe, eigene Wahl |
+| `menue_auto_schliessen` | ja/nein | MENU_SET (Kreismenü, noch ohne Wirkung) |
+| `energieanzeige_immer` | ja/nein | ENERGY: Immer/Kampf, wirkt auf die Leiste |
+| `waffenwechsel_automatisch` | ja/nein | AUTO_RAN (noch ohne Wirkung) |
+| `dialog` | text, sprache, beides | DIALOGUE; `Settings::subtitles()` und `speech()` für den Dialog-Baustein |
+| `linkshaender_maus` | ja/nein | LFTMOUSE: tauscht die Maustasten; die andere Tastenbelegung (Handbuch S. 14, Spalte "Left Hand Keys") ist offen |
+| `lautstaerke_effekte`, `_musik`, `_sprache` | 0 bis 100 | SFX_VOL, MUS_VOL, SPEC_VOL; an die Kategorien des Mischers, quadratisch (eigene Wahl), 0 ist aus |
+| `intro` | ja/nein | eigene: Logo und Intro beim Start |
+| `speichern_ueberall` | ja/nein | eigene: Speichern im Spielmenü statt nur beim Chronisten |
+| `steuerung` | klassisch, modern | vorbereitet für Meilenstein 9 |
+| `fenster_faktor`, `vollbild`, `aufloesung` (z. B. 1920x1080), `seitenverhaeltnis` (4:3, 16:9, 16:10), `filter` (pixel, glatt, kanten) | | vorbereitet für Meilenstein 9; heute wirkt nur `fenster_faktor` |
+
+Eine Schwierigkeitsstufe gibt es im Original nicht (belegt: weder Handbuch S. 5 noch die Menütexte in global.eng nennen eine). Unbekannte Schlüssel und unlesbare Werte werden übergangen und ins Log geschrieben, Werte auf ihren Bereich geklemmt (Test `settings_ini`).
+
+## Ansicht `-shell`
+
+```
+silver.exe -data <spiel> -shell [-no-intro] [-saves <ordner>] [-ini <datei>] [-mute] [-scale n]
+silver.exe ... -shell -input "wait,2;click,320,353;wait,4;key,esc;click,320,174;type, Anfang;key,return;shot,a.bmp;quit"
+```
+
+- Wird später der Standardstart ohne Optionen.
+- Eingabeskript: ein Bild = 1/20 s, ein Logiktakt je Bild. `click` drückt und lässt im nächsten Bild los (Knöpfe lösen beim Loslassen aus), `type,text` tippt, `key,esc|return|space|back|del|up|down|pgup|pgdn|<zeichen>`, `die` meldet die Gruppe als besiegt, `end` das Spielende, `chronicler` öffnet die Speichern-Seite wie beim Chronisten, `shot,datei.bmp` belegt ein eigenes Bild.
+- Log (`silver.log`): jeder Zustandswechsel mit Bildnummer, Filme, Speichern und Laden mit Raum und Takt.
+
+## Schnittstelle zu anderen Bausteinen
+
+| Für | Was |
+|---|---|
+| Dialoge | `ShellFlow::open_chronicler_save()` wenn der Chronist das Speichern anbietet; `Settings::subtitles()`, `speech()`. Im Ablauf läuft das Spiel über `GameView` (unten), der Dialog muss dort eingehängt werden wie in `run_game_app` |
+| Spieldaten, Kampf | neue Felder in `Actor` oder der Session in `SaveAccess::save/load` (`engine/game/savegame.cpp`) ergänzen und `kSessionStateVersion` erhöhen; `party_defeated` nimmt Lebenspunkte aus `Actor::hp` |
+| Gegenstände | `SaveGame::items` (Abschnitt ITEM) ist vorbereitet |
+| Video | Ablauf benutzt nur `VideoView(data, datei, false, false)`, `update(t)`, `finished()`, `draw()` |
+| Spielende | `ShellFlow::game_completed()` aus dem Skript des letzten Raums |
+
+Kleine Änderungen an vorhandenen Dateien: `GameSession` und `GameApiImpl` nennen `SaveAccess` als friend; `GameSession::loop_sounds_` merkt Töne in Schleife (gesetzt in `play_loaded_sound`, gelöscht in `stop_playing_sound` und beim Raumwechsel); `GameVars` gibt seine Tabellen heraus (`object_fields`, `scene_fields`, `level_fields`, `replace_fields`); `NullApi::state()/set_state()`; `MainMenu::set_show_title`; `app/game_app.h` bekommt `GameView` (Spiel ohne eigene Schleife, am Ende von `game_app.cpp`, nutzt dieselbe Darstellung wie `-game`).
+
+## Bildbelege
+
+Im Bilderordner der Karte (BMP und PNG), Entwicklungsrechner, 640 x 480, ein Lauf mit `-input`:
+
+| Datei | Inhalt |
+|---|---|
+| `ablauf-film-info-avi`, `ablauf-film-intro-avi` | Firmenlogo und Intro als AVI: noch leerer Platzhalter der Filmansicht (Indeo 3) |
+| `ablauf-titel` | Titel `silver2.smk` |
+| `ablauf-hauptmenue` | Hauptmenü |
+| `ablauf-spiel-neu` | neues Spiel nach 4 s in davhouse |
+| `ablauf-spielmenue` | Esc im Spiel: Spielmenü über dem abgedunkelten Spiel |
+| `ablauf-speichern-eingabe` | Speichern-Seite, Name "Davids Haus Anfang" getippt |
+| `ablauf-speichern-liste` | zwei Stände, Vorschaubild, Ort, Datum, Spielzeit |
+| `ablauf-optionen-sound`, `ablauf-optionen-einstellungen` | Optionen im Spiel |
+| `ablauf-laden` | Laden aus dem Hauptmenü (Titelbild dahinter) |
+| `ablauf-vor-speichern`, `ablauf-geladen` | Spiel direkt vor dem Speichern (Takt 221) und nach dem Laden desselben Stands aus dem Hauptmenü: David an derselben Stelle der Treppe |
+| `ablauf-gruppe-besiegt` | Game Over (ausgelöst mit `die`) |
+| `ablauf-abspann`, `ablauf-nach-abspann` | Abspann `outroa.smk` nach `end`, danach Hauptmenü |
+
+## Belegt, vermutet, offen
+
+Belegt: Spielstände stellen den Zustand exakt wieder her (gleiche Befehle danach, gleicher Zustand, auch über Raumwechsel); Format mit Prüfsumme und Version; Fehler beim Laden lassen die Session unverändert; Menütexte in global.eng; Handbuch: Esc öffnet das Menü mit Laden, Speichern beim Chronisten, Entf löscht, Einstellungen werden automatisch gespeichert, keine Schwierigkeitsstufe; Inhalt der Filme am Bild; info, intro, silver2 und outroa nennt kein Skript.
+
+Vermutet: Reihenfolge der Startfilme; Einträge des Spielmenüs; outroa.smk als Abspann; Gruppe besiegt als Menü mit Laden.
+
+Offen: Zahl der Plätze im Original; Format und Ort der Originalstände; wie das Original den Tod der Gruppe und das Spielende zeigt; ob das Intro jedes Mal läuft; Tastenbelegung der Linkshändermaus; Speichern nur beim Chronisten (heute im Spielmenü erlaubt); Musik im Hauptmenü (keine gefunden, die Engine spielt keine).
+
+## Nächste Schritte
+
+1. Standardstart: `silver.exe` ohne Optionen startet `-shell`.
+2. Chronist: Dialog-Baustein ruft `open_chronicler_save()`, danach `speichern_ueberall` auf nein setzen (wie das Original).
+3. Kampf: Tod der Gruppe aus echten Lebenspunkten; Spielende aus `levels/outro/`.
+4. Gegenstände in den Abschnitt ITEM; Werte aus engine/gamedata in den Zustand.
+5. Optionen für Steuerschema und Auflösung, sobald Meilenstein 9 sie nutzt.

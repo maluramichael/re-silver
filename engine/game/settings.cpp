@@ -1,0 +1,254 @@
+#include "game/settings.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <sstream>
+
+#include "audio/audio_device.h"
+#include "core/file.h"
+#include "ui/main_menu.h"
+
+namespace silver::game {
+
+namespace {
+
+std::string trim(const std::string& s) {
+    size_t a = 0, b = s.size();
+    while (a < b && (s[a] == ' ' || s[a] == '\t' || s[a] == '\r')) ++a;
+    while (b > a && (s[b - 1] == ' ' || s[b - 1] == '\t' || s[b - 1] == '\r')) --b;
+    return s.substr(a, b - a);
+}
+
+std::string lower(std::string s) {
+    for (char& c : s)
+        if (c >= 'A' && c <= 'Z') c = char(c - 'A' + 'a');
+    return s;
+}
+
+bool parse_int(const std::string& v, int& out) {
+    if (v.empty()) return false;
+    char* end = nullptr;
+    const long n = std::strtol(v.c_str(), &end, 10);
+    if (!end || *end != 0) return false;
+    out = int(n);
+    return true;
+}
+
+bool parse_bool(const std::string& v, bool& out) {
+    const std::string l = lower(v);
+    if (l == "1" || l == "ja" || l == "ein" || l == "an" || l == "true" || l == "on" || l == "yes") {
+        out = true;
+        return true;
+    }
+    if (l == "0" || l == "nein" || l == "aus" || l == "false" || l == "off" || l == "no") {
+        out = false;
+        return true;
+    }
+    return false;
+}
+
+const char* dialogue_name(Settings::Dialogue d) {
+    switch (d) {
+    case Settings::Dialogue::Text: return "text";
+    case Settings::Dialogue::Speech: return "sprache";
+    case Settings::Dialogue::Both: return "beides";
+    }
+    return "beides";
+}
+
+const char* aspect_name(Settings::Aspect a) {
+    switch (a) {
+    case Settings::Aspect::Classic4x3: return "4:3";
+    case Settings::Aspect::Wide16x9: return "16:9";
+    case Settings::Aspect::Wide16x10: return "16:10";
+    }
+    return "4:3";
+}
+
+const char* filter_name(Settings::Filter f) {
+    switch (f) {
+    case Settings::Filter::Pixel: return "pixel";
+    case Settings::Filter::Smooth: return "glatt";
+    case Settings::Filter::Edge: return "kanten";
+    }
+    return "pixel";
+}
+
+}  // namespace
+
+bool Settings::operator==(const Settings& o) const {
+    return brightness == o.brightness && menu_auto_close == o.menu_auto_close && energy_always == o.energy_always &&
+           auto_change_weapons == o.auto_change_weapons && dialogue == o.dialogue &&
+           left_hand_mouse == o.left_hand_mouse && sfx_volume == o.sfx_volume && music_volume == o.music_volume &&
+           speech_volume == o.speech_volume && play_intro == o.play_intro && save_anywhere == o.save_anywhere &&
+           controls == o.controls && window_scale == o.window_scale && fullscreen == o.fullscreen &&
+           output_width == o.output_width && output_height == o.output_height && aspect == o.aspect &&
+           filter == o.filter;
+}
+
+Settings parse_settings(const std::string& text, std::vector<std::string>* warnings) {
+    Settings s;
+    auto warn = [&](const std::string& w) {
+        if (warnings) warnings->push_back(w);
+    };
+    std::stringstream ss(text);
+    std::string line;
+    int line_no = 0;
+    while (std::getline(ss, line)) {
+        ++line_no;
+        line = trim(line);
+        if (line.empty() || line[0] == ';' || line[0] == '#' || line[0] == '[') continue;
+        const size_t eq = line.find('=');
+        if (eq == std::string::npos) {
+            warn("Zeile " + std::to_string(line_no) + ": kein '='");
+            continue;
+        }
+        const std::string key = lower(trim(line.substr(0, eq)));
+        const std::string val = trim(line.substr(eq + 1));
+        int n = 0;
+        bool b = false;
+        bool ok = true;
+        auto set_int = [&](int& field, int lo, int hi) {
+            ok = parse_int(val, n);
+            if (ok) field = std::max(lo, std::min(hi, n));
+        };
+        auto set_bool = [&](bool& field) {
+            ok = parse_bool(val, b);
+            if (ok) field = b;
+        };
+        if (key == "helligkeit") set_int(s.brightness, 0, 100);
+        else if (key == "menue_auto_schliessen") set_bool(s.menu_auto_close);
+        else if (key == "energieanzeige_immer") set_bool(s.energy_always);
+        else if (key == "waffenwechsel_automatisch") set_bool(s.auto_change_weapons);
+        else if (key == "dialog") {
+            const std::string l = lower(val);
+            if (l == "text") s.dialogue = Settings::Dialogue::Text;
+            else if (l == "sprache") s.dialogue = Settings::Dialogue::Speech;
+            else if (l == "beides") s.dialogue = Settings::Dialogue::Both;
+            else ok = false;
+        } else if (key == "linkshaender_maus") set_bool(s.left_hand_mouse);
+        else if (key == "lautstaerke_effekte") set_int(s.sfx_volume, 0, 100);
+        else if (key == "lautstaerke_musik") set_int(s.music_volume, 0, 100);
+        else if (key == "lautstaerke_sprache") set_int(s.speech_volume, 0, 100);
+        else if (key == "intro") set_bool(s.play_intro);
+        else if (key == "speichern_ueberall") set_bool(s.save_anywhere);
+        else if (key == "steuerung") {
+            const std::string l = lower(val);
+            if (l == "klassisch") s.controls = Settings::ControlScheme::Classic;
+            else if (l == "modern") s.controls = Settings::ControlScheme::Modern;
+            else ok = false;
+        } else if (key == "fenster_faktor") set_int(s.window_scale, 1, 8);
+        else if (key == "vollbild") set_bool(s.fullscreen);
+        else if (key == "aufloesung") {
+            int w = 0, h = 0;
+            const size_t x = val.find('x');
+            if (x != std::string::npos && parse_int(trim(val.substr(0, x)), w) && parse_int(trim(val.substr(x + 1)), h) &&
+                w >= 320 && h >= 240 && w <= 7680 && h <= 4320)
+                s.output_width = w, s.output_height = h;
+            else
+                ok = false;
+        } else if (key == "seitenverhaeltnis") {
+            if (val == "4:3") s.aspect = Settings::Aspect::Classic4x3;
+            else if (val == "16:9") s.aspect = Settings::Aspect::Wide16x9;
+            else if (val == "16:10") s.aspect = Settings::Aspect::Wide16x10;
+            else ok = false;
+        } else if (key == "filter") {
+            const std::string l = lower(val);
+            if (l == "pixel") s.filter = Settings::Filter::Pixel;
+            else if (l == "glatt") s.filter = Settings::Filter::Smooth;
+            else if (l == "kanten") s.filter = Settings::Filter::Edge;
+            else ok = false;
+        } else {
+            warn("Zeile " + std::to_string(line_no) + ": unbekannter Schlüssel " + key);
+            continue;
+        }
+        if (!ok) warn("Zeile " + std::to_string(line_no) + ": Wert '" + val + "' für " + key + " nicht lesbar");
+    }
+    return s;
+}
+
+std::string format_settings(const Settings& s) {
+    std::ostringstream o;
+    auto yn = [](bool v) { return v ? "ja" : "nein"; };
+    o << "; silver.ini: Einstellungen von re-silver (docs/module-ablauf.md). Wird bei jeder Änderung neu geschrieben.\r\n";
+    o << "[optionen]\r\n";
+    o << "helligkeit=" << s.brightness << "\r\n";
+    o << "menue_auto_schliessen=" << yn(s.menu_auto_close) << "\r\n";
+    o << "energieanzeige_immer=" << yn(s.energy_always) << "\r\n";
+    o << "waffenwechsel_automatisch=" << yn(s.auto_change_weapons) << "\r\n";
+    o << "dialog=" << dialogue_name(s.dialogue) << "\r\n";
+    o << "linkshaender_maus=" << yn(s.left_hand_mouse) << "\r\n";
+    o << "[ton]\r\n";
+    o << "lautstaerke_effekte=" << s.sfx_volume << "\r\n";
+    o << "lautstaerke_musik=" << s.music_volume << "\r\n";
+    o << "lautstaerke_sprache=" << s.speech_volume << "\r\n";
+    o << "[ablauf]\r\n";
+    o << "intro=" << yn(s.play_intro) << "\r\n";
+    o << "speichern_ueberall=" << yn(s.save_anywhere) << "\r\n";
+    o << "[steuerung]\r\n";
+    o << "steuerung=" << (s.controls == Settings::ControlScheme::Modern ? "modern" : "klassisch") << "\r\n";
+    o << "[anzeige]\r\n";
+    o << "fenster_faktor=" << s.window_scale << "\r\n";
+    o << "vollbild=" << yn(s.fullscreen) << "\r\n";
+    o << "aufloesung=" << s.output_width << "x" << s.output_height << "\r\n";
+    o << "seitenverhaeltnis=" << aspect_name(s.aspect) << "\r\n";
+    o << "filter=" << filter_name(s.filter) << "\r\n";
+    return o.str();
+}
+
+Settings load_settings(const std::string& path, std::vector<std::string>* warnings) {
+    if (!file_exists(path)) return Settings();
+    std::vector<uint8_t> b = read_file(path);
+    return parse_settings(std::string(b.begin(), b.end()), warnings);
+}
+
+void save_settings(const std::string& path, const Settings& s) {
+    const std::string t = format_settings(s);
+    write_file(path, std::vector<uint8_t>(t.begin(), t.end()));
+}
+
+std::string default_settings_path() { return path_join(exe_directory(), "silver.ini"); }
+
+ui::MenuSettings to_menu(const Settings& s) {
+    ui::MenuSettings m;
+    m.brightness = s.brightness;
+    m.menu_auto_close = s.menu_auto_close;
+    m.energy_always = s.energy_always;
+    m.auto_change_weapons = s.auto_change_weapons;
+    m.dialogue = int(s.dialogue);
+    m.left_hand_mouse = s.left_hand_mouse;
+    m.sfx_volume = s.sfx_volume, m.music_volume = s.music_volume, m.speech_volume = s.speech_volume;
+    return m;
+}
+
+void from_menu(Settings& s, const ui::MenuSettings& m) {
+    s.brightness = std::max(0, std::min(100, m.brightness));
+    s.menu_auto_close = m.menu_auto_close;
+    s.energy_always = m.energy_always;
+    s.auto_change_weapons = m.auto_change_weapons;
+    s.dialogue = Settings::Dialogue(((m.dialogue % 3) + 3) % 3);
+    s.left_hand_mouse = m.left_hand_mouse;
+    s.sfx_volume = std::max(0, std::min(100, m.sfx_volume));
+    s.music_volume = std::max(0, std::min(100, m.music_volume));
+    s.speech_volume = std::max(0, std::min(100, m.speech_volume));
+}
+
+float volume_gain(int percent) {
+    const float v = float(std::max(0, std::min(100, percent))) / 100.0f;
+    return v * v;
+}
+
+void apply_audio_settings(const Settings& s, AudioDevice& device) {
+    device.set_category_volume(SoundCategory::Effects, volume_gain(s.sfx_volume));
+    device.set_category_volume(SoundCategory::Speech, volume_gain(s.speech_volume));
+    device.set_category_volume(SoundCategory::Music, volume_gain(s.music_volume));
+}
+
+void brightness_table(int brightness, unsigned char out[256]) {
+    const int b = std::max(0, std::min(100, brightness));
+    const double gamma = std::pow(2.0, double(50 - b) / 50.0);  // 0 -> 2 (dunkler), 100 -> 0,5 (heller)
+    for (int i = 0; i < 256; ++i) out[i] = (unsigned char)std::lround(255.0 * std::pow(double(i) / 255.0, gamma));
+}
+
+}  // namespace silver::game

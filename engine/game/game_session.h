@@ -21,6 +21,7 @@ class ScriptVm;
 namespace silver::game {
 
 class GameApiImpl;
+class SaveAccess;  // game/savegame.cpp: liest und setzt den ganzen Zustand für Spielstände
 
 // Feste Taktrate der Logik (Begründung docs/module-spiel.md): ein Takt = ein Bild der Figurenanimationen =
 // ein Durchlauf von Skript 1, script_time zählt Takte. Die Skripte warten in Animationsbildern (davhouse: nach
@@ -159,6 +160,7 @@ public:
 
 private:
     friend class GameApiImpl;
+    friend class SaveAccess;
 
     void reset_state();
     void init_scene_fields();
@@ -201,6 +203,14 @@ private:
     std::vector<Vec3> waypoints_;
     std::map<std::pair<std::string, int32_t>, Vec3> room_memory_;
     std::string music_;
+    // Laufende Töne in Schleife (play_loaded_sound mit Modus -1), damit ein geladener Spielstand die Raumgeräusche
+    // wieder anwirft, ohne Skript 0 erneut auszuführen (docs/module-ablauf.md). Schlüssel: Kennung des Tons.
+    struct LoopSound {
+        int32_t set = 0, number = 0;
+        bool has_pos = false;
+        Vec3 pos;
+    };
+    std::map<int32_t, LoopSound> loop_sounds_;
     int64_t tick_ = 0;
     int scroll_x_ = 0, scroll_y_ = 0;
     bool force_scroll_ = false;
