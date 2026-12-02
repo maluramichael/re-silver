@@ -1,7 +1,9 @@
 // silver.exe: Ansicht für die Meilensteine 1 bis 3 (Bilder, Räume mit Raumdaten, Figuren aus den Original-Daten).
 //   silver.exe [-data <spielverzeichnis>] [-room gebiet/raum [-overlay] [-scroll x,y] | -raw levels/menu.raw |
 //              -sprite sprites/mouse.spr | -model chars/david/david.chr [-anim chars/anims/run.anm] [-model-yaw grad]]
-//              [-scale n] [-quit s] [-shot datei.bmp] [-shot-at s] [-sound sound/hoot.wav] [-music VERDANTE]
+//              [-scale n] [-quit s] [-shot datei.bmp] [-shot-at s] [-script-trace gebiet/raum]
+//              [-sound sound/hoot.wav] [-music VERDANTE]
+// -script-trace schreibt die Skriptaufrufe eines Raums (Skript 0 und 50 Takte) nach silver.log (app/script_trace.h).
 // Ohne -data: Verzeichnis der Exe. Ohne Ansicht: Titelbild levels/menu.raw.
 // Tasten: bei -room blättert Bild auf/ab durch alle Räume, Pfeile scrollen, Tab schaltet die Überlagerung der
 // Raumdaten weiter (app/room_overlay.h); bei -model drehen die Pfeiltasten das Modell. Esc beendet.
@@ -45,6 +47,7 @@ struct Options {
     double shot_at = 1;
     bool overlay = false;
     int scroll_x = 0, scroll_y = 0;
+    std::string script_trace;
     std::string sound;
     std::string music;
 };
