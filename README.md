@@ -21,8 +21,10 @@ All images are rendered by this engine from the original game files.
 |---|---|
 | ![New game](docs/images/game-new-game.png) | ![Party](docs/images/game-party.png) |
 | Playable: a new game starts at David's house, click to walk | The party follows David; companions selectable with 1 to 3 |
-| ![Villager](docs/images/game-npc.png) | |
-| The mayor, placed by the room script | |
+| ![Villager](docs/images/game-npc.png) | ![Intro movie](docs/images/intro-movie.png) |
+| The mayor, placed by the room script | The intro movie: converted once from Indeo 3 with the user's own ffmpeg, played by the engine's own JPEG decoder |
+| ![All items](docs/images/items-table.png) | |
+| All 122 items with icons and German names, read from the game's own data scripts | |
 | ![Title screen](docs/images/title-screen.png) | ![Room in the Gnome caves](docs/images/room-gno-boilarea.png) |
 | Title screen (`levels/menu.raw`) | Pre-rendered room background, decoded from its RNC-packed room archive |
 | ![Room in the chains area](docs/images/room-chains-wozroom.png) | ![Room geometry overlay](docs/images/room-data-overlay-gno-boilarea.png) |
