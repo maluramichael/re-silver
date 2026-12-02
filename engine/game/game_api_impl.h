@@ -134,6 +134,23 @@ public:
     int32_t fn_101(int32_t a0, int32_t a1) override;
     int32_t fn_171(int32_t a0, int32_t a1) override;
 
+    // ---- Handlung (game/story.h, Umsetzung in game/story_api.cpp; Nummern nach docs/funktionen.tsv) ----
+    int32_t fn_230(int32_t zone, int32_t room, int32_t pos_ptr, int32_t state) override;          // change_scene
+    int32_t fn_130(int32_t zone, int32_t room) override;                                          // get_room_state
+    int32_t fn_280(int32_t zone, int32_t room, int32_t variant) override;                         // set_room_variant
+    int32_t fn_193(int32_t char_ptr, int32_t zone, int32_t room, int32_t arrival) override;       // send_char_to_scene
+    int32_t fn_113(int32_t zone, int32_t room, int32_t exit, int32_t flags) override;             // set_door_flags_in_scene
+    int32_t fn_111() override;                                                                    // get_entry_door
+    int32_t fn_77(int32_t id, int32_t record, int32_t zone, int32_t room) override;               // save_room_memory_in
+    int32_t fn_124(int32_t id, int32_t record, int32_t zone, int32_t room) override;              // load_room_memory_from
+    int32_t fn_191(int32_t id, int32_t zone, int32_t room) override;                              // has_room_memory
+    int32_t fn_192(int32_t id, int32_t zone, int32_t room) override;                              // has_room_memory_in
+    int32_t fn_203(int32_t name) override;                                                        // play_movie
+    int32_t fn_204(int32_t name) override;                                                        // play_avi
+    int32_t fn_38() override;                                                                     // end_game
+    int32_t fn_11() override;                                                                     // show_map
+    int32_t fn_248(int32_t item_type, int32_t duration) override;                                 // show_item_received
+
     // ---- Sonstiges ----
     int32_t get_input_sys() override;
     int32_t set_input_system(int32_t type) override;
@@ -146,6 +163,7 @@ private:
     int32_t placeholder(uint32_t function, const int32_t* args, size_t argc);
     int32_t item(uint32_t function, const int32_t* args, size_t argc);  // Gegenstände: ItemSink, sonst Platzhalter
     std::string str(int32_t ptr) const;
+    std::string room_key(int32_t zone, int32_t room) const;  // "gebiet/raum" in Kleinbuchstaben (game/story_api.cpp)
 
     GameSession& s_;
     std::vector<std::string> anims_;   // load_anim: Namen, Kennung = kAnimBase + Index

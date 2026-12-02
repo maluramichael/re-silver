@@ -49,6 +49,14 @@ std::string GameData::room_pak(const std::string& room) const {
     return all.empty() ? main : all.front();
 }
 
+std::string GameData::room_variant_pak(const std::string& room, int variant) const {
+    if (variant > 0) {
+        const std::string rep = path("levels/" + room + "/rep" + std::to_string(variant) + ".pak");
+        if (file_exists(rep)) return rep;
+    }
+    return room_pak(room);
+}
+
 std::vector<std::string> GameData::room_paks(const std::string& room) const {
     std::vector<std::string> out;
     const std::string dir = path("levels/" + room);

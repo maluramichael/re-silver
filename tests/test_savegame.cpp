@@ -91,7 +91,7 @@ std::string temp_dir(const std::string& name) { return path_join(exe_directory()
 // Neues Spiel (davhouse mit Skript 0 und 1, David, Großvater, Musik) und gno/boilarea mit Raumwechsel.
 SILVER_TEST(savegame_exact) {
     GameData data(game_dir);
-    roundtrip(data, "neues Spiel, Stand bei Takt 100", [](GameSession& s) { s.new_game(); }, 100, 400);
+    roundtrip(data, "neues Spiel, Stand bei Takt 100", [](GameSession& s) { s.start_in(GameSession::kHomeRoom); }, 100, 400);
     roundtrip(data, "boilarea, Stand vor dem Ausgang", [](GameSession& s) { s.start_in("gno/boilarea"); }, 90, 500);
     roundtrip(data, "boilarea, Stand nach dem Raumwechsel",
               [](GameSession& s) {
@@ -106,7 +106,7 @@ SILVER_TEST(savegame_exact) {
 SILVER_TEST(savegame_contents) {
     GameData data(game_dir);
     GameSession s(data);
-    s.new_game();
+    s.start_in(GameSession::kHomeRoom);
     for (int i = 0; i < 40; ++i) s.tick();
     s.vars().set_scene_field("gno/boilarea", GameVars::kRoomState, 7);
     s.vars().set_global(GameVars::kClickedDoor, 3);
@@ -238,7 +238,7 @@ SILVER_TEST(savegame_store) {
     for (int i = 0; i < 5; ++i) store.remove(i);
     check(store.list().size() == 5 && !store.entry(0).used, "leere Ablage: 5 freie Plätze");
     GameSession s(data);
-    s.new_game();
+    s.start_in(GameSession::kHomeRoom);
     for (int i = 0; i < 30; ++i) s.tick();
     SaveGame g = capture_save(s, "Erster Stand");
     std::vector<uint32_t> img(640 * 480, 0x336699);

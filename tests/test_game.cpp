@@ -65,12 +65,12 @@ SILVER_TEST(game_characters) {
     check(imp.stand == "chars/imp/impish.anm", "imp: Stehen = chars/imp/impish.anm");
 }
 
-// Neues Spiel: Raumzustände aus levels.sct, Start in verdante/davhouse act1.
+// Raumzustände aus levels.sct, davhouse act1 (nach dem Vorspiel in dockside, tests/test_story.cpp story_prologue).
 SILVER_TEST(game_new_game) {
     GameData data(game_dir);
     GameSession s(data);
-    s.new_game();
-    check(s.room().name == "verdante/davhouse", "neues Spiel beginnt in verdante/davhouse");
+    s.start_in(GameSession::kHomeRoom);
+    check(s.room().name == "verdante/davhouse", "davhouse act1 (Start nach dem Vorspiel)");
     int rooms = 0, state1 = 0;
     for (const LevelZone& z : s.levels().zones)
         for (const LevelRoom& r : z.rooms) {

@@ -30,7 +30,7 @@ Speichern beim Chronisten: `open_chronicler_save()` führt aus dem Spiel direkt 
 
 Gruppe besiegt: Platzhalter, bis der Kampf Schaden macht. `party_defeated(session)` ist wahr, wenn alle Helden mit bekannten Werten keine Lebenspunkte mehr haben. Handbuch S. 16 Hinweis e sagt, der Großvater greife ein, wenn David dem Tod nahe ist; wie das Original den Tod der Gruppe zeigt, ist offen.
 
-Spielende: `game_completed()` beendet das Spiel und spielt `intro/outroa.smk`, danach Hauptmenü. Auslöser fehlt noch; vermutet ist das Ende der Raumskripte unter `levels/outro/` (e_onship nennt OUT2.AVI und OUTCOMP.AVI).
+Spielende: `game_completed()` beendet das Spiel und spielt `intro/outroa.smk`, danach Hauptmenü. Auslöser ist `end_game` (38) in outro/e_onship nach OUTCOMP.AVI, gemeldet über `MovieSink` (`docs/module-handlung.md`). Filme aus Raumskripten (203, 204) spielt der Ablauf mit `play_game_movie` und kehrt danach ins Spiel zurück (Auftrag `GameMovieDone`).
 
 ### Was vor dem Menü läuft
 

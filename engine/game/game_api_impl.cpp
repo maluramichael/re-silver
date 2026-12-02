@@ -75,13 +75,21 @@ int32_t GameApiImpl::create_char(int32_t pos_ptr, int32_t char_string_id, int32_
     std::string id = str(char_string_id);
     if (id.empty()) id = "unbekannt";
     Actor* a = nullptr;
-    if (s_.chars_.folder_for(id) == "david" && s_.david_) {
+    const bool is_david = s_.chars_.folder_for(id) == "david";
+    if (is_david && s_.david_) {
         a = s_.find(s_.david_);
     }
     if (!a) {
         a = &s_.create_actor(id, pos, float(face));
         const std::string l = lower_ascii(id);
-        if (l[0] == 'h' && l.back() != '.' && s_.party_.size() < 3) {
+        if (is_david && !s_.david_) {
+            // Neues Spiel nach dem Vorspiel (verdante/dockside ohne David, game/story.h): davhouse act1 legt David an,
+            // er wird David und primärer Held.
+            a->hero = true;
+            s_.david_ = a->handle;
+            s_.party_.insert(s_.party_.begin(), PartyMember{a->handle, true});
+            s_.primary_ = 0;
+        } else if (l[0] == 'h' && l.back() != '.' && s_.party_.size() < 3) {
             a->hero = true;
             s_.party_.push_back({a->handle, false});
         }
@@ -212,9 +220,13 @@ int32_t GameApiImpl::get_char_handle(int32_t char_handle_id) {
     return 0;
 }
 
+// 22: belegt liefert es die Figur (chains/room3 setzt script_object auf die Rückgabe, winter/palace33 Skript 8 nimmt
+// sie als DAVID), nicht nur 0/1 (docs/funktionen.tsv).
 int32_t GameApiImpl::is_char_handle_in_level(int32_t char_handle_id) {
     handled(22);
-    return get_char_handle(char_handle_id) ? 1 : 0;
+    for (const auto& kv : s_.actors_)
+        if (kv.second.handle_id == char_handle_id) return kv.first;
+    return 0;
 }
 
 int32_t GameApiImpl::get_david_char() {
@@ -360,9 +372,12 @@ int32_t GameApiImpl::char_follow_char(int32_t char1_ptr, int32_t char2_ptr) {
 // Raum
 
 // 7 und 216: Lage unter einer Nummer je Raum merken (über Raumbesuche hinweg) und in ein Datenfeld zurückschreiben.
+// 7 save_room_memory(id, a, b, c) und 216 load_room_memory(id, &satz): Raumgedächtnis des laufenden Raums. Der Satz
+// hat 4 Wörter {id, a, b, c}: exbarrac liest nach 216(333, &VAR_59) den Wert aus VAR_60, veranda nach 216(0, &VAR_40)
+// die Lage aus VAR_41 bis VAR_43 (docs/module-handlung.md). Andere Räume: game/story_api.cpp (77, 124, 191, 192).
 int32_t GameApiImpl::save_pos_to_room_memory(int32_t id, int32_t x, int32_t y, int32_t z) {
     handled(7);
-    if (s_.room_) s_.room_memory_[std::make_pair(s_.room_->name, id)] = {float(x), float(y), float(z)};
+    if (s_.room_) s_.room_memory_[std::make_pair(s_.room_->name, id)] = {x, y, z};
     return 0;
 }
 
@@ -371,9 +386,8 @@ int32_t GameApiImpl::load_pos_from_room_memory(int32_t id, int32_t unpack_memory
     if (!s_.room_) return 0;
     auto it = s_.room_memory_.find(std::make_pair(s_.room_->name, id));
     if (it == s_.room_memory_.end() || !vm().is_data_address(unpack_memory_location)) return 0;
-    vm().write_word(unpack_memory_location, 0, round_i(it->second.x));
-    vm().write_word(unpack_memory_location, 1, round_i(it->second.y));
-    vm().write_word(unpack_memory_location, 2, round_i(it->second.z));
+    vm().write_word(unpack_memory_location, 0, id);
+    for (int i = 0; i < 3; ++i) vm().write_word(unpack_memory_location, i + 1, it->second[size_t(i)]);
     return 1;
 }
 
@@ -390,7 +404,7 @@ int32_t GameApiImpl::char_exit_door(int32_t char_ptr, int32_t door_number) {
 }
 
 // 160: Raumanimation <name>.smk im Raumordner an SMACKER_X/Y (Spielvariablen 22, 23; docs/module-video.md).
-int32_t GameApiImpl::play_2d_anim(int32_t anim_name_ptr, int32_t on_repeat, int32_t /*a2*/, int32_t /*play_flag_ptr*/) {
+int32_t GameApiImpl::play_2d_anim(int32_t anim_name_ptr, int32_t on_repeat, int32_t /*a2*/, int32_t play_flag_ptr) {
     handled(160);
     if (!s_.room_) return 0;
     RoomAnim r;
@@ -400,6 +414,10 @@ int32_t GameApiImpl::play_2d_anim(int32_t anim_name_ptr, int32_t on_repeat, int3
     r.y = vm().vars().global(kGameVarSmackerY);
     r.loop = on_repeat != 0;
     r.start_tick = s_.tick_;
+    if (vm().is_data_address(play_flag_ptr)) {
+        r.flag_ptr = play_flag_ptr;
+        r.paused = vm().read_word(play_flag_ptr, 0) == 0;
+    }
     const std::string full = s_.data_.path(r.path);
     if (r.name.empty() || !file_exists(full)) {
         log_line("play_2d_anim: %s fehlt", r.path.c_str());
@@ -422,21 +440,19 @@ int32_t GameApiImpl::play_2d_anim(int32_t anim_name_ptr, int32_t on_repeat, int3
     return r.handle;
 }
 
-// fn_278 (silver-sct func_116 hexadezimal): setzt room_state eines anderen Raums. Belege: davinner setzt
-// ("verdante", "davhouse", 2), h_orout ("verdante", "davhouse", 5), boilarea beim Verlassen ("gno", "boilintr", 4);
-// davhouse kennt genau die Zustände 1 bis 6. Vermutet.
+// 278 set_room_state (silver-sct func_116 hexadezimal): setzt room_state eines anderen Raums. Belegt
+// (docs/funktionen.tsv): deadgate/boneyard loggt "set haven pondend to act3" vor 278(haven, pondend, 3).
 int32_t GameApiImpl::fn_278(int32_t zone, int32_t room, int32_t state) {
     handled(278);
-    const std::string key = lower_ascii(str(zone)) + "/" + lower_ascii(str(room));
-    vm().vars().set_scene_field(key, GameVars::kRoomState, state);
+    vm().vars().set_scene_field(room_key(zone, room), GameVars::kRoomState, state);
     return 0;
 }
 
-// 279: Bedeutung offen (docs/module-navigation.md); nur protokolliert.
-int32_t GameApiImpl::set_scene_overwrite_act(int32_t zone_name, int32_t room_name, int32_t door) {
+// 279 set_room_cleared (Katalogname set_scene_overwrite_act), belegt: schreibt is_room_cleared (Raumfeld +44) eines
+// anderen Raums; alle 6 Räume, die is_room_cleared == 2 abfragen, bekommen von 279 die 2 (docs/funktionen.tsv).
+int32_t GameApiImpl::set_scene_overwrite_act(int32_t zone_name, int32_t room_name, int32_t value) {
     handled(279);
-    log_line("set_scene_overwrite_act(%s, %s, %d) (offen, ohne Wirkung)", str(zone_name).c_str(),
-             str(room_name).c_str(), door);
+    vm().vars().set_scene_field(room_key(zone_name, room_name), GameVars::kRoomCleared, value);
     return 0;
 }
 
@@ -749,7 +765,7 @@ int32_t GameApiImpl::fn_171(int32_t a0, int32_t a1) {
     if (!resolve_pos(a1, p)) return 0;
     for (const PartyMember& m : s_.party_)
         if (const Actor* a = s_.actor(m.handle))
-            if (dist_xz(a->position, p) <= float(a0)) return 1;
+            if (dist_xz(a->position, p) <= float(a0)) return m.handle;  // die Figur (atro/atro4 gibt sie an 250 weiter)
     return 0;
 }
 

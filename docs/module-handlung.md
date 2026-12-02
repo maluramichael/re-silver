@@ -1,0 +1,160 @@
+# Modul Handlung: Wege durch das Spiel, Raumwechsel aus Skripten, Varianten, Karte, Filme, Spielende (Meilenstein 8)
+
+Stand 02.12.2026, GOG-Fassung 1.23 deutsch (Build 22789). Baut auf der Deutung der Skriptfunktionen auf (`docs/module-funktionen.md`, Tabelle `docs/funktionen.tsv`) und macht die Handlung im Spielkern spielbar: Raumwechsel aus Skripten, Raumzustände anderer Räume, Raumvarianten (`rep<n>.pak`), Raumgedächtnis, Klickflächen, Weltkarte, Filme aus Skripten und das Spielende mit Abspann. Code: `engine/game/story.h/.cpp`, `engine/game/story_api.cpp`, Änderungen in `game_session`, `game_api_impl`, `room`, `savegame`, `shell_flow`; Ansicht `app/game_story.h/.cpp`, `app/game_app.cpp`, `app/game_shell.cpp`. Test `tests/test_story.cpp` (Filter `story`).
+
+"Belegt" heißt: steht im Test oder ist an den Spieldaten geprüft (Zahlen genannt). "Vermutet" heißt: Deutung aus den Skripten ohne Gegenprobe am Original (das Original wurde nicht gestartet). "Offen" heißt: unbekannt, die Engine trifft eine benannte Annahme.
+
+## Quellen
+
+- Spieldaten: Raumskripte, `levels/levels.sct`, `levels/map.sct`, Raumarchive mit Varianten, `silver/intro`.
+- silver-reversing-sct (nadavshemesh, ohne Lizenz, nur gelesen): Übersetzungen `out/*.tsct` (dockside, davhouse, teleroom, wizard, atro4, nether, cells, e_onship, exbarrac, veranda, cld_rd_3, palace33) zum Verstehen der Abläufe. Nichts übernommen.
+- Handbuch `manual.pdf`: S. 3 (Einleitung), S. 12 (Karte: "a map of Jarrah is given to the heroes ... brought up by pressing the M key. Once found, the map can be used to travel between locations you have already visited").
+
+## Spielstart
+
+Umgesetzt: Neues Spiel beginnt mit dem Vorspiel in `verdante/dockside` Zustand 1, ohne David; danach führt 230 nach `verdante/davhouse` Zustand 1 (act1), wo `create_char("HDAVID")` David anlegt und der Übungskampf mit dem Großvater beginnt. `GameSession::kNewGameRoom` ist `verdante/dockside`, `kHomeRoom` `verdante/davhouse`.
+
+Begründung (vermutet, aus der Skriptlogik):
+
+- dockside Zustand 1 legt Fuge, den Herzog, William, sechs Soldaten und drei Frauen an, aber keinen Helden (kein `HDAVID`, kein `get_char_handle(65536)` im Zweig), schaltet das Eingabesystem auf 2 und spielt das Gespräch `fugcrowd`; am Ende (Schritt 31) `change_scene("verdante", "davhouse", ..., 1)`.
+- Den Zustand von dockside ändert sonst nur dockside selbst (on_exit: 1 wird 2 mit Variante rep1) und `chains/cells` (4, später in der Handlung). Begänne das Spiel in davhouse, liefe beim ersten Besuch im Hafen eine Szene ohne David und würfe ihn zurück in den Übungskampf von act1. Das passt nur, wenn die Szene vor davhouse läuft.
+- Wo das Original den Startraum festlegt, ist offen (kein Skript nennt ihn).
+
+Belegt im Test `story_prologue`: das Vorspiel läuft ohne Eingriff durch (Gespräch, Soldaten, 1.740 Takte), endet in davhouse act1 mit David als primärem Helden, Ausgänge 0 und 1 gesperrt, Großvater angelegt; dockside steht danach auf Zustand 2, Variante 1. Der Übungskampf beginnt also weiter in davhouse.
+
+Dazu nötig (Änderung in `create_char`): legt ein Skript David an, solange es noch keinen gibt, wird er David und primärer Held.
+
+## Raumvarianten
+
+Raumfeld +4 (Wort 1 des Raumsatzes in levels.sct) wählt das Raumarchiv: 0 `<raum>.pak`, n `rep<n>.pak` (`GameData::room_variant_pak`, `load_room(..., variant)`, `Room::variant`, `Room::pak_path`). Der Kern liest das Feld beim Betreten; 280 und die Zuweisungen eines Raums an sein eigenes Feld (dockside on_exit `*scene_info_p+1 = 1`) wirken also beim nächsten Betreten (vermutet; die eigenen Zuweisungen stehen in on_exit). Die Darstellung lädt dasselbe Archiv (`Room::pak_path`).
+
+Belegt (`story_variants`): alle 30 Varianten der 26 Räume laden ihr `rep<n>.pak`; `rain/cld_rd_3` hat den Ausgang nach `rain/fld_kngt` (Weg nach chains) nur in rep1; ein Raum mit Raumfeld +4 = 1 wird im Spiel als rep1 betreten.
+
+## Skriptfunktionen
+
+| Nr | Name | Umsetzung | Stand |
+|---|---|---|---|
+| 230 | change_scene(gebiet, raum, &lage, zielzustand) | Raumwechsel am Ende des Takts (geht einem Ausgang im selben Takt vor); Zielzustand wird nach on_exit des alten Raums gesetzt; Gruppe an die Lage (auf den Boden gelegt), Gefährten versetzt; Ankunft ohne Tür | belegt (Deutung), Reihenfolge Zustand/on_exit vermutet (einziger Fall black_in setzt denselben Wert) |
+| 193 | send_char_to_scene(figur, gebiet, raum, n) | Held unterwegs zu einem Ausgang (44): nach dem Ausgang in diesen Raum; sonst am Ende des Takts. Andere Figuren verlassen nur den Raum. n wird nicht gedeutet, Ankunft ohne Tür | vermutet; n offen (das untere Wort 3 ist weder in palace33 noch in boilarea ein Ausgang) |
+| 44 | char_exit_door | wie bisher (Figur geht zum Ausgang); wird mit 193 umgelenkt | vermutet |
+| 111 | get_entry_door() | Ausgang der Ankunft; -1 nach 230, 193, Karte, Werkzeug | belegt (Deutung) |
+| 278, 130 | set_room_state, get_room_state | Raumfeld +8 eines anderen Raums | 278 belegt, 130 vermutet |
+| 279 | set_room_cleared | Raumfeld +44 eines anderen Raums (bisher nur protokolliert) | belegt |
+| 280 | set_room_variant | Raumfeld +4 eines anderen Raums, wirkt beim Betreten | belegt |
+| 113 | set_door_flags_in_scene | gemerkt und gespeichert, ohne Wirkung | offen |
+| 7, 216 | save/load_room_memory | Satz {id, a, b, c} im laufenden Raum; 216 schreibt alle vier Wörter (vorher fälschlich a, b, c ab Wort 0) | vermutet, gestützt: exbarrac liest nach `216(333, &VAR_59)` den Wert aus VAR_60, veranda nach `216(0, &VAR_40)` die Lage aus VAR_41 bis 43 |
+| 77, 124, 191, 192 | Raumgedächtnis anderer Räume | 77 schreibt Satz in Raum X, 124 liest, 191/192 fragen ab | vermutet |
+| 203, 204 | play_movie, play_avi | `intro/<name>.smk` bzw. `intro/<name>`; MovieSink meldet; Logik steht bis `finish_movie()`; Spielvariable MovieActive 1 währenddessen | belegt (Namen), Stillstand vermutet (e_cori_1, e_room_2, e_throne warten auf `!MovieActive`; e_onship wartet einen Takt) |
+| 38 | end_game() | Ende über MovieSink, danach kein Takt und kein Speichern | vermutet |
+| 11 | show_map() | Karte frei, Ansicht öffnet sie | vermutet |
+| 248 | show_item_received | mit 107 (map) gilt die Karte als erhalten; Anzeige an die Gegenstände | vermutet |
+| 22 | is_char_handle_in_level | liefert jetzt die Figur statt 1 (palace33 nimmt die Rückgabe als DAVID) | belegt (`docs/funktionen.tsv`) |
+| 171 | get_hero_near_pos | liefert jetzt die Figur statt 1 (atro4 gibt sie an 250 weiter) | vermutet |
+
+## Klickflächen (global_zone_type)
+
+Belegt (`story_zones`): Flächen mit Flag-Low-Byte 4 tragen in Byte 1 eine Art; alle 9 Räume, deren Skript `global_zone_type` mit einer Zahl vergleicht (chains/arches, gno/teleroom, lmetalon/black_in, bloodfal, kinghd_3, palace/s_room_2, rain/adesew02, towngate, wizard), haben eine Fläche dieser Art (18 in allen gefundenen), gno/boilarea hat keine. Vermutet: ein Klick darauf setzt `global_zone_type` (das Skript setzt es danach selbst auf 0, teleroom läuft dann zum Sitz; wizard wertet es neben `CLICKED_DOOR` aus). Umsetzung: `RoomZone` in `Room::zones`, `zone_at`, `Story::click_zone`; die Ansicht prüft jeden Linksklick vor dem Eingabeschema (der Klick geht danach normal weiter). Ohne die Klickflächen kamen teleroom (BOAT2, nach Haven), der Zaubererturm (nach Palace und Spires) und Metalon (black_in, bloodfal) nicht weiter.
+
+## Raumanimationen mit Steuerwort
+
+Viertes Argument von 160 `play_2d_anim` ist ein Satz im Datenabschnitt; Wort 0 steuert (vermutet aus gno/teleroom: `play_2d_anim("teleseat", 0, 1, &VAR_9)` mit VAR_9 = {0, 0, 0}, später `VAR_9 = 1` und Warten auf `VAR_9 == -1`; 28 Dateien warten auf `== -1`): 0 wartet auf dem ersten Bild, 1 spielt, die Logik schreibt -1, wenn eine Animation ohne Wiederholung zu Ende ist (`RoomAnim::flag_ptr`, `paused`, `GameSession::update_room_anim_flags`). dockside übergibt {1, 0, 0}, spielt also sofort.
+
+## Filme und Spielende im Ablauf
+
+- `MovieSink` (game/sinks.h): `play_movie(rel)`, `game_completed()`. Die Logik steht während eines Films (`Story::waiting`, kein Takt, deterministisch).
+- Spielablauf: `ShellFlow::play_game_movie` geht in den Zustand Film, Esc oder Klick überspringt, danach zurück ins Spiel mit dem Auftrag `GameMovieDone` (die Ansicht ruft `finish_movie()`). `end_game` führt zu `ShellFlow::game_completed()`: Spiel beendet, Abspann `intro/outroa.smk`, Hauptmenü (Test `story_shell`).
+- `-game` ohne Ablauf: `GameMovieOverlay` spielt den Film und nach dem Ende den Abspann, dann endet das Programm.
+- AVI: `VideoView` nimmt die gewandelte Fassung (`docs/module-video.md`).
+
+Belegt (`story_movies_end`): outro/e_onship Zustand 1 meldet `intro/out2.avi`, 20 Takte ohne Wirkung (gleicher Zustand, MovieActive 1), danach `intro/outcomp.avi` und `end_game`; danach kein Takt, kein Speichern. Die Figuren in e_onship erreichen ihre Plätze über Befehlslisten (277, noch nicht gebaut); im Test setzt das Werkzeug die beiden Merker (Datenwörter 9 und 8, VAR_9 und VAR_8, deren Adressen in den Befehlslisten VAR_22 und VAR_23 stehen).
+
+## Weltkarte
+
+- Orte aus `levels/map.sct` (`load_map_places`): belegt (`story_map`), dass Wort 2 bei allen 29 Orten ein Ausgang mit Türsatz im Raum ist; die Gruppe kommt dort an (Türsatz B, geht nach C), `get_entry_door()` liefert -1 (vermutet: Ankunft ohne Tür; rain/cld_rd_3 behandelt -1 als Ankunft ohne Steg).
+- Freigabe: 11 (`show_map`) oder 248 mit 107; Werkzeug `map`. Besucht ist ein Ort, wenn die Gruppe seinen Raum betreten hat (`Story::visited`, gespeichert).
+- Reise (`GameSession::travel`): nur mit Karte, zu besuchten Orten, nicht im Dialog, nicht in Zwischensequenzen (Eingabesystem 2), nicht während Film oder anstehendem Raumwechsel; wechselt sofort zwischen zwei Takten.
+- Ansicht (`GameMapOverlay`, `ui::WorldMap`): Taste M (Handbuch S. 12) oder 11 öffnet, nur besuchte Orte, Linksklick reist, M, Esc oder rechte Taste schließt; solange sie offen ist, läuft kein Takt.
+
+## Spielstand (Version 6)
+
+Neu in `engine/game/savegame.cpp` (Version 6, weil Version 5 im Kampf-Baustein vergeben ist; beim Zusammenführen kommen beide in eine Folge): Variante des geladenen Raums, Raumgedächtnis als drei Ganzzahlen (bis Version 5 als Lage gelesen und gerundet), Steuerwort und Wartezustand der Raumanimationen, Handlung (`Story::write_state`: Eingangstür, besuchte Räume, Karte, Spielende, Türmerker, 193 unterwegs). Ältere Stände laden mit Variante 0 (so lud der Kern sie bisher). Nicht speicherbar: während eines Films, nach dem Ende, mit anstehendem Raumwechsel. Belegt (`story_savegame`): Stand in rain/cld_rd_3 Variante 1 mit Raumzustand, Karte und besuchten Räumen lädt in eine fremde Session mit gleichem `state_hash` und Byte für Byte gleichem Zustand, 300 Takte danach weiter gleich.
+
+## Werkzeuge
+
+```
+silver.exe -data <spiel> -game gebiet/raum -state n          Raumzustand vor dem Betreten
+silver.exe ... -game ... -input "goto,gebiet/raum,n;var,wort,wert;map;exit,n;walk,x,y,z;clickzone,18;key,m;..."
+silver.exe ... -shell -input "...;goto,gebiet/raum,n;var,wort,wert;map;..."
+```
+
+- `goto,gebiet/raum[,zustand]` (`GameSession::debug_goto`): Gruppe sofort dorthin, Raumzustand vorher setzen, Ankunft ohne Tür.
+- `var,wort,wert` (`debug_set_script_var`): Datenwort des laufenden Raumskripts, für Zwischensequenzen, die auf noch fehlende Teile warten (Befehlslisten 277, Kampf). Achtung: die Namen `VAR_n` in silver-sct sind nur am Anfang des Datenabschnitts Wortnummern (e_onship VAR_5 bis VAR_9 und nether VAR_0 geprüft), danach nicht.
+- `map` gibt die Karte. Nur `-game`: `exit,n` oder `exit,gebiet[/raum]` schickt den primären Helden durch Ausgang n bzw. den ersten mit diesem Ziel; `walk,x,y,z` lässt ihn zu einem Raumpunkt laufen; `clickzone,art` klickt mit der Maus auf die Bildmitte der Klickfläche dieser Art (echter Klick über die Ansicht).
+- Im Protokoll stehen beim Betreten jetzt auch die Klickflächen mit Lage im Bild (zum Klicken in Eingabeskripten).
+
+## Test `story`
+
+| Fall | Ergebnis |
+|---|---|
+| story_prologue | siehe Spielstart |
+| story_variants | 30 Varianten, Ausgang nur in rep1, Betreten mit Variante |
+| story_zones | 9 von 9 Räumen |
+| story_reach | Raumlader des Kerns: Ausgänge aller Varianten plus 230 und 193; vom Vorspiel erreichbar 264 von 266 Räumen aus levels.sct, unerreichbar nur lmetalon/boarbod2 und rain/cloud_rd (wie in `docs/module-funktionen.md`) |
+| story_probes | je Gebiet ein Übergang, siehe unten |
+| story_send_char | 193 lenkt einen Helden auf dem Weg zum Ausgang nach winter/palace33 um |
+| story_movies_end | Filme, Stillstand, Spielende |
+| story_map | Karte, Reise |
+| story_savegame | Spielstand exakt |
+| story_shell | Ablauf mit Skriptfilm und Abspann |
+
+## Wege durch die Handlung (Probe-Übergänge, Test `story_probes`)
+
+Je Gebiet ein Raum im passenden Zustand (`start_in(raum, -1, zustand)`), der Testspieler blättert Dialoge, beantwortet Fragen mit Ja, lässt Filme durchlaufen; wo nötig klickt er die Klickflächen oder geht. Belegt, dass der Kern dabei ins Zielgebiet wechselt:
+
+| Gebiet | Raum, Zustand | Auslöser | Takte |
+|---|---|---|---|
+| verdante | monarea/gallery2, 1 | 230 nach verdante/monkcave | 1 |
+| haven | gno/teleroom, 2 | Klickfläche 18, Sitz (Raumanimation mit Steuerwort), Film BOAT2, 230 nach haven/h_camptp | 902 |
+| rain | haven/h_camptp, 2 | Gespräch S_DUKREB, 230 nach rain/rain_loc | 871 |
+| lmetalon | haven/h_camptp, 9 | Gespräch ACT_9 (alle 8 Kugeln), 230 nach lmetalon/met_beam | 1.584 |
+| palace | rain/wizard, 2 | Klickfläche 18, Floß, 230 nach palace/s_throne | 363 |
+| spires | palace/s_throne, 1 | 230 nach spires/entrance | 1.141 |
+| deadgate | atro/atro4, 2 | Held geht zum Teleporter (171 im Radius 200), 230 nach deadgate/boneyard | 325 |
+| outro | palace/nether, 1 | Kampf gegen Apocalypse per Werkzeug als gewonnen (VAR_0 = 11, Gegner entfernt), 230 nach outro/e_throne | 669 |
+| winter, gno, atro, chains, monarea | haven/h_sentl, haven/h_to_gno, deadgate/boneyard, rain/jack3, verdante/monkcave | Ausgang (in diese Gebiete führt außer 193 nach palace33 kein Skript-Raumwechsel aus einem anderen Gebiet); der Test läuft ohne Gegenstände, im Spiel braucht der Ausgang nach Atro den Knochenschlüssel | 39 bis 243 |
+
+Dazu: Vorspiel dockside nach davhouse (`story_prologue`), Zaubererturm rain/wiztower Zustand 1 nach haven/h_campbt und h_campbt Zustand 3 nach haven/h_orout (Erkundung).
+
+## Was spielbar ist
+
+- Vom neuen Spiel an: Vorspiel, davhouse act1 mit Übungskampf, alle Ausgänge, alle Skript-Raumwechsel mit Zielzustand, Varianten, Raumgedächtnis, Filme mit Rückkehr ins Spiel, Karte mit Reise, Spielende mit Abspann und Hauptmenü, Speichern und Laden dazwischen.
+- Erreichbar sind alle Räume außer den beiden ohne Weg (Graph); als Abläufe geprüft sind die Übergänge der Tabelle oben und e_onship bis zum Ende.
+
+## Offen
+
+- Startraum im Original (Begründung oben, nicht beobachtet); was vor dem Vorspiel läuft (Intro im Ablauf).
+- Befehlslisten der Figuren (277) im Abspann und Kampfausgänge (nether, Apocalypse): bis Kampf und Gegner-KI sie liefern, kommen e_onship und nether nur mit dem Werkzeug `var` weiter.
+- Wer dockside SCRIPT_20 (Überfahrt nach Deadgate für 300 Gold) startet; 193 Argument 4; Merker 2 und 16 von 113; ob 11 die Karte öffnet oder nur freischaltet; ob die Karte den Gegenstand 107 im Rucksack verlangt.
+- Klick oder Betreten der Klickfläche (heute Klick); weitere Arten als 18 (19 bis 21 werden verglichen, kommen in den Räumen aber nicht vor).
+- Steuerwort der Raumanimationen: Bedeutung der Wörter 1 und 2 des Satzes und des dritten Arguments.
+- Chronist und Speichern nur beim Chronisten (Ablauf), Händler, Zählfunktionen der Handlung (Gold 134/272, Gefährten 172) sind nicht Teil dieses Bausteins.
+
+## Bildbelege
+
+Im Bilderordner der Karte (BMP und PNG), Präfix `handlung-`, Entwicklungsrechner, 640 x 480, alle mit `-input` erzeugt und angesehen:
+
+| Datei | Inhalt, Weg |
+|---|---|
+| `handlung-start-dockside`, `-dockside-gespraech` | neues Spiel (`-game` ohne Raum): Vorspiel im Hafen ohne David, Fuge, Soldaten, Menge, ohne Porträt im HUD |
+| `handlung-start-davhouse`, `-davhouse-uebung` | dasselbe Spiel nach 230 aus dem Vorspiel (Takt 1.918): David vor dem Haus, Großvater: "Jetzt gehe ins Haus, und hole dein Schwert." |
+| `handlung-deadgate-boneyard` | atro/atro4 Zustand 2, David geht zum Teleporter, 230 nach deadgate/boneyard (Takt 326) |
+| `handlung-atro-atro4` | deadgate/boneyard, Klick auf den Ausgang nach Atro (mit dem Knochenschlüssel aufgeschlossen, `door_key.sct`), Ankunft in atro/atro4 |
+| `handlung-chains-bridge` | rain/jack3, Ausgang nach chains/bridge |
+| `handlung-lmetalon-gefaehrtenwahl`, `-met_beam` | haven/h_camptp Zustand 9: Gespräch ACT_9, Gefährtenwahl bestätigt, 230 nach lmetalon/met_beam (Takt 1.953) |
+| `handlung-palace-s_throne`, `handlung-spires-entrance` | rain/wizard Zustand 2: Klick auf die Klickfläche 18, Floß, 230 nach palace/s_throne (Takt 363, Gespräch dort), 230 weiter nach spires/entrance (Takt 1.849) |
+| `handlung-outro-e_throne` | palace/nether Zustand 1, Kampf per Werkzeug übersprungen (`var,0,12`), 230 nach outro/e_throne (Takt 315) |
+| `handlung-karte`, `handlung-karte-reise-turt` | Weltkarte mit Taste M (nur besuchte Orte; "Turm" am unteren Rand), Klick auf Turm, Ankunft in winter/turt am Ausgang 0 |
+| `handlung-film-boat2-vorher-sitz`, `handlung-film-boat2` | gno/teleroom Zustand 2: Klick auf die Klickfläche (Sitz), David am Fernrohr, Skriptfilm BOAT2 |
+| `handlung-ende-film-out2`, `-e_onship-gespraech`, `-film-outcomp`, `-abspann-outroa`, `-hauptmenue` | Spielablauf (`-shell`): Neues Spiel, `goto,outro/e_onship,1`, `var,9,1;var,8,1`; OUT2.AVI (gewandelt), Gespräch S_GLADVD, OUTCOMP.AVI, end_game, Abspann outroa.smk, Hauptmenü (Protokoll: Takt 875 Spielende) |
+
+Bemerkungen zu den Läufen: Zeilen ohne Sprache brauchen einen Klick oder die Leertaste (wie im Test der Testspieler); die Gefährtenwahl in h_camptp braucht den Haken. Leertaste überspringt auch Filme.

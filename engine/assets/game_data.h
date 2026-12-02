@@ -20,6 +20,10 @@ public:
     // Alle PAK eines Raumordners, sortiert. 26 Ordner haben neben <raum>.pak weitere (rep1.pak, bei
     // verdante/dockside auch rep2/rep3; vermutet: andere Zustände des Raums), Test test_navigation.
     std::vector<std::string> room_paks(const std::string& room) const;
+    // Raumarchiv einer Raumvariante: 0 = room_pak(room), n > 0 = levels/gebiet/raum/rep<n>.pak (Raumfeld +4, Wort 1
+    // des Raumsatzes in levels.sct; belegt: alle 38 Werte n > 0 aus den Skripten treffen ein vorhandenes rep<n>.pak,
+    // docs/module-funktionen.md). Fehlt rep<n>.pak, das Hauptarchiv.
+    std::string room_variant_pak(const std::string& room, int variant) const;
     // Palette der Oberfläche (Sprites), <root>/fixed.pal.
     std::string fixed_palette() const;
 
