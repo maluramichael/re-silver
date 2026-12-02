@@ -124,7 +124,8 @@ void ClassicInput::update(const InputFrame& in, const GameSession& s, std::vecto
         if (hit.hit) hover_.kind = Hover::Kind::Floor;
     }
 
-    if (!u.left_pressed || in.ctrl) return;  // Strg plus Klick: Kampf (Handbuch S. 6), noch nicht gebaut
+    if (update_combat(in, s, out)) return;  // Strg/Umschalt plus Maus: Kampf (engine/game/combat_input.cpp)
+    if (!u.left_pressed) return;
     const bool dbl = u.time - last_click_ <= kDoubleClickSeconds && std::abs(u.mouse_x - last_x_) <= kDoubleClickPixels &&
                      std::abs(u.mouse_y - last_y_) <= kDoubleClickPixels;
     last_click_ = dbl ? -10 : u.time;

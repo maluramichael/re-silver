@@ -151,6 +151,6 @@ Offen: Startraum in der Exe und was davor läuft; echte Figurnummern (charstat.s
 
 1. engine/gamedata anbinden: `resolve_animations` und die Figurnummern ersetzen, `CombatSink::enemy_character` mit der Gegnertabelle füllen.
 2. Dialoge: `DialogSink` mit `ui::DialogPanel`, Spiel anhalten, solange ein Dialog läuft (`docs/module-vm.md`: vermutet), Eingabesystem 4.
-3. Kampf mit Strg-Gesten und `Command::Action`, Gegner-KI (`play_char_ai_script`, Generatoren).
+3. Kampf: erledigt, `docs/module-kampf.md` (Figuren jetzt aus engine/gamedata, Figurnummern aus charstat.sct, Gegner sichtbar, Übungskampf in davhouse bis zum Skriptende). Offen dort: Gegnergeneratoren, KI-Tabellen.
 4. Gegenstände, Kreismenü und Inventar an `ItemSink`.
 5. Modernes Steuerschema und Breitbild nach den Vorbereitungen oben.

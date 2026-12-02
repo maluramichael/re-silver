@@ -9,6 +9,7 @@
 #include "assets/script.h"
 #include "core/file.h"
 #include "core/log.h"
+#include "gamedata/game_database.h"
 #include "script/game_vars.h"
 #include "script/null_api.h"
 #include "script/vm.h"
@@ -197,7 +198,70 @@ AnimationSet CharacterLibrary::resolve(const std::string& id) {
     pick(2, "walk", s.walk, s.walk_frames, &s.walk_speed);
     pick(8, "run", s.run, s.run_frames, &s.run_speed);
     if (s.run_speed < s.walk_speed) s.run_speed = 2 * s.walk_speed;
+
+    // Spieldaten (engine/gamedata): Modell, Bewegungsplätze 0/2/8 (mit Überschreibungen und der Dateisuche im
+    // Figurenordner), Werte, Figurnummer aus charstat.sct. Die Heuristik oben bleibt Rückfall.
+    if (const GameDatabase* db = database()) {
+        if (const CharacterInfo* c = s.folder.empty() ? nullptr : db->character(s.folder)) {
+            s.provisional = false;
+            s.info = c;
+            if (!c->model.empty()) s.model = c->model;
+            if (c->has_stats) {
+                s.hp = c->stats.hp;
+                s.mp = c->stats.magic;
+            }
+            if (c->handle > 0) s.char_handle = c->handle;
+            auto take = [&](int slot, std::string& path, uint32_t& frames) {
+                if (slot >= int(c->anims.move.size())) return;
+                const AnimEntry& e = c->anims.move[size_t(slot)];
+                if (e.file.empty()) return;
+                const AnimInfo* a = anim_file(e.file);
+                if (!a) return;
+                path = a->path;
+                frames = a->frames;
+            };
+            take(0, s.stand, s.stand_frames);
+            take(2, s.walk, s.walk_frames);
+            take(8, s.run, s.run_frames);
+            // Fortbewegung je Bild aus dem Weg eines Zyklus (walk.anm 228 in 30 Bildern, belegt in gamedata).
+            if (c->walk_frames > 1 && c->walk_distance > 1) s.walk_speed = c->walk_distance / float(c->walk_frames);
+            if (c->run_frames > 1 && c->run_distance > 1) s.run_speed = c->run_distance / float(c->run_frames);
+            if (s.run_speed < s.walk_speed) s.run_speed = 2 * s.walk_speed;
+        }
+    }
     return s;
+}
+
+const GameDatabase* CharacterLibrary::database() {
+    if (db_tried_) return db_;
+    db_tried_ = true;
+    // Ein Laden je Spielverzeichnis und Prozess: die Datenbank ist unveränderlich, Sessions teilen sie.
+    static std::map<std::string, std::unique_ptr<GameDatabase>> cache;
+    auto it = cache.find(data_.root());
+    if (it == cache.end()) {
+        std::unique_ptr<GameDatabase> db;
+        try {
+            db.reset(new GameDatabase(load_game_database(data_)));
+        } catch (const std::exception& e) {
+            log_line("Spieldaten (engine/gamedata): %s, Rückfall auf die Heuristik", e.what());
+        }
+        it = cache.emplace(data_.root(), std::move(db)).first;
+    }
+    db_ = it->second.get();
+    return db_;
+}
+
+const AnimInfo* CharacterLibrary::anim_file(const std::string& rel) {
+    const std::string p = lower_ascii(rel);
+    auto it = anims_.find(p);
+    if (it != anims_.end()) return it->second.get();
+    // Name ohne Ordner und Endung, gesucht im Ordner der Datei (gleiches Ergebnis wie anim()).
+    const size_t slash = p.find_last_of('/');
+    const size_t dot = p.find_last_of('.');
+    const std::string name = p.substr(slash + 1, dot == std::string::npos ? std::string::npos : dot - slash - 1);
+    const std::string dir = p.substr(0, slash);
+    const std::string folder = dir.compare(0, 6, "chars/") == 0 ? dir.substr(6) : std::string();
+    return anim(folder == "anims" ? std::string() : folder, name);
 }
 
 const AnimationSet& CharacterLibrary::get(const std::string& character_id) {

@@ -27,8 +27,10 @@ struct Command {
         CycleHero,    // nächsten gewählten Helden zum primären machen (Tab, Handbuch S. 6)
     };
 
-    // Aktionen nach Handbuch S. 6 und 7 (klassisch: Strg plus Maus; modern: eigene Tasten).
-    enum class Action : uint8_t { None, Slash, SwipeLeft, SwipeRight, Lunge, Backslash, Special, Dodge, Shield, Cast };
+    // Aktionen nach Handbuch S. 6 und 7 (klassisch: Strg plus Maus; modern: eigene Tasten). Ranged: Fernwaffe
+    // abfeuern (Handbuch S. 7 "Fire ranged weapon"). Shield gilt einen Takt und wird gehalten, solange der Befehl
+    // je Takt wiederkommt (docs/module-kampf.md).
+    enum class Action : uint8_t { None, Slash, SwipeLeft, SwipeRight, Lunge, Backslash, Special, Dodge, Shield, Cast, Ranged };
 
     Kind kind = Kind::None;
     int player = 0;          // Spieler, der den Befehl gibt (Koop später; heute immer 0)
@@ -40,6 +42,7 @@ struct Command {
     bool add = false;        // SelectHero: hinzufügen
     Action action = Action::None;
     int32_t target_actor = 0;  // Action: Kennung einer Figur, 0 = automatisch
+    bool has_point = false;    // Action: `target` ist ein Bodenpunkt, zu dem sich der Held dreht (Klick ins Leere)
 
     static Command move_to(const Vec3& p, bool run) {
         Command c;

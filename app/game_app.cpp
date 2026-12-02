@@ -1,4 +1,5 @@
 #include "game_app.h"
+#include "game_combat.h"
 
 #include <windows.h>
 
@@ -24,6 +25,7 @@
 #include "audio/sound_table.h"
 #include "core/file.h"
 #include "core/log.h"
+#include "game/combat.h"
 #include "game/game_session.h"
 #include "game/input.h"
 #include "gfx/surface.h"
@@ -52,6 +54,8 @@ struct Options {
     std::string shot;
     double shot_at = 1;
     bool mute = false;
+    std::string controls = "classic";  // -controls classic|modern (Kampf, docs/module-kampf.md)
+    bool combat_bot = false;           // -combat-bot: Autopilot für Bildbelege (app/game_combat.h)
 };
 
 Options parse_options() {
@@ -73,6 +77,8 @@ Options parse_options() {
         else if (a == "-shot") o.shot = next();
         else if (a == "-shot-at") o.shot_at = std::atof(next().c_str());
         else if (a == "-mute") o.mute = true;
+        else if (a == "-controls") o.controls = next();
+        else if (a == "-combat-bot") o.combat_bot = true;
         else throw std::runtime_error("unbekannte Option für -game: " + a);
     }
     if (o.data.empty()) o.data = exe_directory();
@@ -121,6 +127,24 @@ std::vector<ScriptEvent> parse_input_script(const std::string& text) {
         if (k == "wait") {
             t += int64_t(std::lround(std::atof(f.size() > 1 ? f[1].c_str() : "1") * kTicksPerSecond));
             continue;
+        } else if (k == "down" || k == "rdown" || k == "drag") {
+            // Kampfgesten: Taste drücken und halten, mit gehaltener Taste ziehen (docs/module-kampf.md).
+            e.kind = k;
+            e.x = num(1), e.y = num(2);
+            out.push_back(e);
+            t += 1;
+        } else if (k == "up" || k == "rup") {
+            e.kind = k;
+            out.push_back(e);
+            t += 1;
+        } else if (k == "ctrl" || k == "shift") {
+            e.kind = k;
+            e.key = f.size() > 1 ? std::atoi(f[1].c_str()) : 1;
+            out.push_back(e);
+        } else if (k == "hold" || k == "release") {
+            e.kind = k;
+            e.key = key_code(f.size() > 1 ? f[1] : "");
+            out.push_back(e);
         } else if (k == "click" || k == "rclick" || k == "move") {
             e.kind = k == "click" ? "press" : (k == "rclick" ? "rpress" : "move");
             e.x = num(1), e.y = num(2);
@@ -157,7 +181,7 @@ std::vector<ScriptEvent> parse_input_script(const std::string& text) {
 
 class DeviceAudio : public AudioSink {
 public:
-    DeviceAudio(AudioDevice& dev, const GameData& data) : dev_(dev) {
+    DeviceAudio(AudioDevice& dev, const GameData& data) : dev_(dev), dev_data_(data) {
         try {
             table_ = load_sound_table(data);
         } catch (const std::exception& e) {
@@ -192,9 +216,16 @@ public:
         for (auto& kv : handles_) dev_.stop(kv.second);
         handles_.clear();
     }
+    void play_named(const std::string& name, bool, const Vec3&) override {
+        if (!file_exists(dev_data_.path(sound_file(name)))) return;
+        SoundParams p;
+        p.volume = 0.8f;
+        dev_.play(sound_file(name), p);
+    }
 
 private:
     AudioDevice& dev_;
+    const GameData& dev_data_;
     SoundTable table_;
     std::map<int32_t, SoundHandle> handles_;
 };
@@ -244,6 +275,8 @@ public:
             } else {
                 sa.pose = model_rest_pose(*m);
             }
+            combat_attachments(g, a, m->nodes.size(), [this](const std::string& rel) { return model(rel); },
+                               sa.attachments);
             list.push_back(std::move(sa));
         }
         scene_->draw(s, g.scroll_x(), g.scroll_y(), list);
@@ -371,6 +404,7 @@ ui::PartyView party_view(const GameSession& g) {
         h.portrait = portrait_for(*a);
         h.hp = a->hp, h.hp_max = std::max(1, a->hp_max);
         h.mp = a->mp, h.mp_max = std::max(1, a->mp_max);
+        h.shield = a->shield, h.shield_max = a->shield_max;
         h.selected = g.party()[i].selected;
         h.primary = int(i) == g.primary();
         p.heroes.push_back(h);
@@ -430,6 +464,8 @@ int run_game_app() {
     }
     GameSession::Sinks sinks;
     sinks.audio = audio.get();
+    CombatBot bot;
+    if (opt.combat_bot) sinks.dialog = &bot;
     GameSession g(data, sinks);
     Viewport view;
     view.width = out_w, view.height = out_h;
@@ -442,13 +478,20 @@ int run_game_app() {
     ui::Hud hud(assets);
     ui::MouseCursor cursor(assets.sprites("mouse"));
     GameRenderer renderer(data);
-    ClassicInput input;
+    std::unique_ptr<InputScheme> input_scheme(opt.controls == "modern" ? static_cast<InputScheme*>(new ModernInput)
+                                                                        : new ClassicInput);
+    InputScheme& input = *input_scheme;
+    bool party_dead = false;
+    install_combat_signals(g, &party_dead);
+    log_line("Steuerung: %s", opt.controls.c_str());
     Surface screen(out_w, out_h);
 
     const bool scripted = !opt.input.empty();
     std::vector<ScriptEvent> events = scripted ? parse_input_script(opt.input) : std::vector<ScriptEvent>();
     size_t next_event = 0;
     int script_mx = out_w / 2, script_my = out_h / 2;
+    bool script_left = false, script_right = false, script_ctrl = false, script_shift = false;
+    bool script_keys[256] = {};
 
     LARGE_INTEGER freq, start, now;
     QueryPerformanceFrequency(&freq);
@@ -470,7 +513,17 @@ int run_game_app() {
             in.ui.time = double(g.ticks()) / kTicksPerSecond;
             while (next_event < events.size() && events[next_event].tick <= g.ticks()) {
                 const ScriptEvent& e = events[next_event++];
-                if (e.kind == "press" || e.kind == "rpress" || e.kind == "move") script_mx = e.x, script_my = e.y;
+                if (e.kind == "press" || e.kind == "rpress" || e.kind == "move" || e.kind == "down" ||
+                    e.kind == "rdown" || e.kind == "drag")
+                    script_mx = e.x, script_my = e.y;
+                if (e.kind == "down") in.ui.left_pressed = script_left = true;
+                if (e.kind == "rdown") in.ui.right_pressed = script_right = true;
+                if (e.kind == "up") in.ui.left_released = true, script_left = false;
+                if (e.kind == "rup") in.ui.right_released = true, script_right = false;
+                if (e.kind == "ctrl") script_ctrl = e.key != 0;
+                if (e.kind == "shift") script_shift = e.key != 0;
+                if (e.kind == "hold") script_keys[e.key & 0xff] = true, in.ui.key_pressed[e.key & 0xff] = true;
+                if (e.kind == "release") script_keys[e.key & 0xff] = false;
                 if (e.kind == "press") in.ui.left_pressed = in.ui.left_down = true;
                 if (e.kind == "rpress") in.ui.right_pressed = in.ui.right_down = true;
                 if (e.kind == "key") in.ui.key_pressed[e.key & 0xff] = true;
@@ -479,6 +532,10 @@ int run_game_app() {
                 if (e.kind == "press" || e.kind == "rpress") break;  // ein Klick je Takt
             }
             in.ui.mouse_x = script_mx, in.ui.mouse_y = script_my;
+            if (script_left) in.ui.left_down = true;
+            if (script_right) in.ui.right_down = true;
+            in.ctrl = script_ctrl, in.shift = script_shift;
+            for (int k = 0; k < 256; ++k) in.key_down[k] = script_keys[k];
         } else {
             in.ui.time = t;
             in.ui.mouse_x = win.mouse_seen() ? win.mouse_x() * out_w / std::max(1, win.width()) : out_w / 2;
@@ -487,10 +544,13 @@ int run_game_app() {
             in.ui.right_down = win.mouse_right();
             in.ui.left_pressed = in.ui.left_down && !prev_left;
             in.ui.right_pressed = in.ui.right_down && !prev_right;
+            in.ui.left_released = !in.ui.left_down && prev_left;
+            in.ui.right_released = !in.ui.right_down && prev_right;
             prev_left = in.ui.left_down, prev_right = in.ui.right_down;
             for (int k = 1; k < 256; ++k) {
                 const bool d = win.key_down(k);
                 in.ui.key_pressed[k] = d && !keys[k];
+                in.key_down[k] = d;
                 keys[k] = d;
             }
             in.alt = win.key_down(VK_MENU), in.ctrl = win.key_down(VK_CONTROL), in.shift = win.key_down(VK_SHIFT);
@@ -505,6 +565,7 @@ int run_game_app() {
         }
         std::vector<Command> cmds;
         input.update(in, g, cmds);
+        if (opt.combat_bot) bot.update(g, cmds);
         for (const Command& c : cmds) {
             log_line("Takt %lld: Befehl %s", (long long)g.ticks(), describe(c).c_str());
             g.submit(c);
@@ -527,9 +588,11 @@ int run_game_app() {
         }
 
         renderer.draw(screen, g);
+        draw_combat_overlay(screen, g);
         hud.draw(screen, party_view(g), in.ui.time);
         const Hover hv = input.hover();
-        cursor.set_kind(hv.kind == Hover::Kind::Exit ? ui::MouseCursor::Exit
+        cursor.set_kind(hv.kind == Hover::Kind::Enemy ? ui::MouseCursor::Attack
+                        : hv.kind == Hover::Kind::Exit ? ui::MouseCursor::Exit
                         : hv.kind == Hover::Kind::ExitBlocked ? ui::MouseCursor::ExitBlocked
                                                              : ui::MouseCursor::Arrow);
         cursor.update(in.ui.time);
@@ -553,6 +616,7 @@ int run_game_app() {
     log_line("Ende nach %lld Takten in %s, David bei %.0f %.0f %.0f, %zu Figuren, %d Raumwechsel", (long long)g.ticks(),
              g.room().name.c_str(), p ? p->position.x : 0, p ? p->position.y : 0, p ? p->position.z : 0,
              g.actors().size(), g.room_changes());
+    log_line("%s", combat_summary(g).c_str());
     log_counts("Skriptfunktionen bedient", g.handled_counts());
     log_counts("Skriptfunktionen an Platzhalter", g.placeholder_counts());
     log_counts("Skriptfunktionen ohne Umsetzung (NullApi)", g.unhandled_counts());

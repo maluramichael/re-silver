@@ -1,0 +1,949 @@
+#include "game/combat.h"
+
+#include <algorithm>
+#include <cmath>
+
+#include "assets/game_data.h"
+#include "assets/script.h"
+#include "core/file.h"
+#include "core/log.h"
+#include "game/game_api_impl.h"
+#include "game/game_session.h"
+#include "script/null_api.h"
+#include "script/vm.h"
+
+namespace silver::game {
+
+namespace {
+
+constexpr float kPi = 3.14159265358979f;
+
+float dist_xz(const Vec3& a, const Vec3& b) {
+    const float dx = a.x - b.x, dz = a.z - b.z;
+    return std::sqrt(dx * dx + dz * dz);
+}
+
+float yaw_to(const Vec3& from, const Vec3& to, float fallback) {
+    const float dx = to.x - from.x, dz = to.z - from.z;
+    if (std::fabs(dx) < 0.01f && std::fabs(dz) < 0.01f) return fallback;
+    return std::atan2(dx, dz) * 180.0f / kPi;
+}
+
+float wrap180(float d) {
+    while (d > 180.0f) d -= 360.0f;
+    while (d < -180.0f) d += 360.0f;
+    return d;
+}
+
+// Platz in der Angriffstabelle zu einem Angriffscode (gen_anim.sct, belegt: Wort 0 der Sätze auf diesen Plätzen).
+int slot_for_code(int32_t code) {
+    switch (code) {
+    case attack_code::kQuick: return 0;
+    case attack_code::kLunge: return 10;
+    case attack_code::kSwipeLeft: return 12;
+    case attack_code::kSwipeRight: return 14;
+    case attack_code::kTurnA: return 16;
+    case attack_code::kTurnC: return 17;
+    case attack_code::kUp: return 18;
+    default: break;
+    }
+    if ((code >> 16) == 3) return code & 0xffff;  // Spezialangriffe (3 << 16) | Platz 20 bis 27
+    if (code >= 0 && code < 28) return code;      // Platznummer (6 bis 9)
+    return -1;
+}
+
+rules::AttackKind kind_for_code(int32_t code) {
+    switch (code) {
+    case attack_code::kLunge: return rules::AttackKind::Lunge;
+    case attack_code::kSwipeLeft: return rules::AttackKind::SwipeLeft;
+    case attack_code::kSwipeRight: return rules::AttackKind::SwipeRight;
+    case attack_code::kTurnA: case attack_code::kTurnC: return rules::AttackKind::Back;
+    case attack_code::kUp: return rules::AttackKind::Overhead;
+    default: break;
+    }
+    if ((code >> 16) == 3) return rules::AttackKind::Special;
+    return rules::AttackKind::Quick;
+}
+
+// Treffergeometrie je Angriff (eigene Regel, nach den Namen der Animationen und Handbuch S. 6, 7): Winkelbereich
+// relativ zur Blickrichtung (+ = links, +x bei Blick nach +z; David hat LFoot bei +x, docs/module-szene.md) und
+// Faktor auf die Reichweite. arc_min > arc_max heißt "außerhalb": Hieb nach hinten (Drehung um 180 Grad).
+void geometry_for_code(int32_t code, float& arc_min, float& arc_max, float& reach_mult) {
+    reach_mult = 1.0f;
+    switch (code) {
+    case attack_code::kLunge: arc_min = -30, arc_max = 30, reach_mult = 1.35f; break;  // Stoß, Schritt nach vorn
+    case attack_code::kSwipeLeft: arc_min = -30, arc_max = 110; break;
+    case attack_code::kSwipeRight: arc_min = -110, arc_max = 30; break;
+    case attack_code::kTurnA: case attack_code::kTurnC: arc_min = 100, arc_max = -100; break;
+    case attack_code::kUp: arc_min = -45, arc_max = 45; break;
+    default:
+        if ((code >> 16) == 3) arc_min = -180, arc_max = 180, reach_mult = 1.2f;  // Spezial: rundum
+        else arc_min = -50, arc_max = 50;                                         // schneller Hieb
+        break;
+    }
+}
+
+bool in_arc(float rel, float arc_min, float arc_max) {
+    if (arc_min <= arc_max) return rel >= arc_min && rel <= arc_max;
+    return rel >= arc_min || rel <= arc_max;
+}
+
+}  // namespace
+
+// ---------------------------------------------------------------------------------------------------------
+// Verwaltung
+
+void CombatSystem::attach(GameSession& session) {
+    s_ = &session;
+    db_ = session.characters().database();
+    fighters_.clear();
+    events_.clear();
+    rng_ = 0x51a7e5u;
+    party_dead_ = false;
+}
+
+Fighter* CombatSystem::get(int32_t handle) {
+    auto it = fighters_.find(handle);
+    return it == fighters_.end() ? nullptr : &it->second;
+}
+
+const Fighter* CombatSystem::fighter(int32_t handle) const {
+    auto it = fighters_.find(handle);
+    return it == fighters_.end() ? nullptr : &it->second;
+}
+
+Actor* CombatSystem::actor(int32_t handle) { return s_ ? s_->find(handle) : nullptr; }
+const Actor* CombatSystem::actor(int32_t handle) const { return s_ ? s_->actor(handle) : nullptr; }
+
+double CombatSystem::roll() {
+    rng_ = rng_ * 1664525u + 1013904223u;
+    return double(rng_ >> 8) / double(1u << 24);
+}
+
+int CombatSystem::stat(const Actor& a, uint32_t offset) const {
+    return s_->vars_.object_field(a.handle, GameVars::kCharacterStats, offset);
+}
+
+void CombatSystem::set_stat(const Actor& a, uint32_t offset, int v) {
+    s_->vars_.set_object_field(a.handle, GameVars::kCharacterStats, offset, v);
+}
+
+// Werte aus den Objektfeldern (character_stats_p, Versätze wie in engine/gamedata): so wirken Zuweisungen der
+// Raumskripte ("gamevar HP = int 8" in aftastep) auf den Kampf.
+CharStats CombatSystem::stats(const Actor& a) const {
+    CharStats s;
+    s.level = stat(a, 4);
+    s.strength = stat(a, 8);
+    s.dexterity = stat(a, 12);
+    s.ranged = stat(a, 16);
+    s.wisdom = stat(a, 20);
+    s.constitution = stat(a, 24);
+    s.hp = stat(a, 28);
+    s.magic = stat(a, 32);
+    s.armour = stat(a, 44);
+    return s;
+}
+
+bool CombatSystem::is_primary(int32_t handle) const {
+    const Actor* p = s_->primary_actor();
+    return p && p->handle == handle;
+}
+
+void CombatSystem::event(CombatEvent::Kind k, int32_t attacker, int32_t target, int32_t code, int damage) {
+    CombatEvent e;
+    e.kind = k;
+    e.tick = s_->tick_;
+    e.attacker = attacker;
+    e.target = target;
+    e.code = code;
+    e.damage = damage;
+    if (events_.size() > 4096) events_.erase(events_.begin(), events_.begin() + 1024);
+    events_.push_back(e);
+}
+
+// Grundwaffe aus dem Figurenskript: Skript 0 ruft fn_84(script_object, n) (david, grandad, sekune, vivienne: 16
+// Kurzschwert, jug: 20; Erhebung über silver-sct out/*.tsct). Vermutet: die Waffe, die die Figur von Haus aus führt,
+// solange es keine Ausrüstung über das Kreismenü gibt (Gegenstände-Baustein).
+int CombatSystem::default_weapon(const CharacterInfo& c) {
+    auto it = default_weapons_.find(c.name);
+    if (it != default_weapons_.end()) return it->second;
+    int item = -1;
+    if (!c.script.empty()) {
+        try {
+            std::vector<uint8_t> bytes = read_file(s_->data_.path(c.script));
+            ScriptFile file = parse_script({bytes.data(), bytes.size()});
+            NullApi api;
+            GameVars vars;
+            ScriptVm vm(api, vars);
+            vm.set_trace([&](const ScriptVm::CallTrace& t) {
+                if (t.function == 84 && t.argc >= 2 && item < 0) item = t.args[1];
+            });
+            vm.load(file, "chars/" + c.name, "chars");
+            vars.set_global(GameVars::kScriptObject, 1);
+            if (!file.scripts.empty()) vm.run(0);
+        } catch (const std::exception& e) {
+            log_line("Kampf: Figurenskript %s: %s", c.script.c_str(), e.what());
+        }
+    }
+    default_weapons_[c.name] = item;
+    return item;
+}
+
+void CombatSystem::equip(int32_t handle, int item) {
+    Fighter* f = get(handle);
+    Actor* a = actor(handle);
+    const ItemInfo* it = db_ ? db_->item(item) : nullptr;
+    if (!f || !a || !it) return;
+    switch (it->kind) {
+    case ItemKind::HandWeapon: case ItemKind::MagicWeapon: f->weapon = item; break;
+    case ItemKind::Shield:
+        f->shield = item;
+        a->shield = a->shield_max = std::max(1, it->value_a);
+        break;
+    case ItemKind::Launcher: case ItemKind::Thrown: f->ranged = item; break;
+    default: break;
+    }
+}
+
+void CombatSystem::unequip(int32_t handle, int item) {
+    Fighter* f = get(handle);
+    Actor* a = actor(handle);
+    if (!f || !a) return;
+    if (f->weapon == item) f->weapon = -1;
+    if (f->ranged == item) f->ranged = -1;
+    if (f->shield == item) f->shield = -1, a->shield = a->shield_max = 0;
+}
+
+int32_t CombatSystem::spawn_enemy(int32_t enemy_type, int32_t id, const Vec3& pos, float yaw) {
+    if (!s_ || !s_->room_) return 0;
+    const std::string who = enemy_character(enemy_type);
+    if (who.empty()) return 0;
+    Actor& a = s_->create_actor(who, pos, yaw, enemy_type);
+    a.enemy = true;
+    if (a.set && a.set->char_handle > 0) a.handle_id = a.set->char_handle + id;
+    Vec3 g;
+    if (s_->room_->mesh.ground(pos, g)) a.position = g;
+    return a.handle;
+}
+
+std::string CombatSystem::enemy_character(int32_t enemy_type) {
+    const EnemyType* e = db_ ? db_->enemy(enemy_type) : nullptr;
+    if (!e || e->folder.empty()) return std::string();
+    return e->template_name;  // "fsgrunt", "hgrandad.": Ordner über die Vorsilbenregel (animation_set.h)
+}
+
+void CombatSystem::actor_created(int32_t handle, int32_t enemy_type) {
+    Actor* a = actor(handle);
+    if (!a) return;
+    Fighter f;
+    f.handle = handle;
+    f.enemy_type = enemy_type;
+    f.info = a->set ? a->set->info : nullptr;
+    if (const EnemyType* e = db_ && enemy_type >= 0 ? db_->enemy(enemy_type) : nullptr) {
+        f.prefix = e->prefix;
+        if (e->ai_level >= 0) f.ai_level = e->ai_level;
+        if (!f.info && e->character >= 0 && size_t(e->character) < db_->characters.size())
+            f.info = &db_->characters[size_t(e->character)];
+    }
+    fighters_[handle] = f;
+    init_fighter(fighters_[handle], *a);
+}
+
+void CombatSystem::init_fighter(Fighter& f, Actor& a) {
+    // Werte als Objektfelder (Versätze wie CharStats). Heldenwerte überleben Raumwechsel in den Spielvariablen.
+    if (stat(a, 28) == 0 && stat(a, 8) == 0) {
+        CharStats s;
+        if (f.info && f.info->has_stats) s = f.info->stats;
+        else s.level = 1, s.strength = 20, s.dexterity = 20, s.ranged = 20, s.wisdom = 10, s.constitution = 20,
+             s.hp = std::max(10, a.hp), s.magic = a.mp, s.armour = 5;
+        set_stat(a, 4, s.level);
+        set_stat(a, 8, s.strength);
+        set_stat(a, 12, s.dexterity);
+        set_stat(a, 16, s.ranged);
+        set_stat(a, 20, s.wisdom);
+        set_stat(a, 24, s.constitution);
+        set_stat(a, 28, s.hp);
+        set_stat(a, 32, s.magic);
+        set_stat(a, 44, s.armour);
+    }
+    f.hp_max = std::max(1, stat(a, 28));
+    f.mp_max = std::max(0, stat(a, 32));
+    f.mp = f.mp_max;
+    // Ausrüstung: Gegner aus chartemp.sct (ausgerüstete Gegenstände), sonst die Grundwaffe des Figurenskripts.
+    if (f.enemy_type >= 0 && db_) {
+        if (const EnemyType* e = db_->enemy(f.enemy_type))
+            for (const EnemyItem& it : e->items)
+                if (it.equipped) equip(f.handle, it.item);
+    }
+    if (f.weapon < 0 && f.info) {
+        const int w = default_weapon(*f.info);
+        if (w >= 0) equip(f.handle, w);
+    }
+    sync_actor(f, a);
+}
+
+void CombatSystem::sync_actor(Fighter& f, Actor& a) {
+    a.hp = std::max(0, stat(a, 28));
+    if (a.hp > f.hp_max) f.hp_max = a.hp;
+    a.hp_max = f.hp_max;
+    a.mp = int(f.mp);
+    a.mp_max = f.mp_max;
+}
+
+void CombatSystem::room_entered() {
+    for (auto it = fighters_.begin(); it != fighters_.end();) {
+        Actor* a = actor(it->first);
+        if (!a) {
+            it = fighters_.erase(it);
+            continue;
+        }
+        Fighter& f = it->second;
+        f.forced = f.target = 0;
+        f.pending_action = 0;
+        f.alarmed = false;
+        if (!a->dead) f.phase = Phase::Idle;
+        a->engaged = 0;
+        ++it;
+    }
+}
+
+const ItemInfo* CombatSystem::weapon_item(int32_t handle) const {
+    const Fighter* f = fighter(handle);
+    if (!f || !db_) return nullptr;
+    if (f->weapon >= 0) return db_->item(f->weapon);
+    return nullptr;
+}
+
+const ItemInfo* CombatSystem::shield_item(int32_t handle) const {
+    const Fighter* f = fighter(handle);
+    return f && db_ && f->shield >= 0 ? db_->item(f->shield) : nullptr;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Seiten
+
+Side CombatSystem::side(int32_t handle) const {
+    const Actor* a = actor(handle);
+    const Fighter* f = fighter(handle);
+    if (!a) return Side::Neutral;
+    const int32_t t = f ? f->type : 0;
+    if (t) {
+        if (t & kTypeFoe) return Side::Foe;
+        if (t & kTypeHero) return Side::Hero;
+        return Side::Neutral;
+    }
+    if (a->hero) return Side::Hero;
+    if (f && f->prefix == 'f') return Side::Foe;
+    return Side::Neutral;
+}
+
+bool CombatSystem::hostile(int32_t a, int32_t b) const {
+    if (a == b) return false;
+    const Side sa = side(a), sb = side(b);
+    return (sa == Side::Foe && sb == Side::Hero) || (sa == Side::Hero && sb == Side::Foe);
+}
+
+int32_t CombatSystem::enemies_alive() const {
+    int32_t n = 0;
+    for (const auto& kv : s_->actors_) {
+        const Actor& a = kv.second;
+        if (a.enemy && !a.dead && side(a.handle) == Side::Foe) ++n;
+    }
+    return n;
+}
+
+float CombatSystem::melee_reach(int32_t handle) const {
+    const Fighter* f = fighter(handle);
+    float arm = kArmReach;
+    if (f && f->info && f->info->width > 143) arm *= f->info->width / 143.0f;  // große Figuren reichen weiter
+    const ItemInfo* w = weapon_item(handle);
+    if (!w) return arm + kUnarmedReach;
+    return arm + (w->reach > 0 ? float(w->reach) : kDefaultWeaponReach);
+}
+
+namespace {
+float body_radius(const Fighter* f) {
+    if (f && f->info && f->info->width > 0) return std::max(30.0f, std::max(f->info->width, f->info->depth) * 0.5f);
+    return 50.0f;
+}
+}  // namespace
+
+int32_t CombatSystem::nearest_hostile(int32_t from, float max_dist, float cone_deg, bool active_only) const {
+    const Actor* a = actor(from);
+    if (!a) return 0;
+    int32_t best = 0;
+    float best_d = max_dist;
+    for (const auto& kv : fighters_) {
+        const Actor* t = actor(kv.first);
+        if (!t || t->dead || t->gone || !hostile(from, kv.first)) continue;
+        if (active_only && !kv.second.ai && !kv.second.forced && !kv.second.alarmed) continue;
+        const float d = dist_xz(a->position, t->position) - body_radius(&kv.second);
+        if (d > best_d) continue;
+        if (cone_deg > 0) {
+            const float rel = wrap180(yaw_to(a->position, t->position, a->yaw) - a->yaw);
+            if (std::fabs(rel) > cone_deg) continue;
+        }
+        best_d = d;
+        best = kv.first;
+    }
+    return best;
+}
+
+bool CombatSystem::in_reach(const Fighter& f, const Actor& a, const Actor& t, float reach, float arc_min,
+                            float arc_max) const {
+    (void)f;
+    if (std::fabs(t.position.y - a.position.y) > kHeightTolerance) return false;
+    const float r = body_radius(fighter(t.handle));
+    const float d = dist_xz(a.position, t.position);
+    if (d - r > reach) return false;
+    if (d < r + 20) return true;  // Körper an Körper: jeder Hieb trifft
+    const float rel = wrap180(yaw_to(a.position, t.position, a.yaw) - a.yaw);
+    return in_arc(rel, arc_min, arc_max);
+}
+
+void CombatSystem::face(Actor& a, const Vec3& p) { a.yaw = yaw_to(a.position, p, a.yaw); }
+
+// ---------------------------------------------------------------------------------------------------------
+// Animationen
+
+const AnimEntry* CombatSystem::attack_entry(const Fighter& f, int slot) const {
+    if (!f.info || slot < 0) return nullptr;
+    const std::vector<AnimEntry>& list = f.info->anims.attack;
+    // Eigene Angriffe der Figur (Überschreibung, Gruppe -1, Code (1 << 16) | Platz bei Gegnern): genauer Platz,
+    // sonst der erste eigene Angriff (Tiere und Ungeheuer kennen nur ihre eigenen, docs/module-spieldaten.md).
+    const AnimEntry* first_own = nullptr;
+    for (const AnimEntry& e : list) {
+        if (e.group != -1 || e.file.empty()) continue;
+        if (!first_own) first_own = &e;
+        if (e.slot == slot) return &e;
+    }
+    if (first_own && slot < 20) return first_own;
+    // Allgemeine Tabelle: Gruppe nach Waffe (offen, welche Gruppe das Original wählt; eigene Wahl: 0 Fäuste,
+    // 3 zweihändige Handwaffen mit Wort 5 = 2, sonst 2 Schwert).
+    int group = 0;
+    if (f.weapon >= 0 && db_) {
+        const ItemInfo* w = db_->item(f.weapon);
+        group = w && w->hands == 2 ? 3 : 2;
+    }
+    for (int pass = 0; pass < 2; ++pass) {
+        for (const AnimEntry& e : list)
+            if (e.group == group && e.slot == slot && !e.file.empty()) return &e;
+        group = 0;  // ohne Satz in der Waffengruppe: Fäuste
+    }
+    return nullptr;
+}
+
+const AnimEntry* CombatSystem::move_entry(const Fighter& f, int slot) const {
+    if (!f.info || slot < 0 || slot >= int(f.info->anims.move.size())) return nullptr;
+    const AnimEntry& e = f.info->anims.move[size_t(slot)];
+    if (e.file.empty()) return nullptr;
+    // Tiere und Ungeheuer (eigene Angriffe in der Überschreibung) bekommen keine allgemeinen Menschenanimationen
+    // für Treffer, Tod, Ausweichen und Schild: am Bild verbiegen sie das Skelett (docs/module-spieldaten.md), und das
+    // Original nutzt diese Plätze für solche Figuren vermutet nie.
+    if (e.source.compare(0, 8, "gen_anim") == 0) {
+        for (const AnimEntry& at : f.info->anims.attack)
+            if (at.group == -1) return nullptr;
+    }
+    return &e;
+}
+
+void CombatSystem::play_combat_anim(Fighter& f, Actor& a, const std::string& path, uint32_t frames, Phase phase,
+                                    bool hold) {
+    a.path.clear();
+    a.path_index = 0;
+    a.pending_exit = -1;
+    s_->set_anim(a, path, frames, true);
+    a.hold = hold;
+    a.state = ActorState::Action;
+    f.phase = phase;
+    f.phase_start = s_->tick_;
+    f.phase_frames = int(std::max<uint32_t>(1, frames));
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Handlungen
+
+int32_t CombatSystem::code_for_action(const Fighter& f, const Actor& a, int action, int32_t target, bool has_point,
+                                      const Vec3& point) const {
+    (void)f;
+    switch (Command::Action(action)) {
+    case Command::Action::Slash: return attack_code::kQuick;
+    case Command::Action::Lunge: return attack_code::kLunge;
+    case Command::Action::SwipeLeft: return attack_code::kSwipeLeft;
+    case Command::Action::SwipeRight: return attack_code::kSwipeRight;
+    case Command::Action::Backslash: {
+        // Drehung zur Seite des Ziels: a gegen den Uhrzeigersinn (links), c im Uhrzeigersinn (vermutet nach den
+        // Namen wie Stan90a/Stan90c, docs/module-spieldaten.md).
+        Vec3 p;
+        bool has = false;
+        if (const Actor* t = target ? actor(target) : nullptr) p = t->position, has = true;
+        else if (has_point) p = point, has = true;
+        const float rel = has ? wrap180(yaw_to(a.position, p, a.yaw) - a.yaw) : -1.0f;
+        return rel > 0 ? attack_code::kTurnA : attack_code::kTurnC;
+    }
+    case Command::Action::Special: return 0;  // braucht einen ausgerüsteten Spezialangriff (Gegenstände-Baustein)
+    default: return 0;
+    }
+}
+
+bool CombatSystem::start_attack(Fighter& f, Actor& a, int32_t code, int32_t target, bool has_point, const Vec3& point) {
+    if (a.dead || !a.set) return false;
+    const int slot = slot_for_code(code);
+    const AnimEntry* e = attack_entry(f, slot);
+    if (!e) {
+        log_line("Kampf: %s hat keinen Angriff für Code %d (Platz %d)", a.id.c_str(), code, slot);
+        return false;
+    }
+    const AnimInfo* info = s_->chars_.anim_file(e->file);
+    if (!info) return false;
+    if (const Actor* t = target ? actor(target) : nullptr) face(a, t->position);
+    else if (has_point) face(a, point);
+    play_combat_anim(f, a, info->path, info->frames, Phase::Attack, false);
+    f.code = code;
+    f.kind = kind_for_code(code);
+    // Trefferzeitpunkt: erstes Bild des Fensters aus Wort 5 und 6 des Angriffssatzes (vermutet Trefferfenster, alle
+    // liegen in der Animation, docs/module-spieldaten.md; Test combat_hit_frame prüft, dass die Hand dort weit
+    // vorn ist). Ohne Fenster: 45 % der Animation (eigene Wahl).
+    int hit = e->attack.hit_from;
+    if (hit <= 0 || hit >= int(info->frames)) hit = int(info->frames) * 45 / 100;
+    f.hit_frame = std::max(1, hit);
+    f.hit_done = false;
+    float mult = 1;
+    geometry_for_code(code, f.arc_min, f.arc_max, mult);
+    f.reach = melee_reach(a.handle) * mult;
+    f.victim = target;
+    // character_combat_p+44: Code des letzten Angriffs (belegt über davhouse act2, siehe combat.h).
+    s_->vars_.set_object_field(a.handle, 4, 44, code);
+    sound_swing(f, a);
+    event(CombatEvent::Swing, a.handle, target, code, 0);
+    return true;
+}
+
+bool CombatSystem::start_ranged(Fighter& f, Actor& a, int32_t target) {
+    if (a.dead || !a.set || f.ranged < 0) return false;
+    if (!target) target = nearest_hostile(a.handle, kRangedReach, kAutoTargetCone);
+    const AnimEntry* e = move_entry(f, 47);  // BowShoot
+    if (!e) e = move_entry(f, 127);          // throw
+    const AnimInfo* info = e ? s_->chars_.anim_file(e->file) : nullptr;
+    if (!info) return false;
+    if (const Actor* t = target ? actor(target) : nullptr) face(a, t->position);
+    play_combat_anim(f, a, info->path, info->frames, Phase::Ranged, false);
+    f.code = 0;
+    f.hit_frame = std::max(1, int(info->frames) * 6 / 10);  // eigene Wahl: Schuss bei 60 % der Animation
+    f.hit_done = false;
+    f.victim = target;
+    play("bow", a);
+    event(CombatEvent::Swing, a.handle, target, 0, 0);
+    return true;
+}
+
+void CombatSystem::start_dodge(Fighter& f, Actor& a, int slot) {
+    if (a.dead || !a.set) return;
+    if (f.phase != Phase::Idle && f.phase != Phase::Shield) return;
+    const AnimEntry* e = move_entry(f, slot);
+    if (!e) e = move_entry(f, 13);
+    const AnimInfo* info = e ? s_->chars_.anim_file(e->file) : nullptr;
+    if (!info) return;
+    play_combat_anim(f, a, info->path, info->frames, Phase::Dodge, false);
+    play("whoosh2", a);
+}
+
+void CombatSystem::raise_shield(Fighter& f, Actor& a, int ticks) {
+    if (a.dead || !a.set) return;
+    if (f.phase == Phase::Shield) {
+        f.shield_until = std::max(f.shield_until, s_->tick_ + ticks);
+        return;
+    }
+    if (f.phase != Phase::Idle) return;
+    const AnimEntry* e = move_entry(f, 106);  // shldup; danach steht die Figur mit erhobenem Schild (hold)
+    const AnimInfo* info = e ? s_->chars_.anim_file(e->file) : nullptr;
+    if (!info) return;
+    play_combat_anim(f, a, info->path, info->frames, Phase::Shield, true);
+    f.shield_until = s_->tick_ + ticks;
+}
+
+void CombatSystem::attack(int32_t attacker, int32_t target, int action) {
+    if (action == 0) {
+        // char_attack (199): angreifen, bis fn_214 es beendet. Auch ohne eigene KI (fn_1(x, -1)) und gegen
+        // nicht feindliche Ziele (davhouse: Großvater gegen David im Übungskampf).
+        Fighter* f = get(attacker);
+        Actor* a = actor(attacker);
+        if (!f || !a) return;
+        f->forced = actor(target) ? target : 0;
+        f->alarmed = true;
+        a->engaged = f->forced;
+        return;
+    }
+    attack_at(attacker, target, action, Vec3());
+}
+
+void CombatSystem::attack_at(int32_t attacker, int32_t target, int action, const Vec3& point) {
+    Fighter* f = get(attacker);
+    Actor* a = actor(attacker);
+    if (!f || !a || a->dead) return;
+    const bool has_point = !(point.x == 0 && point.y == 0 && point.z == 0);
+    switch (Command::Action(action)) {
+    case Command::Action::Dodge: start_dodge(*f, *a, 13); return;
+    case Command::Action::Shield:
+        if (f->shield >= 0) raise_shield(*f, *a, kShieldHoldTicks);
+        return;
+    case Command::Action::Ranged: start_ranged(*f, *a, target); return;
+    case Command::Action::Cast: case Command::Action::None: return;  // Zauber: Magie-Baustein
+    default: break;
+    }
+    if (f->phase != Phase::Idle && f->phase != Phase::Shield) return;  // noch im Angriff oder getroffen
+    if (target && (!actor(target) || actor(target)->dead || target == attacker)) target = 0;
+    if (!target) target = nearest_hostile(attacker, melee_reach(attacker) * 1.6f, kAutoTargetCone);
+    const Actor* t = target ? actor(target) : nullptr;
+    if (t && hostile(attacker, target)) {
+        const float d = dist_xz(a->position, t->position) - body_radius(fighter(target));
+        if (d > melee_reach(attacker) * 1.1f) {
+            // Klick auf einen Gegner außer Reichweite: hinlaufen, dann zuschlagen (Handbuch S. 7: "the selected
+            // heroes will move to attack").
+            f->pending_action = action;
+            f->pending_target = target;
+            f->pending_until = s_->tick_ + kApproachTicks;
+            approach(*f, *a, *t, melee_reach(attacker) * 0.8f);
+            return;
+        }
+    }
+    const int32_t code = code_for_action(*f, *a, action, target, has_point, point);
+    if (!code) return;
+    start_attack(*f, *a, code, t ? target : 0, has_point || t, t ? t->position : point);
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Treffer
+
+void CombatSystem::resolve_hit(Fighter& f, Actor& a) {
+    f.hit_done = true;
+    if (f.phase == Phase::Ranged) {
+        Fighter* v = get(f.victim);
+        Actor* va = actor(f.victim);
+        if (!v || !va || va->dead) return;
+        if (!hostile(a.handle, va->handle) && f.forced != va->handle) return;
+        if (dist_xz(a.position, va->position) > kRangedReach) return;
+        const CharStats as = stats(a), vs = stats(*va);
+        if (!always_hit_ && roll() * 100.0 >= rules::hit_chance(as, vs)) {
+            event(CombatEvent::Miss, a.handle, va->handle, 0, 0);
+            return;
+        }
+        // Grundschaden der Fernwaffen: eigene Regel 6 (die Zuordnung der Sätze 31 bis 40 aus damage.sct zu den
+        // Waffen ist offen, docs/module-spieldaten.md).
+        apply_hit(f, a, *v, *va, rules::ranged_damage(as, 6, roll()), 0);
+        play("arrflesh", *va);
+        return;
+    }
+    // Nahkampf: alle Gegner im Bereich, nach Kennung geordnet (deterministisch).
+    std::vector<int32_t> hit;
+    for (auto& kv : fighters_) {
+        if (kv.first == a.handle) continue;
+        const Actor* t = actor(kv.first);
+        if (!t || t->dead || t->gone || !t->set) continue;
+        if (!hostile(a.handle, kv.first) && f.forced != kv.first) continue;
+        if (in_reach(f, a, *t, f.reach, f.arc_min, f.arc_max)) hit.push_back(kv.first);
+    }
+    const ItemInfo* w = weapon_item(a.handle);
+    for (int32_t h : hit) {
+        Fighter* v = get(h);
+        Actor* va = actor(h);
+        if (!v || !va) continue;
+        const CharStats as = stats(a), vs = stats(*va);
+        if (!always_hit_ && roll() * 100.0 >= rules::hit_chance(as, vs)) {
+            event(CombatEvent::Miss, a.handle, h, f.code, 0);
+            continue;
+        }
+        apply_hit(f, a, *v, *va, rules::melee_damage(as, w, f.kind, always_hit_ ? 0.5 : roll()), f.code);
+    }
+}
+
+void CombatSystem::apply_hit(Fighter& att, Actor& aa, Fighter& v, Actor& va, int damage, int32_t code) {
+    if (v.phase == Phase::Dodge) {
+        // Handbuch S. 7: Ausweichen; eigene Regel: kein Schaden während der ganzen Ausweichanimation.
+        event(CombatEvent::Dodged, aa.handle, va.handle, code, 0);
+        return;
+    }
+    const float from = wrap180(yaw_to(va.position, aa.position, va.yaw) - va.yaw);  // Angreifer aus Sicht des Opfers
+    if (v.phase == Phase::Shield && va.shield > 0 && std::fabs(from) <= 90) {
+        // Handbuch S. 11: der Schild fängt den Treffer und verliert Stärkepunkte (rules::shield_absorb).
+        const int rest = rules::shield_absorb(va.shield, damage);
+        sound_block(va);
+        event(CombatEvent::Blocked, aa.handle, va.handle, code, damage - rest);
+        if (va.shield <= 0) unequip(va.handle, v.shield);  // zerbrochen
+        if (rest <= 0) return;
+        damage = rest;
+    }
+    damage = rules::apply_armour(damage, stats(va));
+    int hp = stat(va, 28) - damage;
+    const Fighter* af = &att;
+    if ((v.type & kTypeSparring) && (af->type & kTypeSparring)) hp = std::max(1, hp);  // Übungskampf: nicht tödlich
+    set_stat(va, 28, hp);
+    s_->vars_.set_object_field(va.handle, 4, 60, 1);  // character_combat_p+60: getroffen (belegt, combat.h)
+    ++att.hits_dealt;
+    ++v.hits_taken;
+    event(CombatEvent::Hit, aa.handle, va.handle, code, damage);
+    log_line("Takt %lld: %s trifft %s (Code %d, %d Schaden, noch %d)", (long long)s_->tick_, aa.id.c_str(),
+             va.id.c_str(), code, damage, std::max(0, hp));
+    sound_hit(v, va);
+    v.alarmed = true;
+    // Eigene Regel: ein angehaltener Feind (freeze_enemy, fn_1) wacht auf, wenn er getroffen wird; ausgenommen der
+    // Übungskampf und Figuren mit festem Ziel (char_attack), die das Skript führt.
+    if (!v.ai && !v.forced && !(v.type & kTypeSparring) && side(va.handle) == Side::Foe) v.ai = true;
+    if (v.ai && !v.forced && !v.target) v.target = aa.handle;
+    if (hp <= 0) {
+        kill(v, va);
+        return;
+    }
+    // Trefferanimation nach der Richtung des Angreifers: 21 HitFace (vorn), 65 HitBack, 66 HitL, 67 HitR
+    // (gen_anim.sct, Aktion vermutet nach den Namen).
+    int slot = 21;
+    if (std::fabs(from) > 135) slot = 65;
+    else if (from > 45) slot = 66;
+    else if (from < -45) slot = 67;
+    const AnimEntry* e = move_entry(v, slot);
+    if (!e) e = move_entry(v, 21);
+    if (!e) e = move_entry(v, 64);
+    if (const AnimInfo* info = e ? s_->chars_.anim_file(e->file) : nullptr)
+        play_combat_anim(v, va, info->path, info->frames, Phase::Hit, false);
+}
+
+void CombatSystem::kill(Fighter& f, Actor& a) {
+    if (a.dead) return;
+    a.dead = true;
+    a.hp = 0;
+    a.engaged = 0;
+    a.follow = 0;
+    a.waypoints.clear();
+    set_stat(a, 28, 0);
+    f.forced = f.target = 0;
+    f.pending_action = 0;
+    for (auto& kv : fighters_) {
+        if (kv.second.forced == a.handle) kv.second.forced = 0;
+        if (kv.second.target == a.handle) kv.second.target = 0;
+        if (Actor* o = actor(kv.first))
+            if (o->engaged == a.handle) o->engaged = 0;
+    }
+    // Todesanimation: Platz 38 (DieTwist, Großvater diedrop, Bär Dogdead), sonst 85 DieBack, 23 KnockDwn.
+    const AnimEntry* e = move_entry(f, 38);
+    if (!e) e = move_entry(f, 85);
+    if (!e) e = move_entry(f, 23);
+    const AnimInfo* info = e && a.set ? s_->chars_.anim_file(e->file) : nullptr;
+    if (info) play_combat_anim(f, a, info->path, info->frames, Phase::Dying, true);
+    else f.phase = Phase::Dead, f.dead_at = s_->tick_, f.phase_start = s_->tick_, f.phase_frames = 1;
+    sound_death(f, a);
+    event(CombatEvent::Death, 0, a.handle, 0, 0);
+    log_line("Takt %lld: %s stirbt", (long long)s_->tick_, a.id.c_str());
+
+    if (!a.hero) return;
+    event(CombatEvent::HeroDeath, 0, a.handle, 0, 0);
+    if (on_hero_died) on_hero_died(a.handle);
+    // Primärer Held tot: der nächste lebende wird primär (eigene Wahl). Alle tot: Signal an den Spielablauf.
+    int alive = -1;
+    for (size_t i = 0; i < s_->party_.size(); ++i) {
+        const Actor* h = actor(s_->party_[i].handle);
+        if (h && !h->dead) {
+            alive = int(i);
+            break;
+        }
+    }
+    if (alive < 0) {
+        if (!party_dead_) {
+            party_dead_ = true;
+            event(CombatEvent::PartyDead, 0, 0, 0, 0);
+            log_line("Takt %lld: die Gruppe ist tot", (long long)s_->tick_);
+            if (on_party_dead) on_party_dead();
+        }
+    } else if (is_primary(a.handle)) {
+        s_->primary_ = alive;
+        s_->party_[size_t(alive)].selected = true;
+    }
+}
+
+void CombatSystem::effect(uint32_t function, const int32_t* args, size_t argc) {
+    if (function == 67 && argc >= 1) {  // kill_char
+        Fighter* f = get(args[0]);
+        Actor* a = actor(args[0]);
+        if (f && a) kill(*f, *a);
+        else if (a && !a->hero) a->gone = true;
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Takt
+
+void CombatSystem::tick() {
+    if (!s_) return;
+    const int64_t now = s_->tick_;
+    for (auto it = fighters_.begin(); it != fighters_.end();) {
+        Actor* a = actor(it->first);
+        if (!a) {
+            it = fighters_.erase(it);
+            continue;
+        }
+        Fighter& f = it->second;
+        ++it;
+        const int64_t elapsed = now - f.phase_start;
+        if (a->dead) {
+            if (f.phase == Phase::Dying && elapsed >= f.phase_frames) f.phase = Phase::Dead, f.dead_at = now;
+            if (f.phase == Phase::Dead && !a->hero && now >= f.dead_at + kCorpseTicks) a->gone = true;
+            continue;
+        }
+        // Magie erholt sich langsam (rules::magic_regen, Handbuch S. 13).
+        if (f.mp < f.mp_max) f.mp = std::min(double(f.mp_max), f.mp + rules::magic_regen(stats(*a)) / 20.0);
+
+        // Eine Skriptanimation (play_char_anim) oder ein Gehbefehl hat die Kampfanimation ersetzt.
+        if (f.phase != Phase::Idle && f.phase != Phase::Shield && !a->one_shot && elapsed < f.phase_frames)
+            f.phase = Phase::Idle;
+        switch (f.phase) {
+        case Phase::Attack:
+        case Phase::Ranged:
+            if (!f.hit_done && elapsed >= f.hit_frame) resolve_hit(f, *a);
+            if (a->dead) break;
+            if (elapsed >= f.phase_frames) {
+                f.phase = Phase::Idle;
+                // Hiebe mit Drehung um 180 Grad (rslc180a/c) enden mit dem Rücken zur alten Richtung (eigene Wahl
+                // nach den Namen; die Darstellung dreht Knoten 0 nicht mit, docs/module-kampf.md).
+                if (f.code == attack_code::kTurnA || f.code == attack_code::kTurnC) a->yaw = wrap180(a->yaw + 180);
+            }
+            break;
+        case Phase::Dodge:
+        case Phase::Hit:
+            if (elapsed >= f.phase_frames) f.phase = Phase::Idle;
+            break;
+        case Phase::Shield:
+            if (now > f.shield_until) {
+                f.phase = Phase::Idle;
+                const AnimEntry* e = move_entry(f, 108);  // shlddown
+                if (const AnimInfo* info = e ? s_->chars_.anim_file(e->file) : nullptr) {
+                    s_->set_anim(*a, info->path, info->frames, true);
+                } else {
+                    a->one_shot = false;
+                    a->hold = false;
+                }
+            }
+            break;
+        default: break;
+        }
+        if (is_primary(a->handle)) update_player(f, *a);
+        else if ((f.forced || f.ai) && now >= f.next_think) {
+            think(f, *a);
+            f.next_think = now + kThinkTicks;
+        }
+        // Abstand im Kampf (eigene Regel): eine kämpfende KI-Figur steht nicht in ihrem Ziel, sie weicht bis auf
+        // 70 % der Summe beider Körperradien zurück (Figuren haben sonst keine Kollision, docs/module-kampf.md).
+        if (a->engaged && !is_primary(a->handle) && s_->room_) {
+            if (const Actor* t = actor(a->engaged)) {
+                const float min_d = 0.7f * (body_radius(&f) + body_radius(fighter(t->handle)));
+                const float dx = a->position.x - t->position.x, dz = a->position.z - t->position.z;
+                const float d = std::sqrt(dx * dx + dz * dz);
+                if (d > 0.5f && d < min_d) {
+                    Vec3 p = a->position + Vec3{dx / d * (min_d - d), 0, dz / d * (min_d - d)};
+                    Vec3 g;
+                    if (s_->room_->mesh.ground(p, g) && std::fabs(g.y - a->position.y) < 40) a->position = g;
+                }
+            }
+        }
+        sync_actor(f, *a);
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Skriptfunktionen (Nummern und Namen nach silver-sct docs/catalog/functions.md, Bedeutung wie angegeben)
+
+bool CombatSystem::script_call(uint32_t function, const int32_t* args, size_t argc, int32_t& result) {
+    if (!s_) return false;
+    result = 0;
+    auto fa = [&](Fighter*& f, Actor*& a) {
+        f = argc >= 1 ? get(args[0]) : nullptr;
+        a = argc >= 1 ? actor(args[0]) : nullptr;
+        return f && a;
+    };
+    Fighter* f = nullptr;
+    Actor* a = nullptr;
+    switch (function) {
+    case 13: {  // char_play_attack_anim(Figur, Angriffscode, Lage, ?): Vorführen (davhouse) oder echter Hieb
+        if (!fa(f, a) || argc < 3) return true;
+        Vec3 p;
+        const bool has = s_->api_->resolve_pos(args[2], p);
+        start_attack(*f, *a, args[1], 0, has, p);
+        return true;
+    }
+    case 15:  // set_char_type(Figur, Typ)
+        if (fa(f, a) && argc >= 2) f->type = args[1];
+        return true;
+    case 19:  // fn_19 (silver-sct func_13): ausweichen (davhouse: der Großvater zeigt es vor dem Hinweis "dodge")
+        if (fa(f, a)) start_dodge(*f, *a, 13);
+        return true;
+    case 47:  // fn_47 (func_2f): Schild heben (davhouse act1 Vorführung, vivinsid an David), 1,5 s
+        if (fa(f, a)) raise_shield(*f, *a, 30);
+        return true;
+    case 55:  // fn_55 (func_37)(Figur, Zustand): 3 Angriff, 24 Schild, 26 Ausweichen (belegt), 13 normal (vermutet)
+        if (fa(f, a) && argc >= 2) {
+            const int32_t st = args[1];
+            const bool atk = f->phase == Phase::Attack || f->phase == Phase::Ranged;
+            if (st == combat_state::kAttack) result = atk ? 1 : 0;
+            else if (st == combat_state::kShield) result = f->phase == Phase::Shield ? 1 : 0;
+            else if (st == combat_state::kDodge) result = f->phase == Phase::Dodge ? 1 : 0;
+            else if (st == combat_state::kNormal) result = !a->dead && f->phase == Phase::Idle ? 1 : 0;
+        }
+        return true;
+    case 92:  // fn_92 (func_5c)(Figur): Handlung beendet (keine Einmal-Animation, kein Kampfzug), vermutet
+        if (argc >= 1) {
+            const Actor* x = actor(args[0]);
+            const Fighter* y = fighter(args[0]);
+            result = !x || (!x->one_shot && (!y || y->phase == Phase::Idle || y->phase == Phase::Dead)) ? 1 : 0;
+        }
+        return true;
+    case 210:  // fn_210 (func_d2): nach jeder Übung in davhouse, Wirkung offen
+        return true;
+    case 214:  // fn_214 (func_d6)(Figur): Angriff beenden (davhouse: Ende des Übungskampfs, vor char_walk_to)
+        if (fa(f, a)) {
+            f->forced = f->target = 0;
+            f->pending_action = 0;
+            a->engaged = 0;
+        }
+        return true;
+    case 1:  // fn_1(Figur, -1): nach create_enemy, Figur hält still bis fn_2 (davhouse: Großvater, Fuge, Grunts)
+        if (fa(f, a) && argc >= 2 && args[1] == -1) {
+            f->ai = false;
+            f->alarmed = false;
+            if (!f->forced) a->engaged = 0;
+        }
+        return true;
+    case 2:  // fn_2(Figur): KI an, die Figur greift an (davhouse: die zwei übrigen Grunts nach Fuges Abgang)
+        if (fa(f, a)) f->ai = true, f->alarmed = true;
+        return true;
+    case 72:  // freeze_enemy(Figur): KI aus (aftastep: Leutnants warten auf das Skript)
+        if (fa(f, a)) f->ai = false, f->alarmed = false, a->engaged = f->forced;
+        return true;
+    case 81:   // set_char_template(Figur, Gegnertyp): swamp7 weckt so die angehaltenen Sumpfwesen (vermutet: neu
+    case 263:  // aus der Vorlage, KI an); play_char_ai_script(Figur, Tabelle): KI an, Tabelle offen
+        if (fa(f, a)) f->ai = true, f->alarmed = true;
+        return true;
+    case 174:  // get_char_item_if_equiped(Figur, Gegenstand): Platzhalter bis zum Gegenstände-Baustein
+        if (fa(f, a) && argc >= 2)
+            result = f->weapon == args[1] || f->shield == args[1] || f->ranged == args[1] ? 1 : 0;
+        return true;
+    case 266: {  // set_char_lvl(Figur, Stufe): Werte über rules::level_up anheben
+        if (!fa(f, a) || argc < 2) return true;
+        CharStats s = stats(*a);
+        const int hp_before = s.hp;
+        int guard = 0;
+        while (s.level < args[1] && guard++ < 30) s = rules::level_up(s);
+        set_stat(*a, 4, s.level);
+        set_stat(*a, 8, s.strength);
+        set_stat(*a, 12, s.dexterity);
+        set_stat(*a, 16, s.ranged);
+        set_stat(*a, 20, s.wisdom);
+        set_stat(*a, 24, s.constitution);
+        set_stat(*a, 28, s.hp);
+        set_stat(*a, 32, s.magic);
+        f->hp_max += std::max(0, s.hp - hp_before);
+        f->mp_max = std::max(f->mp_max, s.magic);
+        return true;
+    }
+    default: return false;
+    }
+}
+
+}  // namespace silver::game
