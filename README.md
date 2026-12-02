@@ -11,7 +11,7 @@ This started in 2018 as a reverse engineering notebook with the goal of an open 
 
 ## Status
 
-Milestone 1 is done: every room archive, sprite sheet, dialog file and 3D model of the game can be read, and the viewer shows room backgrounds, the title screen and sprite sheets. Rooms, characters, combat, menus, sound and videos follow. Plan and milestones: [docs/xp-build.md](docs/xp-build.md) (German). File formats with what is verified and what is still a guess: [docs/formate.md](docs/formate.md) (German).
+Milestone 1 is done: every room archive, sprite sheet, dialog file, room script and 3D model of the game can be read. Parts of milestones 2 and 3 are in place: the viewer scrolls large room backgrounds and can overlay the room geometry, occlusion masks and camera decoded from the room archives, and it draws textured characters on their skeleton with their animations played back. Walking, combat, menus, sound and videos follow. Plan and milestones: [docs/xp-build.md](docs/xp-build.md) (German). File formats with what is verified and what is still a guess: [docs/formate.md](docs/formate.md) (German).
 
 ## Building
 
@@ -27,7 +27,7 @@ This builds `silver.exe` and `silver_test.exe` into `.local/bin` and runs the te
 silver.exe -data "<path to Silver>" -room gno/boilarea
 ```
 
-Page Up/Down steps through all rooms. Other options: `-raw levels/menu.raw`, `-sprite sprites/mouse.spr`, `-scale 2`, `-shot out.bmp -shot-at 1 -quit 2`.
+Page Up/Down steps through all rooms, arrow keys scroll, `-overlay` shows the decoded room data (Tab cycles it). Other views: `-model chars/david/david.chr -anim chars/anims/run.anm`, `-raw levels/menu.raw`, `-sprite sprites/mouse.spr`. Options: `-scale 2`, `-shot out.bmp -shot-at 1 -quit 2`.
 
 ## Older material
 

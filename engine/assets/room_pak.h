@@ -13,10 +13,10 @@ namespace silver {
 //   0  RAW-Kopf (44 Byte, assets/image.h)        belegt
 //   1  Palette (768 Byte)                         belegt
 //   2  Hintergrundpixel (Breite x Höhe)           belegt (Bild sieht richtig aus)
-//   3  unbekannt, silvie "out_0"                  docs/formate.md
-//   4  unbekannt, silvie "out_1"                  docs/formate.md
-//   5  Kopf zu 6 (112 Byte), silvie "out_2_hdr"   docs/formate.md
-//   6  unbekannt, silvie "out_2"                  docs/formate.md
+//   3  Verdeckung (Kacheln mit Tiefenmasken)      assets/room_data.h, docs/module-room.md
+//   4  Raumgeometrie                              assets/room_data.h
+//   5  Kamera (112 Byte)                          assets/room_data.h
+//   6  Farbwürfel 64x64x64                        assets/room_data.h
 struct RoomPak {
     std::vector<uint8_t> unpacked;     // entpackter Inhalt, die Abschnitte zeigen hinein
     std::vector<ByteView> sections;
