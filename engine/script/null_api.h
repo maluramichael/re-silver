@@ -37,6 +37,22 @@ public:
     const std::map<uint32_t, uint64_t>& counts() const { return counts_; }
     void clear();
 
+    // Zustand, der die Skripte beeinflusst (Kennungen, Zufall, Zeitgeber), für Spielstände
+    // (engine/game/savegame). Zähler und Protokoll gehören nicht dazu.
+    struct State {
+        std::map<int32_t, int32_t> handles_by_id;
+        int32_t next_handle = 1;
+        uint32_t random = 0;
+        int32_t timer_start = 0;
+    };
+    State state() const { return {handles_by_id_, next_handle_, random_, timer_start_}; }
+    void set_state(const State& s) {
+        handles_by_id_ = s.handles_by_id;
+        next_handle_ = s.next_handle;
+        random_ = s.random;
+        timer_start_ = s.timer_start;
+    }
+
 private:
     int32_t result_for(uint32_t function, const int32_t* args, size_t argc);
     int32_t new_handle() { return kHandleBase + 16 * next_handle_++; }

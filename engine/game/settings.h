@@ -1,0 +1,69 @@
+#pragma once
+#include <string>
+#include <vector>
+
+namespace silver {
+class AudioDevice;
+namespace ui {
+struct MenuSettings;
+}
+}  // namespace silver
+
+namespace silver::game {
+
+// Einstellungen (docs/module-ablauf.md). Die ersten Felder sind die des Originals nach Handbuch S. 5 ("Setting up
+// options", "Sound"; Beschriftungen in global.eng); "Once set, all settings are automatically saved": die Engine
+// schreibt sie bei jeder Änderung nach <exe>/silver.ini. Eine Schwierigkeitsstufe hat das Original nicht (belegt:
+// weder Handbuch S. 5 noch die 313 Menütexte in global.eng nennen eine).
+struct Settings {
+    enum class Dialogue : int { Text = 0, Speech = 1, Both = 2 };      // COM_TEXT, COM_SPE, COM_D&S
+    enum class ControlScheme : int { Classic = 0, Modern = 1 };        // Meilenstein 9 (vorbereitet)
+    enum class Aspect : int { Classic4x3 = 0, Wide16x9 = 1, Wide16x10 = 2 };  // Meilenstein 9 (vorbereitet)
+    enum class Filter : int { Pixel = 0, Smooth = 1, Edge = 2 };       // Hochskalieren des Hintergrunds (vorbereitet)
+
+    // Original (Handbuch S. 5)
+    int brightness = 50;              // BRIGHT 0..100, 50 = unverändert (eigene Wahl)
+    bool menu_auto_close = false;     // MENU_SET
+    bool energy_always = true;        // ENERGY: Immer / Kampf
+    bool auto_change_weapons = true;  // AUTO_RAN
+    Dialogue dialogue = Dialogue::Both;  // DIALOGUE: Untertitel = Text oder beides
+    bool left_hand_mouse = false;     // LFTMOUSE: Maustasten getauscht
+    int sfx_volume = 100, music_volume = 100, speech_volume = 100;  // 0..100, ganz links = aus (Handbuch S. 5)
+
+    // Eigene Zusätze
+    bool play_intro = true;           // Firmenlogo und Intro beim Start
+    bool save_anywhere = true;        // Speichern im Spielmenü (Original: nur beim Chronisten, Handbuch S. 4)
+    ControlScheme controls = ControlScheme::Classic;
+    int window_scale = 1;             // Fenster = Ausgabe x Faktor
+    bool fullscreen = false;          // vorbereitet
+    int output_width = 640, output_height = 480;  // vorbereitet (Breitbild, 4K)
+    Aspect aspect = Aspect::Classic4x3;            // vorbereitet
+    Filter filter = Filter::Pixel;                 // vorbereitet
+
+    bool subtitles() const { return dialogue != Dialogue::Speech; }
+    bool speech() const { return dialogue != Dialogue::Text; }
+    bool operator==(const Settings& o) const;
+    bool operator!=(const Settings& o) const { return !(*this == o); }
+};
+
+// silver.ini: "[abschnitt]" und "schlüssel=wert" je Zeile, ";" oder "#" beginnt einen Kommentar. Unbekannte
+// Schlüssel und unlesbare Werte werden übergangen (Meldung in warnings), Werte auf ihren Bereich geklemmt.
+Settings parse_settings(const std::string& text, std::vector<std::string>* warnings = nullptr);
+std::string format_settings(const Settings& s);
+// Fehlt die Datei, gelten die Vorgaben.
+Settings load_settings(const std::string& path, std::vector<std::string>* warnings = nullptr);
+void save_settings(const std::string& path, const Settings& s);
+std::string default_settings_path();  // <exe>/silver.ini
+
+// Abgleich mit dem Optionsmenü (ui::MainMenu).
+ui::MenuSettings to_menu(const Settings& s);
+void from_menu(Settings& s, const ui::MenuSettings& m);
+
+// Lautstärke 0..100 als Faktor. Quadratisch (eigene Wahl): ein Schieber in der Mitte klingt etwa halb so laut.
+float volume_gain(int percent);
+// Effekte, Sprache, Musik an die Kategorien des Mischers (docs/module-ton.md).
+void apply_audio_settings(const Settings& s, AudioDevice& device);
+// Helligkeit als Tabelle je Farbkanal (Gamma, 50 = unverändert, 0 dunkler, 100 heller; eigene Wahl).
+void brightness_table(int brightness, unsigned char out[256]);
+
+}  // namespace silver::game

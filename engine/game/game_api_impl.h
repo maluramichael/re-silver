@@ -9,6 +9,7 @@
 namespace silver::game {
 
 class GameSession;
+class SaveAccess;
 struct Actor;
 
 // GameApi des Spielkerns: bedient die Skriptfunktionen für Laufen, Figuren, Räume, Ausgänge, Raumzustand, Töne,
@@ -109,6 +110,7 @@ public:
     int32_t log_string(int32_t some_string) override;
 
 private:
+    friend class SaveAccess;  // game/savegame.cpp
     Actor* actor(int32_t char_ptr) const;
     void handled(uint32_t function);
     int32_t placeholder(uint32_t function, const int32_t* args, size_t argc);
