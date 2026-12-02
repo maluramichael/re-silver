@@ -21,6 +21,7 @@ class ScriptVm;
 namespace silver::game {
 
 class GameApiImpl;
+class DialogRunner;
 
 // Feste Taktrate der Logik (Begründung docs/module-spiel.md): ein Takt = ein Bild der Figurenanimationen =
 // ein Durchlauf von Skript 1, script_time zählt Takte. Die Skripte warten in Animationsbildern (davhouse: nach
@@ -113,6 +114,9 @@ public:
     void start_in(const std::string& room, int arrival_exit = -1);
     // Gefährten in die Gruppe nehmen (bis 3), Kennung wie in create_char ("hbeth"). Steht neben dem primären Helden.
     int32_t add_hero(const std::string& id);
+    // Gefährtenwahl (Dialog '+', Handbuch S. 15): Gruppe = David und diese Figuren (höchstens 2). Figuren aus dem
+    // Raum werden Helden und folgen; abgewählte bleiben als Figuren im Raum.
+    void set_companions(const std::vector<int32_t>& handles);
 
     void set_viewport(const Viewport& v);
     const Viewport& viewport() const { return view_; }
@@ -134,6 +138,13 @@ public:
     const Actor* primary_actor() const;
     const std::vector<RoomAnim>& room_anims() const { return room_anims_; }
     const std::string& music() const { return music_; }
+    // Dialoge (docs/module-dialoge.md): Zustand für Darstellung und Tests.
+    const DialogRunner& dialog() const { return *dialog_; }
+    DialogRunner& dialog() { return *dialog_; }
+    // Spricht ein Klick auf diese Figur sie an (Mund-Zeiger, Handbuch S. 15)?
+    bool can_talk(int32_t handle) const;
+    // Eingabesystem der Skripte (273/118): 4 während eines Dialogs.
+    int32_t input_system() const { return input_system_; }
     GameVars& vars() { return vars_; }
     const GameVars& vars() const { return vars_; }
     CharacterLibrary& characters() { return chars_; }
@@ -159,6 +170,7 @@ public:
 
 private:
     friend class GameApiImpl;
+    friend class DialogRunner;
 
     void reset_state();
     void init_scene_fields();
@@ -186,6 +198,7 @@ private:
     CharacterLibrary chars_;
     GameVars vars_;
     std::unique_ptr<GameApiImpl> api_;
+    std::unique_ptr<DialogRunner> dialog_;
     std::unique_ptr<ScriptVm> vm_;
     std::unique_ptr<Room> room_;
     Viewport view_;
