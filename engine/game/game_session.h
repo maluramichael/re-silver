@@ -21,6 +21,7 @@ class ScriptVm;
 namespace silver::game {
 
 class GameApiImpl;
+class SaveAccess;  // game/savegame.cpp: liest und setzt den ganzen Zustand für Spielstände
 class DialogRunner;
 
 // Feste Taktrate der Logik (Begründung docs/module-spiel.md): ein Takt = ein Bild der Figurenanimationen =
@@ -170,6 +171,7 @@ public:
 
 private:
     friend class GameApiImpl;
+    friend class SaveAccess;
     friend class DialogRunner;
 
     void reset_state();

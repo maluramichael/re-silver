@@ -12,6 +12,7 @@
 namespace silver::game {
 
 class GameSession;
+class SaveAccess;
 struct Actor;
 
 // Dialoge im Spiel (docs/module-dialoge.md): Zustand und Ablauf in der Logik, ohne Fenster und ohne Uhr. Die
@@ -112,6 +113,8 @@ public:
     int32_t speech_duration(const std::string& rel_path);
 
 private:
+    friend class SaveAccess;  // game/savegame.cpp: Auslöser, Themen, Antwort und Zähler gehören zum Spielstand
+
     struct Source {
         std::string folder;  // "gno/boilintr", "global/global"
         Dialog dialog;
