@@ -1,0 +1,11 @@
+{
+	"game_dir": "<installiertes Silver, Ordner mit silver/ und fixed.pal>",
+	"xpctl": "<pfad>/xpctl/client/xpctl.py",
+	"xp_host": "<adresse des XP-Testrechners>",
+	"xp_lock": "re-silver",
+	"xp_game_dir": "C:/Games/Silver",
+	"screenshots": "<ordner für bilder>",
+	"public_remote": "github",
+	"public_name": "<name>",
+	"public_email": "<id>+<login>@users.noreply.github.com"
+}

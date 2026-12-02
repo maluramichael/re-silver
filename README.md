@@ -5,18 +5,39 @@
 [![Check out my page](https://malura.de/assets/badge/malura.svg)](https://malura.de/go/site?ref=re-silver)
 <!-- links:end -->
 
-I want to reverse engineer as much as i can of the game Silver. Here you will find all classes i found.
+A from-scratch engine for Silver, the action RPG by Spiral House (Infogrames, 1999), written in C++ for Windows XP. It reads the original game data and reimplements the game. It contains no code from the original executable, uses no hooks and loads none of the original DLLs.
 
-My ultimate goal is to create an open source silver engine. [Like Tomasz Lis did it with Dungeon Keeper](http://keeper.lubiki.pl/html/dk_keeperfx.php)
+This started in 2018 as a reverse engineering notebook with the goal of an open Silver engine, [like Tomasz Lis did with Dungeon Keeper](http://keeper.lubiki.pl/html/dk_keeperfx.php). The engine is that goal.
 
-## Patches
+## Status
 
-Here you find various patches for the game that i will create.
+Milestone 1 is done: every room archive, sprite sheet, dialog file and 3D model of the game can be read, and the viewer shows room backgrounds, the title screen and sprite sheets. Rooms, characters, combat, menus, sound and videos follow. Plan and milestones: [docs/xp-build.md](docs/xp-build.md) (German). File formats with what is verified and what is still a guess: [docs/formate.md](docs/formate.md) (German).
 
-## Classes
+## Building
 
-Everything i reversed so far as a Cheat Engine Table or a ReClass project.
+Requires Visual Studio 2022 with the v141 toolset and "C++ Windows XP Support for VS 2017 (v141)".
 
-## Extract assets
+```
+pwsh -File tools/build.ps1 -Game "<path to installed Silver>"
+```
 
-See [silvie](https://github.com/othias/silvie) which works great in extracting all the silver assets.
+This builds `silver.exe` and `silver_test.exe` into `.local/bin` and runs the tests against the game data. You need your own copy of Silver (the GOG release works); no game files are part of this repository.
+
+```
+silver.exe -data "<path to Silver>" -room gno/boilarea
+```
+
+Page Up/Down steps through all rooms. Other options: `-raw levels/menu.raw`, `-sprite sprites/mouse.spr`, `-scale 2`, `-shot out.bmp -shot-at 1 -quit 2`.
+
+## Older material
+
+- `classes/`: Cheat Engine table and ReClass project with player data found in memory of the original game.
+- `patches/window_mode`: a d3d9 proxy DLL from 2018 to run the original game in a window.
+
+## Sources
+
+Format knowledge comes from the projects listed in [THIRD_PARTY.md](THIRD_PARTY.md). They were read, not copied.
+
+## License
+
+Apache-2.0, see [LICENSE](LICENSE). Silver is a trademark of its owners; this project is not affiliated with them.
