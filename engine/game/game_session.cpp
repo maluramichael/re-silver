@@ -1,0 +1,547 @@
+#include "game/game_session.h"
+
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+
+#include "assets/game_data.h"
+#include "core/log.h"
+#include "game/game_api_impl.h"
+#include "scene/room_scene.h"
+#include "script/vm.h"
+
+namespace silver::game {
+
+namespace {
+
+constexpr float kPi = 3.14159265358979f;
+
+uint32_t global_index(const char* name) {
+    for (uint32_t b = 0; b < GameVars::kGlobalCount; ++b) {
+        const char* n = global_var_name(b);
+        if (n && std::string(n) == name) return b;
+    }
+    return GameVars::kGlobalCount;
+}
+
+float dist_xz(const Vec3& a, const Vec3& b) {
+    const float dx = a.x - b.x, dz = a.z - b.z;
+    return std::sqrt(dx * dx + dz * dz);
+}
+
+float yaw_towards(const Vec3& from, const Vec3& to, float fallback) {
+    const float dx = to.x - from.x, dz = to.z - from.z;
+    if (std::fabs(dx) < 0.01f && std::fabs(dz) < 0.01f) return fallback;
+    return std::atan2(dx, dz) * 180.0f / kPi;
+}
+
+void fnv(uint64_t& h, const void* p, size_t n) {
+    const uint8_t* b = static_cast<const uint8_t*>(p);
+    for (size_t i = 0; i < n; ++i) {
+        h ^= b[i];
+        h *= 1099511628211ull;
+    }
+}
+
+void fnv_i(uint64_t& h, int64_t v) { fnv(h, &v, sizeof(v)); }
+void fnv_f(uint64_t& h, float v) { fnv_i(h, int64_t(std::lround(double(v) * 16.0))); }
+
+}  // namespace
+
+GameSession::GameSession(const GameData& data, Sinks sinks)
+    : data_(data), sinks_(sinks), levels_(load_level_table(data)), chars_(data) {
+    if (!sinks_.audio) sinks_.audio = &null_audio_;
+    if (!sinks_.combat) sinks_.combat = &null_combat_;
+    if (!sinks_.items) sinks_.items = &null_items_;
+    if (!sinks_.dialog) sinks_.dialog = &null_dialog_;
+    api_.reset(new GameApiImpl(*this));
+    vm_.reset(new ScriptVm(*api_, vars_));
+}
+
+GameSession::~GameSession() = default;
+
+const std::map<uint32_t, uint64_t>& GameSession::unhandled_counts() const { return api_->counts(); }
+
+const Actor* GameSession::actor(int32_t handle) const {
+    auto it = actors_.find(handle);
+    return it == actors_.end() ? nullptr : &it->second;
+}
+
+Actor* GameSession::find(int32_t handle) {
+    auto it = actors_.find(handle);
+    return it == actors_.end() ? nullptr : &it->second;
+}
+
+const Actor* GameSession::primary_actor() const {
+    if (primary_ < 0 || primary_ >= int(party_.size())) return nullptr;
+    return actor(party_[size_t(primary_)].handle);
+}
+
+void GameSession::set_viewport(const Viewport& v) {
+    view_ = v;
+    if (view_.width < 1) view_.width = 1;
+    if (view_.height < 1) view_.height = 1;
+    if (room_) update_camera(true);
+}
+
+// Raumzustände für ein neues Spiel aus levels.sct: die 15 Wörter nach dem Namen eines Raums liegen an den
+// Versätzen 4 bis 60 seines Raumsatzes; scene_info_p zeigt vermutet genau auf diesen Satz. Beleg: Wort 2
+// (Versatz 8 = room_state, gamevar.c) ist bei allen Räumen 1, und davhouse beginnt mit room_state 1 ("act1":
+// David wird angelegt, Großvater, Musik dfight). Test game_new_game.
+void GameSession::init_scene_fields() {
+    for (const LevelZone& z : levels_.zones)
+        for (const LevelRoom& r : z.rooms)
+            for (uint32_t i = 0; i < 15; ++i)
+                if (r.words[i]) vars_.set_scene_field(z.folder + "/" + r.folder, 4 * (i + 1), int32_t(r.words[i]));
+}
+
+void GameSession::reset_state() {
+    vm_.reset(new ScriptVm(*api_, vars_));
+    room_.reset();
+    actors_.clear();
+    party_.clear();
+    primary_ = 0;
+    david_ = 0;
+    next_handle_ = 1;
+    next_handle_id_ = 1000;
+    queue_.clear();
+    room_anims_.clear();
+    waypoints_.clear();
+    room_memory_.clear();
+    music_.clear();
+    tick_ = 0;
+    force_scroll_ = false;
+    input_system_ = 1;
+    pending_room_.clear();
+    room_changes_ = 0;
+    handled_.clear();
+    placeholder_.clear();
+    api_->clear();
+    api_->reset();
+    vars_.clear();
+    init_scene_fields();
+}
+
+void GameSession::new_game() { start_in(kNewGameRoom, -1); }
+
+void GameSession::start_in(const std::string& room, int arrival_exit) {
+    reset_state();
+    Actor& d = create_actor("HDAVID", Vec3(), 0);
+    d.hero = true;
+    david_ = d.handle;
+    party_.push_back({d.handle, true});
+    primary_ = 0;
+    enter_room(room, arrival_exit, true);
+}
+
+int32_t GameSession::add_hero(const std::string& id) {
+    if (party_.size() >= 3) return 0;
+    const Actor* p = primary_actor();
+    Vec3 pos = p ? p->position : Vec3();
+    Actor& a = create_actor(id, pos, p ? p->yaw : 0);
+    a.hero = true;
+    const float off = 70.0f * float(party_.size());
+    Vec3 g;
+    if (room_ && room_->mesh.ground(pos + Vec3{off, 0, -off}, g)) a.position = g;
+    party_.push_back({a.handle, false});
+    log_line("Gruppe: %s kommt dazu (%zu Helden)", id.c_str(), party_.size());
+    return a.handle;
+}
+
+Actor& GameSession::create_actor(const std::string& id, const Vec3& pos, float yaw) {
+    Actor a;
+    a.handle = GameApiImpl::kActorBase + 16 * next_handle_++;
+    a.id = id;
+    a.set = &chars_.get(id);
+    a.handle_id = a.set->folder == "david" ? 65536 : (next_handle_id_++ << 16);
+    a.stand_anim = a.set->stand;
+    a.stand_frames = a.set->stand_frames;
+    a.hp = a.hp_max = a.set->hp;
+    a.mp = a.mp_max = a.set->mp;
+    a.position = pos;
+    a.yaw = yaw;
+    set_anim(a, a.stand_anim, a.stand_frames, false);
+    return actors_[a.handle] = a;
+}
+
+void GameSession::set_anim(Actor& a, const std::string& path, uint32_t frames, bool one_shot) {
+    a.one_shot = one_shot;
+    if (a.anim == path && !one_shot) return;
+    a.anim = path;
+    a.anim_frames = frames ? frames : 1;
+    a.frame = 0;
+}
+
+float GameSession::speed(const Actor& a) const {
+    if (!a.set) return a.running ? 15.0f : 7.6f;
+    return a.running ? a.set->run_speed : a.set->walk_speed;
+}
+
+bool GameSession::walk_to(Actor& a, const Vec3& target, bool straight) {
+    a.path.clear();
+    a.path_index = 0;
+    a.fly = straight;
+    a.one_shot = false;
+    if (straight || !room_ || room_->mesh.empty()) {
+        a.path.push_back(target);
+        return true;
+    }
+    NavPath p = room_->mesh.find_path(a.position, target);
+    if (!p.found || p.points.empty()) return false;
+    a.position = p.points.front();
+    for (size_t i = 1; i < p.points.size(); ++i) a.path.push_back(p.points[i]);
+    if (a.path.empty()) a.path.push_back(p.points.back());
+    return true;
+}
+
+void GameSession::finish_path(Actor& a) {
+    a.path.clear();
+    a.path_index = 0;
+    a.fly = false;
+    if (a.pending_exit >= 0) {
+        const int e = a.pending_exit;
+        a.pending_exit = -1;
+        const RoomExit* ex = room_ ? room_->exit(e) : nullptr;
+        if (a.hero) {
+            if (ex && !ex->target.empty() && pending_room_.empty()) {
+                pending_room_ = ex->target;
+                pending_arrival_ = ex->target_exit;
+            }
+        } else {
+            a.gone = true;  // nach dem Takt entfernen (Figur hat den Raum verlassen)
+        }
+    }
+}
+
+void GameSession::update_move_anim(Actor& a) {
+    if (!a.set) return;
+    if (a.moving()) {
+        if (a.running && !a.set->run.empty()) set_anim(a, a.set->run, a.set->run_frames, false);
+        else if (!a.set->walk.empty()) set_anim(a, a.set->walk, a.set->walk_frames, false);
+        a.state = a.running ? ActorState::Running : ActorState::Walking;
+    } else if (!a.one_shot) {
+        set_anim(a, a.stand_anim, a.stand_frames, false);
+        a.state = ActorState::Standing;
+    } else {
+        a.state = ActorState::Action;
+    }
+}
+
+void GameSession::update_actor(Actor& a) {
+    const Actor* lead = nullptr;
+    float keep = 0;
+    // Gefährten folgen dem primären Helden (Handbuch S. 6), Skriptfiguren über char_follow_char.
+    if (a.hero && !party_.empty() && a.handle != party_[size_t(primary_)].handle && a.pending_exit < 0) {
+        lead = actor(party_[size_t(primary_)].handle);
+        int slot = 1;
+        for (size_t i = 0; i < party_.size(); ++i)
+            if (party_[i].handle == a.handle) slot = int(i) + 1;
+        keep = 110.0f + 50.0f * float(slot);
+    } else if (a.follow) {
+        lead = actor(a.follow);
+        keep = 120.0f;
+    }
+    if (lead && !a.move_dir_active) {
+        const float d = dist_xz(a.position, lead->position);
+        if (d > keep + 60.0f && (a.path.empty() || tick_ % 10 == 0)) {
+            a.running = lead->running;
+            walk_to(a, lead->position);
+        } else if (d < keep && !a.path.empty()) {
+            a.path.clear();
+            a.path_index = 0;
+        }
+    } else if (!a.waypoints.empty() && a.path.empty() && !a.one_shot) {
+        const int w = a.waypoints[a.waypoint_index % a.waypoints.size()];
+        ++a.waypoint_index;
+        if (w >= 0 && size_t(w) < waypoints_.size()) walk_to(a, waypoints_[size_t(w)]);
+    }
+
+    if (a.move_dir_active) {
+        const float len = std::sqrt(a.move_dir.x * a.move_dir.x + a.move_dir.z * a.move_dir.z);
+        if (len > 0.001f && room_) {
+            const float k = speed(a) * std::min(1.0f, len) / len;
+            Vec3 out;
+            room_->mesh.slide(a.position, {a.move_dir.x * k, 0, a.move_dir.z * k}, out);
+            a.yaw = yaw_towards(a.position, a.position + a.move_dir, a.yaw);
+            a.position = out;
+        }
+    } else if (!a.path.empty()) {
+        float step = speed(a);
+        while (step > 0 && a.path_index < a.path.size()) {
+            const Vec3 t = a.path[a.path_index];
+            const Vec3 d = t - a.position;
+            const float len = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+            a.yaw = yaw_towards(a.position, t, a.yaw);
+            if (len <= step) {
+                a.position = t;
+                step -= len;
+                ++a.path_index;
+            } else {
+                a.position = a.position + d * (step / len);
+                step = 0;
+            }
+        }
+        if (a.path_index >= a.path.size()) finish_path(a);
+    }
+
+    update_move_anim(a);
+    a.frame += 1.0f;
+    if (a.frame >= float(a.anim_frames)) {
+        if (a.one_shot) {
+            a.one_shot = false;
+            set_anim(a, a.stand_anim, a.stand_frames, false);
+            a.state = ActorState::Standing;
+        } else {
+            a.frame = std::fmod(a.frame, float(a.anim_frames));
+        }
+    }
+    a.move_dir_active = false;
+}
+
+void GameSession::apply(const Command& c) {
+    Actor* p = party_.empty() ? nullptr : find(party_[size_t(primary_)].handle);
+    switch (c.kind) {
+    case Command::Kind::MoveTo:
+        if (!p) break;
+        p->pending_exit = -1;
+        p->running = c.run;
+        walk_to(*p, c.target);
+        break;
+    case Command::Kind::MoveDir:
+        if (!p) break;
+        p->pending_exit = -1;
+        p->path.clear();
+        p->path_index = 0;
+        p->running = c.run;
+        p->move_dir = {c.direction.x, 0, c.direction.z};
+        p->move_dir_active = std::fabs(c.direction.x) + std::fabs(c.direction.z) > 0.001f;
+        break;
+    case Command::Kind::Stop:
+        if (!p) break;
+        p->path.clear();
+        p->path_index = 0;
+        p->pending_exit = -1;
+        break;
+    case Command::Kind::UseExit: {
+        if (!p || !room_) break;
+        const RoomExit* e = room_->exit(c.exit);
+        if (!e) break;
+        if (exit_blocked(c.exit)) {
+            log_line("Takt %lld: Ausgang %d gesperrt", (long long)tick_, c.exit);
+            break;
+        }
+        vars_.set_global(GameVars::kClickedDoor, c.exit);
+        p->running = c.run;
+        if (!walk_to(*p, e->walk_to)) walk_to(*p, e->walk_to, true);
+        p->pending_exit = c.exit;
+        break;
+    }
+    case Command::Kind::Action:
+        if (p) sinks_.combat->attack(p->handle, c.target_actor, int(c.action));
+        break;
+    case Command::Kind::SelectHero:
+        if (c.hero < 0 || c.hero >= int(party_.size())) break;
+        if (c.add) {
+            PartyMember& m = party_[size_t(c.hero)];
+            m.selected = !m.selected || c.hero == primary_;
+        } else {
+            for (PartyMember& m : party_) m.selected = false;
+            party_[size_t(c.hero)].selected = true;
+            primary_ = c.hero;
+        }
+        break;
+    case Command::Kind::SelectAll:
+        for (PartyMember& m : party_) m.selected = true;
+        break;
+    case Command::Kind::CycleHero:
+        for (size_t k = 1; k <= party_.size(); ++k) {
+            const size_t i = (size_t(primary_) + k) % party_.size();
+            if (party_[i].selected) {
+                primary_ = int(i);
+                break;
+            }
+        }
+        break;
+    case Command::Kind::None:
+        break;
+    }
+}
+
+bool GameSession::exit_blocked(int exit) const {
+    if (!room_) return true;
+    const RoomExit* e = room_->exit(exit);
+    if (!e || e->target.empty()) return true;
+    static const uint32_t b = global_index("door_restriction_p");
+    const int32_t list = vars_.global(b);
+    if (list && vm_->is_data_address(list)) {
+        for (int i = 0; i < 16; ++i) {
+            const int32_t v = vm_->read_word(list, i);
+            if (v < 0) break;
+            if (v == exit) return true;
+        }
+    }
+    return false;
+}
+
+void GameSession::update_camera(bool snap) {
+    if (!room_) return;
+    int tx = scroll_x_, ty = scroll_y_;
+    if (force_scroll_) {
+        tx = force_x_;
+        ty = force_y_;
+    } else if (const Actor* p = primary_actor()) {
+        float px = 0, py = 0, depth = 0;
+        if (room_->projection.project(p->position, px, py, depth)) {
+            tx = int(std::lround(px)) - view_.width / 2;
+            ty = int(std::lround(py)) - view_.height * 11 / 20;
+        }
+    }
+    auto clamp = [](int v, int room, int view) {
+        if (room <= view) return (room - view) / 2;  // schmaler als die Sicht: mittig mit Rand
+        return std::max(0, std::min(v, room - view));
+    };
+    tx = clamp(tx, room_->width, view_.width);
+    ty = clamp(ty, room_->height, view_.height);
+    if (snap) {
+        scroll_x_ = tx;
+        scroll_y_ = ty;
+    } else {
+        // Zwangsrollen 16 Pixel je Takt (eigene Wahl), sonst ein Viertel des Abstands.
+        auto approach = [&](int cur, int target) {
+            const int d = target - cur;
+            if (d == 0) return cur;
+            int step = force_scroll_ ? std::min(std::abs(d), 16) : std::max(1, std::abs(d) / 4);
+            return cur + (d > 0 ? step : -step);
+        };
+        scroll_x_ = approach(scroll_x_, tx);
+        scroll_y_ = approach(scroll_y_, ty);
+    }
+    if (force_scroll_ && scroll_x_ == tx && scroll_y_ == ty) force_scroll_ = false;
+}
+
+void GameSession::place_party(int arrival_exit) {
+    if (!room_) return;
+    Vec3 start, arrive;
+    bool walk = false;
+    Arrival arr;
+    int e = arrival_exit;
+    if (e < 0 && !room_->exits.empty()) e = room_->exits.front().exit;
+    if (e >= 0 && find_arrival(room_->walk, e, arr)) {
+        room_->mesh.ground(arr.start, start);
+        room_->mesh.ground(arr.arrive, arrive);
+        walk = arrival_exit >= 0;
+        if (!walk) start = arrive;
+    } else {
+        Vec3 c;
+        if (!largest_floor_center(room_->data.geometry, c)) c = Vec3();
+        room_->mesh.ground(c, start);
+        arrive = start;
+    }
+    for (size_t i = 0; i < party_.size(); ++i) {
+        Actor* a = find(party_[i].handle);
+        if (!a) continue;
+        a->path.clear();
+        a->path_index = 0;
+        a->pending_exit = -1;
+        a->one_shot = false;
+        a->move_dir_active = false;
+        Vec3 p = start;
+        if (i > 0) room_->mesh.ground(start + Vec3{-60.0f * float(i), 0, -60.0f * float(i)}, p);
+        a->position = p;
+        a->yaw = yaw_towards(start, arrive, a->yaw);
+        if (i == size_t(primary_) && walk) walk_to(*a, arrive);
+        update_move_anim(*a);
+    }
+}
+
+void GameSession::enter_room(const std::string& name, int arrival_exit, bool place) {
+    if (room_ && vm_->loaded()) vm_->leave();
+    if (room_) sinks_.audio->stop_room_sounds();
+    std::unique_ptr<Room> next = load_room(data_, levels_, name);
+    // Neue VM je Raum: die alte zeigt auf das Skript des alten Raums.
+    vm_.reset(new ScriptVm(*api_, vars_));
+    room_ = std::move(next);
+    for (auto it = actors_.begin(); it != actors_.end();) {
+        if (it->second.hero) ++it;
+        else it = actors_.erase(it);
+    }
+    room_anims_.clear();
+    waypoints_.clear();
+    force_scroll_ = false;
+    vars_.set_global(global_index("door_restriction_p"), 0);
+    if (place) place_party(arrival_exit);
+    log_line("Raum %s betreten (Ankunft Ausgang %d), %zu Ausgänge, Takt %lld", name.c_str(), arrival_exit,
+             room_->exits.size(), (long long)tick_);
+    update_camera(true);
+    if (room_->has_script) {
+        vm_->load(room_->script, room_->name, room_->zone);
+        vm_->enter();
+    }
+    update_camera(true);
+    ++room_changes_;
+}
+
+void GameSession::tick() {
+    if (!room_) return;
+    std::vector<Command> cmds;
+    cmds.swap(queue_);
+    for (const Command& c : cmds) apply(c);
+
+    for (auto& kv : actors_) update_actor(kv.second);
+    for (auto it = actors_.begin(); it != actors_.end();) {
+        if (!it->second.hero && it->second.gone) it = actors_.erase(it);
+        else ++it;
+    }
+
+    static const uint32_t counter = global_index("scene_counter");
+    static const uint32_t time = global_index("time");
+    vars_.set_global(counter, vars_.global(counter) + 1);
+    vars_.set_global(time, vars_.global(time) + 1);
+    if (room_->has_script && vm_->loaded()) vm_->tick(1);
+
+    update_camera(false);
+    ++tick_;
+
+    if (!pending_room_.empty()) {
+        const std::string target = pending_room_;
+        const int arrival = pending_arrival_;
+        pending_room_.clear();
+        try {
+            enter_room(target, arrival, true);
+        } catch (const std::exception& e) {
+            log_line("Raumwechsel nach %s: %s", target.c_str(), e.what());
+        }
+    }
+}
+
+uint64_t GameSession::state_hash() const {
+    uint64_t h = 1469598103934665603ull;
+    if (room_) fnv(h, room_->name.data(), room_->name.size());
+    fnv_i(h, tick_);
+    fnv_i(h, scroll_x_);
+    fnv_i(h, scroll_y_);
+    fnv_i(h, primary_);
+    for (const PartyMember& m : party_) {
+        fnv_i(h, m.handle);
+        fnv_i(h, m.selected);
+    }
+    for (const auto& kv : actors_) {
+        const Actor& a = kv.second;
+        fnv_i(h, a.handle);
+        fnv(h, a.id.data(), a.id.size());
+        fnv_f(h, a.position.x);
+        fnv_f(h, a.position.y);
+        fnv_f(h, a.position.z);
+        fnv_f(h, a.yaw);
+        fnv_f(h, a.frame);
+        fnv_i(h, int(a.state));
+        fnv_i(h, int64_t(a.path.size() - a.path_index));
+        fnv(h, a.anim.data(), a.anim.size());
+    }
+    for (uint32_t b = 0; b < GameVars::kGlobalCount; ++b) fnv_i(h, vars_.global(b));
+    fnv(h, music_.data(), music_.size());
+    for (const RoomAnim& r : room_anims_) fnv(h, r.name.data(), r.name.size());
+    return h;
+}
+
+}  // namespace silver::game
