@@ -214,6 +214,13 @@ std::vector<uint8_t> SaveAccess::save(const GameSession& s) {
     w.str(d.room_trigger_);
     w.i32(d.break_), w.i32(d.answer_), w.i32(d.saved_input_);
     w.u32(d.serial_), w.i32(d.next_speech_);
+
+    // Version 3: Gegenstände (Rucksäcke, Ausrüstung, Boden, Gold, Munition, Schlösser) über die Senke.
+    std::vector<uint8_t> items;
+    const bool has_items = s.sinks_.items && s.sinks_.items->save_state(items);
+    w.b(has_items);
+    w.count(items.size());
+    w.bytes.insert(w.bytes.end(), items.begin(), items.end());
     return w.bytes;
 }
 
@@ -340,6 +347,14 @@ void SaveAccess::load(GameSession& s, ByteView state) {
         brk = r.i32(), answer = r.i32(), saved_input = r.i32();
         serial = r.u32(), next_speech = r.i32();
     }
+    bool has_items = false;
+    ByteView items_state;
+    if (version >= 3) {
+        has_items = r.b();
+        items_state = r.take(r.count(0));
+        // Vor dem Ersetzen prüfen, damit ein kaputter Stand die Session unverändert lässt.
+        if (has_items && s.sinks_.items) s.sinks_.items->check_state(items_state);
+    }
     if (r.remaining() != 0) throw std::runtime_error("Spielstand: Daten hinter dem Zustand");
     if (primary < 0 || (!party.empty() && primary >= int(party.size())))
         throw std::runtime_error("Spielstand: primärer Held außerhalb der Gruppe");
@@ -397,6 +412,7 @@ void SaveAccess::load(GameSession& s, ByteView state) {
     d.room_trigger_ = room_trigger;
     d.break_ = brk, d.answer_ = answer, d.saved_input_ = saved_input;
     d.serial_ = serial, d.next_speech_ = next_speech;
+    if (has_items && s.sinks_.items) s.sinks_.items->load_state(items_state);
 
     // Ton: Musik und Raumgeräusche in Schleife wieder anwerfen (gleiche Kennungen wie vorher).
     s.sinks_.audio->play_music(s.music_);

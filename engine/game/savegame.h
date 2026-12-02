@@ -23,8 +23,9 @@ class GameSession;
 // Unbekannte Abschnitte werden übersprungen (spätere Zusätze bleiben lesbar), eine neuere Formatversion oder eine
 // falsche Prüfsumme wird abgelehnt.
 constexpr uint32_t kSaveVersion = 1;
-// Version 2 (02.12.2026): Dialogzustand (Auslöser, Themen, Antwort, BREAK, Zähler); Version 1 bleibt lesbar.
-constexpr uint32_t kSessionStateVersion = 2;
+// Version 2 (02.12.2026): Dialogzustand (Auslöser, Themen, Antwort, BREAK, Zähler).
+// Version 3 (02.12.2026): Zustand der Gegenstände (ItemSink::save_state, game/items_state.h). Ältere bleiben lesbar.
+constexpr uint32_t kSessionStateVersion = 3;
 
 // Plätze: das Handbuch (S. 4) nennt keine Zahl, sagt aber "To scroll through the saved game slots, use the up and
 // down cursor keys", also mehr Plätze als die Liste auf einmal zeigt. 20 ist eigene Wahl (offen).

@@ -78,7 +78,8 @@ Bedient von `GameApiImpl` (Bedeutung nach silver-sct, vermutet, wo nicht anders 
 | Kamera | 255 `force_scroll_to_pos`, 94 `is_not_force_scrolling` | Zwangsrollen 16 Pixel je Takt, danach folgt die Kamera wieder dem Helden |
 | Sonstiges | 273/118 Eingabesystem, 205 `log_string` | Eingabesystem nur gemerkt; ob 2 die Spielereingabe sperrt, ist offen |
 | Gegenstände | 6, 48, 96, 97, 154, 174 bis 176, 181, 182, 184, 202, 229, 247, 249 über `ItemSink` an `ItemSystem` | `docs/module-gegenstaende.md` |
-| Platzhalter | Kampf 67, 150, 151, 199 (`CombatSink`, Gegner als Figuren); Dialog 75 (`DialogSink`, gilt als sofort beendet) | nächste Runde |
+| Dialoge | 75 und Verwandte über `DialogRunner` | `docs/module-dialoge.md` |
+| Platzhalter | Kampf 67, 150, 151, 199 (`CombatSink`, Gegner als Figuren) | nächste Runde |
 
 Alles andere geht an `NullApi::unhandled` (zählt, Standardwerte, Zufall und Zeitgeber aus `engine/script/null_api.h`) und erscheint am Ende im Log (`Skriptfunktionen ohne Umsetzung`). Die Platzhalter zählen dort mit. Häufig ohne Umsetzung (30 Räume je 100 Takte: 2.011 Aufrufe): 138, 211 (Zufall, absichtlich NullApi), 297/213 (Zeitgeber, NullApi), 13, 19, 106, 288.
 

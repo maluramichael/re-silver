@@ -2,7 +2,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
+#include "core/bytes.h"
 #include "core/vec3.h"
 
 namespace silver::game {
@@ -60,6 +62,11 @@ public:
     virtual void tick(GameSession& /*s*/) {}
     // Ausgang mit Schloss, das noch nicht aufgeschlossen ist (chars/door_key.sct).
     virtual bool exit_locked(const GameSession& /*s*/, int /*exit*/) const { return false; }
+    // Spielstand (game/savegame.cpp): eigener Zustand als Binärform. save_state liefert false, wenn es nichts zu
+    // speichern gibt; check_state wirft bei unlesbaren Daten, ohne etwas zu ändern; load_state setzt ihn.
+    virtual bool save_state(std::vector<uint8_t>& /*out*/) const { return false; }
+    virtual void check_state(ByteView /*in*/) const {}
+    virtual void load_state(ByteView /*in*/) {}
 };
 
 // Dialoge: Meldungen der Dialoglogik (game/dialog_runner.h, docs/module-dialoge.md). Der Zustand liegt in der

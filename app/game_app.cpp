@@ -1,4 +1,5 @@
 #include "game_app.h"
+#include "game_dialog.h"
 #include "game_items_ui.h"
 
 #include <windows.h>
@@ -459,6 +460,7 @@ int run_game_app() {
 
     ui::UiAssets assets(data);
     ui::Hud hud(assets);
+    GameDialogView dialog_view(assets);
     GameItemsUi items_ui(data, assets, items);
     items_ui.apply_options(opt.items, g);
     auto items_view = [&]() {
@@ -522,17 +524,19 @@ int run_game_app() {
             in.alt = win.key_down(VK_MENU), in.ctrl = win.key_down(VK_CONTROL), in.shift = win.key_down(VK_SHIFT);
         }
 
-        // Gegenstände zuerst (Kreismenü, Inventar, Handel verbrauchen die Eingabe; Klick auf Gegenstände im Raum).
-        const bool items_took = items_ui.update(in, g);
-        // Porträts vor der Welt (Handbuch S. 6: Klick auf einen Helden).
-        const ui::PartyView pv = items_view();
-        const ui::HudAction ha = items_took ? ui::HudAction() : hud.update(in.ui, pv);
-        if (ha.kind != ui::HudAction::None) {
-            g.submit(Command::select_hero(ha.hero, ha.kind == ui::HudAction::AddHero || in.alt));
-            in.ui.left_pressed = in.ui.right_pressed = false;
-        }
+        // Dialog zuerst (docs/module-dialoge.md), dann Gegenstände (Kreismenü, Inventar, Handel verbrauchen die
+        // Eingabe; Klick auf Gegenstände im Raum), dann Porträts (Handbuch S. 6: Klick auf einen Helden), dann die Welt.
         std::vector<Command> cmds;
-        if (!items_took) input.update(in, g, cmds);
+        if (!dialog_view.update(in.ui, g, cmds)) {
+            const bool items_took = items_ui.update(in, g);
+            const ui::PartyView pv = items_view();
+            const ui::HudAction ha = items_took ? ui::HudAction() : hud.update(in.ui, pv);
+            if (ha.kind != ui::HudAction::None) {
+                g.submit(Command::select_hero(ha.hero, ha.kind == ui::HudAction::AddHero || in.alt));
+                in.ui.left_pressed = in.ui.right_pressed = false;
+            }
+            if (!items_took) input.update(in, g, cmds);
+        }
         for (const Command& c : cmds) {
             log_line("Takt %lld: Befehl %s", (long long)g.ticks(), describe(c).c_str());
             g.submit(c);
@@ -558,8 +562,10 @@ int run_game_app() {
         const ui::PartyView shown = items_view();
         hud.draw(screen, shown, in.ui.time);
         items_ui.draw(screen, g, shown, in.ui.time);
-        const Hover hv = input.hover();
-        cursor.set_kind(hv.kind == Hover::Kind::Exit ? ui::MouseCursor::Exit
+        dialog_view.draw(screen, g);
+        const Hover hv = g.dialog().blocks_input() ? Hover() : input.hover();
+        cursor.set_kind(hv.kind == Hover::Kind::Talk ? ui::MouseCursor::Talk
+                        : hv.kind == Hover::Kind::Exit ? ui::MouseCursor::Exit
                         : hv.kind == Hover::Kind::ExitBlocked ? ui::MouseCursor::ExitBlocked
                                                              : ui::MouseCursor::Arrow);
         if (items_ui.cursor_kind() >= 0) cursor.set_kind(items_ui.cursor_kind());
@@ -596,25 +602,39 @@ int run_game_app() {
 
 struct GameView::Impl {
     Impl(const GameData& d, AudioDevice* device)
-        : data(d), audio(device ? new DeviceAudio(*device, d) : nullptr), session(d, sinks_for(audio.get())), assets(d),
-          hud(assets), cursor(assets.sprites("mouse")), renderer(new GameRenderer(d)) {
+        : data(d), db(load_game_database(d)), items(db, load_items_data(d)),
+          audio(device ? new DeviceAudio(*device, d) : nullptr), session(d, sinks_for(audio.get(), &items)), assets(d),
+          hud(assets), cursor(assets.sprites("mouse")), renderer(new GameRenderer(d)), dialog_view(assets),
+          items_ui(d, assets, items) {
+        for (const std::string& w : items.data().warnings) log_line("Gegenstände: %s", w.c_str());
         Viewport view;
         view.width = 640, view.height = 480;
         session.set_viewport(view);
     }
-    static GameSession::Sinks sinks_for(AudioSink* a) {
+    static GameSession::Sinks sinks_for(AudioSink* a, ItemSink* i) {
         GameSession::Sinks s;
         s.audio = a;
+        s.items = i;
         return s;
+    }
+    ui::PartyView party(bool energy_always) const {
+        ui::PartyView v = party_view(session);
+        items_ui.fill(session, v);
+        v.energy_bars = energy_always;
+        return v;
     }
 
     const GameData& data;
+    const GameDatabase db;
+    ItemSystem items;
     std::unique_ptr<DeviceAudio> audio;
     GameSession session;
     ui::UiAssets assets;
     ui::Hud hud;
     ui::MouseCursor cursor;
     std::unique_ptr<GameRenderer> renderer;
+    GameDialogView dialog_view;
+    GameItemsUi items_ui;
     ClassicInput input;
     std::string last_room;
 };
@@ -623,6 +643,11 @@ GameView::GameView(const GameData& data, AudioDevice* audio) : impl_(new Impl(da
 GameView::~GameView() = default;
 
 GameSession& GameView::session() { return impl_->session; }
+
+void GameView::new_game() {
+    impl_->items.new_game();  // Startausrüstung (docs/module-gegenstaende.md)
+    impl_->session.new_game();
+}
 
 void GameView::reset_renderer() {
     impl_->renderer.reset(new GameRenderer(impl_->data));
@@ -633,15 +658,18 @@ void GameView::update(const InputFrame& frame, int ticks) {
     Impl& m = *impl_;
     GameSession& g = m.session;
     InputFrame in = frame;
-    ui::PartyView pv = party_view(g);
-    pv.energy_bars = energy_always_;
-    const ui::HudAction ha = m.hud.update(in.ui, pv);
-    if (ha.kind != ui::HudAction::None) {
-        g.submit(Command::select_hero(ha.hero, ha.kind == ui::HudAction::AddHero || in.alt));
-        in.ui.left_pressed = in.ui.right_pressed = false;
-    }
+    // Reihenfolge wie bei -game: Dialog, Gegenstände, Porträts, Welt.
     std::vector<Command> cmds;
-    m.input.update(in, g, cmds);
+    if (g.has_room() && !m.dialog_view.update(in.ui, g, cmds)) {
+        const bool items_took = m.items_ui.update(in, g);
+        const ui::PartyView pv = m.party(energy_always_);
+        const ui::HudAction ha = items_took ? ui::HudAction() : m.hud.update(in.ui, pv);
+        if (ha.kind != ui::HudAction::None) {
+            g.submit(Command::select_hero(ha.hero, ha.kind == ui::HudAction::AddHero || in.alt));
+            in.ui.left_pressed = in.ui.right_pressed = false;
+        }
+        if (!items_took) m.input.update(in, g, cmds);
+    }
     for (const Command& c : cmds) {
         log_line("Takt %lld: Befehl %s", (long long)g.ticks(), describe(c).c_str());
         g.submit(c);
@@ -661,15 +689,19 @@ void GameView::draw(Surface& s, const InputFrame& in, bool overlay) {
         s.clear(0);
         return;
     }
-    m.renderer->draw(s, g);
+    m.renderer->draw(s, g, &m.items_ui);
     if (!overlay) return;
-    ui::PartyView pv = party_view(g);
-    pv.energy_bars = energy_always_;
+    const ui::PartyView pv = m.party(energy_always_);
     m.hud.draw(s, pv, in.ui.time);
-    const Hover hv = m.input.hover();
-    m.cursor.set_kind(hv.kind == Hover::Kind::Exit ? ui::MouseCursor::Exit
+    m.items_ui.draw(s, g, pv, in.ui.time);
+    m.dialog_view.draw(s, g);
+    const Hover hv = g.dialog().blocks_input() ? Hover() : m.input.hover();
+    m.cursor.set_kind(hv.kind == Hover::Kind::Talk ? ui::MouseCursor::Talk
+                      : hv.kind == Hover::Kind::Exit ? ui::MouseCursor::Exit
                       : hv.kind == Hover::Kind::ExitBlocked ? ui::MouseCursor::ExitBlocked
                                                            : ui::MouseCursor::Arrow);
+    if (m.items_ui.cursor_kind() >= 0) m.cursor.set_kind(m.items_ui.cursor_kind());
+    m.items_ui.draw_cursor(s, in.ui.mouse_x, in.ui.mouse_y);
     m.cursor.update(in.ui.time);
     m.cursor.draw(s, m.assets.palette(), in.ui.mouse_x, in.ui.mouse_y);
 }

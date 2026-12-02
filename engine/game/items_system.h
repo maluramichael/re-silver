@@ -64,6 +64,12 @@ public:
                    int32_t& result) override;
     void tick(GameSession& s) override;
     bool exit_locked(const GameSession& s, int exit) const override;
+    bool save_state(std::vector<uint8_t>& out) const override {
+        state_.write(out);
+        return true;
+    }
+    void check_state(ByteView in) const override { (void)ItemsState::read(in); }
+    void load_state(ByteView in) override { state_ = ItemsState::read(in); }
 
     const GameDatabase& db() const { return db_; }
     const ItemsData& data() const { return data_; }
