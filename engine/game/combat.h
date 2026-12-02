@@ -1,0 +1,229 @@
+#pragma once
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <string>
+#include <vector>
+
+#include "core/vec3.h"
+#include "game/sinks.h"
+#include "gamedata/game_database.h"
+#include "gamedata/rules.h"
+
+namespace silver::game {
+
+class GameSession;
+struct Actor;
+
+// Kampf (Meilenstein 4, docs/module-kampf.md): Angriffe mit Animation, Trefferzeitpunkt und Treffergeometrie,
+// Schaden über engine/gamedata/rules.h, Schild, Ausweichen, Treffer- und Todesanimation, Töne, Gegner-KI und
+// mitkämpfende Gefährten, Tod von Gegnern und Helden. Gehört zur Spiellogik: ohne Fenster, deterministisch (Zufall
+// aus einem eigenen Generator mit festem Startwert), Zustand je Figur in Fighter, Werte als Objektfelder der
+// Spielvariablen (character_stats_p), damit die Raumskripte sie lesen und setzen können.
+//
+// Belegt (verdante/davhouse act2, Dialogtexte aus davhouse.eng, Test combat_*):
+//   - Angriffscodes: Wort 0 der Angriffssätze in gen_anim.sct; nach einem Angriff steht er in
+//     character_combat_p+44 (silver-sct "+11", Wortversatz). Das Übungsskript verlangt nach dem Hinweis
+//     SYSTEM "attack" den Code 28 (RChop), "lunge" 29 (lstab), "swipe_r" 31 (revslice), "swipe_l" 30 (HeadChop),
+//     "turn" 16 oder 17 (rslc180a/c).
+//   - fn_55(Figur, Zustand): 3 = greift an, 26 = weicht aus, 24 = Schild oben (Übung "attack"/"dodge"/"shield").
+//   - character_combat_p+60 (silver-sct "+15") wird gesetzt, wenn die Figur getroffen wurde: Im Übungskampf zählt
+//     das Skript die Treffer am Großvater (VAR_56) und an David (VAR_57); bei VAR_56 > VAR_57 folgt N_DvdJen, in dem
+//     David sagt "Ich natürlich!" (er gewinnt), sonst S_DvdJen ("ziemlich ausgeglichen").
+// Vermutet und eigene Regeln stehen an den Konstanten und in docs/module-kampf.md.
+
+// Angriffscodes (gen_anim.sct Wort 0, character_combat_p+44).
+namespace attack_code {
+constexpr int32_t kQuick = 28;       // RChop, Handbuch "Quick slash"
+constexpr int32_t kLunge = 29;       // lstab, "Lunge"
+constexpr int32_t kSwipeLeft = 30;   // HeadChop (Platz 12), "Left swipe"
+constexpr int32_t kSwipeRight = 31;  // revslice (Platz 14), "Right swipe"
+constexpr int32_t kUp = 32;          // slashup (Platz 18), offen
+constexpr int32_t kTurnA = 16;       // rslc180a, Übung "turn" = vermutet Handbuch "Backslash"
+constexpr int32_t kTurnC = 17;       // rslc180c
+}  // namespace attack_code
+
+// Zustand für fn_55 (silver-sct func_37).
+namespace combat_state {
+constexpr int32_t kAttack = 3;
+constexpr int32_t kNormal = 13;   // vermutet: Anfangszustand von create_char (13 bei fast allen Figuren)
+constexpr int32_t kShield = 24;
+constexpr int32_t kDodge = 26;
+}  // namespace combat_state
+
+// Seite im Kampf aus set_char_type (15) bzw. der Vorsilbe des Gegnertyps (f Feind, n neutral, h Freund).
+// Belegt als Werte: 4 David nach dem Übungskampf, 8 Feinde (burntedg, metleft), 131072 neutral (libarea1,
+// outertav "pirate_captain" vor dem Kampf), 67108872 = 0x04000008 Großvater und 67108868 = 0x04000004 David im
+// Übungskampf. Bedeutung der Bits vermutet: 8 Feind, 4 Held/Verbündeter, 131072 neutral, 0x04000000 Übung (nicht
+// tödlich).
+enum class Side : uint8_t { Neutral, Hero, Foe };
+constexpr int32_t kTypeHero = 4;
+constexpr int32_t kTypeFoe = 8;
+constexpr int32_t kTypeNeutral = 131072;
+constexpr int32_t kTypeSparring = 0x04000000;
+
+enum class Phase : uint8_t { Idle, Attack, Ranged, Dodge, Shield, Hit, Dying, Dead };
+
+struct Fighter {
+    int32_t handle = 0;
+    const CharacterInfo* info = nullptr;
+    int enemy_type = -1;
+    char prefix = 0;              // Vorsilbe des Gegnertyps ("fsgrunt" -> f)
+    int ai_level = 2;             // EnemyType::ai_level (bezerk 0, heroic 1, grunt 2, devious 3, cowardly 4)
+    int32_t type = 0;             // set_char_type, 0 = nicht gesetzt
+    bool ai = true;               // eigenes Verhalten (Gegner, Gefährten); fn_1(x, -1) und freeze_enemy halten an
+    bool alarmed = false;         // hat einen Gegner bemerkt oder wurde freigelassen (fn_2): sucht im ganzen Raum
+    int32_t forced = 0;           // char_attack: Ziel, bis fn_214
+    int32_t target = 0;           // aktuelles Ziel der KI
+    int weapon = -1, shield = -1, ranged = -1;  // Gegenstandsnummern (weapons.sct), -1 keiner
+    int hp_max = 1, mp_max = 0;
+    double mp = 0;
+    Phase phase = Phase::Idle;
+    int64_t phase_start = 0;
+    int phase_frames = 0;         // Länge der Kampfanimation in Takten
+    int32_t code = 0;             // Angriffscode des laufenden Angriffs
+    rules::AttackKind kind = rules::AttackKind::Quick;
+    int hit_frame = 0;            // Bild des Treffers (Wort 5 des Angriffssatzes)
+    bool hit_done = false;
+    float reach = 0;              // Reichweite des laufenden Angriffs (Mitte Angreifer bis Rand des Ziels)
+    float arc_min = -50, arc_max = 50;  // Winkelbereich relativ zur Blickrichtung, + = links (+x bei Blick +z)
+    int32_t victim = 0;           // gezieltes Opfer (Fernkampf)
+    int64_t shield_until = 0;     // Schild gehalten bis zu diesem Takt
+    int64_t next_think = 0, cooldown_until = 0, repath_at = 0, retreat_until = 0;
+    int64_t dead_at = 0;
+    int32_t pending_action = 0;   // Spieler: Angriff nach dem Annähern (Command::Action), 0 keiner
+    int32_t pending_target = 0;
+    int64_t pending_until = 0;
+    int hits_taken = 0, hits_dealt = 0;
+};
+
+// Ereignis für Protokoll, Tests und Darstellung.
+struct CombatEvent {
+    enum Kind : uint8_t { Swing, Hit, Miss, Blocked, Dodged, Death, HeroDeath, PartyDead };
+    Kind kind = Swing;
+    int64_t tick = 0;
+    int32_t attacker = 0, target = 0;
+    int32_t code = 0;
+    int damage = 0;
+};
+
+class CombatSystem : public CombatSink {
+public:
+    // ---- Stellschrauben (eigene Regeln, begründet in docs/module-kampf.md) ----
+    static constexpr float kArmReach = 70;          // Mitte bis Hand (David ist 143 breit)
+    static constexpr float kUnarmedReach = 30;      // Faust über die Hand hinaus
+    static constexpr float kDefaultWeaponReach = 120;  // Waffe ohne Wort 15
+    static constexpr float kHeightTolerance = 200;  // Höhenunterschied, bis zu dem Nahkampf trifft
+    static constexpr float kPerceive = 1200;        // Gegner bemerken einen Helden in diesem Abstand
+    static constexpr float kCompanionPerceive = 900;  // Gefährten greifen Feinde in diesem Abstand an
+    static constexpr int kThinkTicks = 4;           // KI entscheidet alle 4 Takte (0,2 s)
+    static constexpr int kCorpseTicks = 40;         // Tote Gegner bleiben 2 s nach der Todesanimation liegen
+    static constexpr int kShieldHoldTicks = 3;      // Schild fällt, wenn der Befehl so lange ausbleibt
+    static constexpr int kApproachTicks = 120;      // Spieler-Angriff mit Annähern verfällt nach 6 s
+    static constexpr float kAutoTargetCone = 60;    // automatisches Ziel: ±60 Grad vor dem Helden
+    static constexpr float kRangedReach = 2500;     // Fernkampf
+
+    CombatSystem() = default;
+
+    // ---- CombatSink ----
+    void attach(GameSession& session) override;
+    std::string enemy_character(int32_t enemy_type) override;
+    void actor_created(int32_t handle, int32_t enemy_type) override;
+    void attack(int32_t attacker, int32_t target, int action) override;
+    void attack_at(int32_t attacker, int32_t target, int action, const Vec3& point) override;
+    void effect(uint32_t function, const int32_t* args, size_t argc) override;
+    void room_entered() override;
+    void tick() override;
+    bool script_call(uint32_t function, const int32_t* args, size_t argc, int32_t& result) override;
+
+    // ---- Abfragen ----
+    const Fighter* fighter(int32_t handle) const;
+    Side side(int32_t handle) const;
+    bool hostile(int32_t a, int32_t b) const;
+    int32_t enemies_alive() const;   // get_num_of_enemies
+    bool party_dead() const { return party_dead_; }
+    // Nächster Gegner von `from` innerhalb `max_dist`, im Kegel ±cone_deg um die Blickrichtung (0 = ohne Kegel).
+    // active_only: nur Gegner, die selbst handeln (KI an, char_attack oder bemerkt); angehaltene (fn_1, freeze_enemy) zählen
+    // dann nicht, damit Gefährten keine Zwischenszene stören.
+    int32_t nearest_hostile(int32_t from, float max_dist, float cone_deg, bool active_only = false) const;
+    // Reichweite eines Nahkampfangriffs mit der Waffe der Figur (ohne Rand des Ziels).
+    float melee_reach(int32_t handle) const;
+    // Gegenstand in der Hand (für die Darstellung: Modell aus ItemInfo::model, Knoten 39, docs/module-szene.md).
+    const ItemInfo* weapon_item(int32_t handle) const;
+    const ItemInfo* shield_item(int32_t handle) const;
+    const std::vector<CombatEvent>& events() const { return events_; }
+    void clear_events() { events_.clear(); }
+    const GameDatabase* database() const { return db_; }
+
+    // Gegner anlegen wie create_enemy (151) ohne Skript (Tests, später Gegnergeneratoren 164/165). 0, wenn der Typ
+    // keine Figur hat.
+    int32_t spawn_enemy(int32_t enemy_type, int32_t id, const Vec3& pos, float yaw);
+    // Ausrüstung von außen (Gegenstände-Baustein, Tests). Schild: Stärke aus ItemInfo::value_a (vermutet).
+    void equip(int32_t handle, int item);
+    void unequip(int32_t handle, int item);
+    // Zielgenaue Schadensrechnung von außen (Tests): Zufall wird nicht gezogen, Treffer sicher.
+    void set_always_hit(bool v) { always_hit_ = v; }
+
+    // Signale an den Spielablauf (Platzhalter-Rückrufe, docs/module-kampf.md): ein Held stirbt, alle Helden tot.
+    std::function<void(int32_t hero)> on_hero_died;
+    std::function<void()> on_party_dead;
+
+protected:
+    // Für abgeleitete Fassungen (Tests): Zugriff auf die Session.
+    GameSession& session() { return *s_; }
+
+private:
+    Fighter* get(int32_t handle);
+    Actor* actor(int32_t handle);
+    const Actor* actor(int32_t handle) const;
+    void init_fighter(Fighter& f, Actor& a);
+    void sync_actor(Fighter& f, Actor& a);
+
+    // Kampfhandlungen
+    bool start_attack(Fighter& f, Actor& a, int32_t code, int32_t target, bool has_point, const Vec3& point);
+    bool start_ranged(Fighter& f, Actor& a, int32_t target);
+    void start_dodge(Fighter& f, Actor& a, int slot);
+    void raise_shield(Fighter& f, Actor& a, int ticks);
+    void resolve_hit(Fighter& f, Actor& a);
+    void apply_hit(Fighter& attacker, Actor& aa, Fighter& victim, Actor& va, int damage, int32_t code);
+    void kill(Fighter& f, Actor& a);
+    void play_combat_anim(Fighter& f, Actor& a, const std::string& path, uint32_t frames, Phase phase, bool hold);
+    const AnimEntry* attack_entry(const Fighter& f, int slot) const;
+    const AnimEntry* move_entry(const Fighter& f, int slot) const;
+    int32_t code_for_action(const Fighter& f, const Actor& a, int action, int32_t target, bool has_point,
+                            const Vec3& point) const;
+    bool in_reach(const Fighter& f, const Actor& a, const Actor& t, float reach, float arc_min, float arc_max) const;
+    void face(Actor& a, const Vec3& p);
+
+    // KI
+    void think(Fighter& f, Actor& a);
+    int32_t choose_target(const Fighter& f, const Actor& a) const;
+    void approach(Fighter& f, Actor& a, const Actor& t, float keep);
+    void update_player(Fighter& f, Actor& a);
+
+    // Töne (engine/game/combat_sounds.cpp)
+    void sound_swing(const Fighter& f, const Actor& a);
+    void sound_hit(const Fighter& victim, const Actor& va);
+    void sound_block(const Actor& va);
+    void sound_death(const Fighter& f, const Actor& a);
+    void play(const std::string& name, const Actor& a);
+
+    int stat(const Actor& a, uint32_t offset) const;   // character_stats_p + offset
+    void set_stat(const Actor& a, uint32_t offset, int v);
+    CharStats stats(const Actor& a) const;
+    double roll();                                     // [0, 1), eigener Generator
+    int default_weapon(const CharacterInfo& c);        // fn_84 im Figurenskript (Grundwaffe), -1 keine
+    bool is_primary(int32_t handle) const;
+    void event(CombatEvent::Kind k, int32_t attacker, int32_t target, int32_t code, int damage);
+
+    GameSession* s_ = nullptr;
+    const GameDatabase* db_ = nullptr;
+    std::map<int32_t, Fighter> fighters_;
+    std::map<std::string, int> default_weapons_;   // Ordner -> fn_84-Gegenstand (Zwischenspeicher)
+    std::vector<CombatEvent> events_;
+    uint32_t rng_ = 0x51a7e5u;
+    bool party_dead_ = false;
+    bool always_hit_ = false;
+};
+
+}  // namespace silver::game

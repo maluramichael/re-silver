@@ -66,6 +66,7 @@ public:
     int32_t play_char_anim(int32_t char_ptr, int32_t anim_name_ptr, int32_t unknown) override;
     int32_t char_unfollow_char(int32_t char_ptr) override;
     int32_t char_follow_char(int32_t char1_ptr, int32_t char2_ptr) override;
+    int32_t fn_25(int32_t a0, int32_t a1) override;  // zu einer Figur gehen (Kampfrunde, vermutet)
 
     // ---- Raum ----
     int32_t save_pos_to_room_memory(int32_t id, int32_t x, int32_t y, int32_t z) override;
@@ -93,7 +94,10 @@ public:
     int32_t fn_249(int32_t a0, int32_t a1) override;
     int32_t fn_253(int32_t a0, int32_t a1) override;
 
-    // ---- Kampf (Platzhalter, Gegner werden als Figuren angelegt) ----
+    // Skriptfunktionen ohne eigene Methode: zuerst der Kampf (CombatSink::script_call), sonst NullApi.
+    int32_t unhandled(uint32_t function, const int32_t* args, size_t argc) override;
+
+    // ---- Kampf (engine/game/combat.h) ----
     int32_t kill_char(int32_t char_ptr) override;
     int32_t get_num_of_enemies() override;
     int32_t create_enemy_through_door(int32_t enemy_type, int32_t id, int32_t door, int32_t face) override;
@@ -121,18 +125,8 @@ public:
 
     // ---- Dialog (game/dialog_runner.h, docs/module-dialoge.md) ----
     int32_t start_dialog(int32_t start_dialog, int32_t end_dialog) override;
-    int32_t load_next_dialog(int32_t dialog_name_ptr_1, int32_t dialog_name_ptr_2) override;
-    int32_t resume_conversation() override;
-    int32_t fn_264(int32_t a0) override;
-    int32_t fn_268(int32_t a0, int32_t a1) override;
-    int32_t load_dialog_by_number(int32_t dialog_name_ptr_1, int32_t dialog_name_ptr_2, int32_t dialog) override;
-    int32_t fn_74() override;
     int32_t fn_109() override;
-    int32_t fn_219() override;
-    int32_t fn_295(int32_t a0) override;
-    int32_t fn_92(int32_t a0) override;
-    int32_t fn_101(int32_t a0, int32_t a1) override;
-    int32_t fn_171(int32_t a0, int32_t a1) override;
+    int32_t resume_conversation() override;
 
     // ---- Sonstiges ----
     int32_t get_input_sys() override;
@@ -151,6 +145,7 @@ private:
     std::vector<std::string> anims_;   // load_anim: Namen, Kennung = kAnimBase + Index
     int32_t next_sound_ = 1;
     int32_t next_room_anim_ = 1;
+    int32_t dialog_part_ = 0;   // Platzhalter fn_109: zuletzt erreichte Unterbrechung des Gesprächs
 };
 
 }  // namespace silver::game

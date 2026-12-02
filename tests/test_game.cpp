@@ -99,7 +99,9 @@ SILVER_TEST(game_room_scripts) {
     GameData data(game_dir);
     GameSession s(data);
     s.start_in("gno/boilintr");
-    for (int i = 0; i < 200; ++i) s.tick();
+    // 60 Takte: ab Takt 100 startet der Dialog mit dem Hauswart; mit dem Platzhalter (Dialog sofort beendet, fn_109,
+    // engine/game/game_api_impl.cpp) gibt er David den Schlüssel und schickt ihn durch Ausgang 0 hinaus.
+    for (int i = 0; i < 60; ++i) s.tick();
     const Actor* j = find_id(s, "NJANITOR");
     check(j != nullptr, "gno/boilintr: NJANITOR vom Skript angelegt");
     check(j && j->set && j->set->model == "chars/janitor/janitor.chr", "NJANITOR: Modell chars/janitor/janitor.chr");

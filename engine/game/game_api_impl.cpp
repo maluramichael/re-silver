@@ -6,7 +6,7 @@
 #include "assets/game_data.h"
 #include "core/file.h"
 #include "core/log.h"
-#include "game/dialog_runner.h"
+#include "game/combat.h"
 #include "game/game_session.h"
 #include "script/vm.h"
 #include "video/room_anim.h"
@@ -35,6 +35,7 @@ void GameApiImpl::reset() {
     anims_.clear();
     next_sound_ = 1;
     next_room_anim_ = 1;
+    dialog_part_ = 0;
 }
 
 Actor* GameApiImpl::actor(int32_t char_ptr) const { return s_.find(char_ptr); }
@@ -208,7 +209,7 @@ int32_t GameApiImpl::get_char_pos(int32_t char_ptr) {
 int32_t GameApiImpl::get_char_handle(int32_t char_handle_id) {
     handled(105);
     for (const auto& kv : s_.actors_)
-        if (kv.second.handle_id == char_handle_id) return kv.first;
+        if (kv.second.handle_id == char_handle_id && !kv.second.dead) return kv.first;  // Tote zählen nicht
     return 0;
 }
 
@@ -353,6 +354,23 @@ int32_t GameApiImpl::char_unfollow_char(int32_t char_ptr) {
 int32_t GameApiImpl::char_follow_char(int32_t char1_ptr, int32_t char2_ptr) {
     handled(305);
     if (Actor* a = actor(char1_ptr)) a->follow = actor(char2_ptr) ? char2_ptr : 0;
+    return 0;
+}
+
+// 25 (silver-sct func_19)(Figur, Ziel): zum Ziel gehen, vermutet nach davhouse act2: set_char_running(David),
+// func_19(David, Großvater), danach wartet das Skript mit is_char_at_pos(David, Lage des Großvaters, 300) auf die
+// Ankunft; 18 der 56 Aufrufe gehen zu get_selected_hero(). Die Figur bleibt 120 Einheiten vor dem Ziel stehen
+// (eigene Wahl, wie char_approach_char_pos).
+int32_t GameApiImpl::fn_25(int32_t a0, int32_t a1) {
+    handled(25);
+    Actor* a = actor(a0);
+    const Actor* b = actor(a1);
+    if (!a || !b || a == b) return 0;
+    const float d = dist_xz(a->position, b->position);
+    Vec3 target = b->position;
+    if (d > 1) target = a->position + (b->position - a->position) * (std::max(0.0f, d - 120.0f) / d);
+    a->pending_exit = -1;
+    s_.walk_to(*a, target);
     return 0;
 }
 
@@ -519,34 +537,61 @@ int32_t GameApiImpl::fn_253(int32_t a0, int32_t a1) {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// Kampf: Platzhalter. Gegner werden als Figuren angelegt, damit die Skripte sie bewegen können; sichtbar nur,
-// wenn CombatSink::enemy_character eine Kennung liefert (Gegnertabelle aus engine/gamedata, nächste Runde).
+// Kampf (engine/game/combat.h, docs/module-kampf.md): Gegner sind Figuren mit Gegnertyp; Figur, Werte und
+// Figurnummer kommen über CombatSink::enemy_character aus chartemp.sct und charstat.sct (engine/gamedata).
+// Weitere Kampffunktionen (13, 15, 19, 47, 55, 72, 92, 214, 263, ...) bedient CombatSystem über unhandled().
 
-int32_t GameApiImpl::kill_char(int32_t char_ptr) {
-    s_.sinks_.combat->effect(67, &char_ptr, 1);
-    if (Actor* a = actor(char_ptr))
-        if (!a->hero) a->gone = true;
-    return placeholder(67, &char_ptr, 1);
+int32_t GameApiImpl::unhandled(uint32_t function, const int32_t* args, size_t argc) {
+    int32_t result = 0;
+    if (s_.sinks_.combat->script_call(function, args, argc, result)) {
+        handled(function);
+        return result;
+    }
+    return NullApi::unhandled(function, args, argc);
 }
 
+// 67: Figur töten (Todesanimation, danach aus dem Raum; Helden bleiben liegen).
+int32_t GameApiImpl::kill_char(int32_t char_ptr) {
+    handled(67);
+    s_.sinks_.combat->effect(67, &char_ptr, 1);
+    if (!s_.combat_) {
+        if (Actor* a = actor(char_ptr))
+            if (!a->hero) a->gone = true;
+    }
+    return 0;
+}
+
+// 129: Zahl der lebenden Feinde im Raum (aft2arch, aftsquar, atro4: "== 0" als Bedingung für den nächsten Schritt).
 int32_t GameApiImpl::get_num_of_enemies() {
     handled(129);
+    if (s_.combat_) return s_.combat_->enemies_alive();
     int32_t n = 0;
     for (const auto& kv : s_.actors_)
-        if (kv.second.enemy) ++n;
+        if (kv.second.enemy && !kv.second.dead) ++n;
     return n;
 }
 
+namespace {
+
+// Figurnummer eines Gegners: Nummer aus charstat.sct plus zweites Argument von create_enemy. Beleg davhouse act2:
+// create_enemy(156, 0, ...) und (156, 3, ...) sind die beiden Grunts, auf die das Skript mit
+// is_char_handle_in_level(4128768) und (4128771) wartet (SGRUNT = 63 << 16, Test combat_handles).
+void set_enemy_handle(Actor& a, int32_t id) {
+    if (a.set && a.set->char_handle > 0) a.handle_id = a.set->char_handle + id;
+}
+
+}  // namespace
+
 int32_t GameApiImpl::create_enemy(int32_t enemy_type, int32_t id, int32_t position_ptr, int32_t face) {
-    const int32_t args[] = {enemy_type, id, position_ptr, face};
-    placeholder(151, args, 4);
+    handled(151);
     Vec3 pos;
     const bool has = resolve_pos(position_ptr, pos);
     std::string who = s_.sinks_.combat->enemy_character(enemy_type);
     const bool visible = !who.empty();
     if (!visible) who = "gegner" + std::to_string(enemy_type);
-    Actor& a = s_.create_actor(who, pos, float(face));
+    Actor& a = s_.create_actor(who, pos, float(face), enemy_type);
     a.enemy = true;
+    set_enemy_handle(a, id);
     if (!visible) a.set = nullptr, a.stand_anim.clear(), a.anim.clear();
     Vec3 g;
     if (has && s_.room_ && s_.room_->mesh.ground(pos, g) && std::fabs(g.y - pos.y) < 300) a.position = g;
@@ -554,8 +599,7 @@ int32_t GameApiImpl::create_enemy(int32_t enemy_type, int32_t id, int32_t positi
 }
 
 int32_t GameApiImpl::create_enemy_through_door(int32_t enemy_type, int32_t id, int32_t door, int32_t face) {
-    const int32_t args[] = {enemy_type, id, door, face};
-    placeholder(150, args, 4);
+    handled(150);
     std::string who = s_.sinks_.combat->enemy_character(enemy_type);
     const bool visible = !who.empty();
     if (!visible) who = "gegner" + std::to_string(enemy_type);
@@ -563,17 +607,19 @@ int32_t GameApiImpl::create_enemy_through_door(int32_t enemy_type, int32_t id, i
     Vec3 start;
     const bool through = s_.room_ && find_arrival(s_.room_->walk, door, arr);
     if (through) s_.room_->mesh.ground(arr.start, start);
-    Actor& a = s_.create_actor(who, start, float(face));
+    Actor& a = s_.create_actor(who, start, float(face), enemy_type);
     a.enemy = true;
+    set_enemy_handle(a, id);
     if (!visible) a.set = nullptr, a.stand_anim.clear(), a.anim.clear();
     if (through) s_.walk_to(a, arr.arrive);
     return a.handle;
 }
 
+// 199: src greift dest an, bis anders befohlen (fn_214 beendet das, davhouse act2).
 int32_t GameApiImpl::char_attack(int32_t src_char, int32_t dest_char) {
+    handled(199);
     s_.sinks_.combat->attack(src_char, dest_char, 0);
-    const int32_t a[] = {src_char, dest_char};
-    return placeholder(199, a, 2);
+    return 0;
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -650,106 +696,26 @@ int32_t GameApiImpl::force_scroll_to_pos(int32_t pos_ptr) {
 // unbenannten Funktionen aus ihren Fundstellen erschlossen (vermutet, Gegenprobe in den Skripten genannt).
 
 int32_t GameApiImpl::start_dialog(int32_t start_dialog, int32_t end_dialog) {
-    handled(75);
-    s_.dialog_->start(str(start_dialog), str(end_dialog));
-    return 0;
+    s_.sinks_.dialog->start_dialog(str(start_dialog), str(end_dialog));
+    log_line("Takt %lld: start_dialog(%s, %s) (Platzhalter)", (long long)s_.tick_, str(start_dialog).c_str(),
+             str(end_dialog).c_str());
+    const int32_t a[] = {start_dialog, end_dialog};
+    dialog_part_ = 1;
+    return placeholder(75, a, 2);
 }
 
-// 110: nächstes Thema eines Ereignisses für den nächsten Klickdialog, Rückgabe = seine Nummer (Chronist: wird als
-// chronicler_variation gemerkt und beim nächsten Betreten mit 269 gesetzt). Am letzten Thema bleibt es stehen.
-int32_t GameApiImpl::load_next_dialog(int32_t dialog_name_ptr_1, int32_t dialog_name_ptr_2) {
-    handled(110);
-    return s_.dialog_->load_next(str(dialog_name_ptr_1), str(dialog_name_ptr_2));
+// Platzhalter bis zum Dialog-Baustein (dieselbe Annahme "Dialog sofort beendet"): fn_109 liefert die Nummer der
+// zuletzt erreichten Unterbrechung BREAKn des laufenden Gesprächs, resume_conversation (223) setzt es bis zur
+// nächsten fort. Beleg davhouse act2: nach start_dialog("grafug") wartet das Skript auf fn_109() == 1, nach jedem
+// resume_conversation auf 2, 3, 4; grafug enthält die Aktionen BREAK1, BREAK2, ... (-dialog verdante/davhouse:grafug).
+int32_t GameApiImpl::fn_109() {
+    ++s_.placeholder_[109];
+    return dialog_part_;
 }
 
 int32_t GameApiImpl::resume_conversation() {
-    handled(223);
-    s_.dialog_->resume();
-    return 0;
-}
-
-// 264 (silver-sct func_108): Auslöser aller Klickdialoge des Raums ("ACT_3"; dockside setzt ihn vor den
-// Gesprächen mit dem Kapitän, dessen Ereignisse DVDCAP:ACT_3 heißen).
-int32_t GameApiImpl::fn_264(int32_t a0) {
-    handled(264);
-    s_.dialog_->set_room_trigger(vm().is_data_address(a0) ? str(a0) : std::string());
-    return 0;
-}
-
-// 268 (silver-sct func_10c): Auslöser einer Figur (burntedg: NMAYOR "act2" nach dem Gespräch, dazu gibt es kein
-// Ereignis, er spricht also nicht mehr); 0 = wieder der Auslöser des Raums (Chronist: 0, Ereignis DVDCHR:NULL).
-int32_t GameApiImpl::fn_268(int32_t a0, int32_t a1) {
-    handled(268);
-    if (actor(a0)) s_.dialog_->set_char_trigger(a0, vm().is_data_address(a1) ? str(a1) : std::string());
-    return 0;
-}
-
-int32_t GameApiImpl::load_dialog_by_number(int32_t dialog_name_ptr_1, int32_t dialog_name_ptr_2, int32_t dialog) {
-    handled(269);
-    s_.dialog_->load_by_number(str(dialog_name_ptr_1), str(dialog_name_ptr_2), dialog);
-    return 0;
-}
-
-// 74 (func_4a): Antwort auf die letzte Frage, 1 ja, 0 nein, -1 offen (switch(74) case 1 / case 0 in 12 Fundstellen).
-int32_t GameApiImpl::fn_74() {
-    handled(74);
-    return s_.dialog_->answer();
-}
-
-// 109 (func_6d): Nummer des letzten BREAKn im laufenden Dialog (davhouse fragt 1, 2, 3, 4 nacheinander ab).
-int32_t GameApiImpl::fn_109() {
-    handled(109);
-    return s_.dialog_->break_number();
-}
-
-// 219 (func_db): Antwort zurücksetzen (folgt in allen 20 Fundstellen auf die Auswertung von 74).
-int32_t GameApiImpl::fn_219() {
-    handled(219);
-    s_.dialog_->clear_answer();
-    return 0;
-}
-
-// 295 (func_127): wurde diese Figur angeklickt? Spielvariable clicked_character (die Skripte setzen sie danach
-// selbst auf 0, burntedg "clicked on char").
-int32_t GameApiImpl::fn_295(int32_t a0) {
-    handled(295);
-    static uint32_t clicked = GameVars::kGlobalCount;
-    if (clicked == GameVars::kGlobalCount)
-        for (uint32_t b = 0; b < GameVars::kGlobalCount; ++b)
-            if (global_var_name(b) && std::string(global_var_name(b)) == "clicked_character") clicked = b;
-    return a0 != 0 && s_.vars_.global(clicked) == a0 ? 1 : 0;
-}
-
-// 92 (func_5c): Einmal-Animation der Figur fertig (vermutet: folgt in den Skripten auf play_char_anim, boilintr
-// wartet so auf "jangive", bevor der Dialog weitergeht).
-int32_t GameApiImpl::fn_92(int32_t a0) {
-    handled(92);
-    const Actor* a = actor(a0);
-    return a && !a->one_shot ? 1 : 0;
-}
-
-// 101 (func_65) mit Feld 13: Zustand einer Figur; 17 heißt "im Gespräch" (vermutet: alle 13 Fundstellen mit Feld 13
-// vergleichen mit 17 und stehen vor der Auswertung eines Klickdialogs, rayalley "talking to villager"). Andere Felder
-// (2: Kampfzustand der Bossgegner) bleiben bei der NullApi.
-int32_t GameApiImpl::fn_101(int32_t a0, int32_t a1) {
-    if (a1 == 13) {
-        handled(101);
-        return s_.dialog_->active() && s_.dialog_->partner() == a0 ? 17 : 0;
-    }
-    const int32_t a[] = {a0, a1};
-    return NullApi::unhandled(101, a, 2);
-}
-
-// 171 (func_ab): ist ein Held der Gruppe höchstens a0 Einheiten (waagrecht) von der Lage a1 entfernt? (vermutet:
-// burntedg "in radius" mit 1400 um den Bürgermeister, danach spricht er die Gruppe an; 35 Fundstellen, immer
-// Abstand und Lage).
-int32_t GameApiImpl::fn_171(int32_t a0, int32_t a1) {
-    handled(171);
-    Vec3 p;
-    if (!resolve_pos(a1, p)) return 0;
-    for (const PartyMember& m : s_.party_)
-        if (const Actor* a = s_.actor(m.handle))
-            if (dist_xz(a->position, p) <= float(a0)) return 1;
+    ++s_.placeholder_[223];
+    ++dialog_part_;
     return 0;
 }
 
