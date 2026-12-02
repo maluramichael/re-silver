@@ -1,0 +1,457 @@
+// Oberfläche (Meilenstein 5): Schriften gegen alle ENG, Umbruch, Widgets, Animationsprogramme, Dialogablauf,
+// Kartenorte, Menütexte. Filter: silver_test.exe <spiel> ui
+#include <cstdio>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "assets/dialog.h"
+#include "assets/game_data.h"
+#include "assets/script.h"
+#include "assets/sprite_sheet.h"
+#include "check.h"
+#include "core/file.h"
+#include "ui/dialog_box.h"
+#include "ui/font.h"
+#include "ui/hud.h"
+#include "ui/main_menu.h"
+#include "ui/pie_menu.h"
+#include "ui/sprite_anim.h"
+#include "ui/ui_assets.h"
+#include "ui/widgets.h"
+#include "ui/world_map.h"
+
+using namespace silver;
+using namespace silver::ui;
+using silver::test::check;
+
+namespace {
+
+ByteView view(const std::vector<uint8_t>& v) { return {v.data(), v.size()}; }
+
+struct EngFile {
+    std::string path;
+    Dialog dialog;
+};
+
+const std::vector<EngFile>& all_eng(const GameData& data) {
+    static std::vector<EngFile> files;
+    if (files.empty())
+        for (const std::string& f : data.find("eng")) files.push_back({f, parse_dialog(view(read_file(f)))});
+    return files;
+}
+
+std::string base_name(const std::string& p) { return p.substr(p.find_last_of("\\/") + 1); }
+
+UiInput mouse_at(int x, int y) {
+    UiInput in;
+    in.mouse_x = x;
+    in.mouse_y = y;
+    return in;
+}
+
+}  // namespace
+
+// Zeichen in den ENG: nur druckbares ASCII, \f, \r und die sieben deutschen Zeichen in Windows-1252.
+SILVER_TEST(ui_eng_charset) {
+    GameData data(game_dir);
+    std::map<int, size_t> high;
+    size_t ff = 0, cr = 0, other = 0, replies = 0;
+    for (const EngFile& e : all_eng(data))
+        for (const DialogReply& r : e.dialog.replies) {
+            ++replies;
+            for (char ch : r.text) {
+                const uint8_t c = uint8_t(ch);
+                if (c == 0x0c) ++ff;
+                else if (c == 0x0d) ++cr;
+                else if (c >= 128) ++high[c];
+                else if (c < 32 || c == 127) ++other;
+            }
+        }
+    std::printf("     %zu Antworten, \\f %zu, \\r %zu\n", replies, ff, cr);
+    for (const auto& h : high) std::printf("     0x%02x: %zu\n", h.first, h.second);
+    check(all_eng(data).size() == 119, "119 ENG");
+    check(replies == 2483, "2.483 Antworten (" + std::to_string(replies) + ")");
+    check(ff == 710 && cr == 35 && other == 0, "Steuerzeichen nur \\f (710) und \\r (35)");
+    const std::set<int> german = {0xc4, 0xd6, 0xdc, 0xdf, 0xe4, 0xf6, 0xfc};  // Ä Ö Ü ß ä ö ü in Windows-1252
+    bool only_german = true;
+    for (const auto& h : high) only_german = only_german && german.count(h.first);
+    check(only_german && high.size() == 7, "Zeichen ab 128 sind genau Ä Ö Ü ß ä ö ü (Windows-1252)");
+    check(high[0xfc] == 953 && high[0xe4] == 662 && high[0xdf] == 542, "Häufigkeit ü 953, ä 662, ß 542");
+}
+
+// Jede Schrift gegen jedes Zeichen aller ENG-Texte; Fehlende werden gezählt und als Stand festgehalten.
+SILVER_TEST(ui_font_coverage) {
+    GameData data(game_dir);
+    UiAssets assets(data);
+    // Stand: Zahl der fehlenden Zeichen (Vorkommen) und verschiedene fehlende Zeichen je Schrift.
+    struct Expect {
+        const char* font;
+        size_t missing;
+        size_t distinct;
+    };
+    const Expect expect[] = {
+        {"font", 0, 0},           // alles vorhanden
+        {"systfont", 2, 2},       // * und + (nur global.eng: "Ziffernblock *", "Ziffernblock +")
+        {"smalfont", 123247, 29}, // a-z, ä, ö, ü (Großbuchstaben und Ä Ö Ü ß vorhanden)
+        {"mapfont", 7191, 23},    // Ziffern und Satzzeichen ! & * + , - . / : < = > ?
+        {"sysfont2", 3071, 14},   // ' * + / < = > und alle Umlaute samt ß
+        {"medfont", 143328, 72},  // nur Ziffern und +
+    };
+    for (const Expect& ex : expect) {
+        const Font& f = assets.font(ex.font);
+        std::map<int, size_t> missing;
+        size_t total = 0;
+        for (const EngFile& e : all_eng(data))
+            for (const DialogReply& r : e.dialog.replies)
+                for (char ch : r.text) {
+                    const uint8_t c = uint8_t(ch);
+                    if (c < 32) continue;
+                    ++total;
+                    if (!f.has_glyph(c)) ++missing[c];
+                }
+        size_t count = 0;
+        std::string list;
+        for (const auto& m : missing) {
+            count += m.second;
+            char buf[16];
+            std::snprintf(buf, sizeof(buf), m.first >= 32 && m.first < 127 ? "%c" : "<%02x>", m.first);
+            list += buf;
+        }
+        std::printf("     %-9s %zu von %zu Zeichen fehlen, %zu verschiedene: %s\n", ex.font, count, total, missing.size(),
+                    list.c_str());
+        check(count == ex.missing && missing.size() == ex.distinct,
+              std::string(ex.font) + ": " + std::to_string(count) + " fehlende Zeichen, " + std::to_string(missing.size()) +
+                  " verschiedene");
+    }
+}
+
+SILVER_TEST(ui_font_mapping) {
+    GameData data(game_dir);
+    UiAssets assets(data);
+    const Font& font = assets.font("font");
+    check(font.glyph('A') == 65 && font.glyph(0xc4) == 196 && font.glyph(0xdf) == 223, "font.spr: Bild = Zeichencode (A, Ä, ß)");
+    check(font.glyph(128) == -1, "font.spr: 128 ist ein Platzhalter");
+    const Font& s2 = assets.font("sysfont2");
+    check(s2.glyph('A') == 0 && s2.glyph('a') == 26 && s2.glyph('0') == 52 && s2.glyph('?') == 62 && s2.glyph('-') == 71,
+          "sysfont2: A 0, a 26, 0 52, ? 62, - 71");
+    check(s2.glyph(0xe4) == -1, "sysfont2: kein ä");
+    const Font& med = assets.font("medfont");
+    check(med.glyph('0', 0) == 11 && med.glyph('+', 0) == 21 && med.glyph('5', 4) == 60 && med.glyph('9', 5) == 75,
+          "medfont: Ziffern in sechs Farben ab Bild 11");
+    const Font& small = assets.font("smalfont");
+    check(small.glyph('A') == 65 && small.glyph('a') == -1, "smalfont: Großbuchstaben, keine Kleinbuchstaben");
+    check(font.text_width("AA") == 2 * font.advance('A') && font.text_width("A\fA") == font.text_width("AA"),
+          "Breite zählt Steuerzeichen nicht");
+    check(font.line_height() > font.ascent(), "Zeilenhöhe größer als Oberlänge");
+}
+
+SILVER_TEST(ui_wrap) {
+    GameData data(game_dir);
+    UiAssets assets(data);
+    const Font& f = assets.font("font");
+    std::vector<TextPage> p = layout_text(f, "Hallo...? \fIst hier jemand?", 500);
+    check(p.size() == 2 && p[0].lines.size() == 1 && p[0].lines[0] == "Hallo...?" && p[1].lines[0] == "Ist hier jemand?",
+          "\\f teilt Seiten, Leerzeichen am Rand fallen weg");
+    p = layout_text(f, "eins zwei\rdrei", 500);
+    check(p.size() == 1 && p[0].lines.size() == 2 && p[0].lines[1] == "drei", "\\r bricht die Zeile");
+    std::vector<std::string> w = wrap_line(f, "aaa bbb ccc ddd", f.text_width("aaa bbb") + 2);
+    check(w.size() == 2 && w[0] == "aaa bbb" && w[1] == "ccc ddd", "Umbruch an Leerzeichen");
+    w = wrap_line(f, "Donaudampfschifffahrtsgesellschaft", 60);
+    bool fits = w.size() > 1;
+    for (const std::string& l : w) fits = fits && f.text_width(l) <= 60;
+    check(fits, "überlanges Wort wird hart geteilt");
+    // Alle Antworten aller ENG im Dialogfeld: jede Zeile passt.
+    size_t lines = 0, pages = 0, too_wide = 0;
+    for (const EngFile& e : all_eng(data))
+        for (const DialogReply& r : e.dialog.replies)
+            for (const TextPage& pg : layout_text(f, r.text, DialogPanel::kText.w)) {
+                ++pages;
+                for (const std::string& l : pg.lines) {
+                    ++lines;
+                    if (f.text_width(l) > DialogPanel::kText.w) ++too_wide;
+                }
+            }
+    std::printf("     %zu Seiten, %zu Zeilen bei %d Pixel Breite\n", pages, lines, DialogPanel::kText.w);
+    check(too_wide == 0, "alle Zeilen aller Antworten passen ins Dialogfeld");
+}
+
+SILVER_TEST(ui_widgets_hit) {
+    Button b(1, Rect{100, 100, 80, 20}, "x");
+    check(b.hit(100, 100) && b.hit(179, 119) && !b.hit(180, 100) && !b.hit(99, 110), "Knopf: Rechteck mit offenem Rand");
+    UiInput in = mouse_at(120, 110);
+    in.left_down = in.left_pressed = true;
+    check(!b.update(in) && b.pressed(), "Knopf: Drücken löst noch nicht aus");
+    in.left_down = in.left_pressed = false;
+    in.left_released = true;
+    check(b.update(in), "Knopf: Loslassen über dem Knopf löst aus");
+    in = mouse_at(120, 110);
+    in.left_down = in.left_pressed = true;
+    b.update(in);
+    in = mouse_at(300, 300);
+    in.left_released = true;
+    check(!b.update(in), "Knopf: Loslassen daneben löst nicht aus");
+
+    ListBox l(2, Rect{10, 10, 100, 60}, 20);
+    l.set_items({"a", "b", "c", "d", "e"});
+    check(l.visible_rows() == 3 && l.row_at(20, 10) == 0 && l.row_at(20, 69) == 2 && l.row_at(20, 70) == -1,
+          "Liste: Zeile unter der Maus");
+    UiInput down;
+    down.key_pressed[kKeyDown] = true;
+    for (int i = 0; i < 4; ++i) l.update(down);
+    check(l.selected() == 3 && l.first() == 1 && l.row_at(20, 10) == 1, "Liste: Pfeil rollt mit der Auswahl");
+
+    Slider s(3, 200, 100, 100, 50);
+    check(s.value_at(0) == 0 && s.value_at(1000) == 100 && s.value_at(200) >= 49 && s.value_at(200) <= 51,
+          "Schieber: Wert aus der Lage, Mitte = halb");
+    check(s.hit(200, 100) && !s.hit(200, 130), "Schieber: Trefferfläche");
+
+    // Kreismenü: Winkel wählt das Feld, ab oben im Uhrzeigersinn
+    const int cx = PieMenu::kCenterX, cy = PieMenu::kCenterY;
+    check(PieMenu::slot_at(8, cx, cy - 80) == 0 && PieMenu::slot_at(8, cx + 80, cy) == 2 &&
+              PieMenu::slot_at(8, cx, cy + 80) == 4 && PieMenu::slot_at(8, cx - 80, cy) == 6 && PieMenu::slot_at(8, cx, cy) == -1,
+          "Kreismenü: Feld nach Winkel, Mitte frei");
+    int x, y;
+    PieMenu::slot_position(3, 8, &x, &y);
+    check(PieMenu::slot_at(8, x, y) == 3, "Kreismenü: Feldmitte trifft ihr Feld");
+}
+
+SILVER_TEST(ui_sprite_hit) {
+    GameData data(game_dir);
+    UiAssets assets(data);
+    const SpriteSet& mouse = assets.sprites("mouse");
+    // Pfeil nach oben (Bild 1, 16x19, Anker -7,0): Spitze am Anker, Ecke links oben durchsichtig
+    check(mouse.bounds(1, 100, 100).x == 93 && mouse.bounds(1, 100, 100).y == 100, "mouse.spr Bild 1: Lage am Anker");
+    check(hit_sprite(mouse, 1, 100, 100, 100, 101) && !hit_sprite(mouse, 1, 100, 100, 93, 100),
+          "pixelgenau: Spitze deckend, Ecke durchsichtig");
+    check(mouse.placeholder(25) && mouse.placeholder(28) && !mouse.placeholder(0), "mouse.spr: Bilder 25 bis 28 sind 1x1");
+}
+
+// Alle Animationsprogramme aller SPR.
+SILVER_TEST(ui_anim_programs) {
+    GameData data(game_dir);
+    size_t programs = 0, loops5 = 0, loops6 = 0, halts = 0, open_end = 0, minus7 = 0, other = 0, frame_count_ok = 0;
+    for (const std::string& f : data.find("spr")) {
+        std::vector<uint8_t> file = read_file(f);
+        SpriteSheet s = parse_sprite_sheet(view(file));
+        for (const SpriteAnim& a : s.anims) {
+            ++programs;
+            size_t images = 0;
+            for (size_t i = 0; i < a.indices.size(); ++i) {
+                int32_t v = a.indices[i];
+                if (v == -1) {
+                    int32_t n = i + 1 < a.indices.size() ? a.indices[i + 1] : -999;
+                    if (n == 5) ++loops5;
+                    else if (n == 6) ++loops6;
+                    else ++other;
+                    ++i;
+                } else if (v == -4) {
+                    ++halts;
+                } else if (v == -7) {
+                    ++minus7;
+                } else if (v < 0) {
+                    ++other;
+                } else {
+                    ++images;
+                }
+            }
+            bool has_end = false;
+            for (int32_t v : a.indices) has_end = has_end || v == -1 || v == -4;
+            if (!has_end) ++open_end;
+            if (images == a.frame_count) ++frame_count_ok;
+            // Jedes Programm läuft ohne Fehler 200 Bilder weit.
+            SpriteAnimPlayer::sequence(a, s.frames.size(), 200);
+        }
+    }
+    std::printf("     %zu Programme: -1 5 %zu, -1 6 %zu, -4 %zu, ohne Befehl %zu, -7 %zu, anderes %zu\n", programs, loops5,
+                loops6, halts, open_end, minus7, other);
+    check(programs == 116 && loops5 == 54 && loops6 == 8 && halts == 52 && open_end == 2 && minus7 == 8 && other == 0,
+          "116 Programme: 54x -1 5, 8x -1 6, 52x -4, 2 ohne Befehl, 8x -7");
+    check(frame_count_ok == programs, "Bildzahl = Zahl der Bildeinträge in allen Programmen");
+
+    SpriteSheet mouse = parse_sprite_sheet(view(read_file(data.path("sprites/mouse.spr"))));
+    std::vector<int> seq = SpriteAnimPlayer::sequence(mouse.anims[0], mouse.frames.size(), 9);
+    check(seq == std::vector<int>({25, 26, 27, 28, 27, 26, 25, 26, 27}), "mouse.spr: 25 26 27 28 27 26 und von vorn");
+    SpriteSheet glass = parse_sprite_sheet(view(read_file(data.path("sprites/glass.spr"))));
+    seq = SpriteAnimPlayer::sequence(glass.anims[0], glass.frames.size(), 10);
+    check(seq == std::vector<int>({0, 1, 2, 3, 4, 5, 6, 7, 0, 1}), "glass.spr: -7 übergangen, -1 6 springt hinter den Vorspann");
+    SpriteSheet misc = parse_sprite_sheet(view(read_file(data.path("sprites/misc.spr"))));
+    seq = SpriteAnimPlayer::sequence(misc.anims[0], misc.frames.size(), 10);
+    check(seq == std::vector<int>({0, 1, 2, 3}), "misc.spr: -4 hält auf dem letzten Bild");
+    SpriteAnimPlayer p(misc.anims[0], misc.frames.size());
+    p.set_time(10.0);
+    check(p.halted() && p.frame() == 3, "Halt bleibt auf Bild 3");
+    SpriteSheet orbs = parse_sprite_sheet(view(read_file(data.path("sprites/orbs.spr"))));
+    SpriteAnimPlayer o(orbs.anims[0], orbs.frames.size());
+    o.set_time(4.0 * 5 / SpriteAnimPlayer::kTicksPerSecond);  // Verzögerung 4: nach 5 Bildlängen Bild 5
+    check(o.frame() == 5, "Zeitbasis: Verzögerung in Takten");
+    SpriteSheet spin = parse_sprite_sheet(view(read_file(data.path("sprites/spinall.spr"))));
+    seq = SpriteAnimPlayer::sequence(spin.anims[0], spin.frames.size(), 32);
+    check(seq[29] == 29 && seq[30] == -1, "spinall.spr: Bild 30 fehlt, der Spieler liefert -1");
+}
+
+SILVER_TEST(ui_text_colors) {
+    GameData data(game_dir);
+    std::map<std::string, size_t> colors;
+    size_t unknown = 0;
+    for (const EngFile& e : all_eng(data))
+        for (const DialogReply& r : e.dialog.replies) {
+            ++colors[r.color];
+            if (!parse_text_color(r.color, nullptr)) ++unknown;
+        }
+    for (const auto& c : colors) std::printf("     %s %zu\n", c.first.c_str(), c.second);
+    check(colors.size() == 8 && unknown == 0, "genau 8 Farbnamen, alle bekannt");
+    check(colors["RED"] == 907 && colors["BLUE2"] == 790 && colors["BLUE1"] == 4, "RED 907, BLUE2 790, BLUE1 4");
+    Palette base;
+    for (int i = 0; i < 768; ++i) base.rgb[i] = uint8_t(i);
+    Palette red = text_palette(base, TextColor::Red);
+    check(red.color(15) == base.color(28) && red.color(2) == base.color(16) && red.color(1) == base.color(1),
+          "Rot: Grau 2..15 wird Rampe 16..28, Index 1 bleibt");
+}
+
+SILVER_TEST(ui_dialog_structure) {
+    GameData data(game_dir);
+    size_t events = 0, built = 0, actions = 0, questions = 0, questions_ok = 0, plus = 0, dollar = 0, bad_actions = 0;
+    for (const EngFile& e : all_eng(data)) {
+        for (const DialogEvent& ev : e.dialog.events) {
+            ++events;
+            for (size_t t = 0; t < ev.topics.size(); ++t) {
+                DialogScript s = build_dialog(e.dialog, ev.name, ev.trigger, t);
+                ++built;
+                for (const DialogStep& st : s.steps) {
+                    if (st.kind == DialogStep::Action) {
+                        ++actions;
+                        if (st.name.compare(0, 5, "BREAK") != 0 && st.name.compare(0, 6, "INTERU") != 0) ++bad_actions;
+                    }
+                }
+            }
+        }
+        for (const DialogReply& r : e.dialog.replies) {
+            if (r.name.empty()) continue;
+            if (r.name[0] == '?') {
+                ++questions;
+                std::string t = r.text;
+                while (!t.empty() && (t.back() == ' ' || t.back() == '\r' || t.back() == '\f')) t.pop_back();
+                if (!t.empty() && t.back() == '?') ++questions_ok;
+            }
+            if (r.name[0] == '+') ++plus;
+            if (r.name[0] == '$') ++dollar;
+        }
+    }
+    std::printf("     %zu Ereignisse, %zu Themenabläufe, %zu Aktionen\n", events, built, actions);
+    check(bad_actions == 0, "Einträge ohne Antwort sind nur BREAKn, INTERUPT, INTERUPn");
+    // 17 enden mit "?", die übrigen 16 sind Angebote ("Schaut euch meine Waren an!", "Für nur 30 Goldstücke.")
+    check(questions == 33 && questions_ok == 17, "33 Antworten mit ?, davon 17 mit Fragezeichen am Ende, sonst Angebote");
+    check(plus == 10 && dollar == 4, "10 Gefährtenwahlen (+), 4 Händler ($)");
+
+    // gno/boilintr: Ereignis S_DVDJAN, Skript ruft "S_DvdJan"
+    Dialog d = parse_dialog(view(read_file(data.path("levels/gno/boilintr/boilintr.eng"))));
+    DialogScript s = build_dialog(d, "S_DvdJan", "NULL");
+    check(s.topic == "DVDJAN" && s.steps.size() == 11 && s.steps[8].kind == DialogStep::Action && s.steps[8].name == "BREAK1",
+          "boilintr S_DvdJan: 11 Schritte, BREAK1 an 9. Stelle");
+    check(s.steps[0].speaker == "DAVID" && s.steps[0].color == TextColor::Blue2 && s.steps[1].color == TextColor::Red,
+          "boilintr: David BLUE2, Hauswart RED");
+
+    UiAssets assets(data);
+    DialogPanel box(assets);
+    box.start(s);
+    check(box.active() && box.page_count() == 2 && box.current_page().lines[0] == "Hallo...?", "erste Antwort: zwei Seiten");
+    size_t clicks = 0, action_seen = 0;
+    UiInput click;
+    click.left_pressed = true;
+    while (box.active() && clicks < 100) {
+        DialogAction a = box.update(click);
+        if (a.kind == DialogAction::Action && a.name == "BREAK1") ++action_seen;
+        ++clicks;
+    }
+    check(!box.active() && action_seen == 1, "Durchklicken bis zum Ende meldet BREAK1 (" + std::to_string(clicks) + " Takte)");
+
+    Dialog camp = parse_dialog(view(read_file(data.path("levels/haven/h_camptp/h_camptp.eng"))));
+    DialogScript q = build_dialog(camp, "DVDBUZ", "ACT_9");
+    box.start(q);
+    while (box.active() && !box.asking()) box.advance();
+    check(box.asking() && box.script().steps[box.step()].name == "?BUZZZ", "Händlerfrage ?BUZZZ wartet auf Ja/Nein");
+    UiInput yes = mouse_at(box.yes_rect().x + 5, box.yes_rect().y + 5);
+    yes.left_pressed = true;
+    DialogAction a = box.update(yes);
+    check(a.kind == DialogAction::Answer && a.yes && a.name == "?BUZZZ", "Klick auf den Haken: Antwort ja");
+}
+
+SILVER_TEST(ui_map_locations) {
+    GameData data(game_dir);
+    UiAssets assets(data);
+    ScriptFile map = parse_script(view(read_file(data.path("levels/map.sct"))));
+    std::vector<MapLocation> locs = parse_map_locations(map);
+    bool inside = true, named = true, entry = true, rooms = true;
+    for (const MapLocation& l : locs) {
+        inside = inside && l.x >= 0 && l.y >= 0 && l.x < 960 && l.y < 720;
+        named = named && assets.strings().has(l.name_key);
+        entry = entry && l.entry >= 0 && l.entry <= 3;
+        rooms = rooms && file_exists(data.path("levels/" + l.area + "/" + l.room + "/" + l.room + ".sct"));
+    }
+    check(locs.size() == 29, "29 Kartenorte");
+    check(locs[0].area == "haven" && locs[0].room == "h_campbt" && locs[0].name_key == "REB_CAMP" && locs[0].x == 526 &&
+              locs[0].y == 326 && locs[0].entry == 3,
+          "erster Ort: haven/h_campbt REB_CAMP bei 526,326, Wort 2 = 3");
+    check(inside, "alle Orte im Kartenbild 960x720");
+    check(named, "alle Namen stehen in global.eng");
+    check(entry, "Wort 2 ist 0 bis 3");
+    check(rooms, "alle Räume haben ein Skript");
+    bool zeros = true;
+    for (uint32_t w = 0; w < 29 * 9; w += 9) zeros = zeros && map.data_word(w + 4) == 0 && map.data_word(w + 7) == 0 && map.data_word(w + 8) == 0;
+    check(zeros, "Wörter 4, 7 und 8 sind immer 0");
+    WorldMap wm(assets);
+    wm.set_scroll(0, 0);
+    Rect r = wm.label_rect(0);
+    check(wm.location_at(r.x + 2, r.y + 2) == 0, "Beschriftung trifft ihren Ort");
+}
+
+SILVER_TEST(ui_menu) {
+    GameData data(game_dir);
+    UiAssets assets(data);
+    const UiStrings& t = assets.strings();
+    check(t.get("START") == "Neues Spiel" && t.get("LOAD") == "Laden" && t.get("OPTIONS") == "Optionen" &&
+              t.get("QUIT") == "Spiel beenden" && t.get("BACK") == "Zur\xfc""ck",
+          "global.eng: Menütexte");
+    std::printf("     %zu Texte in global.eng\n", t.size());
+    MainMenu menu(assets);
+    check(menu.buttons().size() == 4 && menu.buttons()[0].label() == "Neues Spiel", "Hauptmenü: 4 Einträge");
+    const Rect r = menu.buttons()[0].rect();
+    UiInput in = mouse_at(r.x + r.w / 2, r.y + r.h / 2);
+    in.left_down = in.left_pressed = true;
+    menu.update(in);
+    in.left_down = in.left_pressed = false;
+    in.left_released = true;
+    check(menu.update(in).kind == MenuAction::NewGame, "Klick auf Neues Spiel liefert NewGame");
+    const Rect q = menu.buttons()[3].rect();
+    in = mouse_at(q.x + q.w / 2, q.y + q.h / 2);
+    in.left_down = in.left_pressed = true;
+    menu.update(in);
+    in.left_down = in.left_pressed = false;
+    in.left_released = true;
+    menu.update(in);
+    check(menu.page() == MainMenu::Page::ConfirmQuit, "Spiel beenden fragt nach");
+    UiInput esc;
+    esc.key_pressed[kKeyEscape] = true;
+    menu.update(esc);
+    check(menu.page() == MainMenu::Page::Main, "Esc geht zurück");
+}
+
+SILVER_TEST(ui_hud_bars) {
+    check(health_bar_frame(1.0) == 23 && health_bar_frame(0.5) == 25 && health_bar_frame(0.1) == 27, "Leben grün bis dunkelrot");
+    check(magic_bar_frame(1.0) == 18 && magic_bar_frame(0.0) == 22, "Magie weiß bis dunkelblau");
+    GameData data(game_dir);
+    UiAssets assets(data);
+    const SpriteSet& panel = assets.sprites("c_panel");
+    check(panel.size() == 30 && panel.frame(17).width == 22 && panel.frame(18).width == 20 && panel.frame(28).width == 20,
+          "c_panel: Hintergrund 22 breit, Füllungen 20 breit");
+    Hud hud(assets);
+    PartyView p;
+    p.heroes.resize(2);
+    Rect r = hud.portrait_rect(1);
+    UiInput in = mouse_at(r.x + 3, r.y + 3);
+    in.left_pressed = true;
+    HudAction a = hud.update(in, p);
+    check(a.kind == HudAction::SelectHero && a.hero == 1, "Klick aufs Porträt wählt den Helden");
+}
