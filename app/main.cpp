@@ -2,6 +2,7 @@
 //   silver.exe [-data <spielverzeichnis>] [-room gebiet/raum [-overlay] [-scroll x,y] | -raw levels/menu.raw |
 //              -sprite sprites/mouse.spr | -model chars/david/david.chr [-anim chars/anims/run.anm] [-model-yaw grad]]
 //              [-scale n] [-quit s] [-shot datei.bmp] [-shot-at s] [-script-trace gebiet/raum]
+//              [-sound sound/hoot.wav] [-music VERDANTE]
 // -script-trace schreibt die Skriptaufrufe eines Raums (Skript 0 und 50 Takte) nach silver.log (app/script_trace.h).
 // Ohne -data: Verzeichnis der Exe. Ohne Ansicht: Titelbild levels/menu.raw.
 // Tasten: bei -room blättert Bild auf/ab durch alle Räume, Pfeile scrollen, Tab schaltet die Überlagerung der
@@ -19,6 +20,7 @@
 #include "assets/image.h"
 #include "assets/room_pak.h"
 #include "assets/sprite_sheet.h"
+#include "audio_preview.h"
 #include "core/file.h"
 #include "core/log.h"
 #include "gfx/surface.h"
@@ -46,6 +48,8 @@ struct Options {
     bool overlay = false;
     int scroll_x = 0, scroll_y = 0;
     std::string script_trace;
+    std::string sound;
+    std::string music;
 };
 
 Options parse_options() {
@@ -70,6 +74,8 @@ Options parse_options() {
         else if (a == "-shot") o.shot = next();
         else if (a == "-shot-at") o.shot_at = std::atof(next().c_str());
         else if (a == "-overlay") o.overlay = true;
+        else if (a == "-sound") o.sound = next();
+        else if (a == "-music") o.music = next();
         else if (a == "-scroll") std::sscanf(next().c_str(), "%d,%d", &o.scroll_x, &o.scroll_y);
         else if (a == "-script-trace") o.script_trace = next();
         else throw std::runtime_error("unbekannte Option " + a);
@@ -132,6 +138,7 @@ int run() {
     }
 
     Window win("Silver (re-silver)", 640 * opt.scale, 480 * opt.scale);
+    AudioPreview audio(win.handle(), data, opt.sound, opt.music);
     const DWORD start = GetTickCount();
     bool shot_done = opt.shot.empty();
     bool page_held = false;
