@@ -245,6 +245,12 @@ std::vector<uint8_t> SaveAccess::save(const GameSession& s) {
     w.count(magic.size());
     w.bytes.insert(w.bytes.end(), magic.begin(), magic.end());
 
+    // Version 5: Kampf (Kämpfer je Figur mit Seite, KI, Ausrüstung, laufendem Angriff, Zeitpunkten; Zufall;
+    // Gruppe tot). Leer, wenn die Session einen fremden CombatSink hat.
+    std::vector<uint8_t> combat;
+    if (s.combat_) s.combat_->write_state(combat);
+    w.count(combat.size());
+    w.bytes.insert(w.bytes.end(), combat.begin(), combat.end());
     // Version 6: Handlung (Eingangstür, besuchte Räume, Karte, Türmerker, 193 unterwegs).
     std::vector<uint8_t> story;
     s.story_->write_state(story);
@@ -405,6 +411,12 @@ void SaveAccess::load(GameSession& s, ByteView state) {
         magic_state = r.take(r.count(0));
         s.magic_->read_state(magic_state, false);  // nur prüfen
     }
+    ByteView combat_state;
+    const bool has_combat = version >= 5;
+    if (has_combat) {
+        combat_state = r.take(r.count(0));
+        if (s.combat_ && combat_state.size) s.combat_->read_state(combat_state, false);  // nur prüfen
+    }
     ByteView story_state;
     const bool has_story = version >= 6;
     if (has_story) {
@@ -470,6 +482,11 @@ void SaveAccess::load(GameSession& s, ByteView state) {
     d.serial_ = serial, d.next_speech_ = next_speech;
     if (has_items && s.sinks_.items) s.sinks_.items->load_state(items_state);
     if (has_magic) s.magic_->read_state(magic_state, true);
+    // Kampf: nach den Figuren (Fighter::info kommt aus ihnen). Ältere Stände: Kämpfer neu anlegen.
+    if (s.combat_) {
+        if (has_combat && combat_state.size) s.combat_->read_state(combat_state, true);
+        else s.combat_->rebuild_from_actors();
+    }
     if (has_story) {
         s.story_->read_state(story_state, true);
     } else {

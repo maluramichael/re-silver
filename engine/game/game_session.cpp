@@ -136,6 +136,7 @@ void GameSession::reset_state() {
     vars_.clear();
     init_scene_fields();
     magic_->reset();
+    sinks_.combat->attach(*this);  // Kampfzustand zurücksetzen
     story_->reset();
 }
 

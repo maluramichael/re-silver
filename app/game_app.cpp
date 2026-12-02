@@ -1,6 +1,7 @@
 #include "game_app.h"
 #include "game_dialog.h"
 #include "game_items_ui.h"
+#include "game_combat.h"
 #include "game_story.h"
 
 #include <windows.h>
@@ -605,10 +606,16 @@ int run_game_app() {
     };
     ui::MouseCursor cursor(assets.sprites("mouse"));
     GameRenderer renderer(data);
+    std::unique_ptr<InputScheme> input_scheme(opt.controls == "modern" ? static_cast<InputScheme*>(new ModernInput)
+                                                                        : new ClassicInput);
+    InputScheme& input = *input_scheme;
+    MagicInput magic_input(opt.magic_modern || opt.controls == "modern" ? MagicInput::Scheme::Modern
+                                                                         : MagicInput::Scheme::Classic);
+    bool party_dead = false;
+    install_combat_signals(g, &party_dead);
+    log_line("Steuerung: %s", opt.controls.c_str());
     GameMapOverlay map_overlay(assets);
     GameMovieOverlay movie_overlay(data);
-    ClassicInput input;
-    MagicInput magic_input(opt.magic_modern ? MagicInput::Scheme::Modern : MagicInput::Scheme::Classic);
     Surface screen(out_w, out_h);
 
     const bool scripted = !opt.input.empty();
@@ -641,7 +648,18 @@ int run_game_app() {
             in.ui.time = double(frame) / kTicksPerSecond;
             while (next_event < events.size() && events[next_event].tick <= frame) {
                 const ScriptEvent& e = events[next_event++];
-                if (e.kind == "press" || e.kind == "rpress" || e.kind == "move") script_mx = e.x, script_my = e.y;
+                if (e.kind == "press" || e.kind == "rpress" || e.kind == "move" || e.kind == "down" ||
+                    e.kind == "rdown" || e.kind == "drag")
+                    script_mx = e.x, script_my = e.y;
+                if (e.kind == "down") in.ui.left_pressed = script_left = true;
+                if (e.kind == "rdown") in.ui.right_pressed = script_right = true;
+                if (e.kind == "up") in.ui.left_released = true, script_left = false;
+                if (e.kind == "rup") in.ui.right_released = true, script_right = false;
+                if (e.kind == "ctrl") script_ctrl = e.key != 0;
+                if (e.kind == "shift") script_shift = e.key != 0;
+                if (e.kind == "hold") script_keys[e.key & 0xff] = true, in.ui.key_pressed[e.key & 0xff] = true;
+                if (e.kind == "release") script_keys[e.key & 0xff] = false;
+                if (e.kind == "press") in.ui.left_pressed = in.ui.left_down = true, in.ctrl = in.ctrl || e.ctrl;
                 if (e.kind == "clickzone") {
                     for (const RoomZone& z : g.room().zones) {
                         float zx = 0, zy = 0, zd = 0;
@@ -653,7 +671,6 @@ int run_game_app() {
                         break;
                     }
                 }
-                if (e.kind == "press") in.ui.left_pressed = in.ui.left_down = true, in.ctrl = e.ctrl;
                 if (e.kind == "orb") g.submit(Command::select_orb(e.x, e.y));
                 if (e.kind == "rpress") in.ui.right_pressed = in.ui.right_down = true;
                 if (e.kind == "key") in.ui.key_pressed[e.key & 0xff] = true;
@@ -819,8 +836,8 @@ constexpr int64_t kGameOverDelayTicks = 40;  // Todesanimation des letzten Helde
 struct GameView::Impl {
     Impl(const GameData& d, AudioDevice* device)
         : data(d), db(load_game_database(d)), items(db, load_items_data(d)),
-          audio(device ? new DeviceAudio(*device, d) : nullptr), session(d, sinks_for(audio.get(), &items)), assets(d),
-          hud(assets), cursor(assets.sprites("mouse")), renderer(new GameRenderer(d)), dialog_view(assets),
+          audio(device ? new DeviceAudio(*device, d) : nullptr), session(d, sinks_for(audio.get(), &items, &bot)),
+          assets(d), hud(assets), cursor(assets.sprites("mouse")), renderer(new GameRenderer(d)), dialog_view(assets),
           items_ui(d, assets, items), map_overlay(assets) {
         for (const std::string& w : items.data().warnings) log_line("Gegenstände: %s", w.c_str());
         Viewport view;
@@ -861,9 +878,11 @@ struct GameView::Impl {
     std::unique_ptr<GameRenderer> renderer;
     GameDialogView dialog_view;
     GameItemsUi items_ui;
+    std::unique_ptr<InputScheme> input;
+    std::unique_ptr<MagicInput> magic_input;
+    bool bot_on = false;
+    bool modern = false;
     GameMapOverlay map_overlay;  // Weltkarte (docs/module-handlung.md)
-    ClassicInput input;
-    MagicInput magic_input{MagicInput::Scheme::Classic};
     std::string last_room;
     int64_t dead_ticks = 0;  // Takte seit dem Tod der Gruppe
 };

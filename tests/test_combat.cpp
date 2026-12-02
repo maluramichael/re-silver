@@ -79,7 +79,7 @@ struct Arena {
 SILVER_TEST(combat_data) {
     GameData data(game_dir);
     GameSession s(data);
-    s.new_game();
+    s.start_in(GameSession::kHomeRoom);  // new_game() beginnt mit dem Vorspiel ohne David
     const Actor* d = s.primary_actor();
     check(d && d->set && !d->set->provisional && d->set->info, "David kommt aus engine/gamedata (nicht vorläufig)");
     check(d && d->handle_id == 65536, "David: Figurnummer 65536 aus charstat.sct");

@@ -25,6 +25,7 @@ class GameApiImpl;
 class SaveAccess;  // game/savegame.cpp: liest und setzt den ganzen Zustand für Spielstände
 class DialogRunner;
 class MagicSystem;
+class CombatSystem;
 class Story;  // game/story.h: Raumwechsel aus Skripten, Karte, Filme, Spielende
 struct SceneChange;
 
@@ -227,6 +228,7 @@ private:
     friend class SaveAccess;
     friend class DialogRunner;
     friend class MagicSystem;
+    friend class CombatSystem;
     friend class Story;
 
     void reset_state();
@@ -254,6 +256,8 @@ private:
     CombatSink null_combat_;
     ItemSink null_items_;
     DialogSink null_dialog_;
+    std::unique_ptr<CombatSink> own_combat_;   // CombatSystem, wenn kein Sink übergeben wurde
+    CombatSystem* combat_ = nullptr;           // own_combat_ oder ein übergebenes CombatSystem
     MovieSink null_movie_;
     LevelTable levels_;
     CharacterLibrary chars_;

@@ -16,6 +16,7 @@
 #include "assets/game_data.h"
 #include "assets/script.h"
 #include "check.h"
+#include "game/combat.h"
 #include "core/file.h"
 #include "game/animation_set.h"
 #include "game/dialog_runner.h"
@@ -44,8 +45,8 @@ uint32_t global_index(const char* name) {
 
 // Spielt Takte wie ein geduldiger Spieler: Filme laufen sofort durch (auto_movies), Zeilen ohne Sprache werden nach
 // 2 s weitergeklickt, Fragen mit Ja beantwortet, Gefährtenwahl bestätigt, Händler geschlossen. Optional: alle 100
-// Takte die Klickflächen des Raums anklicken, Gegner entfernen (Kampf gewonnen, bis der Kampf-Baustein da ist),
-// eigener Eingriff je Takt.
+// Takte die Klickflächen des Raums anklicken, Gegner entfernen (Kampf gewonnen), Helden heilen (Proben, die Raumwechsel
+// prüfen und nicht den Kampf: seit dem Kampf-Baustein greifen Gegner unterwegs an), eigener Eingriff je Takt.
 struct Driver {
     GameSession& s;
     std::vector<std::string> movies;
@@ -55,6 +56,7 @@ struct Driver {
     bool auto_movies = true;
     bool zones = false;
     bool kill = false;
+    bool heal = false;
     std::function<void(Driver&)> each;
     int n = 0;
 
@@ -91,6 +93,10 @@ struct Driver {
         if (kill && n > 100)
             for (const auto& kv : s.actors())
                 if (kv.second.enemy) s.actor_mut(kv.first)->gone = true;
+        if (heal && s.combat())
+            for (const PartyMember& m : s.party())
+                if (const Actor* a = s.actor(m.handle))
+                    if (!a->dead && a->hp < a->hp_max) s.combat()->heal(m.handle, a->hp_max);
         if (each) each(*this);
         s.tick();
         if (s.has_room() && s.room().name != rooms.back()) rooms.push_back(s.room().name);
@@ -394,6 +400,7 @@ SILVER_TEST(story_probes) {
         Driver d(s);
         if (p.setup) p.setup(d);
         if (std::string(p.how) == "Ausgang") {
+            d.heal = true;
             auto go = use_exit_to(p.zone);
             d.each = [go](Driver& dd) {
                 if (dd.n % 200 == 20 && !dd.s.dialog().active()) go(dd);
@@ -403,6 +410,11 @@ SILVER_TEST(story_probes) {
         std::string mv;
         for (const std::string& m : d.movies) mv += " " + m;
         if (ok) reached.insert(p.zone);
+        if (!ok && s.primary_actor()) {
+            const Actor& h = *s.primary_actor();
+            std::printf("     Held: HP %d, tot %d, im Kampf %d, Ausgang %d, Weg %zu\n", int(h.hp), int(h.dead), int(h.engaged),
+                        h.pending_exit, h.path.size());
+        }
         check(ok, std::string(p.zone) + ": " + p.room + " Zustand " + num(p.state) + " (" + p.how + "): " + d.path() +
                       " nach " + num(s.ticks()) + " Takten" + (mv.empty() ? "" : ", Filme:" + mv));
         if (std::string(p.zone) == "haven")
@@ -429,7 +441,18 @@ SILVER_TEST(story_send_char) {
     s.tick();
     s.story().send_char(s.primary_actor()->handle, "winter/palace33", 65539);
     Driver d(s);
+    d.heal = true;
+    // Ein Treffer (Trefferanimation, combat.cpp play_combat_anim) löscht das Ausgangsziel, die Umlenkung bleibt
+    // vorgemerkt: wie ein Spieler den Ausgang erneut anklicken.
+    const int exit_no = e->exit;
+    d.each = [exit_no](Driver& dd) {
+        const Actor* h = dd.s.primary_actor();
+        if (dd.n % 50 == 0 && h && !h->dead && h->pending_exit < 0) dd.s.submit(Command::use_exit(exit_no, true));
+    };
     const bool ok = d.run(1500, [&] { return s.room().name != "chains/cells"; });
+    if (!ok && s.primary_actor())
+        std::printf("     Held: HP %d, tot %d, im Kampf %d, Ausgang %d\n", int(s.primary_actor()->hp),
+                    int(s.primary_actor()->dead), int(s.primary_actor()->engaged), s.primary_actor()->pending_exit);
     check(ok && s.room().name == "winter/palace33" && s.story().entry_door() == -1,
           "Held auf dem Weg zum Ausgang (nach " + exit_target + ") kommt in winter/palace33 an (" + d.path() + ")");
     GameSession t(data);

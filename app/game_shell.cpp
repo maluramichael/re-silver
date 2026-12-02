@@ -530,7 +530,8 @@ int run_game_shell() {
                     flow.game_completed();
                     break;
                 }
-                if (ev_die || party_defeated(game->session())) {
+                // Tod der Gruppe (CombatSystem, nach der Todesanimation) oder Ereignis "die" im Eingabeskript.
+                if (ev_die || game->party_dead() || party_defeated(game->session())) {
                     flow.party_defeated();
                     game_menu.open(ui::GameMenu::Mode::GameOver, false);
                 }
@@ -594,6 +595,8 @@ int run_game_shell() {
                 stop_sounds();
                 game.reset(new GameView(data, device.get()));
                 game->set_energy_bars(settings.energy_always);
+                game->set_modern_controls(settings.controls == Settings::ControlScheme::Modern);
+                game->set_combat_bot(opt.combat_bot);
                 story_movies = MovieRequests();
                 game->session().set_movie_sink(&story_movies);
                 game->new_game();
