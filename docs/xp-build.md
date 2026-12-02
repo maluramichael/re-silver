@@ -67,9 +67,26 @@ Jeder Meilenstein endet mit einem Lauf auf dem Entwicklungsrechner (`-shot`) und
 | 6 | Ton: WAV über DirectSound, Sprachausgabe zu den Dialogen, Musik | Schritte, Stimmen, Musik | Baustein fertig (alle 3.231 WAV, Musik, Tontabelle, Sprachdateien zu Antworten); Anbindung an das Spiel offen |
 | 7 | Zwischensequenzen: eigener Smacker-Decoder für die SMK (Intro, Raumanimationen) | Intro läuft, animierte Raumteile bewegen sich | Smacker fertig (alle 362, Raumanimationen an Skriptlage); AVI-Wandlung läuft (dritte Runde) |
 | 8 | Ganzes Spiel: Ablauf vom Intro über Menü und alle Gebiete bis zum Abspann, Speichern und Laden, Gefährten, Händler | das Spiel lässt sich von Anfang bis Ende durchspielen | offen |
-| 9 | Koop-Mehrspieler (02.12.2026: "Kirsche auf der Sahne, ganz am Ende", erst nach Meilenstein 8) | zwei bis drei Spieler spielen die Geschichte gemeinsam im LAN | offen |
+| 9 | Moderne Steuerung, Breitbild, 4K (02.12.2026) | WASD und Aktionstasten statt Klicken und Mausschwingen; Spiel in 16:9 bis 3840x2160 mit scharfen Figuren | offen |
+| 10 | Koop-Mehrspieler (02.12.2026: "Kirsche auf der Sahne, ganz am Ende", erst nach allen anderen) | zwei bis drei Spieler spielen die Geschichte gemeinsam im LAN | offen |
 
-### Meilenstein 9: Koop (Planskizze, erst ganz am Ende)
+### Meilenstein 9: Moderne Steuerung, Breitbild, 4K (Planskizze)
+
+Moderne Steuerung (wählbar im Optionsmenü, klassisch bleibt Vorgabe wie im Original):
+- Laufen mit WASD relativ zur Raumkamera (Bildschirm oben = in die Tiefe des Bildes, Richtung aus der Kamera aus PAK-Abschnitt 5 abgeleitet), Umschalt rennt. Bewegung als Richtungsbefehl mit Gleiten an den Rändern des NavMesh, keine Wegsuche. Ausgänge löst das Hineinlaufen in die Ausgangsfläche aus.
+- Aktionstasten statt Klick und Mausschwung: Schlag, Schwung links, Schwung rechts, Ausfall, Rückhand, Spezialangriff, Ausweichen, Schild halten, Fernkampf, Zauber auf Kugel 1 bis 8. Ziel automatisch: nächster Gegner im Blickkegel, Wechsel mit einer Taste. Kreismenü und Inventar auf Tasten, Pause.
+- Belegung frei änderbar (Optionsmenü, gespeichert). Spielpad optional: über die winmm-Joystick-Schnittstelle (auf XP vorhanden), XInput nur, wenn die DLL zur Laufzeit gefunden wird.
+- Technik: Eingabeschemata setzen Tasten in dieselben `Command`-Objekte um, die Logik kennt nur Befehle (passt zur Koop-Vorarbeit).
+
+Breitbild und 4K:
+- Ausgabeauflösung frei (Fenster und Vollbild, z. B. 1920x1080, 2560x1440, 3840x2160), Seitenverhältnis 4:3 oder 16:9/16:10.
+- Breitbild: Räume mit größerem Hintergrund als 640x480 (129 von 308 PAK, `docs/formate.md`) zeigen mehr vom Raum statt zu scrollen; schmalere Räume stehen mittig mit Rand (wählbar: Rand, leicht gezoomt). Die Hintergründe sind fest vorgerendert, mehr Bild als im PAK gibt es nicht.
+- Scharfe Figuren: 3D-Figuren werden in Ausgabeauflösung gerastert (Kamera skaliert), nur der Hintergrund und die Verdeckungsmasken werden hochskaliert. Filter für den Hintergrund wählbar (Pixel, glatt, eigener Kantenfilter); keine fremden Filter mit unpassender Lizenz.
+- Oberfläche an den Bildrändern verankert und ganzzahlig skaliert (Sprites 2x, 3x), Schriften ebenso.
+- Ausgabe: GDI reicht bis etwa 1080p; für 4K wahlweise Direct3D 9 (auf XP vorhanden) zum Hochskalieren und Anzeigen, GDI als Rückfall. Auf XP-Hardware ist 4K kaum zu erwarten, dieselbe Exe läuft aber auch auf aktuellen Windows-Rechnern.
+- Vorarbeit ab jetzt: Logik und Szene ohne feste 640x480, Sichtfenster und Ausgabeauflösung als Parameter.
+
+### Meilenstein 10: Koop (Planskizze, erst ganz am Ende)
 
 - Idee: Silver führt bis zu drei Helden gleichzeitig (Handbuch: Auswahl mit 1 bis 3). Jeder Mitspieler steuert einen Helden der Gruppe, der Gastgeber den Rest; ohne Mitspieler bleibt alles wie im Einzelspiel.
 - Gastgeber führt allein Spiellogik, Skript-VM, Gegner-KI und Zufall; Mitspieler schicken nur Eingaben (Ziele, Angriffe, Kreismenü-Aktionen) und bekommen Zustandsänderungen (Lagen, Animationen, Treffer, Inventar, Raumwechsel). Das verträgt Unterschiede in Bildrate und Rechenleistung besser als Gleichschritt (Lockstep) und passt dazu, dass die Raumskripte Spielvariablen global ändern.
