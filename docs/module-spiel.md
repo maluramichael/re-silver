@@ -77,7 +77,8 @@ Bedient von `GameApiImpl` (Bedeutung nach silver-sct, vermutet, wo nicht anders 
 | Ton | 162 `play_loaded_sound`, 189 `load_sound_set`, 200 `play_bgm`, 88 `stop_bgm`, 284, 293 | `play_bgm` gibt 1 zurück, wenn das Stück wechselt, 0 bei gleichem Namen (davhouse: `if(play_bgm("VERDANTE"))`); Kennungen vergibt die Logik |
 | Kamera | 255 `force_scroll_to_pos`, 94 `is_not_force_scrolling` | Zwangsrollen 16 Pixel je Takt, danach folgt die Kamera wieder dem Helden |
 | Sonstiges | 273/118 Eingabesystem, 205 `log_string` | Eingabesystem nur gemerkt; ob 2 die Spielereingabe sperrt, ist offen |
-| Platzhalter | Gegenstände 6, 48, 154, 181, 184 (`ItemSink`); Kampf 67, 150, 151, 199 (`CombatSink`, Gegner als Figuren); Dialog 75: seit der Dialog-Runde umgesetzt (`engine/game/dialog_runner`, `docs/module-dialoge.md`) | Gegenstände und Kampf: nächste Runde |
+| Gegenstände | 6, 48, 96, 97, 154, 174 bis 176, 181, 182, 184, 202, 229, 247, 249 über `ItemSink` an `ItemSystem` | `docs/module-gegenstaende.md` |
+| Platzhalter | Kampf 67, 150, 151, 199 (`CombatSink`, Gegner als Figuren); Dialog 75 (`DialogSink`, gilt als sofort beendet) | nächste Runde |
 
 Alles andere geht an `NullApi::unhandled` (zählt, Standardwerte, Zufall und Zeitgeber aus `engine/script/null_api.h`) und erscheint am Ende im Log (`Skriptfunktionen ohne Umsetzung`). Die Platzhalter zählen dort mit. Häufig ohne Umsetzung (30 Räume je 100 Takte: 2.011 Aufrufe): 138, 211 (Zufall, absichtlich NullApi), 297/213 (Zeitgeber, NullApi), 13, 19, 106, 288.
 
@@ -152,5 +153,5 @@ Offen: Startraum in der Exe und was davor läuft; echte Figurnummern (charstat.s
 1. engine/gamedata anbinden (Spieldaten liegen vor, `docs/module-spieldaten.md`): `resolve_animations` und die Figurnummern ersetzen, `CombatSink::enemy_character` mit der Gegnertabelle füllen.
 2. Dialoge: erledigt (`docs/module-dialoge.md`); Skript 1 läuft während des Dialogs weiter, Eingabesystem 4.
 3. Kampf mit Strg-Gesten und `Command::Action`, Gegner-KI (`play_char_ai_script`, Generatoren).
-4. Gegenstände, Kreismenü und Inventar an `ItemSink`.
+4. Gegenstände, Kreismenü und Inventar an `ItemSink`: erledigt, `docs/module-gegenstaende.md`.
 5. Modernes Steuerschema und Breitbild nach den Vorbereitungen oben.

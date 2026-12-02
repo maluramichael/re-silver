@@ -1,0 +1,139 @@
+# Modul Gegenstände: Rucksack, Ausrüstung, Gegenstände im Raum, Schlösser, Handel
+
+Stand 02.12.2026, GOG-Fassung 1.23 deutsch. Die Gegenstände der Spiellogik: Skriptfunktionen der Gruppe Gegenstand, Rucksack und Ausrüstung je Held, Gegenstände am Boden und bei Figuren, Gold und Munition, verschlossene Türen, Händler, Zustand für den Spielstand. Dazu die Oberfläche im Spiel (Kreismenü, Inventar, Handelsfenster, Handzeiger, Modelle am Boden und in der Hand). Test `tests/test_items.cpp` (Filter `items_`).
+
+"Belegt" heißt: an den Spieldaten oder den Skripten geprüft, steht im Test. "Vermutet" heißt: Deutung ohne Gegenprobe am Original. "Eigene Regel" heißt: nicht belegbar, im Handbuch begründete Festlegung. "Offen" heißt: unbekannt.
+
+## Quellen
+
+- Spieldaten: `chars/items/weapons.sct` (`item_table`, `ammo_list_p`), `chars/door_key.sct` (`door_key_table_p`), Raumskripte, Figurenmodelle.
+- silver-reversing-sct (ohne Lizenz, nur gelesen): `docs/catalog/functions.md`, `func_refs/*.md` der Funktionen 6, 48, 96, 97, 154, 174, 175, 176, 181, 182, 184, 202, 229, 247, 249, 253, `gamevars.md` (`door_key_table_p`, `universal_inventory_p`, `items_bought`, `open_all_doors`), `items.md`, die Übersetzungen `out/davhouse.tsct`, `davinner.tsct`, `boilintr.tsct`, `boilarea.tsct`, `screen3.tsct`, `adesew02.tsct`, `adesew11.tsct`, `swamp2.tsct`, `gnolast.tsct`, `exbarrac.tsct`, `door_key.tsct`, `weapons.tsct` zum Verständnis. Nichts übernommen, nichts ausgeführt.
+- Handbuch (`manual.pdf`): S. 9 (Aufheben, Truhen, Schlösser, Story-Gegenstände), S. 10 bis 13 (Kreismenü, Untermenüs, Kugeln), S. 14 (Schnelltasten), S. 16 (Händler, Tränke und Phiolen).
+- Erhebungen mit Python über silver-sct `out/*.tsct` (Skripte im Scratchpad, nicht im Repo): alle 563 `add_item_to_char`-Aufrufe nach Argumenten ausgezählt.
+
+## Aufbau
+
+| Datei | Inhalt |
+|---|---|
+| `engine/game/items_state.h/.cpp` | `ItemsState`: alle Gegenstände (`ItemInstance`), Gold, Munition, aufgeschlossene Türen, aufgehobene Fundorte, Trankwirkungen; `write`/`read` (Binärform mit Kennung "ITEM" und Fassung 1), `hash` |
+| `engine/game/items_data.h/.cpp` | `ItemsData`: Schlösser aus `door_key.sct`, Munitionsarten aus `ammo_list_p` (mit der VM gelesen wie engine/gamedata) |
+| `engine/game/items_system.h/.cpp` | `ItemSystem : ItemSink`: Skriptfunktionen, Handlungen (geben, benutzen, ausrüsten, tauschen, ablegen, aufheben, Truhe öffnen, aufschließen, kaufen), Takt |
+| `engine/game/items_view.h/.cpp` | `fill_item_view`: Gegenstände in `ui::PartyView` für Kreismenü, Inventar und HUD |
+| `app/game_items_ui.h/.cpp` | `GameItemsUi`: Eingabe und Darstellung im Fenster |
+
+Haken in gemeinsamen Dateien (klein und abgegrenzt):
+
+- `engine/game/sinks.h`: `ItemSink` bekommt `item_call` (mit Rückgabe), `tick`, `exit_locked`; die alte `item_event` entfällt (nur game_api_impl rief sie).
+- `engine/game/game_api_impl.h/.cpp`: die 16 Funktionen der Gruppe gehen über `item()` an die Senke; bedient sie nicht, zählt der Aufruf wie bisher als Platzhalter.
+- `engine/game/game_session.h/.cpp`: `mutable_actor()` (Leben, Magie, Animation beim Essen, Trinken, Aufheben), `sinks_.items->tick()` am Ende des Takts, `exit_blocked` fragt `exit_locked`.
+- `app/game_app.cpp`: `ItemSystem` als Senke, `items.new_game()` vor dem neuen Spiel, Schalter `-item`, `-equip`, `-gold`, `-drop`, `GameItemsUi` vor HUD und Eingabeschema, Anhänge und Bodenmodelle in `GameRenderer::draw`, Overlays und Mauszeiger.
+
+`ItemSystem` ist deterministisch und ohne Fenster: kein Zufall, Zeit nur in Takten. Anders als die übrigen Senken bestimmt es den Skriptablauf mit (Rückgaben von `create_item` usw.), darum lebt es in `engine/game`.
+
+## Gegenstand, Ort, Kennung
+
+Ein Gegenstand (`ItemInstance`) hat eine Kennung für die Skripte (`kItemBase` 0x00b00000 + n, eigene Wahl zwischen NullApi und Figuren), die Gegenstandsnummer (Index in `item_table`, `docs/module-spieldaten.md`), Menge, Ort und Zustand. Orte: im Rucksack eines Helden (Schlüssel = Ordner der Figur, "david", bleibt über Räume und Spielstände gleich), bei einer Figur im Raum (Händler, Gegner, Truhe; Kennung der Figur), am Boden eines Raums ("gebiet/raum" und Lage), verbraucht. Verbrauchte bleiben in der Liste, damit Kennungen nie doppelt vergeben werden.
+
+Stapel (eigene Regel nach Handbuch S. 11 "the amount you are carrying"): Nahrung, Tränke, Phiolen und die blaue Magiekugel stapeln sich je Held. Gold (85) und Köcher (108, 109) sind keine Gegenstände im Rucksack, sondern Vorrat der Gruppe (Handbuch S. 12: Gold und Pfeile im Inventar). Wurfwaffen (Messer 9, Äxte 12, Bomben 13) liegen einmal im Rucksack, die Menge zählt als Munition.
+
+## Skriptfunktionen
+
+| Nr | Name (Katalog) | Umsetzung | Beleg |
+|---|---|---|---|
+| 6 | `add_item_to_char(Figur, Nummer, a, b)` | Held: in seinen Rucksack; andere Figur: bei ihr. Rückgabe Kennung. `a` Bit 0 = ausgerüstet, hohes Halbwort = Menge; `b` ungleich 0 = behalten (nicht fallen lassen) | Menge belegt: alle 47 Aufrufe mit Gold (85) tragen im hohen Halbwort 5, 15, 25, 50, 100, 125, 200, 300, das niedrige ist immer 0x0201 (Erhebung, Test mit 0x00320201 = 50). Sonst ist `a` 0 (167) oder 1 (281), `b` 0 (380) oder 1 (138). "Ausgerüstet" vermutet nach chartemp (Hauptmann Schwert 17 und Schild 48 mit 1). "Behalten" vermutet: 1 nur bei Waffen nachgebauter Helden (ndavid, nrichard, Nemesis) |
+| 48 | `create_item(Nummer)` | Stück dieser Art im Rucksack der Gruppe, sonst 0. Legt nichts an | belegt im Ablauf: adesew02 `valve = create_item(98); if(valve != 0)`, das Ventil liegt in adesew01 per `put_item_in_position`; davhouse fragt `if(create_item(16))` und dann `get_char_item_if_equiped`. Der Katalogname führt in die Irre |
+| 96 | `fn_96(Figur, Gegenstand)` | ablegen | vermutet: gnolast und moss rufen es direkt vor dem Abgeben (182, 181) |
+| 97 | `char_remove_magic_and_weapons(Figur)` | Handwaffe, Fernwaffe, Kugel, magischer Gegenstand abgelegt (bleiben im Rucksack) | Name nach Katalog, "ablegen statt wegnehmen" vermutet |
+| 154 | `put_item_in_position(Lage, Nummer, a, Menge)` | legt in den Raum, Rückgabe Kennung; derselbe Gegenstand an derselben Stelle wird nicht doppelt gelegt; ein dort aufgehobener kommt nicht wieder (eigene Regel, `ItemsState::taken`) | Menge im hohen Halbwort von Argument 4 belegt (swamp2: 0x01F40201 = 500 Gold) |
+| 174 | `get_char_item_if_equiped(Figur, Nummer)` | Kennung, wenn die Figur die Art ausgerüstet hat | davhouse, gnolast, moss |
+| 175 | `fn_175(Nummer)` | Stück dieser Art am Boden des Raums, sonst 0 | vermutet nach swamp2 (holt den Goldbeutel aus dem Raum oder legt ihn), screen7, mill1 (wartet, bis Kugel 3 da und dann weg ist) |
+| 176 | `get_char_item_if_exists(Figur, Nummer)` | Held: im Rucksack der ganzen Gruppe (vermutet, Handbuch S. 12 "items that the party is carrying"); andere Figur: bei ihr | burntedg (Stadtschlüssel), h_campbt |
+| 181 | `remove_item_from_pie(Gegenstand)` | eins aus dem Rucksack nehmen | adesew02 (Ventil benutzt), moss (Teddy abgegeben), wiztower |
+| 182 | `fn_182(Figur, Gegenstand)` | der Figur abnehmen | vermutet: gnolast nimmt dem Großvater das Schwert, bevor `remove_char` ihn entfernt; cld_rd_3 und river geben Story-Gegenstände ab |
+| 184 | `load_item(Nummer)` | bedient ohne Wirkung (Modelle lädt die Darstellung bei Bedarf) | 78 Aufrufe, fast nur Gegnerwaffen |
+| 202 | `fn_202(Figur, Gegenstand, 0)` | Figur nimmt den Gegenstand vom Boden | vermutet: h_oracle, ice_tomb (Kugel, die `put_item_in_position` hinlegte), secret |
+| 229 | `toggle_or_use_char_item(Figur, Gegenstand)` | Held: benutzen wie im Kreismenü; andere Figur: ausrüsten umschalten | Name nach Katalog |
+| 247 | `fn_247(Kugel, Stufe)` | Stufe der Kugel setzen | vermutet: Blitz mit 1 und 2 in s_throne, teleroom |
+| 249 | `fn_249(Gegenstand, 100)` | Gegenstand oben rechts zeigen (Handbuch S. 9), Dauer in Takten | vermutet: folgt in allen 11 Aufrufen direkt auf ein Geben |
+| 253 | `fn_253(Figur, Gegenstand)` | Platzhalter | offen |
+
+Wenn eine Figur nicht auflösbar ist und das Argument 0 lautet (`gamevar control_char_p` ohne Wert), gilt der gesteuerte Held (eigene Wahl).
+
+Lauf über jeden vierten Raum (70 Räume je 10 Takte, Test `items_rooms`): keine Ausnahme, keine Gegenstandsfunktion als Platzhalter; 13 Räume legen Gegenstände hin, in 44 tragen Figuren welche.
+
+## Neues Spiel
+
+Kein Skript gibt David seine Anfangsausrüstung. davhouse act1 fragt `create_item(16)` und `get_char_item_if_equiped(HDAVID, 16)`, sonst sagt der Großvater "Wir vergeuden Zeit! Wo ist dein Schwert?" (`S_DVDSWO`, aus davhouse.eng gelesen), später ebenso für den Holzschild 48; das Handbuch S. 10 erklärt das Kreismenü genau am Beispiel "equip the short sword and wooden shield". Eigene Regel: `ItemSystem::new_game` gibt David Kurzschwert und Holzschild, nicht ausgerüstet. Wo das Original sie herhat (Exe), ist offen.
+
+## Ausrüsten, Benutzen, Tausch
+
+Plätze nach der Kategorie (Wort 0 hohes Halbwort): 2 Kugel, 3 Fernwaffe, 4 magischer Gegenstand, 6 Schild, 7 Handwaffe, 8 Spezial; Phiolen als Fernwaffe (Handbuch S. 16: ausrüsten und werfen), Gegnerwaffen (Art 1 ohne Kategorie 7) als Handwaffe. Je Platz eins.
+
+- Handbuch S. 11: Schilde nicht zusammen mit Fernwaffen oder Kugeln (beide Hände). Umgesetzt: Fernwaffe, Kugel oder beidhändige Waffe (Wort 5 = 2, Doppelschwerter; vermutet) legen den Schild ab und umgekehrt (Test `items_equip`).
+- In der Hand ist die zuletzt gezogene Waffe (Handwaffe, Fernwaffe, Kugel, magischer Gegenstand); Tasten 7, 8, 9 wählen die letzte Waffe, Magie, Fernwaffe (Handbuch S. 14, Deutung als "in die Hand nehmen" eigene Wahl).
+- Benutzen (Kreismenü, Inventar, Skript 229): Nahrung essen, Trank trinken, sonst ausrüsten oder, wenn schon ausgerüstet, ablegen. Gehört das Stück einem anderen Helden, wechselt es zum Benutzer (Tausch; Kugeln gibt es nur einmal, Handbuch S. 11). Im Inventar gibt Ziehen auf ein Porträt den Gegenstand ab, Ziehen aus dem Fenster legt ihn vor dem Helden ab.
+- Nahrung und Heiltrank heilen Wort 20 (`rules::heal_amount`, vermutet, `docs/module-spieldaten.md`), höchstens bis zum Maximum; Magietrank (33) füllt Wort 20 Magiepunkte (eigene Regel nach dem Namen); Stärke-, Schutz- und Unverwundbarkeitstrank laufen Wort 21 Takte als Wirkung (`ItemsState::effects`, vermutet; was sie bewirken, setzt der Kampf um); die blaue Kugel (83) füllt beim Aufheben Wort 20 Magie (Handbuch S. 13). Animationen: `eat`, `drink`, beim Aufheben `duck` (gen_anim Platz 33; eine eigene Aufheben-Animation gibt es nicht, `docs/module-spieldaten.md`; vermutet).
+- Ladung magischer Gegenstände und Spezialangriffe füllt sich in 20 bzw. 30 s (`rules.h`, eigene Regel).
+
+## Gegenstände im Raum
+
+- Am Boden: Modell aus Wort 8, gedreht mit `chars/items/itemspin.anm` (Wort 18, vermutet), sonst um die Hochachse. Handbuch S. 9: Mauszeiger über dem Gegenstand wird zur Hand, Klick schickt den gesteuerten Helden hin (MoveTo), im Takt hebt er auf, sobald er höchstens 110 Einheiten entfernt ist (eigene Wahl), der Gegenstand erscheint oben rechts. Klick woanders vergisst das Aufheben.
+- Truhen: Figuren mit Vorsilbe b ("btreasure", silver-sct characters.md), denen das Skript Gegenstände gibt (adesew11: Schriftrolle 31, Gold). Klick öffnet: Hinlaufen, alles geht an den Helden (Handbuch S. 9 "Opening chests"; verschlossene Truhen offen).
+- Beute: verschwindet eine Figur mit Gegenständen im selben Raum (Tod, `remove_char`), fallen sie an ihrer letzten Lage zu Boden, außer mit "behalten" (vermutet; gnolast nimmt dem Großvater das Schwert vorher ab). Beim Raumwechsel verfallen die Gegenstände der Figuren; Händlerwaren legt das Skript beim Betreten neu an. `drop_all` steht für den Kampf bereit.
+- Gegenstände am Boden bleiben dem Raum (Ablegen, Beute); das Log nennt beim Betreten jeden mit Lage im Bild.
+
+## Schlösser (`door_key.sct`)
+
+Belegt (Test `items_tables`): `door_key_table_p` hat 20 Sätze zu 10 Wörtern {Gebiet, Raum, Ausgang, Gegenstand, x, y, z, 0, 0, Merker}; alle Gegenstände sind Schlüssel (56 bis 72) oder 99 (Zauberhorn); gno/screen3 Ausgang 1 braucht den Silberschlüssel 57, den der Hauswart in gno/boilintr gibt (`add_item_to_char(DAVID, 57, 0, 0)`, danach `fn_249`).
+
+Umsetzung (vermutet nach Handbuch S. 9 "If you have the right key, simply click the left mouse button over the door and it will unlock"): der Ausgang ist gesperrt (`exit_blocked`), bis jemand aus der Gruppe den Schlüssel hat und auf die Tür klickt; über der Tür zeigt der Zeiger das Bild des Schlüssels. Der Schlüssel bleibt im Rucksack: gno/screen3 fragt bei jedem Betreten `create_item(57)` und öffnet die Tür nur dann (Skript 14 und 11, "Door opened"), ohne Schlüssel spricht beim Klick auf Ausgang 1 der Wächter (Skript 12); verbraucht, käme beim Wiederkommen wieder der Wächter. `open_all_doors` ungleich 0 (havenadd) öffnet alle (vermutet). Test `items_key_opens_exit`: ohne Schlüssel kein Raumwechsel, mit Schlüssel aufgeschlossen und nach 97 Takten in gno/screen7.
+
+Offen: x, y, z (vermutet Lage des Schlosses), Merker (1, nur beim Zauberhorn 0), ob das Original das Aufschließen in `scene_info_p` + 4 merkt (screen3 prüft dort Bit 0).
+
+## Gold, Munition
+
+Belegt (`ammo_list_p` in weapons.sct, Test): Paare {Name, {Höchstwert, a, Menge je Fund, b}}: Money 1000000, Arrows 105 (15), Knives 50 (10), Axes 40 (10), Bombs 30 (5), Fire 100 (10). Umgesetzt (vermutet): Gold höchstens 1000000; ein Köcher gibt Wort 20 Pfeile (15), Wurfwaffen die Menge je Fund; Schleuder und Bögen zeigen die Pfeile als Ring im Kreismenü (Handbuch S. 11). `consume_ammo` für den Kampf.
+
+`universal_inventory_p` (weapons.sct) ist eine Liste von Paaren {Gegenstand, 32} über fast alle Gegenstände; vermutet eine Prüf- oder Schummelausstattung, nicht genutzt.
+
+## Händler
+
+Waren eines Händlers sind die Gegenstände, die das Raumskript der Figur gibt (belegt: exbarrac gibt NVILOWFAT Apfel, Gemüse, Brot, Käse, später Keule, Pastete, Kuchen, Ratte, alle mit `a` = 0). Preis = Wort 3 der `item_table` (vermutet): Nahrung 5 bis 50, und jede Nahrung heilt (Wort 20) genau das Vierfache ihres Preises außer der Ratte (30 und 130); Tränke 50 bis 200, Schlüssel 800, Ringe 380, Schriftrollen und Schilde 1000, Story-Gegenstände 10000 (nicht zu kaufen). Kaufen zieht das Gold ab, gibt den Gegenstand dem gesteuerten Helden und erhöht die Spielvariable `items_bought` (exbarrac und h_orout fragen danach). Der Händler behält seine Waren (eigene Wahl, Handbuch S. 16 "Traders often bring new goods").
+
+Schnittstelle für den Dialog (`$`-Antworten, `DialogPhase::Trade` auf master): `ItemSystem::trade_request(session, händler)` liefert `TradeRequest` (Händler, Angebote mit Preis, Menge, Zahl in der Gruppe, Gold); Händler 0 = nächste Figur mit Waren in 600 Einheiten (`trader_near`). Im Fenster: `GameItemsUi::open_trade(session, händler)`, solange `trade_open()` true ist, läuft der Handel; wird es false, ruft der Dialog `close_trade`. Handbuch S. 16: Preis über dem Gegenstand, unten rechts die Zahl im Besitz, Linksklick legt in den Korb (Gold wird angezeigt abgezogen), rechte Taste nimmt zurück, Haken kauft, Kreuz geht ohne Kauf. Lage und Aussehen des Fensters sind eigene Wahl.
+
+## Spielstand
+
+`ItemsState::write(out)` und `ItemsState::read(ByteView)` (Kennung "ITEM", eigene Fassung 1, little-endian, wirft bei falscher Kennung, Fassung oder zu kurzen Daten); `ItemSystem::state()`/`set_state()` holen und setzen ihn. Gedacht als eigener Abschnitt im Spielstand (`SaveAccess` auf master); `SaveGame::items` (Liste `SaveItem` mit Besitzer, Art, Anzahl, Ladung, Merker) reicht nicht für Gegenstände am Boden, Schlösser, Munition und Fundorte, darum die eigene Binärform. Versionsnummern des Spielstands ändert dieser Zweig nicht. Test `items_state_roundtrip`: schreiben, lesen, gleich, in ein frisches System geladen ist das Schwert in der Hand und die Tür offen; abgeschnittene Daten werfen.
+
+## Oberfläche (`app/game_items_ui`)
+
+- Kreismenü: rechte Taste (ohne Strg, nicht über einem Porträt) öffnet (Handbuch S. 10). Untermenüs nach `fill_item_view`: je Art ein Feld mit der Zahl in der Gruppe, grüner Edelstein, wenn der gezeigte Held sie trägt, Ring als Ladung, Schildstärke oder Munition, Stufe der Kugel. Benutzen siehe oben; Tab und Klick auf die Mitte wechseln den Helden. Rucksack > Inventar öffnet das Inventarfenster.
+- Inventar (`ui::InventoryWindow`): alle Gegenstände der Gruppe, Werte des Helden aus der GameDatabase (Stufe, Stärke, ...), Gold, Pfeile. Klick benutzt, Ziehen gibt ab oder legt ab (oben).
+- HUD: dritter Balken = Stärke des ausgerüsteten Schilds, oben rechts der zuletzt aufgehobene Gegenstand (100 Takte), Kugel am Porträt.
+- Modelle in der Hand: Knoten aus Wort 6 der Gegenstandstabelle (19 Waffen, 23 Bögen und Schilde; vermutet Anhängepunkt). Erhebung über die sechs Heldenmodelle (cagen, chiaro, david, jug, sekune, vivienne): alle haben 46 Knoten gleichen Aufbaus, 16 bis 19 und 20 bis 23 sind die beiden Arme mit Hand am Ende, 39 und 41 netzlose Knoten an denselben Stellen wie 23 und 19. Am Bild sitzen Schwert und Schild so in den Händen; ob das Original einen Versatz kennt, ist offen. Kugeln werden nicht gezeichnet (nur `fire.chr` hat ein Modell). Ausgerüstete Gegenstände anderer Figuren (Gegner) hängen genauso.
+- Schalter für Prüfläufe: `-item n`, `-equip n`, `-gold n`, `-drop n` (Gegenstand n liegt 250 Einheiten neben David).
+
+## Bildbelege
+
+Im Bilderordner der Karte (BMP und PNG), Entwicklungsrechner, 640 x 480, mit `-input` erzeugt, Raum gno/boilarea:
+
+| Datei | Inhalt |
+|---|---|
+| `items-kreismenue` | Kreismenü auf rechte Taste: acht Untermenüs, David mit 96 Leben und 37 Magie, Rucksack hervorgehoben |
+| `items-kreismenue-waffen`, `items-kreismenue-breitschwert` | Handwaffen: Kurzschwert mit grünem Edelstein; Klick auf das Breitschwert rüstet es aus, der Edelstein wechselt |
+| `items-kreismenue-rucksack` | Rucksack: Inventar, Tränke, Schlüssel, fünf Story-Plätze |
+| `items-rucksack` | Inventarfenster mit echten Gegenständen (Feuerkugel, Kurzbogen, Kurz- und Breitschwert, Heil- und Magietrank, 2 Äpfel, Brot, Holzschild, Silberschlüssel, Goldring), Werte aus david.sct, Gold 120 |
+| `items-schwert-hand`, `items-schwert-hand-nah` | David mit Kurzschwert in der Hand, daneben der Silberschlüssel am Boden |
+| `items-breitschwert-hand`, `items-breitschwert-hand-nah` | nach dem Wechsel im Kreismenü das Breitschwert in der Hand (Sekune dahinter) |
+| `items-boden-schluessel`, `items-aufheben`, `items-aufgehoben` | Handzeiger über dem Schlüssel am Boden, Klick, David geht hin, Schlüssel weg und oben rechts angezeigt |
+
+## Belegt, vermutet, offen
+
+Belegt (Test oder Daten): 20 Schlösser mit Schlüsseln aus der Tabelle; Munitionstabelle; Goldmenge im hohen Halbwort der Mengenargumente; `create_item` sucht statt anzulegen (adesew02); alle 105 Gegenstandsnummern aus Skripten und Gegnereinträgen haben einen Eintrag, alle 93 genannten Modelle gibt es; gleicher Knotenaufbau der Heldenmodelle; Schlüssel öffnet gno/screen3 Ausgang 1 und führt nach gno/screen7; Zustand schreiben/lesen gleich.
+
+Vermutet: Bedeutung der Funktionen 96, 175, 182, 202, 247, 249; Bit 0 als "ausgerüstet" und viertes Argument als "behalten"; Preise aus Wort 3; Anhängeknoten aus Wort 6; Aufheben-Animation `duck`; Trankwirkungen und Dauer; Beute beim Verschwinden; Gruppenrucksack bei `get_char_item_if_exists`.
+
+Eigene Regel: Anfangsausrüstung Davids; Stapeln; Reichweite beim Aufheben; Fundorte bleiben leer; Händler mit unbegrenzten Waren; Schlüssel bleiben; Lage der Fenster.
+
+Offen: 253; `universal_inventory_p`; Merker und Lage in `door_key.sct`; verschlossene Truhen; mehrere Helden mit demselben Spezialangriff (Handbuch S. 12, hier ein Stück je Held); ob das Spiel bei offenem Kreismenü anhält (hier läuft es weiter); Story-Gegenstände an Türen und im Hintergrund benutzen (Handbuch S. 9); Gegnerausrüstung aus chartemp beim Anlegen (Aufgabe des Kampfs: `give_actor` steht bereit).

@@ -1,0 +1,455 @@
+// Gegenstände (engine/game/items_*, docs/module-gegenstaende.md) ohne Fenster: Skriptfunktionen geben Gegenstände,
+// Ausrüsten, Tränke, Aufheben im Raum, Schlüssel und Ausgänge, alle Gegenstandsnummern der Skripte, Handel, Zustand
+// schreiben und lesen.
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <map>
+#include <memory>
+#include <string>
+
+#include "assets/game_data.h"
+#include "check.h"
+#include "core/file.h"
+#include "game/game_api_impl.h"
+#include "game/game_session.h"
+#include "game/items_data.h"
+#include "game/items_state.h"
+#include "game/items_system.h"
+#include "game/items_view.h"
+#include "gamedata/game_database.h"
+#include "script/game_vars.h"
+
+using namespace silver;
+using namespace silver::game;
+using silver::test::check;
+
+namespace {
+
+std::string fmt(const char* f, double a = 0, double b = 0, double c = 0) {
+    char buf[256];
+    std::snprintf(buf, sizeof(buf), f, a, b, c);
+    return buf;
+}
+
+// Spieldaten einmal je Lauf (load_game_database braucht einige hundert Millisekunden).
+struct Shared {
+    std::unique_ptr<GameData> data;
+    std::unique_ptr<GameDatabase> db;
+    ItemsData items_data;
+};
+
+Shared& shared(const std::string& game_dir) {
+    static std::map<std::string, std::unique_ptr<Shared>> cache;
+    std::unique_ptr<Shared>& s = cache[game_dir];
+    if (!s) {
+        s.reset(new Shared);
+        s->data.reset(new GameData(game_dir));
+        s->db.reset(new GameDatabase(load_game_database(*s->data)));
+        s->items_data = load_items_data(*s->data);
+    }
+    return *s;
+}
+
+// Session mit ItemSystem als Senke.
+struct World {
+    Shared& sh;
+    ItemSystem items;
+    GameSession s;
+    GameApiImpl api;  // eigene GameApi auf derselben Session: ruft die Skriptfunktionen wie ein Raumskript
+
+    explicit World(const std::string& game_dir)
+        : sh(shared(game_dir)), items(*sh.db, sh.items_data), s(*sh.data, sinks(items)), api(s) {}
+    static GameSession::Sinks sinks(ItemSystem& i) {
+        GameSession::Sinks k;
+        k.items = &i;
+        return k;
+    }
+    const Actor& david() const { return *s.primary_actor(); }
+    int32_t david_handle() const { return s.primary_actor()->handle; }
+};
+
+uint32_t global_var(const char* name) {
+    for (uint32_t b = 0; b < GameVars::kGlobalCount; ++b)
+        if (global_var_name(b) && std::string(global_var_name(b)) == name) return b;
+    return GameVars::kGlobalCount;
+}
+
+float dist_xz(const Vec3& a, const Vec3& b) { return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z)); }
+
+}  // namespace
+
+// Tabellen: door_key.sct (Schlösser) und ammo_list_p (Munition).
+SILVER_TEST(items_tables) {
+    Shared& sh = shared(game_dir);
+    const ItemsData& d = sh.items_data;
+    for (const std::string& w : d.warnings) check(false, "Warnung: " + w);
+    check(d.door_keys.size() == 20, fmt("door_key.sct: %.0f Schlösser (erwartet 20)", double(d.door_keys.size())));
+    int keys = 0;
+    for (const DoorKey& k : d.door_keys) {
+        const ItemInfo* i = sh.db->item(k.item);
+        if (i && (i->kind == ItemKind::Key || k.item == 99)) ++keys;
+    }
+    check(keys == int(d.door_keys.size()), "alle Schlösser nennen einen Schlüssel aus item_table (oder 99 Zauberhorn)");
+    const DoorKey* s3 = d.door_key("gno/screen3", 1);
+    check(s3 && s3->item == 57, "gno/screen3 Ausgang 1: Silberschlüssel 57 (den der Hauswart in boilintr gibt)");
+    const DoorKey* ent = d.door_key("gno/entrance", 2);
+    check(ent && ent->item == 56 && ent->flag == 1, "gno/entrance Ausgang 2: Goldschlüssel 56, Merker 1");
+    const AmmoKind* money = d.ammo_kind("Money");
+    const AmmoKind* arrows = d.ammo_kind("Arrows");
+    check(money && money->max == 1000000, "ammo_list_p: Money höchstens 1000000");
+    check(arrows && arrows->max == 105 && arrows->per_pickup == 15, "ammo_list_p: Arrows 105, 15 je Fund");
+    check(d.ammo.size() == 6, fmt("ammo_list_p: %.0f Arten", double(d.ammo.size())));
+}
+
+// Skriptfunktionen geben Gegenstände: add_item_to_char an David, Gold aus dem Mengenargument, create_item findet
+// ihn, get_char_item_if_exists/_if_equiped, remove_item_from_pie.
+SILVER_TEST(items_script_gives) {
+    World w(game_dir);
+    w.s.start_in("gno/boilarea");
+    const int32_t d = w.david_handle();
+    check(w.api.create_item(57) == 0, "create_item(57) vor dem Geben: 0 (Gruppe hat keinen Silberschlüssel)");
+    const int32_t key = w.api.add_item_to_char(d, 57, 0, 0);  // boilintr: der Hauswart gibt den Schlüssel
+    check(key != 0, "add_item_to_char(David, 57, 0, 0) liefert eine Kennung");
+    check(w.items.party_has(w.s, 57), "David hat den Silberschlüssel");
+    check(w.api.create_item(57) == key, "create_item(57) findet ihn (Kennung gleich)");
+    check(w.api.get_char_item_if_exists(d, 57) == key, "get_char_item_if_exists(David, 57)");
+    check(w.api.get_char_item_if_equiped(d, 57) == 0, "Schlüssel ist nicht ausgerüstet");
+    w.api.fn_249(key, 100);
+    check(w.items.state().picked_up == 57, "fn_249(Gegenstand, 100): oben rechts angezeigt");
+    w.api.add_item_to_char(d, ItemSystem::kGold, 0x00320201, 0);  // 50 Gold wie barabott, adesew11
+    check(w.items.state().gold == 50, fmt("Gold aus dem hohen Halbwort: %.0f (erwartet 50)", w.items.state().gold));
+    const int32_t sc = w.api.add_item_to_char(d, 24, 1, 0);  // h_camptp: Spezial "Netz des Todes", ausgerüstet
+    check(w.api.get_char_item_if_equiped(d, 24) == sc, "add_item_to_char(David, 24, 1, 0): Spezial ausgerüstet");
+    w.api.remove_item_from_pie(key);
+    check(!w.items.party_has(w.s, 57) && w.api.create_item(57) == 0, "remove_item_from_pie nimmt den Schlüssel weg");
+    check(w.s.handled_counts().count(6) && w.s.placeholder_counts().count(6) == 0,
+          "add_item_to_char zählt als bedient, nicht als Platzhalter");
+}
+
+// Ausrüsten: Waffe wechselt, Schild und Fernwaffe schließen sich aus (Handbuch S. 11), Tausch zwischen Helden.
+SILVER_TEST(items_equip) {
+    World w(game_dir);
+    w.items.new_game();
+    w.s.start_in("gno/boilarea");
+    w.s.add_hero("hsekune");
+    const int32_t d = w.david_handle();
+    const std::string dk = ItemSystem::hero_key(w.david());
+    check(dk == "david", "Schlüssel des Helden: david");
+    check(w.items.party_has(w.s, 16) && w.items.party_has(w.s, 48), "neues Spiel: David trägt Kurzschwert und Holzschild");
+    check(!w.items.equipped(dk, EquipSlot::Weapon), "neues Spiel: nichts ausgerüstet (davhouse act1 fragt danach)");
+    const int32_t sword = w.api.create_item(16);
+    check(w.items.use(w.s, d, sword), "Kurzschwert benutzen = ausrüsten");
+    check(w.api.get_char_item_if_equiped(d, 16) == sword, "get_char_item_if_equiped(David, 16) nach dem Ausrüsten");
+    check(w.items.in_hand(dk) && w.items.in_hand(dk)->type == 16, "in der Hand: Kurzschwert");
+    const int32_t broad = w.items.give(dk, 17);
+    w.items.use(w.s, d, broad);
+    check(w.items.equipped(dk, EquipSlot::Weapon)->type == 17, "Breitschwert ausgerüstet: Waffe gewechselt");
+    check(w.api.get_char_item_if_equiped(d, 16) == 0, "Kurzschwert danach abgelegt");
+    w.items.use(w.s, d, w.api.create_item(48));
+    check(w.items.equipped(dk, EquipSlot::Shield) != nullptr, "Holzschild ausgerüstet");
+    const int32_t bow = w.items.give(dk, 10);
+    w.items.use(w.s, d, bow);
+    check(w.items.equipped(dk, EquipSlot::Ranged) && !w.items.equipped(dk, EquipSlot::Shield),
+          "Kurzbogen ausgerüstet: Schild abgelegt (beide Hände)");
+    check(w.items.in_hand(dk)->type == 10, "in der Hand: Bogen (zuletzt gezogen)");
+    w.items.use(w.s, d, bow);
+    check(!w.items.equipped(dk, EquipSlot::Ranged), "nochmals benutzen: abgelegt");
+    w.api.char_remove_magic_and_weapons(d);
+    check(!w.items.equipped(dk, EquipSlot::Weapon), "char_remove_magic_and_weapons legt die Waffe ab");
+    // Tausch: Sekune rüstet Davids Kurzschwert aus, es wechselt zu ihr.
+    const Actor* sek = nullptr;
+    for (const PartyMember& m : w.s.party())
+        if (m.handle != d) sek = w.s.actor(m.handle);
+    check(sek != nullptr, "Sekune in der Gruppe");
+    if (sek) {
+        const std::string sk = ItemSystem::hero_key(*sek);
+        w.items.use(w.s, sek->handle, sword);
+        check(w.items.equipped(sk, EquipSlot::Weapon) && w.items.equipped(sk, EquipSlot::Weapon)->uid == sword,
+              "Sekune rüstet Davids Kurzschwert aus: es gehört jetzt ihr");
+        check(w.items.hero_items(dk).size() + w.items.hero_items(sk).size() == 4, "nichts verloren beim Tausch");
+        check(w.api.get_char_item_if_exists(d, 16) == sword, "get_char_item_if_exists sucht im Rucksack der Gruppe");
+    }
+}
+
+// Tränke und Nahrung heilen (Wort 20 über rules::heal_amount), Magietrank füllt Magie.
+SILVER_TEST(items_consume) {
+    World w(game_dir);
+    w.s.start_in("gno/boilarea");
+    const int32_t d = w.david_handle();
+    Actor* a = w.s.mutable_actor(d);
+    const int max = a->hp_max;
+    check(max >= 96, fmt("David: %.0f Lebenspunkte (david.sct)", max));
+    a->hp = 10;
+    const int32_t pot = w.api.add_item_to_char(d, 32, 0, 0);
+    w.api.add_item_to_char(d, 32, 0, 0);
+    check(w.items.state().find(pot)->count == 2, "zwei Heiltränke stapeln sich");
+    check(w.items.use(w.s, d, pot), "Heiltrank trinken");
+    check(a->hp == std::min(max, 130), fmt("Heiltrank heilt 120, höchstens bis zum Maximum: %.0f", a->hp));
+    check(w.items.state().find(pot)->count == 1, "ein Heiltrank übrig");
+    a->hp = 10;
+    const int32_t apple = w.items.give("david", 40);
+    w.items.use(w.s, d, apple);
+    check(a->hp == 30, fmt("Apfel heilt 20: %.0f", a->hp));
+    check(w.api.create_item(40) == 0, "Apfel aufgegessen");
+    a->hp = max - 5;
+    w.items.use(w.s, d, w.items.give("david", 47));
+    check(a->hp == max, "Hähnchenkeule heilt höchstens bis zum Maximum");
+    a->mp = 0;
+    w.items.use(w.s, d, w.items.give("david", 33));
+    check(a->mp == 40 || a->mp == a->mp_max, fmt("Magietrank: %.0f Magiepunkte", a->mp));
+    w.items.use(w.s, d, w.items.give("david", 34));
+    check(w.items.state().effects.size() == 1, "Stärketrank: Wirkung läuft");
+}
+
+// Gegenstand im Raum: put_item_in_position legt ihn hin, fn_175 findet ihn, Klick-Aufheben nach dem Hinlaufen,
+// erneutes Hinlegen beim Wiederbetreten bleibt aus.
+SILVER_TEST(items_ground_pickup) {
+    World w(game_dir);
+    w.s.start_in("gno/boilarea");
+    const int32_t d = w.david_handle();
+    const Vec3 start = w.david().position;
+    // Ziel: ein Punkt 300 Einheiten neben David auf dem Laufnetz.
+    Vec3 spot = start;
+    bool found = false;
+    for (float dx : {300.0f, -300.0f, 0.0f}) {
+        for (float dz : {0.0f, 300.0f, -300.0f}) {
+            FloorHit h = w.s.room().mesh.raycast(Vec3{start.x + dx, start.y + 500, start.z + dz}, Vec3{0, -1, 0});
+            if (h.hit && std::fabs(h.point.y - start.y) < 40 && (dx != 0 || dz != 0)) {
+                spot = h.point;
+                found = true;
+                break;
+            }
+        }
+        if (found) break;
+    }
+    check(found, "Bodenpunkt neben David gefunden");
+    // Skriptweg: put_item_in_position an Davids Lage (Zeiger aus get_char_pos, solange David dort steht).
+    const int32_t pos_ptr = w.api.get_char_pos(d);
+    const int32_t k = w.api.put_item_in_position(pos_ptr, 57, 0, 0);  // boilarea: Silberschlüssel am Boden
+    check(k != 0, "put_item_in_position(Lage, 57, 0, 0) liefert eine Kennung");
+    check(w.api.put_item_in_position(pos_ptr, 57, 0, 0) == k, "zweimal hinlegen: derselbe Gegenstand");
+    check(w.items.pick_up(w.s, d, k), "Silberschlüssel aufheben");
+    check(w.api.put_item_in_position(pos_ptr, 57, 0, 0) == 0, "aufgehobener Gegenstand kommt nicht wieder");
+    // Gegenstand aus dem Rucksack ablegen (Oberfläche): Apfel an spot.
+    const int32_t apple = w.items.give("david", 40);
+    const int32_t g = w.items.drop(w.s, apple, spot);
+    check(g != 0 && w.items.ground_items("gno/boilarea").size() == 1, "Apfel liegt im Raum");
+    check(w.api.fn_175(40) == g, "fn_175(40): Apfel liegt hier");
+    // Klick auf den Apfel: hinlaufen, aufheben.
+    w.items.request_pickup(d, g);
+    w.s.submit(Command::move_to(spot, false));
+    int t = 0;
+    for (; t < 400 && w.items.pending_pickup(); ++t) w.s.tick();
+    check(!w.items.pending_pickup() && w.items.party_has(w.s, 40),
+          fmt("Apfel nach %.0f Takten aufgehoben", t));
+    check(dist_xz(w.david().position, spot) <= ItemSystem::kPickupReach + 1, "David stand dabei am Apfel");
+    check(w.items.state().picked_up == 40, "aufgehobener Gegenstand oben rechts (Handbuch S. 9)");
+    check(w.api.fn_175(40) == 0, "fn_175(40): Apfel liegt nicht mehr");
+    check(w.items.ground_items("gno/boilarea").empty(), "Boden leer");
+}
+
+// Schlüssel öffnet Ausgang (door_key.sct): gno/screen3 Ausgang 1 braucht den Silberschlüssel.
+SILVER_TEST(items_key_opens_exit) {
+    // Ohne Schlüssel: Ausgang 1 bleibt zu.
+    {
+        World w(game_dir);
+        w.s.start_in("gno/screen3");
+        check(w.items.exit_locked(w.s, 1) && w.s.exit_blocked(1), "gno/screen3 Ausgang 1 ist verschlossen");
+        check(!w.items.try_unlock(w.s, 1), "ohne Schlüssel: bleibt zu");
+        w.s.submit(Command::use_exit(1, true));
+        for (int t = 0; t < 200; ++t) w.s.tick();
+        check(w.s.room().name == "gno/screen3", "Klick auf die verschlossene Tür: kein Raumwechsel");
+    }
+    // Mit dem Silberschlüssel aus boilintr: das Raumskript fragt beim Betreten create_item(57) (Skript 14) und
+    // öffnet die Tür (Skript 11, "Door opened"); der Klick schließt das Schloss aus door_key.sct auf.
+    World w(game_dir);
+    w.items.give("david", 57);
+    w.s.start_in("gno/screen3");
+    const RoomExit* e = w.s.room().exit(1);
+    check(e && !e->target.empty(), "gno/screen3 hat Ausgang 1 mit Ziel");
+    if (!e) return;
+    const std::string target = e->target;  // e gehört zum Raum und ist nach dem Wechsel ungültig
+    for (int t = 0; t < 120; ++t) w.s.tick();  // Szene mit dem Wächter (Dialog gilt ohne Oberfläche als beendet)
+    check(w.items.exit_locked(w.s, 1), "vor dem Klick verschlossen");
+    check(w.items.try_unlock(w.s, 1), "mit Silberschlüssel: aufgeschlossen");
+    check(!w.items.exit_locked(w.s, 1) && !w.s.exit_blocked(1), "Ausgang 1 offen");
+    check(w.items.party_has(w.s, 57), "Schlüssel bleibt im Rucksack (screen3 fragt ihn bei jedem Betreten)");
+    const std::string before = w.s.room().name;
+    w.s.submit(Command::use_exit(1, true));
+    int t = 0;
+    for (; t < 1200 && w.s.room().name == before; ++t) w.s.tick();
+    check(w.s.room().name == target, "durch den aufgeschlossenen Ausgang nach " + target + fmt(" in %.0f Takten", t));
+}
+
+// Alle festen Gegenstandsnummern aus allen Raumskripten und Gegnereinträgen sind erzeugbar: Eintrag in item_table,
+// Kennung beim Geben, Modell- und Symboldatei, wo eine genannt ist.
+SILVER_TEST(items_all_script_numbers) {
+    Shared& sh = shared(game_dir);
+    World w(game_dir);
+    std::map<int, int> nums = sh.db->refs.items;
+    for (const EnemyType& e : sh.db->enemies)
+        for (const EnemyItem& i : e.items) nums[i.item] += 1;
+    int made = 0, with_model = 0, models = 0, in_pie = 0;
+    std::string bad;
+    for (const auto& kv : nums) {
+        const ItemInfo* i = sh.db->item(kv.first);
+        if (!i) {
+            bad += " " + std::to_string(kv.first);
+            continue;
+        }
+        const int32_t uid = w.items.give("david", kv.first);
+        if (uid) ++made;
+        if (!i->model.empty()) {
+            ++models;
+            if (file_exists(sh.data->path(i->model))) ++with_model;
+        }
+        if (pie_category_of(w.items, kv.first) >= 0) ++in_pie;
+    }
+    check(bad.empty(), "alle Nummern in item_table" + (bad.empty() ? std::string() : ":" + bad));
+    check(made == int(nums.size()), fmt("%.0f von %.0f Nummern erzeugbar", made, double(nums.size())));
+    check(with_model == models, fmt("%.0f Modelle genannt, %.0f vorhanden", models, with_model));
+    std::printf("     %zu Nummern (Skripte %zu, dazu Gegner), %d im Kreismenü\n", nums.size(), sh.db->refs.items.size(), in_pie);
+    check(sh.db->refs.items.size() == 102, fmt("102 feste Nummern in den Raumskripten (gefunden %.0f)",
+                                               double(sh.db->refs.items.size())));
+}
+
+// Viele Räume mit ItemSystem: keine Ausnahme, Skriptaufrufe der Gruppe Gegenstand bedient; welche Räume Gegenstände
+// hinlegen oder Figuren geben.
+SILVER_TEST(items_rooms) {
+    World w(game_dir);
+    const std::vector<std::string> rooms = list_rooms(*w.sh.data);
+    int ok = 0, ground_rooms = 0, actor_rooms = 0;
+    std::string sample;
+    for (size_t i = 0; i < rooms.size(); i += 4) {
+        try {
+            w.s.start_in(rooms[i]);
+            for (int t = 0; t < 10; ++t) w.s.tick();
+            ++ok;
+            if (!w.items.ground_items(rooms[i]).empty()) {
+                ++ground_rooms;
+                if (sample.size() < 200) sample += " " + rooms[i];
+            }
+            bool act = false;
+            for (const auto& kv : w.s.actors()) act = act || !w.items.actor_items(kv.first).empty();
+            if (act) ++actor_rooms;
+        } catch (const std::exception& e) {
+            check(false, rooms[i] + ": " + e.what());
+        }
+    }
+    const size_t n = (rooms.size() + 3) / 4;
+    check(ok == int(n), fmt("%.0f von %.0f Räumen je 10 Takte mit Gegenständen ohne Ausnahme", ok, double(n)));
+    uint64_t placeholders = 0;
+    for (uint32_t f : {6u, 48u, 96u, 97u, 154u, 174u, 175u, 176u, 181u, 182u, 184u, 202u, 229u, 247u, 249u})
+        placeholders += w.s.placeholder_counts().count(f) ? w.s.placeholder_counts().at(f) : 0;
+    check(placeholders == 0, fmt("Gegenstandsfunktionen nie als Platzhalter (%.0f)", double(placeholders)));
+    std::printf("     Räume mit Gegenständen am Boden: %d (%s), mit Gegenständen bei Figuren: %d\n", ground_rooms,
+                sample.c_str(), actor_rooms);
+    for (const auto& kv : w.items.calls()) std::printf("     Funktion %u: %llu Aufrufe\n", kv.first, (unsigned long long)kv.second);
+}
+
+// Figur mit Gegenständen verschwindet im Raum: sie fallen zu Boden (Beute); Händler: Angebot, Kauf.
+SILVER_TEST(items_actors_trade) {
+    World w(game_dir);
+    w.s.start_in("verdante/burntedg");
+    const Actor* npc = nullptr;
+    for (const auto& kv : w.s.actors())
+        if (!kv.second.hero) npc = &kv.second;
+    check(npc != nullptr, "burntedg: eine Figur neben David");
+    if (!npc) return;
+    const int32_t h = npc->handle;
+    w.api.add_item_to_char(h, 40, 0, 0);  // wie exbarrac: Händler bekommt Apfel, Käse
+    w.api.add_item_to_char(h, 43, 0, 0);
+    const size_t carried = w.items.actor_items(h).size();
+    TradeRequest r = w.items.trade_request(w.s, h);
+    int apple = -1, cheese = -1;
+    for (const TradeOffer& o : r.offers) {
+        if (o.item == 40) apple = o.price;
+        if (o.item == 43) cheese = o.price;
+    }
+    check(r.valid() && apple >= 0 && cheese >= 0, fmt("Händler bietet Apfel und Käse an (%.0f Waren)", double(r.offers.size())));
+    check(apple == 5 && cheese == 20, "Preise aus Wort 3: Apfel 5, Käse 20");
+    check(!w.items.buy(w.s, h, 40, "david"), "ohne Gold kein Kauf");
+    w.api.add_item_to_char(w.david_handle(), ItemSystem::kGold, 0x00190201, 0);  // 25 Gold
+    check(w.items.buy(w.s, h, 43, "david"), "Käse gekauft");
+    check(w.items.state().gold == 5 && w.items.party_has(w.s, 43), "Gold 25 - 20 = 5, Käse im Rucksack");
+    check(w.s.vars().global(global_var("items_bought")) > 0, "Spielvariable items_bought gesetzt");
+    check(!w.items.buy(w.s, h, 47, "david"), "nicht angebotene Ware: kein Kauf");
+    // Gegner mit Beute: verschwindet die Figur, liegt der Gegenstand an ihrer letzten Lage.
+    const Vec3 where = npc->position;
+    w.s.tick();
+    w.api.remove_char(h);
+    w.s.tick();
+    w.s.tick();
+    const auto ground = w.items.ground_items("verdante/burntedg");
+    check(ground.size() == carried, fmt("Figur entfernt: alle %.0f Gegenstände fallen zu Boden", double(ground.size())));
+    check(!ground.empty() && dist_xz(ground[0]->pos, where) < 1, "an ihrer letzten Lage");
+}
+
+// Oberflächendaten: Kreismenü-Untermenüs, grüner Edelstein, Rucksack, Gold.
+SILVER_TEST(items_view) {
+    World w(game_dir);
+    w.items.new_game();
+    w.s.start_in("gno/boilarea");
+    const int32_t d = w.david_handle();
+    w.items.use(w.s, d, w.api.create_item(16));
+    w.items.give("david", 40, 3);
+    w.items.give("david", 32);
+    w.items.give("david", 57);
+    w.items.give("david", 0);
+    w.items.give("david", ItemSystem::kGold, 120);
+    ui::PartyView v;
+    v.heroes.resize(1);
+    fill_item_view(w.s, w.items, 0, v);
+    const auto& hw = v.items[size_t(ui::PieCategory::HandWeapons)];
+    check(hw.size() == 1 && hw[0].equipped && hw[0].icon.sheet == "p_main" && hw[0].icon.frame == 40,
+          "Handwaffen: Kurzschwert (p_main 40) mit grünem Edelstein");
+    const auto& food = v.items[size_t(ui::PieCategory::Food)];
+    check(food.size() == 1 && food[0].count == 3, "Nahrung: Apfel x3");
+    check(v.items[size_t(ui::PieCategory::Shields)].size() == 1, "Schilde: Holzschild");
+    check(v.items[size_t(ui::PieCategory::MagicOrbs)].size() == 1 && v.items[size_t(ui::PieCategory::MagicOrbs)][0].level == 1,
+          "Kugeln: Feuerkugel Stufe 1");
+    check(v.potions.size() == 1 && v.keys.size() == 1, "Rucksack: ein Trank, ein Schlüssel");
+    check(v.gold == 120, "Gold 120");
+    check(v.inventory.size() == 6, fmt("Inventar: %.0f Arten", double(v.inventory.size())));
+    w.items.use(w.s, d, w.api.create_item(0));
+    fill_item_view(w.s, w.items, 0, v);
+    check(v.heroes[0].orb == 0, "Feuerkugel ausgerüstet: Kugel am Porträt");
+}
+
+// Zustand schreiben und lesen ergibt denselben Zustand; kaputte Daten werfen.
+SILVER_TEST(items_state_roundtrip) {
+    World w(game_dir);
+    w.items.new_game();
+    w.s.start_in("gno/screen3");
+    const int32_t d = w.david_handle();
+    w.items.use(w.s, d, w.api.create_item(16));
+    w.api.add_item_to_char(d, 57, 0, 0);
+    w.items.try_unlock(w.s, 1);
+    w.items.give("david", ItemSystem::kGold, 77);
+    w.items.give("david", ItemSystem::kQuiver);
+    w.items.drop(w.s, w.items.give("david", 41, 2), w.david().position);
+    w.items.use(w.s, d, w.items.give("david", 35));
+    for (int t = 0; t < 5; ++t) w.s.tick();
+    std::vector<uint8_t> bytes;
+    w.items.state().write(bytes);
+    const ItemsState back = ItemsState::read({bytes.data(), bytes.size()});
+    check(back == w.items.state(), fmt("schreiben/lesen gleich (%.0f Byte)", double(bytes.size())));
+    check(back.hash() == w.items.state().hash(), "Prüfsumme gleich");
+    check(back.gold == 77 && back.ammo.at("Arrows") == 15 && back.unlocked.size() == 1 && back.effects.size() == 1,
+          "Gold, Pfeile, aufgeschlossene Tür, Trankwirkung erhalten");
+    // In ein frisches System laden: David hat das Schwert wieder in der Hand.
+    World w2(game_dir);
+    w2.s.start_in("gno/screen3");
+    w2.items.set_state(back);
+    check(w2.items.in_hand("david") && w2.items.in_hand("david")->type == 16, "geladener Zustand: Kurzschwert in der Hand");
+    check(!w2.s.exit_blocked(1) || !w2.items.exit_locked(w2.s, 1), "geladener Zustand: Tür offen");
+    bool threw = false;
+    try {
+        std::vector<uint8_t> broken(bytes.begin(), bytes.begin() + long(bytes.size() / 2));
+        ItemsState::read({broken.data(), broken.size()});
+    } catch (const std::exception&) {
+        threw = true;
+    }
+    check(threw, "abgeschnittene Daten werfen");
+}

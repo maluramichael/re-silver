@@ -1,0 +1,97 @@
+#pragma once
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "game/items_system.h"
+#include "ui/hud.h"
+#include "ui/inventory.h"
+#include "ui/pie_menu.h"
+
+namespace silver {
+
+class GameData;
+class Surface;
+struct Model;
+struct SceneActor;
+struct Animation;
+
+namespace game {
+class GameSession;
+struct Actor;
+struct InputFrame;
+}
+
+// Gegenstände im Fenster des Spiels (docs/module-gegenstaende.md): Kreismenü (ui::PieMenu, rechte Taste, Handbuch
+// S. 10), Inventarfenster (ui::InventoryWindow, Rucksack > Inventar, Handbuch S. 12) mit Benutzen per Klick und
+// Abgeben per Ziehen auf ein Porträt, Handelsfenster (Handbuch S. 16), Gegenstände und Truhen im Raum mit
+// Handzeiger und Aufheben per Klick (S. 9), Schlüsselsymbol über verschlossenen Türen (S. 9), Modelle am Boden und
+// in der Hand. Die Logik steckt im ItemSystem (engine/game), hier nur Eingabe und Darstellung.
+//
+// Einhängen in app/game_app.cpp: update() vor HUD und Eingabeschema (true = Eingabe verbraucht), fill() nach
+// party_view(), decorate()/add_ground() beim Aufbau der Szene, draw() nach dem HUD, cursor_kind()/draw_cursor()
+// beim Mauszeiger. Der Dialog öffnet den Handel mit open_trade() ($-Antworten).
+class GameItemsUi {
+public:
+    GameItemsUi(const GameData& data, const ui::UiAssets& assets, game::ItemSystem& items);
+    ~GameItemsUi();
+
+    // Befehlszeile von -game: -item n (David bekommt Gegenstand n), -equip n (und rüstet ihn aus), -gold n,
+    // -drop n (Gegenstand n liegt beim Start 250 Einheiten neben David). Werte als Paare (Schalter, Wert).
+    static bool is_option(const std::string& a);
+    void apply_options(const std::vector<std::string>& args, game::GameSession& g);
+
+    bool update(game::InputFrame& in, game::GameSession& g);
+    void fill(const game::GameSession& g, ui::PartyView& pv) const;
+    void decorate(const game::GameSession& g, const game::Actor& a, SceneActor& sa);
+    void add_ground(const game::GameSession& g, std::vector<SceneActor>& list);
+    void draw(Surface& s, const game::GameSession& g, const ui::PartyView& pv, double seconds);
+    int cursor_kind() const { return cursor_; }  // -1: keine Vorgabe (Zeiger des Eingabeschemas)
+    void draw_cursor(Surface& s, int mx, int my) const;
+
+    void open_trade(const game::GameSession& g, int32_t trader);
+    bool window_open() const { return pie_open_ || inventory_open_ || trade_.valid(); }
+    // Handelsfenster offen? Der Dialog (DialogPhase::Trade) ruft open_trade und, sobald das hier false wird,
+    // close_trade.
+    bool trade_open() const { return trade_.valid(); }
+
+private:
+    struct ModelFile;
+    const Model* model(const std::string& rel);
+    const Animation* spin_anim();
+    int current_hero(const game::GameSession& g) const;
+    int32_t hero_handle(const game::GameSession& g, int index) const;
+    void log_room(const game::GameSession& g);
+    bool update_pie(const game::InputFrame& in, game::GameSession& g);
+    bool update_inventory(const game::InputFrame& in, game::GameSession& g);
+    bool update_trade(const game::InputFrame& in, game::GameSession& g);
+    bool update_world(game::InputFrame& in, game::GameSession& g);
+    void draw_trade(Surface& s, const game::GameSession& g) const;
+    std::string item_name(int type) const;
+
+    const GameData& data_;
+    const ui::UiAssets& assets_;
+    game::ItemSystem& items_;
+    ui::PieMenu pie_;
+    ui::InventoryWindow inventory_;
+    ui::Hud hud_;  // nur für die Lage der Porträts (Abgeben per Ziehen)
+    bool pie_open_ = false, inventory_open_ = false;
+    int current_ = 0;            // Held im Kreismenü/Inventar (Platz in der Gruppe)
+    int drag_index_ = -1;        // Inventar: gedrückte Zelle
+    int32_t drag_uid_ = 0;
+    int drag_x_ = 0, drag_y_ = 0;
+    bool dragging_ = false;
+    int drag_mx_ = 0, drag_my_ = 0;
+    game::TradeRequest trade_;
+    std::vector<int> cart_;      // Handel: angeklickte Waren (Gegenstandsnummern), erst mit dem Haken gekauft
+    int cursor_ = -1;
+    int hover_key_ = -1;         // Schlüssel der verschlossenen Tür unter der Maus
+    int last_room_changes_ = -1;
+    std::map<std::string, std::unique_ptr<ModelFile>> models_;
+    std::unique_ptr<Animation> spin_;
+    bool spin_loaded_ = false;
+};
+
+}  // namespace silver

@@ -441,33 +441,81 @@ int32_t GameApiImpl::set_scene_overwrite_act(int32_t zone_name, int32_t room_nam
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// Gegenstände: Platzhalter
+// Gegenstände: an ItemSink (game/items_system.h, docs/module-gegenstaende.md). Bedient die Senke eine Funktion
+// nicht, zählt sie als Platzhalter und liefert den Wert der NullApi.
+
+int32_t GameApiImpl::item(uint32_t function, const int32_t* args, size_t argc) {
+    int32_t result = 0;
+    if (s_.sinks_.items->item_call(s_, *this, function, args, argc, result)) {
+        handled(function);
+        return result;
+    }
+    return placeholder(function, args, argc);
+}
 
 int32_t GameApiImpl::add_item_to_char(int32_t char_ptr, int32_t item_type, int32_t is_equiped, int32_t is_dropped) {
     const int32_t a[] = {char_ptr, item_type, is_equiped, is_dropped};
-    s_.sinks_.items->item_event(6, a, 4);
-    return placeholder(6, a, 4);
+    return item(6, a, 4);
 }
 
-int32_t GameApiImpl::create_item(int32_t item_type) {
-    s_.sinks_.items->item_event(48, &item_type, 1);
-    return placeholder(48, &item_type, 1);
+int32_t GameApiImpl::create_item(int32_t item_type) { return item(48, &item_type, 1); }
+
+int32_t GameApiImpl::fn_96(int32_t a0, int32_t a1) {
+    const int32_t a[] = {a0, a1};
+    return item(96, a, 2);
 }
+
+int32_t GameApiImpl::char_remove_magic_and_weapons(int32_t char_ptr) { return item(97, &char_ptr, 1); }
 
 int32_t GameApiImpl::put_item_in_position(int32_t position_ptr, int32_t item_id, int32_t flag1, int32_t flag2) {
     const int32_t a[] = {position_ptr, item_id, flag1, flag2};
-    s_.sinks_.items->item_event(154, a, 4);
-    return placeholder(154, a, 4);
+    return item(154, a, 4);
 }
 
-int32_t GameApiImpl::remove_item_from_pie(int32_t item_ptr) {
-    s_.sinks_.items->item_event(181, &item_ptr, 1);
-    return placeholder(181, &item_ptr, 1);
+int32_t GameApiImpl::get_char_item_if_equiped(int32_t char_ptr, int32_t item_type) {
+    const int32_t a[] = {char_ptr, item_type};
+    return item(174, a, 2);
 }
 
-int32_t GameApiImpl::load_item(int32_t item_type) {
-    s_.sinks_.items->item_event(184, &item_type, 1);
-    return placeholder(184, &item_type, 1);
+int32_t GameApiImpl::fn_175(int32_t a0) { return item(175, &a0, 1); }
+
+int32_t GameApiImpl::get_char_item_if_exists(int32_t char_ptr, int32_t item_type) {
+    const int32_t a[] = {char_ptr, item_type};
+    return item(176, a, 2);
+}
+
+int32_t GameApiImpl::remove_item_from_pie(int32_t item_ptr) { return item(181, &item_ptr, 1); }
+
+int32_t GameApiImpl::fn_182(int32_t a0, int32_t a1) {
+    const int32_t a[] = {a0, a1};
+    return item(182, a, 2);
+}
+
+int32_t GameApiImpl::load_item(int32_t item_type) { return item(184, &item_type, 1); }
+
+int32_t GameApiImpl::fn_202(int32_t a0, int32_t a1, int32_t a2) {
+    const int32_t a[] = {a0, a1, a2};
+    return item(202, a, 3);
+}
+
+int32_t GameApiImpl::toggle_or_use_char_item(int32_t char_ptr, int32_t item_ptr) {
+    const int32_t a[] = {char_ptr, item_ptr};
+    return item(229, a, 2);
+}
+
+int32_t GameApiImpl::fn_247(int32_t a0, int32_t a1) {
+    const int32_t a[] = {a0, a1};
+    return item(247, a, 2);
+}
+
+int32_t GameApiImpl::fn_249(int32_t a0, int32_t a1) {
+    const int32_t a[] = {a0, a1};
+    return item(249, a, 2);
+}
+
+int32_t GameApiImpl::fn_253(int32_t a0, int32_t a1) {
+    const int32_t a[] = {a0, a1};
+    return item(253, a, 2);
 }
 
 // ---------------------------------------------------------------------------------------------------------
