@@ -1,0 +1,40 @@
+# Setup für Tester (Stand 4.12.2026)
+
+Anlass: Tester sollen re-silver ausprobieren können, ohne selbst zu bauen. Vorbild war das Setup von re-stta (eigenes Win32-Programm statt Installer-Baukasten, Payload als Ressource, Prüfung der Spielfassung per Hash, Protokoll in `%TEMP%`).
+
+## Was das Setup tut
+
+`re-silver-setup.exe` (Quellen in `setup/`) ist ein kleines Win32-Programm mit einem Dialog, gebaut wie die Engine (v141_xp, statische Runtime, Subsystem 5.01). Es enthält `silver.exe` als Ressource (`RCDATA` 2000), keine Spieldateien.
+
+1. Silver-Ordner: vorbelegt aus dem eigenen Apps-Eintrag (letzte Installation), sonst aus der Registry von GOG (`HKLM\SOFTWARE\GOG.com\Games\1207659041`, Wert `path`; als 32-Bit-Programm landet das unter `WOW6432Node`, belegt auf dem Entwicklungsrechner). "Browse..." wählt einen anderen Ordner.
+2. Prüfung (`setup/game_check.cpp`): `fixed.pal`, `silver\levels\menu.raw` und `silver\levels\global\global\global.eng` müssen da sein, sonst "No Silver installation" und Installieren bleibt aus. Danach SHA256 von `silver.exe` und `global.eng` gegen die bekannten Fassungen. Unbekannt: Hinweis mit beiden Hashes im Fenster, Installieren erst nach Rückfrage.
+3. Installieren nach `%LOCALAPPDATA%\Programs\re-silver`: `re-silver.exe`, Kopie des Setups (für die Deinstallation), Verknüpfung im Startmenü (`re-silver`) und auf Wunsch auf dem Desktop, Apps-Eintrag unter `HKCU\...\Uninstall\re-silver`. Die Verknüpfung startet `re-silver.exe -shell -data "<Silver-Ordner>"`, das Icon kommt aus dem `silver.exe` des Spielers.
+4. Deinstallieren (Knopf im Setup oder Apps-Eintrag): Programm, Verknüpfungen, `silver.log` und Apps-Eintrag weg. `saves\` und `silver.ini` bleiben, dann bleibt auch der Ordner. Die Kopie des Setups löscht sich über ein kurz wartendes `cmd`.
+
+Still für Tests: `re-silver-setup.exe /S /game <ordner> [/desktop] [/force]` und `/S /uninstall`. Exitcodes 0 ok, 1 Fehler, 2 unbekannte Fassung ohne `/force`, 3 keine Spieldaten. Protokoll immer in `%TEMP%\re-silver-setup.log`.
+
+## Entscheidungen
+
+- **Pro Benutzer statt neben das Spiel:** `re-silver.exe` schreibt `silver.log`, `silver.ini` und `saves\` neben sich (`exe_directory()`, `SaveStore::default_dir()`, `default_settings_path()`). Liegt Silver unter Program Files, wäre ein Ordner daneben ohne Adminrechte nicht beschreibbar, und `silver.exe` hat ein `asInvoker`-Manifest, also keinen VirtualStore. Unter `%LOCALAPPDATA%` braucht weder Setup noch Spiel Adminrechte, und die Engine bleibt unverändert. Der Ordner des Spiels wird nur gelesen. Name im Spielordner wäre ohnehin heikel: Das Original heißt dort auch `silver.exe`.
+- **Kein Inno Setup oder NSIS:** Auf dem Entwicklungsrechner ist keins installiert, das eigene Programm hat rund 500 Zeilen, baut mit `tools/build.ps1` und startet wie die Engine auch unter XP (Importe geprüft mit `dumpbin /imports`: nur Funktionen, die XP SP3 hat). SHA256 über CryptoAPI (`PROV_RSA_AES`, ab XP SP3); `CALG_SHA_256` blendet SDK 7.1A bei `_WIN32_WINNT=0x0501` aus und ist darum in `game_check.cpp` selbst definiert.
+- **Manifest `asInvoker`:** Ohne Manifest hält Windows ein Programm mit "setup" im Namen für einen Installer und fragt per UAC nach Adminrechten.
+- **Filme:** Die vier AVI-Filme (Indeo 3) zeigt re-silver nur gewandelt (`tools/convert-videos.ps1`, braucht ffmpeg, `docs/module-video.md`). Ohne Wandlung läuft der Ton mit einem Platzhalter, Esc, Leertaste, Eingabe oder Klick überspringen den Film. Das Setup wandelt nicht: Tester haben kein ffmpeg, und mitliefern wollen wir es nicht.
+- **Unsigniert:** Windows SmartScreen warnt beim ersten Start einer heruntergeladenen, unsignierten Exe. Die Anleitung im Release sagt, wie man fortfährt ("More info", "Run anyway").
+
+## Bekannte Fassungen
+
+| Fassung | SHA256 `silver.exe` | SHA256 `global.eng` |
+|---|---|---|
+| GOG 1.23 deutsch (Build 22789) | `0fa0b607...ae3d507` | `d209c975...f14e3a2` |
+
+Vollständige Werte in `setup/game_check.cpp`, gemessen am 4.12.2026 mit `Get-FileHash`. Andere Fassungen (englisch, CD) sind nicht geprüft, das Setup meldet sie als unbekannt.
+
+## Tests (4.12.2026, Entwicklungsrechner, Windows 11)
+
+- `silver_test` Fall `setup_game_check`: SHA256 von "abc" gegen FIPS 180-2, leerer Ordner (fehlt `fixed.pal`), Ordner mit fremden Dateien (unbekannt), echtes Spielverzeichnis (GOG 1.23 deutsch). Volle Suite bestanden.
+- Frische Kopie der GOG-Installation ohne gewandelte Filme nach `C:\Program Files (x86)\GOG Galaxy\Games\Silver re-test` (Leerzeichen und Klammern im Pfad), für den eigenen Benutzer schreibgeschützt (Deny auf WriteData, AppendData, Attribute, Delete; nicht `icacls (W)`: das verweigert auch SYNCHRONIZE, dann lässt sich keine Datei mehr lesen). Setup aus einem Download-Ordner, ohne Adminrechte und ohne vorherige Installation:
+  - still installiert (Exit 0), Startmenü- und Desktop-Verknüpfung mit `-shell -data "<ordner>"`, Apps-Eintrag mit Version 0.1.0;
+  - `re-silver.exe` wie über die Verknüpfung gestartet: Firmenlogo, Hauptmenü (Bildbeleg), Intro ohne Wandlung als Platzhalter mit Ton; `silver.log` und `saves\` landen im Installationsordner;
+  - Fenster: Vorbelegung aus der GOG-Registry, Zustände bekannt, unbekannt (mit Hashes) und ohne Spieldaten (Installieren gesperrt);
+  - Neuinstallation über eine bestehende, Deinstallation über `QuietUninstallString` mit und ohne Spielstand: Spielstand bleibt, sonst ist der Ordner weg, Verknüpfungen und Apps-Eintrag weg, Spielordner unverändert (10.284 Dateien).
+- Nicht geprüft: Start auf dem XP-Testrechner (derzeit nicht verfügbar), echte Installation von Silver unter Program Files per GOG-Installer (bräuchte UAC).

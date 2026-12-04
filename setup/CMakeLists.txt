@@ -1,0 +1,18 @@
+# re-silver-setup.exe: Setup für Tester ohne Build (docs/installer.md). Bringt silver.exe als re-silver.exe mit
+# (RCDATA), keine Spieldateien. Gleiche XP-Bauweise wie die Engine (v141_xp, statische Runtime).
+set(SILVER_VERSION "dev" CACHE STRING "Versionsnummer in Setup und Apps-Eintrag (tools/build.ps1 -Version)")
+
+# Prüfung der Spielfassung, auch für silver_test (tests/test_setup.cpp).
+add_library(silver_setup_check STATIC game_check.cpp game_check.h)
+target_include_directories(silver_setup_check PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(silver_setup_check PUBLIC advapi32)
+
+file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/payload-$<CONFIG>.rc"
+     CONTENT "2000 RCDATA \"$<TARGET_FILE:silver>\"\n")
+add_executable(re_silver_setup WIN32 setup.cpp setup.rc resource.h setup.manifest
+               "${CMAKE_CURRENT_BINARY_DIR}/payload-$<CONFIG>.rc")
+add_dependencies(re_silver_setup silver)
+set_target_properties(re_silver_setup PROPERTIES OUTPUT_NAME re-silver-setup
+                      LINK_FLAGS "/SUBSYSTEM:WINDOWS,5.01 /MANIFEST:NO /ENTRY:wWinMainCRTStartup")
+target_compile_definitions(re_silver_setup PRIVATE UNICODE _UNICODE RESILVER_VERSION="${SILVER_VERSION}")
+target_link_libraries(re_silver_setup PRIVATE silver_setup_check shell32 ole32 user32)
