@@ -60,6 +60,11 @@ All images are rendered by this engine from the original game files.
 
 Download `re-silver-setup.exe` from the [releases](https://github.com/maluramichael/re-silver/releases). You need your own installed copy of Silver; the German GOG release 1.23 is the one that is tested. The setup finds a GOG installation on its own, checks the version, installs re-silver for your user only (no admin rights) and adds a Start menu entry. Silver itself is not changed. Details in [docs/installer.md](docs/installer.md) (German).
 
+| | |
+|---|---|
+| ![Setup](docs/images/setup.png) | ![Setup with an unknown version](docs/images/setup-unknown-version.png) |
+| The setup found a GOG installation of Silver | An unknown version: the setup shows the hashes to report and asks before installing |
+
 ## Building
 
 Requires Visual Studio 2022 with the v141 toolset and "C++ Windows XP Support for VS 2017 (v141)".
