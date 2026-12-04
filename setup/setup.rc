@@ -1,0 +1,22 @@
+// Dialog und Manifest von re-silver-setup.exe. Die Payload (re-silver.exe) kommt aus payload-<config>.rc.
+#include <windows.h>
+#include "resource.h"
+
+1 RT_MANIFEST "setup.manifest"
+
+IDD_SETUP DIALOGEX 0, 0, 300, 186
+STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
+CAPTION "re-silver Setup"
+FONT 9, "Segoe UI", 400, 0, 1
+BEGIN
+    LTEXT           "re-silver is a new engine for Silver (Spiral House, 1999). It needs your own installed copy of Silver and does not change it.", -1, 12, 8, 276, 20
+    LTEXT           "Silver folder (the one with silver.exe and the silver subfolder):", -1, 12, 34, 276, 10
+    EDITTEXT        IDC_GAME, 12, 46, 222, 14, ES_AUTOHSCROLL
+    PUSHBUTTON      "Browse...", IDC_BROWSE, 240, 45, 48, 16
+    LTEXT           "", IDC_STATUS, 12, 66, 276, 50
+    LTEXT           "", IDC_TARGET, 12, 120, 276, 20
+    AUTOCHECKBOX    "Create a desktop shortcut", IDC_DESKTOP, 12, 144, 276, 12
+    PUSHBUTTON      "Uninstall", IDC_UNINSTALL, 12, 164, 64, 16
+    DEFPUSHBUTTON   "Install", IDOK, 160, 164, 64, 16
+    PUSHBUTTON      "Close", IDCANCEL, 228, 164, 60, 16
+END
