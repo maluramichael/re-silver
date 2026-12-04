@@ -1,6 +1,6 @@
 # Setup für Tester (Stand 4.12.2026)
 
-Anlass: Ein Kollege von der Autor will re-silver testen, ohne selbst zu bauen. Vorbild war das Setup von re-stta (eigenes Win32-Programm statt Installer-Baukasten, Payload als Ressource, Prüfung der Spielfassung per Hash, Protokoll in `%TEMP%`).
+Anlass: Tester sollen re-silver ausprobieren können, ohne selbst zu bauen. Vorbild war das Setup von re-stta (eigenes Win32-Programm statt Installer-Baukasten, Payload als Ressource, Prüfung der Spielfassung per Hash, Protokoll in `%TEMP%`).
 
 ## Was das Setup tut
 
@@ -37,4 +37,4 @@ Vollständige Werte in `setup/game_check.cpp`, gemessen am 4.12.2026 mit `Get-Fi
   - `re-silver.exe` wie über die Verknüpfung gestartet: Firmenlogo, Hauptmenü (Bildbeleg), Intro ohne Wandlung als Platzhalter mit Ton; `silver.log` und `saves\` landen im Installationsordner;
   - Fenster: Vorbelegung aus der GOG-Registry, Zustände bekannt, unbekannt (mit Hashes) und ohne Spieldaten (Installieren gesperrt);
   - Neuinstallation über eine bestehende, Deinstallation über `QuietUninstallString` mit und ohne Spielstand: Spielstand bleibt, sonst ist der Ordner weg, Verknüpfungen und Apps-Eintrag weg, Spielordner unverändert (10.284 Dateien).
-- Nicht geprüft: Start unter XP (XP-Testrechner ist in der Werkstatt), echte Installation von Silver unter Program Files per GOG-Installer (bräuchte UAC).
+- Nicht geprüft: Start auf dem XP-Testrechner (derzeit nicht verfügbar), echte Installation von Silver unter Program Files per GOG-Installer (bräuchte UAC).
