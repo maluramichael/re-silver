@@ -1,0 +1,102 @@
+#include "game_check.h"
+
+#include <windows.h>
+#include <wincrypt.h>
+
+// SDK 7.1A blendet CALG_SHA_256 bei _WIN32_WINNT=0x0501 aus (gilt dort erst ab XP SP3). Der Anbieter PROV_RSA_AES
+// kann SHA256 ab XP SP3, der Mindestversion des Projekts. ALG_SID_SHA_256 = 12 laut wincrypt.h.
+#ifndef CALG_SHA_256
+#define CALG_SHA_256 (ALG_CLASS_HASH | ALG_TYPE_ANY | 12)
+#endif
+
+namespace silver::setup {
+namespace {
+
+// Bekannte Fassungen. Belegt an der GOG-Fassung 1.23 deutsch (Build 22789, Installer
+// setup_silver_1.23_(german)_(22789).exe), Hashes gemessen am 4.12.2026 mit Get-FileHash. Weitere Fassungen
+// kommen hinzu, sobald ein Tester seine Hashes aus dem Setup-Fenster schickt.
+struct KnownVersion {
+    const wchar_t* name;
+    const char* exe_sha256;
+    const char* text_sha256;
+};
+const KnownVersion kKnown[] = {
+    {L"GOG 1.23 German", "0fa0b60761dbb0ed7aa1c6e500f6b297c963e3dc0c256cff012d5f662ae3d507",
+     "d209c975e36c8670918b30583f053aabb330d9fec68b5c6544ea89530f14e3a2"},
+};
+
+const wchar_t* const kRequired[] = {L"fixed.pal", L"silver\\levels\\menu.raw",
+                                    L"silver\\levels\\global\\global\\global.eng"};
+
+bool is_file(const std::wstring& path) {
+    DWORD a = GetFileAttributesW(path.c_str());
+    return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+std::wstring join(std::wstring dir, const wchar_t* rel) {
+    if (!dir.empty() && dir.back() != L'\\' && dir.back() != L'/') dir += L'\\';
+    return dir + rel;
+}
+
+}  // namespace
+
+std::string sha256_file(const std::wstring& path) {
+    std::string hex;
+    HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return hex;
+    HCRYPTPROV prov = 0;
+    HCRYPTHASH hash = 0;
+    bool ok = CryptAcquireContextW(&prov, nullptr, nullptr, PROV_RSA_AES, CRYPT_VERIFYCONTEXT) &&
+              CryptCreateHash(prov, CALG_SHA_256, 0, 0, &hash);
+    static BYTE buf[1 << 16];
+    DWORD got = 0;
+    while (ok && ReadFile(f, buf, sizeof(buf), &got, nullptr) && got > 0) ok = CryptHashData(hash, buf, got, 0) != 0;
+    BYTE digest[32];
+    DWORD len = sizeof(digest);
+    if (ok && CryptGetHashParam(hash, HP_HASHVAL, digest, &len, 0) && len == sizeof(digest)) {
+        static const char kHex[] = "0123456789abcdef";
+        for (BYTE b : digest) hex += kHex[b >> 4], hex += kHex[b & 15];
+    }
+    if (hash) CryptDestroyHash(hash);
+    if (prov) CryptReleaseContext(prov, 0);
+    CloseHandle(f);
+    return hex;
+}
+
+GameCheck check_game_dir(const std::wstring& dir) {
+    GameCheck c;
+    if (dir.empty()) return c;
+    for (const wchar_t* rel : kRequired) {
+        if (!is_file(join(dir, rel))) {
+            c.missing = rel;
+            return c;
+        }
+    }
+    c.exe_sha256 = sha256_file(join(dir, L"silver.exe"));
+    c.text_sha256 = sha256_file(join(dir, kRequired[2]));
+    c.state = GameState::Unknown;
+    for (const KnownVersion& k : kKnown) {
+        if (c.exe_sha256 == k.exe_sha256 && c.text_sha256 == k.text_sha256) {
+            c.state = GameState::Known;
+            c.version = k.name;
+        }
+    }
+    return c;
+}
+
+std::wstring find_gog_dir() {
+    // 32-Bit-Prozess: HKLM\SOFTWARE landet unter 64-Bit-Windows in WOW6432Node, wo GOG schreibt (belegt auf dem
+    // Entwicklungsrechner, Wert "path" = Installationsordner).
+    wchar_t buf[MAX_PATH] = {};
+    DWORD size = sizeof(buf) - sizeof(wchar_t);
+    HKEY key;
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\GOG.com\\Games\\1207659041", 0, KEY_READ, &key) != ERROR_SUCCESS)
+        return L"";
+    DWORD type = 0;
+    LONG r = RegQueryValueExW(key, L"path", nullptr, &type, reinterpret_cast<BYTE*>(buf), &size);
+    RegCloseKey(key);
+    if (r != ERROR_SUCCESS || type != REG_SZ) return L"";
+    return buf;
+}
+
+}  // namespace silver::setup
