@@ -28,7 +28,7 @@ Ist re-silver per Setup installiert (Apps-Eintrag `HKCU\...\Uninstall\re-silver`
 
 ## Release
 
-`pwsh -File tools/release.ps1 -Version <x.y.z> [-Notes "- ..."] [-DryRun]`: prüft, dass der Arbeitsbaum sauber und gepusht ist und es das Release noch nicht gibt, baut mit `tools/build.ps1 -Version` (samt Test), veröffentlicht den Snapshot (`tools/publish-public.ps1`) und legt darauf das GitHub-Release `v<x.y.z>` mit `re-silver-setup.exe` an. Der Text ist `tools/release-notes.md`, davor `-Notes` als "What's new". `-DryRun` baut und prüft alles, veröffentlicht nichts.
+`pwsh -File tools/release.ps1 -Version <x.y.z> [-Notes "- ..."] [-DryRun]`: prüft, dass der Arbeitsbaum sauber und gepusht ist und es das Release noch nicht gibt, baut mit `tools/build.ps1 -Version` (samt Test), prüft, dass HEAD auch auf GitHub liegt (`origin` pusht an server und GitHub), und legt darauf das GitHub-Release `v<x.y.z>` mit `re-silver-setup.exe` an. Der Text ist `tools/release-notes.md`, davor `-Notes` als "What's new". `-DryRun` baut und prüft alles, veröffentlicht nichts.
 
 ## Bekannte Fassungen
 
