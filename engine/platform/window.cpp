@@ -69,9 +69,12 @@ Window::Window(const std::string& title, int client_width, int client_height) {
     height_ = client_height;
     src_w_ = client_width, src_h_ = client_height;
     if (background_mode()) {
-        // SetWindowPos statt ShowWindow: das erste ShowWindow ersetzt Windows durch die Startangaben des Aufrufers
-        // (Shell: SW_SHOWNORMAL), dann würde das Fenster doch aktiviert.
-        SetWindowPos(hwnd_, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        // Minimiert und ohne Fokus (der Autor spielt nebenher). present zeichnet dann nicht, -shot liest das Surface.
+        ShowWindow(hwnd_, SW_SHOWMINNOACTIVE);
+        WINDOWPLACEMENT wpl = {};
+        wpl.length = sizeof(wpl);
+        GetWindowPlacement(hwnd_, &wpl);
+        planned_rect_ = wpl.rcNormalPosition;  // Lage vor dem Minimieren, Ausgang für die vorgemerkten Wechsel
     } else {
         ShowWindow(hwnd_, SW_SHOW);
     }
@@ -156,6 +159,15 @@ void Window::mouse_in(int src_w, int src_h, int& x, int& y) const {
 // ---- Anzeige ----
 
 void Window::place(DWORD style, int x, int y, int w, int h) {
+    planned_style_ = style;
+    planned_rect_ = {x, y, x + w, y + h};
+    if (background_mode()) {
+        // Nur vormerken (Test): kein Popup über den Bildschirm. Client-Größe aus dem Rahmen des Stils.
+        RECT fr = {0, 0, 0, 0};
+        AdjustWindowRect(&fr, style, FALSE);
+        width_ = w - (fr.right - fr.left), height_ = h - (fr.bottom - fr.top);
+        return;
+    }
     switching_ = true;
     if (IsWindowVisible(hwnd_)) style |= WS_VISIBLE;
     SetWindowLongA(hwnd_, GWL_STYLE, LONG(style));
@@ -166,11 +178,16 @@ void Window::place(DWORD style, int x, int y, int w, int h) {
 }
 
 void Window::set_mode(WindowMode m) {
-    if (background_mode()) m = WindowMode::Windowed;  // nie Vollbild in Testläufen
+    // Hintergrundmodus: alles wird nur durchgespielt und vorgemerkt (planned_rect, exclusive_width, clip_rect),
+    // das Fenster bleibt minimiert, der Bildschirmmodus unverändert (nur CDS_TEST). So prüft silver_test die Logik.
+    const bool dry = background_mode();
     if (m == mode_) return;
     release_mouse();
-    if (IsIconic(hwnd_)) ShowWindow(hwnd_, SW_RESTORE);
-    if (mode_ == WindowMode::Windowed) GetWindowRect(hwnd_, &windowed_rect_);
+    if (IsIconic(hwnd_) && !dry) ShowWindow(hwnd_, SW_RESTORE);
+    if (mode_ == WindowMode::Windowed) {
+        if (dry) windowed_rect_ = planned_rect_;
+        else GetWindowRect(hwnd_, &windowed_rect_);
+    }
     restore_display();
     mode_ = m;
     armed_ = m != WindowMode::Windowed;
@@ -192,13 +209,22 @@ void Window::enter_exclusive() {
     const RECT mr = monitor_rect(hwnd_, false);
     const int dw = mr.right - mr.left, dh = mr.bottom - mr.top;
     const int sw = src_w_ > 0 ? src_w_ : 640, sh = src_h_ > 0 ? src_h_ : 480;
-    for (int k = (dw / sw < dh / sh ? dw / sw : dh / sh); k >= 1 && !display_changed_; --k) {
+    const bool dry = background_mode();
+    exclusive_w_ = exclusive_h_ = 0;
+    for (int k = (dw / sw < dh / sh ? dw / sw : dh / sh); k >= 1 && !exclusive_w_; --k) {
         DEVMODEA dm = {};
         dm.dmSize = sizeof(dm);
         dm.dmPelsWidth = DWORD(sw * k);
         dm.dmPelsHeight = DWORD(sh * k);
         dm.dmFields = DM_PELSWIDTH | DM_PELSHEIGHT;
-        display_changed_ = ChangeDisplaySettingsExA(nullptr, &dm, nullptr, CDS_FULLSCREEN, nullptr) == DISP_CHANGE_SUCCESSFUL;
+        if (ChangeDisplaySettingsExA(nullptr, &dm, nullptr, dry ? CDS_TEST : CDS_FULLSCREEN, nullptr) ==
+            DISP_CHANGE_SUCCESSFUL)
+            exclusive_w_ = sw * k, exclusive_h_ = sh * k;
+    }
+    display_changed_ = exclusive_w_ > 0 && !dry;
+    if (dry && exclusive_w_) {
+        place(WS_POPUP, mr.left, mr.top, exclusive_w_, exclusive_h_);  // so groß wäre der Bildschirm danach
+        return;
     }
     const RECT nr = monitor_rect(hwnd_, false);
     place(WS_POPUP, nr.left, nr.top, nr.right - nr.left, nr.bottom - nr.top);
@@ -226,11 +252,19 @@ void Window::set_mouse_confined(bool want) {
 void Window::release_mouse() {
     if (clipped_) ClipCursor(nullptr);
     clipped_ = false;
+    clip_valid_ = false;
+}
+
+bool Window::clip_rect(RECT& r) const {
+    r = clip_rect_;
+    return clip_valid_;
 }
 
 void Window::update_clip() {
-    const bool should = want_clip_ && armed_ && !background_mode() && GetForegroundWindow() == hwnd_ && !IsIconic(hwnd_);
-    if (!should) {
+    // Hintergrundmodus: "vorne" heißt aktiviert per WM_ACTIVATE (der Test schickt es), ClipCursor entfällt.
+    const bool dry = background_mode();
+    const bool front = dry ? active_ : GetForegroundWindow() == hwnd_ && !IsIconic(hwnd_);
+    if (!(want_clip_ && armed_ && front)) {
         release_mouse();
         return;
     }
@@ -238,10 +272,19 @@ void Window::update_clip() {
     const ViewRect v = fit_view(src_w_, src_h_, width_, height_, integer_);
     RECT r = {v.x > 0 ? v.x : 0, v.y > 0 ? v.y : 0, v.x + v.w < width_ ? v.x + v.w : width_,
               v.y + v.h < height_ ? v.y + v.h : height_};
-    POINT tl = {r.left, r.top}, br = {r.right, r.bottom};
-    ClientToScreen(hwnd_, &tl);
-    ClientToScreen(hwnd_, &br);
-    r = {tl.x, tl.y, br.x, br.y};
+    POINT org = {0, 0};
+    if (dry) {
+        // Lage der Client-Fläche aus der vorgemerkten Fensterlage (das echte Fenster ist minimiert).
+        RECT fr = {0, 0, 0, 0};
+        AdjustWindowRect(&fr, planned_style_, FALSE);
+        org = {planned_rect_.left - fr.left, planned_rect_.top - fr.top};
+    } else {
+        ClientToScreen(hwnd_, &org);
+    }
+    r = {r.left + org.x, r.top + org.y, r.right + org.x, r.bottom + org.y};
+    clip_rect_ = r;
+    clip_valid_ = true;
+    if (dry) return;
     // Windows hebt die Begrenzung selbst auf (Strg+Alt+Entf, UAC): mit dem echten Stand vergleichen.
     RECT cur;
     if (!GetClipCursor(&cur) || !same_rect(cur, r)) ClipCursor(&r);
@@ -271,38 +314,49 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
         closed_ = true;
         return 0;
     case WM_SIZE:
-        if (wp == SIZE_MINIMIZED) release_mouse();
+        if (wp == SIZE_MINIMIZED) release_mouse(), armed_ = false;
         if (LOWORD(lp) > 0 && HIWORD(lp) > 0) {
             width_ = LOWORD(lp);
             height_ = HIWORD(lp);
         }
         // Aus der Taskleiste zurückgeholt (WM_ACTIVATE kam noch minimiert): Bildschirmmodus wieder umstellen.
         if (wp != SIZE_MINIMIZED && mode_ == WindowMode::Exclusive && !display_changed_ && !switching_ &&
+            !background_mode() &&
             GetForegroundWindow() == hwnd_)
             enter_exclusive();
         return 0;
     case WM_ACTIVATE:
+        active_ = LOWORD(wp) != WA_INACTIVE;
         if (LOWORD(wp) == WA_INACTIVE) {
             // Alt-Tab: Maus frei, exklusives Vollbild gibt den Desktopmodus zurück und geht in die Taskleiste.
             release_mouse();
             armed_ = false;
-            if (mode_ == WindowMode::Exclusive && !switching_) {
+            if (mode_ == WindowMode::Exclusive && !switching_ && !background_mode()) {
                 restore_display();
                 ShowWindow(hwnd_, SW_MINIMIZE);
             }
-        } else if (!HIWORD(wp)) {
+        } else if (!HIWORD(wp) || background_mode()) {
             armed_ = mode_ != WindowMode::Windowed;
-            if (mode_ == WindowMode::Exclusive && !display_changed_ && !switching_) enter_exclusive();
+            if (mode_ == WindowMode::Exclusive && !display_changed_ && !switching_ && !background_mode())
+                enter_exclusive();
         }
+        if (background_mode()) return 0;  // kein SetFocus über DefWindowProc
         break;
     case WM_ENTERSIZEMOVE:
         release_mouse();
+        armed_ = false;  // nach dem Ziehen erst wieder mit Klick ins Bild
+        break;
+    case WM_SETCURSOR:
+        if (cursor_hidden_ && LOWORD(lp) == HTCLIENT) {
+            SetCursor(nullptr);
+            return TRUE;
+        }
         break;
     case WM_SYSKEYDOWN:
         // Alt+Enter (Bit 29: Alt gedrückt, Bit 30: Wiederholung). Nicht an DefWindowProc (Menümodus) und nicht in
         // keys_, sonst sähe das Spiel zugleich Eingabe.
         if (wp == VK_RETURN && (lp & (1 << 29))) {
-            if (!(lp & (1 << 30)) && !background_mode()) {
+            if (!(lp & (1 << 30))) {
                 set_mode(mode_ == WindowMode::Windowed ? fullscreen_kind_ : WindowMode::Windowed);
                 mode_changed_ = true;
             }
@@ -325,6 +379,7 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
         for (bool& k : keys_) k = false;
         mouse_left_ = mouse_right_ = false;
         release_mouse();
+        armed_ = false;
         break;
     case WM_MOUSEMOVE:
         mouse_x_ = GET_X_LPARAM(lp);

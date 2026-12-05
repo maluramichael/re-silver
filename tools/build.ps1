@@ -32,7 +32,9 @@ if (-not $NoTest) {
 	if (-not $Game) {
 		$Game = (Get-MachineConfig $repo).game_dir
 	}
+	$env:SILVER_BACKGROUND = "1"  # Testfenster minimiert, ohne Fokus und Ton (platform/window.h)
 	& (Join-Path $bin "silver_test.exe") $Game
+	Remove-Item Env:SILVER_BACKGROUND
 	if ($LASTEXITCODE -ne 0) { throw "silver_test fehlgeschlagen" }
 
 	# Getesteter Build von master im Hauptarbeitsbaum ersetzt die installierte Fassung (Setup, docs/installer.md),

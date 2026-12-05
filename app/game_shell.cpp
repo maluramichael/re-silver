@@ -45,6 +45,7 @@ struct Options {
     bool no_intro = false;
     std::string saves;
     std::string ini;
+    bool ini_given = false;
     bool mute = false;
     int scale = 0;  // 0: aus silver.ini
     std::string input;
@@ -67,7 +68,7 @@ Options parse_options() {
         else if (a == "-data") o.data = next();
         else if (a == "-no-intro") o.no_intro = true;
         else if (a == "-saves") o.saves = next();
-        else if (a == "-ini") o.ini = next();
+        else if (a == "-ini") o.ini = next(), o.ini_given = true;
         else if (a == "-mute") o.mute = true;
         else if (a == "-scale") o.scale = std::atoi(next().c_str());
         else if (a == "-input") o.input = next();
@@ -76,6 +77,7 @@ Options parse_options() {
         else if (a == "-shot-at") o.shot_at = std::atof(next().c_str());
         else if (a == "-combat-bot") o.combat_bot = true;
         else if (a == "-controls") o.controls = next();
+        else if (a == "-background") continue;  // wirkt über SILVER_BACKGROUND (app/main.cpp)
         else throw std::runtime_error("unbekannte Option für -shell: " + a);
     }
     if (o.data.empty()) o.data = exe_directory();
@@ -276,7 +278,10 @@ int run_game_shell() {
     log_open(path_join(exe_directory(), "silver.log"));
     GameData data(opt.data);
     std::vector<std::string> warnings;
-    Settings settings = load_settings(opt.ini, &warnings);
+    // Hintergrundmodus ohne ausdrückliches -ini: silver.ini neben der Exe weder lesen noch schreiben, Testläufe
+    // sollen die Einstellungen des Spielers nicht ändern (re-playbook Abschnitt 18).
+    const bool persist = opt.ini_given || !background_mode();
+    Settings settings = persist ? load_settings(opt.ini, &warnings) : Settings();
     for (const std::string& w : warnings) log_line("%s: %s", opt.ini.c_str(), w.c_str());
     if (opt.controls == "modern") settings.controls = Settings::ControlScheme::Modern;
     else if (opt.controls == "classic") settings.controls = Settings::ControlScheme::Classic;
@@ -292,6 +297,7 @@ int run_game_shell() {
     // Anzeige aus silver.ini (docs/module-anzeige.md); Alt+Enter schaltet um, gespeichert unten im Spielbild.
     win.set_presentation(settings.integer_scaling, settings.blur_borders);
     win.set_content_size(out_w, out_h);
+    win.set_cursor_hidden(true);  // das Spiel zeichnet seinen Zeiger selbst (ui::MouseCursor, GameView::draw)
     win.set_fullscreen_kind(settings.fullscreen_exclusive ? WindowMode::Exclusive : WindowMode::Borderless);
     if (settings.fullscreen) win.set_mode(settings.fullscreen_exclusive ? WindowMode::Exclusive : WindowMode::Borderless);
     std::unique_ptr<AudioDevice> device;
@@ -345,6 +351,14 @@ int run_game_shell() {
     bool shot_done = opt.shot.empty();
     State logged = State::Quit;
 
+    auto persist_settings = [&]() {
+        if (!persist) return;
+        try {
+            save_settings(opt.ini, settings);  // Handbuch S. 5: "all settings are automatically saved"
+        } catch (const std::exception& e) {
+            log_line("Einstellungen: %s", e.what());
+        }
+    };
     auto settings_changed = [&](const ui::MenuSettings& m) {
         from_menu(settings, m);
         menu.set_settings(to_menu(settings));
@@ -353,11 +367,7 @@ int run_game_shell() {
         if (device) apply_audio_settings(settings, *device);
         if (game) game->set_energy_bars(settings.energy_always);
         if (game) game->set_modern_controls(settings.controls == Settings::ControlScheme::Modern);
-        try {
-            save_settings(opt.ini, settings);  // Handbuch S. 5: "all settings are automatically saved"
-        } catch (const std::exception& e) {
-            log_line("Einstellungen: %s", e.what());
-        }
+        persist_settings();
     };
     auto open_page = [&](ui::SaveLoadPage::Mode m) {
         if (game && game->session().has_room()) page.set_default_name(place_name(assets.strings(), game->session().room().name));
@@ -376,11 +386,7 @@ int run_game_shell() {
     while (running && win.pump_messages()) {
         if (win.take_mode_changed()) {  // Alt+Enter: Vollbild bleibt für den nächsten Start gespeichert
             settings.fullscreen = win.mode() != WindowMode::Windowed;
-            try {
-                save_settings(opt.ini, settings);
-            } catch (const std::exception& e) {
-                log_line("Einstellungen: %s", e.what());
-            }
+            persist_settings();
         }
         // Maus nur im laufenden Spiel einfangen; Menüs, Filme und Seiten lassen sie frei.
         win.set_mouse_confined(flow.state() == State::Playing);

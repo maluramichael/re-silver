@@ -65,6 +65,7 @@ ViewOptions parse_view_options() {
         else if (a == "-shot") o.shot = next();
         else if (a == "-shot-at") o.shot_at = std::atof(next().c_str());
         else if (a == "-mouse") std::sscanf(next().c_str(), "%d,%d", &o.mouse_x, &o.mouse_y);
+        else if (a == "-background") continue;  // wirkt über SILVER_BACKGROUND (app/main.cpp)
         else throw std::runtime_error("unbekannte Option " + a);
     }
     if (o.data.empty()) o.data = exe_directory();
