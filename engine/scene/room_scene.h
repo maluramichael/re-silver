@@ -85,8 +85,12 @@ public:
     // Weltpunkt -> Hintergrundpixel (ohne Scroll) und Kameratiefe. false hinter der Kamera.
     bool project(Vec3 world, float& px, float& py, float& depth) const;
     // Ist ein Figurenpixel am Hintergrundpixel (px, py) in Kameratiefe depth sichtbar? Vor allen Lagen der Kachel
-    // sichtbar, sonst die Regel aus RoomOcclusion::hides (docs/module-szene.md); außerhalb des Hintergrunds sichtbar.
+    // sichtbar, sonst die Regel aus RoomOcclusion::hides; steht die Figur in einer Lücke zwischen zwei Lagen, deren
+    // fernere "verdeckt" und deren nähere "frei" sagt, entscheidet die Raumgeometrie (docs/module-szene.md).
+    // Außerhalb des Hintergrunds sichtbar.
     bool visible(int px, int py, float depth) const;
+    // Kameratiefe der Bodenflächen (Abschnitt 4) am Hintergrundpixel, 0 ohne Boden dort.
+    float geometry_depth(int px, int py) const;
 
     void set_shadow(const ShadowBlob& blob) { shadow_ = blob; }
 
@@ -111,6 +115,7 @@ private:
     CameraProjection proj_;
     uint32_t palette_[256] = {};
     ShadowBlob shadow_;
+    std::vector<float> geom_depth_;  // 1/z der Raumgeometrie je Hintergrundpixel, 0 = keine Fläche
 };
 
 // ---------------------------------------------------------------------------------------------------------
