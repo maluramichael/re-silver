@@ -67,7 +67,7 @@ ui::UiInput key(int vk) {
 
 }  // namespace
 
-SILVER_TEST(shell_startup) {
+SILVER_TEST_DATA(shell_startup) {
     GameData data(game_dir);
     for (const std::string& m : ShellFlow::startup_movies(true))
         check(file_exists(data.path(m)), "Startfilm vorhanden: " + m);
@@ -186,7 +186,7 @@ SILVER_TEST(shell_transitions) {
     expect(f, State::Quit, "ende,beenden", "Beenden aus dem Spielmenü");
 }
 
-SILVER_TEST(shell_pages) {
+SILVER_TEST_DATA(shell_pages) {
     GameData data(game_dir);
     ui::UiAssets assets(data);
 
@@ -236,7 +236,7 @@ SILVER_TEST(shell_pages) {
 }
 
 // Ablauf wie in der Ansicht, ohne Fenster: Neues Spiel, spielen, Speichern über das Spielmenü, Hauptmenü, Laden.
-SILVER_TEST(shell_save_load_cycle) {
+SILVER_TEST_DATA(shell_save_load_cycle) {
     GameData data(game_dir);
     SaveStore store(path_join(exe_directory(), "test_saves_shell"), 3);
     for (int i = 0; i < 3; ++i) store.remove(i);

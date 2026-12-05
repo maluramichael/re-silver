@@ -76,7 +76,7 @@ Vec3 beside(const GameSession& s, float dx, float dz) {
 
 // fxscrdef.sct: acht Listen, Aufbau {Element, Befehle {op, Argument(e), Takt}, -1 -1 -1}, Befehl 6 mit vier
 // Argumenten; Ton-Befehl 5 trifft Einträge in sfxdefs.sct mit passenden Namen.
-SILVER_TEST(magic_fx_scripts) {
+SILVER_TEST_DATA(magic_fx_scripts) {
     GameData data(game_dir);
     const FxScriptTables& t = fx_scripts(data);
     check(t.loaded && t.warnings.empty(), fmt("fxscrdef.sct gelesen, %.0f Warnungen", double(t.warnings.size())));
@@ -139,7 +139,7 @@ SILVER_TEST(magic_fx_scripts) {
 }
 
 // Effektblätter, Alpha-Tabellen, Geschossmodelle und Töne der Zauber sind da und lesbar.
-SILVER_TEST(magic_assets) {
+SILVER_TEST_DATA(magic_assets) {
     GameData data(game_dir);
     EffectSprites sp(data);
     const char* sheets[] = {"direct",   "xplode",  "twinkle",  "equipfx",  "alphaspr", "star",    "glass",
@@ -213,7 +213,7 @@ SILVER_TEST(magic_assets) {
 
 // Mana-Kosten: Fern- und Flächenzauber ziehen die Kosten der Stufe ab (weapons.sct Wort 20), zu wenig Magie
 // verhindert den Zauber.
-SILVER_TEST(magic_cost) {
+SILVER_TEST_DATA(magic_cost) {
     GameData data(game_dir);
     GameSession s(data);
     setup(s, 0);
@@ -243,7 +243,7 @@ SILVER_TEST(magic_cost) {
 }
 
 // Geschoss trifft Ziel: Feuerball fliegt zum Gegner und zieht Lebenspunkte ab; Stufe aus den Einsätzen.
-SILVER_TEST(magic_projectile_hits) {
+SILVER_TEST_DATA(magic_projectile_hits) {
     GameData data(game_dir);
     GameSession s(data);
     setup(s, 0);
@@ -278,7 +278,7 @@ SILVER_TEST(magic_projectile_hits) {
 }
 
 // Flächenzauber trifft mehrere: drei Gegner im Halbmesser, einer draußen.
-SILVER_TEST(magic_area_hits_many) {
+SILVER_TEST_DATA(magic_area_hits_many) {
     GameData data(game_dir);
     GameSession s(data);
     setup(s, 0);
@@ -315,7 +315,7 @@ SILVER_TEST(magic_area_hits_many) {
 }
 
 // Heilung: Lebenszauber ohne Ziel wirkt auf den Zaubernden, höchstens bis zum Höchstwert; Fläche heilt die Gruppe.
-SILVER_TEST(magic_heal) {
+SILVER_TEST_DATA(magic_heal) {
     GameData data(game_dir);
     GameSession s(data);
     setup(s, 2);
@@ -344,7 +344,7 @@ SILVER_TEST(magic_heal) {
 }
 
 // Zeitzauber verlangsamt das Ziel und läuft ab.
-SILVER_TEST(magic_time) {
+SILVER_TEST_DATA(magic_time) {
     GameData data(game_dir);
     GameSession s(data);
     setup(s, 6);
@@ -361,7 +361,7 @@ SILVER_TEST(magic_time) {
 
 // Effekt-Animation läuft durch und endet: xplode Animation 0 (8 Bilder, Verzögerung 4, Halt) zeigt die Bilder 0 bis 7
 // und verschwindet nach 32 Animationstakten = 11 Logiktakten; eine Schleife (direct 0) endet nie von selbst.
-SILVER_TEST(magic_effect_anim_ends) {
+SILVER_TEST_DATA(magic_effect_anim_ends) {
     GameData data(game_dir);
     GameSession s(data);
     setup(s, 0);
@@ -400,7 +400,7 @@ SILVER_TEST(magic_effect_anim_ends) {
 
 // Effekte aus Raumskripten: gno/boilarea ruft play_3d_fx("DRIP") mit einer Liste von 6 Quellen, rain/aftsroad
 // RAIN mit zwei Ecken; die Teilchen ergeben Striche im Bild.
-SILVER_TEST(magic_script_effects) {
+SILVER_TEST_DATA(magic_script_effects) {
     GameData data(game_dir);
     const char* rooms[] = {"gno/boilarea", "rain/aftsroad", "verdante/burntedg", "rain/aftsquar"};
     std::map<std::string, int> names;
@@ -472,7 +472,7 @@ SILVER_TEST(magic_script_effects) {
 
 // Zeichnen: ein Billboard an einer freien Lage wird gezeichnet, hinter dem Kessel von gno/boilarea verdeckt;
 // additiv auf Schwarz ergibt die Farbe des Bilds.
-SILVER_TEST(magic_draw_occlusion) {
+SILVER_TEST_DATA(magic_draw_occlusion) {
     GameData data(game_dir);
     std::vector<uint8_t> pak_file = read_file(data.room_pak("gno/boilarea"));
     RoomPak pak = parse_room_pak({pak_file.data(), pak_file.size()});
@@ -507,7 +507,7 @@ SILVER_TEST(magic_draw_occlusion) {
 }
 
 // Gegner mit Kugel zaubern (chartemp.sct: Kugel unter den Gegenständen, eigene Regel für den Zeitpunkt).
-SILVER_TEST(magic_enemy_cast) {
+SILVER_TEST_DATA(magic_enemy_cast) {
     GameData data(game_dir);
     GameSession s(data);
     s.start_in("gno/boilarea", 0);
@@ -536,7 +536,7 @@ SILVER_TEST(magic_enemy_cast) {
 
 // Bedienung: Strg plus Klick auf einen Gegner wirkt den Fernzauber auf ihn, auf den Helden die Fläche; ohne Kugel
 // gehört der Klick nicht der Magie. Modern: Taste 1 bis 8 wählt, Q zielt auf den Gegner vorn.
-SILVER_TEST(magic_input) {
+SILVER_TEST_DATA(magic_input) {
     GameData data(game_dir);
     GameSession s(data);
     setup(s, 3);
@@ -581,7 +581,7 @@ SILVER_TEST(magic_input) {
 }
 
 // Determinismus: zwei Läufe mit denselben Zaubern ergeben denselben Zustand.
-SILVER_TEST(magic_determinism) {
+SILVER_TEST_DATA(magic_determinism) {
     GameData data(game_dir);
     uint64_t h[2];
     for (int run = 0; run < 2; ++run) {

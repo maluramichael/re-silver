@@ -185,7 +185,7 @@ std::string describe(const Arg& a) {
 
 }  // namespace
 
-SILVER_TEST(function_survey) {
+SILVER_TEST_DATA(function_survey) {
     GameData data(game_dir);
     LevelTable levels = load_level_table(data);
 

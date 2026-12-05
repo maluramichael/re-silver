@@ -96,7 +96,7 @@ std::string temp_dir(const std::string& name) { return path_join(exe_directory()
 }  // namespace
 
 // Neues Spiel (davhouse mit Skript 0 und 1, David, Großvater, Musik) und gno/boilarea mit Raumwechsel.
-SILVER_TEST(savegame_exact) {
+SILVER_TEST_DATA(savegame_exact) {
     GameData data(game_dir);
     roundtrip(data, "neues Spiel, Stand bei Takt 100", [](GameSession& s) { s.start_in(GameSession::kHomeRoom); }, 100, 400);
     roundtrip(data, "boilarea, Stand vor dem Ausgang", [](GameSession& s) { s.start_in("gno/boilarea"); }, 90, 500);
@@ -110,7 +110,7 @@ SILVER_TEST(savegame_exact) {
 }
 
 // Gespeichert wird der Raumzustand aller Räume (levels.sct-Werte und Änderungen durch Skripte).
-SILVER_TEST(savegame_contents) {
+SILVER_TEST_DATA(savegame_contents) {
     GameData data(game_dir);
     GameSession s(data);
     s.start_in(GameSession::kHomeRoom);
@@ -136,7 +136,7 @@ SILVER_TEST(savegame_contents) {
 }
 
 // Fehler beim Laden lassen die Session unverändert.
-SILVER_TEST(savegame_load_errors) {
+SILVER_TEST_DATA(savegame_load_errors) {
     GameData data(game_dir);
     GameSession s(data);
     s.start_in("gno/boilarea");
@@ -238,7 +238,7 @@ SILVER_TEST(savegame_preview) {
     check(p.pixels[0] == 0x7f7f7f, "4x4 Schachbrett wird gemittelt (0x7f7f7f)");
 }
 
-SILVER_TEST(savegame_store) {
+SILVER_TEST_DATA(savegame_store) {
     GameData data(game_dir);
     const std::string dir = temp_dir("test_saves");
     SaveStore store(dir, 5);
@@ -322,7 +322,7 @@ SILVER_TEST(settings_ini) {
 
 // Magie im Spielstand (Version 4): gespeichert, während ein Feuerball fliegt und der Gegner noch lebt; nach dem
 // Laden trifft er im selben Takt mit demselben Schaden, Kugeln, Stufen und Zufall sind gleich.
-SILVER_TEST(savegame_magic_in_flight) {
+SILVER_TEST_DATA(savegame_magic_in_flight) {
     GameData data(game_dir);
     auto prepare = [](GameSession& s, int32_t& enemy) {
         s.start_in("gno/boilarea", 0);
@@ -360,7 +360,7 @@ SILVER_TEST(savegame_magic_in_flight) {
 
 // Spielstand Version 5: mitten im Kampf speichern (ein Hieb läuft, Gegner verletzt, Gegner-KI greift an), in eine
 // andere Session laden, mit denselben Befehlen weiterspielen: gleicher Ausgang (Lebenspunkte, Tote, Zustand).
-SILVER_TEST(savegame_combat_midfight) {
+SILVER_TEST_DATA(savegame_combat_midfight) {
     GameData data(game_dir);
     static constexpr int32_t kGrunt = 156;  // chartemp.sct "fsgrunt"
     auto prepare = [](GameSession& s) {

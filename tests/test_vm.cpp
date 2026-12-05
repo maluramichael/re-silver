@@ -358,7 +358,7 @@ SILVER_TEST(vm_wait_and_vars) {
 }
 
 // Alle Aufrufe in allen Dateien gegen die Tabelle: Argumentzahl, Rückgabe, Katalogabweichungen, Spielvariablen.
-SILVER_TEST(vm_function_table) {
+SILVER_TEST_DATA(vm_function_table) {
     std::set<std::string> names;
     size_t named = 0, unknown = 0;
     bool ok_names = true;
@@ -467,7 +467,7 @@ SILVER_TEST(vm_function_table) {
 }
 
 // boilarea.sct gegen out/boilarea.tsct (silver-sct): Aufrufe in on_load, Raumzustand 4, on_exit.
-SILVER_TEST(vm_boilarea) {
+SILVER_TEST_DATA(vm_boilarea) {
     GameData data(game_dir);
     std::vector<uint8_t> bytes = read_file(data.path("levels/gno/boilarea/boilarea.sct"));
     ScriptFile f = parse_script(view(bytes));
@@ -509,7 +509,7 @@ SILVER_TEST(vm_boilarea) {
 
 // albert.sct (silver-sct out/albert.tsct): on_load setzt Werte der Figur in script_object, Skript 1 setzt
 // override_movement_anims_table auf &VAR_5, dessen erstes Wort auf VAR_0 zeigt, dessen erstes auf "cough".
-SILVER_TEST(vm_albert) {
+SILVER_TEST_DATA(vm_albert) {
     GameData data(game_dir);
     std::vector<uint8_t> bytes = read_file(data.path("chars/albert/albert.sct"));
     ScriptFile f = parse_script(view(bytes));
@@ -528,7 +528,7 @@ SILVER_TEST(vm_albert) {
 }
 
 // Alle 461 Dateien: Skript 0, 200 Takte Skript 1, Skript 2 gegen die NullApi.
-SILVER_TEST(vm_all_scripts) {
+SILVER_TEST_DATA(vm_all_scripts) {
     GameData data(game_dir);
     std::vector<std::string> files = data.find("sct");
     auto t0 = std::chrono::steady_clock::now();

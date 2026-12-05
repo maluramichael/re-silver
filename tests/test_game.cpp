@@ -44,7 +44,7 @@ const RoomExit* usable_exit(const GameSession& s) {
 }  // namespace
 
 // Vorläufige Figurenzuordnung (animation_set.h): allgemeine Tabelle aus gen_anim.sct und Heuristik.
-SILVER_TEST(game_characters) {
+SILVER_TEST_DATA(game_characters) {
     GameData data(game_dir);
     CharacterLibrary lib(data);
     const std::map<int, std::string>& gen = lib.general_table();
@@ -66,7 +66,7 @@ SILVER_TEST(game_characters) {
 }
 
 // Raumzustände aus levels.sct, davhouse act1 (nach dem Vorspiel in dockside, tests/test_story.cpp story_prologue).
-SILVER_TEST(game_new_game) {
+SILVER_TEST_DATA(game_new_game) {
     GameData data(game_dir);
     GameSession s(data);
     s.start_in(GameSession::kHomeRoom);
@@ -95,7 +95,7 @@ SILVER_TEST(game_new_game) {
 }
 
 // Raum betreten, 200 Takte: die Skripte legen Figuren an.
-SILVER_TEST(game_room_scripts) {
+SILVER_TEST_DATA(game_room_scripts) {
     GameData data(game_dir);
     GameSession s(data);
     s.start_in("gno/boilintr");
@@ -112,7 +112,7 @@ SILVER_TEST(game_room_scripts) {
 }
 
 // Gehbefehl erreicht das Ziel auf dem Laufnetz; jeder Zwischenschritt steht auf einem Boden.
-SILVER_TEST(game_walk) {
+SILVER_TEST_DATA(game_walk) {
     GameData data(game_dir);
     GameSession s(data);
     s.start_in("gno/boilarea");
@@ -168,7 +168,7 @@ SILVER_TEST(game_walk) {
 }
 
 // Ausgang führt in den Zielraum, Ankunft an Türsatz C.
-SILVER_TEST(game_exit) {
+SILVER_TEST_DATA(game_exit) {
     GameData data(game_dir);
     GameSession s(data);
     s.start_in("gno/boilarea");
@@ -211,7 +211,7 @@ SILVER_TEST(game_exit) {
 }
 
 // 30 zufällig gewählte Räume je 100 Takte ohne Ausnahme.
-SILVER_TEST(game_random_rooms) {
+SILVER_TEST_DATA(game_random_rooms) {
     GameData data(game_dir);
     const std::vector<std::string> rooms = list_rooms(data);
     GameSession s(data);
@@ -236,7 +236,7 @@ SILVER_TEST(game_random_rooms) {
 }
 
 // Zwei Läufe mit derselben Befehlsfolge ergeben denselben Zustand.
-SILVER_TEST(game_determinism) {
+SILVER_TEST_DATA(game_determinism) {
     GameData data(game_dir);
     auto run = [&](bool commands) {
         GameSession s(data);
@@ -259,7 +259,7 @@ SILVER_TEST(game_determinism) {
 }
 
 // Gruppe: Auswahl mit 1 bis 3, Tab, Gefährten folgen.
-SILVER_TEST(game_party) {
+SILVER_TEST_DATA(game_party) {
     GameData data(game_dir);
     GameSession s(data);
     s.start_in("gno/boilarea");
@@ -293,7 +293,7 @@ SILVER_TEST(game_party) {
 }
 
 // Klassisches Eingabeschema: Klick auf Boden, Doppelklick, Klick auf Ausgang.
-SILVER_TEST(game_input) {
+SILVER_TEST_DATA(game_input) {
     GameData data(game_dir);
     GameSession s(data);
     s.start_in("gno/boilarea");

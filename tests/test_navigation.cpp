@@ -85,7 +85,7 @@ struct RoomInfo {
 
 }  // namespace
 
-SILVER_TEST(navigation_room_list) {
+SILVER_TEST_DATA(navigation_room_list) {
     GameData data(game_dir);
     const std::vector<std::string> rooms = list_rooms(data);
     std::set<std::string> unique(rooms.begin(), rooms.end());
@@ -103,7 +103,7 @@ SILVER_TEST(navigation_room_list) {
                                           " Ordner mit mehreren (erwartet 308, 26)");
 }
 
-SILVER_TEST(navigation_levels_table) {
+SILVER_TEST_DATA(navigation_levels_table) {
     GameData data(game_dir);
     LevelTable t = load_level_table(data);
     check(t.zones.size() == 13, "levels.sct: 13 Gebiete (" + std::to_string(t.zones.size()) + ")");
@@ -120,7 +120,7 @@ SILVER_TEST(navigation_levels_table) {
     std::printf("     %zu Räume in der Tabelle\n", total);
 }
 
-SILVER_TEST(navigation_boilarea) {
+SILVER_TEST_DATA(navigation_boilarea) {
     GameData data(game_dir);
     LevelTable levels = load_level_table(data);
     std::vector<uint8_t> file = read_file(data.room_pak("gno/boilarea"));
@@ -158,7 +158,7 @@ SILVER_TEST(navigation_boilarea) {
 
 // Skriptkoordinaten sind Weltkoordinaten der Raumgeometrie: feste Ziele von char_walk_to und create_waypoint
 // liegen auf einem Boden des Raums (y = Bodenhöhe).
-SILVER_TEST(navigation_script_points) {
+SILVER_TEST_DATA(navigation_script_points) {
     GameData data(game_dir);
     size_t points = 0, on_floor = 0, near_floor = 0, rooms_with = 0;
     for (const std::string& room : list_rooms(data)) {
@@ -198,7 +198,7 @@ SILVER_TEST(navigation_script_points) {
     check(near_floor * 100 >= points * 85, "85 % der festen Ziele liegen höchstens 100 Einheiten neben einem Boden (Rest meist verdante/dockside: Wegpunkte 1000 bis 2100 über dem Boden, vermutet Flugwege)");
 }
 
-SILVER_TEST(navigation_all_rooms) {
+SILVER_TEST_DATA(navigation_all_rooms) {
     GameData data(game_dir);
     LevelTable levels = load_level_table(data);
     const std::vector<std::string> room_list = list_rooms(data);

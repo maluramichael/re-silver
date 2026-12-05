@@ -46,7 +46,7 @@ std::map<std::string, std::set<std::string>> build_graph(const GameData& data, c
 
 }  // namespace
 
-SILVER_TEST(world_graph_reachability) {
+SILVER_TEST_DATA(world_graph_reachability) {
     GameData data(game_dir);
     LevelTable levels = load_level_table(data);
     size_t failed = 0;

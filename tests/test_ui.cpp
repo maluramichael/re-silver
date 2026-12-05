@@ -54,7 +54,7 @@ UiInput mouse_at(int x, int y) {
 }  // namespace
 
 // Zeichen in den ENG: nur druckbares ASCII, \f, \r und die sieben deutschen Zeichen in Windows-1252.
-SILVER_TEST(ui_eng_charset) {
+SILVER_TEST_DATA(ui_eng_charset) {
     GameData data(game_dir);
     std::map<int, size_t> high;
     size_t ff = 0, cr = 0, other = 0, replies = 0;
@@ -82,7 +82,7 @@ SILVER_TEST(ui_eng_charset) {
 }
 
 // Jede Schrift gegen jedes Zeichen aller ENG-Texte; Fehlende werden gezählt und als Stand festgehalten.
-SILVER_TEST(ui_font_coverage) {
+SILVER_TEST_DATA(ui_font_coverage) {
     GameData data(game_dir);
     UiAssets assets(data);
     // Stand: Zahl der fehlenden Zeichen (Vorkommen) und verschiedene fehlende Zeichen je Schrift.
@@ -127,7 +127,7 @@ SILVER_TEST(ui_font_coverage) {
     }
 }
 
-SILVER_TEST(ui_font_mapping) {
+SILVER_TEST_DATA(ui_font_mapping) {
     GameData data(game_dir);
     UiAssets assets(data);
     const Font& font = assets.font("font");
@@ -147,7 +147,7 @@ SILVER_TEST(ui_font_mapping) {
     check(font.line_height() > font.ascent(), "Zeilenhöhe größer als Oberlänge");
 }
 
-SILVER_TEST(ui_wrap) {
+SILVER_TEST_DATA(ui_wrap) {
     GameData data(game_dir);
     UiAssets assets(data);
     const Font& f = assets.font("font");
@@ -217,7 +217,7 @@ SILVER_TEST(ui_widgets_hit) {
     check(PieMenu::slot_at(8, x, y) == 3, "Kreismenü: Feldmitte trifft ihr Feld");
 }
 
-SILVER_TEST(ui_sprite_hit) {
+SILVER_TEST_DATA(ui_sprite_hit) {
     GameData data(game_dir);
     UiAssets assets(data);
     const SpriteSet& mouse = assets.sprites("mouse");
@@ -229,7 +229,7 @@ SILVER_TEST(ui_sprite_hit) {
 }
 
 // Alle Animationsprogramme aller SPR.
-SILVER_TEST(ui_anim_programs) {
+SILVER_TEST_DATA(ui_anim_programs) {
     GameData data(game_dir);
     size_t programs = 0, loops5 = 0, loops6 = 0, halts = 0, open_end = 0, minus7 = 0, other = 0, frame_count_ok = 0;
     for (const std::string& f : data.find("spr")) {
@@ -291,7 +291,7 @@ SILVER_TEST(ui_anim_programs) {
     check(seq[29] == 29 && seq[30] == -1, "spinall.spr: Bild 30 fehlt, der Spieler liefert -1");
 }
 
-SILVER_TEST(ui_text_colors) {
+SILVER_TEST_DATA(ui_text_colors) {
     GameData data(game_dir);
     std::map<std::string, size_t> colors;
     size_t unknown = 0;
@@ -310,7 +310,7 @@ SILVER_TEST(ui_text_colors) {
           "Rot: Grau 2..15 wird Rampe 16..28, Index 1 bleibt");
 }
 
-SILVER_TEST(ui_dialog_structure) {
+SILVER_TEST_DATA(ui_dialog_structure) {
     GameData data(game_dir);
     size_t events = 0, built = 0, actions = 0, questions = 0, questions_ok = 0, plus = 0, dollar = 0, bad_actions = 0;
     for (const EngFile& e : all_eng(data)) {
@@ -378,7 +378,7 @@ SILVER_TEST(ui_dialog_structure) {
     check(a.kind == DialogAction::Answer && a.yes && a.name == "?BUZZZ", "Klick auf den Haken: Antwort ja");
 }
 
-SILVER_TEST(ui_map_locations) {
+SILVER_TEST_DATA(ui_map_locations) {
     GameData data(game_dir);
     UiAssets assets(data);
     ScriptFile map = parse_script(view(read_file(data.path("levels/map.sct"))));
@@ -407,7 +407,7 @@ SILVER_TEST(ui_map_locations) {
     check(wm.location_at(r.x + 2, r.y + 2) == 0, "Beschriftung trifft ihren Ort");
 }
 
-SILVER_TEST(ui_menu) {
+SILVER_TEST_DATA(ui_menu) {
     GameData data(game_dir);
     UiAssets assets(data);
     const UiStrings& t = assets.strings();
@@ -438,7 +438,7 @@ SILVER_TEST(ui_menu) {
     check(menu.page() == MainMenu::Page::Main, "Esc geht zurück");
 }
 
-SILVER_TEST(ui_hud_bars) {
+SILVER_TEST_DATA(ui_hud_bars) {
     check(health_bar_frame(1.0) == 23 && health_bar_frame(0.5) == 25 && health_bar_frame(0.1) == 27, "Leben grün bis dunkelrot");
     check(magic_bar_frame(1.0) == 18 && magic_bar_frame(0.0) == 22, "Magie weiß bis dunkelblau");
     GameData data(game_dir);

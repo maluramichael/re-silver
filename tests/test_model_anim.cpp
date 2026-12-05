@@ -126,7 +126,7 @@ SILVER_TEST(rasterizer_synthetic) {
 
 // Figuren nutzen fixed.pal: die Farbindizes der Farbflächen liegen in 1..119, und genau diese Indizes (plus
 // 255) sind in allen Raumpaletten gleich fixed.pal.
-SILVER_TEST(figure_palette) {
+SILVER_TEST_DATA(figure_palette) {
     GameData data(game_dir);
     std::vector<uint8_t> fixed = read_file(data.fixed_palette());
     std::vector<bool> same(256, true);
@@ -166,7 +166,7 @@ SILVER_TEST(figure_palette) {
 }
 
 // Deutung der Flächenfelder an allen CHR.
-SILVER_TEST(model_face_coords) {
+SILVER_TEST_DATA(model_face_coords) {
     GameData data(game_dir);
     size_t tex_inside = 0, tex_outside = 0, ramp_found = 0, ramp_missing = 0, bad_material = 0;
     size_t origin_center = 0, origin_other = 0, matrix_zero = 0, matrix_plausible = 0, meshes_without_node = 0;
@@ -245,7 +245,7 @@ SILVER_TEST(model_face_coords) {
 }
 
 // Ruhelage von David: Füße auf y = 0, Kopf oben, Figur im Bild.
-SILVER_TEST(model_david_rest_pose) {
+SILVER_TEST_DATA(model_david_rest_pose) {
     GameData data(game_dir);
     std::vector<uint8_t> file = read_file(data.path("chars/david/david.chr"));
     Model m = parse_model(view(file));
@@ -275,7 +275,7 @@ SILVER_TEST(model_david_rest_pose) {
 }
 
 // Alle ANM und AN2.
-SILVER_TEST(animations) {
+SILVER_TEST_DATA(animations) {
     GameData data(game_dir);
     std::vector<std::string> files = data.find("anm");
     for (const std::string& f : data.find("an2")) files.push_back(f);

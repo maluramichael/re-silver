@@ -121,7 +121,7 @@ SILVER_TEST(scene_projection_synthetic) {
           fmt("Figurenraum -> Welt bei 90 Grad: vorn %.2f %.2f %.2f, links z %.2f", fwd.x, fwd.y, fwd.z, side.z));
 }
 
-SILVER_TEST(scene_projection_room) {
+SILVER_TEST_DATA(scene_projection_room) {
     GameData gd(game_dir);
     LoadedRoom room;
     load_room(gd, "gno/boilarea", room);
@@ -179,7 +179,7 @@ SILVER_TEST(scene_projection_room) {
           fmt("chains/wozroom (960 x 1280) mit Ausschnitt: Pixel %.1f,%.1f, Rasterer %.1f,%.1f", bx, by, rx, ry));
 }
 
-SILVER_TEST(scene_occlusion) {
+SILVER_TEST_DATA(scene_occlusion) {
     // Künstliche Verdeckung: eine Kachel, zwei Lagen, wie in den Dateien von fern nach nah ineinander enthalten
     // (docs/module-room.md). Nah (Tiefe 1000): alles gesetzt, der Hintergrund liegt überall hinter 1000. Fern
     // (Tiefe 2000): nur die linke Hälfte gesetzt, rechts steht also eine Säule zwischen 1000 und 2000.
@@ -243,7 +243,7 @@ SILVER_TEST(scene_occlusion) {
     check(no_occ.hidden_pixels == 0, "ohne Verdeckung wird nichts verdeckt");
 }
 
-SILVER_TEST(scene_floor) {
+SILVER_TEST_DATA(scene_floor) {
     GameData gd(game_dir);
     LoadedRoom room;
     load_room(gd, "gno/boilarea", room);
@@ -283,7 +283,7 @@ SILVER_TEST(scene_floor) {
     }
 }
 
-SILVER_TEST(scene_shadow_sprite) {
+SILVER_TEST_DATA(scene_shadow_sprite) {
     GameData gd(game_dir);
     std::vector<uint8_t> f = read_file(gd.path("sprites/shadow.spr"));
     SpriteSheet sheet = parse_sprite_sheet(view(f));
@@ -308,7 +308,7 @@ SILVER_TEST(scene_shadow_sprite) {
     check(blob.size == 64 && blob.level[32 * 64 + 32] == 8 && blob.level[0] == 0, "Fleck 0: Mitte Stufe 8, Ecke 0");
 }
 
-SILVER_TEST(scene_rooms) {
+SILVER_TEST_DATA(scene_rooms) {
     // David (stdstill.anm, Bild 0, mit Schwert und Schatten) in 20 über die Raumliste verteilten Räumen, jeweils am
     // Standplatz ohne Angabe (Mitte der größten sichtbaren Bodenfläche), Ausschnitt um die Figur. Keine Ausnahme,
     // Flächen gezeichnet, in den meisten Räumen sichtbar.
@@ -374,7 +374,7 @@ SILVER_TEST(scene_rooms) {
                 hmax_room.c_str());
 }
 
-SILVER_TEST(scene_figure_colors) {
+SILVER_TEST_DATA(scene_figure_colors) {
     // Figurenfarben: Die Szene zeichnet Figuren mit der Raumpalette (Indizes 1 bis 119 = fixed.pal, belegt in
     // test_model_anim). Liefe eine Figurenfarbe über den Farbwürfel (Abschnitt 6), käme sie nur dann unverändert
     // heraus, wenn der Würfel für ihre Zelle wieder auf eine gleichfarbige Stelle zeigt. Gezählt über 20 Räume.

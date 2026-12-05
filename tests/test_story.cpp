@@ -197,7 +197,7 @@ std::vector<int> variants_of(const GameData& data, const std::string& room) {
 }  // namespace
 
 // Neues Spiel: Vorspiel in verdante/dockside Zustand 1 ohne David, dann 230 nach davhouse act1, wo David entsteht.
-SILVER_TEST(story_prologue) {
+SILVER_TEST_DATA(story_prologue) {
     GameData data(game_dir);
     GameSession s(data);
     s.new_game();
@@ -221,7 +221,7 @@ SILVER_TEST(story_prologue) {
 }
 
 // Raumvarianten: rep<n>.pak wird beim Betreten nach Raumfeld +4 geladen.
-SILVER_TEST(story_variants) {
+SILVER_TEST_DATA(story_variants) {
     GameData data(game_dir);
     LevelTable levels = load_level_table(data);
     size_t rooms = 0, ok = 0;
@@ -256,7 +256,7 @@ SILVER_TEST(story_variants) {
 }
 
 // Klickflächen: jeder Raum, dessen Skript global_zone_type mit n vergleicht, hat eine Fläche mit Low-Byte 4 und Art n.
-SILVER_TEST(story_zones) {
+SILVER_TEST_DATA(story_zones) {
     GameData data(game_dir);
     LevelTable levels = load_level_table(data);
     const uint32_t gzt = global_index("global_zone_type");
@@ -288,7 +288,7 @@ SILVER_TEST(story_zones) {
 
 // Erreichbarkeit mit dem Raumlader des Kerns: Ausgänge aller Varianten, Skript-Raumwechsel 230 und 193. Start ist das
 // Vorspiel (verdante/dockside).
-SILVER_TEST(story_reach) {
+SILVER_TEST_DATA(story_reach) {
     GameData data(game_dir);
     LevelTable levels = load_level_table(data);
     std::map<std::string, std::set<std::string>> edges;
@@ -343,7 +343,7 @@ SILVER_TEST(story_reach) {
 
 // Je Gebiet ein Übergang: Raum im passenden Zustand, Skript läuft (Spieler wie Driver), Raumwechsel ins Zielgebiet.
 // Wo der einzige Weg hinein ein Ausgang ist (atro, chains, gno, monarea), geht die Gruppe durch ihn.
-SILVER_TEST(story_probes) {
+SILVER_TEST_DATA(story_probes) {
     GameData data(game_dir);
     struct Probe {
         const char* zone;
@@ -426,7 +426,7 @@ SILVER_TEST(story_probes) {
 // 193 send_char_to_scene: in chains/cells geht David mit char_exit_door (44) durch Ausgang 2 und wird zugleich nach
 // winter/palace33 geschickt. Der Weg dorthin im Skript braucht den ganzen Kerker (Dialoge, Herzog); hier der
 // Mechanismus des Kerns: unterwegs zum Ausgang umgelenkt, sonst sofort.
-SILVER_TEST(story_send_char) {
+SILVER_TEST_DATA(story_send_char) {
     GameData data(game_dir);
     GameSession s(data);
     s.start_in("chains/cells", -1, 1);
@@ -463,7 +463,7 @@ SILVER_TEST(story_send_char) {
 }
 
 // Filme aus Skripten und Spielende: outro/e_onship spielt OUT2.AVI, die Logik steht, dann OUTCOMP.AVI und end_game.
-SILVER_TEST(story_movies_end) {
+SILVER_TEST_DATA(story_movies_end) {
     GameData data(game_dir);
     struct Sink : MovieSink {
         std::vector<std::string> movies;
@@ -504,7 +504,7 @@ SILVER_TEST(story_movies_end) {
 }
 
 // Weltkarte: 29 Orte aus map.sct, Ankunftsausgang je Ort mit Türsatz; Reise nur mit Karte zu besuchten Orten.
-SILVER_TEST(story_map) {
+SILVER_TEST_DATA(story_map) {
     GameData data(game_dir);
     LevelTable levels = load_level_table(data);
     const std::vector<MapPlace> places = load_map_places(data);
@@ -542,7 +542,7 @@ SILVER_TEST(story_map) {
 }
 
 // Spielstand: Variante, Raumzustände, Raumgedächtnis, Karte und Handlung kommen exakt zurück.
-SILVER_TEST(story_savegame) {
+SILVER_TEST_DATA(story_savegame) {
     GameData data(game_dir);
     auto setup = [](GameSession& s) {
         s.start_in("rain/rain_loc");
