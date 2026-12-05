@@ -9,11 +9,16 @@ ViewRect fit_view(int src_w, int src_h, int dst_w, int dst_h, bool integer) {
     if (src_w <= 0 || src_h <= 0 || dst_w <= 0 || dst_h <= 0) return r;
     const double sx = double(dst_w) / src_w, sy = double(dst_h) / src_h;
     const double s = sx < sy ? sx : sy;
+    // Ganzzahlig: 1,875 (1600x900) wird 2 statt 1, 2,25 (1920x1080) bleibt 2. Würde Abrunden das Bild um mehr als ein
+    // Viertel verkleinern (1,6 bei 1366x768 wird 1), wird gebrochen eingepasst (25-%-Grenze, re-playbook Abschnitt 5).
+    int k = 0;
     if (integer && s >= 1) {
-        // 1,875 (1600x900) wird 2 statt 1; 2,25 (1920x1080) bleibt 2; 1,6 (1366x768) wird 1, weil 2x um 25 % überstünde.
         const double up = std::floor(s + 0.5);
         const bool fits = src_w * up <= dst_w * 1.1 && src_h * up <= dst_h * 1.1;
-        const int k = int(up > std::floor(s) && fits ? up : std::floor(s));
+        k = int(up > std::floor(s) && fits ? up : std::floor(s));
+        if (k < 0.75 * s) k = 0;
+    }
+    if (k > 0) {
         r.w = src_w * k;
         r.h = src_h * k;
     } else if (int64_t(dst_w) * src_h <= int64_t(dst_h) * src_w) {

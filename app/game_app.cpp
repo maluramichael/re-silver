@@ -109,6 +109,7 @@ Options parse_options() {
         else if (a == "-magic-modern") o.magic_modern = true;
         else if (a == "-controls") o.controls = next();
         else if (a == "-combat-bot") o.combat_bot = true;
+        else if (a == "-background") continue;  // wirkt über SILVER_BACKGROUND (app/main.cpp)
         else throw std::runtime_error("unbekannte Option für -game: " + a);
     }
     if (o.data.empty()) o.data = exe_directory();

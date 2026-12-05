@@ -29,7 +29,11 @@ SILVER_TEST(viewport_fit) {
     r = fit_view(640, 480, 1600, 900, true);
     check(is(r, 160, -30, 1280, 960), "1600x900: 1,875 aufgerundet auf 2x, 60 Zeilen beschnitten (" + str(r) + ")");
     r = fit_view(640, 480, 1366, 768, true);
-    check(is(r, 363, 144, 640, 480), "1366x768: 2x stünde 25 % über, also 1x (" + str(r) + ")");
+    check(is(r, 171, 0, 1024, 768), "1366x768: 2x stünde 25 % über, 1x wäre 37 % kleiner, also eingepasst (" + str(r) + ")");
+    r = fit_view(640, 480, 1280, 800, true);
+    check(is(r, 106, 0, 1067, 800), "1280x800: 2x stünde 20 % über, 1x wäre 40 % kleiner, also eingepasst (" + str(r) + ")");
+    r = fit_view(640, 480, 1920, 1200, true);
+    check(is(r, 320, 120, 1280, 960), "1920x1200: 2,5 abgerundet auf 2x, nur 20 % kleiner (" + str(r) + ")");
     r = fit_view(640, 480, 3840, 2160, true);
     check(is(r, 640, 120, 2560, 1920), "3840x2160: 4,5 wird 4x, 5x stünde über (" + str(r) + ")");
     r = fit_view(640, 480, 2560, 1440, true);

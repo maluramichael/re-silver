@@ -1,4 +1,5 @@
 #include "audio/audio_device.h"
+#include "platform/window.h"
 
 #define DIRECTSOUND_VERSION 0x0800  // Schnittstellen von DirectX 8: auf XP SP3 immer da
 #include <mmsystem.h>
@@ -44,6 +45,8 @@ std::string cache_key(std::string p) {
 AudioDevice::AudioDevice(HWND window, const GameData& data, uint32_t rate) : data_(data), mixer_(rate) {
     QueryPerformanceFrequency(&qpc_freq_);
     try {
+        // Hintergrundmodus (platform/window.h): Testläufe bleiben still, der Mischer läuft wie ohne Tonausgabe weiter.
+        if (background_mode()) throw std::runtime_error("Hintergrundmodus");
         open_direct_sound(window);
         output_ = true;
         log_line("Ton: DirectSound %u Hz 16 Bit Stereo, Puffer %u ms, Vorlauf %u ms", mixer_.rate(), kBufferMs,

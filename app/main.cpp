@@ -108,6 +108,7 @@ Options parse_options() {
         else if (a == "-nav-exit") o.nav.exit = std::atoi(next().c_str());
         else if (a == "-scroll") std::sscanf(next().c_str(), "%d,%d", &o.scroll_x, &o.scroll_y);
         else if (a == "-script-trace") o.script_trace = next();
+        else if (a == "-background") continue;  // wirkt über SILVER_BACKGROUND (app/main.cpp)
         else throw std::runtime_error("unbekannte Option " + a);
     }
     if (o.data.empty()) o.data = exe_directory();
@@ -140,10 +141,10 @@ void draw_sprites(Surface& s, const GameData& data, const std::string& rel) {
 
 int run() {
     // Automatische Läufe (Bildbeleg, Zeitlimit, Eingabeskript) im Hintergrund: kein Vollbild, kein Fokus, Maus frei
-    // (platform/window.h). Von Hand: SILVER_BACKGROUND=1.
+    // (platform/window.h). Von Hand: -background oder SILVER_BACKGROUND=1.
     for (int i = 1; i < __argc; ++i) {
         const std::string a = __argv[i];
-        if (a == "-shot" || a == "-quit" || a == "-input") _putenv("SILVER_BACKGROUND=1");
+        if (a == "-shot" || a == "-quit" || a == "-input" || a == "-background") _putenv("SILVER_BACKGROUND=1");
     }
     if (shell_requested()) return run_game_shell();  // -shell: Spielablauf mit Menüs (app/game_shell.h)
     if (game_requested()) return run_game_app();     // -game [gebiet/raum] (app/game_app.h)

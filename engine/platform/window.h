@@ -12,8 +12,8 @@ class Surface;
 enum class WindowMode { Windowed, Borderless, Exclusive };
 
 // Hintergrundmodus für automatische Läufe (-shot, -quit, -input, -background oder SILVER_BACKGROUND=1, gesetzt in
-// app/main.cpp): Fenster öffnet sich hinter allen anderen ohne Fokus, kein Vollbild, Maus wird nie eingefangen.
-// Wie core/background.h in re-sacredgold: Testläufe dürfen niemandem den Bildschirm oder die Maus nehmen.
+// app/main.cpp): Fenster minimiert ohne Fokus, kein Ton (AudioDevice), Vollbild und Mausfang nur durchgespielt und
+// vorgemerkt, nie angewendet (re-playbook Abschnitt 18). Testläufe dürfen niemandem Bildschirm, Maus oder Ton nehmen.
 bool background_mode();
 
 // Zeichnet s in einen DC der Größe dst_w x dst_h: mittig per fit_view (gfx/viewport.h), Ränder schwarz oder
@@ -56,6 +56,18 @@ public:
     // Aktivierung einmal ins Bild geklickt wurde. Jedes Bild aufrufen; Alt-Tab, Minimieren und Verschieben geben
     // die Maus sofort frei.
     void set_mouse_confined(bool want);
+    // Windows-Zeiger über der Client-Fläche ausblenden, wenn das Spiel seinen eigenen zeichnet (sonst zwei Zeiger).
+    // Über Titelleiste und Rahmen bleibt er sichtbar.
+    void set_cursor_hidden(bool hidden) { cursor_hidden_ = hidden; }
+
+    // ---- Prüfen (silver_test, Hintergrundmodus) ----
+    // Im Hintergrundmodus werden Modi und Mausfang nur durchgespielt: Fensterlage, Bildschirmmodus und Begrenzung
+    // werden vorgemerkt statt angewendet. Außerhalb davon zeigen sie den zuletzt angewendeten Stand.
+    RECT planned_rect() const { return planned_rect_; }
+    DWORD planned_style() const { return planned_style_; }
+    int exclusive_width() const { return exclusive_w_; }    // 0: kein passender Bildschirmmodus, randlos
+    int exclusive_height() const { return exclusive_h_; }
+    bool clip_rect(RECT& r) const;                          // false: Maus frei
 
     HWND handle() const { return hwnd_; }
     int width() const { return width_; }
@@ -105,6 +117,13 @@ private:
     int src_w_ = 0, src_h_ = 0;    // zuletzt gezeigtes Bild
     std::vector<uint32_t> backdrop_;
 
+    bool cursor_hidden_ = false;
+    bool active_ = false;
+    RECT planned_rect_ = {};
+    DWORD planned_style_ = WS_OVERLAPPEDWINDOW;
+    int exclusive_w_ = 0, exclusive_h_ = 0;
+    RECT clip_rect_ = {};
+    bool clip_valid_ = false;
     bool want_clip_ = false;
     bool armed_ = false;  // Fenstermodus: nach Klick ins Bild
     bool clipped_ = false;
