@@ -200,7 +200,8 @@ SILVER_TEST_DATA(scene_occlusion) {
     check(scene.visible(5, 5, 2500) && !scene.visible(25, 5, 2500), "hinter allen Lagen gilt die fernste");
     // Grenzfall der Regel (Lage mit der kleinsten Tiefe >= Figur): in 1200 steht die Figur vor der Säule, die Regel
     // nimmt aber die Lage 2000 und verdeckt. Fehler höchstens bis zur nächsten Lage (docs/module-szene.md).
-    check(!scene.visible(25, 5, 1200), "Grenzfall: zwischen zwei Lagen gilt die fernere (Regel festgehalten)");
+    check(!scene.visible(25, 5, 1200),
+          "Grenzfall ohne Raumgeometrie: zwischen zwei Lagen gilt die fernere (Regel festgehalten, mit Boden: #3363)");
     check(scene.visible(40, 5, 1800), "außerhalb des Hintergrunds nie verdeckt");
     // Vor allen Lagen einer Kachel ist die Figur sichtbar, auch wo die nächste Lage frei ist (RoomScene::visible;
     // RoomOcclusion::hides verdeckt dort). Kachel mit einer einzigen, ganz freien Lage in Tiefe 1000.
@@ -241,6 +242,26 @@ SILVER_TEST_DATA(scene_occlusion) {
     check(free_st.figure_pixels > 200 && free_st.hidden_pixels * 20 < free_st.figure_pixels,
           fmt("auf freiem Boden: %.0f von %.0f verdeckt", double(free_st.hidden_pixels), double(free_st.figure_pixels)));
     check(no_occ.hidden_pixels == 0, "ohne Verdeckung wird nichts verdeckt");
+
+    // #3363: verdante/davhouse vor der Haustür. Die Kachel hat Lagen bei 8942 ("Hintergrund näher") und erst wieder
+    // bei 7983 ("ferner"); David steht bei 8821 auf den Steinplatten, also in der Lücke. Vorher verlor er die Füße an
+    // die Platten (30 von 1660 Pixeln bei drei Davids), jetzt entscheidet der Boden aus Abschnitt 4.
+    LoadedRoom house;
+    load_room(gd, "verdante/davhouse", house);
+    RoomScene hs(house.pak, house.data);
+    SceneStats door;
+    for (const Vec3 p : {Vec3{1787, 785, -5950}, Vec3{1550, 784, -6150}, Vec3{2050, 785, -6150}}) {
+        a.position = p;
+        const SceneStats st = hs.draw(s, 360, 0, {a});
+        door.figure_pixels += st.figure_pixels;
+        door.hidden_pixels += st.hidden_pixels;
+    }
+    check(door.figure_pixels > 1000 && door.hidden_pixels * 100 < door.figure_pixels,
+          fmt("davhouse: Füße auf den Steinplatten sichtbar, %.0f von %.0f verdeckt", double(door.hidden_pixels),
+              double(door.figure_pixels)));
+    check(hs.geometry_depth(678, 290) > 8700 && hs.geometry_depth(678, 290) < 9000,
+          fmt("davhouse: Boden unter der Tür in Tiefe %.0f (nur Bodenflächen, nicht die Fläche bei 4548)",
+              double(hs.geometry_depth(678, 290))));
 }
 
 SILVER_TEST_DATA(scene_floor) {
