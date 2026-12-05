@@ -3,6 +3,7 @@
 #include "resource.h"
 
 1 RT_MANIFEST "setup.manifest"
+1 ICON "../app/silver.ico"
 
 IDD_SETUP DIALOGEX 0, 0, 300, 186
 STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX

@@ -151,9 +151,8 @@ bool install(const std::wstring& game, bool desktop, std::wstring& err) {
         err = L"Could not write " + setup + L".";
         return false;
     }
-    // Icon aus dem silver.exe des Spielers, re-silver bringt keins mit.
-    const std::wstring game_exe = game + (game.back() == L'\\' ? L"" : L"\\") + L"silver.exe";
-    const std::wstring icon = exists(game_exe) ? game_exe : exe;
+    // Eigenes Icon aus re-silver.exe (app/silver.rc), damit man die Engine vom Original unterscheidet.
+    const std::wstring icon = exe;
     const std::wstring args = data_arg(game);
     const std::wstring menu = start_menu_dir();
     SHCreateDirectoryExW(nullptr, menu.c_str(), nullptr);
@@ -311,6 +310,7 @@ void on_uninstall(HWND dlg) {
 INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
     switch (msg) {
     case WM_INITDIALOG: {
+        SendMessageW(dlg, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1))));
         SetWindowTextW(dlg, (L"re-silver " + widen(RESILVER_VERSION) + L" Setup").c_str());
         std::wstring game = reg_get(L"SilverDir");
         if (game.empty()) game = find_gog_dir();
