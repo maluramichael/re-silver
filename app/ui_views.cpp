@@ -316,8 +316,6 @@ int run_ui_view() {
         for (const std::string& e : dialog_events(d)) log_line("  Ereignis %s", e.c_str());
         dialog_script = build_dialog(d, event, trigger, topic);
         dialog.reset(new DialogPanel(assets));
-        // Porträt nur für David (bigports 1, blonder Held wie auf der Packung; vermutet), sonst keins.
-        dialog->set_portrait("DAVID", 1);
         dialog->start(dialog_script);
         load_room_background(ss.data, room, &background);
         for (const DialogStep& s : dialog_script.steps)

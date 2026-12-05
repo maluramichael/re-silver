@@ -112,7 +112,7 @@ Belegt: Ereignisname der Klickdialoge aus zwei Kürzeln (677 von 677 mit Held vo
 
 Vermutet: Bedeutung von 101 (Feld 13 = 17 im Gespräch), 171 (Gruppe im Umkreis), 92 (Animation fertig), 264/268 als Auslöser von Raum und Figur, 0 bei 268 = Raum; Auslöser ohne Ereignis sperren das Gespräch; INTERUPT als Unterbrechung; die Figur dreht sich zum Helden; Porträts der Gefährtenwahl.
 
-Offen: ob das Original zwischen BREAKs das Spiel anhält; ob es am Ende der Sprache selbst weiterschaltet und wie lange die Pause ist; Ziffer in INTERUP2; was bei fehlenden Ereignissen geschieht (CHRONICLER in global.eng?); `ACT2` gegen `ACT_2`; Hingehen vor dem Gespräch (Abstand); Händler mit Waren (Gegenstände fehlen); Rückweg abgewählter Gefährten ins Rebellenlager; Zuordnung Sprecher zu `bigports` (nur David = 1); Bedeutung von Eingabesystem 1 und 2.
+Offen: ob das Original zwischen BREAKs das Spiel anhält; ob es am Ende der Sprache selbst weiterschaltet und wie lange die Pause ist; Ziffer in INTERUP2; was bei fehlenden Ereignissen geschieht (CHRONICLER in global.eng?); `ACT2` gegen `ACT_2`; Hingehen vor dem Gespräch (Abstand); Händler mit Waren (Gegenstände fehlen); Rückweg abgewählter Gefährten ins Rebellenlager; Zuordnung Sprecher zu `bigports` (nach Ansicht David 1, Grandad 14, Jennifer 6; die übrigen ohne Bild, `docs/module-oberflaeche.md`); Bedeutung von Eingabesystem 1 und 2.
 
 ## Schnittstelle
 

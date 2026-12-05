@@ -35,10 +35,7 @@ std::string code_of(const GameSession& g, int32_t h) {
 
 }  // namespace
 
-GameDialogView::GameDialogView(const ui::UiAssets& assets) : assets_(assets), panel_(assets) {
-    // Porträt nur für David (bigports 1, wie die Ansicht -dialog; Zuordnung der übrigen Sprecher offen).
-    panel_.set_portrait("DAVID", 1);
-}
+GameDialogView::GameDialogView(const ui::UiAssets& assets) : assets_(assets), panel_(assets) {}
 
 ui::Rect GameDialogView::portrait_rect(size_t i) const {
     return {kPicker.x + 24 + int(i) * 64, kPicker.y + 40, 44, 56};

@@ -73,7 +73,7 @@ public:
     size_t page_count() const { return pages_.size(); }
     const TextPage& current_page() const;
     bool asking() const { return asking_; }
-    // Porträt in bigports.spr je Sprecher; die Spiellogik kann eine Tafel setzen (Zuordnung offen).
+    // Porträt in bigports.spr je Sprecher. Vorbelegt mit den bekannten (Konstruktor); weitere kann die Logik setzen.
     void set_portrait(const std::string& speaker, int frame);
 
     static constexpr Rect kBox{20, 340, 600, 128};
