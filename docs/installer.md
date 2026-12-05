@@ -22,6 +22,10 @@ Still für Tests: `re-silver-setup.exe /S /game <ordner> [/desktop] [/force]` un
 - **Eigenes Icon (5.12.2026):** `app/silver.ico`, gezeichnet von `tools/make-icon.ps1` (silberne Kachel mit "S" und rotem "re"-Abzeichen, bei 16 und 24 px nur "re"). Es steckt in `re-silver.exe` und im Setup, das Fenster lädt es (`engine/platform/window.cpp`), Verknüpfungen und Apps-Eintrag zeigen auf `re-silver.exe`. Vorher lieh sich die Verknüpfung das Icon aus dem `silver.exe` des Spielers, dann sah die Engine aus wie das Original. Das Icon des Originals zur Installationszeit zu holen und zu beschriften, hätte nur Verknüpfung und Apps-Eintrag erreicht, nicht Exe, Fenster und Taskleiste; eine eigene Zeichnung braucht keine Original-Assets im öffentlichen Repo. Alle fünf Größen (16, 24, 32, 48, 256 px) liegen als 32-Bit-BMP im ICO: Eine PNG-Stufe für 256 px lehnt rc.exe aus SDK 7.1A ab (`RC2176: old DIB`), die BMP-Stufe kostet rund 260 KB in Exe und Setup. Wie XP das Icon zeigt, ist nicht geprüft (XP-Testrechner derzeit nicht verfügbar).
 - **Unsigniert:** Windows SmartScreen warnt beim ersten Start einer heruntergeladenen, unsignierten Exe. Die Anleitung im Release sagt, wie man fortfährt ("More info", "Run anyway").
 
+## Release
+
+`pwsh -File tools/release.ps1 -Version <x.y.z> [-Notes "- ..."] [-DryRun]`: prüft, dass der Arbeitsbaum sauber und gepusht ist und es das Release noch nicht gibt, baut mit `tools/build.ps1 -Version` (samt Test), veröffentlicht den Snapshot (`tools/publish-public.ps1`) und legt darauf das GitHub-Release `v<x.y.z>` mit `re-silver-setup.exe` an. Der Text ist `tools/release-notes.md`, davor `-Notes` als "What's new". `-DryRun` baut und prüft alles, veröffentlicht nichts.
+
 ## Bekannte Fassungen
 
 | Fassung | SHA256 `silver.exe` | SHA256 `global.eng` |

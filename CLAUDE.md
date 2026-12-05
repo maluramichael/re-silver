@@ -22,6 +22,7 @@ Eigene Engine für Silver (Spiral House / Infogrames, 1999) in C++, nur für Win
 | Plan, Quellen, Formate | `docs/xp-build.md`, Formate `docs/formate.md` |
 | Engine | `engine/` (Bibliothek: `core`, `assets`, `gfx`, `platform`), `app/` (silver.exe), `tests/` (silver_test.exe) |
 | Bauen und testen | `pwsh -File tools/build.ps1` (CMake, VS 2022, `-A Win32 -T v141_xp`) → `.local/bin/`, danach läuft der Test gegen `game_dir` |
+| Release für Tester | `pwsh -File tools/release.ps1 -Version x.y.z -Notes "- ..." -DryRun`, dann ohne `-DryRun`: baut das Setup mit Version, testet, GitHub-Snapshot, Release `vx.y.z` mit `re-silver-setup.exe`. Text: `tools/release-notes.md` plus `-Notes` (englisch). Nach jeder großen Welle (5.12.2026) |
 | Starten | `.local/bin/silver.exe -data "C:/GOG Games/Silver" -room gno/boilarea [-shot bild.bmp -shot-at 2 -quit 4]` |
 | Auf XP-Testrechner starten | `pwsh -File tools/run-xp.ps1 ["-ExtraArgs:-room gno/boilarea"]` (Lock, Exe als `re-silver.exe` nach `C:/Games/Silver`, Bilder, räumt ab; Angaben aus `.local/machine.json`). Silver muss dort vorher installiert sein (Skill `retro-install-XP-Testrechner`) |
 | Rechnerangaben | `.local/machine.json` (gitignored): `game_dir`, xpctl-Pfad, XP-Testrechner-Adresse, Lock `re-silver`, Bilderordner, Identität für GitHub-Snapshots |
