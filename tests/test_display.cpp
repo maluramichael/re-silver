@@ -191,6 +191,12 @@ SILVER_TEST(display_mouse_capture) {
     check(!t.clip(r), "Menü (kein Spielzustand): frei");
     t.want = true;
     check(t.clip(r), "zurück im Spiel: wieder gefangen");
+    // Nie ClipCursor im Test: die echte Begrenzung ist nicht das vorgemerkte Rechteck des Fensters (640x480, nie der
+    // ganze Schirm). Ein Vorher-Nachher-Vergleich taugt nicht, andere Programme setzen ClipCursor selbst; randlos
+    // taugt nicht, dort kann das Bild den ganzen Schirm füllen (GitHub-Runner 1024x768).
+    RECT cur = {};
+    GetClipCursor(&cur);
+    check(!same(cur, r), "im Test nie ClipCursor: Begrenzung ist nicht unser Rechteck (" + str(cur) + ")");
     t.send(WM_SIZE, SIZE_MINIMIZED, 0);
     check(!t.clip(r), "minimiert: frei");
 
@@ -203,11 +209,6 @@ SILVER_TEST(display_mouse_capture) {
                        mon.top + (v.y + v.h < t.w.height() ? v.y + v.h : t.w.height())};
     const bool full = t.clip(r);
     check(full && same(r, want), "randlos: sofort gefangen, Rechteck = sichtbares Bild (" + str(r) + ")");
-    // Nie ClipCursor im Test: die echte Begrenzung ist nicht das vorgemerkte Rechteck. (Ein Vorher-Nachher-Vergleich
-    // taugt nicht, andere Programme im Vordergrund setzen ClipCursor selbst.)
-    RECT cur = {};
-    GetClipCursor(&cur);
-    check(!same(cur, r), "im Test nie ClipCursor: Begrenzung ist nicht unser Rechteck (" + str(cur) + ")");
     t.w.set_mode(WindowMode::Windowed);
 }
 
