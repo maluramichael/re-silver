@@ -60,6 +60,11 @@ All images are rendered by this engine from the original game files.
 
 Download `re-silver-setup.exe` from the [releases](https://github.com/maluramichael/re-silver/releases). You need your own installed copy of Silver; the German GOG release 1.23 is the one that is tested. The setup finds a GOG installation on its own, checks the version, installs re-silver for your user only (no admin rights) and adds a Start menu entry. Silver itself is not changed. Details in [docs/installer.md](docs/installer.md) (German).
 
+<img src="docs/images/icon.png" width="64" align="left" alt="re-silver icon">
+
+re-silver has its own icon with a red "re" badge, on the exe, the window, the taskbar and the shortcuts, so it is not mistaken for the original game. It is drawn by [tools/make-icon.ps1](tools/make-icon.ps1) and uses nothing from Silver.
+<br clear="left">
+
 | | |
 |---|---|
 | ![Setup](docs/images/setup.png) | ![Setup with an unknown version](docs/images/setup-unknown-version.png) |
