@@ -6,8 +6,5 @@
 	"xp_game_dir": "C:/Games/Silver",
 	"screenshots": "<ordner für bilder>",
 	"ffmpeg": "<optional: pfad zu ffmpeg.exe für tools/convert-videos.ps1, sonst PATH>",
-	"video_dir": "<optional: ziel der gewandelten filme, sonst <game_dir>/silver/intro/re-silver>",
-	"public_remote": "github",
-	"public_name": "<name>",
-	"public_email": "<id>+<login>@users.noreply.github.com"
+	"video_dir": "<optional: ziel der gewandelten filme, sonst <game_dir>/silver/intro/re-silver>"
 }
