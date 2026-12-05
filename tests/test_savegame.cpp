@@ -284,6 +284,7 @@ SILVER_TEST(settings_ini) {
     s.play_intro = false;
     s.controls = Settings::ControlScheme::Modern;
     s.window_scale = 2;
+    s.fullscreen = true, s.fullscreen_exclusive = true, s.integer_scaling = false, s.blur_borders = false;
     s.output_width = 1920, s.output_height = 1080;
     s.aspect = Settings::Aspect::Wide16x9;
     s.filter = Settings::Filter::Smooth;

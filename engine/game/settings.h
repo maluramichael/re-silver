@@ -34,8 +34,11 @@ struct Settings {
     bool play_intro = true;           // Firmenlogo und Intro beim Start
     bool save_anywhere = true;        // Speichern im Spielmenü (Original: nur beim Chronisten, Handbuch S. 4)
     ControlScheme controls = ControlScheme::Classic;
-    int window_scale = 1;             // Fenster = Ausgabe x Faktor
-    bool fullscreen = false;          // vorbereitet
+    int window_scale = 0;             // Fenster = Ausgabe x Faktor, 0 = größter, der auf die Arbeitsfläche passt
+    bool fullscreen = false;          // Vollbild beim Start, Alt+Enter schaltet um und speichert (docs/module-anzeige.md)
+    bool fullscreen_exclusive = false;  // Vollbild mit Wechsel des Bildschirmmodus statt randlos
+    bool integer_scaling = true;      // ganzzahlig vergrößern (gfx/viewport.h), sonst einpassen
+    bool blur_borders = true;         // Ränder unscharf, sonst schwarz
     int output_width = 640, output_height = 480;  // vorbereitet (Breitbild, 4K)
     Aspect aspect = Aspect::Classic4x3;            // vorbereitet
     Filter filter = Filter::Pixel;                 // vorbereitet

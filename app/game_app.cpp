@@ -698,8 +698,8 @@ int run_game_app() {
             for (int k = 0; k < 256; ++k) in.key_down[k] = script_keys[k];
         } else {
             in.ui.time = t;
-            in.ui.mouse_x = win.mouse_seen() ? win.mouse_x() * out_w / std::max(1, win.width()) : out_w / 2;
-            in.ui.mouse_y = win.mouse_seen() ? win.mouse_y() * out_h / std::max(1, win.height()) : out_h / 2;
+            in.ui.mouse_x = out_w / 2, in.ui.mouse_y = out_h / 2;
+            if (win.mouse_seen()) win.mouse_in(out_w, out_h, in.ui.mouse_x, in.ui.mouse_y);
             in.ui.left_down = win.mouse_left();
             in.ui.right_down = win.mouse_right();
             in.ui.left_pressed = in.ui.left_down && !prev_left;

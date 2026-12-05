@@ -284,9 +284,15 @@ int run_game_shell() {
              opt.ini.c_str());
 
     const int out_w = 640, out_h = 480;  // Ausgabe; Breitbild später (settings.output_width/height vorbereitet)
-    const int scale = std::max(1, opt.scale > 0 ? opt.scale : settings.window_scale);
+    const int scale = opt.scale > 0 ? opt.scale
+                      : settings.window_scale > 0 ? settings.window_scale
+                                                  : Window::fitting_scale(out_w, out_h);
     Window win("Silver (re-silver)", out_w * scale, out_h * scale);
     win.set_escape_closes(false);
+    // Anzeige aus silver.ini (docs/module-anzeige.md); Alt+Enter schaltet um, gespeichert unten im Spielbild.
+    win.set_presentation(settings.integer_scaling, settings.blur_borders);
+    win.set_fullscreen_kind(settings.fullscreen_exclusive ? WindowMode::Exclusive : WindowMode::Borderless);
+    if (settings.fullscreen) win.set_mode(settings.fullscreen_exclusive ? WindowMode::Exclusive : WindowMode::Borderless);
     std::unique_ptr<AudioDevice> device;
     if (!opt.mute) {
         device.reset(new AudioDevice(win.handle(), data));
@@ -367,6 +373,16 @@ int run_game_shell() {
 
     bool running = true;
     while (running && win.pump_messages()) {
+        if (win.take_mode_changed()) {  // Alt+Enter: Vollbild bleibt für den nächsten Start gespeichert
+            settings.fullscreen = win.mode() != WindowMode::Windowed;
+            try {
+                save_settings(opt.ini, settings);
+            } catch (const std::exception& e) {
+                log_line("Einstellungen: %s", e.what());
+            }
+        }
+        // Maus nur im laufenden Spiel einfangen; Menüs, Filme und Seiten lassen sie frei.
+        win.set_mouse_confined(flow.state() == State::Playing);
         QueryPerformanceCounter(&now);
         const double wall = double(now.QuadPart - start.QuadPart) / double(freq.QuadPart);
         const double t = scripted ? double(frame_no) / kScriptFps : wall;
@@ -408,8 +424,8 @@ int run_game_shell() {
             in.ui.left_pressed = sleft && !was_left, in.ui.left_released = !sleft && was_left;
             in.ui.right_pressed = sright && !was_right, in.ui.right_released = !sright && was_right;
         } else {
-            in.ui.mouse_x = win.mouse_seen() ? win.mouse_x() * out_w / std::max(1, win.width()) : out_w / 2;
-            in.ui.mouse_y = win.mouse_seen() ? win.mouse_y() * out_h / std::max(1, win.height()) : out_h / 2;
+            in.ui.mouse_x = out_w / 2, in.ui.mouse_y = out_h / 2;
+            if (win.mouse_seen()) win.mouse_in(out_w, out_h, in.ui.mouse_x, in.ui.mouse_y);
             bool l = win.mouse_left(), r = win.mouse_right();
             if (settings.left_hand_mouse) std::swap(l, r);  // Handbuch S. 5: "Reverses the mouse buttons"
             in.ui.left_down = l, in.ui.right_down = r;
