@@ -46,7 +46,7 @@ SILVER_TEST(rnc_crc_known_value) {
     check(rnc_crc(reinterpret_cast<const uint8_t*>(s), 9) == 0xBB3D, "RNC-CRC entspricht CRC-16/ARC");
 }
 
-SILVER_TEST(raw_images) {
+SILVER_TEST_DATA(raw_images) {
     GameData data(game_dir);
     for_all(data, "raw", 2, [](const std::string& f) {
         RawImage img = parse_raw(view(read_file(f)));
@@ -56,13 +56,13 @@ SILVER_TEST(raw_images) {
     check(menu.image.width == 640 && menu.image.height == 480, "menu.raw ist 640x480");
 }
 
-SILVER_TEST(palettes) {
+SILVER_TEST_DATA(palettes) {
     GameData data(game_dir);
     std::vector<uint8_t> pal = read_file(data.fixed_palette());
     check(pal.size() == 768, "fixed.pal hat 768 Byte");
 }
 
-SILVER_TEST(room_paks) {
+SILVER_TEST_DATA(room_paks) {
     GameData data(game_dir);
     std::map<std::string, int> sizes;  // Größen der unbekannten Abschnitte, gezählt
     std::map<std::string, int> dims;
@@ -83,7 +83,7 @@ SILVER_TEST(room_paks) {
     check(list_rooms(data).size() >= 270, "Raumliste aus den PAK (" + std::to_string(list_rooms(data).size()) + ")");
 }
 
-SILVER_TEST(sprite_sheets) {
+SILVER_TEST_DATA(sprite_sheets) {
     GameData data(game_dir);
     std::map<int, int> formats;
     std::set<std::string> out_of_range;
@@ -106,14 +106,14 @@ SILVER_TEST(sprite_sheets) {
     for (const auto& f : formats) std::printf("     Art %d: %d Dateien\n", f.first, f.second);
 }
 
-SILVER_TEST(dialogs) {
+SILVER_TEST_DATA(dialogs) {
     GameData data(game_dir);
     size_t replies = 0;
     for_all(data, "eng", 80, [&](const std::string& f) { replies += parse_dialog(view(read_file(f))).replies.size(); });
     check(replies > 0, "Dialoge enthalten Antworten (" + std::to_string(replies) + ")");
 }
 
-SILVER_TEST(models) {
+SILVER_TEST_DATA(models) {
     GameData data(game_dir);
     size_t meshes = 0, with_extra = 0, files_with_extra = 0;
     for_all(data, "chr", 300, [&](const std::string& f) {

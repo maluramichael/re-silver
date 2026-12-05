@@ -1,0 +1,98 @@
+# Baut Engine und Setup bei jedem Push und hängt das Setup als Artefakt an; ein Tag v* legt ein GitHub-Release
+# mit dem Setup an. Vorlage: re-playbook/templates/.github/workflows/build.yml (HANDBUCH.md Abschnitt 13).
+# Im Projekt nur den Block env anpassen. Lokal baut tools/build-setup.ps1 dasselbe, Tags setzt tools/release.ps1.
+name: build
+
+on:
+  # Gepusht wird erst am Ende einer Welle (HANDBUCH.md Abschnitt 15). Reine Doku-Pushes bauen nicht;
+  # für Tags wertet GitHub die Pfadfilter nicht aus, ein Tag baut also immer.
+  push:
+    branches: [master]
+    tags: ["v*"]
+    paths-ignore: ["docs/**", "**.md", "progress/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write  # nur für gh release create beim Tag
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Projekt
+  PROJECT: re-silver  # Setup heißt re-silver-setup.exe und liegt nach dem Build in .local/bin
+
+jobs:
+  build:
+    # windows-2022 hat Visual Studio 2022 Enterprise (17.14). windows-latest ist seit 2026 Server 2025 mit
+    # Visual Studio 2026; dort gibt es den Generator "Visual Studio 17 2022" nicht.
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      # Chart und Galerie müssen zum eingecheckten Stand passen (HANDBUCH.md Abschnitte 16 und 21). Beide Prüfungen
+      # brauchen keine Spieldaten; die Bilder selbst entstehen lokal am Ende einer Welle.
+      - name: Fortschritt und Galerie prüfen
+        shell: pwsh
+        run: |
+          if (Test-Path tools/progress.py) { python -I tools/progress.py --check; if ($LASTEXITCODE -ne 0) { throw "Fortschritt veraltet" } }
+          if ((Test-Path tools/shots.ps1) -and (Test-Path docs/images/shots.txt)) { pwsh -NoProfile -File tools/shots.ps1 -Check; if ($LASTEXITCODE -ne 0) { throw "Galerie veraltet" } }
+
+      # Kein Runner-Image bringt v141_xp und das Windows SDK 7.1A mit (Liste der Komponenten in
+      # actions/runner-images, images/windows/Windows2022-Readme.md). Nachinstallieren dauert einige Minuten.
+      # Microsoft.VisualStudio.Component.WinXP bringt v141_xp und das SDK 7.1A (rc.exe, Header) mit.
+      - name: Toolset v141_xp und SDK 7.1A nachinstallieren
+        shell: pwsh
+        run: |
+          $installer = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
+          $vs = & "$installer\vswhere.exe" -latest -products * -version "[17.0,18.0)" -property installationPath
+          if (-not $vs) { throw "Visual Studio 2022 fehlt auf dem Runner" }
+          $add = "Microsoft.VisualStudio.Component.VC.v141.x86.x64", "Microsoft.VisualStudio.Component.WinXP"
+          $argv = @("/c", "vs_installer.exe", "modify", "--installPath", "`"$vs`"") + ($add | ForEach-Object { "--add", $_ }) + @("--quiet", "--norestart", "--nocache")
+          $p = Start-Process -FilePath cmd.exe -ArgumentList $argv -WorkingDirectory $installer -Wait -PassThru -WindowStyle Hidden
+          Write-Host "vs_installer: Exitcode $($p.ExitCode)"
+          $toolset = Join-Path $vs "MSBuild\Microsoft\VC\v150\Platforms\Win32\PlatformToolsets\v141_xp"
+          $sdk = "${env:ProgramFiles(x86)}\Microsoft SDKs\Windows\v7.1A"
+          if (-not (Test-Path $toolset)) { throw "v141_xp fehlt nach der Installation ($toolset)" }
+          if (-not (Test-Path "$sdk\Include\windows.h")) { throw "Windows SDK 7.1A fehlt nach der Installation ($sdk)" }
+          Write-Host "v141_xp: $toolset"
+          Write-Host "SDK 7.1A: $sdk"
+
+      # Version: beim Tag v1.2.3 "1.2.3", sonst "dev-<commit>".
+      - name: Engine und Setup bauen, Tests ohne Spieldaten
+        shell: pwsh
+        run: |
+          $version = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME.TrimStart("v") } else { "dev-$($env:GITHUB_SHA.Substring(0, 7))" }
+          pwsh -File tools/build-setup.ps1 -Version $version
+          if ($LASTEXITCODE -ne 0) { throw "tools/build-setup.ps1 fehlgeschlagen" }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.PROJECT }}-setup
+          path: .local/bin/${{ env.PROJECT }}-setup.exe
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: test-results
+          path: .local/bin/test-results.json
+          if-no-files-found: ignore
+
+      - name: Release anlegen
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = $env:GITHUB_REF_NAME.TrimStart("v")
+          $notes = "tools/release-notes.md"
+          # Nicht als if-Ausdruck zuweisen: ein Ergebnis mit einem Element wird zum String, und @noteArgs zerlegt ihn
+          # in Einzelzeichen (gh: "no matches found for `-`", re-sacredgold Lauf 47552019871).
+          $noteArgs = @("--generate-notes")
+          if (Test-Path $notes) { $noteArgs = @("--notes-file", $notes) }
+          gh release create $env:GITHUB_REF_NAME ".local/bin/$env:PROJECT-setup.exe" --title "$env:PROJECT $version" @noteArgs
+          if ($LASTEXITCODE -ne 0) { throw "gh release create fehlgeschlagen" }

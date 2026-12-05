@@ -93,7 +93,7 @@ ScriptFile load(const GameData& data, const char* rel) { return parse_script(vie
 
 }  // namespace
 
-SILVER_TEST(script_files) {
+SILVER_TEST_DATA(script_files) {
     GameData data(game_dir);
     std::vector<std::string> files = data.find("sct");
     size_t bad = 0, scripts = 0, links = 0;
@@ -150,7 +150,7 @@ SILVER_TEST(script_files) {
                 total.functions[24], total.functions[151], total.functions[160]);
 }
 
-SILVER_TEST(script_checksum_known) {
+SILVER_TEST_DATA(script_checksum_known) {
     GameData data(game_dir);
     std::vector<uint8_t> albert = read_file(data.path("chars/albert/albert.sct"));
     check(albert.size() == 808, "albert.sct hat 808 Byte");
@@ -162,7 +162,7 @@ SILVER_TEST(script_checksum_known) {
 // 24 "++", kein "while". Einzige Abweichung: SCRIPT_17 zeigt dort einen leeren Switch, in der Datei hat er aber
 // 3 Fälle (1 und 2 springen auf dieselbe Anweisung) mit 2 Aufrufen und 2 break. Hier also 82 Aufrufe, 27 Fälle,
 // 27 break; SCRIPT_17 wird unten einzeln geprüft.
-SILVER_TEST(script_boilarea) {
+SILVER_TEST_DATA(script_boilarea) {
     GameData data(game_dir);
     ScriptFile f = load(data, "levels/gno/boilarea/boilarea.sct");
     Counts c;
@@ -212,7 +212,7 @@ SILVER_TEST(script_boilarea) {
 }
 
 // Gegenprobe albert.tsct: 2 Skripte, 13 Spielvariablen, keine Aufrufe; Daten mit Zeigern auf "cough" usw.
-SILVER_TEST(script_albert) {
+SILVER_TEST_DATA(script_albert) {
     GameData data(game_dir);
     ScriptFile f = load(data, "chars/albert/albert.sct");
     Counts c;
@@ -227,7 +227,7 @@ SILVER_TEST(script_albert) {
 }
 
 // levels/map.sct: ein Skript, Daten sind die Kartenorte (laut map.tsct je 9 Wörter: Gebiet, Raum, ?, Name, ...).
-SILVER_TEST(script_map) {
+SILVER_TEST_DATA(script_map) {
     GameData data(game_dir);
     ScriptFile f = load(data, "levels/map.sct");
     check(f.scripts.size() == 1, "map: 1 Skript");
@@ -239,7 +239,7 @@ SILVER_TEST(script_map) {
     check(records == 29, "map: 29 Kartenorte bis zur -1 (" + std::to_string(records) + ")");
 }
 
-SILVER_TEST(script_errors) {
+SILVER_TEST_DATA(script_errors) {
     // Kaputte Eingaben werfen runtime_error mit Meldung statt abzustürzen.
     GameData data(game_dir);
     std::vector<uint8_t> bytes = read_file(data.path("chars/albert/albert.sct"));

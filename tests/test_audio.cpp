@@ -73,7 +73,7 @@ std::vector<int16_t> render(Mixer& m, size_t frames) {
 }  // namespace
 
 // Alle 3.231 WAV: lesbar, ganz dekodierbar, Zählung der Formate und Blöcke.
-SILVER_TEST(audio_wav_all) {
+SILVER_TEST_DATA(audio_wav_all) {
     GameData data(game_dir);
     const std::vector<std::string> files = data.find("wav");
     std::map<std::string, size_t> formats, chunk_orders;
@@ -157,7 +157,7 @@ SILVER_TEST(audio_wav_all) {
 
 // IMA-ADPCM: ein Block von Hand nachgerechnet, dann echte Dateien gegen CPython audioop.adpcm2lin (fremder
 // Dekoder, einmalig mit uv run --python 3.12 gerechnet, Werte unten). Prüfsumme FNV-1a über die s16-Proben.
-SILVER_TEST(audio_ima_reference) {
+SILVER_TEST_DATA(audio_ima_reference) {
     // Mono, Start 0, Index 0 (Schritt 7). Halbbyte 7: 7>>3 + 7>>2 + 7>>1 + 7 = 11, Index 0+8 = 8 (Schritt 16).
     // Halbbyte 0xf: 16>>3 + 16>>2 + 16>>1 + 16 = 30 abziehen: 11 - 30 = -19, Index 8+8 = 16 (Schritt 34).
     // Halbbyte 0: 34>>3 = 4: -15, Index 15. Halbbyte 8: 31>>3 = 3 abziehen: -18, Index 14.
@@ -291,7 +291,7 @@ SILVER_TEST(audio_mixer) {
 
 // Streaming gegen ganz dekodierte Töne: dieselbe Datei einmal als SoundClip, einmal als WaveStream gemischt,
 // mit Umrechnung der Abtastrate und Schleife über mehrere Durchläufe; Ausgabe muss gleich sein.
-SILVER_TEST(audio_stream_vs_clip) {
+SILVER_TEST_DATA(audio_stream_vs_clip) {
     GameData data(game_dir);
     const char* files[] = {"sound/march.wav", "sound/hgull3.wav", "sound/hoot.wav", "sound/tback1.wav",
                            "levels/gno/entrance/proobv7.wav"};
@@ -332,7 +332,7 @@ SILVER_TEST(audio_stream_vs_clip) {
 }
 
 // Tontabelle aus sound/sfxdefs.sct, Aufrufe in allen Skripten, Musik und Sprache.
-SILVER_TEST(audio_sound_table) {
+SILVER_TEST_DATA(audio_sound_table) {
     GameData data(game_dir);
     const SoundTable table = load_sound_table(data);
     size_t entries = 0, variants = 0, random = 0, repeats = 0, repeat_all = 0, missing = 0, control_groups = 0,

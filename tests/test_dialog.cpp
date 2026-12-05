@@ -149,7 +149,7 @@ int run_until(GameSession& s, int max, F cond) {
 }  // namespace
 
 // Kürzel der Figuren aus chars/charstat.sct (tricode_names_pp).
-SILVER_TEST(dialog_codes) {
+SILVER_TEST_DATA(dialog_codes) {
     GameData data(game_dir);
     const DialogCodes c = load_dialog_codes(data);
     std::printf("     %zu Kürzel in charstat.sct\n", c.entries.size());
@@ -167,7 +167,7 @@ SILVER_TEST(dialog_codes) {
 // Alle Dialogaufrufe der Raumskripte (75, 110, 269 mit festen Zeichenketten) gegen die ENG ihres Raums (sonst
 // global.eng); alle gefundenen lassen sich mit dem DialogRunner starten. Dazu die Klickdialoge (Ereignisname aus
 // zwei Kürzeln) und die Auslöser aus 264/268.
-SILVER_TEST(dialog_script_events) {
+SILVER_TEST_DATA(dialog_script_events) {
     GameData data(game_dir);
     std::map<std::string, Dialog> engs;
     const std::vector<std::string> rooms = list_rooms(data);
@@ -272,7 +272,7 @@ SILVER_TEST(dialog_script_events) {
 
 // gno/boilintr act1: Skript 6 startet nach 100 Takten S_DvdJan (Hauswart), BREAK1 hält an, der Hauswart spielt
 // "jangive", gibt den Schlüssel (Platzhalter), resume_conversation, Dialog endet, David geht durch Ausgang 0.
-SILVER_TEST(dialog_boilintr) {
+SILVER_TEST_DATA(dialog_boilintr) {
     GameData data(game_dir);
     RecordAudio audio;
     RecordDialog rec;
@@ -334,7 +334,7 @@ SILVER_TEST(dialog_boilintr) {
 
 // verdante/burntedg: Klick auf den Bürgermeister (NMAYOR) startet DVDMAY:NULL; nach dem Gespräch setzt das Skript
 // seinen Auslöser auf "act2" (268), dazu gibt es kein Ereignis: er spricht nicht mehr.
-SILVER_TEST(dialog_click_mayor) {
+SILVER_TEST_DATA(dialog_click_mayor) {
     GameData data(game_dir);
     RecordDialog rec;
     GameSession::Sinks sinks;
@@ -379,7 +379,7 @@ SILVER_TEST(dialog_click_mayor) {
 
 // rain/rayalley: Klick auf den alten Dorfbewohner (noldvill), Dialog DVDVOM endet mit der Frage ?VOMBUY. Antwort
 // geht über Funktion 74 an das Skript.
-SILVER_TEST(dialog_question) {
+SILVER_TEST_DATA(dialog_question) {
     GameData data(game_dir);
     for (int yes = 1; yes >= 0; --yes) {
         RecordDialog rec;
@@ -415,7 +415,7 @@ SILVER_TEST(dialog_question) {
 }
 
 // Mauszeiger und Klick: ClassicInput findet den Bürgermeister unter der Maus (Mund-Zeiger) und schickt Talk.
-SILVER_TEST(dialog_input) {
+SILVER_TEST_DATA(dialog_input) {
     GameData data(game_dir);
     GameSession s(data);
     s.start_in("verdante/burntedg");
@@ -435,7 +435,7 @@ SILVER_TEST(dialog_input) {
 }
 
 // Gefährtenwahl ('+', verdante/vivhouse S_VIVJOI) und Händler ('$', haven/h_orout B_SELECT:ALL) im Ablauf der Logik.
-SILVER_TEST(dialog_choose_and_trade) {
+SILVER_TEST_DATA(dialog_choose_and_trade) {
     GameData data(game_dir);
     GameSession s(data);
     s.start_in("verdante/vivhouse");

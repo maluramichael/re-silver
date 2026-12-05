@@ -34,7 +34,7 @@ std::string lower(std::string s) {
 
 }  // namespace
 
-SILVER_TEST(smacker_all) {
+SILVER_TEST_DATA(smacker_all) {
     GameData data(game_dir);
     std::vector<std::string> files = data.find("smk");
     size_t bad = 0, frames = 0, ring = 0, palettes = 0, size_ok = 0;
@@ -120,7 +120,7 @@ SILVER_TEST(smacker_all) {
     check(ring_equal == 182, ring_text);
 }
 
-SILVER_TEST(smacker_known) {
+SILVER_TEST_DATA(smacker_known) {
     GameData data(game_dir);
     struct Known {
         const char* file;
@@ -152,7 +152,7 @@ SILVER_TEST(smacker_known) {
     check(colors.size() > 32, "silver2.smk Bild 30: " + std::to_string(colors.size()) + " Farben");
 }
 
-SILVER_TEST(avi_headers) {
+SILVER_TEST_DATA(avi_headers) {
     GameData data(game_dir);
     std::vector<std::string> files = data.find("avi");
     // Nur die Originale direkt unter silver/intro zählen. Gewandelte Fassungen (tools/convert-videos.ps1, Unterordner
@@ -231,7 +231,7 @@ SILVER_TEST(ima_adpcm_block) {
     check(out[0] == 100 && out[1] == 111 && out[2] == 81, "IMA ADPCM: Schritte nach der IMA-Tabelle");
 }
 
-SILVER_TEST(room_anims) {
+SILVER_TEST_DATA(room_anims) {
     GameData data(game_dir);
     const std::string levels = lower(data.path("levels/"));
     size_t calls = 0, with_pos = 0, resolved = 0, inside = 0, same_pal = 0, scripts = 0;
@@ -337,7 +337,7 @@ SILVER_TEST(room_anims) {
 }
 
 // Zusatzsätze der Verdeckung (Abschnitt 3, docs/module-room.md) gegen die Raumanimationen desselben Raums.
-SILVER_TEST(room_anim_occlusion_sets) {
+SILVER_TEST_DATA(room_anim_occlusion_sets) {
     GameData data(game_dir);
     std::vector<std::string> rooms = list_rooms(data);  // nennt Räume mit rep1.pak doppelt
     rooms.erase(std::unique(rooms.begin(), rooms.end()), rooms.end());

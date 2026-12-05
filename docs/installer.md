@@ -26,9 +26,11 @@ Still für Tests: `re-silver-setup.exe /S /game <ordner> [/desktop] [/force]` un
 
 Ist re-silver per Setup installiert (Apps-Eintrag `HKCU\...\Uninstall\re-silver`, Wert `InstallLocation`), kopiert `tools/build.ps1` nach bestandenem Test `silver.exe` als `re-silver.exe` und das Setup dorthin. Die Verknüpfung auf dem Desktop startet damit immer den letzten getesteten Build. Nur im Hauptarbeitsbaum auf `master`, nicht aus Agenten-Worktrees oder Zweigen und nicht mit `-NoTest`. Läuft re-silver gerade, bleibt die alte Fassung und der Build warnt nur (geprüft 5.12.2026 mit gesperrter Datei, Exit 0). Der Apps-Eintrag behält seine Versionsnummer.
 
-## Release
+## Automatischer Build und Release (re-playbook Abschnitt 13)
 
-`pwsh -File tools/release.ps1 -Version <x.y.z> [-Notes "- ..."] [-DryRun]`: prüft, dass der Arbeitsbaum sauber und gepusht ist und es das Release noch nicht gibt, baut mit `tools/build.ps1 -Version` (samt Test), prüft, dass HEAD auch auf GitHub liegt (`origin` pusht an server und GitHub), und legt darauf das GitHub-Release `v<x.y.z>` mit `re-silver-setup.exe` an. Der Text ist `tools/release-notes.md`, davor `-Notes` als "What's new". `-DryRun` baut und prüft alles, veröffentlicht nichts.
+- `.github/workflows/build.yml`: Bei jedem Push nach `master` (außer reinen Doku-Pushes) baut GitHub auf `windows-2022` mit nachinstalliertem v141_xp und SDK 7.1A Engine und Setup über `tools/build-setup.ps1` und hängt `re-silver-setup.exe` als Artefakt an. Ein Tag `v*` legt zusätzlich das GitHub-Release mit dem Setup an, Text aus `tools/release-notes.md`.
+- `tools/build-setup.ps1 [-Version x.y.z] [-Full]`: derselbe Ablauf lokal. Tests laufen im Hintergrundmodus gegen einen leeren Ordner (`.local/no-game`); Fälle mit Spieldaten (`SILVER_TEST_DATA`, 133 von 168) melden sich als übersprungen, alle anderen müssen bestehen. `-Full` lässt zusätzlich alle Fälle gegen `game_dir` aus `.local/machine.json` laufen.
+- `tools/release.ps1 -Version x.y.z [-DryRun]`: prüft den Stand (sauber, gleich `origin/master`, Tag frei), setzt das Tag und pusht es an server und GitHub; den Rest macht der Workflow. Gepusht wird am Ende einer Welle (CLAUDE.md).
 
 ## Bekannte Fassungen
 

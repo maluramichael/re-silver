@@ -47,7 +47,7 @@ struct Examples {
 
 }  // namespace
 
-SILVER_TEST(gamedata_char_scripts) {
+SILVER_TEST_DATA(gamedata_char_scripts) {
     const GameDatabase& db = database(game_dir);
     int scripts = 0, with_stats = 0;
     Examples errors;
@@ -86,7 +86,7 @@ SILVER_TEST(gamedata_char_scripts) {
     check(human228 == heroes - 1 && jug && jug->stats.walk_cycle == 250, "Helden: +48 = 228, nur Jug 250");
 }
 
-SILVER_TEST(gamedata_anim_tables) {
+SILVER_TEST_DATA(gamedata_anim_tables) {
     const GameDatabase& db = database(game_dir);
     check(db.move_slot_names.size() == 165, "gen_anim: 165 Bewegungsplätze");
     check(db.move_slot_names.size() > 84 && db.move_slot_names[0] == "UStand" && db.move_slot_names[2] == "Walk" &&
@@ -153,7 +153,7 @@ SILVER_TEST(gamedata_anim_tables) {
           "bear: dogbob, Dogdead, 3 eigene Angriffe auf Platz 0, 1, 10");
 }
 
-SILVER_TEST(gamedata_figures_stand_walk) {
+SILVER_TEST_DATA(gamedata_figures_stand_walk) {
     const GameDatabase& db = database(game_dir);
     // Figur = Ordner mit Modell und Werten aus dem Skript (Helden, Bewohner, Gegner). Jede braucht stehen und gehen.
     int figures = 0;
@@ -170,7 +170,7 @@ SILVER_TEST(gamedata_figures_stand_walk) {
     check(david && std::fabs(david->height - 231) < 1, "david: 231 Einheiten hoch (docs/module-figuren.md)");
 }
 
-SILVER_TEST(gamedata_walk_speed) {
+SILVER_TEST_DATA(gamedata_walk_speed) {
     const GameDatabase& db = database(game_dir);
     const CharacterInfo* david = db.character("david");
     check(david && david->walk_frames == rules::kWalkCycleFrames &&
@@ -181,7 +181,7 @@ SILVER_TEST(gamedata_walk_speed) {
     check(david && std::fabs(rules::walk_speed(*david) - 152.0f) < 1.0f, "Gehgeschwindigkeit 152 Einheiten/s bei 20 Bildern/s");
 }
 
-SILVER_TEST(gamedata_items) {
+SILVER_TEST_DATA(gamedata_items) {
     const GameDatabase& db = database(game_dir);
     GameData data(game_dir);
     check(db.items.size() == 122, "item_table: 122 Gegenstände, gelesen " + str(int(db.items.size())));
@@ -237,7 +237,7 @@ SILVER_TEST(gamedata_items) {
     check(no_model.count <= 9, "höchstens 9 Modellnamen ohne CHR: " + no_model.sum());
 }
 
-SILVER_TEST(gamedata_spells) {
+SILVER_TEST_DATA(gamedata_spells) {
     const GameDatabase& db = database(game_dir);
     check(db.spells.size() == 8, "8 Kugeln");
     const char* keys[] = {"F_MAGIC", "I_MAGIC", "LF_MAGIC", "LN_MAGIC", "E_MAGIC", "A_MAGIC", "T_MAGIC", "LT_MAGIC"};
@@ -256,7 +256,7 @@ SILVER_TEST(gamedata_spells) {
           "Leben und Zeit ohne Einträge in damage.sct");
 }
 
-SILVER_TEST(gamedata_enemies) {
+SILVER_TEST_DATA(gamedata_enemies) {
     const GameDatabase& db = database(game_dir);
     check(db.enemies.size() == 216, "chartemp: 216 Gegnertypen, gelesen " + str(int(db.enemies.size())));
     check(db.enemy(8) && db.enemy(8)->template_name == "fsgrunt" && db.enemy(8)->long_name == "grunt" &&

@@ -76,7 +76,7 @@ struct Arena {
 }  // namespace
 
 // Figuren und Gegner aus engine/gamedata statt der Heuristik; Figurnummern aus charstat.sct.
-SILVER_TEST(combat_data) {
+SILVER_TEST_DATA(combat_data) {
     GameData data(game_dir);
     GameSession s(data);
     s.start_in(GameSession::kHomeRoom);  // new_game() beginnt mit dem Vorspiel ohne David
@@ -119,7 +119,7 @@ SILVER_TEST(combat_data) {
 }
 
 // Treffer bei Reichweite, Schaden nach rules.h, Verfehlen außerhalb von Reichweite und Winkel.
-SILVER_TEST(combat_reach) {
+SILVER_TEST_DATA(combat_reach) {
     GameData data(game_dir);
     Arena a(data);
     a.cs->set_always_hit(true);
@@ -173,7 +173,7 @@ SILVER_TEST(combat_reach) {
 }
 
 // Schaden bis zum Tod: Todesanimation, zählt nicht mehr, verschwindet nach der Liegezeit.
-SILVER_TEST(combat_death) {
+SILVER_TEST_DATA(combat_death) {
     GameData data(game_dir);
     Arena a(data);
     a.cs->set_always_hit(true);
@@ -194,7 +194,7 @@ SILVER_TEST(combat_death) {
 }
 
 // Schild fängt ab, Ausweichen verhindert Schaden.
-SILVER_TEST(combat_defense) {
+SILVER_TEST_DATA(combat_defense) {
     GameData data(game_dir);
     Arena a(data);
     a.cs->set_always_hit(true);
@@ -231,7 +231,7 @@ SILVER_TEST(combat_defense) {
 }
 
 // Gegner bemerkt David, nähert sich und greift an.
-SILVER_TEST(combat_enemy_ai) {
+SILVER_TEST_DATA(combat_enemy_ai) {
     GameData data(game_dir);
     Arena a(data);
     const int32_t g = a.spawn(900, 0, false);
@@ -251,7 +251,7 @@ SILVER_TEST(combat_enemy_ai) {
 }
 
 // Gefährten kämpfen mit (Handbuch S. 7: die Nebenhelden greifen weiter an, bis der Gegner tot ist).
-SILVER_TEST(combat_companion) {
+SILVER_TEST_DATA(combat_companion) {
     GameData data(game_dir);
     Arena a(data);
     const int32_t jug = a.s.add_hero("hjug");
@@ -266,7 +266,7 @@ SILVER_TEST(combat_companion) {
 }
 
 // Klassische Gesten (Handbuch S. 6, 7) zu Befehlen.
-SILVER_TEST(combat_input_classic) {
+SILVER_TEST_DATA(combat_input_classic) {
     GameData data(game_dir);
     Arena a(data);
     ClassicInput in;
@@ -361,7 +361,7 @@ SILVER_TEST(combat_input_classic) {
 }
 
 // Modernes Schema: WASD relativ zur Kamera, Aktionstasten mit automatischem Ziel.
-SILVER_TEST(combat_input_modern) {
+SILVER_TEST_DATA(combat_input_modern) {
     GameData data(game_dir);
     Arena a(data);
     ModernInput in;
@@ -405,7 +405,7 @@ SILVER_TEST(combat_input_modern) {
 
 // Trefferzeitpunkt: im Bild hit_from (Wort 5) ist die Waffenhand weiter vorn als zu Beginn der Animation (Beleg für
 // die Deutung von Wort 5 als Trefferbild, gemessen an Davids Schwertangriffen).
-SILVER_TEST(combat_hit_frame) {
+SILVER_TEST_DATA(combat_hit_frame) {
     GameData data(game_dir);
     GameSession s(data);
     s.start_in("gno/boilarea");
@@ -576,7 +576,7 @@ bool has(const std::vector<std::string>& v, const std::string& x) { return std::
 
 // Der Übungskampf in verdante/davhouse (Handbuch S. 3: der Großvater übt mit David das Schwert) läuft bis zu seinem
 // Skriptende: room_state 3, door_restriction_p {1, -1}, Ausgang 0 (nach barabott) offen.
-SILVER_TEST(combat_training_davhouse) {
+SILVER_TEST_DATA(combat_training_davhouse) {
     GameData data(game_dir);
     TrainingResult r = run_training(data);
     std::string seq;
@@ -602,7 +602,7 @@ SILVER_TEST(combat_training_davhouse) {
 }
 
 // Ein Kampf mit KI auf beiden Seiten zweimal: gleicher Zustand.
-SILVER_TEST(combat_determinism) {
+SILVER_TEST_DATA(combat_determinism) {
     GameData data(game_dir);
     uint64_t h[2] = {};
     for (int k = 0; k < 2; ++k) {

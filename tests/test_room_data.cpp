@@ -43,7 +43,7 @@ int dist2(const Palette& pal, int i, int r, int g, int b) {
 
 }  // namespace
 
-SILVER_TEST(room_data_all) {
+SILVER_TEST_DATA(room_data_all) {
     GameData data(game_dir);
     std::vector<std::string> files = data.find("pak");
     size_t ok = 0, bad = 0;
@@ -197,7 +197,7 @@ SILVER_TEST(room_data_all) {
 }
 
 // Ein Raum genauer: gno/boilarea (640x480).
-SILVER_TEST(room_data_boilarea) {
+SILVER_TEST_DATA(room_data_boilarea) {
     GameData data(game_dir);
     std::vector<uint8_t> file = read_file(data.room_pak("gno/boilarea"));
     RoomPak pak = parse_room_pak(view(file));

@@ -81,7 +81,7 @@ float dist_xz(const Vec3& a, const Vec3& b) { return std::sqrt((a.x - b.x) * (a.
 }  // namespace
 
 // Tabellen: door_key.sct (Schlösser) und ammo_list_p (Munition).
-SILVER_TEST(items_tables) {
+SILVER_TEST_DATA(items_tables) {
     Shared& sh = shared(game_dir);
     const ItemsData& d = sh.items_data;
     for (const std::string& w : d.warnings) check(false, "Warnung: " + w);
@@ -105,7 +105,7 @@ SILVER_TEST(items_tables) {
 
 // Skriptfunktionen geben Gegenstände: add_item_to_char an David, Gold aus dem Mengenargument, create_item findet
 // ihn, get_char_item_if_exists/_if_equiped, remove_item_from_pie.
-SILVER_TEST(items_script_gives) {
+SILVER_TEST_DATA(items_script_gives) {
     World w(game_dir);
     w.s.start_in("gno/boilarea");
     const int32_t d = w.david_handle();
@@ -129,7 +129,7 @@ SILVER_TEST(items_script_gives) {
 }
 
 // Ausrüsten: Waffe wechselt, Schild und Fernwaffe schließen sich aus (Handbuch S. 11), Tausch zwischen Helden.
-SILVER_TEST(items_equip) {
+SILVER_TEST_DATA(items_equip) {
     World w(game_dir);
     w.items.new_game();
     w.s.start_in("gno/boilarea");
@@ -174,7 +174,7 @@ SILVER_TEST(items_equip) {
 }
 
 // Tränke und Nahrung heilen (Wort 20 über rules::heal_amount), Magietrank füllt Magie.
-SILVER_TEST(items_consume) {
+SILVER_TEST_DATA(items_consume) {
     World w(game_dir);
     w.s.start_in("gno/boilarea");
     const int32_t d = w.david_handle();
@@ -205,7 +205,7 @@ SILVER_TEST(items_consume) {
 
 // Gegenstand im Raum: put_item_in_position legt ihn hin, fn_175 findet ihn, Klick-Aufheben nach dem Hinlaufen,
 // erneutes Hinlegen beim Wiederbetreten bleibt aus.
-SILVER_TEST(items_ground_pickup) {
+SILVER_TEST_DATA(items_ground_pickup) {
     World w(game_dir);
     w.s.start_in("gno/boilarea");
     const int32_t d = w.david_handle();
@@ -251,7 +251,7 @@ SILVER_TEST(items_ground_pickup) {
 }
 
 // Schlüssel öffnet Ausgang (door_key.sct): gno/screen3 Ausgang 1 braucht den Silberschlüssel.
-SILVER_TEST(items_key_opens_exit) {
+SILVER_TEST_DATA(items_key_opens_exit) {
     // Ohne Schlüssel: Ausgang 1 bleibt zu.
     {
         World w(game_dir);
@@ -285,7 +285,7 @@ SILVER_TEST(items_key_opens_exit) {
 
 // Alle festen Gegenstandsnummern aus allen Raumskripten und Gegnereinträgen sind erzeugbar: Eintrag in item_table,
 // Kennung beim Geben, Modell- und Symboldatei, wo eine genannt ist.
-SILVER_TEST(items_all_script_numbers) {
+SILVER_TEST_DATA(items_all_script_numbers) {
     Shared& sh = shared(game_dir);
     World w(game_dir);
     std::map<int, int> nums = sh.db->refs.items;
@@ -317,7 +317,7 @@ SILVER_TEST(items_all_script_numbers) {
 
 // Viele Räume mit ItemSystem: keine Ausnahme, Skriptaufrufe der Gruppe Gegenstand bedient; welche Räume Gegenstände
 // hinlegen oder Figuren geben.
-SILVER_TEST(items_rooms) {
+SILVER_TEST_DATA(items_rooms) {
     World w(game_dir);
     const std::vector<std::string> rooms = list_rooms(*w.sh.data);
     int ok = 0, ground_rooms = 0, actor_rooms = 0;
@@ -350,7 +350,7 @@ SILVER_TEST(items_rooms) {
 }
 
 // Figur mit Gegenständen verschwindet im Raum: sie fallen zu Boden (Beute); Händler: Angebot, Kauf.
-SILVER_TEST(items_actors_trade) {
+SILVER_TEST_DATA(items_actors_trade) {
     World w(game_dir);
     w.s.start_in("verdante/burntedg");
     const Actor* npc = nullptr;
@@ -388,7 +388,7 @@ SILVER_TEST(items_actors_trade) {
 }
 
 // Oberflächendaten: Kreismenü-Untermenüs, grüner Edelstein, Rucksack, Gold.
-SILVER_TEST(items_view) {
+SILVER_TEST_DATA(items_view) {
     World w(game_dir);
     w.items.new_game();
     w.s.start_in("gno/boilarea");
@@ -419,7 +419,7 @@ SILVER_TEST(items_view) {
 }
 
 // Zustand schreiben und lesen ergibt denselben Zustand; kaputte Daten werfen.
-SILVER_TEST(items_state_roundtrip) {
+SILVER_TEST_DATA(items_state_roundtrip) {
     World w(game_dir);
     w.items.new_game();
     w.s.start_in("gno/screen3");
@@ -458,7 +458,7 @@ SILVER_TEST(items_state_roundtrip) {
 // Ausrüstung im Kampf (docs/module-kampf.md): für Helden ist der Rucksack die Quelle. Nicht ausgerüstet kämpft David
 // mit den Fäusten, nach dem Ausrüsten im Kreismenü mit Kurzschwert und Holzschild; Schaden am Schild landet in der
 // Stärke des Gegenstands im Rucksack.
-SILVER_TEST(items_combat_equipment) {
+SILVER_TEST_DATA(items_combat_equipment) {
     World w(game_dir);
     w.items.new_game();
     w.s.start_in("gno/boilarea", 0);
