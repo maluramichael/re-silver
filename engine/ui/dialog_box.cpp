@@ -50,7 +50,15 @@ std::vector<std::string> dialog_events(const Dialog& d) {
     return out;
 }
 
-DialogPanel::DialogPanel(const UiAssets& assets) : assets_(assets) {}
+DialogPanel::DialogPanel(const UiAssets& assets) : assets_(assets) {
+    // Porträts in bigports.spr nach Ansicht der Bilder gewählt (vermutet, docs/module-oberflaeche.md). Weder
+    // charstat.sct (Felder, handle_names_p) noch die Kürzelliste nennen eine Bildnummer; die Zuordnung des Originals
+    // ist offen. DAVID 1: blonder Held wie auf der Packung. GRANDAD 14: graues Haar, grauer Bart wie das Modell
+    // chars/grandad. JENNIFER 6: die einzige junge Frau mit dunklem Haar (Modell chars/jennifer: dunkelbraun).
+    set_portrait("DAVID", 1);
+    set_portrait("GRANDAD", 14);
+    set_portrait("JENNIFER", 6);
+}
 
 void DialogPanel::set_portrait(const std::string& speaker, int frame) {
     for (auto& p : portraits_)

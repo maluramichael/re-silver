@@ -18,6 +18,7 @@
 #include "ui/main_menu.h"
 #include "ui/pie_menu.h"
 #include "ui/sprite_anim.h"
+#include "gfx/surface.h"
 #include "ui/ui_assets.h"
 #include "ui/widgets.h"
 #include "ui/world_map.h"
@@ -454,4 +455,38 @@ SILVER_TEST_DATA(ui_hud_bars) {
     in.left_pressed = true;
     HudAction a = hud.update(in, p);
     check(a.kind == HudAction::SelectHero && a.hero == 1, "Klick aufs Porträt wählt den Helden");
+}
+
+// #3364: Opa und Jennifer haben im Dialog ein Porträt (Zuordnung nach Ansicht, vermutet; DialogPanel vorbelegt).
+// Die Sprechernamen müssen so in den Dialogdaten stehen, und das Porträtfeld muss sich gegenüber einem Sprecher
+// ohne Bild ändern.
+SILVER_TEST_DATA(ui_dialog_portraits) {
+    GameData data(game_dir);
+    UiAssets assets(data);
+    auto draw_line = [&](const std::string& speaker) {
+        DialogPanel p(assets);
+        DialogScript sc;
+        DialogStep st;
+        st.speaker = speaker;
+        st.text = "Test";
+        sc.steps.push_back(st);
+        p.start(sc);
+        Surface s(640, 480);
+        s.clear(0);
+        p.draw(s);
+        return s;
+    };
+    const Surface none = draw_line("NIEMAND");
+    for (const char* who : {"DAVID", "GRANDAD", "JENNIFER"}) {
+        size_t lines = 0;
+        for (const EngFile& e : all_eng(data))
+            for (const DialogReply& r : e.dialog.replies) lines += r.character == who;
+        const Surface s = draw_line(who);
+        int changed = 0;
+        for (int y = DialogPanel::kBox.y; y < DialogPanel::kBox.y + DialogPanel::kBox.h; ++y)
+            for (int x = 24; x < 76; ++x) changed += s.pixels()[y * 640 + x] != none.pixels()[y * 640 + x];
+        check(lines > 0 && changed > 1000, std::string(who) + ": " + std::to_string(lines) +
+                                               " Zeilen in den Dialogdaten, Porträt zeichnet " +
+                                               std::to_string(changed) + " Pixel");
+    }
 }
