@@ -69,8 +69,9 @@ Window::Window(const std::string& title, int client_width, int client_height) {
     height_ = client_height;
     src_w_ = client_width, src_h_ = client_height;
     if (background_mode()) {
-        ShowWindow(hwnd_, SW_SHOWNOACTIVATE);
-        SetWindowPos(hwnd_, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        // SetWindowPos statt ShowWindow: das erste ShowWindow ersetzt Windows durch die Startangaben des Aufrufers
+        // (Shell: SW_SHOWNORMAL), dann würde das Fenster doch aktiviert.
+        SetWindowPos(hwnd_, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
     } else {
         ShowWindow(hwnd_, SW_SHOW);
     }
