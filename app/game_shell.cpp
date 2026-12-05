@@ -291,6 +291,7 @@ int run_game_shell() {
     win.set_escape_closes(false);
     // Anzeige aus silver.ini (docs/module-anzeige.md); Alt+Enter schaltet um, gespeichert unten im Spielbild.
     win.set_presentation(settings.integer_scaling, settings.blur_borders);
+    win.set_content_size(out_w, out_h);
     win.set_fullscreen_kind(settings.fullscreen_exclusive ? WindowMode::Exclusive : WindowMode::Borderless);
     if (settings.fullscreen) win.set_mode(settings.fullscreen_exclusive ? WindowMode::Exclusive : WindowMode::Borderless);
     std::unique_ptr<AudioDevice> device;

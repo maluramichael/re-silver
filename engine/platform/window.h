@@ -40,6 +40,9 @@ public:
     // (mindestens 1). Für fenster_faktor=0 (automatisch).
     static int fitting_scale(int src_w, int src_h);
     void set_mode(WindowMode m);
+    // Größe des Bildes, das present zeigen wird (vor dem ersten present; danach gilt das zuletzt gezeigte). Das
+    // exklusive Vollbild wählt danach den Bildschirmmodus, die Maus wird auf dieses Bild begrenzt.
+    void set_content_size(int w, int h) { src_w_ = w, src_h_ = h; }
     WindowMode mode() const { return mode_; }
     // Welches Vollbild Alt+Enter aus dem Fenster wählt (randlos oder exklusiv).
     void set_fullscreen_kind(WindowMode m) { fullscreen_kind_ = m == WindowMode::Exclusive ? m : WindowMode::Borderless; }
