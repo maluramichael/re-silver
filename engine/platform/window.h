@@ -2,13 +2,28 @@
 #include <windows.h>
 
 #include <string>
+#include <vector>
 
 namespace silver {
 
 class Surface;
 
-// Hauptfenster mit Nachrichtenschleife, Tasten- und Mauszustand. Zeigt einen Surface per GDI
-// (StretchDIBits, auf jedem XP vorhanden), skaliert auf die Fenstergröße.
+// Fenster, randlos (Popup in Monitorgröße) oder exklusives Vollbild (Bildschirmmodus gewechselt).
+enum class WindowMode { Windowed, Borderless, Exclusive };
+
+// Hintergrundmodus für automatische Läufe (-shot, -quit, -input, -background oder SILVER_BACKGROUND=1, gesetzt in
+// app/main.cpp): Fenster öffnet sich hinter allen anderen ohne Fokus, kein Vollbild, Maus wird nie eingefangen.
+// Wie core/background.h in re-sacredgold: Testläufe dürfen niemandem den Bildschirm oder die Maus nehmen.
+bool background_mode();
+
+// Zeichnet s in einen DC der Größe dst_w x dst_h: mittig per fit_view (gfx/viewport.h), Ränder schwarz oder
+// unscharf (scratch hält das Randbild). Von Window::present benutzt, im Test mit einem Speicher-DC.
+void present_surface(HDC dc, int dst_w, int dst_h, const Surface& s, bool integer, bool blur,
+                     std::vector<uint32_t>& scratch);
+
+// Hauptfenster mit Nachrichtenschleife, Tasten- und Mauszustand. Zeigt einen Surface per GDI (StretchDIBits, auf
+// jedem XP vorhanden): mittig, Seitenverhältnis bleibt, auf Wunsch ganzzahlig vergrößert (gfx/viewport.h), Ränder
+// schwarz oder unscharf gefüllt. Alt+Enter wechselt zwischen Fenster und Vollbild (docs/module-anzeige.md).
 class Window {
 public:
     Window(const std::string& title, int client_width, int client_height);
@@ -20,6 +35,25 @@ public:
     bool pump_messages();
     void present(const Surface& s);
 
+    // ---- Anzeige ----
+    // Größter ganzzahliger Faktor, mit dem ein Fenster für src_w x src_h samt Rahmen auf die Arbeitsfläche passt
+    // (mindestens 1). Für fenster_faktor=0 (automatisch).
+    static int fitting_scale(int src_w, int src_h);
+    void set_mode(WindowMode m);
+    WindowMode mode() const { return mode_; }
+    // Welches Vollbild Alt+Enter aus dem Fenster wählt (randlos oder exklusiv).
+    void set_fullscreen_kind(WindowMode m) { fullscreen_kind_ = m == WindowMode::Exclusive ? m : WindowMode::Borderless; }
+    // true, wenn seit dem letzten Aufruf per Alt+Enter umgeschaltet wurde (zum Speichern der Einstellung).
+    bool take_mode_changed();
+    // integer: ganzzahlig vergrößern (sonst einpassen); blur: Ränder unscharf (sonst schwarz).
+    void set_presentation(bool integer, bool blur_borders) { integer_ = integer, blur_ = blur_borders; }
+
+    // ---- Maus ----
+    // Maus im Bild halten (ClipCursor), solange want gilt, das Fenster vorne ist und (im Fenstermodus) seit der
+    // Aktivierung einmal ins Bild geklickt wurde. Jedes Bild aufrufen; Alt-Tab, Minimieren und Verschieben geben
+    // die Maus sofort frei.
+    void set_mouse_confined(bool want);
+
     HWND handle() const { return hwnd_; }
     int width() const { return width_; }
     int height() const { return height_; }
@@ -27,6 +61,8 @@ public:
     // Mausposition in Fensterpixeln.
     int mouse_x() const { return mouse_x_; }
     int mouse_y() const { return mouse_y_; }
+    // Mausposition im gezeigten Bild der Größe src_w x src_h (auf das Bild geklemmt).
+    void mouse_in(int src_w, int src_h, int& x, int& y) const;
     bool mouse_left() const { return mouse_left_; }
     bool mouse_right() const { return mouse_right_; }
     // true, sobald die Maus einmal über dem Fenster bewegt wurde (vorher ist die Position unbekannt).
@@ -37,6 +73,11 @@ public:
 private:
     static LRESULT CALLBACK window_proc(HWND, UINT, WPARAM, LPARAM);
     LRESULT handle_message(UINT, WPARAM, LPARAM);
+    void place(DWORD style, int x, int y, int w, int h);
+    void enter_exclusive();
+    void restore_display();
+    void release_mouse();
+    void update_clip();
 
     HWND hwnd_ = nullptr;
     int width_ = 0;
@@ -49,6 +90,21 @@ private:
     bool mouse_right_ = false;
     bool mouse_seen_ = false;
     bool escape_closes_ = true;
+
+    WindowMode mode_ = WindowMode::Windowed;
+    WindowMode fullscreen_kind_ = WindowMode::Borderless;
+    RECT windowed_rect_ = {};      // Fensterlage vor dem Vollbild
+    bool display_changed_ = false;  // exklusiv: Bildschirmmodus ist umgestellt
+    bool switching_ = false;
+    bool mode_changed_ = false;
+    bool integer_ = true;
+    bool blur_ = true;
+    int src_w_ = 0, src_h_ = 0;    // zuletzt gezeigtes Bild
+    std::vector<uint32_t> backdrop_;
+
+    bool want_clip_ = false;
+    bool armed_ = false;  // Fenstermodus: nach Klick ins Bild
+    bool clipped_ = false;
 };
 
 }  // namespace silver

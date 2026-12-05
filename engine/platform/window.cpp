@@ -2,16 +2,52 @@
 
 #include <windowsx.h>
 
+#include <cstdlib>
+#include <cstring>
 #include <stdexcept>
 
 #include "gfx/surface.h"
+#include "gfx/viewport.h"
 
 namespace silver {
 namespace {
 const char kClassName[] = "SilverEngineWindow";
+
+// Ab Vista streckt Windows Fenster von Programmen ohne DPI-Angabe als Bitmap (bei 150 % ein 640x480-Fenster auf
+// 960x720, unscharf): ganzzahlige Vergrößerung wäre dann nicht mehr ganzzahlig. SetProcessDPIAware gibt es erst ab
+// Vista, deshalb über GetProcAddress (auf XP fehlt die Funktion, dort gibt es auch kein Strecken). Wie re-sacredgold.
+void enable_dpi_awareness_once() {
+    static bool done = false;
+    if (done) return;
+    done = true;
+    HMODULE user = GetModuleHandleA("user32.dll");
+    if (!user) return;
+    using Fn = BOOL(WINAPI*)();
+    auto fn = reinterpret_cast<Fn>(reinterpret_cast<void*>(GetProcAddress(user, "SetProcessDPIAware")));
+    if (fn) fn();
+}
+
+RECT monitor_rect(HWND hwnd, bool work_area) {
+    MONITORINFO mi = {};
+    mi.cbSize = sizeof(mi);
+    HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+    if (mon && GetMonitorInfoA(mon, &mi)) return work_area ? mi.rcWork : mi.rcMonitor;
+    RECT r = {0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
+    return r;
+}
+
+bool same_rect(const RECT& a, const RECT& b) {
+    return a.left == b.left && a.top == b.top && a.right == b.right && a.bottom == b.bottom;
+}
+}  // namespace
+
+bool background_mode() {
+    const char* v = std::getenv("SILVER_BACKGROUND");
+    return v && *v && std::strcmp(v, "0") != 0;
 }
 
 Window::Window(const std::string& title, int client_width, int client_height) {
+    enable_dpi_awareness_once();
     HINSTANCE inst = GetModuleHandleA(nullptr);
     WNDCLASSA wc = {};
     wc.style = CS_HREDRAW | CS_VREDRAW;
@@ -31,12 +67,32 @@ Window::Window(const std::string& title, int client_width, int client_height) {
     if (!hwnd_) throw std::runtime_error("Fenster ließ sich nicht anlegen");
     width_ = client_width;
     height_ = client_height;
-    ShowWindow(hwnd_, SW_SHOW);
+    src_w_ = client_width, src_h_ = client_height;
+    if (background_mode()) {
+        ShowWindow(hwnd_, SW_SHOWNOACTIVATE);
+        SetWindowPos(hwnd_, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    } else {
+        ShowWindow(hwnd_, SW_SHOW);
+    }
     UpdateWindow(hwnd_);
 }
 
 Window::~Window() {
+    release_mouse();
+    restore_display();
     if (hwnd_) DestroyWindow(hwnd_);
+}
+
+int Window::fitting_scale(int src_w, int src_h) {
+    enable_dpi_awareness_once();
+    RECT work = {};
+    if (!SystemParametersInfoA(SPI_GETWORKAREA, 0, &work, 0) || src_w <= 0 || src_h <= 0) return 1;
+    for (int k = 8; k > 1; --k) {
+        RECT rc = {0, 0, src_w * k, src_h * k};
+        AdjustWindowRect(&rc, WS_OVERLAPPEDWINDOW, FALSE);
+        if (rc.right - rc.left <= work.right - work.left && rc.bottom - rc.top <= work.bottom - work.top) return k;
+    }
+    return 1;
 }
 
 bool Window::pump_messages() {
@@ -50,20 +106,155 @@ bool Window::pump_messages() {
 }
 
 void Window::present(const Surface& s) {
-    BITMAPINFO bi = {};
-    bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
-    bi.bmiHeader.biWidth = s.width();
-    bi.bmiHeader.biHeight = -s.height();  // oben nach unten
-    bi.bmiHeader.biPlanes = 1;
-    bi.bmiHeader.biBitCount = 32;
-    bi.bmiHeader.biCompression = BI_RGB;
+    if (IsIconic(hwnd_)) return;
+    src_w_ = s.width(), src_h_ = s.height();
     HDC dc = GetDC(hwnd_);
-    SetStretchBltMode(dc, COLORONCOLOR);
-    StretchDIBits(dc, 0, 0, width_, height_, 0, 0, s.width(), s.height(), s.pixels(), &bi, DIB_RGB_COLORS, SRCCOPY);
+    present_surface(dc, width_, height_, s, integer_, blur_, backdrop_);
     ReleaseDC(hwnd_, dc);
 }
 
+void present_surface(HDC dc, int dst_w, int dst_h, const Surface& s, bool integer, bool blur,
+                     std::vector<uint32_t>& scratch) {
+    const ViewRect r = fit_view(s.width(), s.height(), dst_w, dst_h, integer);
+    BITMAPINFO bi = {};
+    bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+    SetStretchBltMode(dc, COLORONCOLOR);
+    if (r.x > 0 || r.y > 0 || r.x + r.w < dst_w || r.y + r.h < dst_h) {
+        // Ränder ohne Flackern: das Bildrechteck ausgespart, dann die Ränder, dann das Bild.
+        SaveDC(dc);
+        ExcludeClipRect(dc, r.x, r.y, r.x + r.w, r.y + r.h);
+        if (blur) {
+            // Randbild in einem Viertel der Auflösung gerechnet und gestreckt: unscharf ist es ohnehin.
+            const int bw = (dst_w + 3) / 4, bh = (dst_h + 3) / 4;
+            make_backdrop(s.pixels(), s.width(), s.height(), bw, bh, scratch);
+            bi.bmiHeader.biWidth = bw;
+            bi.bmiHeader.biHeight = -bh;  // oben nach unten
+            StretchDIBits(dc, 0, 0, dst_w, dst_h, 0, 0, bw, bh, scratch.data(), &bi, DIB_RGB_COLORS, SRCCOPY);
+        } else {
+            RECT all = {0, 0, dst_w, dst_h};
+            FillRect(dc, &all, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
+        }
+        RestoreDC(dc, -1);
+    }
+    bi.bmiHeader.biWidth = s.width();
+    bi.bmiHeader.biHeight = -s.height();
+    StretchDIBits(dc, r.x, r.y, r.w, r.h, 0, 0, s.width(), s.height(), s.pixels(), &bi, DIB_RGB_COLORS, SRCCOPY);
+}
+
+void Window::mouse_in(int src_w, int src_h, int& x, int& y) const {
+    const ViewRect r = fit_view(src_w, src_h, width_, height_, integer_);
+    x = r.w > 0 ? (mouse_x_ - r.x) * src_w / r.w : 0;
+    y = r.h > 0 ? (mouse_y_ - r.y) * src_h / r.h : 0;
+    x = x < 0 ? 0 : (x >= src_w ? src_w - 1 : x);
+    y = y < 0 ? 0 : (y >= src_h ? src_h - 1 : y);
+}
+
+// ---- Anzeige ----
+
+void Window::place(DWORD style, int x, int y, int w, int h) {
+    switching_ = true;
+    if (IsWindowVisible(hwnd_)) style |= WS_VISIBLE;
+    SetWindowLongA(hwnd_, GWL_STYLE, LONG(style));
+    SetWindowPos(hwnd_, HWND_TOP, x, y, w, h, SWP_FRAMECHANGED | SWP_NOACTIVATE);
+    RECT cr;
+    if (GetClientRect(hwnd_, &cr) && cr.right > 0 && cr.bottom > 0) width_ = cr.right, height_ = cr.bottom;
+    switching_ = false;
+}
+
+void Window::set_mode(WindowMode m) {
+    if (background_mode()) m = WindowMode::Windowed;  // nie Vollbild in Testläufen
+    if (m == mode_) return;
+    release_mouse();
+    if (IsIconic(hwnd_)) ShowWindow(hwnd_, SW_RESTORE);
+    if (mode_ == WindowMode::Windowed) GetWindowRect(hwnd_, &windowed_rect_);
+    restore_display();
+    mode_ = m;
+    armed_ = m != WindowMode::Windowed;
+    if (m == WindowMode::Windowed) {
+        const RECT& w = windowed_rect_;
+        place(WS_OVERLAPPEDWINDOW, w.left, w.top, w.right - w.left, w.bottom - w.top);
+    } else if (m == WindowMode::Borderless) {
+        const RECT mr = monitor_rect(hwnd_, false);
+        place(WS_POPUP, mr.left, mr.top, mr.right - mr.left, mr.bottom - mr.top);
+    } else {
+        enter_exclusive();
+    }
+}
+
+void Window::enter_exclusive() {
+    // Bildschirmmodus mit genau k-facher Bildgröße (1280x960 für 640x480), größtes k bis zur Desktopgröße. Wie das
+    // Original, das im Vollbild den Modus wechselt (640x480), nur ganzzahlig größer. Kennt die Grafikkarte keinen
+    // solchen Modus, bleibt es randlos in Desktopgröße (eigene Wahl, docs/module-anzeige.md).
+    const RECT mr = monitor_rect(hwnd_, false);
+    const int dw = mr.right - mr.left, dh = mr.bottom - mr.top;
+    const int sw = src_w_ > 0 ? src_w_ : 640, sh = src_h_ > 0 ? src_h_ : 480;
+    for (int k = (dw / sw < dh / sh ? dw / sw : dh / sh); k >= 1 && !display_changed_; --k) {
+        DEVMODEA dm = {};
+        dm.dmSize = sizeof(dm);
+        dm.dmPelsWidth = DWORD(sw * k);
+        dm.dmPelsHeight = DWORD(sh * k);
+        dm.dmFields = DM_PELSWIDTH | DM_PELSHEIGHT;
+        display_changed_ = ChangeDisplaySettingsExA(nullptr, &dm, nullptr, CDS_FULLSCREEN, nullptr) == DISP_CHANGE_SUCCESSFUL;
+    }
+    const RECT nr = monitor_rect(hwnd_, false);
+    place(WS_POPUP, nr.left, nr.top, nr.right - nr.left, nr.bottom - nr.top);
+}
+
+void Window::restore_display() {
+    if (!display_changed_) return;
+    ChangeDisplaySettingsA(nullptr, 0);
+    display_changed_ = false;
+}
+
+bool Window::take_mode_changed() {
+    const bool r = mode_changed_;
+    mode_changed_ = false;
+    return r;
+}
+
+// ---- Maus ----
+
+void Window::set_mouse_confined(bool want) {
+    want_clip_ = want;
+    update_clip();
+}
+
+void Window::release_mouse() {
+    if (clipped_) ClipCursor(nullptr);
+    clipped_ = false;
+}
+
+void Window::update_clip() {
+    const bool should = want_clip_ && armed_ && !background_mode() && GetForegroundWindow() == hwnd_ && !IsIconic(hwnd_);
+    if (!should) {
+        release_mouse();
+        return;
+    }
+    // Sichtbares Bild (beim Aufrunden ragt es über die Client-Fläche) in Bildschirmkoordinaten.
+    const ViewRect v = fit_view(src_w_, src_h_, width_, height_, integer_);
+    RECT r = {v.x > 0 ? v.x : 0, v.y > 0 ? v.y : 0, v.x + v.w < width_ ? v.x + v.w : width_,
+              v.y + v.h < height_ ? v.y + v.h : height_};
+    POINT tl = {r.left, r.top}, br = {r.right, r.bottom};
+    ClientToScreen(hwnd_, &tl);
+    ClientToScreen(hwnd_, &br);
+    r = {tl.x, tl.y, br.x, br.y};
+    // Windows hebt die Begrenzung selbst auf (Strg+Alt+Entf, UAC): mit dem echten Stand vergleichen.
+    RECT cur;
+    if (!GetClipCursor(&cur) || !same_rect(cur, r)) ClipCursor(&r);
+    clipped_ = true;
+}
+
 LRESULT CALLBACK Window::window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_GETMINMAXINFO) {
+        // Kommt schon vor WM_NCCREATE. Ohne Anheben begrenzt Windows Fenster auf die Bildschirmgröße.
+        auto* mm = reinterpret_cast<MINMAXINFO*>(lp);
+        mm->ptMaxTrackSize.x = 16384;
+        mm->ptMaxTrackSize.y = 16384;
+        return 0;
+    }
     if (msg == WM_NCCREATE) {
         auto* cs = reinterpret_cast<CREATESTRUCTA*>(lp);
         SetWindowLongPtrA(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(cs->lpCreateParams));
@@ -79,13 +270,49 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
         closed_ = true;
         return 0;
     case WM_SIZE:
+        if (wp == SIZE_MINIMIZED) release_mouse();
         if (LOWORD(lp) > 0 && HIWORD(lp) > 0) {
             width_ = LOWORD(lp);
             height_ = HIWORD(lp);
         }
+        // Aus der Taskleiste zurückgeholt (WM_ACTIVATE kam noch minimiert): Bildschirmmodus wieder umstellen.
+        if (wp != SIZE_MINIMIZED && mode_ == WindowMode::Exclusive && !display_changed_ && !switching_ &&
+            GetForegroundWindow() == hwnd_)
+            enter_exclusive();
         return 0;
-    case WM_KEYDOWN:
+    case WM_ACTIVATE:
+        if (LOWORD(wp) == WA_INACTIVE) {
+            // Alt-Tab: Maus frei, exklusives Vollbild gibt den Desktopmodus zurück und geht in die Taskleiste.
+            release_mouse();
+            armed_ = false;
+            if (mode_ == WindowMode::Exclusive && !switching_) {
+                restore_display();
+                ShowWindow(hwnd_, SW_MINIMIZE);
+            }
+        } else if (!HIWORD(wp)) {
+            armed_ = mode_ != WindowMode::Windowed;
+            if (mode_ == WindowMode::Exclusive && !display_changed_ && !switching_) enter_exclusive();
+        }
+        break;
+    case WM_ENTERSIZEMOVE:
+        release_mouse();
+        break;
     case WM_SYSKEYDOWN:
+        // Alt+Enter (Bit 29: Alt gedrückt, Bit 30: Wiederholung). Nicht an DefWindowProc (Menümodus) und nicht in
+        // keys_, sonst sähe das Spiel zugleich Eingabe.
+        if (wp == VK_RETURN && (lp & (1 << 29))) {
+            if (!(lp & (1 << 30)) && !background_mode()) {
+                set_mode(mode_ == WindowMode::Windowed ? fullscreen_kind_ : WindowMode::Windowed);
+                mode_changed_ = true;
+            }
+            return 0;
+        }
+        keys_[wp & 0xff] = true;
+        break;
+    case WM_SYSCHAR:
+        if (wp == VK_RETURN) return 0;  // kein Warnton bei Alt+Enter
+        break;
+    case WM_KEYDOWN:
         keys_[wp & 0xff] = true;
         if (wp == VK_ESCAPE && escape_closes_) closed_ = true;
         break;
@@ -96,6 +323,7 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
     case WM_KILLFOCUS:
         for (bool& k : keys_) k = false;
         mouse_left_ = mouse_right_ = false;
+        release_mouse();
         break;
     case WM_MOUSEMOVE:
         mouse_x_ = GET_X_LPARAM(lp);
@@ -104,6 +332,7 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_LBUTTONDOWN:
         mouse_left_ = true;
+        armed_ = true;  // Fenstermodus: erst ein Klick ins Bild fängt die Maus (Titelleiste bleibt greifbar)
         SetCapture(hwnd_);
         return 0;
     case WM_LBUTTONUP:
@@ -112,6 +341,7 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_RBUTTONDOWN:
         mouse_right_ = true;
+        armed_ = true;
         return 0;
     case WM_RBUTTONUP:
         mouse_right_ = false;

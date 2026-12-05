@@ -236,7 +236,7 @@ public:
         return true;
     }
 
-    bool update(const Window& win, int scale) {
+    bool update(const Window& win) {
         bool changed = false;
         int x = scroll_x_, y = scroll_y_;
         if (win.key_down(VK_LEFT)) x -= 8;
@@ -255,7 +255,8 @@ public:
         enter_held_ = enter_key;
         const bool l = win.mouse_left(), r = win.mouse_right();
         if (win.mouse_seen()) {
-            const int mx = win.mouse_x() / scale, my = win.mouse_y() / scale;
+            int mx = 0, my = 0;
+            win.mouse_in(640, 480, mx, my);
             if (l && !left_held_) click(mx, my), changed = true;
             if (r && !right_held_) set_start(mx, my), changed = true;
         }
@@ -362,7 +363,7 @@ int run_nav_view(const GameData& data, const NavViewOptions& opt) {
     bool shot_done = opt.shot.empty();
     while (win.pump_messages()) {
         const double t = (GetTickCount() - start) / 1000.0;
-        if (view.update(win, opt.scale)) view.draw(screen);
+        if (view.update(win)) view.draw(screen);
         win.present(screen);
         if (!shot_done && t >= opt.shot_at) {
             screen.save_bmp(opt.shot);

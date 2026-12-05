@@ -83,6 +83,8 @@ bool Settings::operator==(const Settings& o) const {
            left_hand_mouse == o.left_hand_mouse && sfx_volume == o.sfx_volume && music_volume == o.music_volume &&
            speech_volume == o.speech_volume && play_intro == o.play_intro && save_anywhere == o.save_anywhere &&
            controls == o.controls && window_scale == o.window_scale && fullscreen == o.fullscreen &&
+           fullscreen_exclusive == o.fullscreen_exclusive && integer_scaling == o.integer_scaling &&
+           blur_borders == o.blur_borders &&
            output_width == o.output_width && output_height == o.output_height && aspect == o.aspect &&
            filter == o.filter;
 }
@@ -138,8 +140,20 @@ Settings parse_settings(const std::string& text, std::vector<std::string>* warni
             if (l == "klassisch") s.controls = Settings::ControlScheme::Classic;
             else if (l == "modern") s.controls = Settings::ControlScheme::Modern;
             else ok = false;
-        } else if (key == "fenster_faktor") set_int(s.window_scale, 1, 8);
+        } else if (key == "fenster_faktor") set_int(s.window_scale, 0, 8);
         else if (key == "vollbild") set_bool(s.fullscreen);
+        else if (key == "vollbild_exklusiv") set_bool(s.fullscreen_exclusive);
+        else if (key == "skalierung") {
+            const std::string l = lower(val);
+            if (l == "ganzzahlig") s.integer_scaling = true;
+            else if (l == "einpassen") s.integer_scaling = false;
+            else ok = false;
+        } else if (key == "raender") {
+            const std::string l = lower(val);
+            if (l == "unscharf") s.blur_borders = true;
+            else if (l == "schwarz") s.blur_borders = false;
+            else ok = false;
+        }
         else if (key == "aufloesung") {
             int w = 0, h = 0;
             const size_t x = val.find('x');
@@ -189,8 +203,14 @@ std::string format_settings(const Settings& s) {
     o << "[steuerung]\r\n";
     o << "steuerung=" << (s.controls == Settings::ControlScheme::Modern ? "modern" : "klassisch") << "\r\n";
     o << "[anzeige]\r\n";
+    o << "; fenster_faktor=0: größter Faktor, der auf den Bildschirm passt. Alt+Enter schaltet das Vollbild um.\r\n";
     o << "fenster_faktor=" << s.window_scale << "\r\n";
     o << "vollbild=" << yn(s.fullscreen) << "\r\n";
+    o << "; vollbild_exklusiv=ja: Bildschirmmodus 640x480 mal ganzer Faktor statt randlos in Desktopgröße\r\n";
+    o << "vollbild_exklusiv=" << yn(s.fullscreen_exclusive) << "\r\n";
+    o << "; skalierung=ganzzahlig|einpassen, raender=unscharf|schwarz\r\n";
+    o << "skalierung=" << (s.integer_scaling ? "ganzzahlig" : "einpassen") << "\r\n";
+    o << "raender=" << (s.blur_borders ? "unscharf" : "schwarz") << "\r\n";
     o << "aufloesung=" << s.output_width << "x" << s.output_height << "\r\n";
     o << "seitenverhaeltnis=" << aspect_name(s.aspect) << "\r\n";
     o << "filter=" << filter_name(s.filter) << "\r\n";

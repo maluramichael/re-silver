@@ -79,8 +79,7 @@ public:
         UiInput in;
         in.time = t;
         if (win.mouse_seen()) {
-            in.mouse_x = win.mouse_x() * screen_w / (win.width() > 0 ? win.width() : 1);
-            in.mouse_y = win.mouse_y() * screen_h / (win.height() > 0 ? win.height() : 1);
+            win.mouse_in(screen_w, screen_h, in.mouse_x, in.mouse_y);
         } else {
             in.mouse_x = o.mouse_x >= 0 ? o.mouse_x : screen_w / 2;
             in.mouse_y = o.mouse_y >= 0 ? o.mouse_y : screen_h / 2;
