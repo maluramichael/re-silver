@@ -14,6 +14,7 @@ class GameSession;
 class Autopilot {
 public:
     bool auto_movies = true;  // Filme sofort beenden (aus: die Ansicht überspringt sie selbst)
+    bool yes = true;          // Antwort auf Fragen
     bool zones = false;       // alle 100 Takte die Klickflächen des Raums anklicken
     bool kill = false;        // ab Takt 100 Gegner entfernen (Kampf gewonnen)
     bool heal = false;        // Helden heilen

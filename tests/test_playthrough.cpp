@@ -1,0 +1,537 @@
+// Durchspiel-Lauf (Karte 3297, docs/durchspielen.md): vom neuen Spiel an in Spielreihenfolge, nur mit Handlungen,
+// die auch ein Spieler hat (laufen, Ausgang, ansprechen, Klickfläche, Gegenstände, kämpfen, Dialog, Weltkarte). Kein
+// debug_goto, keine Skriptvariable. Die Route steht in tests/playthrough/<abschnitt>.route (eine Handlung je Zeile,
+// Befehle in command()), die Dialoge blättert der Autopilot der Engine. Nach jedem Abschnitt ein Spielstand nach
+// .local/playthrough/<abschnitt>.sav, der gleich wieder geladen wird. Gekennzeichnete Hilfe nur, wo die Route
+// "heal on" sagt: Heilen, wenn ein Held unter ein Drittel fällt und nichts mehr zu essen hat (gezählt und ausgegeben).
+//
+//   silver_test.exe <spiel> playthrough
+//   SILVER_PLAY_FROM=<abschnitt>   mit dem Spielstand des Abschnitts davor weitermachen
+//   SILVER_PLAY_TO=<abschnitt>     danach aufhören
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <functional>
+#include <map>
+#include <memory>
+#include <set>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include <windows.h>
+
+#include "assets/game_data.h"
+#include "check.h"
+#include "core/file.h"
+#include "core/log.h"
+#include "game/animation_set.h"
+#include "game/autopilot.h"
+#include "game/combat.h"
+#include "game/dialog_runner.h"
+#include "game/game_session.h"
+#include "game/items_data.h"
+#include "game/items_system.h"
+#include "game/savegame.h"
+#include "game/story.h"
+#include "gamedata/game_database.h"
+#include "script/vm.h"
+
+using namespace silver;
+using namespace silver::game;
+using silver::test::check;
+
+namespace {
+
+// Abschnitte in Spielreihenfolge (Dateien in tests/playthrough/).
+const char* const kSections[] = {"01_verdante"};
+
+std::string num(long long n) { return std::to_string(n); }
+
+struct Player {
+    const GameData& data;
+    const GameDatabase db;
+    ItemSystem items;
+    GameSession::Sinks sinks;
+    std::unique_ptr<GameSession> session;
+    GameSession& s;
+    Autopilot ap;
+    std::string error;                     // warum die letzte Handlung nicht ging
+    bool help = false;                     // "heal on": unter einem Drittel heilen, wenn nichts zu essen da ist
+    std::map<std::string, int> heals;      // Hilfe: Heilen je Raum
+    std::vector<std::string> kills;        // Hilfe: entfernte Figuren
+    std::string lesson;                    // Übung aus einer Systemzeile ("lunge")
+    std::string last_room;
+    std::map<uint32_t, uint64_t> unhandled_at_entry;
+
+    explicit Player(const GameData& d)
+        : data(d), db(load_game_database(d)), items(db, load_items_data(d)),
+          session(new GameSession(d, make_sinks())), s(*session) {}
+
+    GameSession::Sinks make_sinks() {
+        sinks.items = &items;
+        return sinks;
+    }
+
+    void new_game() {
+        items.new_game();
+        s.new_game();
+    }
+
+    // ---- Ein Takt wie am Rechner: Dialoge weiterklicken, Übungen ausführen, im Notfall essen oder heilen ----
+    void tick() {
+        const DialogRunner& d = s.dialog();
+        if (d.active() && lower_ascii(d.script().event) == "system") {
+            lesson = lower_ascii(d.script().trigger);
+            if (lesson.compare(0, 2, "l_") == 0) lesson = lesson.substr(2);
+        } else if (d.active()) {
+            lesson.clear();
+        }
+        ap.step(s);
+        if (!lesson.empty() && !d.active() && s.input_system() == 1 && ap.n % 45 == 0) {
+            static const std::map<std::string, Command::Action> kLessons = {
+                {"attack", Command::Action::Slash},      {"lunge", Command::Action::Lunge},
+                {"swipe_r", Command::Action::SwipeRight}, {"swiper", Command::Action::SwipeRight},
+                {"swipe_l", Command::Action::SwipeLeft},  {"swipel", Command::Action::SwipeLeft},
+                {"turn", Command::Action::Backslash},     {"dodge", Command::Action::Dodge}};
+            const auto it = kLessons.find(lesson);
+            if (it != kLessons.end()) s.submit(Command::act(it->second));
+        }
+        // Schild eine Weile halten, dann loslassen (davhouse wartet auf beides).
+        if (lesson == "shield" && !d.active() && s.input_system() == 1 && ap.n % 90 < 30)
+            s.submit(Command::act(Command::Action::Shield));
+        survive();
+        s.tick();
+        if (s.has_room() && s.room().name != last_room) {
+            last_room = s.room().name;
+            unhandled_at_entry = s.unhandled_counts();
+            std::printf("     > %s (Variante %d, Zustand %d, Takt %lld)\n", last_room.c_str(), s.room().variant,
+                        int(state_of(last_room)), (long long)s.ticks());
+        }
+    }
+
+    void survive() {
+        if (!s.combat()) return;
+        for (const PartyMember& m : s.party()) {
+            const Actor* a = s.actor(m.handle);
+            if (!a || a->dead || a->hp * 3 >= a->hp_max) continue;
+            if (ap.n % 30 == 0 && eat(*a)) continue;
+            if (!help) continue;
+            s.combat()->heal(m.handle, a->hp_max);
+            ++heals[s.room().name];
+        }
+    }
+
+    bool eat(const Actor& a) {
+        for (const ItemInstance* it : items.hero_items(ItemSystem::hero_key(a))) {
+            const ItemInfo* i = items.info(it->type);
+            if (i && i->kind == ItemKind::Food && items.use(s, a.handle, it->uid)) return true;
+        }
+        return false;
+    }
+
+    bool dead() const {
+        const Actor* p = s.primary_actor();
+        return p && p->dead;
+    }
+
+    // Takte, bis pred wahr ist. false: Zeit um, Held tot oder Spiel zu Ende.
+    bool until(const std::function<bool()>& pred, int max) {
+        for (int i = 0; i < max; ++i) {
+            if (pred()) return true;
+            if (s.story().ended()) return pred();
+            if (dead()) {
+                error = "Held tot";
+                return false;
+            }
+            tick();
+        }
+        if (pred()) return true;
+        error = "nach " + num(max) + " Takten nicht eingetreten";
+        return false;
+    }
+
+    bool free_now() const { return s.input_system() == 1 && !s.dialog().active() && s.story().movie().empty(); }
+    // Der Spieler führt wieder (kurz ruhig, damit Skripte nicht gerade den nächsten Schritt beginnen).
+    bool until_free(int max = 20000) {
+        int calm = 0;
+        return until([&] { return (calm = free_now() ? calm + 1 : 0) > 60; }, max);
+    }
+
+    int32_t state_of(const std::string& room) const { return s.vars().scene_field(room, GameVars::kRoomState); }
+
+    // ---- Figuren, Ausgänge ----
+    const Actor* find_actor(const std::string& id) const {
+        const std::string want = lower_ascii(id);
+        const Actor* best = nullptr;
+        const Actor* p = s.primary_actor();
+        float best_d = 1e30f;
+        for (const auto& kv : s.actors()) {
+            const Actor& a = kv.second;
+            if (a.gone || a.dead || lower_ascii(a.id).compare(0, want.size(), want) != 0) continue;
+            const float dx = p ? a.position.x - p->position.x : 0, dz = p ? a.position.z - p->position.z : 0;
+            if (dx * dx + dz * dz < best_d) best = &a, best_d = dx * dx + dz * dz;
+        }
+        return best;
+    }
+
+    // Ausgänge aller Räume (je Variante einmal geladen), für den Weg über mehrere Räume.
+    std::map<std::pair<std::string, int>, std::vector<std::pair<int, std::string>>> exit_cache;
+    const std::vector<std::pair<int, std::string>>& exits_of(const std::string& room) {
+        const int variant = s.vars().scene_field(room, 4);
+        auto key = std::make_pair(room, variant);
+        auto it = exit_cache.find(key);
+        if (it != exit_cache.end()) return it->second;
+        std::vector<std::pair<int, std::string>>& out = exit_cache[key];
+        for (const RoomExit& e : load_room(data, s.levels(), room, variant)->exits)
+            if (!e.target.empty()) out.push_back({e.exit, e.target});
+        return out;
+    }
+
+    // Erster Ausgang auf dem kürzesten Weg zum Zielraum, -1 ohne Weg.
+    int first_step(const std::string& target, const std::set<std::pair<std::string, int>>& closed) {
+        std::map<std::string, int> first;
+        std::vector<std::string> queue{s.room().name};
+        first[s.room().name] = -1;
+        for (size_t i = 0; i < queue.size(); ++i) {
+            const std::string r = queue[i];
+            std::vector<std::pair<int, std::string>> exits;
+            if (r == s.room().name) {
+                for (const RoomExit& e : s.room().exits)
+                    if (!e.target.empty()) exits.push_back({e.exit, e.target});
+            } else {
+                exits = exits_of(r);
+            }
+            for (const auto& e : exits) {
+                if (closed.count({r, e.first}) || first.count(e.second)) continue;
+                first[e.second] = i == 0 ? e.first : first[r];
+                if (e.second == target) return first[e.second];
+                queue.push_back(e.second);
+            }
+        }
+        return -1;
+    }
+
+    // Durch Ausgang `exit` des laufenden Raums; true, sobald ein anderer Raum betreten ist.
+    bool leave(int exit, int max = 4000) {
+        const std::string from = s.room().name;
+        const RoomExit* e = s.room().exit(exit);
+        if (!e) return fail("kein Ausgang " + num(exit));
+        if (items.exit_locked(s, exit) && !items.try_unlock(s, exit))
+            return fail("Ausgang " + num(exit) + " nach " + e->target + " verschlossen (Schlüssel " +
+                        num(items.lock_of(s, exit) ? items.lock_of(s, exit)->item : -1) + ")");
+        int calm = 0;
+        const bool ok = until(
+            [&] {
+                if (s.room().name != from) return true;
+                const Actor* h = s.primary_actor();
+                calm = free_now() ? calm + 1 : 0;
+                if (h && calm > 5 && h->pending_exit != exit && !s.exit_blocked(exit)) {
+                    s.submit(Command::use_exit(exit, true));
+                    calm = 0;
+                }
+                return false;
+            },
+            max);
+        if (!ok && s.exit_blocked(exit)) return fail("Ausgang " + num(exit) + " gesperrt (door_restriction_p)");
+        return ok;
+    }
+
+    // Zum Zielraum laufen, Ausgang für Ausgang.
+    bool go(const std::string& target) {
+        std::set<std::pair<std::string, int>> closed;
+        for (int hop = 0; hop < 80; ++hop) {
+            if (s.room().name == target) return true;
+            if (!until_free()) return false;
+            if (s.room().name == target) return true;
+            const int exit = first_step(target, closed);
+            if (exit < 0) return fail("kein Weg von " + s.room().name + " nach " + target);
+            const std::string from = s.room().name;
+            if (!leave(exit)) {
+                if (dead()) return false;
+                std::printf("     Ausgang %d in %s geht nicht: %s\n", exit, from.c_str(), error.c_str());
+                closed.insert({from, exit});
+            }
+        }
+        return fail("nach 80 Räumen nicht in " + target);
+    }
+
+    // ---- Gegenstände ----
+    const ItemInstance* party_item(int type, int32_t* hero) const {
+        for (const PartyMember& m : s.party()) {
+            const Actor* a = s.actor(m.handle);
+            if (!a) continue;
+            for (const ItemInstance* it : items.hero_items(ItemSystem::hero_key(*a)))
+                if (it->type == type) {
+                    if (hero) *hero = m.handle;
+                    return it;
+                }
+        }
+        return nullptr;
+    }
+    bool equip(int type) {
+        int32_t hero = 0;
+        const ItemInstance* it = party_item(type, &hero);
+        if (!it) return fail("Gegenstand " + num(type) + " nicht im Rucksack");
+        if (!it->equipped && !items.use(s, hero, it->uid)) return fail("Gegenstand " + num(type) + " nicht ausrüstbar");
+        return true;
+    }
+    bool use(int type) {
+        int32_t hero = 0;
+        const ItemInstance* it = party_item(type, &hero);
+        if (!it) return fail("Gegenstand " + num(type) + " nicht im Rucksack");
+        return items.use(s, hero, it->uid) || fail("Gegenstand " + num(type) + " nicht benutzbar");
+    }
+    // Aufheben wie mit dem Handzeiger: hinlaufen, ItemSystem hebt am Ziel auf. type -1 = alles.
+    bool take(int type) {
+        int taken = 0;
+        std::set<int32_t> failed;
+        for (;;) {
+            if (!until_free()) return false;
+            const Actor* p = s.primary_actor();
+            const ItemInstance* next = nullptr;
+            for (const ItemInstance* it : items.ground_items(s.room().name))
+                if ((type < 0 || it->type == type) && !failed.count(it->uid)) next = it;
+            if (!next || !p) break;
+            const int32_t uid = next->uid;
+            items.request_pickup(p->handle, uid);
+            s.submit(Command::move_to(next->pos, true));
+            const bool ok = until(
+                [&] {
+                    const ItemInstance* it = items.state().find(uid);
+                    return !it || it->place != ItemPlace::Ground;
+                },
+                600);
+            if (dead()) return false;
+            if (ok) ++taken;
+            else failed.insert(uid), std::printf("     Gegenstand %d nicht erreichbar\n", items.state().find(uid)->type);
+        }
+        return type < 0 || taken > 0 || fail("Gegenstand " + num(type) + " liegt hier nicht");
+    }
+    // Truhen öffnen und den Inhalt aufheben.
+    bool loot() {
+        std::vector<int32_t> chests;
+        for (const auto& kv : s.actors())
+            if (!kv.second.hero && kv.second.prefix('b') && items.chest_closed(s, kv.first)) chests.push_back(kv.first);
+        for (int32_t c : chests) {
+            if (!until_free()) return false;
+            const Actor* p = s.primary_actor();
+            if (!p || !s.actor(c)) continue;
+            if (!items.request_loot(s, p->handle, c)) {
+                std::printf("     Truhe verschlossen (Schlüssel %d)\n", items.chest_key(s, c));
+                continue;
+            }
+            s.submit(Command::move_to(s.actor(c)->position, true));
+            if (!until([&] { return !items.chest_closed(s, c); }, 900)) std::printf("     Truhe nicht erreichbar\n");
+            for (int i = 0; i < 200; ++i) tick();
+        }
+        return take(-1);
+    }
+
+    bool talk(const std::string& id) {
+        if (!until_free()) return false;
+        const Actor* a = find_actor(id);
+        if (!a) return fail("keine Figur " + id);
+        const int32_t h = a->handle;
+        if (!s.can_talk(h)) return fail(id + " ist nicht ansprechbar");
+        for (int attempt = 0; attempt < 3; ++attempt) {
+            s.submit(Command::talk(h));
+            if (until([&] { return s.dialog().active(); }, 900)) return until_free();
+            if (dead()) return false;
+        }
+        return fail("kein Dialog mit " + id);
+    }
+
+    bool hostile_left() const {
+        const Actor* p = s.primary_actor();
+        return p && s.combat() && s.combat()->nearest_hostile(p->handle, 100000, 0, true) != 0;
+    }
+    bool fight(int max = 20000) {
+        ap.fight = true;
+        int calm = 0;
+        const bool ok = until([&] { return (calm = hostile_left() || !free_now() ? 0 : calm + 1) > 90; }, max);
+        ap.fight = false;
+        return ok;
+    }
+
+    bool travel(const std::string& room) {
+        if (!until_free()) return false;
+        const std::vector<MapPlace>& places = s.story().map_places();
+        for (size_t i = 0; i < places.size(); ++i)
+            if (places[i].room == room)
+                return s.travel(int(i)) || fail("Reise nach " + room + " abgelehnt");
+        return fail("kein Kartenort " + room);
+    }
+
+    bool fail(const std::string& why) {
+        error = why;
+        return false;
+    }
+
+    // ---- Eine Zeile der Route ----
+    bool command(const std::string& line) {
+        std::istringstream in(line);
+        std::string verb, a, b, c;
+        in >> verb >> a >> b >> c;
+        const int n = std::atoi(a.c_str());
+        auto max_or = [](const std::string& v, int d) { return v.empty() ? d : std::atoi(v.c_str()); };
+        if (verb == "new") return new_game(), true;
+        if (verb == "free") return until_free(max_or(a, 20000));
+        if (verb == "wait") {
+            for (int i = 0; i < n; ++i) tick();
+            return true;
+        }
+        if (verb == "room") return until([&] { return s.room().name == a; }, max_or(b, 20000));
+        if (verb == "state") return until([&] { return state_of(a) == std::atoi(b.c_str()); }, max_or(c, 20000));
+        if (verb == "go") return go(a);
+        if (verb == "exit") {
+            if (!until_free()) return false;
+            for (const RoomExit& e : s.room().exits)
+                if (e.target == a) return leave(e.exit);
+            return a.find('/') == std::string::npos ? leave(n) : fail("kein Ausgang nach " + a);
+        }
+        if (verb == "walk") {
+            if (!until_free()) return false;
+            const Vec3 to{float(std::atof(a.c_str())), float(std::atof(b.c_str())), float(std::atof(c.c_str()))};
+            s.submit(Command::move_to(to, true));
+            tick();
+            return until([&] { return !s.primary_actor() || !s.primary_actor()->moving() || !free_now(); }, 3000);
+        }
+        if (verb == "zone") return s.story().click_zone(n), true;
+        if (verb == "talk") return talk(a);
+        if (verb == "answer") return ap.yes = a != "no", true;
+        if (verb == "heal") return help = a == "on", true;  // Hilfe, nur wo der Kampf-Bot verliert
+        if (verb == "take") return take(a == "all" ? -1 : n);
+        if (verb == "loot") return loot();
+        if (verb == "equip") return equip(n);
+        if (verb == "use") return use(n);
+        if (verb == "buy") {
+            const int32_t trader = items.trader_near(s, 100000);
+            const Actor* p = s.primary_actor();
+            return (trader && p && items.buy(s, trader, n, ItemSystem::hero_key(*p))) || fail("Kauf " + a + " ging nicht");
+        }
+        if (verb == "fight") return fight(max_or(a, 20000));
+        if (verb == "bot") return ap.fight = a == "on", true;  // kämpft nebenbei, solange spätere Befehle warten
+        if (verb == "travel") return travel(a);
+        if (verb == "have") return party_item(n, nullptr) != nullptr || fail("Gegenstand " + a + " fehlt");
+        if (verb == "at") return s.room().name == a || fail("nicht in " + a + ", sondern in " + s.room().name);
+        if (verb == "ended") return until([&] { return s.story().ended(); }, max_or(a, 40000));
+        if (verb == "look") return look(), true;
+        return fail("unbekannter Befehl " + verb);
+    }
+
+    // ---- Zustand ausgeben (bei einem Hänger und für "look") ----
+    void look() const {
+        const DialogRunner& d = s.dialog();
+        std::printf("     --- %s Variante %d Zustand %d, Takt %lld, Eingabe %d, Dialog %s %s:%s, Film %s\n",
+                    s.room().name.c_str(), s.room().variant, int(state_of(s.room().name)), (long long)s.ticks(),
+                    int(s.input_system()), phase_name(d.phase()), d.active() ? d.script().event.c_str() : "",
+                    d.active() ? d.script().trigger.c_str() : "", s.story().movie().c_str());
+        for (const auto& kv : s.actors()) {
+            const Actor& a = kv.second;
+            std::printf("       %s %s%s%s bei %.0f %.0f %.0f, HP %d/%d%s%s%s\n", a.hero ? "Held" : "Figur", a.id.c_str(),
+                        a.enemy ? " (Gegner)" : "", s.hidden(kv.first) ? " (unsichtbar)" : "", a.position.x, a.position.y,
+                        a.position.z, int(a.hp), int(a.hp_max), a.dead ? " tot" : "", a.path.empty() ? "" : " läuft",
+                        !a.hero && s.can_talk(kv.first) ? " ansprechbar" : "");
+            const Fighter* f = s.combat() ? s.combat()->fighter(kv.first) : nullptr;
+            if (f && a.hero)
+                std::printf("         Waffe %d, Schild %d, Fernwaffe %d, Kampfphase %d\n", f->weapon, f->shield,
+                            f->ranged, int(f->phase));
+        }
+        for (const RoomExit& e : s.room().exits)
+            std::printf("       Ausgang %d nach %s%s bei %.0f %.0f %.0f\n", e.exit, e.target.c_str(),
+                        items.exit_locked(s, e.exit) ? " (Schloss)" : s.exit_blocked(e.exit) ? " (gesperrt)" : "",
+                        e.walk_to.x, e.walk_to.y, e.walk_to.z);
+        for (const RoomZone& z : s.room().zones)
+            std::printf("       Klickfläche %d bei %.0f %.0f %.0f\n", z.type, z.center.x, z.center.y, z.center.z);
+        for (const ItemInstance* it : items.ground_items(s.room().name))
+            std::printf("       am Boden: %d %s\n", it->type, items.info(it->type) ? items.info(it->type)->model_name.c_str() : "?");
+        std::printf("       Gold %d, Rucksack:", items.state().gold);
+        for (const ItemInstance* it : items.party_items(s))
+            std::printf(" %d%s%s", it->type, it->equipped ? "*" : "", it->count > 1 ? ("x" + num(it->count)).c_str() : "");
+        std::printf("\n       Skriptfunktionen ohne Umsetzung seit Betreten:");
+        for (const auto& kv : s.unhandled_counts()) {
+            const auto before = unhandled_at_entry.find(kv.first);
+            const uint64_t was = before == unhandled_at_entry.end() ? 0 : before->second;
+            if (kv.second > was) std::printf(" %u(x%llu)", kv.first, (unsigned long long)(kv.second - was));
+        }
+        std::printf("\n       letzte Dialogzeilen:");
+        const std::vector<std::string>& h = d.history();
+        for (size_t i = h.size() > 12 ? h.size() - 12 : 0; i < h.size(); ++i) std::printf(" | %s", h[i].c_str());
+        std::printf("\n");
+    }
+
+    // Speichern, sobald es geht, und gleich wieder laden (der Spielstand muss zum Weiterspielen taugen).
+    bool save(const std::string& path) {
+        if (!until([&] { return can_save(s) && free_now(); }, 6000)) return fail("Speichern nicht möglich");
+        write_save_file(path, capture_save(s, "Durchspielen"));
+        return load(path);
+    }
+    bool load(const std::string& path) {
+        if (!file_exists(path)) return fail("Spielstand " + path + " fehlt");
+        const SaveGame g = read_save_file(path);
+        load_session(s, {g.session.data(), g.session.size()});
+        last_room = s.room().name;
+        return true;
+    }
+};
+
+std::string env(const char* name) {
+    const char* v = std::getenv(name);
+    return v ? v : "";
+}
+
+}  // namespace
+
+SILVER_TEST_DATA(playthrough) {
+    const std::string repo = SILVER_SOURCE_DIR;
+    const std::string out = repo + "/.local/playthrough";
+    CreateDirectoryA((repo + "/.local").c_str(), nullptr);
+    CreateDirectoryA(out.c_str(), nullptr);
+    log_open(out + "/playthrough.log");
+
+    const GameData data(game_dir);
+    Player p(data);
+    const std::string from = env("SILVER_PLAY_FROM"), to = env("SILVER_PLAY_TO");
+    bool started = from.empty();
+    std::string previous;
+    for (const char* section : kSections) {
+        if (!started && from == section) {
+            started = true;
+            if (!previous.empty() && !p.load(out + "/" + previous + ".sav")) return check(false, p.error);
+        }
+        previous = section;
+        if (!started) continue;
+        std::printf("   == Abschnitt %s\n", section);
+        const std::vector<uint8_t> bytes = read_file(repo + "/tests/playthrough/" + section + ".route");
+        std::istringstream route(std::string(bytes.begin(), bytes.end()));
+        std::string line;
+        int number = 0;
+        bool ok = true;
+        while (ok && std::getline(route, line)) {
+            ++number;
+            while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+            if (line.empty() || line[0] == '#') continue;
+            p.error.clear();
+            ok = p.command(line);
+            if (!ok) {
+                p.look();
+                check(false, std::string(section) + ".route Zeile " + num(number) + " (" + line + "): " + p.error);
+            }
+        }
+        if (ok && !p.s.story().ended()) {
+            ok = p.save(out + "/" + section + ".sav");
+            if (!ok) p.look();
+        }
+        check(ok, std::string(section) + ": durchgespielt bis " + p.s.room().name + ", Takt " + num(p.s.ticks()) +
+                      (ok ? "" : " (" + p.error + ")"));
+        if (!ok || to == section) break;
+    }
+    for (const auto& kv : p.heals) std::printf("     Hilfe: %d-mal geheilt in %s\n", kv.second, kv.first.c_str());
+    std::printf("     Skriptfunktionen ohne Umsetzung:");
+    for (const auto& kv : p.s.unhandled_counts()) std::printf(" %u(x%llu)", kv.first, (unsigned long long)kv.second);
+    std::printf("\n");
+    check(p.s.vm().stats().aborted == 0, "kein Skriptabbruch im letzten Raum");
+    log_open(out + "/playthrough-end.log");  // Protokoll schließen, spätere Fälle schreiben nicht hinein
+}

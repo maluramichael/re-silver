@@ -20,7 +20,7 @@ void Autopilot::step(GameSession& s) {
         if (same_ > 40) s.submit(Command::simple(Command::Kind::DialogNext)), same_ = 0;
         break;
     case DialogPhase::Question:
-        if (same_ > 5) s.submit(Command::dialog_answer(true)), same_ = 0;
+        if (same_ > 5) s.submit(Command::dialog_answer(yes)), same_ = 0;
         break;
     case DialogPhase::ChooseHeroes:
         if (same_ > 5) s.submit(Command::dialog_heroes(d.hero_candidates())), same_ = 0;

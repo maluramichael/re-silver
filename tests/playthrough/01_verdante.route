@@ -1,0 +1,19 @@
+# Verdante: Vorspiel, Davids Haus, Dorf bis zum Aufbruch nach Haven.
+# Vorspiel im Hafen, dann davhouse act1: David soll sein Schwert holen.
+new
+room verdante/davhouse
+free
+exit verdante/davinner
+free
+loot
+have 16
+have 48
+# davhouse act2: Übungen mit dem Großvater (Anweisungen als Systemzeilen), Übungskampf, Fuges Überfall.
+equip 16
+equip 48
+exit verdante/davhouse
+bot on
+state verdante/davhouse 3 60000
+bot off
+free
+look
