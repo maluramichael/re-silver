@@ -1,0 +1,64 @@
+#pragma once
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace silver {
+
+class AudioDevice;
+class GameData;
+class Surface;
+namespace game {
+class GameSession;
+struct InputFrame;
+}  // namespace game
+
+// Womit ein Spiel beginnt. Alles außer dem leeren Zustand sind Entwicklerschalter (app/game_shell.h).
+struct GameStart {
+    std::string room;                  // -game gebiet/raum; leer: neues Spiel
+    int arrive = -1;                   // -arrive: Ankunft durch diesen Ausgang
+    int state = 0;                     // -state: room_state des Startraums
+    std::vector<std::string> heroes;   // -hero kennung: Gefährten
+    std::vector<std::string> enemies;  // -enemy name:x,z
+    std::vector<std::string> items;    // Paare (Schalter, Wert): -item, -equip, -gold, -drop (app/game_items_ui.h)
+    std::vector<int> orbs;             // -orbs, -orb-level (docs/module-magie.md)
+    int orb_level = 1;
+};
+
+// Das Spiel ohne Fenster und Schleife: Session, Darstellung, HUD, Eingabe und Tonanbindung. Die Schleife in
+// app/game_shell.cpp ruft je Logiktakt (oder je Bild mit den fälligen Takten) update() und zum Zeigen draw().
+class GameView {
+public:
+    GameView(const GameData& data, AudioDevice* audio);  // audio darf nullptr sein (stumm)
+    ~GameView();
+    GameView(const GameView&) = delete;
+    GameView& operator=(const GameView&) = delete;
+
+    game::GameSession& session();
+    // Neues Spiel mit Startausrüstung oder Sprung in einen Raum, dazu die Beigaben aus `start`.
+    void start(const GameStart& start);
+    // Eingabe an Porträts und Eingabeschema, dann `ticks` Logiktakte.
+    void update(const game::InputFrame& in, int ticks);
+    // Raum und Figuren, mit HUD und Mauszeiger, wenn `overlay`.
+    void draw(Surface& s, const game::InputFrame& in, bool overlay);
+    // Nach dem Laden eines Spielstands: Darstellung neu aufbauen (Raumanimationen, Hintergrund).
+    void reset_renderer();
+    void set_energy_bars(bool always) { energy_always_ = always; }
+    // Steuerschema (Settings::controls, docs/module-ablauf.md): klassisch (ClassicInput, Magie mit Strg plus Klick und
+    // F1 bis F3) oder modern (ModernInput: W/A/S/D, Aktionstasten; Magie 1 bis 8, Q, E). magic_modern (-magic-modern):
+    // nur die Magie modern.
+    void set_modern_controls(bool modern, bool magic_modern = false);
+    // Autopilot (app/game_combat.h, -combat-bot): spielt David durch den Übungskampf.
+    void set_combat_bot(bool on);
+    // Alle Helden tot (CombatSystem::party_dead) und die Todesanimation gezeigt (2 s, eigene Wahl): Game Over.
+    bool party_dead() const;
+    // Zeilen für silver.log am Ende eines Laufs: Lage, Kampf, bediente und fehlende Skriptfunktionen.
+    void log_summary() const;
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+    bool energy_always_ = true;
+};
+
+}  // namespace silver

@@ -30,7 +30,7 @@ struct InputFrame;
 // Handzeiger und Aufheben per Klick (S. 9), Schlüsselsymbol über verschlossenen Türen (S. 9), Modelle am Boden und
 // in der Hand. Die Logik steckt im ItemSystem (engine/game), hier nur Eingabe und Darstellung.
 //
-// Einhängen in app/game_app.cpp: update() vor HUD und Eingabeschema (true = Eingabe verbraucht), fill() nach
+// Einhängen in app/game_view.cpp: update() vor HUD und Eingabeschema (true = Eingabe verbraucht), fill() nach
 // party_view(), decorate()/add_ground() beim Aufbau der Szene, draw() nach dem HUD, cursor_kind()/draw_cursor()
 // beim Mauszeiger. Der Dialog öffnet den Handel mit open_trade() ($-Antworten).
 class GameItemsUi {

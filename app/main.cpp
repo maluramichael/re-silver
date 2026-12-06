@@ -7,8 +7,7 @@
 //              [-scale n] [-quit s] [-shot datei.bmp] [-shot-at s] [-script-trace gebiet/raum]
 //              [-sound sound/hoot.wav] [-music VERDANTE]
 // -script-trace schreibt die Skriptaufrufe eines Raums (Skript 0 und 50 Takte) nach silver.log (app/script_trace.h).
-//   Spiel (Meilenstein 4/8): -game [gebiet/raum] [-input "..."] (app/game_app.h)
-//   Spielablauf (Meilenstein 8): -shell [-skipintro|-playintro] [-saves ordner] [-ini datei] (app/game_shell.h)
+//   Spiel: -shell (Ablauf mit Menüs, Vorgabe) oder -game [gebiet/raum] (direkt), Schalter in app/game_shell.h
 //   Oberfläche (Meilenstein 5): -menu, -ui-demo, -dialog gebiet/raum[:ereignis], -font name, -map (app/ui_views.h)
 // Ohne -data: Verzeichnis der Exe. Ohne Ansicht: Titelbild levels/menu.raw.
 // Tasten: bei -room blättert Bild auf/ab durch alle Räume, Pfeile scrollen, Tab schaltet die Überlagerung der
@@ -27,7 +26,6 @@
 #include "assets/room_pak.h"
 #include "assets/sprite_sheet.h"
 #include "audio_preview.h"
-#include "game_app.h"
 #include "game_shell.h"
 #include "core/file.h"
 #include "core/log.h"
@@ -146,8 +144,7 @@ int run() {
         const std::string a = __argv[i];
         if (a == "-shot" || a == "-quit" || a == "-input" || a == "-background") _putenv("SILVER_BACKGROUND=1");
     }
-    if (shell_requested()) return run_game_shell();  // -shell: Spielablauf mit Menüs (app/game_shell.h)
-    if (game_requested()) return run_game_app();     // -game [gebiet/raum] (app/game_app.h)
+    if (game_requested()) return run_game();  // -shell, -game, ohne Ansicht (app/game_shell.h)
     if (ui_view_requested()) return run_ui_view();  // -menu, -ui-demo, -dialog, -font, -map (app/ui_views.h)
     if (gamedata_view_requested()) return run_gamedata_view();  // -gamedata (app/gamedata_view.h)
     Options opt = parse_options();

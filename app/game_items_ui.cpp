@@ -40,7 +40,7 @@ ui::Rect trade_cell(int i) {
     return {kTradeX + (i % kTradeCols) * kTradeCell, kTradeY + (i / kTradeCols) * (kTradeCell + 8), kTradeCell, kTradeCell};
 }
 
-// Bildpunkt eines Raumpunkts im Ausgabebild (Ausgabe = Sicht, 640 x 480, wie app/game_app.cpp).
+// Bildpunkt eines Raumpunkts im Ausgabebild (Ausgabe = Sicht, 640 x 480, wie app/game_view.cpp).
 bool screen_of(const GameSession& g, const Vec3& p, int& x, int& y, float& depth) {
     float px = 0, py = 0;
     if (!g.room().projection.project(p, px, py, depth)) return false;
