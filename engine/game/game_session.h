@@ -90,6 +90,9 @@ struct Actor {
     // Das Original ordnet eine Figur nach der Vorsilbe ihrer Kennung ein (belegt, 0x48a4e0): f Gegner, n Nebenfigur,
     // auch wenn create_enemy sie anlegt (Chronist "nchronicl").
     bool prefix(char c) const { return !id.empty() && (id[0] | 0x20) == c; }
+    // Held mit Punkt am Ende ("hgrandad."): in der Heldenliste, aber nicht in der Gruppe (0x48a4e0). Er wechselt den
+    // Raum mit David; kein Skript legt den Großvater nach davhouse neu an.
+    bool companion() const { return prefix('h') && id.back() == '.'; }
 };
 
 // Raumanimation (play_2d_anim, Funktion 160) an SMACKER_X/Y in Hintergrundpixeln (docs/module-video.md).
@@ -276,6 +279,7 @@ private:
     void enter_room(const std::string& name, int arrival_exit, bool place_party, const SceneChange* change = nullptr);
     void place_party(int arrival_exit);
     void place_party_at(const Vec3& pos);
+    std::vector<int32_t> travellers() const;
     void apply(const Command& c);
     void update_actor(Actor& a);
     void update_camera(bool snap);

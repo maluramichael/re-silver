@@ -610,8 +610,9 @@ void GameSession::place_party(int arrival_exit) {
         room_->mesh.ground(c, start);
         arrive = start;
     }
-    for (size_t i = 0; i < party_.size(); ++i) {
-        Actor* a = find(party_[i].handle);
+    const std::vector<int32_t> t = travellers();
+    for (size_t i = 0; i < t.size(); ++i) {
+        Actor* a = find(t[i]);
         if (!a) continue;
         a->path.clear();
         a->path_index = 0;
@@ -627,13 +628,23 @@ void GameSession::place_party(int arrival_exit) {
     }
 }
 
+// Wer den Raum mit wechselt: die Gruppe, dann die übrigen Figuren der Heldenliste (Actor::companion).
+std::vector<int32_t> GameSession::travellers() const {
+    std::vector<int32_t> t;
+    for (const PartyMember& m : party_) t.push_back(m.handle);
+    for (const auto& kv : actors_)
+        if (!kv.second.hero && kv.second.companion() && !kv.second.dead && !kv.second.gone) t.push_back(kv.first);
+    return t;
+}
+
 // Lage aus einem Skript-Raumwechsel (230): alle Helden an diese Lage (auf den Boden gelegt), Gefährten versetzt.
 void GameSession::place_party_at(const Vec3& pos) {
     if (!room_) return;
     Vec3 start = pos, g;
     if (room_->mesh.ground(pos, g)) start = g;
-    for (size_t i = 0; i < party_.size(); ++i) {
-        Actor* a = find(party_[i].handle);
+    const std::vector<int32_t> t = travellers();
+    for (size_t i = 0; i < t.size(); ++i) {
+        Actor* a = find(t[i]);
         if (!a) continue;
         a->path.clear();
         a->path_index = 0;
@@ -662,8 +673,9 @@ void GameSession::enter_room(const std::string& name, int arrival_exit, bool pla
     vm_.reset(new ScriptVm(*api_, vars_));
     if (room_) history_->leave(room_->name);
     room_ = std::move(next);
+    const std::vector<int32_t> stay = travellers();
     for (auto it = actors_.begin(); it != actors_.end();) {
-        if (it->second.hero) ++it;
+        if (std::find(stay.begin(), stay.end(), it->first) != stay.end()) ++it;
         else it = actors_.erase(it);
     }
     sinks_.combat->room_entered();
