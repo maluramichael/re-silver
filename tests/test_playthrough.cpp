@@ -45,7 +45,7 @@ using silver::test::check;
 namespace {
 
 // Abschnitte in Spielreihenfolge (Dateien in tests/playthrough/).
-const char* const kSections[] = {"01_verdante"};
+const char* const kSections[] = {"01_verdante", "02_dorf"};
 
 std::string num(long long n) { return std::to_string(n); }
 
@@ -184,7 +184,8 @@ struct Player {
         auto it = exit_cache.find(key);
         if (it != exit_cache.end()) return it->second;
         std::vector<std::pair<int, std::string>>& out = exit_cache[key];
-        for (const RoomExit& e : load_room(data, s.levels(), room, variant)->exits)
+        const std::unique_ptr<Room> r = load_room(data, s.levels(), room, variant);
+        for (const RoomExit& e : r->exits)
             if (!e.target.empty()) out.push_back({e.exit, e.target});
         return out;
     }
@@ -418,6 +419,12 @@ struct Player {
         if (verb == "at") return s.room().name == a || fail("nicht in " + a + ", sondern in " + s.room().name);
         if (verb == "ended") return until([&] { return s.story().ended(); }, max_or(a, 40000));
         if (verb == "look") return look(), true;
+        if (verb == "exits") {  // Ausgänge eines beliebigen Raums (zum Planen der Route)
+            std::printf("     %s:", a.c_str());
+            for (const auto& e : exits_of(a)) std::printf(" %d=%s", e.first, e.second.c_str());
+            std::printf("\n");
+            return true;
+        }
         return fail("unbekannter Befehl " + verb);
     }
 

@@ -1,0 +1,8 @@
+# Dorf von Verdante bis zum Tor nach Haven. David läuft an den Soldaten vorbei.
+take 40
+go haven/havenadd
+look
+# "Beeil dich!": durchs Tor.
+go haven/h_torain
+free
+look
