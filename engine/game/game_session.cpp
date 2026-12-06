@@ -744,6 +744,10 @@ void GameSession::update_room_anim_flags() {
 void GameSession::tick() {
     // Film aus einem Skript oder Spielende: die Logik steht (kein Takt), bis die Ansicht finish_movie() ruft.
     if (!room_ || story_->waiting()) return;
+    // Führt der Spieler, gilt CLICKED_DOOR nur für den Takt des Klicks: die Eingabe der Exe (0x4997d0) setzt es in
+    // jedem Bild auf -1, bevor sie die Maus auswertet. Während Zwischenszene und Dialog bleibt es stehen. Sonst
+    // begänne haven/h_cavext seine Szene an der dunklen Höhle endlos von vorn.
+    if (input_system_ == 1) vars_.set_global(GameVars::kClickedDoor, -1);
     std::vector<Command> cmds;
     cmds.swap(queue_);
     for (const Command& c : cmds) apply(c);
