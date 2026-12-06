@@ -99,6 +99,7 @@ struct Fighter {
     int32_t pending_target = 0;
     int64_t pending_until = 0;
     int hits_taken = 0, hits_dealt = 0;
+    int auto_shots = -1;          // Gefährte: Schüsse, die er selbst abgeben darf (F5 bis F8, Handbuch S. 7), -1 unbegrenzt
 };
 
 // Ereignis für Protokoll, Tests und Darstellung.
@@ -135,6 +136,7 @@ public:
     void actor_created(int32_t handle, int32_t enemy_type) override;
     void attack(int32_t attacker, int32_t target, int action) override;
     void attack_at(int32_t attacker, int32_t target, int action, const Vec3& point) override;
+    void set_auto_shots(int32_t hero, int shots) override;
     void effect(uint32_t function, const int32_t* args, size_t argc) override;
     void room_entered() override;
     void tick() override;

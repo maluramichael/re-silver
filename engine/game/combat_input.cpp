@@ -70,6 +70,9 @@ bool ClassicInput::update_combat(const InputFrame& in, const GameSession& s, std
     const bool combat_key = in.ctrl || in.shift;
     const Actor* hero = s.primary_actor();
     const CombatSystem* cs = s.combat();
+    // F5 bis F8: Schüsse eines Gefährten beim automatischen Feuern, 1, 3, 5, unbegrenzt (Handbuch S. 7).
+    for (int k = 0; k < 4; ++k)
+        if (u.key(0x74 + k)) out.push_back(Command::set_shots(k == 3 ? -1 : (1 + 2 * k)));
     int bx = 0, by = 0;
     output_to_background(s, in, u.mouse_x, u.mouse_y, bx, by);
 

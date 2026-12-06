@@ -159,11 +159,16 @@ void CombatSystem::think(Fighter& f, Actor& a) {
     }
 
     // Fernkampf, wenn eine Fernwaffe da ist und das Ziel weiter weg steht.
-    if (f.ranged >= 0 && d > 350 && d < kRangedReach) {
+    // Gefährten feuern höchstens f.auto_shots Schüsse (F5 bis F8, Handbuch S. 7), danach kämpfen sie im Nahkampf.
+    const bool may_shoot = f.auto_shots != 0 || side(a.handle) != Side::Hero;
+    if (f.ranged >= 0 && d > 350 && d < kRangedReach && may_shoot) {
         if (now >= f.cooldown_until) {
             a.path.clear();
             a.path_index = 0;
-            if (start_ranged(f, a, tgt)) f.cooldown_until = now + f.phase_frames + p.delay * 2;
+            if (start_ranged(f, a, tgt)) {
+                f.cooldown_until = now + f.phase_frames + p.delay * 2;
+                if (f.auto_shots > 0 && side(a.handle) == Side::Hero) --f.auto_shots;
+            }
         }
         return;
     }

@@ -473,6 +473,10 @@ void GameSession::apply(const Command& c) {
     case Command::Kind::CastSpell:
         magic_->apply(c);
         break;
+    case Command::Kind::SetShots:
+        for (const PartyMember& m : party_)
+            if (m.selected) sinks_.combat->set_auto_shots(m.handle, c.shots);
+        break;
     case Command::Kind::None:
         break;
     }

@@ -627,6 +627,57 @@ bool ItemSystem::buy(GameSession& s, int32_t trader, int type, const std::string
     return true;
 }
 
+const char* ItemSystem::ammo_kind_of(int type) {
+    switch (type) {
+    case 10: case 11: return "Arrows";  // Kurzbogen, Langbogen
+    case 14: return "Fire";             // Feuerbogen
+    case 9: return "Knives";            // Messer
+    case 12: return "Axes";
+    case 13: return "Bombs";
+    default: return "";
+    }
+}
+
+// Spezialangriffe (Handbuch S. 12): Gegenstand 24 bis 31, Bit 8 bis 15 in Wort 4 gibt die Nummer; der Angriffssatz
+// dazu hat den Code 0x30014 + Nummer (flash, fatal, cutter, dethspin, tumble, laters, 2hurrica, armaged in den
+// Figurenskripten; Zuordnung belegt über die Namen: 0x4000 Hurrikan gleich 2hurrica, 0x8000 Armageddon gleich armaged).
+int ItemSystem::special_code(const GameSession& s, const Actor& hero) const {
+    if (!hero.hero || !is_party_hero(s, hero.handle)) return 0;
+    const ItemInstance* sp = equipped(hero_key(hero), EquipSlot::Special);
+    const ItemInfo* i = sp ? info(sp->type) : nullptr;
+    if (!sp || !i || sp->charge < 100) return 0;
+    for (int b = 8; b <= 15; ++b)
+        if (i->element & (1u << b)) return 0x30014 + (b - 8);
+    return 0;
+}
+
+void ItemSystem::special_fired(GameSession& s, const Actor& hero) {
+    if (!is_party_hero(s, hero.handle)) return;
+    const std::string key = hero_key(hero);
+    for (ItemInstance& it : state_.items)
+        if (it.place == ItemPlace::Hero && it.owner == key && it.equipped && slot_of(it.type) == EquipSlot::Special) it.charge = 0;
+}
+
+// Ein Schuss kostet ein Stück Munition der Gruppe. Ist sie leer, wechselt der Held zur nächsten Fernwaffe mit Munition
+// (Handbuch S. 5 "Auto Change Weapons"); der Schuss selbst fällt dann aus.
+bool ItemSystem::consume_shot(GameSession& s, const Actor& hero, int ranged_item) {
+    if (!is_party_hero(s, hero.handle)) return true;
+    const char* kind = ammo_kind_of(ranged_item);
+    if (!*kind) return true;
+    if (consume_ammo(kind)) return true;
+    const std::string key = hero_key(hero);
+    for (ItemInstance& it : state_.items) {
+        if (it.place != ItemPlace::Hero || it.owner != key || it.equipped) continue;
+        const ItemInfo* i = info(it.type);
+        if (!i || (i->kind != ItemKind::Launcher && i->kind != ItemKind::Thrown)) continue;
+        const char* k = ammo_kind_of(it.type);
+        if (*k && ammo(k) <= 0) continue;
+        equip(key, it.uid);
+        break;
+    }
+    return false;
+}
+
 // create_char("iapple", ...): Die Skripte legen Gegenstände am Boden mit Vorsilbe i an (silver-sct davinner, glade,
 // adesew04, chain). Die Gegenstandsnummer ist der Eintrag der item_table, dessen Modellname (Wort 8) dem Namen
 // ohne i entspricht (belegt: apple, cheese, pie, drumstik). Wie put_item_in_position: schon aufgehoben bleibt weg,

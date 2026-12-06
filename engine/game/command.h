@@ -36,6 +36,8 @@ struct Command {
                       // ausrüsten, `level` (0 bis 2, -1 = unverändert) wählen (Handbuch S. 13: F1 bis F3)
         CastSpell,    // Magie: Zauber der ausgerüsteten Kugel wirken, `area` Flächenzauber um den Zaubernden,
                       // sonst Fernzauber auf `target_actor` oder, ohne Ziel, auf den Punkt `target`
+        SetShots,     // F5 bis F8 (Handbuch S. 7): die gewählten Helden dürfen `shots` Schüsse selbst abgeben
+                      // (1, 3, 5, -1 unbegrenzt), solange der Spieler einen anderen Helden führt
     };
 
     // Aktionen nach Handbuch S. 6 und 7 (klassisch: Strg plus Maus; modern: eigene Tasten). Ranged: Fernwaffe
@@ -76,6 +78,7 @@ struct Command {
     }
     int orb = -1;            // SelectOrb: Kugel 0 bis 7 (Reihenfolge der item_table: Feuer ... Licht)
     int level = -1;          // SelectOrb: Stufe 0 bis 2
+    int shots = 0;           // SetShots
     bool area = false;       // CastSpell: Flächenzauber
     bool has_point = false;    // Action: `target` ist ein Bodenpunkt, zu dem sich der Held dreht (Klick ins Leere)
 
@@ -120,6 +123,12 @@ struct Command {
         c.orb = orb;
         c.level = level;
         c.hero = hero;
+        return c;
+    }
+    static Command set_shots(int shots) {
+        Command c;
+        c.kind = Kind::SetShots;
+        c.shots = shots;
         return c;
     }
     static Command cast(bool area, int32_t target = 0, const Vec3& point = Vec3()) {

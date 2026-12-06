@@ -585,3 +585,89 @@ SILVER_TEST_DATA(items_combat_equipment) {
     w.s.tick();
     check(cs->fighter(d)->weapon == -1, "Schwert abgelegt: wieder ohne Waffe");
 }
+
+
+namespace {
+// Gegner in Blickrichtung des Helden, hält still (fn_1(x, -1)); Arena wie in test_combat.cpp.
+int32_t spawn_still_enemy(World& w, float dist) {
+    CombatSystem* cs = w.s.combat();
+    const Actor& d = w.david();
+    const float r = d.yaw * 3.14159265f / 180.0f;
+    const int32_t g = cs->spawn_enemy(156, 0, d.position + Vec3{std::sin(r) * dist, 0, std::cos(r) * dist}, 0);
+    int32_t res = 0;
+    const int32_t args[] = {g, -1};
+    cs->script_call(1, args, 2, res);
+    return g;
+}
+}  // namespace
+
+// Karte 3294: ein Schuss kostet Munition der Gruppe, bei leerem Köcher wechselt der Held die Fernwaffe, der Schuss fällt aus.
+SILVER_TEST_DATA(items_ranged_ammo) {
+    World w(game_dir);
+    w.items.new_game();
+    w.s.start_in("gno/boilarea", 0);
+    w.s.tick();
+    check(std::string(ItemSystem::ammo_kind_of(10)) == "Arrows" && std::string(ItemSystem::ammo_kind_of(14)) == "Fire" &&
+              std::string(ItemSystem::ammo_kind_of(9)) == "Knives" && *ItemSystem::ammo_kind_of(8) == 0,
+          "Munitionsart je Waffe (Bogen Pfeile, Feuerbogen Feuer, Messer, Schleuder unbegrenzt)");
+    const int32_t g = spawn_still_enemy(w, 700);
+    const int32_t bow = w.items.give("david", 10, 1, true);
+    w.items.state().ammo["Arrows"] = 2;
+    w.s.tick();
+    CombatSystem* cs = w.s.combat();
+    check(cs->fighter(w.david_handle())->ranged == 10, "Kurzbogen ausgerüstet, im Kampf angekommen");
+    int swings = 0;
+    for (int shot = 0; shot < 3; ++shot) {
+        const size_t before = cs->events().size();
+        w.s.submit(Command::act(Command::Action::Ranged, g));
+        for (int i = 0; i < 90; ++i) w.s.tick();
+        for (size_t k = before; k < cs->events().size(); ++k)
+            if (cs->events()[k].kind == CombatEvent::Swing && cs->events()[k].attacker == w.david_handle()) ++swings;
+    }
+    check(swings == 2 && w.items.ammo("Arrows") == 0, fmt("zwei Pfeile, zwei Schüsse (%.0f Schüsse, %.0f Pfeile übrig)", swings, w.items.ammo("Arrows")));
+    (void)bow;
+}
+
+// Karte 3294: ein ausgerüsteter, geladener Spezialangriff löst über Action::Special den Angriffssatz 0x30014 + Nummer
+// aus und entlädt sich.
+SILVER_TEST_DATA(items_special_attack) {
+    World w(game_dir);
+    w.items.new_game();
+    w.s.start_in("gno/boilarea", 0);
+    w.s.tick();
+    const int32_t g = spawn_still_enemy(w, 150);
+    const int32_t sp = w.items.give("david", 24, 1, true);  // Netz des Todes, Bit 0x100: Satz flash (0x30014)
+    check(w.items.equip("david", sp), "Spezialangriff ausgerüstet");
+    w.s.tick();
+    CombatSystem* cs = w.s.combat();
+    check(w.items.special_code(w.s, w.david()) == 0x30014, "Code 0x30014 für Netz des Todes");
+    w.items.state().find(sp)->charge = 40;
+    check(w.items.special_code(w.s, w.david()) == 0, "nicht geladen: kein Code");
+    w.items.state().find(sp)->charge = 100;
+    w.s.submit(Command::act(Command::Action::Special, g));
+    bool special = false;
+    for (int i = 0; i < 120 && !special; ++i) {
+        w.s.tick();
+        special = cs->fighter(w.david_handle())->code == 0x30014;
+    }
+    check(special, "Angriffssatz flash läuft");
+    check(w.items.state().find(sp)->charge == 0, "Spezialangriff entladen");
+    for (int i = 0; i < 400; ++i) w.s.tick();
+    check(w.items.state().find(sp)->charge > 0, "lädt sich wieder auf");
+}
+
+// Karte 3294: F5 bis F8 setzen die Schüsse der gewählten Helden (1, 3, 5, unbegrenzt).
+SILVER_TEST_DATA(items_auto_shots_keys) {
+    World w(game_dir);
+    w.s.start_in("gno/boilarea", 0);
+    w.s.tick();
+    const int32_t d = w.david_handle();
+    CombatSystem* cs = w.s.combat();
+    check(cs->fighter(d)->auto_shots == -1, "Vorgabe unbegrenzt");
+    const int expect[] = {1, 3, 5, -1};
+    for (int k = 0; k < 4; ++k) {
+        w.s.submit(Command::set_shots(expect[k]));
+        w.s.tick();
+        check(cs->fighter(d)->auto_shots == expect[k], fmt("F%.0f: %.0f Schüsse", 5 + k, expect[k]));
+    }
+}

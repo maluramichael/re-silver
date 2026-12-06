@@ -523,7 +523,8 @@ int32_t CombatSystem::code_for_action(const Fighter& f, const Actor& a, int acti
         const float rel = has ? wrap180(yaw_to(a.position, p, a.yaw) - a.yaw) : -1.0f;
         return rel > 0 ? attack_code::kTurnA : attack_code::kTurnC;
     }
-    case Command::Action::Special: return 0;  // braucht einen ausgerüsteten Spezialangriff (Gegenstände-Baustein)
+    case Command::Action::Special:  // braucht einen ausgerüsteten, aufgeladenen Spezialangriff (Gegenstände-Baustein)
+        return s_->sinks_.items ? s_->sinks_.items->special_code(*s_, a) : 0;
     default: return 0;
     }
 }
@@ -543,6 +544,7 @@ bool CombatSystem::start_attack(Fighter& f, Actor& a, int32_t code, int32_t targ
     play_combat_anim(f, a, info->path, info->frames, Phase::Attack, false);
     f.code = code;
     f.kind = kind_for_code(code);
+    if (f.kind == rules::AttackKind::Special && a.hero && s_->sinks_.items) s_->sinks_.items->special_fired(*s_, a);
     // Trefferzeitpunkt: erstes Bild des Fensters aus Wort 5 und 6 des Angriffssatzes (vermutet Trefferfenster, alle
     // liegen in der Animation, docs/module-spieldaten.md; Test combat_hit_frame prüft, dass die Hand dort weit
     // vorn ist). Ohne Fenster: 45 % der Animation (eigene Wahl).
@@ -563,6 +565,11 @@ bool CombatSystem::start_attack(Fighter& f, Actor& a, int32_t code, int32_t targ
 
 bool CombatSystem::start_ranged(Fighter& f, Actor& a, int32_t target) {
     if (a.dead || !a.set || f.ranged < 0) return false;
+    // Ein Schuss kostet Munition der Gruppe (Karte 3294); leer: der Held wechselt die Fernwaffe, der Schuss fällt aus.
+    if (a.hero && s_->sinks_.items && !s_->sinks_.items->consume_shot(*s_, a, f.ranged)) {
+        log_line("Kampf: %s hat keine Munition für Gegenstand %d", a.id.c_str(), f.ranged);
+        return false;
+    }
     if (!target) target = nearest_hostile(a.handle, kRangedReach, kAutoTargetCone);
     const AnimEntry* e = move_entry(f, 47);  // BowShoot
     if (!e) e = move_entry(f, 127);          // throw
@@ -577,6 +584,10 @@ bool CombatSystem::start_ranged(Fighter& f, Actor& a, int32_t target) {
     play("bow", a);
     event(CombatEvent::Swing, a.handle, target, 0, 0);
     return true;
+}
+
+void CombatSystem::set_auto_shots(int32_t hero, int shots) {
+    if (Fighter* f = get(hero)) f->auto_shots = shots;
 }
 
 void CombatSystem::start_dodge(Fighter& f, Actor& a, int slot) {

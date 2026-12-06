@@ -58,6 +58,9 @@ public:
     virtual void attack_at(int32_t attacker, int32_t target, int action, const Vec3& /*point*/) {
         attack(attacker, target, action);
     }
+    // F5 bis F8 (Handbuch S. 7, automatisches Feuern): Schüsse, die der Held selbst abgeben darf, solange der Spieler
+    // einen anderen Helden führt; -1 unbegrenzt (F8), sonst 1, 3, 5.
+    virtual void set_auto_shots(int32_t /*hero*/, int /*shots*/) {}
     virtual void effect(uint32_t /*function*/, const int32_t* /*args*/, size_t /*argc*/) {}
     // Neuer Raum betreten (alle Nicht-Helden sind entfernt).
     virtual void room_entered() {}
@@ -92,6 +95,12 @@ public:
     virtual int32_t spawn_ground_item(GameSession& /*s*/, const std::string& /*model_name*/, const Vec3& /*pos*/) {
         return 0;
     }
+    // Kampf (Karte 3294): Angriffscode des ausgerüsteten, aufgeladenen Spezialangriffs des Helden (0x30014 + Nummer),
+    // 0 = keiner oder noch nicht geladen; special_fired entlädt ihn.
+    virtual int special_code(const GameSession& /*s*/, const Actor& /*hero*/) const { return 0; }
+    virtual void special_fired(GameSession& /*s*/, const Actor& /*hero*/) {}
+    // Fernkampf: ein Schuss. false = keine Munition (der Held feuert nicht); gesperrt wird nur bei Helden.
+    virtual bool consume_shot(GameSession& /*s*/, const Actor& /*hero*/, int /*ranged_item*/) { return true; }
     // Nach jedem Takt (Aufheben am Ziel, Anzeigen, Figuren, die mit Gegenständen verschwinden).
     virtual void tick(GameSession& /*s*/) {}
     // Ausgang mit Schloss, das noch nicht aufgeschlossen ist (chars/door_key.sct).

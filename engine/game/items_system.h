@@ -64,6 +64,12 @@ public:
                    int32_t& result) override;
     void tick(GameSession& s) override;
     int32_t spawn_ground_item(GameSession& s, const std::string& model_name, const Vec3& pos) override;
+    int special_code(const GameSession& s, const Actor& hero) const override;
+    void special_fired(GameSession& s, const Actor& hero) override;
+    bool consume_shot(GameSession& s, const Actor& hero, int ranged_item) override;
+    // Munitionsart einer Fern- oder Wurfwaffe ("Arrows", "Fire", "Knives", "Axes", "Bombs"), leer = unbegrenzt
+    // (Schleuder, Glaive). Zuordnung nach den Namen der Gegenstände und der Munitionstabelle (ammo_list_p).
+    static const char* ammo_kind_of(int type);
     bool exit_locked(const GameSession& s, int exit) const override;
     bool save_state(std::vector<uint8_t>& out) const override {
         state_.write(out);
