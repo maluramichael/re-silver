@@ -8,7 +8,7 @@
 //              [-sound sound/hoot.wav] [-music VERDANTE]
 // -script-trace schreibt die Skriptaufrufe eines Raums (Skript 0 und 50 Takte) nach silver.log (app/script_trace.h).
 //   Spiel (Meilenstein 4/8): -game [gebiet/raum] [-input "..."] (app/game_app.h)
-//   Spielablauf (Meilenstein 8): -shell [-no-intro] [-saves ordner] [-ini datei] (app/game_shell.h)
+//   Spielablauf (Meilenstein 8): -shell [-skipintro|-playintro] [-saves ordner] [-ini datei] (app/game_shell.h)
 //   Oberfläche (Meilenstein 5): -menu, -ui-demo, -dialog gebiet/raum[:ereignis], -font name, -map (app/ui_views.h)
 // Ohne -data: Verzeichnis der Exe. Ohne Ansicht: Titelbild levels/menu.raw.
 // Tasten: bei -room blättert Bild auf/ab durch alle Räume, Pfeile scrollen, Tab schaltet die Überlagerung der

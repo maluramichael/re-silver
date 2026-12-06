@@ -31,7 +31,7 @@ struct Settings {
     int sfx_volume = 100, music_volume = 100, speech_volume = 100;  // 0..100, ganz links = aus (Handbuch S. 5)
 
     // Eigene Zusätze
-    bool play_intro = true;           // Firmenlogo und Intro beim Start
+    bool skip_intro = true;           // Firmenlogo und Intro (info.avi, intro.avi) beim Start überspringen, Vorgabe an; aus = wie im Original. Esc oder Klick überspringt einen laufenden Film immer
     bool save_anywhere = true;        // Speichern im Spielmenü (Original: nur beim Chronisten, Handbuch S. 4)
     ControlScheme controls = ControlScheme::Classic;
     int window_scale = 0;             // Fenster = Ausgabe x Faktor, 0 = größter, der auf die Arbeitsfläche passt
@@ -53,6 +53,9 @@ struct Settings {
 // Schlüssel und unlesbare Werte werden übergangen (Meldung in warnings), Werte auf ihren Bereich geklemmt.
 Settings parse_settings(const std::string& text, std::vector<std::string>* warnings = nullptr);
 std::string format_settings(const Settings& s);
+// Startfilme (Firmenlogo, Intro) überspringen? -playintro (Filme wie im Original) schlägt -skipintro, beide schlagen
+// silver.ini (skipintro, Vorgabe ja). Esc oder Klick überspringt einen laufenden Film unabhängig davon (app/game_shell.cpp).
+bool skip_startup_movies(const Settings& s, bool force_skip, bool force_play);
 // Fehlt die Datei, gelten die Vorgaben.
 Settings load_settings(const std::string& path, std::vector<std::string>* warnings = nullptr);
 void save_settings(const std::string& path, const Settings& s);

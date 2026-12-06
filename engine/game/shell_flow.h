@@ -42,7 +42,7 @@ public:
         std::string movie;     // PlayMovie
     };
 
-    // Filme beim Start (relativ zu silver/), mit und ohne Intro (Einstellung play_intro).
+    // Filme beim Start (relativ zu silver/), mit und ohne Intro (Einstellung skip_intro, ohne: mit Intro).
     static std::vector<std::string> startup_movies(bool with_intro);
     static constexpr const char* kEndMovie = "intro/outroa.smk";
 

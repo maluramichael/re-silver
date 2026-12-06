@@ -42,7 +42,8 @@ namespace {
 
 struct Options {
     std::string data;
-    bool no_intro = false;
+    bool skip_intro = false;  // -skipintro (auch -no-intro): Firmenlogo und Intro überspringen, überstimmt silver.ini
+    bool play_intro = false;  // -playintro: Filme wie im Original, überstimmt silver.ini
     std::string saves;
     std::string ini;
     bool ini_given = false;
@@ -66,7 +67,8 @@ Options parse_options() {
         };
         if (a == "-shell") continue;
         else if (a == "-data") o.data = next();
-        else if (a == "-no-intro") o.no_intro = true;
+        else if (a == "-skipintro" || a == "-no-intro") o.skip_intro = true;
+        else if (a == "-playintro") o.play_intro = true;
         else if (a == "-saves") o.saves = next();
         else if (a == "-ini") o.ini = next(), o.ini_given = true;
         else if (a == "-mute") o.mute = true;
@@ -264,6 +266,7 @@ bool shell_requested() {
     for (int i = 1; i < __argc; ++i) {
         const std::string a = __argv[i];
         if (a == "-shell") return true;
+        if (a == "-skipintro" || a == "-playintro") continue;  // gehören zum Spielablauf (silver.exe -skipintro)
         if (a == "-data") {
             ++i;
             continue;
@@ -320,7 +323,7 @@ int run_game_shell() {
 
     ShellFlow flow;
     flow.set_save_allowed(settings.save_anywhere);
-    flow.start(settings.play_intro && !opt.no_intro);
+    flow.start(!skip_startup_movies(settings, opt.skip_intro, opt.play_intro));
 
     std::unique_ptr<GameView> game;
     std::unique_ptr<VideoView> video;

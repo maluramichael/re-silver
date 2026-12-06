@@ -281,7 +281,7 @@ SILVER_TEST(settings_ini) {
     s.dialogue = Settings::Dialogue::Speech;
     s.left_hand_mouse = true;
     s.sfx_volume = 0, s.music_volume = 35, s.speech_volume = 80;
-    s.play_intro = false;
+    s.skip_intro = false;
     s.controls = Settings::ControlScheme::Modern;
     s.window_scale = 2;
     s.fullscreen = true, s.fullscreen_exclusive = true, s.integer_scaling = false, s.blur_borders = false;
@@ -292,6 +292,18 @@ SILVER_TEST(settings_ini) {
     const Settings r = parse_settings(format_settings(s), &w);
     check(r == s && w.empty(), "silver.ini schreiben und lesen ergibt dieselben Werte");
     check(!r.subtitles(), "Dialog Sprache: keine Untertitel");
+
+    // Karte 3431: Intro-Filme überspringen, Vorgabe an, wird gespeichert, Schalter überstimmen die Datei.
+    const Settings def;
+    check(def.skip_intro && skip_startup_movies(def, false, false), "Vorgabe: Startfilme übersprungen");
+    check(!skip_startup_movies(def, false, true), "-playintro: Filme wie im Original");
+    Settings orig = def;
+    orig.skip_intro = false;
+    check(!skip_startup_movies(orig, false, false) && skip_startup_movies(orig, true, false), "ini aus: Filme laufen, -skipintro überspringt");
+    check(!skip_startup_movies(orig, true, true), "-playintro schlägt -skipintro");
+    check(!parse_settings(format_settings(orig)).skip_intro && parse_settings(format_settings(def)).skip_intro, "skipintro in silver.ini gespeichert");
+    std::vector<std::string> ow;
+    check(parse_settings("[ablauf]\nintro=ja\n", &ow).skip_intro && ow.empty(), "alter Schlüssel intro= stört nicht und meldet nichts");
 
     w.clear();
     const Settings g = parse_settings("[x]\nhelligkeit=250\nlautstaerke_musik=abc\nunbekannt=1\nkaputt\n; kommentar\n", &w);

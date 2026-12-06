@@ -121,13 +121,14 @@ Eine Schwierigkeitsstufe gibt es im Original nicht (belegt: weder Handbuch S. 5 
 ## Ansicht `-shell`
 
 ```
-silver.exe -data <spiel> -shell [-no-intro] [-saves <ordner>] [-ini <datei>] [-mute] [-scale n] [-controls classic|modern] [-combat-bot]
+silver.exe -data <spiel> -shell [-skipintro|-playintro] [-saves <ordner>] [-ini <datei>] [-mute] [-scale n] [-controls classic|modern] [-combat-bot]
 silver.exe ... -shell -input "wait,2;click,320,353;wait,4;key,esc;click,320,174;type, Anfang;key,return;shot,a.bmp;quit"
 ```
 
 - Wird später der Standardstart ohne Optionen.
+- Startfilme (Karte 3431): Firmenlogo `intro/info.avi` und Intro `intro/intro.avi` werden standardmäßig übersprungen (silver.ini `[ablauf]` `skipintro=ja`, Vorgabe). `skipintro=nein` oder `-playintro` lässt sie wie im Original laufen, `-skipintro` (alt: `-no-intro`) überspringt sie trotz ini; `-playintro` schlägt `-skipintro`, beide schlagen die Datei (`skip_startup_movies`, Test `settings_ini`). Esc, Leertaste, Eingabe oder Klick beendet jeden laufenden Film, auch Titelfilm und Abspann. Der alte Schlüssel `intro=` wird ignoriert. Das Optionsmenü bleibt wie im Original (nur die Seiten aus dem Handbuch S. 5), eine Zeile dafür gibt es nicht.
 - `-controls` überschreibt `steuerung` aus silver.ini; `-combat-bot` lässt den Autopiloten des Kampfs David spielen (Bildbelege, `docs/module-kampf.md`). Mit `-no-intro` läuft der Titelfilm noch: der erste Klick überspringt ihn, erst der zweite trifft das Hauptmenü (`wait,1;click,320,353;wait,1;click,320,353` startet ein neues Spiel).
-- Eingabeskript: ein Bild = 1/20 s, ein Logiktakt je Bild. `click` drückt und lässt im nächsten Bild los (Knöpfe lösen beim Loslassen aus), `type,text` tippt, `key,esc|return|space|back|del|up|down|pgup|pgdn|<zeichen>`, `die` meldet die Gruppe als besiegt, `end` das Spielende, `chronicler` öffnet die Speichern-Seite wie beim Chronisten, `shot,datei.bmp` belegt ein eigenes Bild.
+- Eingabeskript: ein Bild = 1/30 s, ein Logiktakt je Bild. `click` drückt und lässt im nächsten Bild los (Knöpfe lösen beim Loslassen aus), `type,text` tippt, `key,esc|return|space|back|del|up|down|pgup|pgdn|<zeichen>`, `die` meldet die Gruppe als besiegt, `end` das Spielende, `chronicler` öffnet die Speichern-Seite wie beim Chronisten, `shot,datei.bmp` belegt ein eigenes Bild.
 - Log (`silver.log`): jeder Zustandswechsel mit Bildnummer, Filme, Speichern und Laden mit Raum und Takt.
 
 ## Schnittstelle zu anderen Bausteinen
