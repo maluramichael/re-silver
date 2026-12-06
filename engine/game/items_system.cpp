@@ -77,6 +77,9 @@ EquipSlot ItemSystem::slot_of(int type) const {
     if (it->kind == ItemKind::Vial) return EquipSlot::Ranged;           // Handbuch S. 16: Phiolen ausrüsten, werfen
     if (it->kind == ItemKind::HandWeapon) return EquipSlot::Weapon;     // Gegnerwaffen (rapier, cutlass, ...)
     if (it->kind == ItemKind::Shield) return EquipSlot::Shield;         // nemshld
+    // Fackel, Horn, Ventil, Teddy: die Exe wählt den Platz nach Wort 5 (0x513ab0), 3 ist die Waffenhand.
+    // haven/h_cavext fragt, ob David die Fackel ausgerüstet hat.
+    if (it->kind == ItemKind::Story && it->hands == 3) return EquipSlot::Weapon;
     return EquipSlot::Count;
 }
 

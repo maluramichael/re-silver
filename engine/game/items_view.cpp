@@ -34,6 +34,7 @@ int pie_category_of(const ItemSystem& items, int type) {
     const ItemInfo* i = items.info(type);
     if (!i || !i->icon.sheet.size()) return -1;
     if (type == ItemSystem::kGold || type == ItemSystem::kQuiver || type == ItemSystem::kFireQuiver) return -1;
+    if (i->kind == ItemKind::Story) return int(ui::PieCategory::Backpack);  // auch wenn in die Hand nehmbar
     switch (items.slot_of(type)) {
     case EquipSlot::Weapon: return int(ui::PieCategory::HandWeapons);
     case EquipSlot::Ranged: return i->kind == ItemKind::Vial ? int(ui::PieCategory::Backpack) : int(ui::PieCategory::Ranged);
