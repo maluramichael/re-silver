@@ -1,11 +1,16 @@
-// Auftritt der Endgegner (docs/module-kampf.md, "Endkämpfe", Karte 3293). In der Original-Exe hat jeder Endgegner eine
-// eigene KI-Funktion (Tabelle 0x6b6e50, Index = erster Wert des KI-Teils in chartemp.sct, EnemyType::ai_kind). Die
-// Raumskripte geben ihn mit fn_2 frei und warten danach auf das Eingabesystem 1 (palace/nether, spires/window): diesen
-// Wechsel macht nicht das Skript, sondern die KI des Gegners, sobald sein Auftritt vorbei ist.
-//   19 apocalypse (0x4556e0): Anflug und Landung, dann resume_conversation (Zustand 8), warten bis kein Dialog mehr
-//      läuft, set_input_system(1) (Zustand 9). Bodenkampf am letzten Wegpunkt der Flugbahn 0x6b82fc.
-//   16 dragade (0x4533a0): Abstieg und Brüllen, set_input_system(1) (Zustand 8).
-// Nicht gebaut: die Flüge, die Angriffe aus der Luft und das zweite Leben von apocalypse (Rückruf 0x456b60).
+// Endgegner (docs/module-kampf.md, "Endkämpfe", Karten 3293 und 3479). In der Original-Exe hat jeder eine eigene
+// KI-Funktion (Tabelle 0x6b6e50, Index = erster Wert des KI-Teils in chartemp.sct, EnemyType::ai_kind). Sie ist das
+// Modul 2 der Figur: fn_1(x, 4) hält es an, fn_2 gibt es frei, und die Raumskripte warten danach auf das
+// Eingabesystem 1, das die KI nach ihrem Auftritt setzt. Hier ist jeder Auftritt eine Liste von Schritten.
+//   19 apocalypse (0x4556e0): Flug über die Punkte 0x6b8040, Landung, resume_conversation, nach dem Dialog
+//      set_input_system(1), Flug 0x6b8178 und 0x6b82fc, Bodenkampf. Beim ersten Tod (Rückruf 0x456b60) 1
+//      Lebenspunkt: Todesbild, Flug nach 0x6b82d8, 90 Takte, dann weiter; erst der zweite Tod zählt.
+//   16 dragade (0x4533a0): 1200 über seinem Platz, 600 Takte je 2 herab, Landung, Eingabe 2, Feuer, Abheben,
+//      Feueratem auf fjag, Eingabe 1.
+// Nicht gebaut: die Luftangriffe von apocalypse (Zustände 0xe bis 0x14) und die Flugangriffe von dragade.
+#include <algorithm>
+#include <cmath>
+
 #include "core/log.h"
 #include "game/combat.h"
 #include "game/dialog_runner.h"
@@ -13,46 +18,193 @@
 
 namespace silver::game {
 
+struct BossStep {
+    enum Op : uint8_t {
+        State,   // a: Zustand wie in der Exe (get_char_state_value)
+        Anim,    // a: Platz der Bewegungsanimation, einmal
+        Look,    // a: 1 = Stehen ist das Flugbild apocfly, 0 = wieder normal
+        Fly,     // gerade Linie nach p, 32 je Takt (Tempo der Flugbahnen, Einheit vermutet)
+        Rise,    // a: sofort so viel höher
+        Sink,    // a Takte lang je 2 tiefer
+        Wait,    // a Takte
+        Resume,  // resume_conversation
+        Talked,  // bis kein Dialog läuft
+        Input,   // a: set_input_system
+        Breath,  // a: Platz; bei Bild 32 stirbt fjag (Geschoss 0x2d)
+        End,
+    };
+    Op op;
+    int32_t a = 0;
+    Vec3 p{};
+};
+
 namespace {
+
 constexpr int kAiDragade = 16;
 constexpr int kAiApocalypse = 19;
-const Vec3 kApocalypseGround{126, 90, 1741};  // Datenwörter bei 0x6b82fc
+constexpr float kFlySpeed = 32;
+constexpr int32_t kFjag = 0x2f0000;  // Figurnummer des Opfers in spires/window
+// Plätze in den Figurenskripten (belegt an den Daten: drtofly/apctofly, drland/apotolnd, dracfire/apofair, drfirair).
+constexpr int kAnimDie = 38, kAnimTakeOff = 57, kAnimLand = 58, kAnimFire = 59, kAnimAirFire = 131;
+
+using S = BossStep;
+
+const S kApocalypseEntry[] = {
+    {S::Look, 1}, {S::Anim, kAnimTakeOff},
+    {S::Fly, 0, {60, 1912, 7017}}, {S::Fly, 0, {-672, 1141, 2400}}, {S::Fly, 0, {-2571, 556, -1440}},
+    {S::Fly, 0, {-3072, 472, -2697}}, {S::Fly, 0, {-3438, 376, -3930}}, {S::Fly, 0, {-2868, 358, -4668}},
+    {S::Fly, 0, {-1947, 300, -4392}}, {S::Fly, 0, {-1587, 444, -3609}},
+    {S::Anim, kAnimLand}, {S::Look, 0}, {S::Resume}, {S::Talked}, {S::Input, 1},
+    {S::Look, 1}, {S::Anim, kAnimTakeOff},
+    {S::Fly, 0, {-786, 423, -2532}}, {S::Fly, 0, {-303, -414, -762}}, {S::Fly, 0, {-36, 579, 1392}},
+    {S::Fly, 0, {180, 1470, 3177}}, {S::Fly, 0, {282, 2184, 5379}}, {S::Fly, 0, {-402, 843, 3144}},
+    {S::Fly, 0, {126, 90, 1741}},
+    {S::Anim, kAnimLand}, {S::Look, 0}, {S::End},
+};
+
+const S kApocalypseSecondLife[] = {
+    {S::Wait, 2},  {S::Anim, kAnimDie}, {S::Look, 1}, {S::Anim, kAnimTakeOff}, {S::Fly, 0, {101, 100, 113}},
+    {S::Wait, 90},
+    // Das Original bleibt jetzt in der Luft und schießt; ohne Luftangriffe landet er am Platz seines ersten Auftritts.
+    {S::Fly, 0, {126, 90, 1741}}, {S::Anim, kAnimLand}, {S::Look, 0}, {S::End},
+};
+
+const S kDragadeEntry[] = {
+    {S::Rise, 1200},          {S::State, 1}, {S::Sink, 600},
+    {S::State, 2},            {S::Anim, kAnimLand},
+    {S::State, 6},            {S::Talked},   {S::Input, 2},
+    {S::State, 3},            {S::Anim, kAnimFire},
+    {S::State, 4},            {S::Anim, kAnimTakeOff},
+    {S::State, 7},            {S::Breath, kAnimAirFire},
+    {S::State, 8},            {S::Input, 1}, {S::End},
+};
+
 }  // namespace
 
-bool CombatSystem::boss_released(const Fighter& f, Actor& a) {
+int CombatSystem::boss_kind(const Fighter& f) const {
     const EnemyType* e = db_ && f.enemy_type >= 0 ? db_->enemy(f.enemy_type) : nullptr;
-    if (!e || a.dead || (e->ai_kind != kAiApocalypse && e->ai_kind != kAiDragade)) return false;
-    boss_intro_ = a.handle;
-    if (e->ai_kind != kAiApocalypse) return true;
-    Vec3 g;
-    a.position = s_->room_ && s_->room_->mesh.ground(kApocalypseGround, g) ? g : kApocalypseGround;
+    return e && (e->ai_kind == kAiApocalypse || e->ai_kind == kAiDragade) ? e->ai_kind : 0;
+}
+
+void CombatSystem::boss_start(Fighter& f, Actor& a, const BossStep* steps) {
+    f.ai = false;
+    f.alarmed = false;
+    f.forced = f.target = 0;
+    f.phase = Phase::Idle;
+    a.engaged = 0;
     a.path.clear();
     a.path_index = 0;
-    if (const Actor* hero = s_->primary_actor()) face(a, hero->position);
-    s_->dialog_->resume();
+    boss_ = {a.handle, steps, -1, 0};
+}
+
+bool CombatSystem::boss_released(Fighter& f, Actor& a) {
+    const int kind = boss_kind(f);
+    if (!kind || a.dead) return false;
+    if (boss_.handle != a.handle) {
+        if (f.ai) return false;  // schon frei: kein zweiter Auftritt
+        boss_start(f, a, kind == kAiApocalypse ? kApocalypseEntry : kDragadeEntry);
+    }
+    return true;
+}
+
+bool CombatSystem::boss_survives(Fighter& f, Actor& a) {
+    if (boss_kind(f) != kAiApocalypse || f.second_life) return false;
+    f.second_life = true;
+    set_hp(a, 1);
+    boss_start(f, a, kApocalypseSecondLife);
+    log_line("Takt %lld: %s steht noch einmal auf", (long long)s_->tick_, a.id.c_str());
     return true;
 }
 
 // 101 get_char_state_value(Figur, 2) liest den Zustand der KI (Exe 0x451850: Block 2 zu 0xb0 Byte, Wert 0x4c, das ist
-// das Zustandswort der Endgegner). spires/window wartet auf Zustand 4 von dragade, mitten im Abstieg; hier gilt er,
-// sobald der Auftritt läuft.
+// das Zustandswort der Endgegner). spires/window wartet auf Zustand 4 von dragade.
 bool CombatSystem::boss_state(const Fighter& f, const Actor& a, int32_t& state) const {
-    const EnemyType* e = db_ && f.enemy_type >= 0 ? db_->enemy(f.enemy_type) : nullptr;
-    if (!e || e->ai_kind != kAiDragade) return false;
-    state = boss_intro_ == a.handle || f.ai ? 4 : 0;
+    if (boss_kind(f) != kAiDragade) return false;
+    state = boss_.handle == a.handle ? boss_.state : f.ai ? 5 : 0;
     return true;
 }
 
 void CombatSystem::boss_tick() {
-    // Kein Teil des Spielstands: can_save lehnt ab, solange der Auftritt läuft (auch zwischen Dialogende und Takt).
-    if (!boss_intro_ || s_->dialog_->active()) return;
-    if (Fighter* f = get(boss_intro_)) {
-        f->ai = true;
-        f->alarmed = true;
-        s_->input_system_ = 1;
-        log_line("Takt %lld: Auftritt des Endgegners vorbei, der Spieler führt wieder", (long long)s_->tick_);
+    // Kein Teil des Spielstands: can_save lehnt ab, solange ein Auftritt läuft.
+    Fighter* f = boss_.handle ? get(boss_.handle) : nullptr;
+    Actor* a = boss_.handle ? actor(boss_.handle) : nullptr;
+    if (!f || !a || a->dead) {
+        boss_ = {};
+        return;
     }
-    boss_intro_ = 0;
+    const AnimInfo* anim = nullptr;
+    auto play = [&](int slot) {
+        const AnimEntry* e = move_entry(*f, slot);
+        anim = e ? s_->chars_.anim_file(e->file) : nullptr;
+        if (!anim) return false;
+        a->anim = anim->path;
+        a->anim_frames = anim->frames ? anim->frames : 1;
+        a->frame = 0;
+        a->one_shot = true;
+        a->hold = false;
+        return true;
+    };
+    for (;;) {
+        const BossStep& st = *boss_.step;
+        const bool first = boss_.since < 0;
+        if (first) boss_.since = s_->tick_;
+        const int64_t elapsed = s_->tick_ - boss_.since;
+        bool done = true;
+        switch (st.op) {
+        case S::State: boss_.state = st.a; break;
+        case S::Anim:
+        case S::Breath:
+            if (first) done = !play(st.a);
+            else done = !a->one_shot;
+            if (st.op == S::Breath && !first && (done || a->frame >= std::min(32.0f, float(a->anim_frames) - 1))) {
+                for (const auto& kv : s_->actors_)
+                    if (kv.second.handle_id == kFjag && !kv.second.dead) {
+                        DamageInfo d;
+                        d.source = a->handle;
+                        d.amount = 100000;
+                        take_damage(kv.first, d);
+                    }
+            }
+            break;
+        case S::Look: {
+            const AnimInfo* fly = st.a && a->set ? s_->chars_.anim(a->set->folder, "apocfly") : nullptr;
+            if (fly) a->stand_anim = fly->path, a->stand_frames = fly->frames;
+            else if (a->set) a->stand_anim = a->set->stand, a->stand_frames = a->set->stand_frames;
+            break;
+        }
+        case S::Fly: {
+            const Vec3 d = st.p - a->position;
+            const float len = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+            if (len > 0.5f) face(*a, st.p);
+            done = len <= kFlySpeed;
+            a->position = done ? st.p : a->position + d * (kFlySpeed / len);
+            // Ein Schritt je Takt, auch beim Ankommen.
+            if (done) {
+                ++boss_.step, boss_.since = -1;
+                return;
+            }
+            break;
+        }
+        case S::Rise: a->position.y += float(st.a); break;
+        case S::Sink:
+            if (!first) a->position.y -= 2;
+            done = elapsed >= st.a;
+            break;
+        case S::Wait: done = elapsed >= st.a; break;
+        case S::Resume: s_->dialog_->resume(); break;
+        case S::Talked: done = !s_->dialog_->active(); break;
+        case S::Input: s_->input_system_ = st.a; break;
+        case S::End:
+            f->ai = true;
+            f->alarmed = true;
+            log_line("Takt %lld: Auftritt des Endgegners vorbei", (long long)s_->tick_);
+            boss_ = {};
+            return;
+        }
+        if (!done) return;
+        ++boss_.step;
+        boss_.since = -1;
+    }
 }
 
 }  // namespace silver::game

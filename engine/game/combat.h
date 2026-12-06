@@ -16,6 +16,7 @@ namespace silver::game {
 
 class GameSession;
 struct Actor;
+struct BossStep;  // engine/game/combat_boss.cpp
 
 // Kampf (Meilenstein 4, docs/module-kampf.md): Angriffe mit Animation, Trefferzeitpunkt und Treffergeometrie,
 // Schaden über engine/gamedata/rules.h, Schild, Ausweichen, Treffer- und Todesanimation, Töne, Gegner-KI und
@@ -100,6 +101,7 @@ struct Fighter {
     int32_t pending_target = 0;
     int64_t pending_until = 0;
     int hits_taken = 0, hits_dealt = 0;
+    bool second_life = false;     // apocalypse hat sein zweites Leben verbraucht (combat_boss.cpp)
     int auto_shots = -1;          // Gefährte: Schüsse, die er selbst abgeben darf (F5 bis F8, Handbuch S. 7), -1 unbegrenzt
 };
 
@@ -186,7 +188,7 @@ public:
     // Spielstände bis Version 4 (ohne Kampfzustand): Kämpfer für alle Figuren neu anlegen, Lebenspunkte behalten.
     void rebuild_from_actors();
 
-    // Auftritt eines Endgegners abschließen (engine/game/combat_boss.cpp); der Kern ruft das nach dem Dialog im Takt.
+    // Auftritt eines Endgegners führen (engine/game/combat_boss.cpp); der Kern ruft das nach dem Dialog im Takt.
     void boss_tick();
 
     // Signale an den Spielablauf (Platzhalter-Rückrufe, docs/module-kampf.md): ein Held stirbt, alle Helden tot.
@@ -194,7 +196,7 @@ public:
     std::function<void()> on_party_dead;
 
     // Auftritt eines Endgegners läuft noch (combat_boss.cpp): er steht nicht im Spielstand, solange nicht speichern.
-    bool intro_running() const { return boss_intro_ != 0; }
+    bool intro_running() const { return boss_.handle != 0; }
 
 protected:
     // Für abgeleitete Fassungen (Tests): Zugriff auf die Session.
@@ -226,8 +228,13 @@ private:
                             const Vec3& point) const;
     bool in_reach(const Fighter& f, const Actor& a, const Actor& t, float reach, float arc_min, float arc_max) const;
     void face(Actor& a, const Vec3& p);
-    // fn_2 auf einen Endgegner: sein Auftritt beginnt (engine/game/combat_boss.cpp), true wenn es einer ist.
-    bool boss_released(const Fighter& f, Actor& a);
+    // Endgegner (engine/game/combat_boss.cpp): ai_kind, sonst 0. Während eines Auftritts ist er unverwundbar.
+    int boss_kind(const Fighter& f) const;
+    void boss_start(Fighter& f, Actor& a, const BossStep* steps);
+    // fn_2 auf einen Endgegner: sein Auftritt beginnt, true wenn es einer ist.
+    bool boss_released(Fighter& f, Actor& a);
+    // Er stirbt: true, wenn er noch ein Leben hat.
+    bool boss_survives(Fighter& f, Actor& a);
     bool boss_state(const Fighter& f, const Actor& a, int32_t& state) const;
 
     // KI
@@ -259,7 +266,13 @@ private:
     uint32_t rng_ = 0x51a7e5u;
     bool party_dead_ = false;
     bool always_hit_ = false;
-    int32_t boss_intro_ = 0;  // Figur, deren Auftritt läuft
+    struct BossRun {
+        int32_t handle = 0;  // Figur, deren Auftritt läuft
+        const BossStep* step = nullptr;
+        int64_t since = -1;
+        int32_t state = 0;
+    };
+    BossRun boss_;
 };
 
 }  // namespace silver::game

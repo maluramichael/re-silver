@@ -956,6 +956,11 @@ bool ItemSystem::item_call(GameSession& s, const GameApiImpl& api, uint32_t fn, 
         if (it) it->equipped = false;
         return true;
     }
+    case 142:  // Inventar der Gruppe leeren (Exe 0x4f39a0), Gold und Pfeile bleiben
+        for (ItemInstance& x : state_.items)
+            if (x.place == ItemPlace::Hero) x.place = ItemPlace::Gone, x.equipped = false;
+        for (const PartyMember& m : s.party()) s.magic().equip(m.handle, -1);
+        return true;
     case 97: {  // char_remove_magic_and_weapons(Figur): Waffen, Fernwaffen, Kugeln, magische Gegenstände ablegen
         const Actor* c = actor_of(arg(0));
         if (!c) return true;

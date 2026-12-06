@@ -283,6 +283,7 @@ std::vector<uint8_t> SaveAccess::save(const GameSession& s) {
         const CharHistory::Hero& h = kv.second;
         w.i32(kv.first), w.i32(h.handle), w.i32(h.hp_max), w.i32(h.mp), w.i32(h.mp_max), w.i32(h.orb);
     }
+    w.i32(s.force_speed_), w.i32(s.force_follow_);  // Version 13: Kamerafahrt
     return w.bytes;
 }
 
@@ -481,6 +482,8 @@ void SaveAccess::load(GameSession& s, ByteView state) {
             h.handle = r.i32(), h.hp_max = r.i32(), h.mp = r.i32(), h.mp_max = r.i32(), h.orb = r.i32();
         }
     }
+    int32_t force_speed = 0, force_follow = 0;
+    if (version >= 13) force_speed = r.i32(), force_follow = r.i32();
     if (r.remaining() != 0) throw std::runtime_error("Spielstand: Daten hinter dem Zustand");
     if (primary < 0 || (!party.empty() && primary >= int(party.size())))
         throw std::runtime_error("Spielstand: primärer Held außerhalb der Gruppe");
@@ -525,6 +528,7 @@ void SaveAccess::load(GameSession& s, ByteView state) {
     s.room_memory_ = std::move(memory);
     s.history_->rooms_ = std::move(history);
     s.history_->heroes_ = std::move(heroes);
+    s.force_speed_ = force_speed, s.force_follow_ = force_follow;
     s.loop_sounds_ = std::move(loops);
     for (uint32_t b = 0; b < GameVars::kGlobalCount; ++b) s.vars_.set_global(b, globals[b]);
     s.vars_.replace_fields(std::move(objects), std::move(scenes), std::move(levels));

@@ -530,10 +530,27 @@ bool GameSession::exit_blocked(int exit) const {
     return false;
 }
 
+const std::string& GameSession::model_of(const Actor& a) const {
+    static const std::string none;
+    const int32_t look = vars_.object_field(a.handle, GameVars::kObject, GameVars::kObjectLook);
+    if (look)
+        if (const GameDatabase* db = const_cast<CharacterLibrary&>(chars_).database())  // lädt nur beim ersten Mal
+            for (const CharacterInfo& c : db->characters)
+                if (c.handle == look && !c.model.empty()) return c.model;
+    return a.set ? a.set->model : none;
+}
+
 void GameSession::update_camera(bool snap) {
     if (!room_) return;
     int tx = scroll_x_, ty = scroll_y_;
     if (force_scroll_) {
+        if (const Actor* f = force_follow_ ? actor(force_follow_) : nullptr) {
+            float px = 0, py = 0, depth = 0;
+            if (room_->projection.project(f->position, px, py, depth)) {
+                force_x_ = int(std::lround(px)) - view_.width / 2;
+                force_y_ = int(std::lround(py)) - view_.height / 2;
+            }
+        }
         tx = force_x_;
         ty = force_y_;
     } else if (const Actor* p = primary_actor()) {
@@ -558,12 +575,18 @@ void GameSession::update_camera(bool snap) {
             const int d = target - cur;
             if (d == 0) return cur;
             int step = force_scroll_ ? std::min(std::abs(d), 16) : std::max(1, std::abs(d) / 4);
+            if (force_scroll_ && force_speed_) {
+                // Bruchteile gleichmäßig über die Takte verteilen.
+                const int64_t v = force_speed_;
+                step = std::min(std::abs(d), int(((tick_ + 1) * v >> 16) - (tick_ * v >> 16)));
+            }
             return cur + (d > 0 ? step : -step);
         };
         scroll_x_ = approach(scroll_x_, tx);
         scroll_y_ = approach(scroll_y_, ty);
     }
-    if (force_scroll_ && scroll_x_ == tx && scroll_y_ == ty) force_scroll_ = false;
+    const int window = force_speed_ ? 120 : 0;  // Fahrt (287, 288): Ziel im mittleren Fenster von 240 Pixeln
+    if (force_scroll_ && std::abs(tx - scroll_x_) <= window && std::abs(ty - scroll_y_) <= window) force_scroll_ = false;
 }
 
 void GameSession::place_party(int arrival_exit) {

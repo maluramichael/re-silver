@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 #include "assets/game_data.h"
 #include "core/file.h"
@@ -13,6 +14,7 @@
 #include "game/char_script.h"
 #include "game/generators.h"
 #include "game/game_session.h"
+#include "game/magic.h"
 #include "script/vm.h"
 #include "video/room_anim.h"
 #include "video/smacker.h"
@@ -307,6 +309,30 @@ int32_t GameApiImpl::fn_170(int32_t char_ptr) {
     GameVars& v = s_.vars_;
     v.set_object_field(char_ptr, GameVars::kObject, GameVars::kObjectMarks,
                        v.object_field(char_ptr, GameVars::kObject, GameVars::kObjectMarks) | GameVars::kObjectHidden);
+    return 0;
+}
+
+// 141 set_char_identity (Exe 0x50e800): die Figur bekommt Aussehen und Animationen einer anderen Figurenart, Werte
+// und Nummer bleiben (palace: David als nemdave, 65536 macht es rückgängig). Hier nur das Modell: nemdave nutzt
+// dieselben allgemeinen Animationen wie David.
+int32_t GameApiImpl::fn_141(int32_t char_ptr, int32_t handle_kind) {
+    handled(141);
+    const Actor* a = actor(char_ptr);
+    if (a) s_.vars_.set_object_field(char_ptr, GameVars::kObject, GameVars::kObjectLook,
+                                    handle_kind == a->handle_id ? 0 : handle_kind);
+    return 0;
+}
+
+// 142 (Exe 0x4f39a0 "remove_item_from_char_pie" über das ganze Inventar der Gruppe): alles weg, palace/s_throne gibt
+// David danach Schwert und Schild von Nemesis-David.
+int32_t GameApiImpl::fn_142() { return item(142, nullptr, 0); }
+
+// 209 (Exe 0x478630): 1, wenn ein Geschoss jenseits der Schwelle ist (wie 138, für die Liste der Geschosse);
+// palace/s_throne lässt Silver so ausweichen. Pfeile fliegen in der Engine nicht und zählen nicht.
+int32_t GameApiImpl::fn_209(int32_t line_ptr) {
+    handled(209);
+    for (const Projectile& p : s_.magic_->projectiles())
+        if (past_line(line_ptr, p.pos)) return 1;
     return 0;
 }
 
@@ -822,7 +848,44 @@ int32_t GameApiImpl::force_scroll_to_pos(int32_t pos_ptr) {
     s_.force_x_ = int(std::lround(px)) - s_.view_.width / 2;
     s_.force_y_ = int(std::lround(py)) - s_.view_.height / 2;
     s_.force_scroll_ = true;
+    s_.force_speed_ = s_.force_follow_ = 0;
     return 0;
+}
+
+// 287 (Exe 0x501b60) und 288 (0x501bf0): Kamerafahrt zu einer Lage bzw. hinter einer Figur her mit Höchsttempo
+// `speed` (16.16, Pixel je Takt; 255 fährt mit 4,0). Die Fahrt endet, sobald das Ziel im mittleren Fenster von 240
+// Pixeln liegt.
+int32_t GameApiImpl::set_input_sys_2_if_pos_occupied(int32_t position_ptr, int32_t speed) {
+    handled(287);
+    Vec3 p;
+    if (resolve_pos(position_ptr, p)) pan_to(p, speed, 0);
+    return 0;
+}
+
+int32_t GameApiImpl::fn_288(int32_t target_ptr, int32_t speed) {
+    handled(288);
+    if (const Actor* c = actor(target_ptr)) {
+        pan_to(c->position, speed, c->handle);
+    } else if (vm().is_data_address(target_ptr)) {
+        // palace/s_throne gibt statt einer Figur ein Feld mit der Lage als Gleitkommazahlen.
+        float v[3];
+        for (int i = 0; i < 3; ++i) {
+            const int32_t w = vm().read_word(target_ptr, i);
+            std::memcpy(&v[i], &w, 4);
+        }
+        pan_to({v[0], v[1], v[2]}, speed, 0);
+    }
+    return 0;
+}
+
+void GameApiImpl::pan_to(const Vec3& p, int32_t speed, int32_t follow) {
+    float px = 0, py = 0, depth = 0;
+    if (!s_.room_ || speed <= 0 || !s_.room_->projection.project(p, px, py, depth)) return;
+    s_.force_x_ = int(std::lround(px)) - s_.view_.width / 2;
+    s_.force_y_ = int(std::lround(py)) - s_.view_.height / 2;
+    s_.force_scroll_ = true;
+    s_.force_speed_ = speed;
+    s_.force_follow_ = follow;
 }
 
 // ---------------------------------------------------------------------------------------------------------

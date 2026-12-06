@@ -100,7 +100,7 @@ void CombatSystem::attach(GameSession& session) {
     events_.clear();
     rng_ = 0x51a7e5u;
     party_dead_ = false;
-    boss_intro_ = 0;
+    boss_ = {};
 }
 
 Fighter* CombatSystem::get(int32_t handle) {
@@ -736,7 +736,7 @@ void CombatSystem::apply_hit(Fighter& att, Actor& aa, Fighter& v, Actor& va, int
 DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, int amount, int32_t code,
                                        bool animate) {
     DamageResult r;
-    if (va.dead || va.gone) return r;
+    if (va.dead || va.gone || va.handle == boss_.handle) return r;
     r.valid = true;
     // Figuren ohne Werte (unsichtbare Gegner) bekommen 1 Lebenspunkt, damit sie besiegbar sind (eigene Regel aus
     // game/damage.h).
@@ -760,11 +760,12 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
     v.alarmed = true;
     // Eigene Regel: ein angehaltener Feind (freeze_enemy, fn_1) wacht auf, wenn er getroffen wird; ausgenommen der
     // Übungskampf und Figuren mit festem Ziel (char_attack), die das Skript führt. Gilt für Hiebe, Pfeile und Zauber.
-    if (!v.ai && !v.forced && !(v.type & kTypeSparring) && side(va.handle) == Side::Foe) v.ai = true;
+    // Endgegner nicht: ihr Auftritt beginnt erst mit fn_2 (combat_boss.cpp).
+    if (!v.ai && !v.forced && !(v.type & kTypeSparring) && side(va.handle) == Side::Foe && !boss_kind(v)) v.ai = true;
     if (v.ai && !v.forced && !v.target && aa) v.target = source;
     if (hp <= 0) {
         kill(v, va);
-        r.killed = true;
+        r.killed = va.dead;
         return r;
     }
     if (!animate) return r;
@@ -800,7 +801,7 @@ int CombatSystem::heal(int32_t target, int amount) {
 }
 
 void CombatSystem::kill(Fighter& f, Actor& a) {
-    if (a.dead) return;
+    if (a.dead || boss_survives(f, a)) return;
     a.dead = true;
     a.engaged = 0;
     a.follow = 0;
@@ -1005,7 +1006,8 @@ bool CombatSystem::script_call(uint32_t function, const int32_t* args, size_t ar
         }
         return true;
     case 1:  // fn_1(Figur, -1): nach create_enemy, Figur hält still bis fn_2 (davhouse: Großvater, Fuge, Grunts)
-        if (fa(f, a) && argc >= 2 && args[1] == -1) {
+        // Das Argument ist eine Maske der Module; 4 ist die KI der Endgegner (spires/window).
+        if (fa(f, a) && argc >= 2 && (args[1] == -1 || ((args[1] & 4) && boss_kind(*f)))) {
             f->ai = false;
             f->alarmed = false;
             if (!f->forced) a->engaged = 0;

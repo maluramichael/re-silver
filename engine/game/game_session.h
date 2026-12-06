@@ -158,6 +158,8 @@ public:
     Story& story() { return *story_; }
     // Truhen in verlassenen Räumen (game/char_history.h).
     const CharHistory& history() const { return *history_; }
+    // Modell, mit dem die Figur gezeichnet wird: das eigene oder das aus Funktion 141.
+    const std::string& model_of(const Actor& a) const;
     // Unsichtbare Figur (Funktion 170): nicht gezeichnet, nicht anklickbar.
     bool hidden(int32_t actor) const {
         return (vars_.object_field(actor, GameVars::kObject, GameVars::kObjectMarks) & GameVars::kObjectHidden) != 0;
@@ -329,6 +331,8 @@ std::unique_ptr<CharScripts> charscripts_;  // Befehlslisten der Figuren (263, 2
     int scroll_x_ = 0, scroll_y_ = 0;
     bool force_scroll_ = false;
     int force_x_ = 0, force_y_ = 0;
+    int32_t force_speed_ = 0;   // Kamerafahrt 287/288: Pixel je Takt in 16.16, 0 = Zwangsrollen (255)
+    int32_t force_follow_ = 0;  // Figur, hinter der die Fahrt herfährt
     int32_t input_system_ = 1;
     std::string pending_room_;
     int pending_arrival_ = -1;

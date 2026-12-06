@@ -85,6 +85,11 @@ public:
     int32_t char_remove_magic_and_weapons(int32_t char_ptr) override;
     int32_t put_item_in_position(int32_t position_ptr, int32_t item_id, int32_t flag1, int32_t flag2) override;
     int32_t get_char_item_if_equiped(int32_t char_ptr, int32_t item_type) override;
+    int32_t fn_141(int32_t char_ptr, int32_t handle_kind) override;
+    int32_t fn_142() override;
+    int32_t fn_209(int32_t line_ptr) override;
+    int32_t set_input_sys_2_if_pos_occupied(int32_t position_ptr, int32_t speed) override;  // 287
+    int32_t fn_288(int32_t target_ptr, int32_t speed) override;
     int32_t fn_170(int32_t char_ptr) override;
     int32_t fn_175(int32_t a0) override;
     int32_t get_char_item_if_exists(int32_t char_ptr, int32_t item_type) override;
@@ -192,6 +197,7 @@ private:
     size_t list_pos_ = 0;  // Aufzählung der Gruppe (get_david_char, get_next_char_from_list)
     friend class SaveAccess;  // game/savegame.cpp
     Actor* actor(int32_t char_ptr) const;
+    void pan_to(const Vec3& p, int32_t speed, int32_t follow);  // 287, 288
     void join_if_hero(Actor& a, const std::string& id);  // Vorsilbe h ohne Punkt: in die Gruppe (bis 3)
     void handled(uint32_t function);
     int32_t placeholder(uint32_t function, const int32_t* args, size_t argc);

@@ -486,6 +486,22 @@ SILVER_TEST_DATA(items_companion_keeps_stats) {
     check(l.items.equipped("sekune", EquipSlot::Weapon) != nullptr, "Ausrüstung im Lager behalten");
 }
 
+// 141 und 142 (palace): David trägt das Modell von nemdave, die Gruppe verliert ihr Inventar; 65536 macht das Aussehen
+// rückgängig.
+SILVER_TEST_DATA(items_nemesis_identity) {
+    World w(game_dir);
+    w.s.start_in("verdante/davhouse", -1, 2);
+    w.items.give("david", 16);
+    const std::string own = w.s.model_of(w.david());
+    w.api.fn_142();
+    check(w.items.hero_items("david").empty(), "Inventar leer");
+    w.api.fn_141(w.david_handle(), 0xc40000);
+    check(w.s.model_of(w.david()) == "chars/nemdave/nemdave.chr", "Modell " + w.s.model_of(w.david()));
+    check(ItemSystem::hero_key(w.david()) == "david", "Rucksack bleibt der von David");
+    w.api.fn_141(w.david_handle(), 65536);
+    check(w.s.model_of(w.david()) == own, "wieder David");
+}
+
 // Story-Gegenstände (Handbuch S. 9: an Türen und im Hintergrund). rain/wiztower Zustand 2: Ausgang 0 ist verschlossen
 // (door_key.sct: Zauberhorn 99, Merker 0); der Klick setzt CLICKED_DOOR, Skript 7 bläst das Horn, nimmt es und
 // schließt auf.

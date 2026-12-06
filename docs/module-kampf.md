@@ -244,9 +244,23 @@ Belegt an der Exe (GOG 1.23):
 - 43 `char_walk_to_door` (`0x49cc20`) geht zu Punkt B des Türsatzes (jenseits der Schwelle), ohne den Raum zu verlassen.
 - 51, 68, 221 (`0x4cc9e0`, `0x4cca20`, `0x4cd4f0`): Gefährten merken, Liste leeren, wieder holen; `remove_char` (`0x49fa40`) entfernt auch Gefährten.
 
-Vermutet oder vereinfacht: Auftritt ohne Flug (apocalypse steht sofort am letzten Punkt der Flugbahn `0x6b82fc`, dragade steigt nicht ab; das Original wartet im Abstieg auf einen Zähler von 600, `0x45359c`, in spires/window führt der Spieler hier also früher). Eine mit `create_char` oder `create_enemy` angelegte Figur mit Vorsilbe `h` tritt der Gruppe bei (s_throne holt Sekune).
+Auftritte und zweites Leben (Karte 3479, `game/combat_boss.cpp`, je Auftritt eine Liste von Schritten):
 
-Offen: Flüge, Luftangriffe und das zweite Leben von apocalypse (Rückruf `0x456b60`: beim ersten Tod 1 Lebenspunkt und weiter); Ausweichen von Silber vor Geschossen (209, `0x478630`); Aussehen von Nemesis-David (141, 142); Kameraschwenks 287, 288; `fn_1` mit anderen Masken als -1.
+- Die Endgegner-KI ist Modul 2 der Figur: `fn_1` nimmt eine Maske der 14 Module (`0x450c70`, `0x450db0`), `fn_1(x, 4)` hält sie an, `fn_2` gibt sie frei. Belegt an der Exe; für gewöhnliche Gegner wertet die Engine weiter nur -1 aus.
+- apocalypse (`0x4556e0`), belegt: Abheben, Flugpunkte `0x6b8040`, Landung, `resume_conversation`, nach dem Dialog `set_input_system(1)`, dann `0x6b8178` und `0x6b82fc` zum Boden. Erster Tod (Rückruf `0x456b60`): 1 Lebenspunkt, Todesbild, Flug nach `0x6b82d8`, 90 Takte; erst der zweite Tod zählt (Kampfzustand 2 im Spielstand). Test `combat_apocalypse_second_life`.
+- dragade (`0x4533a0`), belegt: 1200 über seinem Platz, 600 Takte je 2 herab, Landung, nach dem Dialog Eingabe 2, Feuer, Abheben, Feueratem auf fjag (Figurnummer 0x2f0000), Eingabe 1. `get_char_state_value` meldet die Zustände 1, 2, 6, 3, 4, 7, 8; spires/window wartet auf 4. Test `combat_dragade_descends`, dazu `story_boss_dragade`.
+- Animationsplätze (belegt an den Figurenskripten): 38 Tod, 57 Abheben, 58 Landen, 59 Feuer, 131 Feuer aus der Luft; beim Fliegen steht apocalypse im Bild apocfly (`0x6b7f80`).
+
+Vermutet oder vereinfacht: Fluggeschwindigkeit 32 je Takt (der Wert steht in den Bahnen, die Einheit ist angenommen); während eines Auftritts ist der Endgegner unverwundbar (die Exe setzt das Merkbit 0x8000000 nur in Teilen davon); der Feueratem tötet fjag ohne Geschoss; nach dem zweiten Leben landet apocalypse wieder bei `0x6b82fc` und kämpft am Boden (im Original bleibt er in der Luft und schießt); dragade kämpft nach dem Auftritt wie ein gewöhnlicher Gegner. Eine mit `create_char` oder `create_enemy` angelegte Figur mit Vorsilbe `h` tritt der Gruppe bei (s_throne holt Sekune).
+
+Dazu die Skriptfunktionen des Finales:
+
+- 141 (`0x50e800`): Aussehen einer anderen Figurenart bei gleichen Werten, David als nemdave. Die Engine tauscht nur das Modell (nemdave hat dieselben allgemeinen Animationen). Test `items_nemesis_identity`.
+- 142 (`0x4f39a0`): leert das ganze Inventar der Gruppe; Gold und Pfeile bleiben in der Engine.
+- 209 (`0x478630`): 1, wenn ein Geschoss jenseits der Schwelle ist (Prüfung wie 138); palace/s_throne lässt Silver so ausweichen, viele Räume nutzen es neben 138 als Auslöser. Pfeile sind in der Engine keine Geschosse und zählen nicht.
+- 287, 288 (`0x501b60`, `0x501bf0`): Kamerafahrt zu einer Lage bzw. hinter einer Figur her, Höchsttempo in 16.16 Pixeln je Takt, Ende im mittleren Fenster von 240 Pixeln. Ohne die Beschleunigung des Originals. Test `combat_projectile_line_and_pan`.
+
+Offen, Luftangriffe von apocalypse (Zustände 0xe bis 0x14 in `0x4556e0`, gelesen, nicht nachgebaut): nach 200 Takten am Boden hebt er ab; Salven aus Abständen bei `0x6b8320` (5, 10, 8, 15 / 4, 15, 12, 7 / 3, 10, 10, 15 Takte) auf den Helden; Flug zu einem von drei Punkten (`0x6b813c`: (1300, -200, -170), (0, -200, -170), (-900, -200, -170)) und zwei Geschosse (Art 0x30) aus den Händen; dreimal bricht das Loch (FHOLE bei `0x6b835c`, fünf Stück) aus, das dem Helden am nächsten ist; Landung an einem von sieben Plätzen (`0x6b82bc`). Schaden der Geschosse und Löcher ist nicht ermittelt. Ebenso offen: die Flugangriffe von dragade (Zustand 5 ff.) und die Kamera, die apocalypse beim zweiten Flug folgt.
 
 ## Laufgruppen (Karte 3467)
 

@@ -14,8 +14,8 @@ struct Actor;
 
 // Raumobjekte (Vorsilbe b: Truhen, Mimiks) überdauern den Raumwechsel. Belegt an der Exe (GOG 1.23): sie stehen in
 // einer eigenen Liste (0x48a4e0), beim Verlassen schreibt 0x4cc4a0 jedes mit Gebiet und Raum in die Figurengeschichte
-// (0x4cbe00: Zustand, Merker, Lage, Inventar), beim Betreten entsteht es wieder, bevor das Raumskript läuft (das fragt
-// mit is_char_handle_in_level danach). Hier behält die Figur ihre Kennung, damit Objektfelder (Zustand, Schloss,
+// (0x4cbe00: Zustand, Merker, Lage, Inventar), beim Betreten entsteht es wieder; dass vor dem Raumskript, folgt aus
+// den Skripten (sie fragen in Skript 0 mit is_char_handle_in_level danach). Hier behält die Figur ihre Kennung, damit Objektfelder (Zustand, Schloss,
 // unsichtbar) und Inhalt (game/items_system.h) einfach gelten bleiben.
 class CharHistory {
 public:

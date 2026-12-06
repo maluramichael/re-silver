@@ -349,9 +349,9 @@ public:
         std::vector<SceneActor> list;
         for (const auto& kv : g.actors()) {
             const Actor& a = kv.second;
-            if (!a.set || a.set->model.empty()) continue;
+            if (g.model_of(a).empty()) continue;
             if (magic_.hidden(g, a) || g.hidden(a.handle)) continue;
-            const Model* m = model(a.set->model);
+            const Model* m = model(g.model_of(a));
             if (!m) continue;
             SceneActor sa;
             sa.model = m;

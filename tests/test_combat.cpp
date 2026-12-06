@@ -6,18 +6,23 @@
 #include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <string>
 #include <vector>
 
 #include "assets/animation.h"
 #include "assets/game_data.h"
 #include "assets/model.h"
+#include "assets/script.h"
 #include "check.h"
 #include "core/file.h"
 #include "game/combat.h"
 #include "game/dialog_runner.h"
+#include "game/game_api_impl.h"
 #include "game/game_session.h"
 #include "game/input.h"
+#include "game/magic.h"
+#include "game/savegame.h"
 #include "gamedata/rules.h"
 #include "gfx/model_draw.h"
 #include "script/vm.h"
@@ -614,4 +619,125 @@ SILVER_TEST_DATA(combat_determinism) {
         h[k] = a.s.state_hash();
     }
     check(h[0] == h[1], "zwei Läufe mit Gegner-KI und Gefährte: gleicher state_hash");
+}
+
+// Karte 3479: apocalypse steht beim ersten Tod wieder auf (1 Lebenspunkt, unverwundbar während des Flugs), erst der
+// zweite zählt, auch über einen Spielstand.
+SILVER_TEST_DATA(combat_apocalypse_second_life) {
+    GameData data(game_dir);
+    Arena a(data);
+    int32_t type = -1;
+    for (const EnemyType& e : a.cs->database()->enemies)
+        if (e.ai_kind == 19) type = e.id;
+    const int32_t h = a.cs->spawn_enemy(type, 0, ahead(a.david(), 300), 0);
+    check(h != 0, "apocalypse angelegt");
+    if (!h) return;
+    DamageInfo d;
+    d.amount = 100000;
+    a.cs->take_damage(h, d);
+    check(!a.s.actor(h)->dead && a.s.actor(h)->hp == 1, "erster Tod: 1 Lebenspunkt");
+    check(a.cs->intro_running() && a.cs->take_damage(h, d).dealt == 0, "im Flug unverwundbar");
+    bool flew = false;
+    for (int i = 0; i < 2000 && a.cs->intro_running(); ++i)
+        a.s.tick(), flew = flew || a.s.actor(h)->anim.find("apocfly") != std::string::npos;
+    check(flew, "fliegt im Bild apocfly");
+    check(!a.cs->intro_running() && a.cs->fighter(h)->ai, "kämpft wieder");
+    GameSession l(data);
+    const std::vector<uint8_t> save = save_session(a.s);
+    load_session(l, {save.data(), save.size()});
+    l.combat()->take_damage(h, d);
+    check(l.actor(h) && l.actor(h)->dead, "zweiter Tod zählt, auch nach dem Laden");
+}
+
+// dragade: fn_1(x, 4) hält ihn, fn_2 lässt ihn aus 1200 Höhe herabsteigen (600 Takte), danach führt der Spieler;
+// get_char_state_value meldet unterwegs den Zustand der Exe, spires/window wartet auf 4.
+SILVER_TEST_DATA(combat_dragade_descends) {
+    GameData data(game_dir);
+    Arena a(data);
+    const int32_t h = a.cs->spawn_enemy(208, 0, ahead(a.david(), 300), 0);
+    check(h != 0, "dragade angelegt");
+    if (!h) return;
+    const float ground = a.s.actor(h)->position.y;
+    int32_t r = 0;
+    const int32_t hold[] = {h, 4}, release[] = {h}, ask[] = {h, 2};
+    a.cs->script_call(1, hold, 2, r);
+    check(!a.cs->fighter(h)->ai, "fn_1(x, 4) hält ihn");
+    a.cs->script_call(2, release, 1, r);
+    a.run(2);
+    check(a.s.actor(h)->position.y > ground + 1190, fmt("hoch oben (%.0f über dem Boden)", a.s.actor(h)->position.y - ground));
+    std::vector<int32_t> states;
+    int ticks = 2;
+    for (; ticks < 3000 && a.cs->intro_running(); ++ticks) {
+        a.run(1);
+        a.cs->script_call(101, ask, 2, r);
+        if (states.empty() || states.back() != r) states.push_back(r);
+    }
+    check(ticks > 600 && !a.cs->intro_running(), fmt("Auftritt nach %.0f Takten vorbei", ticks));
+    check(std::find(states.begin(), states.end(), 4) != states.end(), "Zustand 4 gemeldet");
+    check(std::fabs(a.s.actor(h)->position.y - ground) < 1, "wieder unten");
+    check(a.s.input_system() == 1 && a.cs->fighter(h)->ai, "Spieler führt, KI an");
+}
+
+// 209: ein Geschoss jenseits der Schwelle; 287: Kamerafahrt mit festem Tempo, bis das Ziel im Fenster liegt.
+SILVER_TEST_DATA(combat_projectile_line_and_pan) {
+    GameData data(game_dir);
+    Arena a(data);
+    GameApiImpl api(a.s);
+    const Vec3 p = a.david().position;
+    // Ein Aufruf wie aus einem Raumskript: function(Adresse der Datenwörter, rest...).
+    auto call = [&](uint32_t function, std::vector<int32_t> words, const std::vector<int32_t>& rest) {
+        const uint32_t out = uint32_t(words.size());
+        words.push_back(0);
+        ScriptOperand fn;
+        fn.kind = ScriptOperandKind::Call;
+        fn.value = function;
+        ScriptExpr address;
+        address.items.resize(1);
+        address.items[0].kind = ScriptItemKind::Operand;
+        address.items[0].operand.kind = ScriptOperandKind::AddrOf;
+        fn.args.push_back(address);
+        for (int32_t v : rest) {
+            ScriptExpr e;
+            e.items.resize(1);
+            e.items[0].kind = ScriptItemKind::Int;
+            e.items[0].value = v;
+            fn.args.push_back(e);
+        }
+        ScriptStmt st;
+        st.kind = ScriptStmtKind::Assign;
+        st.assign = ScriptAssignOp::Set;
+        st.target.kind = ScriptOperandKind::Var;
+        st.target.value = out;
+        st.expr.items.resize(1);
+        st.expr.items[0].kind = ScriptItemKind::Operand;
+        st.expr.items[0].operand = fn;
+        ScriptFile f;
+        f.scripts.resize(1);
+        f.scripts[0].body.push_back(st);
+        f.data.resize(words.size() * 4);
+        std::memcpy(f.data.data(), words.data(), f.data.size());
+        ScriptVm vm(api, a.s.vars());
+        vm.load(f, a.s.room().name, a.s.room().zone);
+        vm.run(0);
+        return vm.data_var(out);
+    };
+    auto beyond = [&](float dx) {  // Schwelle quer vor oder hinter David
+        return call(209, {int32_t(p.x + dx), 0, int32_t(p.z - 1000), int32_t(p.x + dx), 0, int32_t(p.z + 1000)}, {});
+    };
+    check(beyond(-3000) + beyond(3000) == 0, "ohne Geschoss 0");
+    const int32_t foe = a.spawn(900);
+    a.s.magic().cast_scripted(a.david().handle, foe, 0, 0);
+    for (int i = 0; i < 60 && a.s.magic().projectiles().empty(); ++i) a.s.tick();
+    check(!a.s.magic().projectiles().empty(), "Geschoss unterwegs");
+    check(beyond(-3000) + beyond(3000) == 1, "genau auf einer Seite jenseits");
+
+    a.s.set_viewport({160, 120});
+    const int x0 = a.s.scroll_x(), y0 = a.s.scroll_y();
+    call(287, {int32_t(p.x + 900), int32_t(p.y), int32_t(p.z + 900)}, {65536 * 2});
+    check(api.is_not_force_scrolling() == 0, "Fahrt läuft");
+    a.run(10);
+    const int moved = std::max(std::abs(a.s.scroll_x() - x0), std::abs(a.s.scroll_y() - y0));
+    check(moved > 0 && moved <= 20, fmt("2 Pixel je Takt (%.0f in 10 Takten)", moved));
+    for (int i = 0; i < 3000 && !api.is_not_force_scrolling(); ++i) a.s.tick();
+    check(api.is_not_force_scrolling() == 1, "Fahrt endet");
 }
