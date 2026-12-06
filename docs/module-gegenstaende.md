@@ -55,7 +55,8 @@ Stapel (eigene Regel nach Handbuch S. 11 "the amount you are carrying"): Nahrung
 | 229 | `toggle_or_use_char_item(Figur, Gegenstand)` | Held: benutzen wie im Kreismenü; andere Figur: ausrüsten umschalten | Name nach Katalog |
 | 247 | `fn_247(Kugel, Stufe)` | Stufe der Kugel setzen | vermutet: Blitz mit 1 und 2 in s_throne, teleroom |
 | 249 | `fn_249(Gegenstand, 100)` | Gegenstand oben rechts zeigen (Handbuch S. 9), Dauer in Takten | vermutet: folgt in allen 11 Aufrufen direkt auf ein Geben |
-| 253 | `fn_253(Figur, Gegenstand)` | Platzhalter | offen |
+| 253 | `char_unequip_item(Figur, Gegenstand)` | legt den ausgerüsteten Gegenstand ab (Karte 3295) | vermutet nach Namen und dem Warten auf `!get_char_item_if_equiped` |
+| 134, 272 | `get_party_gold()`, `set_party_gold(Gold)` | Gold der Gruppe lesen und setzen (Karte 3295) | belegt an dockside: unter 300 "heroes have no money", sonst "go to deadgate", Abzug über `set_party_gold(get_party_gold() - 300)`; Test `items_ferry_to_deadgate` |
 
 Wenn eine Figur nicht auflösbar ist und das Argument 0 lautet (`gamevar control_char_p` ohne Wert), gilt der gesteuerte Held (eigene Wahl).
 
@@ -137,4 +138,4 @@ Vermutet: Bedeutung der Funktionen 96, 175, 182, 202, 247, 249; Bit 0 als "ausge
 
 Eigene Regel: Anfangsausrüstung Davids; Stapeln; Reichweite beim Aufheben; Fundorte bleiben leer; Händler mit unbegrenzten Waren; Schlüssel bleiben; Lage der Fenster.
 
-Offen: 253; `universal_inventory_p`; Merker und Lage in `door_key.sct`; verschlossene Truhen; mehrere Helden mit demselben Spezialangriff (Handbuch S. 12, hier ein Stück je Held); ob das Spiel bei offenem Kreismenü anhält (hier läuft es weiter); Story-Gegenstände an Türen und im Hintergrund benutzen (Handbuch S. 9); Gegnerausrüstung aus chartemp beim Anlegen (Aufgabe des Kampfs: `give_actor` steht bereit).
+Offen: `universal_inventory_p`; Merker und Lage in `door_key.sct`; verschlossene Truhen; mehrere Helden mit demselben Spezialangriff (Handbuch S. 12, hier ein Stück je Held); ob das Spiel bei offenem Kreismenü anhält (hier läuft es weiter); Story-Gegenstände an Türen und im Hintergrund benutzen (Handbuch S. 9); Gegnerausrüstung aus chartemp beim Anlegen (Aufgabe des Kampfs: `give_actor` steht bereit).

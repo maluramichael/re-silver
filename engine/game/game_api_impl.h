@@ -93,6 +93,8 @@ public:
     int32_t fn_247(int32_t a0, int32_t a1) override;
     int32_t fn_249(int32_t a0, int32_t a1) override;
     int32_t fn_253(int32_t a0, int32_t a1) override;
+    int32_t fn_134() override;
+    int32_t fn_272(int32_t a0) override;
 
     // Skriptfunktionen ohne eigene Methode: zuerst der Kampf (CombatSink::script_call), sonst NullApi.
     int32_t unhandled(uint32_t function, const int32_t* args, size_t argc) override;

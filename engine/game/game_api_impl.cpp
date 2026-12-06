@@ -561,6 +561,14 @@ int32_t GameApiImpl::fn_249(int32_t a0, int32_t a1) {
     return item(249, a, 2);
 }
 
+// 134 get_party_gold und 272 set_party_gold: das Gold der Gruppe liegt im ItemSystem (dockside, tavern01, rayalley).
+int32_t GameApiImpl::fn_134() { return item(134, nullptr, 0); }
+
+int32_t GameApiImpl::fn_272(int32_t a0) {
+    const int32_t a[] = {a0};
+    return item(272, a, 1);
+}
+
 int32_t GameApiImpl::fn_253(int32_t a0, int32_t a1) {
     const int32_t a[] = {a0, a1};
     return item(253, a, 2);

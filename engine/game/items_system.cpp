@@ -897,8 +897,22 @@ bool ItemSystem::item_call(GameSession& s, const GameApiImpl& api, uint32_t fn, 
         }
         return true;
     }
+    case 134:  // get_party_gold(): Gold der Gruppe (belegt an dockside: kleiner als 300 gleich kein Geld)
+        result = state_.gold;
+        return true;
+    case 272:  // set_party_gold(Gold): Argument ist immer get_party_gold() minus Preis (dockside, tavern01, rayalley)
+        state_.gold = std::max(0, arg(0));
+        return true;
+    case 253: {  // char_unequip_item(Figur, Gegenstand): ausgerüsteten Gegenstand ablegen (s_throne: Blitz nach dem
+                 // Schuss auf William, teleroom, h_camptp: Sekune vor dem Pfeilholen; belegt am Warten auf
+                 // !get_char_item_if_equiped, Wirkung vermutet nach dem Namen)
+        if (ItemInstance* it = state_.find(arg(1))) {
+            if (it->place == ItemPlace::Hero || it->place == ItemPlace::Actor) it->equipped = false;
+        }
+        return true;
+    }
     default:
-        return false;  // 253 und andere: offen, Platzhalter
+        return false;  // übrige: offen, Platzhalter
     }
 }
 

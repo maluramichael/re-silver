@@ -12,6 +12,7 @@
 #include "check.h"
 #include "core/file.h"
 #include "game/combat.h"
+#include "game/dialog_runner.h"
 #include "game/game_api_impl.h"
 #include "game/game_session.h"
 #include "game/items_data.h"
@@ -290,6 +291,37 @@ SILVER_TEST_DATA(items_chest_stays_closed_until_opened) {
     check(c->frame >= c->anim_frames - 1, fmt("offen: Deckel auf dem letzten Bild (%.0f)", c->frame));
 }
 
+// Karte 3295: Überfahrt nach Deadgate. dockside Zustand 5: der Kapitän wartet; wer ihn anspricht und 300 Gold hat, fährt
+// mit Ja nach deadgate/shipdock (Gold 300 weniger); ohne Gold sagt er es und bleibt (SCRIPT_20, silver-sct dockside).
+SILVER_TEST_DATA(items_ferry_to_deadgate) {
+    for (int gold : {0, 300}) {
+        World w(game_dir);
+        w.s.start_in("verdante/dockside", -1, 5);
+        if (gold) w.items.give("david", ItemSystem::kGold, gold);
+        int32_t captain = 0;
+        for (const auto& kv : w.s.actors())
+            if (kv.second.id == "ncaptain") captain = kv.second.handle;
+        check(captain != 0, "dockside Zustand 5: Kapitän da");
+        if (!captain) return;
+        w.s.submit(Command::talk(captain));
+        bool went = false;
+        int answered = 0;
+        for (int i = 0; i < 4000 && !went; ++i) {
+            const DialogRunner& d = w.s.dialog();
+            if (d.phase() == DialogPhase::Question && answered < 1) w.s.submit(Command::dialog_answer(true)), ++answered;
+            else if (d.phase() == DialogPhase::Line && i % 40 == 0) w.s.submit(Command::simple(Command::Kind::DialogNext));
+            w.s.tick();
+            went = w.s.room().name == "deadgate/shipdock";
+        }
+        if (gold) {
+            check(went, "mit 300 Gold: Überfahrt nach deadgate/shipdock");
+            check(w.items.state().gold == 0, "300 Gold bezahlt");
+        } else {
+            check(!went && w.s.room().name == "verdante/dockside", "ohne Gold: keine Überfahrt");
+        }
+    }
+}
+
 // Welche Figuren halten Bild 0? Nur Truhen (Vorsilbe b). Lerche, Hirsch, Lloyd, Baumgeist haben auch ein Stehen ohne
 // Schleifenkennzeichen (belegt am Lauf über alle Figuren), laufen aber wie bisher (Original offen).
 SILVER_TEST_DATA(items_stand_without_loop) {
@@ -336,6 +368,18 @@ SILVER_TEST_DATA(items_key_opens_exit) {
 
 // Alle festen Gegenstandsnummern aus allen Raumskripten und Gegnereinträgen sind erzeugbar: Eintrag in item_table,
 // Kennung beim Geben, Modell- und Symboldatei, wo eine genannt ist.
+// Karte 3295: fn_253 char_unequip_item legt einen ausgerüsteten Gegenstand ab (s_throne wartet danach auf
+// !get_char_item_if_equiped).
+SILVER_TEST_DATA(items_unequip_fn253) {
+    World w(game_dir);
+    w.s.start_in("gno/boilarea");
+    const int32_t uid = w.items.give("david", 16, 1, true);
+    check(w.items.state().find(uid)->equipped && w.api.get_char_item_if_equiped(w.david_handle(), 16) != 0, "Kurzschwert ausgerüstet");
+    w.api.fn_253(w.david_handle(), uid);
+    check(!w.items.state().find(uid)->equipped && w.api.get_char_item_if_equiped(w.david_handle(), 16) == 0, "fn_253: abgelegt");
+    check(w.items.state().find(uid)->place == ItemPlace::Hero, "bleibt im Rucksack");
+}
+
 SILVER_TEST_DATA(items_all_script_numbers) {
     Shared& sh = shared(game_dir);
     World w(game_dir);
