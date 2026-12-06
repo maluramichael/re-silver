@@ -31,7 +31,8 @@ constexpr uint32_t kSaveVersion = 1;
 // Version 6 (02.12.2026): Handlung (game/story.h: Eingangstür, besuchte Räume, Karte, Türmerker, 193), Raumvariante
 // des geladenen Raums, Raumgedächtnis als drei Ganzzahlen statt Lage. Ältere bleiben lesbar.
 // Version 9 (06.12.2026): zurückgestellte Gefährten (51, 221) hinter der Handlung. Ältere bleiben lesbar.
-constexpr uint32_t kSessionStateVersion = 9;  // 7: Befehlslisten der Figuren (game/char_script.h)
+// Version 10 (06.12.2026): je Eintrag, ob er im Rebellenlager wartet (game/camp.h). Ältere bleiben lesbar.
+constexpr uint32_t kSessionStateVersion = 10;  // 7: Befehlslisten der Figuren (game/char_script.h)
 
 // Plätze: das Handbuch (S. 4) nennt keine Zahl, sagt aber "To scroll through the saved game slots, use the up and
 // down cursor keys", also mehr Plätze als die Liste auf einmal zeigt. 20 ist eigene Wahl (offen).

@@ -3,6 +3,7 @@
 // game/story_api.cpp; hier der Zustand und der Raumwechsel.
 #include "game/story.h"
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
@@ -179,6 +180,7 @@ void Story::reset() {
     movie_.clear();
     ended_ = false;
     door_flags_.clear();
+    away_.clear();
     redirect_actor_ = 0;
     redirect_ = SceneChange();
     has_change_ = false;
@@ -352,8 +354,18 @@ bool Story::travel(int place) {
 
 std::vector<std::string> Story::take_kept_chars() {
     std::vector<std::string> out;
-    out.swap(kept_);
+    for (const Away& a : away_)
+        if (!a.camp) out.push_back(a.id);
+    leave_camp(0);
     return out;
+}
+
+void Story::leave_camp(int32_t camp) {
+    away_.erase(std::remove_if(away_.begin(), away_.end(), [camp](const Away& a) { return a.camp == camp; }), away_.end());
+}
+
+bool Story::in_camp(int32_t camp) const {
+    return std::any_of(away_.begin(), away_.end(), [camp](const Away& a) { return a.camp == camp; });
 }
 
 void Story::write_state(std::vector<uint8_t>& out) const {
@@ -367,8 +379,9 @@ void Story::write_state(std::vector<uint8_t>& out) const {
     for (const auto& kv : door_flags_) o.str(kv.first.first), o.i32(kv.first.second), o.i32(kv.second);
     o.i32(redirect_actor_);
     o.scene(redirect_);
-    o.i32(int32_t(kept_.size()));  // Version 9
-    for (const std::string& id : kept_) o.str(id);
+    o.i32(int32_t(away_.size()));  // Version 9
+    for (const Away& a : away_) o.str(a.id);
+    for (const Away& a : away_) o.i32(a.camp);  // Version 10
 }
 
 void Story::read_state(ByteView in, bool apply) {
@@ -386,9 +399,11 @@ void Story::read_state(ByteView in, bool apply) {
     }
     const int32_t redirect_actor = r.i32();
     SceneChange redirect = r.scene();
-    std::vector<std::string> kept;
+    std::vector<Away> away;
     if (r.remaining() != 0)  // ab Version 9
-        for (size_t n = r.count(4); n > 0; --n) kept.push_back(r.str());
+        for (size_t n = r.count(4); n > 0; --n) away.push_back({r.str(), 0});
+    if (r.remaining() != 0)  // ab Version 10
+        for (Away& a : away) a.camp = r.i32();
     if (r.remaining() != 0) throw std::runtime_error("Handlung im Spielstand: Daten hinter dem Zustand");
     if (!apply) return;
     reset();
@@ -399,7 +414,7 @@ void Story::read_state(ByteView in, bool apply) {
     door_flags_ = std::move(flags);
     redirect_actor_ = redirect_actor;
     redirect_ = redirect;
-    kept_ = std::move(kept);
+    away_ = std::move(away);
 }
 
 uint64_t Story::hash() const {
@@ -411,7 +426,7 @@ uint64_t Story::hash() const {
     fnv(h, ended_ ? 1 : 0);
     for (const auto& kv : door_flags_) fnv(h, kv.first.first), fnv(h, kv.first.second), fnv(h, kv.second);
     fnv(h, redirect_actor_);
-    for (const std::string& id : kept_) fnv(h, id);
+    for (const Away& a : away_) fnv(h, a.id), fnv(h, a.camp);
     fnv(h, has_change_ ? 1 : 0);
     if (has_change_) fnv(h, change_.room);
     return h;

@@ -58,7 +58,6 @@ public:
     int32_t get_char_z(int32_t char_ptr) override;
     int32_t create_char(int32_t pos_ptr, int32_t char_string_id, int32_t face, int32_t init_state) override;
     int32_t is_char_at_pos(int32_t char_ptr, int32_t pos_ptr, int32_t radius) override;
-    int32_t fn_299(int32_t char_ptr, int32_t line_ptr) override;  // is_char_past_line
     int32_t fn_258(int32_t door) override;                        // abgewählte Gefährten ins Lager (game/camp.h)
     int32_t remove_char(int32_t char_ptr) override;
     int32_t load_anim(int32_t anim_name_ptr) override;

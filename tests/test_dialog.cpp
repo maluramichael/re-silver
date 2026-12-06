@@ -20,6 +20,7 @@
 #include "game/dialog_runner.h"
 #include "game/game_session.h"
 #include "game/input.h"
+#include "game/story.h"
 #include "script/game_vars.h"
 #include "ui/dialog_box.h"
 
@@ -434,6 +435,12 @@ SILVER_TEST_DATA(dialog_companions_return_to_camp) {
     s.camp().send(0);  // verdante/vivhouse Skript 5: f258(0)
     for (int i = 0; i < 1500 && s.actor(sek); ++i) skip(1);
     check(!s.actor(sek), "Sekune hat den Raum durch Ausgang 0 verlassen");
+    std::vector<uint8_t> saved;
+    s.story().write_state(saved);
+    GameSession loaded(data);
+    loaded.story().read_state({saved.data(), saved.size()}, true);
+    check(loaded.story().in_camp(786432) && loaded.story().take_kept_chars().empty(),
+          "im Spielstand: wartet im Lager, 221 holt sie nicht");
 
     auto waiting = [&s]() {
         std::vector<const Actor*> out;

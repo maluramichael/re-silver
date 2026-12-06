@@ -664,8 +664,13 @@ void GameSession::enter_room(const std::string& name, int arrival_exit, bool pla
     ++room_changes_;
 }
 
-// Steuerwort der Raumanimationen (RoomAnim::flag_ptr): 1 startet eine wartende, -1 meldet das Ende (game/story.h).
-// Wort 1 des Satzes ist die laufende Bildnummer (Exe 0x506f10; palace/s_throne wartet auf Bild 49 von blood_a).
+void GameSession::update_control_char() {
+    if (const Actor* p = primary_actor()) vars_.set_global(GameVars::kControlChar, p->handle);
+}
+
+// Steuersatz der Raumanimationen (RoomAnim::flag_ptr): Wort 0 gleich 1 startet eine wartende, -1 meldet das Ende
+// (game/story.h); Wort 1 ist das laufende Bild (Exe 0x506f10; palace/s_throne wartet auf Bild 49 von blood_a,
+// rain/adesew02 auf 149).
 void GameSession::update_room_anim_flags() {
     if (!vm_->loaded()) return;
     for (RoomAnim& r : room_anims_) {
@@ -681,9 +686,11 @@ void GameSession::update_room_anim_flags() {
             if (v == 1) r.paused = false, r.start_tick = tick_;
             continue;
         }
-        const int frame = int(double(tick_ - r.start_tick) * 1000.0 / kTicksPerSecond / r.frame_ms);
-        if (r.frames > 0 && vm_->is_data_address(r.flag_ptr + 4))
+        const double ms = double(tick_ + 1 - r.start_tick) * 1000.0 / kTicksPerSecond;
+        if (r.frames > 0 && r.frame_ms > 0 && vm_->is_data_address(r.flag_ptr + 4)) {
+            const int frame = int(ms / r.frame_ms);
             vm_->write_word(r.flag_ptr, 1, r.loop ? frame % r.frames : std::min(frame, r.frames - 1));
+        }
         if (r.loop || v == -1) continue;
         if (ms >= double(r.frames) * r.frame_ms) vm_->write_word(r.flag_ptr, 0, -1);
     }

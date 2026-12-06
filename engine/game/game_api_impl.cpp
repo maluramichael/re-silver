@@ -94,6 +94,7 @@ int32_t GameApiImpl::create_char(int32_t pos_ptr, int32_t char_string_id, int32_
     }
     if (!a) {
         a = &s_.create_actor(id, pos, float(face));
+        if (lower_ascii(id)[0] == 'b') s_.vars_.set_object_field(a->handle, GameVars::kObject, GameVars::kObjectState, init_state);
         if (is_david && !s_.david_) {
             // Neues Spiel nach dem Vorspiel (verdante/dockside ohne David, game/story.h): davhouse act1 legt David an,
             // er wird David und primärer Held.
@@ -176,17 +177,6 @@ int32_t GameApiImpl::fn_258(int32_t door) {
     handled(258);
     s_.camp().send(door);
     return 0;
-}
-
-// 299: steht die Figur jenseits der Linie A nach B (6 Wörter, Draufsicht)? Belegt an der Exe (0x495290): kein Quader,
-// sondern das Vorzeichen von (B - A) x (Figur - A). rain/wiztower prüft so, ob der Held vor der Tür steht.
-int32_t GameApiImpl::fn_299(int32_t char_ptr, int32_t line_ptr) {
-    handled(299);
-    const Actor* c = actor(char_ptr);
-    if (!c || !vm().is_data_address(line_ptr)) return 0;
-    auto w = [&](int i) { return float(vm().read_word(line_ptr, i)); };
-    const float ax = w(0), az = w(2), bx = w(3), bz = w(5);
-    return (bx - ax) * (c->position.z - az) - (bz - az) * (c->position.x - ax) > 0 ? 1 : 0;
 }
 
 int32_t GameApiImpl::char_turn_to_pos(int32_t char_ptr, int32_t pos_ptr) {

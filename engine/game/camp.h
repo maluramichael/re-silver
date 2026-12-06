@@ -7,8 +7,8 @@ namespace silver::game {
 class GameSession;
 
 // Abgewählte Gefährten gehen ins Rebellenlager und warten dort an ihrem Platz aus valid_hero_list_p (Handbuch S. 15,
-// belegt an der Exe 0x4a0950, 0x4cdc30, 0x4cbc90; docs/module-dialoge.md). Wer wartet, steht als Raumgedächtnis des
-// Lagers im Spielstand (Kennung minus Figurnummer, wie das Original die Figur in den Raum des Lagers speichert).
+// belegt an der Exe 0x4a0950, 0x4cdc30, 0x4cbc90; docs/module-dialoge.md). Wer wartet, steht bei der Handlung neben den
+// zurückgestellten Gefährten (Story::keep_char).
 class Camp {
 public:
     static constexpr const char* kRoom = "haven/h_camptp";

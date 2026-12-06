@@ -4,20 +4,14 @@
 
 #include "core/log.h"
 #include "game/game_session.h"
+#include "game/story.h"
 #include "gamedata/game_database.h"
 
 namespace silver::game {
 
-namespace {
-
-// Schlüssel im Raumgedächtnis des Lagers; die Skripte benutzen nur Kennungen ab 0.
-std::pair<std::string, int32_t> key(int32_t handle_id) { return {Camp::kRoom, -handle_id}; }
-
-}  // namespace
-
 void Camp::chosen(const std::vector<int32_t>& selected, const std::vector<int32_t>& deselected) {
     for (int32_t h : selected)
-        if (const Actor* a = s_.actor(h)) s_.room_memory_.erase(key(a->handle_id));
+        if (const Actor* a = s_.actor(h)) s_.story().leave_camp(a->handle_id);
     leaving_ = deselected;
 }
 
@@ -26,7 +20,8 @@ void Camp::send(int door) {
     for (int32_t h : leaving_) {
         Actor* a = s_.find(h);
         if (!a || !s_.room_) continue;
-        s_.room_memory_[key(a->handle_id)] = {1, 0, 0};
+        s_.story().leave_camp(a->handle_id);
+        s_.story().keep_char(a->id, a->handle_id);
         if (door >= 0) {
             const RoomExit* e = s_.room_->exit(door);
             if (!e) continue;
@@ -45,7 +40,7 @@ void Camp::populate() {
     const GameDatabase* db = s_.characters().database();
     if (!db || !s_.room_ || s_.room_->name != kRoom) return;
     for (const CampSpot& p : db->camp_spots) {
-        if (!s_.room_memory_.count(key(p.handle))) continue;
+        if (!s_.story().in_camp(p.handle)) continue;
         bool there = false;
         for (const auto& kv : s_.actors()) there = there || kv.second.handle_id == p.handle;
         if (there) continue;  // in der Gruppe oder vom Raumskript angelegt (Zustand 1: nsekune)

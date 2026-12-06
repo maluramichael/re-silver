@@ -77,10 +77,14 @@ public:
     void play_movie(const std::string& rel);                                 // 203, 204
     void end_game();                                                         // 38
     void show_map();                                                         // 11
-    // Gefährten, die ein Skript zurückstellt (51 vor remove_char, palace/s_throne) und später wiederholt (221,
-    // outro/e_throne); 68 vergisst sie. Gemerkt wird die Kennung (Werte und Gegenstände: docs/module-handlung.md).
-    void keep_char(const std::string& id) { kept_.push_back(id); }
-    std::vector<std::string> take_kept_chars();
+    // Gefährten außerhalb der Gruppe, eine Liste wie die Figurengeschichte der Exe (0x4cc9e0, 0x4cbc90). camp 0 =
+    // zurückgestellt (51 vor remove_char, palace/s_throne; 221 holt sie wieder, outro/e_throne; 68 vergisst sie),
+    // sonst Figurnummer: wartet im Rebellenlager (game/camp.h). Gemerkt wird die Kennung (Werte und Gegenstände:
+    // docs/module-handlung.md).
+    void keep_char(const std::string& id, int32_t camp = 0) { away_.push_back({id, camp}); }
+    std::vector<std::string> take_kept_chars();  // nur die zurückgestellten
+    void leave_camp(int32_t camp);
+    bool in_camp(int32_t camp) const;
 
     // Klick auf eine Klickfläche des Raums (game/room.h RoomZone): Spielvariable global_zone_type = Art (das Skript
     // setzt sie nach dem Auswerten selbst auf 0, gno/teleroom). Aufruf zwischen zwei Takten aus der Ansicht.
@@ -120,7 +124,11 @@ private:
     std::map<std::pair<std::string, int>, int32_t> door_flags_;
     // 193 an einen Helden, der gerade durch einen Ausgang geht: nach dem Ausgang in diesen Raum.
     int32_t redirect_actor_ = 0;
-    std::vector<std::string> kept_;
+    struct Away {
+        std::string id;
+        int32_t camp;
+    };
+    std::vector<Away> away_;
     SceneChange redirect_;
     bool has_change_ = false;
     SceneChange change_;

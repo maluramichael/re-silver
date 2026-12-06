@@ -48,6 +48,9 @@ public:
     static constexpr uint32_t kSceneInfo = 9;
     static constexpr uint32_t kRoomState = 8;      // scene_info_p + 8
     static constexpr uint32_t kRoomCleared = 44;   // scene_info_p + 44
+    // scene_info_p + 12 + 4 * Ausgang: Türmerker (belegt, 0x500390 und 0x4aa560). Bit 0 = verschlossen.
+    static constexpr uint32_t door_field(int exit) { return 12u + 4u * uint32_t(exit); }
+    static constexpr int32_t kDoorLocked = 1;
     static constexpr uint32_t kSmackObject = 11;   // smack_object_p: Raumanimation in script_object
     static constexpr uint32_t kSmackFlags = 8;     // smack_object_p + 8: zweites Argument von play_2d_anim
 

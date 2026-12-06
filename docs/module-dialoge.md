@@ -71,7 +71,7 @@ Offen: 302 ist nicht gebaut (die Engine speichert jederzeit über das Menü), da
 
 Aufrufer von 258 (alle Räume mit `+`-Dialog): verdante/vivhouse und rain/tavern01 mit 0, verdante/undermil mit 1, monarea/location mit 3, haven/h_camptp Skripte 55 bis 59 mit -1 (Gespräch mit einem Wartenden).
 
-Die Engine merkt die Wartenden im Raumgedächtnis des Lagers (damit im Spielstand) und stellt sie beim Betreten an ihre Plätze, außer das Raumskript legt sie selbst an (Zustand 1: nsekune). Wer wieder gewählt wird, verlässt das Lager. Test `dialog_companions_return_to_camp`.
+Die Engine merkt die Wartenden bei der Handlung in derselben Liste wie die für das Finale zurückgestellten Gefährten (`Story::keep_char`, Spielstand ab Version 10) und stellt sie beim Betreten an ihre Plätze, außer das Raumskript legt sie selbst an (Zustand 1: nsekune). Wer wieder gewählt wird, verlässt das Lager. Test `dialog_companions_return_to_camp`.
 
 ## Klick auf eine Figur
 
