@@ -93,7 +93,7 @@ Weitere Belege aus derselben Übung: `fn_55(Figur, 26)` ist Ausweichen ("dodge")
 | 25 | `func_19(Figur, Ziel)` | zum Ziel gehen, 120 davor stehen | vermutet: davhouse wartet danach mit `is_char_at_pos(..., 300)` |
 | 109, 223 | `func_6d`, `resume_conversation` | `DialogRunner` (`docs/module-dialoge.md`) | Beleg: `grafug` hat BREAK1, BREAK2, ..., das Skript wartet nach `start_dialog` auf 1, nach jedem `resume_conversation` auf 2, 3, 4; der Übungskampf läuft damit durch (Test) |
 
-Nicht umgesetzt: die Bereichsprüfungen `func_d1`/`func_8a` (wecken in swamp7 die Sumpfwesen; ohne sie wachen angehaltene Feinde erst auf, wenn sie getroffen werden, eigene Regel), Gegnergeneratoren `run_enemy_generator` (164) und `run_wandering_generator` (165), `fn_23` (func_17, vermutet "drehe dich zu"), Fallenlassen von Gegenständen (`EnemyItem::dropped`).
+Nicht umgesetzt: die Bereichsprüfungen `func_d1`/`func_8a` (wecken in swamp7 die Sumpfwesen; ohne sie wachen angehaltene Feinde erst auf, wenn sie getroffen werden, eigene Regel), `fn_23` (func_17, vermutet "drehe dich zu"), Fallenlassen von Gegenständen (`EnemyItem::dropped`).
 
 ## Grundwaffe und Ausrüstung
 
@@ -220,7 +220,7 @@ Vermutet: Trefferbild aus Wort 5 (Gegenprobe am Schwertknoten); Bedeutung der Ty
 
 Eigene Regeln: Reichweiten und Winkel, alle Formeln aus `rules.h`, KI-Zahlen, Übungskampf nicht tödlich, Liegezeit, Gestenschwellen, moderne Belegung, ein Weg für Schaden und Tod (Zaubertreffer wie Hiebe), zerbrochener Schild verschwindet, 2 s bis Game Over.
 
-Offen: Gruppe der Angriffstabelle je Waffe; Wörter 3, 7 bis 9 der Angriffssätze; `fn_55` Zustände 6 und 13; `fn_210`; `play_char_ai_script` und die KI-Tabellen der Gegner außer Schlüssel 7; Gegnergeneratoren; Abstand zwischen Figuren; ob das Eingabesystem 2 sperrt; ob Leichen liegen bleiben; Spezialangriffe der Helden (Ausrüstung im Platz "Spezial", `ItemSystem`, noch nicht an den Kampf angebunden); Fernkampf der Helden braucht Munition (`ItemSystem::consume_ammo`, nicht angebunden); Lauf auf dem XP-Testrechner (in der Werkstatt).
+Offen: Gruppe der Angriffstabelle je Waffe; Wörter 3, 7 bis 9 der Angriffssätze; `fn_55` Zustände 6 und 13; `fn_210`; `play_char_ai_script` und die KI-Tabellen der Gegner außer Schlüssel 7; Abstand zwischen Figuren; ob das Eingabesystem 2 sperrt; ob Leichen liegen bleiben; Spezialangriffe der Helden (Ausrüstung im Platz "Spezial", `ItemSystem`, noch nicht an den Kampf angebunden); Fernkampf der Helden braucht Munition (`ItemSystem::consume_ammo`, nicht angebunden); Lauf auf dem XP-Testrechner (in der Werkstatt).
 
 ## Spezialangriffe, Munition und automatisches Feuern (Karte 3294)
 
@@ -228,3 +228,13 @@ Offen: Gruppe der Angriffstabelle je Waffe; Wörter 3, 7 bis 9 der Angriffssätz
 - Munition: ein Fernkampfschuss eines Helden kostet ein Stück der Gruppenmunition (`ItemSink::consume_shot`): Kurz- und Langbogen Pfeile, Feuerbogen Feuer, Messer, Äxte und Bomben je ihre Art, Schleuder und Glaive unbegrenzt (Zuordnung nach den Namen, vermutet). Ist sie leer, fällt der Schuss aus und der Held rüstet die nächste Fernwaffe mit Munition aus (Handbuch S. 5 "Auto Change Weapons"). Gegner schießen ohne Munition. Test `items_ranged_ammo`.
 - F5 bis F8 (Handbuch S. 7): `Command::SetShots` setzt für die gewählten Helden 1, 3, 5 oder unbegrenzte Schüsse (`Fighter::auto_shots`). Ein Gefährte, den der Spieler nicht führt, feuert nur noch so viele Schüsse selbst und kämpft danach im Nahkampf; Vorgabe unbegrenzt (bisheriges Verhalten). Die Schüsse zählen nur beim automatischen Feuern der Gefährten, nicht beim Schuss des Spielers. Offen: Zauber zählen noch nicht mit (die Magie feuert nicht automatisch), die Zahl oben links an der Waffe im Inventar (Handbuch S. 7) fehlt. Test `items_auto_shots_keys`.
 - Mehrere Helden mit demselben Spezialangriff (Handbuch S. 8): ein Stück je Held bleibt eigene Regel.
+
+## Gegnergeneratoren (Karte 3293)
+
+`run_enemy_generator` (164) und `run_wandering_generator` (165) bekommen ein Datenfeld (Wörter bis -1) und eine Verzögerung in Takten, liefern ein Handle; `is_generator_finished` (9), `is_wandering_generator_finished` (10), `is_generator_active` (290), `is_wandering_generator_active` (291) fragen es ab. Umgesetzt in `engine/game/generators.*`, Aufbau und Ablauf an der Original-Exe belegt (GOG 1.23: Einleser `0x4c7760` und `0x4c7b70`, Zustandsautomaten `0x4c8060` und `0x4c85d0`, Abfragen `0x4c67d0` bis `0x4c9440`; keine eigene Opcodetabelle, ein Switch je Befehl).
+
+Feindgenerator, Befehle: 0 Entstehungsort (0 Türen als Buchstabenindex, 1 bis zu 32 Lagen, 2 Ring um einen Helden), 1 Wellenzahl und Typliste (Nummern wie `create_enemy`), 2 Gegner je Welle, 3 Startplatz in der Liste, 4 Ziel (Held oder Ziellagen), 5 Pause (fest oder zufällig), 7 Auslöser der Welle (sofort, weniger als N Gegner im Raum, Datenwort), 8 Reihenfolge der Orte, 9 Zielwahl. Eine Welle erscheint nacheinander mit der Pause, nie mehr als acht Gegner im Raum, an festen Lagen nur, wenn keine Figur näher als 100 steht. `finished` gilt erst, wenn alle Wellen erzeugt und alle Gegner tot sind, `active` nur solange Wellen ausstehen.
+
+Wanderer (vereinfacht): Befehle 0, 8, 12 (Typliste), 14 (Anzahl), 17 (Bedingungen), 18 (Wahrscheinlichkeit). Die Gruppe steht an den Lagen (eingefroren), bis eine Bedingung eintritt (Abstand, Kugel, Quader, sofort; ohne Bedingung sofort), greift dann an; fertig, wenn alle tot sind.
+
+Nicht umgesetzt oder offen: Beute (Befehl 10), Unterdrücken der KI (11), Gruppennummer (6), Meiden der Eingangstür, Befehlslisten der Wanderer (15, 16; Befehl 16 im Modus 1 hinge im Original vermutlich), Befehle 13 und 19. Spielstand Version 8 speichert die Generatoren; ein Raumwechsel verwirft sie. Tests `generators_enemy_waves` (rain/adesew02), `generators_wandering` (haven/pathend), `generators_savegame_roundtrip`.

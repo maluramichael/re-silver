@@ -9,6 +9,7 @@
 #include "game/dialog_runner.h"
 #include "game/combat.h"
 #include "game/char_script.h"
+#include "game/generators.h"
 #include "game/game_session.h"
 #include "script/vm.h"
 #include "video/room_anim.h"
@@ -570,6 +571,33 @@ int32_t GameApiImpl::fn_247(int32_t a0, int32_t a1) {
 int32_t GameApiImpl::fn_249(int32_t a0, int32_t a1) {
     const int32_t a[] = {a0, a1};
     return item(249, a, 2);
+}
+
+// Gegnergeneratoren (game/generators.h): 164 und 165 starten sie und liefern das Handle, 9 und 10 fragen das Ende, 290
+// und 291 ob noch Wellen offen sind (belegt an den Funktionen der Exe, docs/module-kampf.md).
+int32_t GameApiImpl::run_enemy_generator(int32_t script, int32_t delay) {
+    handled(164);
+    return s_.generators_->run_enemy(script, delay);
+}
+int32_t GameApiImpl::run_wandering_generator(int32_t script, int32_t delay) {
+    handled(165);
+    return s_.generators_->run_wandering(script, delay);
+}
+int32_t GameApiImpl::fn_9(int32_t a0) {
+    handled(9);
+    return s_.generators_->finished(a0) ? 1 : 0;
+}
+int32_t GameApiImpl::fn_10(int32_t a0) {
+    handled(10);
+    return s_.generators_->finished(a0) ? 1 : 0;
+}
+int32_t GameApiImpl::fn_290(int32_t a0) {
+    handled(290);
+    return s_.generators_->active(a0) ? 1 : 0;
+}
+int32_t GameApiImpl::fn_291(int32_t a0) {
+    handled(291);
+    return s_.generators_->active(a0) ? 1 : 0;
 }
 
 // 134 get_party_gold und 272 set_party_gold: das Gold der Gruppe liegt im ItemSystem (dockside, tavern01, rayalley).

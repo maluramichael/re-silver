@@ -95,6 +95,12 @@ public:
     int32_t fn_249(int32_t a0, int32_t a1) override;
     int32_t fn_253(int32_t a0, int32_t a1) override;
     int32_t fn_134() override;
+    int32_t run_enemy_generator(int32_t runtime_script_ptr, int32_t time_delay) override;
+    int32_t run_wandering_generator(int32_t runtime_script_ptr, int32_t time_delay) override;
+    int32_t fn_9(int32_t a0) override;
+    int32_t fn_10(int32_t a0) override;
+    int32_t fn_290(int32_t a0) override;
+    int32_t fn_291(int32_t a0) override;
     int32_t fn_272(int32_t a0) override;
 
     // Skriptfunktionen ohne eigene Methode: zuerst der Kampf (CombatSink::script_call), sonst NullApi.

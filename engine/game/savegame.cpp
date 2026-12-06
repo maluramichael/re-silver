@@ -1,6 +1,7 @@
 #include "game/savegame.h"
 
 #include "game/char_script.h"
+#include "game/generators.h"
 #include "game/combat.h"
 #include "game/dialog_runner.h"
 #include "game/magic.h"
@@ -262,6 +263,11 @@ std::vector<uint8_t> SaveAccess::save(const GameSession& s) {
     w.count(lists.size());
     for (const CharScripts::Entry& e : lists)
         w.i32(e.actor), w.i32(e.head), w.i32(e.pc), w.i32(e.count), w.b(e.polling), w.b(e.halted), w.b(e.bad);
+    // Version 8: Gegnergeneratoren (164, 165).
+    std::vector<uint8_t> gens;
+    s.generators_->write_state(gens);
+    w.count(gens.size());
+    w.bytes.insert(w.bytes.end(), gens.begin(), gens.end());
     return w.bytes;
 }
 
@@ -439,6 +445,11 @@ void SaveAccess::load(GameSession& s, ByteView state) {
             lists.push_back(e);
         }
     }
+    ByteView gens_state;
+    if (version >= 8) {
+        gens_state = r.take(r.count(0));
+        s.generators_->read_state(gens_state, false);  // nur prüfen
+    }
     if (r.remaining() != 0) throw std::runtime_error("Spielstand: Daten hinter dem Zustand");
     if (primary < 0 || (!party.empty() && primary >= int(party.size())))
         throw std::runtime_error("Spielstand: primärer Held außerhalb der Gruppe");
@@ -504,6 +515,8 @@ void SaveAccess::load(GameSession& s, ByteView state) {
         else s.combat_->rebuild_from_actors();
     }
     s.charscripts_->restore(lists);
+    if (version >= 8) s.generators_->read_state(gens_state, true);
+    else s.generators_->clear();
     if (has_story) {
         s.story_->read_state(story_state, true);
     } else {

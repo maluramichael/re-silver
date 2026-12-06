@@ -56,8 +56,8 @@ Combat | Training in the grandfather's house | combat_training_davhouse
 Combat | Ranged weapons and ammunition | items_ranged_ammo
 Combat | Special attacks | items_special_attack
 Combat | Automatic firing (F5 to F8) | items_auto_shots_keys
-Combat | Enemy generators | -
-Combat | Wandering enemy generators | -
+Combat | Enemy generators | generators_enemy_waves,generators_savegame_roundtrip
+Combat | Wandering enemy generators | generators_wandering
 Combat | Final battles | -
 
 Magic | Orbs and spell costs | magic_cost,magic_assets

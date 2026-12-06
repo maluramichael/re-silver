@@ -8,6 +8,7 @@
 #include "core/log.h"
 #include "game/char_script.h"
 #include "game/dialog_runner.h"
+#include "game/generators.h"
 #include "game/combat.h"
 #include "game/game_api_impl.h"
 #include "game/magic.h"
@@ -67,6 +68,7 @@ GameSession::GameSession(const GameData& data, Sinks sinks)
     api_.reset(new GameApiImpl(*this));
     magic_.reset(new MagicSystem(*this));
     charscripts_.reset(new CharScripts(*this));
+    generators_.reset(new Generators(*this));
     story_.reset(new Story(*this));
     vm_.reset(new ScriptVm(*api_, vars_));
     dialog_.reset(new DialogRunner(*this));
@@ -115,6 +117,7 @@ void GameSession::reset_state() {
     room_.reset();
     actors_.clear();
     if (charscripts_) charscripts_->clear();
+    if (generators_) generators_->clear();
     party_.clear();
     primary_ = 0;
     david_ = 0;
@@ -609,6 +612,8 @@ void GameSession::enter_room(const std::string& name, int arrival_exit, bool pla
         else it = actors_.erase(it);
     }
     sinks_.combat->room_entered();
+    generators_->clear();
+    charscripts_->clear();
     room_anims_.clear();
     waypoints_.clear();
     magic_->leave_room();
@@ -657,6 +662,7 @@ void GameSession::tick() {
 
     sinks_.combat->tick();
     charscripts_->tick();
+    generators_->tick();
     for (auto& kv : actors_) update_actor(kv.second);
     magic_->tick();
     for (auto it = actors_.begin(); it != actors_.end();) {

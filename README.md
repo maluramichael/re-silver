@@ -12,7 +12,7 @@ This started in 2018 as a reverse engineering notebook with the goal of an open 
 ## Status
 
 <!-- status:start -->
-**Features: 85 of 95 (89 %).** Formats 13/13, Scripts 8/8, Rooms 9/9, Figures 6/6, Combat 11/14, Magic 8/9, Items 5/7, Dialogue 4/6, Interface 6/6, Flow 7/8, Audio 1/1, Video 1/1, Display 4/4, Extras 2/3. As of 2026-12-06 21:30, details in [docs/progress.md](docs/progress.md).
+**Features: 87 of 95 (92 %).** Formats 13/13, Scripts 8/8, Rooms 9/9, Figures 6/6, Combat 13/14, Magic 8/9, Items 5/7, Dialogue 4/6, Interface 6/6, Flow 7/8, Audio 1/1, Video 1/1, Display 4/4, Extras 2/3. As of 2026-12-06 21:44, details in [docs/progress.md](docs/progress.md).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
