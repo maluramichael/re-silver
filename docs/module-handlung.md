@@ -66,7 +66,7 @@ Viertes Argument von 160 `play_2d_anim` ist ein Satz im Datenabschnitt; Wort 0 s
 - `-game` ohne Ablauf: `GameMovieOverlay` spielt den Film und nach dem Ende den Abspann, dann endet das Programm.
 - AVI: `VideoView` nimmt die gewandelte Fassung (`docs/module-video.md`).
 
-Belegt (`story_movies_end`): outro/e_onship Zustand 1 meldet `intro/out2.avi`, 20 Takte ohne Wirkung (gleicher Zustand, MovieActive 1), danach `intro/outcomp.avi` und `end_game`; danach kein Takt, kein Speichern. Die Figuren in e_onship erreichen ihre Plätze über Befehlslisten (277, noch nicht gebaut); im Test setzt das Werkzeug die beiden Merker (Datenwörter 9 und 8, VAR_9 und VAR_8, deren Adressen in den Befehlslisten VAR_22 und VAR_23 stehen).
+Belegt (`story_movies_end`): outro/e_onship Zustand 1 meldet `intro/out2.avi`, 20 Takte ohne Wirkung (gleicher Zustand, MovieActive 1), danach `intro/outcomp.avi` und `end_game`; danach kein Takt, kein Speichern. Die Figuren in e_onship erreichen ihre Plätze über Befehlslisten (277, noch nicht gebaut); im Test `story_movies_end` setzt das Werkzeug die beiden Merker (Datenwörter 9 und 8, VAR_9 und VAR_8, deren Adressen in den Befehlslisten VAR_22 und VAR_23 stehen). `story_final_battles` erreicht `end_game` ohne das Werkzeug.
 
 ## Weltkarte
 
@@ -173,7 +173,7 @@ dockside Zustand 5: der Kapitän wartet, ein Klick startet `DVDCAP:ACT_4` mit de
 - 277 beginnt die Liste von vorn; 263 setzt sie nur, wenn die Figur noch keine hat (die Exe tauscht nur den Kopf, er wirkt erst am Anfang oder nach Opcode 7). Beide setzen wie bisher die KI an (Kampf).
 - Die Liste ruht bei toten und kämpfenden Figuren (in der Exe läuft das Modul der Befehlsliste als letztes). Unbekannte Opcodes halten die Figur an (die Exe bricht dort mit einer Fehlermeldung ab).
 - Spielstand Version 7 speichert die Listen (Kopf, Anweisung, Zähler, Zustand).
-- Spielstand Version 9 speichert die mit 51 gemerkten Gefährten (zwischen palace/s_throne und outro/e_throne).
+- Spielstand Version 9 speichert die mit 51 gemerkten Gefährten (zwischen palace/s_throne und outro/e_throne). Gemerkt wird nur die Kennung, Werte und Gegenstände des Gefährten kommen nicht mit zurück (vereinfacht). Geprüft in `story_savegame`.
 - Dazu: `get_david_char` (112) beginnt jetzt die Aufzählung der Gruppe und `get_next_char_from_list` (126) liefert die Gefährten (vorher nur David; outro/e_onship SCRIPT_7 und viele Schleifen über die Gruppe sahen so nur David).
 - Test `story_movies_end` läuft ohne Werkzeug: die drei Listen von e_onship (David und zwei Gefährten, Handschlag über VAR_5 bis VAR_9) erreichen ihr Ende, danach `outcomp.avi` und `end_game`.
 - Offen: Opcodes 9 (Gespräch zwischen zwei Figuren), 12, 27, 32 bis 34; die Zeit je Anweisung des Originals auf langsamen Rechnern; drei unlesbare Listen in silver-sct (gallery2, libarea5, scene29), die die Exe selbst beim Vorabprüfen ablehnen würde.

@@ -559,6 +559,7 @@ SILVER_TEST_DATA(story_savegame) {
         s.vars().set_scene_field("rain/cld_rd_3", 4, 1);
         s.vars().set_scene_field("haven/h_camptp", GameVars::kRoomState, 5);
         s.story().give_map();
+        s.story().keep_char("hsekune");  // 51 (Version 9)
         s.debug_goto("rain/cld_rd_3", 2);
     };
     GameSession a(data);
@@ -580,6 +581,7 @@ SILVER_TEST_DATA(story_savegame) {
     db.run(300, [] { return false; });
     check(a.state_hash() == b.state_hash() && a.room().name == b.room().name,
           "300 Takte weiter: beide gleich (" + a.room().name + ")");
+    check(b.story().take_kept_chars() == std::vector<std::string>{"hsekune"}, "gemerkter Gefährte mitgeladen");
 }
 
 // Ablauf ohne Fenster: Film aus einem Skript führt zurück ins Spiel, end_game zum Abspann und ins Hauptmenü.
