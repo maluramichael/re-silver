@@ -17,7 +17,7 @@ This started in 2018 as a reverse engineering notebook with the goal of an open 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
 
-All file formats of the game are read, the room scripts run, and the game is playable from the company logo through the prologue into the story: rooms, party, dialogs, items, magic, combat, saving and loading, movies and the ending. The numbers above are measured from the test suite, not estimated; the list of game features is `progress/features.txt`. Plan and milestones: [docs/xp-build.md](docs/xp-build.md) (German). File formats with what is verified and what is still a guess: [docs/formate.md](docs/formate.md) (German).
+All file formats of the game are read, the room scripts run, and the game is playable from the company logo through the prologue into the story: rooms, party, dialogs, items, magic, combat, saving and loading, movies and the ending. A complete playthrough from start to credits has not been verified yet. The numbers above are measured from the test suite, not estimated; the list of game features is `progress/features.txt`. Plan and milestones: [docs/xp-build.md](docs/xp-build.md) (German). File formats with what is verified and what is still a guess: [docs/formate.md](docs/formate.md) (German). How the code is organised: [docs/architecture.md](docs/architecture.md).
 
 ## Screenshots
 
@@ -62,9 +62,24 @@ All images are rendered by this engine from the original game files.
 | ![Path over stairs](docs/images/navigation-stairs.png) | |
 | Path finding across stairs between floor levels | |
 
-## Trying it without building
+## Install and play
 
-Download `re-silver-setup.exe` from the [releases](https://github.com/maluramichael/re-silver/releases). You need your own installed copy of Silver; the German GOG release 1.23 is the one that is tested. The setup finds a GOG installation on its own, checks the version, installs re-silver for your user only (no admin rights) and adds a Start menu entry. Silver itself is not changed. Details in [docs/installer.md](docs/installer.md) (German).
+1. Install your own copy of Silver. The German GOG release 1.23 is the one that is tested.
+2. Download `re-silver-setup.exe` from the [releases](https://github.com/maluramichael/re-silver/releases) and run it. It finds a GOG installation on its own, checks the version, installs for your user only (no admin rights) and adds a Start menu entry. Silver itself is not changed.
+3. Start re-silver from the Start menu. The launcher opens: press Play.
+
+Details in [docs/installer.md](docs/installer.md) and [docs/launcher.md](docs/launcher.md) (German).
+
+## What re-silver adds
+
+- A launcher with every setting: window mode, scaling, borders, modern or classic controls, sound, skipping the intro movies, developer switches.
+- Alt+Enter, integer or smooth scaling and black borders at any resolution.
+- 20 save slots with preview images.
+
+| | |
+|---|---|
+| ![Launcher](docs/images/launcher-spiel.png) | ![Launcher graphics](docs/images/launcher-grafik.png) |
+| Launcher, game settings | Launcher, graphics settings |
 
 <img src="docs/images/icon.png" width="64" align="left" alt="re-silver icon">
 
