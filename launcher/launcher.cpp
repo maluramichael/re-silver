@@ -3,11 +3,12 @@
 // derselbe Code wie die Engine), die Startschalter und der Spielordner liegen in launcher.ini neben der Exe.
 //   re-silver-launcher.exe                       Fenster
 //   re-silver-launcher.exe -background           Fenster minimiert, ohne Fokus (Tests)
-//   re-silver-launcher.exe -select <n>           Reiter n (0 bis 4) öffnen
+//   re-silver-launcher.exe -select <n>           Reiter n (0 bis 5) öffnen
 //   re-silver-launcher.exe -shot <datei.bmp>     Fensterinhalt (PrintWindow) speichern
 //   re-silver-launcher.exe -quit <s>             nach s Sekunden beenden
 //   re-silver-launcher.exe -play                 wie "Spielen" nach dem Start
-// Jede neue Einstellung der Engine bekommt hier im selben Commit ein Bedienelement.
+// Jede neue Einstellung der Engine bekommt hier im selben Commit ein Bedienelement, jeder neue Startschalter eine
+// Zeile in kDevSwitches (launcher_logic.cpp); tests/test_launcher.cpp prüft beides gegen die Quellen der Engine.
 #include <windows.h>
 #include <commctrl.h>
 #include <shellapi.h>
@@ -33,9 +34,13 @@ enum Id {
     IDC_TAB = 100,
     IDC_GAME, IDC_BROWSE, IDC_STATUS, IDC_SKIPINTRO, IDC_SAVEANY, IDC_DIALOGUE, IDC_ENERGY, IDC_AUTOWEAPON, IDC_MENUCLOSE,
     IDC_LEFTHAND, IDC_BRIGHT, IDC_WINMODE, IDC_SCALE, IDC_INTEGER, IDC_BLUR, IDC_SFX, IDC_MUSIC, IDC_SPEECH,
-    IDC_CONTROLS, IDC_BACKGROUND, IDC_MUTE, IDC_BOT, IDC_ROOM, IDC_SHOT, IDC_SHOTAT, IDC_QUIT, IDC_EXTRA, IDC_PLAY,
-    IDC_SAVE, IDC_EXIT, IDC_LABEL = 900
+    IDC_CONTROLS, IDC_ROOM, IDC_NEWGAME, IDC_EXTRA, IDC_PLAY, IDC_SAVE, IDC_EXIT,
+    IDC_SWITCH = 200,  // + Zeile in kDevSwitches
+    IDC_LABEL = 900
 };
+
+constexpr int kPages = 6;
+constexpr int kButtonsY = 410;  // unter den Reitern
 
 struct App {
     HWND wnd = nullptr, tab = nullptr;
@@ -110,8 +115,39 @@ void trackbar(int page, int id, int x, int y, int w) {
     SendMessageW(c, TBM_SETTICFREQ, 10, 0);
 }
 
+// Haken und Felder eines Reiters aus kDevSwitches, ab Höhe y; Rückgabe ist die Höhe darunter.
+int build_switches(int page, DevSwitch::Tab tab, int y) {
+    int col = 0;
+    auto text = [](const DevSwitch& s) { return std::wstring(s.label) + L" (" + s.sw + L")"; };
+    for (size_t i = 0; i < kDevSwitchCount; ++i) {  // erst die Haken, zwei je Zeile
+        const DevSwitch& s = kDevSwitches[i];
+        if (s.tab != tab || s.kind != DevSwitch::Flag) continue;
+        check(page, IDC_SWITCH + int(i), text(s).c_str(), col ? 262 : 12, y, 245);
+        col ^= 1;
+        if (!col) y += 20;
+    }
+    if (col) y += 20;
+    y += 6;
+    col = 0;
+    for (size_t i = 0; i < kDevSwitchCount; ++i) {  // dann die Felder: breite allein, schmale zu zweit
+        const DevSwitch& s = kDevSwitches[i];
+        if (s.tab != tab || s.kind == DevSwitch::Flag) continue;
+        if (s.wide && col) y += 24, col = 0;
+        const int x = col ? 262 : 12;
+        label(page, text(s).c_str(), x, y + 3, 152);
+        edit(page, IDC_SWITCH + int(i), x + 155, y, s.wide ? 335 : 85);
+        if (s.wide) {
+            y += 24;
+        } else {
+            col ^= 1;
+            if (!col) y += 24;
+        }
+    }
+    return col ? y + 24 : y;
+}
+
 void build_controls() {
-    g.pages.assign(5, {});
+    g.pages.assign(kPages, {});
     // Reiter 0: Spiel
     label(0, L"Silver folder (with silver.exe and the silver subfolder):", 12, 8, 400);
     edit(0, IDC_GAME, 12, 26, 330);
@@ -146,28 +182,23 @@ void build_controls() {
     label(3, L"Speech", 12, 96, 100);
     trackbar(3, IDC_SPEECH, 120, 90, 300);
     // Reiter 4: Entwickler
-    check(4, IDC_BACKGROUND, L"Hidden run: minimised, no focus, no sound, silver.ini untouched (-background)", 12, 8, 480);
-    check(4, IDC_MUTE, L"No sound (-mute)", 12, 30);
-    check(4, IDC_BOT, L"Combat autopilot for David (-combat-bot)", 12, 52);
-    label(4, L"Start room (gebiet/raum, empty: normal game flow):", 12, 80, 330);
-    edit(4, IDC_ROOM, 12, 98, 200);
-    label(4, L"Screenshot file (-shot, .bmp):", 12, 128, 250);
-    edit(4, IDC_SHOT, 12, 146, 300);
-    label(4, L"at second (-shot-at):", 330, 128, 140);
-    edit(4, IDC_SHOTAT, 330, 146, 70);
-    label(4, L"Quit after seconds (-quit):", 12, 176, 250);
-    edit(4, IDC_QUIT, 12, 194, 70);
-    label(4, L"More switches:", 12, 224, 200);
-    edit(4, IDC_EXTRA, 12, 242, 470);
+    const int y = build_switches(4, DevSwitch::Developer, 8);
+    label(4, L"More switches:", 12, y + 3, 150);
+    edit(4, IDC_EXTRA, 167, y, 335);
+    // Reiter 5: Startzustand
+    label(5, L"Room area/name (-game)", 12, 11, 152);
+    edit(5, IDC_ROOM, 167, 8, 160);
+    check(5, IDC_NEWGAME, L"Start in the game, without menus (-game)", 12, 34, 400);
+    build_switches(5, DevSwitch::Start, 58);
     // Knöpfe unter allen Reitern
     HWND b;
-    b = CreateWindowExW(0, L"BUTTON", L"Play", WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON | WS_TABSTOP, px(250), px(370), px(80), px(26), g.wnd,
+    b = CreateWindowExW(0, L"BUTTON", L"Play", WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON | WS_TABSTOP, px(250), px(kButtonsY), px(80), px(26), g.wnd,
                         reinterpret_cast<HMENU>(INT_PTR(IDC_PLAY)), nullptr, nullptr);
     SendMessageW(b, WM_SETFONT, WPARAM(g.font), TRUE);
-    b = CreateWindowExW(0, L"BUTTON", L"Save", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON | WS_TABSTOP, px(340), px(370), px(80), px(26), g.wnd,
+    b = CreateWindowExW(0, L"BUTTON", L"Save", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON | WS_TABSTOP, px(340), px(kButtonsY), px(80), px(26), g.wnd,
                         reinterpret_cast<HMENU>(INT_PTR(IDC_SAVE)), nullptr, nullptr);
     SendMessageW(b, WM_SETFONT, WPARAM(g.font), TRUE);
-    b = CreateWindowExW(0, L"BUTTON", L"Exit", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON | WS_TABSTOP, px(430), px(370), px(80), px(26), g.wnd,
+    b = CreateWindowExW(0, L"BUTTON", L"Exit", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON | WS_TABSTOP, px(430), px(kButtonsY), px(80), px(26), g.wnd,
                         reinterpret_cast<HMENU>(INT_PTR(IDC_EXIT)), nullptr, nullptr);
     SendMessageW(b, WM_SETFONT, WPARAM(g.font), TRUE);
 }
@@ -235,36 +266,31 @@ void controls_to_settings() {
     s.controls = combo_sel(IDC_CONTROLS) == 1 ? Settings::ControlScheme::Modern : Settings::ControlScheme::Classic;
 }
 
-std::wstring num_text(double v) {
-    if (v <= 0) return L"";
-    wchar_t b[32];
-    std::swprintf(b, 32, L"%g", v);
-    return b;
-}
-
 void prefs_to_controls() {
     const Prefs& p = g.prefs;
     SetDlgItemTextW(g.wnd, IDC_GAME, p.game_dir.c_str());
-    set_check(IDC_BACKGROUND, p.background);
-    set_check(IDC_MUTE, p.mute);
-    set_check(IDC_BOT, p.combat_bot);
     SetDlgItemTextW(g.wnd, IDC_ROOM, p.room.c_str());
-    SetDlgItemTextW(g.wnd, IDC_SHOT, p.shot.c_str());
-    SetDlgItemTextW(g.wnd, IDC_SHOTAT, num_text(p.shot_at).c_str());
-    SetDlgItemTextW(g.wnd, IDC_QUIT, num_text(p.quit_after).c_str());
+    set_check(IDC_NEWGAME, p.new_game);
+    for (size_t i = 0; i < kDevSwitchCount; ++i) {
+        const DevSwitch& s = kDevSwitches[i];
+        const auto it = p.dev.find(s.sw);
+        const std::wstring v = it == p.dev.end() ? std::wstring() : it->second;
+        if (s.kind == DevSwitch::Flag) set_check(IDC_SWITCH + int(i), v == L"1");
+        else SetDlgItemTextW(g.wnd, IDC_SWITCH + int(i), v.c_str());
+    }
     SetDlgItemTextW(g.wnd, IDC_EXTRA, p.extra.c_str());
 }
 
 void controls_to_prefs() {
     Prefs& p = g.prefs;
     p.game_dir = get_text(IDC_GAME);
-    p.background = checked(IDC_BACKGROUND);
-    p.mute = checked(IDC_MUTE);
-    p.combat_bot = checked(IDC_BOT);
     p.room = get_text(IDC_ROOM);
-    p.shot = get_text(IDC_SHOT);
-    p.shot_at = _wtof(get_text(IDC_SHOTAT).c_str());
-    p.quit_after = _wtof(get_text(IDC_QUIT).c_str());
+    p.new_game = checked(IDC_NEWGAME);
+    for (size_t i = 0; i < kDevSwitchCount; ++i) {
+        const DevSwitch& s = kDevSwitches[i];
+        const int id = IDC_SWITCH + int(i);
+        p.dev[s.sw] = s.kind == DevSwitch::Flag ? (checked(id) ? L"1" : L"") : get_text(id);
+    }
     p.extra = get_text(IDC_EXTRA);
 }
 
@@ -278,12 +304,11 @@ void load_prefs() {
     Prefs& p = g.prefs;
     p.game_dir = str(L"game");
     p.room = str(L"room");
-    p.background = str(L"background") == L"1";
-    p.mute = str(L"mute") == L"1";
-    p.combat_bot = str(L"combat_bot") == L"1";
-    p.shot = str(L"shot");
-    p.shot_at = _wtof(str(L"shot_at").c_str());
-    p.quit_after = _wtof(str(L"quit").c_str());
+    p.new_game = str(L"new_game") == L"1";
+    for (size_t i = 0; i < kDevSwitchCount; ++i) {
+        const std::wstring v = str(kDevSwitches[i].key);
+        p.dev[kDevSwitches[i].sw] = kDevSwitches[i].kind == DevSwitch::Flag && v != L"1" ? L"" : v;
+    }
     p.extra = str(L"extra");
     if (p.game_dir.empty()) p.game_dir = setup::find_gog_dir();
 }
@@ -295,12 +320,11 @@ void save_prefs() {
     const Prefs& p = g.prefs;
     put(L"game", p.game_dir);
     put(L"room", p.room);
-    put(L"background", p.background ? L"1" : L"0");
-    put(L"mute", p.mute ? L"1" : L"0");
-    put(L"combat_bot", p.combat_bot ? L"1" : L"0");
-    put(L"shot", p.shot);
-    put(L"shot_at", num_text(p.shot_at));
-    put(L"quit", num_text(p.quit_after));
+    put(L"new_game", p.new_game ? L"1" : L"0");
+    for (size_t i = 0; i < kDevSwitchCount; ++i) {
+        const auto it = p.dev.find(kDevSwitches[i].sw);
+        put(kDevSwitches[i].key, it == p.dev.end() ? std::wstring() : it->second);
+    }
     put(L"extra", p.extra);
 }
 
@@ -459,7 +483,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
     wc.lpszClassName = L"ReSilverLauncher";
     wc.hIcon = LoadIcon(inst, MAKEINTRESOURCE(1));
     RegisterClassW(&wc);
-    RECT r = {0, 0, px(528), px(408)};
+    RECT r = {0, 0, px(528), px(448)};
     AdjustWindowRect(&r, WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX, FALSE);
     // -background: außerhalb des Bildschirms, ohne Taskleistenknopf und Fokus (PrintWindow braucht ein nicht minimiertes Fenster).
     const int pos = g.background ? -32000 : CW_USEDEFAULT;
@@ -469,11 +493,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
     SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(ncm), &ncm, 0);
     g.font = CreateFontIndirectW(&ncm.lfMessageFont);
 
-    g.tab = CreateWindowExW(0, WC_TABCONTROLW, L"", WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_TABSTOP, px(6), px(6), px(516), px(356),
+    g.tab = CreateWindowExW(0, WC_TABCONTROLW, L"", WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_TABSTOP, px(6), px(6), px(516), px(396),
                             g.wnd, reinterpret_cast<HMENU>(INT_PTR(IDC_TAB)), inst, nullptr);
     SendMessageW(g.tab, WM_SETFONT, WPARAM(g.font), TRUE);
-    const wchar_t* names[] = {L"Game", L"Graphics", L"Controls", L"Sound", L"Developer"};
-    for (int i = 0; i < 5; ++i) {
+    const wchar_t* names[kPages] = {L"Game", L"Graphics", L"Controls", L"Sound", L"Developer", L"Start state"};
+    for (int i = 0; i < kPages; ++i) {
         TCITEMW it = {};
         it.mask = TCIF_TEXT;
         it.pszText = const_cast<wchar_t*>(names[i]);
@@ -496,7 +520,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
     settings_to_controls();
     prefs_to_controls();
     game_status();
-    g.select = std::max(0, std::min(4, g.select));
+    g.select = std::max(0, std::min(kPages - 1, g.select));
     TabCtrl_SetCurSel(g.tab, g.select);
     show_page(g.select);
     ShowWindow(g.wnd, g.background ? SW_SHOWNOACTIVATE : SW_SHOW);
