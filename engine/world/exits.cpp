@@ -113,7 +113,11 @@ std::vector<RoomExit> room_exits(const RoomGeometry& g, const RoomWalkData& w, c
         if (f.vertex_count) c = {c.x / f.vertex_count, c.y / f.vertex_count, c.z / f.vertex_count};
         e.center = c;
         e.walk_to = c;
-        if (e.record >= 0 && !w.doors[size_t(e.record)].empty()) e.walk_to = w.doors[size_t(e.record)].center();
+        e.beyond = c;
+        if (e.record >= 0 && !w.doors[size_t(e.record)].empty()) {
+            e.walk_to = w.doors[size_t(e.record)].center();
+            e.beyond = w.doors[size_t(e.record)].point_b();
+        }
         out.push_back(e);
     }
     return out;

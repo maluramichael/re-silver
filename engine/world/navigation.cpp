@@ -360,8 +360,37 @@ NavPath NavMesh::find_path(const Vec3& from_raw, const Vec3& to_raw) const {
     const int st = tri_at(uint32_t(sf), from.x, from.z), et = tri_at(uint32_t(ef), to.x, to.z);
     if (st < 0 || et < 0) return path;
 
-    // A* über die Dreiecke; Lage eines Dreiecks = Mitte der Kante, über die es erreicht wurde.
+    // Erst die gerade Linie: von Dreieck zu Dreieck über die Kanten, die sie schneidet. Der Weg über die Kantenmitten
+    // unten macht sonst auf freiem Boden Bögen (palace/s_throne: David und Nemesis liefen aneinander vorbei).
     const size_t n = tris_.size();
+    std::vector<uint32_t> cells;  // Dreiecke vom Start zum Ziel
+    std::vector<const TriLink*> crossing;
+    {
+        const P2 a = xz(from), d = sub2(xz(to), a);
+        std::vector<uint8_t> seen(n, 0);
+        int cur = st;
+        cells.push_back(uint32_t(st));
+        while (cur != et) {
+            seen[size_t(cur)] = 1;
+            const TriLink* next = nullptr;
+            for (const TriLink& l : tri_links_[size_t(cur)]) {
+                if (seen[l.to]) continue;
+                const P2 e = sub2(xz(l.b), xz(l.a));
+                // Schnitt Weg und Kante (Draufsicht): Enden der Kante auf verschiedenen Seiten der Linie und umgekehrt.
+                if (cross2(d, sub2(xz(l.a), a)) * cross2(d, sub2(xz(l.b), a)) > 0) continue;
+                if (cross2(e, sub2(a, xz(l.a))) * cross2(e, sub2(xz(to), xz(l.a))) > 0) continue;
+                next = &l;
+                break;
+            }
+            if (!next) break;
+            cur = int(next->to);
+            cells.push_back(next->to);
+            crossing.push_back(next);
+        }
+        if (cur != et) cells.clear(), crossing.clear();
+    }
+
+    // A* über die Dreiecke; Lage eines Dreiecks = Mitte der Kante, über die es erreicht wurde.
     std::vector<float> cost(n, std::numeric_limits<float>::max());
     std::vector<int> parent(n, -1), parent_link(n, -1);
     std::vector<Vec3> pos(n);
@@ -371,7 +400,7 @@ NavPath NavMesh::find_path(const Vec3& from_raw, const Vec3& to_raw) const {
     cost[size_t(st)] = 0;
     pos[size_t(st)] = from;
     open.push({len(sub(to, from)), uint32_t(st)});
-    while (!open.empty()) {
+    while (cells.empty() && !open.empty()) {
         const uint32_t cur = open.top().second;
         open.pop();
         if (closed[cur]) continue;
@@ -391,16 +420,16 @@ NavPath NavMesh::find_path(const Vec3& from_raw, const Vec3& to_raw) const {
             }
         }
     }
-    if (!closed[size_t(et)]) return path;
-
-    std::vector<uint32_t> cells;  // Dreiecke vom Start zum Ziel
-    std::vector<const TriLink*> crossing;
-    for (int t = et; t >= 0; t = parent[size_t(t)]) {
-        cells.push_back(uint32_t(t));
-        if (parent[size_t(t)] >= 0) crossing.push_back(&tri_links_[size_t(parent[size_t(t)])][size_t(parent_link[size_t(t)])]);
+    if (cells.empty()) {
+        if (!closed[size_t(et)]) return path;
+        for (int t = et; t >= 0; t = parent[size_t(t)]) {
+            cells.push_back(uint32_t(t));
+            if (parent[size_t(t)] >= 0)
+                crossing.push_back(&tri_links_[size_t(parent[size_t(t)])][size_t(parent_link[size_t(t)])]);
+        }
+        std::reverse(cells.begin(), cells.end());
+        std::reverse(crossing.begin(), crossing.end());
     }
-    std::reverse(cells.begin(), cells.end());
-    std::reverse(crossing.begin(), crossing.end());
     std::vector<uint32_t> corridor;
     for (uint32_t t : cells)
         if (corridor.empty() || corridor.back() != tris_[t].floor) corridor.push_back(tris_[t].floor);

@@ -350,6 +350,12 @@ bool Story::travel(int place) {
     return true;
 }
 
+std::vector<std::string> Story::take_kept_chars() {
+    std::vector<std::string> out;
+    out.swap(kept_);
+    return out;
+}
+
 void Story::write_state(std::vector<uint8_t>& out) const {
     Out o(out);
     o.i32(entry_door_);
@@ -361,6 +367,8 @@ void Story::write_state(std::vector<uint8_t>& out) const {
     for (const auto& kv : door_flags_) o.str(kv.first.first), o.i32(kv.first.second), o.i32(kv.second);
     o.i32(redirect_actor_);
     o.scene(redirect_);
+    o.i32(int32_t(kept_.size()));  // Version 9
+    for (const std::string& id : kept_) o.str(id);
 }
 
 void Story::read_state(ByteView in, bool apply) {
@@ -378,6 +386,9 @@ void Story::read_state(ByteView in, bool apply) {
     }
     const int32_t redirect_actor = r.i32();
     SceneChange redirect = r.scene();
+    std::vector<std::string> kept;
+    if (r.remaining() != 0)  // ab Version 9
+        for (size_t n = r.count(4); n > 0; --n) kept.push_back(r.str());
     if (r.remaining() != 0) throw std::runtime_error("Handlung im Spielstand: Daten hinter dem Zustand");
     if (!apply) return;
     reset();
@@ -388,6 +399,7 @@ void Story::read_state(ByteView in, bool apply) {
     door_flags_ = std::move(flags);
     redirect_actor_ = redirect_actor;
     redirect_ = redirect;
+    kept_ = std::move(kept);
 }
 
 uint64_t Story::hash() const {
@@ -399,6 +411,7 @@ uint64_t Story::hash() const {
     fnv(h, ended_ ? 1 : 0);
     for (const auto& kv : door_flags_) fnv(h, kv.first.first), fnv(h, kv.first.second), fnv(h, kv.second);
     fnv(h, redirect_actor_);
+    for (const std::string& id : kept_) fnv(h, id);
     fnv(h, has_change_ ? 1 : 0);
     if (has_change_) fnv(h, change_.room);
     return h;

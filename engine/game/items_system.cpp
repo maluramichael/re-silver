@@ -8,6 +8,7 @@
 
 #include "core/log.h"
 #include "game/animation_set.h"
+#include "game/magic.h"
 #include "game/game_api_impl.h"
 #include "game/game_session.h"
 #include "gamedata/game_database.h"
@@ -143,6 +144,18 @@ bool ItemSystem::is_party_hero(const GameSession& s, int32_t handle) const {
     for (const PartyMember& m : s.party())
         if (m.handle == handle) return true;
     return false;
+}
+
+bool ItemSystem::actor_orb(int32_t actor, int& orb, int& level) const {
+    const ItemInstance* found = nullptr;
+    for (const ItemInstance& it : state_.items)
+        if (it.place == ItemPlace::Actor && it.actor == actor && it.type >= 0 && it.type < kOrbCount &&
+            (!found || it.equipped))
+            found = &it;
+    if (!found) return false;
+    orb = found->type;
+    level = found->level - 1;
+    return true;
 }
 
 bool ItemSystem::hero_equipment(const GameSession& s, const Actor& hero, HeroEquipment& out) const {

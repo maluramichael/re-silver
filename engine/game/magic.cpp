@@ -333,23 +333,7 @@ bool MagicSystem::cast(int32_t caster, bool area, int32_t target, const Vec3& po
     if (a->mp_max > 0) a->mp -= c;
     if (!a->enemy) ++uses_[orb];
     h.ready_tick = now() + kCastCooldownTicks;
-
-    Pending p;
-    p.caster = caster, p.target = target, p.orb = orb, p.level = lvl, p.area = area, p.point = point;
-    p.fire = now() + kCastDelayTicks;
-    pending_.push_back(p);
-
-    if (target && target != caster)
-        if (const Actor* t = s_.actor(target)) {
-            const float dx = t->position.x - a->position.x, dz = t->position.z - a->position.z;
-            if (std::fabs(dx) + std::fabs(dz) > 1) a->yaw = std::atan2(dx, dz) * 180.0f / kPi;
-        }
-    play_cast_anim(*a, area);
-    const OrbVisual& v = visual(orb);
-    const int32_t gh = add_sprite(v.hand, a->position, caster, true, "Hand " + std::string(orb_name(orb)));
-    for (Effect& e : effects_)
-        if (e.handle == gh) e.offset = {0, kCastHeight, 0}, e.end = p.fire;
-    play_sound(area ? v.area_sound : v.cast_sound, a->position);
+    start_cast(*a, target, orb, lvl, area, point);
 
     MagicEvent e;
     e.kind = MagicEvent::Kind::Cast;
@@ -357,6 +341,36 @@ bool MagicSystem::cast(int32_t caster, bool area, int32_t target, const Vec3& po
     events_.push_back(e);
     log_line("Takt %lld: %s zaubert %s Stufe %d %s (Kosten %d, Magie jetzt %d)%s", (long long)now(), a->id.c_str(),
              orb_name(orb), lvl + 1, area ? "Fläche" : "fern", c, int(a->mp), target ? " auf Ziel" : "");
+    return true;
+}
+
+void MagicSystem::start_cast(Actor& a, int32_t target, int orb, int level, bool area, const Vec3& point) {
+    Pending p;
+    p.caster = a.handle, p.target = target, p.orb = orb, p.level = level, p.area = area, p.point = point;
+    p.fire = now() + kCastDelayTicks;
+    pending_.push_back(p);
+
+    if (target && target != a.handle)
+        if (const Actor* t = s_.actor(target)) {
+            const float dx = t->position.x - a.position.x, dz = t->position.z - a.position.z;
+            if (std::fabs(dx) + std::fabs(dz) > 1) a.yaw = std::atan2(dx, dz) * 180.0f / kPi;
+        }
+    play_cast_anim(a, area);
+    const OrbVisual& v = visual(orb);
+    const int32_t gh = add_sprite(v.hand, a.position, a.handle, true, "Hand " + std::string(orb_name(orb)));
+    for (Effect& e : effects_)
+        if (e.handle == gh) e.offset = {0, kCastHeight, 0}, e.end = p.fire;
+    play_sound(area ? v.area_sound : v.cast_sound, a.position);
+}
+
+bool MagicSystem::cast_scripted(int32_t caster, int32_t target, int orb, int level) {
+    Actor* a = s_.find(caster);
+    if (!a || a->gone || defeated(caster) || !s_.actor(target)) return false;
+    if (orb < 0 || orb >= kOrbCount) orb = enemy_orb(*a), level = 0;
+    if (orb < 0) return false;
+    start_cast(*a, target, orb, std::max(0, std::min(2, level)), false, Vec3{});
+    log_line("Takt %lld: %s zaubert %s Stufe %d auf Ziel (Skript)", (long long)now(), a->id.c_str(), orb_name(orb),
+             level + 1);
     return true;
 }
 
@@ -710,7 +724,7 @@ void MagicSystem::enemy_casting() {
     bool any = false;
     for (const auto& kv : s_.actors_)
         if (kv.second.enemy && !kv.second.gone) any = true;
-    if (!any) return;
+    if (!any || s_.enemies_paused()) return;
     for (auto& kv : s_.actors_) {
         Actor& a = kv.second;
         if (!a.enemy || a.gone || defeated(a.handle)) continue;

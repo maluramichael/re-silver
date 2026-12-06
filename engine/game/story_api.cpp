@@ -144,4 +144,25 @@ int32_t GameApiImpl::fn_248(int32_t item_type, int32_t duration) {
     return item(248, a, 2);
 }
 
+// 51, 68, 221, belegt an der Exe (0x4cc9e0 legt die Figur mit Gebiet und Raum -1 ab, 0x4cca20 leert die Liste,
+// 0x4cd4f0 erzeugt die Einträge mit -1 neu): palace/s_throne stellt die Gefährten vor dem Endkampf zurück,
+// outro/e_throne holt sie wieder.
+int32_t GameApiImpl::create_char_game_history_link(int32_t char_ptr) {
+    handled(51);
+    if (const Actor* a = actor(char_ptr)) s_.story().keep_char(a->id);
+    return 0;
+}
+
+int32_t GameApiImpl::fn_68() {
+    handled(68);
+    s_.story().take_kept_chars();
+    return 0;
+}
+
+int32_t GameApiImpl::fn_221() {
+    handled(221);
+    for (const std::string& id : s_.story().take_kept_chars()) s_.add_hero(id);
+    return 0;
+}
+
 }  // namespace silver::game

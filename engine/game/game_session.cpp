@@ -232,6 +232,19 @@ int32_t GameSession::add_hero(const std::string& id) {
     return a.handle;
 }
 
+void GameSession::leave_party(int32_t handle) {
+    const int32_t keep = primary_actor() ? primary_actor()->handle : 0;
+    for (size_t i = 0; i < party_.size(); ++i)
+        if (party_[i].handle == handle) {
+            party_.erase(party_.begin() + std::ptrdiff_t(i));
+            break;
+        }
+    primary_ = 0;
+    for (size_t i = 0; i < party_.size(); ++i)
+        if (party_[i].handle == keep) primary_ = int(i);
+    if (!party_.empty()) party_[size_t(primary_)].selected = true;
+}
+
 Actor& GameSession::create_actor(const std::string& id, const Vec3& pos, float yaw, int32_t enemy_type) {
     Actor a;
     a.handle = GameApiImpl::kActorBase + 16 * next_handle_++;
@@ -651,26 +664,26 @@ void GameSession::enter_room(const std::string& name, int arrival_exit, bool pla
     ++room_changes_;
 }
 
-void GameSession::update_control_char() {
-    if (const Actor* p = primary_actor()) vars_.set_global(GameVars::kControlChar, p->handle);
-}
-
-// Steuersatz der Raumanimationen (RoomAnim::flag_ptr): Wort 0 gleich 1 startet eine wartende, -1 meldet das Ende
-// (game/story.h); Wort 1 ist das laufende Bild (belegt, 0x506f10; rain/adesew02 wartet auf 149).
+// Steuerwort der Raumanimationen (RoomAnim::flag_ptr): 1 startet eine wartende, -1 meldet das Ende (game/story.h).
+// Wort 1 des Satzes ist die laufende Bildnummer (Exe 0x506f10; palace/s_throne wartet auf Bild 49 von blood_a).
 void GameSession::update_room_anim_flags() {
     if (!vm_->loaded()) return;
     for (RoomAnim& r : room_anims_) {
+        // Bit 0x40000000 hält die Animation an (Exe 0x506f10); Skripte setzen und löschen es über smack_object_p+2
+        // (s_throne hält blood_a an, gno/boilarea startet so die Tür).
+        if (vars_.object_field(r.handle, GameVars::kSmackObject, GameVars::kSmackFlags) & 0x40000000) {
+            ++r.start_tick;
+            continue;
+        }
         if (!r.flag_ptr || !vm_->is_data_address(r.flag_ptr)) continue;
         const int32_t v = vm_->read_word(r.flag_ptr, 0);
         if (r.paused) {
             if (v == 1) r.paused = false, r.start_tick = tick_;
             continue;
         }
-        const double ms = double(tick_ + 1 - r.start_tick) * 1000.0 / kTicksPerSecond;
-        if (r.frames > 0 && r.frame_ms > 0) {
-            const int frame = int(ms / r.frame_ms);
+        const int frame = int(double(tick_ - r.start_tick) * 1000.0 / kTicksPerSecond / r.frame_ms);
+        if (r.frames > 0 && vm_->is_data_address(r.flag_ptr + 4))
             vm_->write_word(r.flag_ptr, 1, r.loop ? frame % r.frames : std::min(frame, r.frames - 1));
-        }
         if (r.loop || v == -1) continue;
         if (ms >= double(r.frames) * r.frame_ms) vm_->write_word(r.flag_ptr, 0, -1);
     }
@@ -694,6 +707,7 @@ void GameSession::tick() {
     }
 
     dialog_->tick();
+    if (combat_) combat_->boss_tick();  // nach dem Dialog, vor dem Raumskript
 
     static const uint32_t counter = global_index("scene_counter");
     static const uint32_t time = global_index("time");

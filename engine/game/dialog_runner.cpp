@@ -297,6 +297,13 @@ void DialogRunner::finish() {
     s_.sinks_.dialog->dialog_ended(ev);
 }
 
+void DialogRunner::abort() {
+    if (!active()) return;
+    const int32_t input = s_.input_system_;
+    finish();
+    s_.input_system_ = input;
+}
+
 void DialogRunner::stop_speech() {
     if (speech_handle_) s_.sinks_.audio->stop_sound(speech_handle_);
     speech_handle_ = 0;

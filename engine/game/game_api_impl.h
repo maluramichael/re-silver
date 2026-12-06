@@ -116,6 +116,7 @@ public:
     int32_t char_attack(int32_t src_char, int32_t dest_char) override;
 
     // ---- Effekte (game/magic.h; Umsetzung in game/magic_api.cpp) ----
+    int32_t fn_30(int32_t a0, int32_t a1) override;
     int32_t set_door_particle_effect(int32_t door_num, int32_t intensity, int32_t type, int32_t time_length) override;
     int32_t play_tele_effect_at_pos(int32_t position_ptr, int32_t num) override;
     int32_t play_3d_fx(int32_t fx_name, int32_t pos_ptr1, int32_t pos_ptr2, int32_t duration) override;
@@ -143,6 +144,11 @@ public:
     int32_t load_dialog_by_number(int32_t dialog_name_ptr_1, int32_t dialog_name_ptr_2, int32_t dialog) override;
     int32_t fn_74() override;
     int32_t fn_109() override;
+    int32_t fn_210() override;                      // end_dialog
+    int32_t fn_138(int32_t line_ptr) override;      // is_party_in_box
+    int32_t fn_299(int32_t a0, int32_t a1) override;  // is_char_in_area
+    int32_t fn_43(int32_t a0, int32_t a1) override;   // char_walk_to_door
+    int32_t fn_139() override;                      // is_path_target_reached
     int32_t fn_219() override;
     int32_t fn_295(int32_t a0) override;
     int32_t fn_92(int32_t a0) override;
@@ -164,6 +170,9 @@ public:
     int32_t fn_204(int32_t name) override;                                                        // play_avi
     int32_t fn_38() override;                                                                     // end_game
     int32_t fn_11() override;                                                                     // show_map
+    int32_t create_char_game_history_link(int32_t char_ptr) override;                             // 51
+    int32_t fn_68() override;                                                                     // clear_char_history
+    int32_t fn_221() override;                                                                    // restore_char_history
     int32_t fn_248(int32_t item_type, int32_t duration) override;                                 // show_item_received
 
     // ---- Sonstiges ----
@@ -175,8 +184,10 @@ private:
     size_t list_pos_ = 0;  // Aufzählung der Gruppe (get_david_char, get_next_char_from_list)
     friend class SaveAccess;  // game/savegame.cpp
     Actor* actor(int32_t char_ptr) const;
+    void join_if_hero(Actor& a, const std::string& id);  // Vorsilbe h ohne Punkt: in die Gruppe (bis 3)
     void handled(uint32_t function);
     int32_t placeholder(uint32_t function, const int32_t* args, size_t argc);
+    bool past_line(int32_t line_ptr, const Vec3& p);               // 138, 299
     int32_t item(uint32_t function, const int32_t* args, size_t argc);  // Gegenstände: ItemSink, sonst Platzhalter
     std::string str(int32_t ptr) const;
     std::string room_key(int32_t zone, int32_t room) const;  // "gebiet/raum" in Kleinbuchstaben (game/story_api.cpp)

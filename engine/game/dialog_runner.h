@@ -63,6 +63,7 @@ public:
     int32_t load_next(const std::string& event, const std::string& trigger);            // 110
     void load_by_number(const std::string& event, const std::string& trigger, int32_t n);  // 269
     void resume();                                                                      // 223
+    void abort();                                                                       // 210
     void set_room_trigger(const std::string& trigger);                                  // 264
     void set_char_trigger(int32_t actor, const std::string& trigger);                   // 268, leer = Raum
     int32_t break_number() const { return break_; }                                     // 109

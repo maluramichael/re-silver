@@ -94,8 +94,6 @@ int32_t GameApiImpl::create_char(int32_t pos_ptr, int32_t char_string_id, int32_
     }
     if (!a) {
         a = &s_.create_actor(id, pos, float(face));
-        const std::string l = lower_ascii(id);
-        if (l[0] == 'b') s_.vars_.set_object_field(a->handle, GameVars::kObject, GameVars::kObjectState, init_state);
         if (is_david && !s_.david_) {
             // Neues Spiel nach dem Vorspiel (verdante/dockside ohne David, game/story.h): davhouse act1 legt David an,
             // er wird David und primärer Held.
@@ -103,9 +101,8 @@ int32_t GameApiImpl::create_char(int32_t pos_ptr, int32_t char_string_id, int32_
             s_.david_ = a->handle;
             s_.party_.insert(s_.party_.begin(), PartyMember{a->handle, true});
             s_.primary_ = 0;
-        } else if (l[0] == 'h' && l.back() != '.' && s_.party_.size() < 3) {
-            a->hero = true;
-            s_.party_.push_back({a->handle, false});
+        } else {
+            join_if_hero(*a, id);
         }
     }
     if (has_pos) {
@@ -311,8 +308,22 @@ int32_t GameApiImpl::is_char_at_pos(int32_t char_ptr, int32_t pos_ptr, int32_t r
 int32_t GameApiImpl::remove_char(int32_t char_ptr) {
     handled(178);
     Actor* a = actor(char_ptr);
-    if (a && !a->hero) a->gone = true;
+    if (!a || a->handle == s_.david_) return 0;
+    if (a->hero) {
+        // Auch Gefährten (Exe 0x49fa40 ohne Ausnahme; palace/s_throne entfernt sie nach 51, haven/h_campbt Sekune).
+        s_.leave_party(a->handle);
+        a->hero = false;
+    }
+    a->gone = true;
     return 0;
+}
+
+void GameApiImpl::join_if_hero(Actor& a, const std::string& id) {
+    const std::string l = lower_ascii(id);
+    if (l.empty() || l[0] != 'h' || l.back() == '.' || s_.party_.size() >= 3) return;
+    a.hero = true;
+    a.enemy = false;
+    s_.party_.push_back({a.handle, false});
 }
 
 int32_t GameApiImpl::load_anim(int32_t anim_name_ptr) {
@@ -449,6 +460,16 @@ int32_t GameApiImpl::load_pos_from_room_memory(int32_t id, int32_t unpack_memory
     return 1;
 }
 
+// 43 char_walk_to_door, belegt an der Exe (0x49cc20): wie 26 zu Punkt B des Türsatzes (Kopf + 0x40 + 0x80 je Satz),
+// ohne den Raum zu verlassen (outro/e_throne: die Frauen gehen hinaus und werden hinter der Schwelle entfernt).
+int32_t GameApiImpl::fn_43(int32_t a0, int32_t a1) {
+    handled(43);
+    Actor* a = actor(a0);
+    const RoomExit* e = s_.room_ ? s_.room_->exit(a1) : nullptr;
+    if (a && e && !s_.walk_to(*a, e->beyond)) s_.walk_to(*a, e->beyond, true);
+    return 0;
+}
+
 // 44: Figur durch Ausgang n schicken (eigene Nummer aus Byte 3 der Türfläche, docs/module-navigation.md). Ein Held
 // wechselt dann den Raum, andere Figuren verschwinden.
 int32_t GameApiImpl::char_exit_door(int32_t char_ptr, int32_t door_number) {
@@ -470,7 +491,7 @@ int32_t GameApiImpl::play_2d_anim(int32_t anim_name_ptr, int32_t on_repeat, int3
     r.path = "levels/" + s_.room_->name + "/" + r.name + ".smk";
     r.x = vm().vars().global(kGameVarSmackerX);
     r.y = vm().vars().global(kGameVarSmackerY);
-    r.loop = on_repeat != 0;
+    r.loop = (on_repeat & 1) != 0;  // Exe 0x506f10: nur Bit 0 wiederholt, 0x80000000 (s_throne "throne") nicht
     r.start_tick = s_.tick_;
     if (vm().is_data_address(play_flag_ptr)) {
         r.flag_ptr = play_flag_ptr;
@@ -491,6 +512,7 @@ int32_t GameApiImpl::play_2d_anim(int32_t anim_name_ptr, int32_t on_repeat, int3
         return 0;
     }
     r.handle = kRoomAnimBase + next_room_anim_++;
+    vm().vars().set_object_field(r.handle, GameVars::kSmackObject, GameVars::kSmackFlags, on_repeat);
     auto& list = s_.room_anims_;
     list.erase(std::remove_if(list.begin(), list.end(), [&](const RoomAnim& o) { return o.name == r.name; }),
                list.end());
@@ -700,6 +722,7 @@ int32_t GameApiImpl::create_enemy(int32_t enemy_type, int32_t id, int32_t positi
     if (!visible) a.set = nullptr, a.stand_anim.clear(), a.anim.clear();
     Vec3 g;
     if (has && s_.room_ && s_.room_->mesh.ground(pos, g) && std::fabs(g.y - pos.y) < 300) a.position = g;
+    join_if_hero(a, who);  // 205 "hsekune": palace/s_throne holt Sekune zu David, wenn er allein ist
     return a.handle;
 }
 
@@ -847,10 +870,61 @@ int32_t GameApiImpl::fn_74() {
     return s_.dialog_->answer();
 }
 
-// 109 (func_6d): Nummer des letzten BREAKn im laufenden Dialog (davhouse fragt 1, 2, 3, 4 nacheinander ab).
+// 109 get_dialog_answer, belegt an der Exe (0x49e980): ohne Dialog 0, an einem BREAKn n, sonst eine Zahl, auf die kein
+// Skript wartet (64). davhouse fragt 1 bis 4 nacheinander ab, palace/s_throne wartet mit 0 auf das Ende.
 int32_t GameApiImpl::fn_109() {
     handled(109);
-    return s_.dialog_->break_number();
+    if (!s_.dialog_->active()) return 0;
+    return s_.dialog_->phase() == DialogPhase::Break ? s_.dialog_->break_number() : 64;
+}
+
+// 210, belegt an der Exe (0x4a1510): Dialog und Textfeld wegräumen, das Eingabesystem bleibt, wie es ist
+// (davhouse nach jeder Übung, palace/s_throne, wenn William bei Silver ankommt).
+int32_t GameApiImpl::fn_210() {
+    handled(210);
+    s_.dialog_->abort();
+    return 0;
+}
+
+// Schwelle der Exe (0x495290) für 138 und 299: kein Quader, sondern zwei Punkte A und B. Wahr, wenn p in der
+// Draufsicht links der Strecke von A nach B liegt; y zählt nicht.
+bool GameApiImpl::past_line(int32_t line_ptr, const Vec3& p) {
+    if (!vm().is_data_address(line_ptr)) return false;
+    const float ax = float(vm().read_word(line_ptr, 0)), az = float(vm().read_word(line_ptr, 2));
+    const float bx = float(vm().read_word(line_ptr, 3)), bz = float(vm().read_word(line_ptr, 5));
+    return (bx - ax) * (p.z - az) - (bz - az) * (p.x - ax) > 0;
+}
+
+// 138 is_party_in_box (Exe 0x49f0c0): der erste Held hinter der Schwelle.
+int32_t GameApiImpl::fn_138(int32_t line_ptr) {
+    // ponytail: bisher nur im Finale (Thronsaal und outro). Überall eingeschaltet startet z. B. gno/boilarea beim
+    // Überschreiten ihre Tür-Szene, die auf die noch fehlenden Gruppenbefehle (4, 45, 46, 98, 99) wartet und dort
+    // hängt (71 Räume benutzen 138). Mit den Gruppenbefehlen fällt diese Abfrage weg.
+    if (!s_.room_ || (s_.room_->name != "palace/s_throne" && s_.room_->name.compare(0, 6, "outro/") != 0)) {
+        const int32_t a[] = {line_ptr};
+        return NullApi::unhandled(138, a, 1);
+    }
+    handled(138);
+    for (const PartyMember& m : s_.party_)
+        if (const Actor* a = s_.actor(m.handle))
+            if (past_line(line_ptr, a->position)) return m.handle;
+    return 0;
+}
+
+// 299 is_char_in_area (Exe 0x4a2a50): dieselbe Schwelle für eine Figur.
+int32_t GameApiImpl::fn_299(int32_t a0, int32_t a1) {
+    handled(299);
+    const Actor* a = actor(a0);
+    return a && past_line(a1, a->position) ? 1 : 0;
+}
+
+// 139 is_path_target_reached, belegt an der Exe (0x49f1b0): 1, wenn kein Held mehr unterwegs ist.
+int32_t GameApiImpl::fn_139() {
+    handled(139);
+    for (const PartyMember& m : s_.party_)
+        if (const Actor* a = s_.actor(m.handle))
+            if (!a->dead && a->moving()) return 0;
+    return 1;
 }
 
 // 219 (func_db): Antwort zurücksetzen (folgt in allen 20 Fundstellen auf die Auswertung von 74).
@@ -881,14 +955,14 @@ int32_t GameApiImpl::fn_92(int32_t a0) {
 
 // 101 (func_65) mit Feld 13: Zustand einer Figur; 17 heißt "im Gespräch" (vermutet: alle 13 Fundstellen mit Feld 13
 // vergleichen mit 17 und stehen vor der Auswertung eines Klickdialogs, rayalley "talking to villager"). Andere Felder
-// (2: Kampfzustand der Bossgegner) bleiben bei der NullApi.
+// (2: KI-Zustand der Endgegner, combat_boss.cpp) gehen an den Kampf.
 int32_t GameApiImpl::fn_101(int32_t a0, int32_t a1) {
     if (a1 == 13) {
         handled(101);
         return s_.dialog_->active() && s_.dialog_->partner() == a0 ? 17 : 0;
     }
     const int32_t a[] = {a0, a1};
-    return NullApi::unhandled(101, a, 2);
+    return unhandled(101, a, 2);
 }
 
 // 171 (func_ab): ist ein Held der Gruppe höchstens a0 Einheiten (waagrecht) von der Lage a1 entfernt? (vermutet:

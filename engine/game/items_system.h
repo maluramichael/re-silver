@@ -82,6 +82,7 @@ public:
     // Kampf: für Helden der Gruppe ist der Rucksack die Quelle der Ausrüstung (Waffe, Fernwaffe, Schild mit Stärke).
     bool hero_equipment(const GameSession& s, const Actor& hero, HeroEquipment& out) const override;
     void shield_worn(GameSession& s, const Actor& hero, int strength) override;
+    bool actor_orb(int32_t actor, int& orb, int& level) const override;
 
     const GameDatabase& db() const { return db_; }
     const ItemsData& data() const { return data_; }

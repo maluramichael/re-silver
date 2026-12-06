@@ -105,6 +105,9 @@ public:
     virtual void special_fired(GameSession& /*s*/, const Actor& /*hero*/) {}
     // Fernkampf: ein Schuss. false = keine Munition (der Held feuert nicht); gesperrt wird nur bei Helden.
     virtual bool consume_shot(GameSession& /*s*/, const Actor& /*hero*/, int /*ranged_item*/) { return true; }
+    // Kugel einer Figur, die nicht zur Gruppe gehört (Skripte geben sie mit add_item_to_char): Nummer 0 bis 7 und
+    // Stufe 0 bis 2, für die Zauber aus Raumskripten (30). false = sie trägt keine.
+    virtual bool actor_orb(int32_t /*actor*/, int& /*orb*/, int& /*level*/) const { return false; }
     // Nach jedem Takt (Aufheben am Ziel, Anzeigen, Figuren, die mit Gegenständen verschwinden).
     virtual void tick(GameSession& /*s*/) {}
     // Neuer Gegner: die Gegenstände seines Typs (chartemp.sct), die er beim Tod fallen lässt.

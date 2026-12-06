@@ -45,9 +45,10 @@ constexpr int32_t kTurnA = 16;       // rslc180a, Übung "turn" = vermutet Handb
 constexpr int32_t kTurnC = 17;       // rslc180c
 }  // namespace attack_code
 
-// Zustand für fn_55 (silver-sct func_37).
+// Zustand für fn_55 (silver-sct func_37): Vergleich mit dem Feld +0x14 der Figur (Exe 0x49ced0, belegt).
 namespace combat_state {
 constexpr int32_t kAttack = 3;
+constexpr int32_t kDead = 6;      // belegt: nur die Todesabläufe der Exe setzen 6 (0x47f600, 0x48cee0, 0x512140)
 constexpr int32_t kNormal = 13;   // vermutet: Anfangszustand von create_char (13 bei fast allen Figuren)
 constexpr int32_t kShield = 24;
 constexpr int32_t kDodge = 26;
@@ -185,6 +186,9 @@ public:
     // Spielstände bis Version 4 (ohne Kampfzustand): Kämpfer für alle Figuren neu anlegen, Lebenspunkte behalten.
     void rebuild_from_actors();
 
+    // Auftritt eines Endgegners abschließen (engine/game/combat_boss.cpp); der Kern ruft das nach dem Dialog im Takt.
+    void boss_tick();
+
     // Signale an den Spielablauf (Platzhalter-Rückrufe, docs/module-kampf.md): ein Held stirbt, alle Helden tot.
     std::function<void(int32_t hero)> on_hero_died;
     std::function<void()> on_party_dead;
@@ -219,6 +223,9 @@ private:
                             const Vec3& point) const;
     bool in_reach(const Fighter& f, const Actor& a, const Actor& t, float reach, float arc_min, float arc_max) const;
     void face(Actor& a, const Vec3& p);
+    // fn_2 auf einen Endgegner: sein Auftritt beginnt (engine/game/combat_boss.cpp), true wenn es einer ist.
+    bool boss_released(const Fighter& f, Actor& a);
+    bool boss_state(const Fighter& f, const Actor& a, int32_t& state) const;
 
     // KI
     void think(Fighter& f, Actor& a);
@@ -249,6 +256,7 @@ private:
     uint32_t rng_ = 0x51a7e5u;
     bool party_dead_ = false;
     bool always_hit_ = false;
+    int32_t boss_intro_ = 0;  // Figur, deren Auftritt läuft
 };
 
 }  // namespace silver::game

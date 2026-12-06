@@ -311,6 +311,7 @@ void load_enemies(const GameData& data, GameDatabase& db) {
         }
         if (k < e.raw.size()) ++k;  // -1 hinter den Gegenständen
         e.ai.assign(e.raw.begin() + std::ptrdiff_t(k), e.raw.end());
+        if (!e.ai.empty()) e.ai_kind = e.ai[0];
         for (size_t j = 0; j + 1 < e.ai.size();) {  // Paare (Schlüssel, Wert), Gruppen durch -1 getrennt
             if (e.ai[j] == -1) {
                 ++j;

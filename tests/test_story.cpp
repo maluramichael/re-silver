@@ -22,6 +22,9 @@
 #include "game/animation_set.h"
 #include "game/dialog_runner.h"
 #include "game/game_session.h"
+#include "game/items_data.h"
+#include "game/items_system.h"
+#include "gamedata/game_database.h"
 #include "game/savegame.h"
 #include "game/shell_flow.h"
 #include "game/story.h"
@@ -58,6 +61,7 @@ struct Driver {
     bool zones = false;
     bool kill = false;
     bool heal = false;
+    bool fight = false;  // wie ein Spieler zuschlagen: nächster handelnder Gegner, solange der Spieler führt (273 = 1)
     std::function<void(Driver&)> each;
     int n = 0;
 
@@ -98,6 +102,10 @@ struct Driver {
             for (const PartyMember& m : s.party())
                 if (const Actor* a = s.actor(m.handle))
                     if (!a->dead && a->hp < a->hp_max) s.combat()->heal(m.handle, a->hp_max);
+        if (fight && s.combat() && s.input_system() == 1 && !d.blocks_input() && n % 4 == 0)
+            if (const Actor* h = s.primary_actor())
+                if (const int32_t foe = s.combat()->nearest_hostile(h->handle, 100000, 0, true))
+                    s.submit(Command::act(Command::Action::Slash, foe));
         if (each) each(*this);
         s.tick();
         if (s.has_room() && s.room().name != rooms.back()) rooms.push_back(s.room().name);
@@ -381,8 +389,8 @@ SILVER_TEST_DATA(story_probes) {
          }},
         {"outro", "palace/nether", 1, 4000, "Kampf gewonnen (Werkzeug), 230",
          [](Driver& d) {
-             // nether wartet bei VAR_0 (Datenwort 0) = 10 auf das Ende des Kampfs gegen Apocalypse; das übernimmt
-             // das Werkzeug, bis der Kampf-Baustein da ist: weiter bei 11, Gegner entfernt.
+             // Probe für den Raumwechsel, nicht für den Kampf (den spielt story_final_battles): bei Datenwort 0 = 10
+             // weiter bei 11, Gegner entfernt.
              d.kill = true;
              d.each = [](Driver& dd) {
                  if (dd.data(0) == 10 && dd.n > 50) dd.s.debug_set_script_var(0, 11);
@@ -598,4 +606,42 @@ SILVER_TEST(story_shell) {
           "end_game: Spiel beendet, Abspann");
     f.movie_finished();
     check(f.state() == ShellFlow::State::MainMenu && f.take_requests().empty(), "nach dem Abspann Hauptmenü");
+}
+
+// Die Endkämpfe laufen allein über die Raumskripte (Karte 3293): Thronsaal mit Williams Tod, Silber und Kugel, Nemesis,
+// Apocalypse in palace/nether und das Finale bis zum Abspann. David startet allein und schlägt zu, solange der Spieler
+// führt; sonst greift der Test nicht ein (kein Töten, kein Heilen, keine Skriptvariable).
+SILVER_TEST_DATA(story_final_battles) {
+    GameData data(game_dir);
+    const GameDatabase db = load_game_database(data);
+    ItemSystem items(db, load_items_data(data));
+    GameSession::Sinks sinks;
+    sinks.items = &items;
+    GameSession s(data, sinks);
+    s.start_in("palace/s_throne", -1, 3);
+    Driver d(s);
+    d.fight = true;
+    int apocalypse_hp = -1;
+    d.each = [&](Driver& dd) {
+        for (const auto& kv : dd.s.actors())
+            if (kv.second.id == "fapocalyp" && dd.s.input_system() == 1) apocalypse_hp = kv.second.hp;
+    };
+    d.run(30000, [&] { return s.story().ended(); });
+    check(s.story().ended(), "Abspann erreicht, zuletzt " + s.room().name + " nach " + num(d.n) + " Takten");
+    const std::string way = d.path();
+    check(way.find("palace/s_throne > palace/nether > outro/e_throne") == 0 && way.find("outro/e_onship") != std::string::npos,
+          "Weg: " + way);
+    check(apocalypse_hp >= 0, "Apocalypse gekämpft, während der Spieler führt");
+}
+
+// Zweiter Endgegner mit eigenem Auftritt: spires/window wartet nach fn_2 auf das Eingabesystem 1, das die KI von
+// dragade setzt.
+SILVER_TEST_DATA(story_boss_dragade) {
+    GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("spires/window", -1, 1);
+    Driver d(s);
+    d.run(6000, [&] { return d.data(101) == 7; });
+    check(d.data(101) == 7 && s.input_system() == 1,
+          "spires/window: Auftritt vorbei, Schritt " + num(d.data(101)) + ", Eingabe " + num(s.input_system()));
 }

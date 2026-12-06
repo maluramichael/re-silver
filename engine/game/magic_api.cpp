@@ -28,6 +28,19 @@ int32_t GameApiImpl::set_door_particle_effect(int32_t door, int32_t intensity, i
     return s_.magic().door_particles(door, intensity, type, time);
 }
 
+// 30 char_cast_at_char(Figur, Ziel): die Figur wirkt ihre Kugel auf das Ziel (Exe 0x451090: Auftrag 0x47ce40 mit
+// Art 2 und Ziel, 31 dasselbe mit einer Lage). palace/s_throne wartet danach, bis William weg ist.
+int32_t GameApiImpl::fn_30(int32_t a0, int32_t a1) {
+    handled(30);
+    const Actor* c = actor(a0);
+    const Actor* t = actor(a1);
+    if (!c || !t) return 0;
+    int orb = -1, level = 0;
+    s_.sinks_.items->actor_orb(c->handle, orb, level);
+    s_.magic().cast_scripted(c->handle, t->handle, orb, level);
+    return 0;
+}
+
 // 232 play_tele_effect_at_pos(Lage, 0): 20 Aufrufe, immer mit 0; Rückgabe wird mit remove_effect (286) beendet
 // (atro4, nether, s_throne). Teleport: Lichtblitz und aufsteigendes Funkeln (eigene Darstellung).
 int32_t GameApiImpl::play_tele_effect_at_pos(int32_t position_ptr, int32_t) {

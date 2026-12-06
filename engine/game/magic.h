@@ -149,6 +149,9 @@ public:
     // Wirkt sofort (ohne Befehl): für Tests, Gegner und den Befehl CastSpell. Rückgabe false: keine Kugel, zu
     // wenig Magie, noch nicht bereit, Ziel fehlt.
     bool cast(int32_t caster, bool area, int32_t target, const Vec3& point);
+    // Zauber aus einem Raumskript (30 char_cast_at_char, Exe 0x451090): ohne Kosten und Abklingzeit. orb < 0: die
+    // Kugel des Gegnertyps aus chartemp.sct. false: Figur oder Ziel fehlt, oder keine Kugel.
+    bool cast_scripted(int32_t caster, int32_t target, int orb, int level);
     int cost(int orb, int level, bool area) const;
     float area_radius(int orb, int level) const;
 
@@ -200,6 +203,7 @@ private:
     };
 
     const SpellInfo* spell(int orb) const;
+    void start_cast(Actor& a, int32_t target, int orb, int level, bool area, const Vec3& point);
     const CharStats* stats(const Actor& a) const;
     HeroMagic& magic_of(int32_t handle);
     void release(const Pending& p);

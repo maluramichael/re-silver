@@ -53,6 +53,7 @@ struct RoomExit {
     std::vector<Vec3> polygon;    // Türfläche in Weltkoordinaten
     Vec3 center;                  // Mitte der Türfläche
     Vec3 walk_to;                 // Punkt zum Hinlaufen: Mitte der Schwelle aus dem Türsatz (sonst Flächenmitte)
+    Vec3 beyond;                  // Punkt B des Türsatzes jenseits der Schwelle, Ziel von 43 (sonst walk_to)
 };
 
 std::vector<RoomExit> room_exits(const RoomGeometry& g, const RoomWalkData& w, const LevelTable& levels);

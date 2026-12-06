@@ -57,7 +57,7 @@ Belegt (`story_zones`): Flächen mit Flag-Low-Byte 4 tragen in Byte 1 eine Art; 
 
 ## Raumanimationen mit Steuerwort
 
-Viertes Argument von 160 `play_2d_anim` ist ein Satz im Datenabschnitt; Wort 0 steuert (vermutet aus gno/teleroom: `play_2d_anim("teleseat", 0, 1, &VAR_9)` mit VAR_9 = {0, 0, 0}, später `VAR_9 = 1` und Warten auf `VAR_9 == -1`; 28 Dateien warten auf `== -1`): 0 wartet auf dem ersten Bild, 1 spielt, die Logik schreibt -1, wenn eine Animation ohne Wiederholung zu Ende ist (`RoomAnim::flag_ptr`, `paused`, `GameSession::update_room_anim_flags`). dockside übergibt {1, 0, 0}, spielt also sofort.
+Viertes Argument von 160 `play_2d_anim` ist ein Satz im Datenabschnitt; Wort 0 steuert (vermutet aus gno/teleroom: `play_2d_anim("teleseat", 0, 1, &VAR_9)` mit VAR_9 = {0, 0, 0}, später `VAR_9 = 1` und Warten auf `VAR_9 == -1`; 28 Dateien warten auf `== -1`): 0 wartet auf dem ersten Bild, 1 spielt, die Logik schreibt -1, wenn eine Animation ohne Wiederholung zu Ende ist (`RoomAnim::flag_ptr`, `paused`, `GameSession::update_room_anim_flags`). dockside übergibt {1, 0, 0}, spielt also sofort. Belegt an der Exe (`0x506f10`): Wort 1 ist die laufende Bildnummer (s_throne wartet auf Bild 49 von blood_a), und nur Bit 0 des zweiten Arguments wiederholt (`throne` mit 0x80000000 läuft einmal; das Bit unterdrückt im Original zusätzlich das erste Bild beim Warten, hier nicht nachgebaut). Das Bit 0x40000000 hält die Animation an; Skripte setzen und löschen es über `smack_object_p` + 2.
 
 ## Filme und Spielende im Ablauf
 
@@ -106,6 +106,8 @@ silver.exe ... -shell -input "...;goto,gebiet/raum,n;var,wort,wert;map;..."
 | story_map | Karte, Reise |
 | story_savegame | Spielstand exakt |
 | story_shell | Ablauf mit Skriptfilm und Abspann |
+| story_final_battles | palace/s_throne bis zum Abspann ohne Werkzeug (`docs/module-kampf.md`, Endkämpfe) |
+| story_boss_dragade | spires/window: nach dem Auftritt führt der Spieler wieder |
 
 ## Wege durch die Handlung (Probe-Übergänge, Test `story_probes`)
 
@@ -133,10 +135,9 @@ Dazu: Vorspiel dockside nach davhouse (`story_prologue`), Zaubererturm rain/wizt
 ## Offen
 
 - Startraum im Original (Begründung oben, nicht beobachtet); was vor dem Vorspiel läuft (Intro im Ablauf).
-- Befehlslisten der Figuren (277) im Abspann und Kampfausgänge (nether, Apocalypse): bis Kampf und Gegner-KI sie liefern, kommen e_onship und nether nur mit dem Werkzeug `var` weiter.
 - Wer dockside SCRIPT_20 (Überfahrt nach Deadgate für 300 Gold) startet; 193 Argument 4; Merker 2 und 16 von 113; ob 11 die Karte öffnet oder nur freischaltet; ob die Karte den Gegenstand 107 im Rucksack verlangt.
 - Klick oder Betreten der Klickfläche (heute Klick); weitere Arten als 18 (19 bis 21 werden verglichen, kommen in den Räumen aber nicht vor).
-- Steuerwort der Raumanimationen: Bedeutung der Wörter 1 und 2 des Satzes und des dritten Arguments.
+- Steuerwort der Raumanimationen: Bedeutung von Wort 2 des Satzes und des dritten Arguments.
 - Chronist und Speichern nur beim Chronisten (Ablauf), Händler, Zählfunktionen der Handlung (Gold 134/272, Gefährten 172) sind nicht Teil dieses Bausteins.
 
 ## Bildbelege
@@ -172,6 +173,7 @@ dockside Zustand 5: der Kapitän wartet, ein Klick startet `DVDCAP:ACT_4` mit de
 - 277 beginnt die Liste von vorn; 263 setzt sie nur, wenn die Figur noch keine hat (die Exe tauscht nur den Kopf, er wirkt erst am Anfang oder nach Opcode 7). Beide setzen wie bisher die KI an (Kampf).
 - Die Liste ruht bei toten und kämpfenden Figuren (in der Exe läuft das Modul der Befehlsliste als letztes). Unbekannte Opcodes halten die Figur an (die Exe bricht dort mit einer Fehlermeldung ab).
 - Spielstand Version 7 speichert die Listen (Kopf, Anweisung, Zähler, Zustand).
+- Spielstand Version 9 speichert die mit 51 gemerkten Gefährten (zwischen palace/s_throne und outro/e_throne).
 - Dazu: `get_david_char` (112) beginnt jetzt die Aufzählung der Gruppe und `get_next_char_from_list` (126) liefert die Gefährten (vorher nur David; outro/e_onship SCRIPT_7 und viele Schleifen über die Gruppe sahen so nur David).
 - Test `story_movies_end` läuft ohne Werkzeug: die drei Listen von e_onship (David und zwei Gefährten, Handschlag über VAR_5 bis VAR_9) erreichen ihr Ende, danach `outcomp.avi` und `end_game`.
 - Offen: Opcodes 9 (Gespräch zwischen zwei Figuren), 12, 27, 32 bis 34; die Zeit je Anweisung des Originals auf langsamen Rechnern; drei unlesbare Listen in silver-sct (gallery2, libarea5, scene29), die die Exe selbst beim Vorabprüfen ablehnen würde.

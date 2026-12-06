@@ -100,6 +100,7 @@ void CombatSystem::attach(GameSession& session) {
     events_.clear();
     rng_ = 0x51a7e5u;
     party_dead_ = false;
+    boss_intro_ = 0;
 }
 
 Fighter* CombatSystem::get(int32_t handle) {
@@ -923,7 +924,8 @@ void CombatSystem::tick() {
         default: break;
         }
         if (is_primary(a->handle)) update_player(f, *a);
-        else if ((f.forced || f.ai) && now >= f.next_think) {
+        else if ((f.forced || f.ai) && now >= f.next_think &&
+                 (f.forced || side(a->handle) != Side::Foe || !s_->enemies_paused())) {
             think(f, *a);
             f.next_think = now + kThinkTicks;
         }
@@ -959,6 +961,8 @@ bool CombatSystem::script_call(uint32_t function, const int32_t* args, size_t ar
     Fighter* f = nullptr;
     Actor* a = nullptr;
     switch (function) {
+    case 101:  // get_char_state_value(Figur, Feld): nur der KI-Zustand der Endgegner (combat_boss.cpp)
+        return fa(f, a) && argc >= 2 && args[1] == 2 && boss_state(*f, *a, result);
     case 13: {  // char_play_attack_anim(Figur, Angriffscode, Lage, ?): Vorführen (davhouse) oder echter Hieb
         if (!fa(f, a) || argc < 3) return true;
         Vec3 p;
@@ -975,13 +979,14 @@ bool CombatSystem::script_call(uint32_t function, const int32_t* args, size_t ar
     case 47:  // fn_47 (func_2f): Schild heben (davhouse act1 Vorführung, vivinsid an David), 1,5 s
         if (fa(f, a)) raise_shield(*f, *a, 30);
         return true;
-    case 55:  // fn_55 (func_37)(Figur, Zustand): 3 Angriff, 24 Schild, 26 Ausweichen (belegt), 13 normal (vermutet)
+    case 55:  // fn_55 (func_37)(Figur, Zustand): 3 Angriff, 6 tot, 24 Schild, 26 Ausweichen (belegt), 13 normal (vermutet)
         if (fa(f, a) && argc >= 2) {
             const int32_t st = args[1];
             const bool atk = f->phase == Phase::Attack || f->phase == Phase::Ranged;
             if (st == combat_state::kAttack) result = atk ? 1 : 0;
             else if (st == combat_state::kShield) result = f->phase == Phase::Shield ? 1 : 0;
             else if (st == combat_state::kDodge) result = f->phase == Phase::Dodge ? 1 : 0;
+            else if (st == combat_state::kDead) result = a->dead ? 1 : 0;
             else if (st == combat_state::kNormal) result = !a->dead && f->phase == Phase::Idle ? 1 : 0;
         }
         return true;
@@ -991,8 +996,6 @@ bool CombatSystem::script_call(uint32_t function, const int32_t* args, size_t ar
             const Fighter* y = fighter(args[0]);
             result = !x || (!x->one_shot && (!y || y->phase == Phase::Idle || y->phase == Phase::Dead)) ? 1 : 0;
         }
-        return true;
-    case 210:  // fn_210 (func_d2): nach jeder Übung in davhouse, Wirkung offen
         return true;
     case 214:  // fn_214 (func_d6)(Figur): Angriff beenden (davhouse: Ende des Übungskampfs, vor char_walk_to)
         if (fa(f, a)) {
@@ -1009,7 +1012,7 @@ bool CombatSystem::script_call(uint32_t function, const int32_t* args, size_t ar
         }
         return true;
     case 2:  // fn_2(Figur): KI an, die Figur greift an (davhouse: die zwei übrigen Grunts nach Fuges Abgang)
-        if (fa(f, a)) f->ai = true, f->alarmed = true;
+        if (fa(f, a) && !boss_released(*f, *a)) f->ai = true, f->alarmed = true;
         return true;
     case 72:  // freeze_enemy(Figur): KI aus (aftastep: Leutnants warten auf das Skript)
         if (fa(f, a)) f->ai = false, f->alarmed = false, a->engaged = f->forced;

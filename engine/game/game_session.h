@@ -165,6 +165,10 @@ public:
     void set_movie_sink(MovieSink* m);
     // Gefährten in die Gruppe nehmen (bis 3), Kennung wie in create_char ("hbeth"). Steht neben dem primären Helden.
     int32_t add_hero(const std::string& id);
+    // Gefährte verlässt die Gruppe (remove_char an einem Helden); der primäre Held bleibt, sonst David.
+    // Zwischenszene oder Dialog (Eingabesystem 2 oder 4): die Gegner-KI ruht (Exe 0x4983d0, 0x45fe60, 0x456e60).
+    bool enemies_paused() const { return input_system_ == 2 || input_system_ == 4; }
+    void leave_party(int32_t handle);
     // Gefährtenwahl (Dialog '+', Handbuch S. 15): Gruppe = David und diese Figuren (höchstens 2). Figuren aus dem
     // Raum werden Helden und folgen; abgewählte bleiben als Figuren im Raum.
     void set_companions(const std::vector<int32_t>& handles);

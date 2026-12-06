@@ -76,9 +76,11 @@ Weitere Belege aus derselben Übung: `fn_55(Figur, 26)` ist Ausweichen ("dodge")
 | 15 | `set_char_type(Figur, Typ)` | Seite, siehe oben | Werte belegt, Bits vermutet |
 | 19 | `func_13` | ausweichen | vermutet: davhouse zeigt es vor dem Hinweis "dodge", vivinsid an David |
 | 47 | `func_2f` | Schild 1,5 s heben | vermutet: Vorführung act1, vivinsid |
-| 55 | `func_37(Figur, Zustand)` | 3 Angriff, 24 Schild, 26 Ausweichen, 13 normal | 3/24/26 belegt, 13 vermutet (Anfangszustand von `create_char`), 6 offen |
+| 55 | `func_37(Figur, Zustand)` | 3 Angriff, 6 tot, 24 Schild, 26 Ausweichen, 13 normal | 3/24/26 belegt, 6 belegt (Exe `0x49ced0` vergleicht Figurfeld + 0x14, 6 setzen nur die Todesroutinen), 13 vermutet (Anfangszustand von `create_char`) |
 | 92 | `func_5c(Figur)` | 1, wenn keine Einmal-Animation und kein Kampfzug läuft | vermutet (133 Aufrufe, wartet nach `play_char_anim` und nach Davids Übungshieb) |
-| 210 | `func_d2()` | nichts | offen |
+| 210 | `func_d2()` | Dialog und Textfeld wegräumen, das Eingabesystem bleibt | belegt (Exe `0x4a1510`) |
+| 30 | `char_cast_at_char(Figur, Ziel)` | die Figur wirkt ihre Kugel (Gegenstand 0 bis 7, sonst die des Gegnertyps) auf das Ziel, ohne Kosten | belegt: Auftrag an die Figur (Exe `0x451090`, Ablauf `0x47ce40`); ohne Kosten eigene Regel |
+| 101 | `get_char_state_value(Figur, 2)` | KI-Zustand eines Endgegners (nur dragade: 4, sobald der Auftritt läuft) | Lesestelle belegt (Exe `0x451850`), Wert vereinfacht |
 | 214 | `func_d6(Figur)` | Angriff beenden | vermutet: Ende des Übungskampfs, vor `char_walk_to` des Großvaters |
 | 1 | `func_1(Figur, -1)` | Figur hält still (KI aus) | vermutet: direkt nach `create_enemy` für Großvater, Fuge und Grunts; andere Werte (8192, 1, 4) offen |
 | 2 | `func_2(Figur)` | KI an, sucht im ganzen Raum | vermutet: die zwei übrigen Grunts greifen danach an |
@@ -220,7 +222,7 @@ Vermutet: Trefferbild aus Wort 5 (Gegenprobe am Schwertknoten); Bedeutung der Ty
 
 Eigene Regeln: Reichweiten und Winkel, alle Formeln aus `rules.h`, KI-Zahlen, Übungskampf nicht tödlich, Liegezeit, Gestenschwellen, moderne Belegung, ein Weg für Schaden und Tod (Zaubertreffer wie Hiebe), zerbrochener Schild verschwindet, 2 s bis Game Over.
 
-Offen: Gruppe der Angriffstabelle je Waffe; Wörter 3, 7 bis 9 der Angriffssätze; `fn_55` Zustände 6 und 13; `fn_210`; `play_char_ai_script` und die KI-Tabellen der Gegner außer Schlüssel 7; Abstand zwischen Figuren; ob das Eingabesystem 2 sperrt; ob Leichen liegen bleiben; Spezialangriffe der Helden (Ausrüstung im Platz "Spezial", `ItemSystem`, noch nicht an den Kampf angebunden); Fernkampf der Helden braucht Munition (`ItemSystem::consume_ammo`, nicht angebunden); Lauf auf dem XP-Testrechner (in der Werkstatt).
+Offen: Gruppe der Angriffstabelle je Waffe; Wörter 3, 7 bis 9 der Angriffssätze; `play_char_ai_script` und die KI-Tabellen der Gegner außer Schlüssel 7; Abstand zwischen Figuren; ob das Eingabesystem 2 die Eingabe sperrt; ob Leichen liegen bleiben; Spezialangriffe der Helden (Ausrüstung im Platz "Spezial", `ItemSystem`, noch nicht an den Kampf angebunden); Fernkampf der Helden braucht Munition (`ItemSystem::consume_ammo`, nicht angebunden); Lauf auf dem XP-Testrechner (in der Werkstatt).
 
 ## Spezialangriffe, Munition und automatisches Feuern (Karte 3294)
 
@@ -228,6 +230,23 @@ Offen: Gruppe der Angriffstabelle je Waffe; Wörter 3, 7 bis 9 der Angriffssätz
 - Munition: ein Fernkampfschuss eines Helden kostet ein Stück der Gruppenmunition (`ItemSink::consume_shot`): Kurz- und Langbogen Pfeile, Feuerbogen Feuer, Messer, Äxte und Bomben je ihre Art, Schleuder und Glaive unbegrenzt (Zuordnung nach den Namen, vermutet). Ist sie leer, fällt der Schuss aus und der Held rüstet die nächste Fernwaffe mit Munition aus (Handbuch S. 5 "Auto Change Weapons"). Gegner schießen ohne Munition. Test `items_ranged_ammo`.
 - F5 bis F8 (Handbuch S. 7): `Command::SetShots` setzt für die gewählten Helden 1, 3, 5 oder unbegrenzte Schüsse (`Fighter::auto_shots`). Ein Gefährte, den der Spieler nicht führt, feuert nur noch so viele Schüsse selbst und kämpft danach im Nahkampf; Vorgabe unbegrenzt (bisheriges Verhalten). Die Schüsse zählen nur beim automatischen Feuern der Gefährten, nicht beim Schuss des Spielers. Offen: Zauber zählen noch nicht mit (die Magie feuert nicht automatisch), die Zahl oben links an der Waffe im Inventar (Handbuch S. 7) fehlt. Test `items_auto_shots_keys`.
 - Mehrere Helden mit demselben Spezialangriff (Handbuch S. 8): ein Stück je Held bleibt eigene Regel.
+
+## Endkämpfe (Karte 3293)
+
+Thronsaal (palace/s_throne Zustand 3), palace/nether und das Finale laufen allein über die Raumskripte bis `end_game`. Belegt im Test `story_final_battles`: David startet allein, schlägt zu, solange der Spieler führt, sonst greift der Test nicht ein. `story_boss_dragade` prüft den Auftritt in spires/window.
+
+Belegt an der Exe (GOG 1.23):
+
+- Die Gegner-KI ruht in Zwischenszene und Dialog (Eingabesystem 2 und 4): Abfrage `0x4983d0`, KI-Funktionen `0x45fe60` und `0x456e60`. Die beiden KI-Funktionen ruhen auch beim Eingabesystem 0; das ist hier nicht nachgebaut. Vorgegebene Angriffe (`char_attack`) laufen weiter (eigene Wahl). Ohne diese Pause erschlug die Kugel in s_throne David, während er per Skript an seinen Platz lief.
+- Jeder Endgegner hat eine eigene KI-Funktion (Tabelle `0x6b6e50`, Index = erster Wert des KI-Teils in `chartemp.sct`: 16 dragade, 19 apocalypse). Die Skripte geben ihn mit `fn_2` frei und warten auf das Eingabesystem 1; diesen Wechsel macht die KI nach ihrem Auftritt (apocalypse `0x4556e0`: `resume_conversation`, warten bis kein Dialog läuft, `set_input_system(1)`; dragade `0x4533a0`). Umsetzung `game/combat_boss.cpp`.
+- 109 `get_dialog_answer` (`0x49e980`) liefert ohne Dialog 0, vorher die letzte BREAK-Nummer (s_throne hing in den Schritten 7, 19 und 60).
+- 138 und 299 (`0x49f0c0`, `0x4a2a50`, Prüfung `0x495290`) sind eine Schwelle aus zwei Punkten, kein Quader. 138 ist vorerst nur im Finale eingeschaltet (palace/s_throne und outro, dort Auslöser der Raumwechsel): 71 Räume benutzen es, und mindestens gno/boilarea startet damit eine Szene, die auf die fehlenden Gruppenbefehle (4, 45, 46, 98, 99) wartet. 139 (`0x49f1b0`): kein Held mehr unterwegs.
+- 43 `char_walk_to_door` (`0x49cc20`) geht zu Punkt B des Türsatzes (jenseits der Schwelle), ohne den Raum zu verlassen.
+- 51, 68, 221 (`0x4cc9e0`, `0x4cca20`, `0x4cd4f0`): Gefährten merken, Liste leeren, wieder holen; `remove_char` (`0x49fa40`) entfernt auch Gefährten.
+
+Vermutet oder vereinfacht: Auftritt ohne Flug (apocalypse steht sofort am letzten Punkt der Flugbahn `0x6b82fc`, dragade steigt nicht ab; das Original wartet im Abstieg auf einen Zähler von 600, `0x45359c`, in spires/window führt der Spieler hier also früher). Eine mit `create_char` oder `create_enemy` angelegte Figur mit Vorsilbe `h` tritt der Gruppe bei (s_throne holt Sekune).
+
+Offen: Flüge, Luftangriffe und das zweite Leben von apocalypse (Rückruf `0x456b60`: beim ersten Tod 1 Lebenspunkt und weiter); Ausweichen von Silber vor Geschossen (209, `0x478630`); Aussehen von Nemesis-David (141, 142); Kameraschwenks 287, 288; `fn_1` mit anderen Masken als -1.
 
 ## Gegnergeneratoren (Karte 3293)
 
