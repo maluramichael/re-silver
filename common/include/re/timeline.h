@@ -33,6 +33,9 @@ public:
         return n * speed;
     }
 
+    // Sekunden echter Zeit bis zum nächsten fälligen Schritt (ohne Zeitraffer), zum Warten in der Hauptschleife.
+    double until_next() const { return (1.0 - pending_) / hz_; }
+
     void step() { ++tick_; }
     std::uint64_t tick() const { return tick_; }
     double hz() const { return hz_; }
@@ -41,6 +44,7 @@ public:
     void on_jump(std::function<void(const Timeline&)> listener) { listeners_.push_back(std::move(listener)); }
 
     // Laden, Überspringen, Szenenwechsel: neuer Stand, angesammelte Zeit verfällt, alle richten sich neu aus.
+    // Führt das Spiel seinen eigenen Zähler (er springt mit jedem Spielstand), gibt es ihn hier herein.
     void jump(std::uint64_t tick) {
         tick_ = tick;
         pending_ = 0;

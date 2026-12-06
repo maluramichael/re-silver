@@ -53,8 +53,12 @@ std::string exe_dir() {
     return cut == std::string::npos ? std::string(".") : p.substr(0, cut);
 }
 
+std::string results_path() {
+    return exe_dir() + "\\test-results.json";
+}
+
 void write_results(const std::vector<std::pair<std::string, bool>>& cases, const std::vector<std::string>& skipped) {
-    const std::string path = exe_dir() + "\\test-results.json";
+    const std::string path = results_path();
     FILE* f = std::fopen(path.c_str(), "wb");
     if (!f) return;
     std::fprintf(f, "{\n  \"failures\": %d,\n  \"cases\": {", g_failures);
@@ -121,6 +125,8 @@ int main(int argc, char** argv) {
     const DWORD attr = GetFileAttributesA((game + "/" RE_TEST_DATA_FILE).c_str());
     const bool have_data = attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY);
     if (!have_data) std::printf("Keine Spieldaten in %s: Fälle mit Spieldaten werden übersprungen\n", game.c_str());
+    // Vor einem vollen Lauf das alte Ergebnis löschen: nach einem Absturz darf kein alter Stand aufgezeichnet werden.
+    if (filter.empty()) std::remove(results_path().c_str());
     std::vector<std::pair<std::string, bool>> cases;
     std::vector<std::string> skipped;
     for (const Entry& e : registry()) {
