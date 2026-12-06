@@ -13,7 +13,8 @@ Build constraints (`CMakeLists.txt`): 32-bit, toolset `v141_xp`, C++17, static r
 | `launcher/` | `re-silver-launcher.exe` | engine, `silver_setup_check`, `silver_launcher_logic` | Settings and start options |
 | `setup/` | `re-silver-setup.exe` | `silver_setup_check` only | Per-user installer; embeds `silver.exe` and the launcher, no game files |
 | `tests/` | `silver_test.exe` | engine, both helper libs | All tests in one program |
-| `tools/` | scripts | | Build, release, progress chart, video conversion, XP test run |
+| `tools/` | scripts | | Build, release, progress chart, video conversion, XP test run, speed-mode probe |
+| `common/` | headers | | Code shared with the other re-implementations, unchanged copies (`re/timeline.h`) |
 
 `classes/` and `patches/` are notes and a patch for the original executable. They are not part of the build.
 
@@ -44,7 +45,7 @@ A module includes only modules in lower rows, and today only these:
 | `audio` | core, assets, platform | WAV decoding, software mixer, DirectSound device, sound table | `audio_device.h`, `mixer.h` |
 | `scene` | core, assets, gfx, gamedata, ui | Pre-rendered room plus 3D figures, occlusion, shadows, effects | `room_scene.h` |
 | `video` | core, assets, audio | Smacker, AVI and Motion JPEG decoding, movie audio and clock | `smacker.h`, `converted_video.h` |
-| `game` | core, assets, script, world, gamedata, ui, audio, scene, video | Game state and simulation, script API, savegames, settings | `game_session.h`, `command.h`, `sinks.h` |
+| `game` | core, assets, script, world, gamedata, ui, audio, scene, video | Game state and simulation, script API, savegames, settings, game sound, input scripts, autopilot | `game_session.h`, `command.h`, `sinks.h` |
 
 The layering is a convention. All of `engine/` is one library with `engine/` as its include root, so the compiler accepts any include. Check new includes against the table. `game` does not include `gfx` or `platform` directly and should stay that way. Its edges to `ui`, `audio`, `scene` and `video` are narrow; do not widen them.
 
@@ -56,19 +57,28 @@ Type names in engine headers must be unique within their namespace. `tools/check
 
 | Mode | Selected by | Code |
 |---|---|---|
-| Game with logo, menus, saves | no arguments, or only `-data`, `-skipintro`, `-playintro`; or `-shell` | `run_game_shell` in `app/game_shell.cpp` |
-| Game directly in a room (development) | `-game [area/room]` | `run_game_app` in `app/game_app.cpp` |
+| Game with logo, menus, saves | no arguments, or only `-data`, `-skipintro`, `-playintro`; or `-shell` | `run_game` in `app/game_shell.cpp` |
+| Game directly in a room or savegame (development) | `-game [area/room]`, `-load file.sav` | same `run_game` |
 | Viewers | `-menu`, `-ui-demo`, `-dialog`, `-font`, `-map`, `-gamedata`, `-room`, `-model`, `-video`, ... | `app/ui_views.cpp`, `app/gamedata_view.cpp`, `app/main.cpp` |
 
-The shell is a state machine without a window (`engine/game/shell_flow.h`). `app/game_shell.cpp` feeds it events and executes its requests (play movie, new game, load, quit). While playing it drives a `GameView` (`app/game_app.h`), which owns the `GameSession`, the renderer, HUD, input scheme and audio adapter.
+There is one game loop. The shell is a state machine without a window (`engine/game/shell_flow.h`); `app/game_shell.cpp` feeds it events and executes its requests (play movie, new game, load, quit). While playing it drives a `GameView` (`app/game_view.h`), which owns the `GameSession`, the renderer, HUD, input scheme and game sound. `-game` differs only in starting inside the game without menus or `silver.ini`.
 
-One frame of the shell: pump window messages, build an `InputFrame`, handle the current state (in `Playing`: `GameView::update(input, ticks)`), execute requests, draw, apply brightness, present. `-game` has its own loop for the same job, without menus, saves or the brightness setting.
+One iteration of the loop: pump window messages; for each step build an `InputFrame` (window or input script), handle the current state (in `Playing`: `GameView::update(input, ticks)`), execute requests, take captures and snapshots; then draw, apply brightness and present.
 
-### Tick rate
+### Time
 
-The simulation runs at a fixed `kTicksPerSecond = 30` (`engine/game/game_session.h`). One tick is also one frame of character animation. The loops derive the number of due ticks from wall time and run at most 10 per rendered frame.
+The simulation runs at a fixed `kTicksPerSecond = 30` (`engine/game/game_session.h`). One tick is also one frame of character animation.
 
-With an input script (`-input`) the running game does exactly one tick per rendered frame, so runs are repeatable. `-game` paces such frames at 30 per second, the shell at 20 per second (`kScriptFps`).
+* There is one time base: `re::Timeline` in the loop counts ticks at 30 Hz. The wall clock only decides how many ticks are due (at most 10 per frame). UI animation time, double clicks, movie time, input scripts and `-shot-tick` all derive from the counter. It keeps counting while the game logic is paused (menu, movie, world map), so it is not the same number as `GameSession::ticks()`.
+* Jumps go through one place, `Timeline::jump`: new game, load, room change, end or skip of a movie. Accumulated time is dropped.
+* Sound is started by the logic and has no clock of its own. `game::GameAudio` holds effects and speech while the logic is paused and mutes above speed 1.
+* State that lives in the renderer (room animations written into the background) is advanced after every tick, whether or not a frame is drawn.
+
+Do not read the system clock in the engine or in `GameView`. The developer viewers are the exception.
+
+### Speed mode
+
+With an input script or any of `-speed`, `-headless`, `-shot-tick`, `-quit-tick`, `-snapshot-tick` the loop uses fixed steps: exactly one tick per step, so the same input gives the same picture at the same tick. `-speed n` runs n steps per drawn frame. `-headless` does not wait, opens no sound and draws only for captures. `tools/probe-speed.ps1` checks that normal, `-speed 8` and `-headless` runs produce identical bitmaps. A normal start is not affected. Details: `docs/module-ablauf.md`.
 
 ### What a tick does
 
@@ -90,11 +100,11 @@ Entering a room runs script 2 of the old room, loads the new one (`engine/game/r
 ```
 <game>/silver/...  ->  assets (parsers)  ->  gamedata, world, game::Room  ->  GameSession
 GameSession  --read by-->  app renderer  ->  scene/ui on a Surface  ->  platform Window
-GameSession  --AudioSink-->  app DeviceAudio  ->  AudioDevice, Mixer  ->  DirectSound
+GameSession  --AudioSink-->  game::GameAudio  ->  audio::SoundOutput (AudioDevice, Mixer)  ->  DirectSound
 ```
 
 * `GameData` (`engine/assets/game_data.h`) resolves paths inside the game directory. The game files are only read.
-* A room is a `.pak` (RNC packed: background, palette, occlusion, geometry, camera, color cube) plus an `.sct` script. `game::load_room` loads it for the logic. The renderer in `app/game_app.cpp` loads its own copy of the `.pak`, because room animations (Smacker) are written into the background.
+* A room is a `.pak` (RNC packed: background, palette, occlusion, geometry, camera, color cube) plus an `.sct` script. `game::load_room` loads it for the logic. The renderer in `app/game_view.cpp` loads its own copy of the `.pak`, because room animations (Smacker) are written into the background.
 * Tables such as weapons or character stats are data scripts. `DataScript` (`engine/gamedata/data_script.h`) runs them in a `ScriptVm` with `NullApi` and reads the tables the script points to.
 * `GameSession` has no window and no clock. It reports outward through the interfaces in `engine/game/sinks.h`: `AudioSink`, `MovieSink`, `DialogSink`, plus `CombatSink` and `ItemSink`. The last two take part in the simulation: the session creates a `CombatSystem` if none is passed, and the app passes in the `ItemSystem`.
 * The renderer reads the session (actors, scroll position, room animations, magic effects) and draws. The HUD gets a plain `ui::PartyView`.
@@ -103,13 +113,14 @@ GameSession  --AudioSink-->  app DeviceAudio  ->  AudioDevice, Mixer  ->  Direct
 ### Input to simulation
 
 ```
-Window or input script -> InputFrame -> dialog view, item windows, HUD, MagicInput, InputScheme
+Window or InputPlayer -> InputFrame -> dialog view, item windows, HUD, MagicInput, InputScheme
                        -> game::Command -> GameSession::submit -> applied in the next tick
 ```
 
 * `InputScheme` (`engine/game/input.h`) has two implementations, `ClassicInput` (mouse, as in the manual) and `ModernInput` (keyboard).
 * Commands carry targets in room coordinates, not screen pixels (`engine/game/command.h`).
 * Not everything is a command yet. Inventory, trading, unlocking, world map travel and click zones call the game systems directly from `app/game_items_ui.cpp` and `app/game_story.cpp`.
+* Input scripts have one parser and one time base (`engine/game/input_script.h`). `engine/game/autopilot.h` clicks through dialogs and movies; the story tests and `-autopilot` use the same code.
 * `GameSession::state_hash` is used by tests to compare runs.
 
 ### Scripts to game systems
@@ -131,8 +142,9 @@ Code: `engine/game/savegame.h` and `.cpp`. The format is the project's own, not 
 * Loading parses and validates everything and loads the room before it changes the session. A failed load leaves the session as it was.
 * `can_save` refuses during a dialog, a script movie, a pending room change or a waiting script.
 * `SaveStore`: 20 slots, `<exe>/saves/saveNN.sav`, written to a temporary file first.
+* Snapshots (`engine/game/snapshots.h`) are ordinary savegame files written at any tick or at every room change.
 
-Settings are in `<exe>/silver.ini` (`engine/game/settings.h`), shared by the shell and the launcher (`-game` does not read it). Background runs (`-shot`, `-quit`, `-input`, `-background`) leave the ini alone unless `-ini` is given. The log is `<exe>/silver.log`.
+Settings are in `<exe>/silver.ini` (`engine/game/settings.h`), shared by the shell and the launcher (`-game` does not read it). Background runs (`-shot`, `-quit`, `-quit-tick`, `-headless`, `-input`, `-background`) leave the ini alone unless `-ini` is given. The log is `<exe>/silver.log`.
 
 ## Where do I put X
 
@@ -148,8 +160,8 @@ New `.cpp` and `.h` files are picked up by a glob anywhere under `engine/`, and 
 | A widget or window | `engine/ui`: takes `UiInput`, returns an action, draws on a `Surface` | Connect it to the session in `app/game_*.cpp` |
 | Drawing in the room | `engine/scene`; reading it from the session in `app/` | |
 | A Win32 call | `engine/core` (files, log), `engine/platform` (window, input), `engine/audio` (sound); not `engine/game` | It must exist on XP SP3 |
-| A setting | `engine/game/settings.*` | A control in `launcher/launcher.cpp` in the same commit |
-| A start option | The `parse_options` of the mode in `app/` | Unknown options are errors. Without `-shell`, a new option also has to be known to `shell_requested`, or the viewer parser gets it. `launcher/launcher_logic.cpp` if the launcher offers it |
+| A setting | `engine/game/settings.*` | A control in `launcher/launcher.cpp` and a row in `kIniKeys` (`launcher/launcher_logic.cpp`) in the same commit |
+| A start option | The `parse_options` of the mode in `app/` | Unknown options are errors. Game options need `-shell`, `-game` or `-load` to reach the game parser. Add a row to `kDevSwitches` (`launcher/launcher_logic.cpp`) or an exemption; `launcher_covers_engine` fails otherwise |
 | A test | `tests/test_*.cpp`, `SILVER_TEST` or `SILVER_TEST_DATA` | Name the case in `progress/features.txt` if it proves a feature |
 
 ## Build and test

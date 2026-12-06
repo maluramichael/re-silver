@@ -26,7 +26,7 @@ Haken in gemeinsamen Dateien (klein und abgegrenzt):
 - `engine/game/sinks.h`: `ItemSink` bekommt `item_call` (mit Rückgabe), `tick`, `exit_locked`; die alte `item_event` entfällt (nur game_api_impl rief sie).
 - `engine/game/game_api_impl.h/.cpp`: die 16 Funktionen der Gruppe gehen über `item()` an die Senke; bedient sie nicht, zählt der Aufruf wie bisher als Platzhalter.
 - `engine/game/game_session.h/.cpp`: `mutable_actor()` (Leben, Magie, Animation beim Essen, Trinken, Aufheben), `sinks_.items->tick()` am Ende des Takts, `exit_blocked` fragt `exit_locked`.
-- `app/game_app.cpp`: `ItemSystem` als Senke, `items.new_game()` vor dem neuen Spiel, Schalter `-item`, `-equip`, `-gold`, `-drop`, `GameItemsUi` vor HUD und Eingabeschema, Anhänge und Bodenmodelle in `GameRenderer::draw`, Overlays und Mauszeiger.
+- `app/game_view.cpp`: `ItemSystem` als Senke, `items.new_game()` vor dem neuen Spiel, Schalter `-item`, `-equip`, `-gold`, `-drop`, `GameItemsUi` vor HUD und Eingabeschema, Anhänge und Bodenmodelle in `GameRenderer::draw`, Overlays und Mauszeiger.
 
 `ItemSystem` ist deterministisch und ohne Fenster: kein Zufall, Zeit nur in Takten. Anders als die übrigen Senken bestimmt es den Skriptablauf mit (Rückgaben von `create_item` usw.), darum lebt es in `engine/game`.
 

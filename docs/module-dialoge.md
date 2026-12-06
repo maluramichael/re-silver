@@ -23,7 +23,7 @@ Stand 02.12.2026, GOG-Fassung 1.23 deutsch (Build 22789). Baut auf dem Spielkern
 | `engine/game/sinks.h` | `AudioSink::play_speech`; `DialogSink` meldet Beginn, Zeile, BREAK, Ende |
 | `engine/game/game_session.*` | `dialog()`, `can_talk`, `set_companions`, `input_system`; Befehle während eines Dialogs gesperrt; `state_hash` mit Dialogzustand |
 | `app/game_dialog.h/.cpp` | `GameDialogView`: zeigt die aktuelle Zeile mit `ui::DialogPanel`, Gefährtenwahl, Händler-Platzhalter, macht aus Eingaben Befehle |
-| `app/game_app.cpp` | eingehängt: Dialog vor HUD und Welt, Mund-Zeiger, Sprache über `AudioDevice` |
+| `app/game_view.cpp` | eingehängt: Dialog vor HUD und Welt, Mund-Zeiger, Sprache über `AudioDevice` |
 
 Die Logik bleibt ohne Fenster und deterministisch: die Darstellung schickt nur Befehle, die Sprechdauer rechnet die Logik aus dem WAV-Kopf (nicht aus der Wiedergabe). Koop später: der Gastgeber schickt `DialogNext` usw., alle sehen denselben Zustand.
 
