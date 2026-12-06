@@ -26,7 +26,7 @@ Haken in gemeinsamen Dateien (klein und abgegrenzt):
 - `engine/game/sinks.h`: `ItemSink` bekommt `item_call` (mit Rückgabe), `tick`, `exit_locked`; die alte `item_event` entfällt (nur game_api_impl rief sie).
 - `engine/game/game_api_impl.h/.cpp`: die 16 Funktionen der Gruppe gehen über `item()` an die Senke; bedient sie nicht, zählt der Aufruf wie bisher als Platzhalter.
 - `engine/game/game_session.h/.cpp`: `mutable_actor()` (Leben, Magie, Animation beim Essen, Trinken, Aufheben), `sinks_.items->tick()` am Ende des Takts, `exit_blocked` fragt `exit_locked`.
-- `app/game_view.cpp`: `ItemSystem` als Senke, `items.new_game()` vor dem neuen Spiel, Schalter `-item`, `-equip`, `-gold`, `-drop`, `GameItemsUi` vor HUD und Eingabeschema, Anhänge und Bodenmodelle in `GameRenderer::draw`, Overlays und Mauszeiger.
+- `app/game_app.cpp`: `ItemSystem` als Senke, `items.new_game()` vor dem neuen Spiel, Schalter `-item`, `-equip`, `-gold`, `-drop`, `GameItemsUi` vor HUD und Eingabeschema, Anhänge und Bodenmodelle in `GameRenderer::draw`, Overlays und Mauszeiger.
 
 `ItemSystem` ist deterministisch und ohne Fenster: kein Zufall, Zeit nur in Takten. Anders als die übrigen Senken bestimmt es den Skriptablauf mit (Rückgaben von `create_item` usw.), darum lebt es in `engine/game`.
 
@@ -110,12 +110,17 @@ Umsetzung (`ItemSystem::loot`, `request_loot`, `tick_chests`; Tests `items_locke
 - Eigene Wahl: über einer verschlossenen Truhe das Bild des Schlüssels wie an Türen.
 - Animation: treasure.sct setzt Stehen = `flipopen` (50 Bilder) und Gehen = `opened`, beide ohne Schleifenkennzeichen (belegt an den Dateien). Eine Truhe hält darum Bild 0 (`AnimationSet::stand_loop`, Karte 3383), spielt beim Öffnen `flipopen` einmal und bleibt offen; eine offen angelegte zeigt `opened` (belegt `0x50d520`). Lerche, Hirsch, Lloyd und Baumgeist haben ebenfalls ein Stehen ohne Schleifenkennzeichen, laufen aber unverändert (Verhalten im Original offen). Test `items_stand_without_loop`.
 
+Unsichtbare Truhen (Karte 3476). Belegt: `btreasure9` steht in 20 Räumen, das Skript ruft danach Funktion 170 (`0x48f690`). Sie setzt `object_p + 28` Bit 22 und einen besonderen Zeichenmodus an den Polygonen des Modells (`0x490150`). Mit Bit 22 ist die Truhe nicht anklickbar (`0x48c598`) und nicht zu öffnen (`0x50d168`). Sichtbar macht sie der Ring der Sicht: `0x512e90` ("maintain_equipped_ring", Wort 13 des Gegenstands = 56, das ist Gegenstand 77) startet an allen Objekten mit Bit 22 ein Einblenden, an dessen Ende `0x48ef50` das Bit löscht. Die Skripte finden die Truhe über ihre Figurnummer 0x170009 wieder: eine Ziffer am Ende der Kennung zählt zur Nummer (`0x4ca1e0`).
+
+Umsetzung (Test `items_hidden_chest`): unsichtbare Truhen werden nicht gezeichnet und nicht angeboten, der angelegte Ring deckt sie sofort auf (ohne Einblenden). Offen: wie der Zeichenmodus des Originals aussieht (vielleicht ein schwaches Flimmern statt ganz unsichtbar); der Ring-Fall 56 deckt im Original auch unsichtbare Gegner auf, das ist hier nicht nachgebaut.
+
+Raumwechsel (Karte 3476). Belegt: Figuren mit Vorsilbe b stehen in einer eigenen Liste (`0x48a4e0`); beim Verlassen schreibt `0x4cc4a0` jede mit Gebiet und Raum in die Figurengeschichte (`0x4cbe00`: Zustand, Merker, Lage, Inventar), beim Betreten entsteht sie wieder. Umsetzung `game/char_history.*` (Spielstand Version 11): die Truhe behält ihre Kennung, damit Zustand, Schloss und Inhalt gelten bleiben. Tests `items_chest_survives_room_change`, `items_no_second_chest_on_revisit` (alle Räume mit Truhen). Eigene Regel: legt ein Skript seine Truhe bei jedem Betreten neu an (lmetalon/metleft, solange der Raum nicht geräumt ist), ersetzt die neue die gemerkte; im Original stünden vermutlich zwei deckungsgleich da. Wird der Raum beim Aufklappen verlassen, fliegt der Rest beim Zurückkommen heraus (eigene Wahl).
+
+Ton beim Kopfschütteln: belegt `0x5100c0`, Funktion 162 mit Tonnummer 102 aus Satz 0, ohne Ort (Test `items_locked_chest`).
+
 Offen:
 
-- `btreasure9` in 20 Räumen: das Skript ruft Funktion 170 (`0x48f690`), sie macht die Truhe unsichtbar und setzt `object_p + 28` Bit 22, damit ist sie nicht anklickbar. Wie das Original sie wieder sichtbar macht (vermutet über einen Ring), ist offen; die Engine zeigt sie deshalb weiter und lässt sie öffnen.
-- Die Engine behält Figuren nicht über einen Raumwechsel; eine ungeöffnete Truhe, die das Skript nur beim ersten Besuch anlegt, ist beim Wiederkommen weg. Das Original merkt sich den Zustand (`+0x60` wird beim Öffnen auf 15 gesetzt).
 - Der Filter beim Abwerfen (`0x50e750`: Waffen, von denen die Gruppe schon genug hat, verfallen, Bögen werden zu Köchern) ist nicht nachgebaut.
-- Ton 102 beim Kopfschütteln.
 
 ## Schlösser (`door_key.sct`)
 
@@ -191,4 +196,4 @@ Vermutet: Bedeutung der Funktionen 96, 175, 182, 202, 247, 249; Preise aus Wort 
 
 Eigene Regel: Anfangsausrüstung Davids; Stapeln; Reichweite beim Aufheben; Fundorte bleiben leer; Händler mit unbegrenzten Waren; Schlüssel bleiben; Lage der Fenster.
 
-Offen: `universal_inventory_p`; unsichtbare Truhen (siehe Truhen); mehrere Helden mit demselben Spezialangriff (Handbuch S. 12, hier ein Stück je Held); ob das Spiel bei offenem Kreismenü anhält (hier läuft es weiter); Gegnerausrüstung aus chartemp beim Anlegen (Aufgabe des Kampfs: `give_actor` steht bereit).
+Offen: `universal_inventory_p`; mehrere Helden mit demselben Spezialangriff (Handbuch S. 12, hier ein Stück je Held); ob das Spiel bei offenem Kreismenü anhält (hier läuft es weiter); Gegnerausrüstung aus chartemp beim Anlegen (Aufgabe des Kampfs: `give_actor` steht bereit).

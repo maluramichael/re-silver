@@ -19,17 +19,12 @@
 #include "core/log.h"
 #include "game/game_session.h"
 #include "game/input.h"
-#include "game/input_script.h"
-#include "game/magic.h"
 #include "game/savegame.h"
 #include "game/settings.h"
 #include "game/shell_flow.h"
-#include "game/snapshots.h"
 #include "game/story.h"
-#include "game_items_ui.h"
+#include "game_app.h"
 #include "game_story.h"
-#include "game_view.h"
-#include "re/timeline.h"
 #include "gfx/surface.h"
 #include "platform/window.h"
 #include "ui/cursor.h"
@@ -47,30 +42,18 @@ namespace {
 
 struct Options {
     std::string data;
-    bool direct = false;      // -game: sofort im Spiel, ohne Menüs und silver.ini
-    GameStart start;
     bool skip_intro = false;  // -skipintro (auch -no-intro): Firmenlogo und Intro überspringen, überstimmt silver.ini
     bool play_intro = false;  // -playintro: Filme wie im Original, überstimmt silver.ini
     std::string saves;
     std::string ini;
     bool ini_given = false;
     bool mute = false;
-    int scale = 0;  // 0: aus silver.ini, bei -game 1
+    int scale = 0;  // 0: aus silver.ini
     std::string input;
     double quit_after = 0;
     std::string shot;
     double shot_at = 1;
-    // Zeitraffer und Aufnahme an festen Takten (docs/module-ablauf.md, Speed-Modus)
-    int speed = 1;              // -speed n: n Logikschritte je Bild
-    bool headless = false;      // -headless: kein Warten, kein Ton, gezeichnet nur an Aufnahme-Takten
-    long long shot_tick = -1;   // -shot-tick n: -shot nach Logiktakt n statt nach der Uhr
-    long long quit_tick = -1;   // -quit-tick n: Ende nach Logiktakt n
-    std::string snapshot;       // -snapshot datei.sav: Stand an -snapshot-tick, ohne ihn am Ende
-    long long snapshot_tick = -1;
-    std::string snapshot_dir;   // -snapshot-dir ordner: ein Stand je Raumwechsel
-    bool autopilot = false;     // -autopilot: Filme, Dialoge und Fragen durchklicken (game/autopilot.h)
     bool combat_bot = false;  // -combat-bot: Autopilot im Spiel (app/game_combat.h), für Bildbelege
-    bool magic_modern = false;
     std::string controls;     // -controls classic|modern: überschreibt "steuerung" aus silver.ini
 };
 
@@ -82,54 +65,23 @@ Options parse_options() {
             if (i + 1 >= __argc) throw std::runtime_error("Wert fehlt nach " + a);
             return __argv[++i];
         };
-        auto number = [&]() { return std::atoi(next().c_str()); };
         if (a == "-shell") continue;
-        else if (a == "-game") {
-            o.direct = true;
-            if (i + 1 < __argc && __argv[i + 1][0] != '-') o.start.room = __argv[++i];
-        } else if (a == "-data") o.data = next();
+        else if (a == "-data") o.data = next();
         else if (a == "-skipintro" || a == "-no-intro") o.skip_intro = true;
         else if (a == "-playintro") o.play_intro = true;
         else if (a == "-saves") o.saves = next();
         else if (a == "-ini") o.ini = next(), o.ini_given = true;
         else if (a == "-mute") o.mute = true;
-        else if (a == "-scale") o.scale = number();
+        else if (a == "-scale") o.scale = std::atoi(next().c_str());
         else if (a == "-input") o.input = next();
         else if (a == "-quit") o.quit_after = std::atof(next().c_str());
         else if (a == "-shot") o.shot = next();
         else if (a == "-shot-at") o.shot_at = std::atof(next().c_str());
-        else if (a == "-load") o.direct = true, o.start.load = next();
-        else if (a == "-snapshot") o.snapshot = next();
-        else if (a == "-snapshot-tick") o.snapshot_tick = std::atoll(next().c_str());
-        else if (a == "-snapshot-dir") o.snapshot_dir = next();
-        else if (a == "-speed") o.speed = std::max(1, number());
-        else if (a == "-headless") o.headless = true;
-        else if (a == "-shot-tick") o.shot_tick = std::atoll(next().c_str());
-        else if (a == "-quit-tick") o.quit_tick = std::atoll(next().c_str());
         else if (a == "-combat-bot") o.combat_bot = true;
-        else if (a == "-autopilot") o.autopilot = true;
         else if (a == "-controls") o.controls = next();
         else if (a == "-background") continue;  // wirkt über SILVER_BACKGROUND (app/main.cpp)
-        else if (a == "-arrive") o.start.arrive = number();
-        else if (a == "-state") o.start.state = number();
-        else if (a == "-hero") o.start.heroes.push_back(next());
-        else if (a == "-enemy") o.start.enemies.push_back(next());
-        else if (GameItemsUi::is_option(a)) o.start.items.push_back(a), o.start.items.push_back(next());
-        else if (a == "-orbs") {
-            const std::string v = next();
-            if (v == "all")
-                for (int k = 0; k < kOrbCount; ++k) o.start.orbs.push_back(k);
-            else {
-                std::stringstream ss(v);
-                std::string item;
-                while (std::getline(ss, item, ',')) o.start.orbs.push_back(std::atoi(item.c_str()));
-            }
-        } else if (a == "-orb-level") o.start.orb_level = number();
-        else if (a == "-magic-modern") o.magic_modern = true;
-        else throw std::runtime_error("unbekannte Option für das Spiel: " + a);
+        else throw std::runtime_error("unbekannte Option für -shell: " + a);
     }
-    if (o.snapshot_tick >= 0 && o.snapshot.empty()) throw std::runtime_error("-snapshot-tick braucht -snapshot datei.sav");
-    if (o.shot_tick >= 0 && o.shot.empty()) throw std::runtime_error("-shot-tick braucht -shot datei.bmp");
     if (o.data.empty()) o.data = exe_directory();
     if (o.saves.empty()) o.saves = SaveStore::default_dir();
     if (o.ini.empty()) o.ini = default_settings_path();
@@ -137,6 +89,113 @@ Options parse_options() {
 }
 
 // ---------------------------------------------------------------------------------------------------------
+// Eingabeskript: Ereignisse auf Bildern zu 1/20 s.
+
+constexpr int kScriptFps = 20;
+
+struct ScriptEvent {
+    int64_t frame = 0;
+    std::string kind;  // press, release, rpress, rrelease, move, key, type, shot, die, end, chronicler, quit,
+                       // goto, var, map (Handlung, docs/module-handlung.md)
+    int x = 0, y = 0;
+    int key = 0;
+    std::string text;
+};
+
+int key_code(const std::string& k) {
+    if (k == "esc") return VK_ESCAPE;
+    if (k == "return") return VK_RETURN;
+    if (k == "space") return VK_SPACE;
+    if (k == "tab") return VK_TAB;
+    if (k == "back") return VK_BACK;
+    if (k == "del") return VK_DELETE;
+    if (k == "up") return VK_UP;
+    if (k == "down") return VK_DOWN;
+    if (k == "pgup") return VK_PRIOR;
+    if (k == "pgdn") return VK_NEXT;
+    if (k.size() == 1) return std::toupper(static_cast<unsigned char>(k[0]));
+    throw std::runtime_error("-input: unbekannte Taste " + k);
+}
+
+std::vector<ScriptEvent> parse_script(const std::string& text) {
+    std::vector<ScriptEvent> out;
+    int64_t f = 0;
+    std::stringstream ss(text);
+    std::string item;
+    while (std::getline(ss, item, ';')) {
+        if (item.empty()) continue;
+        std::vector<std::string> p;
+        std::stringstream is(item);
+        std::string part;
+        while (std::getline(is, part, ',')) p.push_back(part);
+        const std::string& k = p[0];
+        auto num = [&](size_t i) {
+            if (i >= p.size()) throw std::runtime_error("-input: Wert fehlt in " + item);
+            return std::atoi(p[i].c_str());
+        };
+        ScriptEvent e;
+        e.frame = f;
+        if (k == "wait") {
+            f += int64_t(std::lround(std::atof(p.size() > 1 ? p[1].c_str() : "1") * kScriptFps));
+        } else if (k == "click" || k == "rclick") {
+            const bool right = k == "rclick";
+            e.x = num(1), e.y = num(2);
+            e.kind = right ? "rpress" : "press";
+            out.push_back(e);
+            e.kind = right ? "rrelease" : "release";
+            e.frame = f + 1;
+            out.push_back(e);
+            f += 2;
+        } else if (k == "dclick") {
+            e.x = num(1), e.y = num(2);
+            for (int n = 0; n < 2; ++n) {
+                e.kind = "press", e.frame = f + 2 * n;
+                out.push_back(e);
+                e.kind = "release", e.frame = f + 2 * n + 1;
+                out.push_back(e);
+            }
+            f += 4;
+        } else if (k == "move") {
+            e.kind = "move", e.x = num(1), e.y = num(2);
+            out.push_back(e);
+            f += 1;
+        } else if (k == "key") {
+            e.kind = "key", e.key = key_code(p.size() > 1 ? p[1] : "");
+            out.push_back(e);
+            f += 1;
+        } else if (k == "type") {
+            e.kind = "type", e.text = item.size() > 5 ? item.substr(5) : std::string();
+            out.push_back(e);
+            f += 1;
+        } else if (k == "shot") {
+            e.kind = "shot", e.text = p.size() > 1 ? p[1] : "shot.bmp";
+            out.push_back(e);
+            f += 1;  // eigenes Bild: folgende Ereignisse wirken erst danach
+        } else if (k == "goto") {
+            // goto,gebiet/raum[,zustand]: Gruppe sofort dorthin (GameSession::debug_goto)
+            e.kind = "goto", e.text = p.size() > 1 ? p[1] : "", e.x = p.size() > 2 ? num(2) : 0;
+            out.push_back(e);
+            f += 1;
+        } else if (k == "var") {
+            // var,wort,wert: Datenwort des Raumskripts (GameSession::debug_set_script_var)
+            e.kind = "var", e.x = num(1), e.y = num(2);
+            out.push_back(e);
+            f += 1;
+        } else if (k == "map") {
+            e.kind = "map";  // Karte geben
+            out.push_back(e);
+            f += 1;
+        } else if (k == "die" || k == "end" || k == "chronicler" || k == "quit") {
+            e.kind = k;
+            out.push_back(e);
+            f += 1;
+        } else {
+            throw std::runtime_error("-input: unbekannter Befehl " + k);
+        }
+    }
+    std::stable_sort(out.begin(), out.end(), [](const ScriptEvent& a, const ScriptEvent& b) { return a.frame < b.frame; });
+    return out;
+}
 
 // Getippte Zeichen aus den Tasten dieses Bilds (Namen der Spielstände). Windows-1252 wie die Schriften.
 std::string typed_from_keys(const ui::UiInput& in, bool shift) {
@@ -200,13 +259,13 @@ void apply_brightness(const Surface& in, Surface& out, const unsigned char lut[2
 
 }  // namespace
 
-// -shell, -game oder ohne Ansichtsoption (nur -data): silver.exe ohne Argumente startet das Spiel wie das Original
+// -shell oder ohne Ansichtsoption (nur -data): silver.exe ohne Argumente startet das Spiel wie das Original
 // (Logo, Intro, Hauptmenü). Die Ansichten zum Prüfen (-room, -model, -video, ...) bleiben über ihre Optionen.
-bool game_requested() {
+bool shell_requested() {
     bool only_data = true;
     for (int i = 1; i < __argc; ++i) {
         const std::string a = __argv[i];
-        if (a == "-shell" || a == "-game" || a == "-load") return true;
+        if (a == "-shell") return true;
         if (a == "-skipintro" || a == "-playintro") continue;  // gehören zum Spielablauf (silver.exe -skipintro)
         if (a == "-data") {
             ++i;
@@ -217,33 +276,27 @@ bool game_requested() {
     return only_data;
 }
 
-int run_game() {
+int run_game_shell() {
     const Options opt = parse_options();
     log_open(path_join(exe_directory(), "silver.log"));
     GameData data(opt.data);
     std::vector<std::string> warnings;
     // Hintergrundmodus ohne ausdrückliches -ini: silver.ini neben der Exe weder lesen noch schreiben, Testläufe
-    // sollen die Einstellungen des Spielers nicht ändern (re-playbook Abschnitt 18). -game liest sie nie.
-    const bool persist = opt.ini_given || (!opt.direct && !background_mode());
+    // sollen die Einstellungen des Spielers nicht ändern (re-playbook Abschnitt 18).
+    const bool persist = opt.ini_given || !background_mode();
     Settings settings = persist ? load_settings(opt.ini, &warnings) : Settings();
     for (const std::string& w : warnings) log_line("%s: %s", opt.ini.c_str(), w.c_str());
     if (opt.controls == "modern") settings.controls = Settings::ControlScheme::Modern;
     else if (opt.controls == "classic") settings.controls = Settings::ControlScheme::Classic;
-    if (opt.direct)
-        log_line("silver.exe Spiel, Daten: %s, Raum %s", data.root().c_str(),
-                 !opt.start.load.empty() ? opt.start.load.c_str()
-                 : opt.start.room.empty() ? "(neues Spiel)" : opt.start.room.c_str());
-    else
-        log_line("silver.exe Ablauf, Daten %s, Spielstände %s, Einstellungen %s", data.root().c_str(), opt.saves.c_str(),
-                 opt.ini.c_str());
+    log_line("silver.exe Ablauf, Daten %s, Spielstände %s, Einstellungen %s", data.root().c_str(), opt.saves.c_str(),
+             opt.ini.c_str());
 
     const int out_w = 640, out_h = 480;  // Ausgabe; Breitbild später (settings.output_width/height vorbereitet)
     const int scale = opt.scale > 0 ? opt.scale
-                      : opt.direct ? 1
                       : settings.window_scale > 0 ? settings.window_scale
                                                   : Window::fitting_scale(out_w, out_h);
     Window win("Silver (re-silver)", out_w * scale, out_h * scale);
-    if (!opt.direct) win.set_escape_closes(false);  // -game: Esc beendet
+    win.set_escape_closes(false);
     // Anzeige aus silver.ini (docs/module-anzeige.md); Alt+Enter schaltet um, gespeichert unten im Spielbild.
     win.set_presentation(settings.integer_scaling, settings.blur_borders);
     win.set_content_size(out_w, out_h);
@@ -251,7 +304,7 @@ int run_game() {
     win.set_fullscreen_kind(settings.fullscreen_exclusive ? WindowMode::Exclusive : WindowMode::Borderless);
     if (settings.fullscreen) win.set_mode(settings.fullscreen_exclusive ? WindowMode::Exclusive : WindowMode::Borderless);
     std::unique_ptr<AudioDevice> device;
-    if (!opt.mute && !opt.headless) {
+    if (!opt.mute) {
         device.reset(new AudioDevice(win.handle(), data));
         apply_audio_settings(settings, *device);
     }
@@ -268,23 +321,18 @@ int run_game() {
     const std::vector<uint8_t> title_file = read_file(data.path("levels/menu.raw"));
     const RawImage title = parse_raw({title_file.data(), title_file.size()});
 
-    // Eine Zeitbasis: Logiktakte zu 1/30 s. Eingabefolge, Oberfläche und Filme richten sich danach, nicht nach der Uhr;
-    // die Uhr bestimmt nur, wie viele Takte fällig sind. Der Zähler läuft auch, wenn die Spiellogik steht.
-    re::Timeline clock(kTicksPerSecond, 10);
     ShellFlow flow;
     flow.set_save_allowed(settings.save_anywhere);
-    if (opt.direct) flow.new_game();
-    else flow.start(!skip_startup_movies(settings, opt.skip_intro, opt.play_intro));
+    flow.start(!skip_startup_movies(settings, opt.skip_intro, opt.play_intro));
 
     std::unique_ptr<GameView> game;
     std::unique_ptr<VideoView> video;
     // Filme und Spielende aus den Raumskripten (MovieSink, docs/module-handlung.md).
     MovieRequests story_movies;
-    std::vector<InputEvent> pending;  // Eingriffe in die Session aus der Eingabefolge: im nächsten Spieltakt
+    std::vector<ScriptEvent> story_events;  // goto, var, map: im nächsten Spielbild ausführen
 
     double video_start = 0;
     bool movie_failed = false;
-    Snapshots snapshots(opt.snapshot_dir);
     SavePreview preview;  // Bild des Spiels beim Öffnen des Spielmenüs, für den nächsten Spielstand
 
     Surface screen(out_w, out_h), shown(out_w, out_h);
@@ -292,35 +340,19 @@ int run_game() {
     brightness_table(settings.brightness, lut);
 
     const bool scripted = !opt.input.empty();
-    InputPlayer player(scripted ? parse_input_script(read_input_script(opt.input)) : std::vector<InputEvent>());
-    // Feste Schritte (Eingabefolge, Zeitraffer, Takt-Schalter): je Schritt genau ein Logiktakt, die Uhr bremst nur. So
-    // ergibt dieselbe Eingabe am selben Takt dasselbe Bild, bei jedem Tempo und kopflos.
-    const bool fixed = scripted || opt.speed > 1 || opt.headless || opt.shot_tick >= 0 || opt.quit_tick >= 0 ||
-                       opt.snapshot_tick >= 0;
-    if (opt.headless && opt.quit_tick < 0 && opt.quit_after <= 0 && !player.quits())
-        throw std::runtime_error("-headless braucht ein Ende: -quit-tick, -quit oder quit in der Eingabefolge");
+    const std::vector<ScriptEvent> events = scripted ? parse_script(opt.input) : std::vector<ScriptEvent>();
+    size_t next_event = 0;
+    int64_t frame_no = 0;
+    int smx = out_w / 2, smy = out_h / 2;
+    bool sleft = false, sright = false;
 
     LARGE_INTEGER freq, start, now;
     QueryPerformanceFrequency(&freq);
     QueryPerformanceCounter(&start);
-    auto wall_now = [&]() {
-        QueryPerformanceCounter(&now);
-        return double(now.QuadPart - start.QuadPart) / double(freq.QuadPart);
-    };
-    double last_wall = 0;
+    double last_t = 0, tick_acc = 0;
     bool prev_left = false, prev_right = false, keys[256] = {};
-    bool shot_done = opt.shot.empty() || opt.shot_tick >= 0;  // -shot nach der Uhr (-shot-at)
+    bool shot_done = opt.shot.empty();
     State logged = State::Quit;
-    bool running = true;
-
-    // Eine Stelle für Sprünge (neues Spiel, Laden, Raumwechsel auch durch goto, Film zu Ende oder übersprungen):
-    // angesammelte Zeit verfällt, nichts wird nachgeholt. Wer eine eigene Position führt, hängt sich an on_jump.
-    int rooms_seen = 0;
-    clock.on_jump([&](const re::Timeline&) {
-        last_wall = wall_now();
-        rooms_seen = game ? game->session().room_changes() : 0;
-    });
-    auto jump = [&]() { clock.jump(clock.tick()); };
 
     auto persist_settings = [&]() {
         if (!persist) return;
@@ -337,7 +369,7 @@ int run_game() {
         brightness_table(settings.brightness, lut);
         if (device) apply_audio_settings(settings, *device);
         if (game) game->set_energy_bars(settings.energy_always);
-        if (game) game->set_modern_controls(settings.controls == Settings::ControlScheme::Modern, opt.magic_modern);
+        if (game) game->set_modern_controls(settings.controls == Settings::ControlScheme::Modern);
         persist_settings();
     };
     auto open_page = [&](ui::SaveLoadPage::Mode m) {
@@ -349,210 +381,91 @@ int run_game() {
         game->draw(screen, in, false);
         preview = make_preview(screen.pixels(), screen.width(), screen.height());
     };
-    // Alter Zustand verlassen: alle Stimmen enden, bevor der neue Musik und Schleifen anwirft.
     auto stop_sounds = [&]() {
-        if (!device) return;
-        device->stop_all();
-        device->set_hold(false);
-    };
-    auto configure = [&](GameView& v) {
-        v.set_energy_bars(settings.energy_always);
-        v.set_modern_controls(settings.controls == Settings::ControlScheme::Modern, opt.magic_modern);
-        v.set_combat_bot(opt.combat_bot);
-        v.set_autopilot(opt.autopilot);
-        v.set_speed(opt.speed);
-        story_movies = MovieRequests();
-        v.session().set_movie_sink(&story_movies);
-    };
-    auto end_game = [&]() {
-        stop_sounds();
-        if (game) game->log_summary();
-        game.reset();
-    };
-    // Aufträge der Zustandsmaschine; `t` ist die Spielzeit, ab der ein Film läuft.
-    auto run_requests = [&](double t) {
-        for (const ShellFlow::Request& r : flow.take_requests()) {
-            switch (r.kind) {
-            case ShellFlow::Request::Kind::PlayMovie:
-                video.reset();
-                movie_failed = false;
-                try {
-                    video.reset(new VideoView(data, r.movie, false, false));
-                    video_start = t;
-                    log_line("Film %s", r.movie.c_str());
-                } catch (const std::exception& e) {
-                    log_line("Film %s: %s", r.movie.c_str(), e.what());
-                    movie_failed = true;  // fehlender oder kaputter Film: im nächsten Takt weiter
-                }
-                break;
-            case ShellFlow::Request::Kind::NewGame:
-                stop_sounds();
-                game.reset(new GameView(data, device.get()));
-                configure(*game);
-                game->start(opt.start);
-                if (opt.start.load.empty()) log_line("Neues Spiel in %s", game->session().room().name.c_str());
-                jump();
-                break;
-            case ShellFlow::Request::Kind::LoadGame:
-                try {
-                    SaveGame g = store.read(r.slot);
-                    std::unique_ptr<GameView> v(new GameView(data, device.get()));
-                    stop_sounds();
-                    v->load(g.session);
-                    game = std::move(v);
-                    configure(*game);
-                    log_line("Spielstand %d geladen: \"%s\", %s, Takt %lld", r.slot + 1, g.info.name.c_str(),
-                             g.info.room.c_str(), (long long)g.info.ticks);
-                    jump();
-                } catch (const std::exception& e) {
-                    log_line("Laden: %s", e.what());
-                    flow.load_failed();
-                    open_page(ui::SaveLoadPage::Mode::Load);
-                    page.set_message(e.what());
-                }
-                break;
-            case ShellFlow::Request::Kind::EndGame: end_game(); break;
-            case ShellFlow::Request::Kind::Quit: running = false; break;
-            case ShellFlow::Request::Kind::GameMovieDone:
-                if (game) game->session().finish_movie();  // die Logik läuft weiter
-                jump();
-                break;
-            }
-        }
-        if (flow.state() != State::Movie && video) video.reset();
-        if (opt.direct && flow.state() == State::MainMenu) running = false;  // -game: Abspann gezeigt
-        if (flow.state() != logged) {
-            log_line("Ablauf: %s (Takt %llu)", state_name(flow.state()), (unsigned long long)clock.tick());
-            logged = flow.state();
-        }
-    };
-    // Bild des Zustands nach `shown` (mit Helligkeit).
-    auto render = [&](const InputFrame& in) {
-        const State ds = flow.state();
-        const double t = in.ui.time;
-        bool menu_cursor = true;
-        switch (ds) {
-        case State::Movie:
-            screen.clear(0);
-            if (video) {
-                video->update(t - video_start);
-                video->draw(screen);
-            }
-            menu_cursor = false;
-            break;
-        case State::MainMenu:
-        case State::MainOptions:
-            menu.draw(screen);
-            break;
-        case State::MainLoad:
-            screen.clear(0);  // nur das Titelbild, ohne die Einträge des Hauptmenüs
-            screen.blit(title.image, title.palette, (out_w - title.image.width) / 2, (out_h - title.image.height) / 2);
-            page.draw(screen);
-            break;
-        case State::Playing:
-            if (game) game->draw(screen, in, true);
-            menu_cursor = false;
-            break;
-        case State::GameMenu:
-        case State::GameOver:
-        case State::GameSave:
-        case State::GameLoad:
-        case State::GameOptions:
-            if (game) game->draw(screen, in, false);
-            else screen.clear(0);
-            if (ds == State::GameMenu || ds == State::GameOver) game_menu.draw(screen);
-            else if (ds == State::GameOptions) options.draw(screen);
-            else page.draw(screen);
-            break;
-        case State::Quit:
-            break;
-        }
-        if (menu_cursor) {
-            cursor.set_kind(ui::MouseCursor::Arrow);
-            cursor.update(t);
-            cursor.draw(screen, assets.palette(), in.ui.mouse_x, in.ui.mouse_y);
-        }
-        apply_brightness(screen, shown, lut, settings.brightness == 50);
-    };
-    // Eingabe aus dem Fenster. `edges` nur im ersten Schritt eines Bilds: ein Tastendruck gilt einmal.
-    auto window_input = [&](InputFrame& in, std::string& typed, bool edges) {
-        in.ui.mouse_x = out_w / 2, in.ui.mouse_y = out_h / 2;
-        if (win.mouse_seen()) win.mouse_in(out_w, out_h, in.ui.mouse_x, in.ui.mouse_y);
-        bool l = win.mouse_left(), r = win.mouse_right();
-        if (settings.left_hand_mouse) std::swap(l, r);  // Handbuch S. 5: "Reverses the mouse buttons"
-        in.ui.left_down = l, in.ui.right_down = r;
-        if (edges) {
-            in.ui.left_pressed = l && !prev_left, in.ui.left_released = !l && prev_left;
-            in.ui.right_pressed = r && !prev_right, in.ui.right_released = !r && prev_right;
-            prev_left = l, prev_right = r;
-        }
-        for (int k = 1; k < 256; ++k) {
-            const bool d = win.key_down(k);
-            in.key_down[k] = d;  // gehaltene Tasten (modernes Schema: W/A/S/D, Schild)
-            if (!edges) continue;
-            in.ui.key_pressed[k] = d && !keys[k];
-            keys[k] = d;
-        }
-        in.alt = win.key_down(VK_MENU), in.ctrl = win.key_down(VK_CONTROL), in.shift = win.key_down(VK_SHIFT);
-        if (edges) typed = typed_from_keys(in.ui, in.shift);
+        if (device) device->stop_all();
     };
 
-    run_requests(0);
-    // -quit, -shot-at und das Bremsen zählen ab hier: das Laden des ersten Spiels gehört nicht zur Laufzeit.
-    QueryPerformanceCounter(&start);
-    last_wall = 0;
-    InputFrame last_in;
-    last_in.output_w = out_w, last_in.output_h = out_h;
+    bool running = true;
     while (running && win.pump_messages()) {
         if (win.take_mode_changed()) {  // Alt+Enter: Vollbild bleibt für den nächsten Start gespeichert
             settings.fullscreen = win.mode() != WindowMode::Windowed;
             persist_settings();
         }
         // Maus nur im laufenden Spiel einfangen; Menüs, Filme und Seiten lassen sie frei.
-        win.set_mouse_confined(!opt.direct && flow.state() == State::Playing);
-        const double wall = wall_now();
-        int steps = fixed ? opt.speed : 1, ticks = 1;
-        if (!fixed) ticks = clock.due(std::max(0.0, wall - last_wall));
-        last_wall = wall;
+        win.set_mouse_confined(flow.state() == State::Playing);
+        QueryPerformanceCounter(&now);
+        const double wall = double(now.QuadPart - start.QuadPart) / double(freq.QuadPart);
+        const double t = scripted ? double(frame_no) / kScriptFps : wall;
+        const double dt = std::max(0.0, std::min(0.5, t - last_t));
+        last_t = t;
 
-        for (int step = 0; step < steps && running; ++step) {
         // ---- Eingabe ----
         InputFrame in;
         in.output_w = out_w, in.output_h = out_h;
+        in.ui.time = t;
         std::string typed;
-        std::vector<InputEvent> events;
         std::vector<std::string> shots;
         bool ev_die = false, ev_end = false, ev_chron = false;
-        if (scripted) player.step(int64_t(clock.tick()), in, typed, events);
-        else window_input(in, typed, step == 0);
-        in.ui.time = clock.seconds();
-        for (const InputEvent& e : events) {
-            switch (e.kind) {
-            case InputKind::Shot: shots.push_back(e.text); break;
-            case InputKind::Die: ev_die = true; break;
-            case InputKind::End: ev_end = true; break;
-            case InputKind::Chronicler: ev_chron = true; break;
-            case InputKind::Quit: running = false; break;
-            case InputKind::Snapshot: snapshots.request(e.text); break;
-            default: pending.push_back(e); break;
+        if (scripted) {
+            const bool was_left = sleft, was_right = sright;
+            while (next_event < events.size() && events[next_event].frame <= frame_no) {
+                const ScriptEvent& e = events[next_event++];
+                if (e.kind == "press" || e.kind == "release" || e.kind == "rpress" || e.kind == "rrelease" || e.kind == "move")
+                    smx = e.x, smy = e.y;
+                if (e.kind == "press") sleft = true;
+                if (e.kind == "release") sleft = false;
+                if (e.kind == "rpress") sright = true;
+                if (e.kind == "rrelease") sright = false;
+                if (e.kind == "key") {
+                    in.ui.key_pressed[e.key & 0xff] = true;
+                    if ((e.key >= 'A' && e.key <= 'Z') || (e.key >= '0' && e.key <= '9') || e.key == VK_SPACE)
+                        typed += e.key >= 'A' && e.key <= 'Z' ? char(e.key - 'A' + 'a') : char(e.key);
+                }
+                if (e.kind == "type") typed += e.text;
+                if (e.kind == "shot") shots.push_back(e.text);
+                if (e.kind == "die") ev_die = true;
+                if (e.kind == "end") ev_end = true;
+                if (e.kind == "chronicler") ev_chron = true;
+                if (e.kind == "goto" || e.kind == "var" || e.kind == "map") story_events.push_back(e);
+                if (e.kind == "quit") running = false;
             }
+            in.ui.mouse_x = smx, in.ui.mouse_y = smy;
+            in.ui.left_down = sleft, in.ui.right_down = sright;
+            in.ui.left_pressed = sleft && !was_left, in.ui.left_released = !sleft && was_left;
+            in.ui.right_pressed = sright && !was_right, in.ui.right_released = !sright && was_right;
+        } else {
+            in.ui.mouse_x = out_w / 2, in.ui.mouse_y = out_h / 2;
+            if (win.mouse_seen()) win.mouse_in(out_w, out_h, in.ui.mouse_x, in.ui.mouse_y);
+            bool l = win.mouse_left(), r = win.mouse_right();
+            if (settings.left_hand_mouse) std::swap(l, r);  // Handbuch S. 5: "Reverses the mouse buttons"
+            in.ui.left_down = l, in.ui.right_down = r;
+            in.ui.left_pressed = l && !prev_left, in.ui.left_released = !l && prev_left;
+            in.ui.right_pressed = r && !prev_right, in.ui.right_released = !r && prev_right;
+            prev_left = l, prev_right = r;
+            for (int k = 1; k < 256; ++k) {
+                const bool d = win.key_down(k);
+                in.ui.key_pressed[k] = d && !keys[k];
+                in.key_down[k] = d;  // gehaltene Tasten (modernes Schema: W/A/S/D, Schild)
+                keys[k] = d;
+            }
+            in.alt = win.key_down(VK_MENU), in.ctrl = win.key_down(VK_CONTROL), in.shift = win.key_down(VK_SHIFT);
+            typed = typed_from_keys(in.ui, in.shift);
         }
-        if (opt.snapshot_tick == (long long)clock.tick()) snapshots.request(opt.snapshot);
         const bool esc = in.ui.key(VK_ESCAPE);
-        const double t = in.ui.time;
 
         // ---- Ereignisse an den Ablauf ----
         const State st = flow.state();
         switch (st) {
         case State::Movie: {
-            const bool skip = opt.autopilot || esc || in.ui.key(VK_SPACE) || in.ui.key(VK_RETURN) || in.ui.left_pressed;
+            const bool skip = esc || in.ui.key(VK_SPACE) || in.ui.key(VK_RETURN) || in.ui.left_pressed;
             if (skip) {
                 log_line("Film %s übersprungen", flow.movie().c_str());
                 flow.movie_finished();
             } else if (!video) {
-                if (movie_failed) flow.movie_finished();  // sonst kommt der Film erst mit den Aufträgen dieses Takts
-            } else if (t - video_start >= video->duration()) {
-                flow.movie_finished();  // dekodiert wird erst beim Zeichnen
+                if (movie_failed) flow.movie_finished();  // sonst kommt der Film erst mit den Aufträgen dieses Bilds
+            } else {
+                video->update(t - video_start);
+                if (video->finished()) flow.movie_finished();
             }
             break;
         }
@@ -606,7 +519,7 @@ int run_game() {
             break;
         }
         case State::Playing:
-            if (esc && !opt.direct) {
+            if (esc) {
                 capture_preview(in);
                 flow.escape();
                 game_menu.open(ui::GameMenu::Mode::Pause, flow.save_allowed() && game && can_save(game->session()));
@@ -617,17 +530,24 @@ int run_game() {
             } else if (ev_end) {
                 flow.game_completed();
             } else if (game) {
-                for (const InputEvent& e : pending) {
+                int ticks = 1;
+                if (!scripted) {
+                    tick_acc += dt * kTicksPerSecond;
+                    ticks = std::min(10, int(tick_acc));
+                    tick_acc -= ticks;
+                }
+                GameSession& gs = game->session();
+                for (const ScriptEvent& e : story_events) {
                     try {
-                        apply_input_event(game->session(), e, in);
+                        if (e.kind == "goto") gs.debug_goto(e.text, e.x);
+                        if (e.kind == "var") gs.debug_set_script_var(uint32_t(e.x), e.y);
+                        if (e.kind == "map") gs.story().give_map();
                     } catch (const std::exception& ex) {
-                        log_line("Eingabefolge: %s", ex.what());
+                        log_line("%s: %s", e.kind.c_str(), ex.what());
                     }
                 }
-                pending.clear();
+                story_events.clear();
                 game->update(in, ticks);
-                if (game->session().room_changes() != rooms_seen) jump();
-                snapshots.step(game->session());
                 if (!story_movies.movie.empty()) {
                     flow.play_game_movie(story_movies.movie);
                     story_movies.movie.clear();
@@ -637,7 +557,7 @@ int run_game() {
                     break;
                 }
                 // Tod der Gruppe (CombatSystem, nach der Todesanimation) oder Ereignis "die" im Eingabeskript.
-                if (!opt.direct && (ev_die || game->party_dead() || party_defeated(game->session()))) {
+                if (ev_die || game->party_dead() || party_defeated(game->session())) {
                     flow.party_defeated();
                     game_menu.open(ui::GameMenu::Mode::GameOver, false);
                 }
@@ -680,46 +600,139 @@ int run_game() {
             running = false;
             break;
         }
-        run_requests(t);
-        if (game) game->set_running(flow.state() == State::Playing);
-        last_in = in;
-        if (opt.shot_tick == (long long)clock.tick()) shots.push_back(opt.shot);
-        if (opt.quit_tick == (long long)clock.tick()) running = false;
-        if (!shots.empty()) render(in);
-        for (const std::string& f : shots) {
-            shown.save_bmp(f);
-            log_line("Bild gespeichert: %s (%s, Takt %llu%s%s)", f.c_str(), state_name(flow.state()),
-                     (unsigned long long)clock.tick(), game ? ", " : "",
-                     game && game->session().has_room() ? game->session().room().name.c_str() : "");
+        if (tick_acc > 0 && flow.state() != State::Playing) tick_acc = 0;
+
+        // ---- Aufträge ----
+        for (const ShellFlow::Request& r : flow.take_requests()) {
+            switch (r.kind) {
+            case ShellFlow::Request::Kind::PlayMovie:
+                video.reset();
+                movie_failed = false;
+                try {
+                    video.reset(new VideoView(data, r.movie, false, false));
+                    video_start = t;
+                    log_line("Film %s", r.movie.c_str());
+                } catch (const std::exception& e) {
+                    log_line("Film %s: %s", r.movie.c_str(), e.what());
+                    movie_failed = true;  // fehlender oder kaputter Film: im nächsten Bild weiter
+                }
+                break;
+            case ShellFlow::Request::Kind::NewGame:
+                stop_sounds();
+                game.reset(new GameView(data, device.get()));
+                game->set_energy_bars(settings.energy_always);
+                game->set_modern_controls(settings.controls == Settings::ControlScheme::Modern);
+                game->set_combat_bot(opt.combat_bot);
+                story_movies = MovieRequests();
+                game->session().set_movie_sink(&story_movies);
+                game->new_game();
+                log_line("Neues Spiel in %s", game->session().room().name.c_str());
+                break;
+            case ShellFlow::Request::Kind::LoadGame:
+                try {
+                    SaveGame g = store.read(r.slot);
+                    std::unique_ptr<GameView> v(new GameView(data, device.get()));
+                    stop_sounds();
+                    load_session(v->session(), {g.session.data(), g.session.size()});
+                    game = std::move(v);
+                    story_movies = MovieRequests();
+                    game->session().set_movie_sink(&story_movies);
+                    game->set_energy_bars(settings.energy_always);
+                    game->set_modern_controls(settings.controls == Settings::ControlScheme::Modern);
+                    game->set_combat_bot(opt.combat_bot);
+                    game->reset_renderer();
+                    log_line("Spielstand %d geladen: \"%s\", %s, Takt %lld", r.slot + 1, g.info.name.c_str(),
+                             g.info.room.c_str(), (long long)g.info.ticks);
+                } catch (const std::exception& e) {
+                    log_line("Laden: %s", e.what());
+                    flow.load_failed();
+                    open_page(ui::SaveLoadPage::Mode::Load);
+                    page.set_message(e.what());
+                }
+                break;
+            case ShellFlow::Request::Kind::EndGame:
+                stop_sounds();
+                game.reset();
+                break;
+            case ShellFlow::Request::Kind::Quit:
+                running = false;
+                break;
+            case ShellFlow::Request::Kind::GameMovieDone:
+                if (game) game->session().finish_movie();  // die Logik läuft weiter
+                break;
+            }
         }
-        for (int i = 0; i < ticks; ++i) clock.step();
-        }
-        if (!opt.headless) {
-            render(last_in);
-            win.present(shown);
+        if (flow.state() != State::Movie && video) video.reset();
+        if (flow.state() != logged) {
+            log_line("Ablauf: %s (Bild %lld)", state_name(flow.state()), (long long)frame_no);
+            logged = flow.state();
         }
 
+        // ---- Zeichnen ----
+        const State ds = flow.state();
+        bool menu_cursor = true;
+        switch (ds) {
+        case State::Movie:
+            screen.clear(0);
+            if (video) video->draw(screen);
+            menu_cursor = false;
+            break;
+        case State::MainMenu:
+        case State::MainOptions:
+            menu.draw(screen);
+            break;
+        case State::MainLoad:
+            screen.clear(0);  // nur das Titelbild, ohne die Einträge des Hauptmenüs
+            screen.blit(title.image, title.palette, (out_w - title.image.width) / 2, (out_h - title.image.height) / 2);
+            page.draw(screen);
+            break;
+        case State::Playing:
+            if (game) game->draw(screen, in, true);
+            menu_cursor = false;
+            break;
+        case State::GameMenu:
+        case State::GameOver:
+        case State::GameSave:
+        case State::GameLoad:
+        case State::GameOptions:
+            if (game) game->draw(screen, in, false);
+            else screen.clear(0);
+            if (ds == State::GameMenu || ds == State::GameOver) game_menu.draw(screen);
+            else if (ds == State::GameOptions) options.draw(screen);
+            else page.draw(screen);
+            break;
+        case State::Quit:
+            break;
+        }
+        if (menu_cursor) {
+            cursor.set_kind(ui::MouseCursor::Arrow);
+            cursor.update(t);
+            cursor.draw(screen, assets.palette(), in.ui.mouse_x, in.ui.mouse_y);
+        }
+        apply_brightness(screen, shown, lut, settings.brightness == 50);
+        win.present(shown);
+
+        for (const std::string& f : shots) {
+            shown.save_bmp(f);
+            log_line("Bild gespeichert: %s (%s, Bild %lld)", f.c_str(), state_name(flow.state()), (long long)frame_no);
+        }
         if (!shot_done && wall >= opt.shot_at) {
-            if (opt.headless) render(last_in);
             shown.save_bmp(opt.shot);
             log_line("Bild gespeichert: %s", opt.shot.c_str());
             shot_done = true;
         }
         if (opt.quit_after > 0 && wall >= opt.quit_after) break;
-        if (opt.headless) {
-            // so schnell die CPU kann
-        } else if (fixed) {
-            const double ahead = clock.seconds() / opt.speed - wall_now();
-            if (ahead > 0) Sleep(DWORD(ahead * 1000.0));
+        ++frame_no;
+        if (scripted) {
+            QueryPerformanceCounter(&now);
+            const double el = double(now.QuadPart - start.QuadPart) / double(freq.QuadPart);
+            const double due = double(frame_no) / kScriptFps;
+            if (due > el) Sleep(DWORD((due - el) * 1000.0));
         } else {
             Sleep(5);
         }
     }
-    if (!opt.snapshot.empty() && opt.snapshot_tick < 0) snapshots.request(opt.snapshot);  // am Ende des Laufs
-    if (game) snapshots.step(game->session());
-    if (snapshots.waiting()) log_line("Schnappschuss nicht geschrieben: seit der Anforderung konnte nicht gespeichert werden");
-    log_line("%.1f s Spielzeit in %.2f s (%llu Takte)", clock.seconds(), wall_now(), (unsigned long long)clock.tick());
-    end_game();
+    game.reset();
     log_line("Ablauf beendet in %s", state_name(flow.state()));
     return 0;
 }

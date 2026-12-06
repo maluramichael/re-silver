@@ -14,7 +14,7 @@ Anlass: Karte #3318. Alle Spiele-Nachbauten sollen sich bei Anzeige und Steuerun
 | Ausgabe | `engine/platform/window.cpp` `present_surface` | Bild mittig, Ränder schwarz oder unscharf, ohne Flackern (Bildrechteck per `ExcludeClipRect` ausgespart) |
 | Fenster | `engine/platform/window.h/.cpp` `Window` | Modi, Alt+Enter, DPI, Maus-Umrechnung `mouse_in`, Einfangen `set_mouse_confined`, Hintergrundmodus |
 | Spiel | `app/game_shell.cpp` | Werte aus `silver.ini`, speichert nach Alt+Enter, fängt die Maus nur im Zustand `Playing` |
-| Hintergrundmodus | `app/main.cpp` | `-shot`, `-quit`, `-quit-tick`, `-headless`, `-input` setzen `SILVER_BACKGROUND=1` |
+| Hintergrundmodus | `app/main.cpp` | `-shot`, `-quit`, `-input` setzen `SILVER_BACKGROUND=1` |
 
 ## Regeln
 
@@ -28,7 +28,7 @@ Anlass: Karte #3318. Alle Spiele-Nachbauten sollen sich bei Anzeige und Steuerun
 - **Maus einfangen**: `ClipCursor` auf den sichtbaren Teil des Bildes, nur solange das Spiel läuft (Zustand `Playing`; Menüs, Filme, Speichern und Laden lassen die Maus frei) und das Fenster vorne ist. Im Fenstermodus erst nach einem Klick ins Bild, damit Titelleiste und Rahmen greifbar bleiben; im Vollbild sofort. Frei bei Alt-Tab (`WM_ACTIVATE`), Fokusverlust, Minimieren, Verschieben oder Ziehen (`WM_ENTERSIZEMOVE`) und beim Schließen. Jedes Bild vergleicht die Engine die echte Begrenzung (`GetClipCursor`), weil Windows sie selbst aufhebt (Strg+Alt+Entf, UAC).
 - **Ein Zeiger**: Der Spielablauf zeichnet seinen Zeiger selbst (`ui::MouseCursor`, im Spiel `GameView::draw`). Darum blendet `Window::set_cursor_hidden` den Windows-Zeiger über der Client-Fläche aus (`WM_SETCURSOR` mit `HTCLIENT`, `SetCursor(nullptr)`). Über Titelleiste und Rahmen bleibt er sichtbar. Vorher waren zwei Zeiger zu sehen (5.12.2026).
 - **DPI**: `SetProcessDPIAware` über `GetProcAddress` (fehlt auf XP). Ohne streckt Windows ab Vista das Fenster bei mehr als 100 % als Bitmap, ganzzahlig wäre dann nicht ganzzahlig. Folge: Bei 150 % (Entwicklungsrechner) ist ein 640x480-Fenster wirklich 640x480 Pixel groß; deshalb ist `fenster_faktor=0` die Vorgabe.
-- **Hintergrundmodus** (re-playbook Abschnitt 18): Läufe mit `-shot`, `-quit`, `-quit-tick`, `-headless` oder `-input` (oder `SILVER_BACKGROUND=1`, gesetzt auch von `tools/build.ps1` für `silver_test`) öffnen das Fenster minimiert ohne Fokus (`SW_SHOWMINNOACTIVE`), schalten nie ins Vollbild, fangen die Maus nie ein, bleiben still (`AudioDevice` öffnet kein DirectSound, der Mischer läuft wie ohne Tonausgabe weiter) und lesen oder schreiben `silver.ini` neben der Exe nicht (nur ein ausdrückliches `-ini`). `-shot` liest das Surface, nicht den Bildschirm, darum stört das minimierte Fenster nicht. Testläufe sollen niemandem den Bildschirm, die Maus oder den Ton nehmen.
+- **Hintergrundmodus** (re-playbook Abschnitt 18): Läufe mit `-shot`, `-quit` oder `-input` (oder `SILVER_BACKGROUND=1`, gesetzt auch von `tools/build.ps1` für `silver_test`) öffnen das Fenster minimiert ohne Fokus (`SW_SHOWMINNOACTIVE`), schalten nie ins Vollbild, fangen die Maus nie ein, bleiben still (`AudioDevice` öffnet kein DirectSound, der Mischer läuft wie ohne Tonausgabe weiter) und lesen oder schreiben `silver.ini` neben der Exe nicht (nur ein ausdrückliches `-ini`). `-shot` liest das Surface, nicht den Bildschirm, darum stört das minimierte Fenster nicht. Testläufe sollen niemandem den Bildschirm, die Maus oder den Ton nehmen.
 
 ## Tests
 

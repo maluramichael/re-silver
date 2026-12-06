@@ -1,5 +1,6 @@
 #include "game/savegame.h"
 
+#include "game/char_history.h"
 #include "game/char_script.h"
 #include "game/generators.h"
 #include "game/combat.h"
@@ -268,6 +269,14 @@ std::vector<uint8_t> SaveAccess::save(const GameSession& s) {
     s.generators_->write_state(gens);
     w.count(gens.size());
     w.bytes.insert(w.bytes.end(), gens.begin(), gens.end());
+    // Version 11: Truhen in verlassenen Räumen (game/char_history.h).
+    w.count(s.history_->rooms_.size());
+    for (const auto& kv : s.history_->rooms_) {
+        w.str(kv.first);
+        w.count(kv.second.size());
+        for (const CharHistory::Entry& e : kv.second)
+            w.i32(e.handle), w.i32(e.handle_id), w.str(e.id), w.vec(e.position), w.f32(e.yaw);
+    }
     return w.bytes;
 }
 
@@ -450,6 +459,15 @@ void SaveAccess::load(GameSession& s, ByteView state) {
         gens_state = r.take(r.count(0));
         s.generators_->read_state(gens_state, false);  // nur prüfen
     }
+    std::map<std::string, std::vector<CharHistory::Entry>> history;
+    if (version >= 11) {
+        for (size_t n = r.count(8); n > 0; --n) {
+            std::vector<CharHistory::Entry>& list = history[r.str()];
+            list.resize(r.count(28));
+            for (CharHistory::Entry& e : list)
+                e.handle = r.i32(), e.handle_id = r.i32(), e.id = r.str(), e.position = r.vec(), e.yaw = r.f32();
+        }
+    }
     if (r.remaining() != 0) throw std::runtime_error("Spielstand: Daten hinter dem Zustand");
     if (primary < 0 || (!party.empty() && primary >= int(party.size())))
         throw std::runtime_error("Spielstand: primärer Held außerhalb der Gruppe");
@@ -492,6 +510,7 @@ void SaveAccess::load(GameSession& s, ByteView state) {
     s.room_anims_ = std::move(anims);
     s.waypoints_ = std::move(waypoints);
     s.room_memory_ = std::move(memory);
+    s.history_->rooms_ = std::move(history);
     s.loop_sounds_ = std::move(loops);
     for (uint32_t b = 0; b < GameVars::kGlobalCount; ++b) s.vars_.set_global(b, globals[b]);
     s.vars_.replace_fields(std::move(objects), std::move(scenes), std::move(levels));
@@ -683,23 +702,6 @@ std::string format_play_time(int64_t ticks) {
 // ---------------------------------------------------------------------------------------------------------
 // Ablage
 
-void write_save_file(const std::string& path, const SaveGame& g) {
-    const size_t slash = path.find_last_of("\\/");
-    if (slash != std::string::npos) _mkdir(path.substr(0, slash).c_str());  // gibt es den Ordner schon: kein Fehler
-    const std::string tmp = path + ".tmp";
-    write_file(tmp, encode_save(g));
-    std::remove(path.c_str());
-    if (std::rename(tmp.c_str(), path.c_str()) != 0) {
-        std::remove(tmp.c_str());
-        throw std::runtime_error("Spielstand: kann " + path + " nicht schreiben");
-    }
-}
-
-SaveGame read_save_file(const std::string& path) {
-    std::vector<uint8_t> bytes = read_file(path);
-    return decode_save({bytes.data(), bytes.size()});
-}
-
 SaveStore::SaveStore(std::string dir, int slots) : dir_(std::move(dir)), slots_(slots < 1 ? 1 : slots) {}
 
 std::string SaveStore::default_dir() { return path_join(exe_directory(), "saves"); }
@@ -740,9 +742,22 @@ std::vector<SaveStore::Entry> SaveStore::list() const {
     return out;
 }
 
-void SaveStore::write(int slot, const SaveGame& g) { write_save_file(path(slot), g); }
+void SaveStore::write(int slot, const SaveGame& g) {
+    const std::string target = path(slot);
+    _mkdir(dir_.c_str());  // gibt es den Ordner schon, ist das kein Fehler
+    const std::string tmp = target + ".tmp";
+    write_file(tmp, encode_save(g));
+    std::remove(target.c_str());
+    if (std::rename(tmp.c_str(), target.c_str()) != 0) {
+        std::remove(tmp.c_str());
+        throw std::runtime_error("Spielstand: kann " + target + " nicht schreiben");
+    }
+}
 
-SaveGame SaveStore::read(int slot) const { return read_save_file(path(slot)); }
+SaveGame SaveStore::read(int slot) const {
+    std::vector<uint8_t> bytes = read_file(path(slot));
+    return decode_save({bytes.data(), bytes.size()});
+}
 
 bool SaveStore::remove(int slot) { return std::remove(path(slot).c_str()) == 0; }
 

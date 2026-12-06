@@ -115,11 +115,6 @@ void Mixer::stop_all() {
     voices_.clear();
 }
 
-void Mixer::set_hold(bool hold) {
-    ScopedLock guard(lock_);
-    hold_ = hold;
-}
-
 void Mixer::stop_category(SoundCategory c) {
     ScopedLock guard(lock_);
     voices_.erase(std::remove_if(voices_.begin(), voices_.end(), [c](const Voice& v) { return v.category == c; }),
@@ -271,10 +266,6 @@ void Mixer::render(int16_t* out, size_t frames) {
     ScopedLock guard(lock_);
     mix_.assign(frames * 2, 0.0f);
     for (size_t i = 0; i < voices_.size();) {
-        if (hold_ && (voices_[i].category == SoundCategory::Effects || voices_[i].category == SoundCategory::Speech)) {
-            ++i;
-            continue;
-        }
         bool alive = false;
         try {
             alive = mix_voice(voices_[i], frames);

@@ -141,6 +141,8 @@ public:
     // object_p+24 Bit 12, Schlüssel in character_misc_p+0 (spires/entrance). docs/module-gegenstaende.md, "Truhen".
     static constexpr int32_t kChestOpening = 11, kChestSpilling = 12, kChestClosed = 14, kChestOpen = 15;
     static constexpr int32_t kChestLocked = 0x1000;
+    static constexpr int32_t kChestLockedSound = 102;  // Satz 0
+    static constexpr int32_t kRingOfSight = 56;        // Wort 13 der item_table
     // Truhe mit Inhalt, die noch niemand geöffnet hat.
     bool chest_closed(const GameSession& s, int32_t chest) const;
     // Schlüssel (Gegenstandsnummer) einer verschlossenen Truhe, -1 ohne Schloss.
@@ -183,6 +185,7 @@ private:
     bool may_open(GameSession& s, int32_t hero_actor, int32_t chest);
     void tick_chests(GameSession& s);
     void spill_one(GameSession& s, const Actor& chest);
+    void reveal_hidden(GameSession& s);
     void picked_up(const GameSession& s, int type);
     std::string taken_key(const std::string& room, int type, const Vec3& pos) const;
     bool is_party_hero(const GameSession& s, int32_t handle) const;

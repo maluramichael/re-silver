@@ -85,6 +85,7 @@ public:
     int32_t char_remove_magic_and_weapons(int32_t char_ptr) override;
     int32_t put_item_in_position(int32_t position_ptr, int32_t item_id, int32_t flag1, int32_t flag2) override;
     int32_t get_char_item_if_equiped(int32_t char_ptr, int32_t item_type) override;
+    int32_t fn_170(int32_t char_ptr) override;
     int32_t fn_175(int32_t a0) override;
     int32_t get_char_item_if_exists(int32_t char_ptr, int32_t item_type) override;
     int32_t remove_item_from_pie(int32_t item_ptr) override;

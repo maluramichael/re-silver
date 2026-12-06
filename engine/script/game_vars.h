@@ -44,6 +44,8 @@ public:
     static constexpr uint32_t kObject = 7;         // die Figur selbst (belegt an der Exe, 0x4cee50)
     static constexpr uint32_t kObjectState = 20;   // object_p + 20: Zustand (Anfangszustand von create_char)
     static constexpr uint32_t kObjectFlags = 24;   // object_p + 24: Merker, Bit 12 = Truhe verschlossen
+    static constexpr uint32_t kObjectMarks = 28;   // object_p + 28: zweite Merker
+    static constexpr int32_t kObjectHidden = 0x400000;  // Bit 22: unsichtbar (170, Exe 0x48f690)
     static constexpr uint32_t kLevelInfo = 8;
     static constexpr uint32_t kSceneInfo = 9;
     static constexpr uint32_t kRoomState = 8;      // scene_info_p + 8

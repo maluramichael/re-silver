@@ -18,7 +18,6 @@
 #include "audio/com_ptr.h"
 #include "audio/lock.h"
 #include "audio/mixer.h"
-#include "audio/sound_output.h"
 
 struct IDirectSound8;
 struct IDirectSoundBuffer;
@@ -27,7 +26,7 @@ namespace silver {
 
 class GameData;
 
-class AudioDevice : public SoundOutput {
+class AudioDevice {
 public:
     // Dateien ab dieser Größe werden gestreamt statt ganz dekodiert (sound/: 54 Dateien ab 256 KB, Musik und
     // Sprache gehen immer über den Stream).
@@ -46,19 +45,18 @@ public:
     // Spielt eine WAV, Pfad relativ zu <spiel>/silver: "sound/hoot.wav", "levels/gno/entrance/proobv7.wav"
     // (Groß/klein egal). Kurze Effekte werden einmal dekodiert und zwischengespeichert, Musik, Sprache und
     // große Dateien gestreamt. Fehlt die Datei oder ist sie unlesbar: Meldung ins Log (einmal je Pfad), Rückgabe 0.
-    SoundHandle play(const std::string& rel_path, const SoundParams& params = {}) override;
+    SoundHandle play(const std::string& rel_path, const SoundParams& params = {});
     // Musik: beendet die laufende Musik und spielt sound/<name>.wav in Schleife (Name wie in play_bgm der
     // Skripte, z. B. "VERDANTE", "rainpt1"; mit oder ohne .wav). Gibt es zu "...1" ein "...2", läuft der erste
     // Teil einmal und der zweite in Schleife (music_loop_file, vermutet). Leerer Name: nur beenden.
-    SoundHandle play_music(const std::string& name, float volume = 1.0f, bool loop = true) override;
-    void stop_music() override;
+    SoundHandle play_music(const std::string& name, float volume = 1.0f, bool loop = true);
+    void stop_music();
     SoundHandle music() const { return music_; }
 
-    void stop(SoundHandle h) override { mixer_.stop(h); }
-    void stop_all() override { mixer_.stop_all(); }
-    void set_hold(bool hold) override { mixer_.set_hold(hold); }
+    void stop(SoundHandle h) { mixer_.stop(h); }
+    void stop_all() { mixer_.stop_all(); }
     bool playing(SoundHandle h) { return mixer_.playing(h); }
-    void set_volume(SoundHandle h, float volume) override { mixer_.set_volume(h, volume); }
+    void set_volume(SoundHandle h, float volume) { mixer_.set_volume(h, volume); }
     void set_pan(SoundHandle h, float pan) { mixer_.set_pan(h, pan); }
     void set_master_volume(float v) { mixer_.set_master_volume(v); }
     void set_category_volume(SoundCategory c, float v) { mixer_.set_category_volume(c, v); }

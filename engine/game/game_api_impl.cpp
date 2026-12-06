@@ -7,6 +7,7 @@
 #include "core/file.h"
 #include "core/log.h"
 #include "game/camp.h"
+#include "game/char_history.h"
 #include "game/dialog_runner.h"
 #include "game/combat.h"
 #include "game/char_script.h"
@@ -94,6 +95,9 @@ int32_t GameApiImpl::create_char(int32_t pos_ptr, int32_t char_string_id, int32_
     }
     if (!a) {
         a = &s_.create_actor(id, pos, float(face));
+        // Figurnummer: eine Ziffer am Ende zählt dazu (belegt, 0x4ca1e0): die Skripte fragen "btreasure9" als
+        // 0x170009 ab.
+        if (a->set && a->set->char_handle > 0 && id.back() >= '0' && id.back() <= '9') a->handle_id += id.back() - '0';
         if (lower_ascii(id)[0] == 'b') s_.vars_.set_object_field(a->handle, GameVars::kObject, GameVars::kObjectState, init_state);
         if (is_david && !s_.david_) {
             // Neues Spiel nach dem Vorspiel (verdante/dockside ohne David, game/story.h): davhouse act1 legt David an,
@@ -115,6 +119,7 @@ int32_t GameApiImpl::create_char(int32_t pos_ptr, int32_t char_string_id, int32_
     a->path.clear();
     a->path_index = 0;
     a->pending_exit = -1;
+    if (a->prefix('b')) s_.history_->replaced(*a);
     return a->handle;
 }
 
@@ -292,6 +297,17 @@ int32_t GameApiImpl::is_char_at_pos(int32_t char_ptr, int32_t pos_ptr, int32_t r
     Vec3 p;
     if (!a || !resolve_pos(pos_ptr, p)) return 0;
     return dist_xz(a->position, p) <= float(std::max(radius, 1)) ? 1 : 0;
+}
+
+// 170 (Exe 0x48f690): object_p+28 Bit 22, die Truhe ist unsichtbar und nicht anklickbar, bis ein Held den Ring der
+// Sicht trägt (game/items_system.cpp). Alle 40 Aufrufe gelten btreasure9.
+int32_t GameApiImpl::fn_170(int32_t char_ptr) {
+    handled(170);
+    if (!actor(char_ptr)) return 0;
+    GameVars& v = s_.vars_;
+    v.set_object_field(char_ptr, GameVars::kObject, GameVars::kObjectMarks,
+                       v.object_field(char_ptr, GameVars::kObject, GameVars::kObjectMarks) | GameVars::kObjectHidden);
+    return 0;
 }
 
 // 178: Figur aus dem Raum nehmen. Helden der Gruppe bleiben (eigene Wahl: sonst verschwände David).

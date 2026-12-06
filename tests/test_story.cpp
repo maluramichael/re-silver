@@ -16,7 +16,6 @@
 #include "assets/game_data.h"
 #include "assets/script.h"
 #include "check.h"
-#include "game/autopilot.h"
 #include "game/char_script.h"
 #include "game/combat.h"
 #include "core/file.h"
@@ -48,19 +47,65 @@ uint32_t global_index(const char* name) {
     return 0;
 }
 
-// Spielt Takte mit dem Autopiloten der Engine (game/autopilot.h) und merkt sich den Weg durch die Räume. Optional
-// ein eigener Eingriff je Takt (each).
-struct Driver : Autopilot {
+// Spielt Takte wie ein geduldiger Spieler: Filme laufen sofort durch (auto_movies), Zeilen ohne Sprache werden nach
+// 2 s weitergeklickt, Fragen mit Ja beantwortet, Gefährtenwahl bestätigt, Händler geschlossen. Optional: alle 100
+// Takte die Klickflächen des Raums anklicken, Gegner entfernen (Kampf gewonnen), Helden heilen (Proben, die Raumwechsel
+// prüfen und nicht den Kampf: seit dem Kampf-Baustein greifen Gegner unterwegs an), eigener Eingriff je Takt.
+struct Driver {
     GameSession& s;
+    std::vector<std::string> movies;
     std::vector<std::string> rooms;
+    uint32_t serial = 0;
+    int same = 0;
+    bool auto_movies = true;
+    bool zones = false;
+    bool kill = false;
+    bool heal = false;
+    bool fight = false;  // wie ein Spieler zuschlagen: nächster handelnder Gegner, solange der Spieler führt (273 = 1)
     std::function<void(Driver&)> each;
+    int n = 0;
 
     explicit Driver(GameSession& g) : s(g) { rooms.push_back(g.room().name); }
 
     int32_t data(uint32_t w) const { return w < s.vm().data_words() ? s.vm().data_var(w) : 0; }
 
     void step() {
-        Autopilot::step(s);
+        if (auto_movies && !s.story().movie().empty()) {
+            movies.push_back(s.story().movie());
+            s.finish_movie();
+        }
+        const DialogRunner& d = s.dialog();
+        if (d.serial() != serial) serial = d.serial(), same = 0;
+        else ++same;
+        switch (d.phase()) {
+        case DialogPhase::Line:
+            if (same > 40) s.submit(Command::simple(Command::Kind::DialogNext)), same = 0;
+            break;
+        case DialogPhase::Question:
+            if (same > 5) s.submit(Command::dialog_answer(true)), same = 0;
+            break;
+        case DialogPhase::ChooseHeroes:
+            if (same > 5) s.submit(Command::dialog_heroes(d.hero_candidates())), same = 0;
+            break;
+        case DialogPhase::Trade:
+            if (same > 5) s.submit(Command::simple(Command::Kind::DialogClose)), same = 0;
+            break;
+        default: break;
+        }
+        ++n;
+        if (zones && n % 100 == 50 && !d.active())
+            for (const RoomZone& z : s.room().zones) s.story().click_zone(z.type);
+        if (kill && n > 100)
+            for (const auto& kv : s.actors())
+                if (kv.second.enemy) s.actor_mut(kv.first)->gone = true;
+        if (heal && s.combat())
+            for (const PartyMember& m : s.party())
+                if (const Actor* a = s.actor(m.handle))
+                    if (!a->dead && a->hp < a->hp_max) s.combat()->heal(m.handle, a->hp_max);
+        if (fight && s.combat() && s.input_system() == 1 && !d.blocks_input() && n % 4 == 0)
+            if (const Actor* h = s.primary_actor())
+                if (const int32_t foe = s.combat()->nearest_hostile(h->handle, 100000, 0, true))
+                    s.submit(Command::act(Command::Action::Slash, foe));
         if (each) each(*this);
         s.tick();
         if (s.has_room() && s.room().name != rooms.back()) rooms.push_back(s.room().name);

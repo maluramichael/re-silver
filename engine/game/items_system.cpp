@@ -8,6 +8,7 @@
 
 #include "core/log.h"
 #include "game/animation_set.h"
+#include "game/char_history.h"
 #include "game/magic.h"
 #include "game/game_api_impl.h"
 #include "game/game_session.h"
@@ -526,7 +527,9 @@ bool ItemSystem::pick_up(GameSession& s, int32_t hero_actor, int32_t uid) {
 
 bool ItemSystem::chest_closed(const GameSession& s, int32_t chest) const {
     const int32_t st = s.vars().object_field(chest, GameVars::kObject, GameVars::kObjectState);
-    return st != kChestOpening && st != kChestSpilling && st != kChestOpen && !actor_items(chest).empty();
+    // Unsichtbare sind nicht anklickbar (0x48c598) und lassen sich nicht öffnen (0x50d168).
+    return st != kChestOpening && st != kChestSpilling && st != kChestOpen && !s.hidden(chest) &&
+           !actor_items(chest).empty();
 }
 
 int ItemSystem::chest_key(const GameSession& s, int32_t chest) const {
@@ -547,6 +550,7 @@ bool ItemSystem::may_open(GameSession& s, int32_t hero_actor, int32_t chest) {
     hero->path.clear();
     hero->path_index = 0;
     play(s, *hero, "no");
+    s.audio_sink().play_sound(0, 0, kChestLockedSound, false, false, Vec3());  // 0x5100c0: Ton 102 aus Satz 0
     log_line("Gegenstände: Truhe verschlossen (Schlüssel %d%s)", key, enemies ? ", Gegner im Raum" : "");
     return false;
 }
@@ -596,7 +600,8 @@ void ItemSystem::tick_chests(GameSession& s) {
         const int32_t st = s.vars().object_field(c.handle, GameVars::kObject, GameVars::kObjectState);
         auto next = [&](int32_t v) { s.vars().set_object_field(c.handle, GameVars::kObject, GameVars::kObjectState, v); };
         if (st == kChestOpening) {
-            if (c.frame >= std::min(14.0f, float(c.anim_frames) - 1.0f)) next(kChestSpilling);  // belegt: ab Bild 14
+            // Ohne laufendes Aufklappen (Raum mittendrin verlassen) geht es gleich weiter.
+            if (!c.one_shot || c.frame >= std::min(14.0f, float(c.anim_frames) - 1.0f)) next(kChestSpilling);  // belegt: ab Bild 14
         } else if (st == kChestSpilling) {
             if (actor_items(c.handle).empty()) next(kChestOpen);
             else if (s.ticks() % 8 == 0) spill_one(s, c);  // Original: zufällig 0 bis 15 Takte Abstand
@@ -611,6 +616,21 @@ void ItemSystem::tick_chests(GameSession& s) {
             m->state = ActorState::Action;
         }
     }
+}
+
+// Ring der Sicht (belegt, 0x512e90 "maintain_equipped_ring", Wort 13 des Gegenstands = 56): solange ein Held ihn
+// trägt, werden unsichtbare Truhen sichtbar. Das Original blendet sie ein, hier sofort.
+void ItemSystem::reveal_hidden(GameSession& s) {
+    bool sees = false;
+    for (const ItemInstance* it : party_items(s))
+        sees = sees || (it->equipped && info(it->type) && info(it->type)->raw[13] == kRingOfSight);
+    if (!sees) return;
+    GameVars& v = s.vars();
+    for (const auto& kv : s.actors())
+        if (kv.second.prefix('b') && s.hidden(kv.first))
+            v.set_object_field(kv.first, GameVars::kObject, GameVars::kObjectMarks,
+                               v.object_field(kv.first, GameVars::kObject, GameVars::kObjectMarks) &
+                                   ~GameVars::kObjectHidden);
 }
 
 bool ItemSystem::request_loot(GameSession& s, int32_t hero_actor, int32_t chest) {
@@ -828,7 +848,8 @@ void ItemSystem::tick(GameSession& s) {
         // Neuer Raum: die Figuren des alten sind fort, ihre Gegenstände mit ihnen (Händlerwaren legt das Skript
         // beim Betreten wieder an).
         for (ItemInstance& it : state_.items)
-            if (it.place == ItemPlace::Actor && it.room != s.room().name) it.place = ItemPlace::Gone;
+            if (it.place == ItemPlace::Actor && it.room != s.room().name && !s.history().holds(it.actor))
+                it.place = ItemPlace::Gone;
         actor_pos_.clear();
         last_room_changes_ = s.room_changes();
         room_ = s.room().name;
@@ -836,7 +857,7 @@ void ItemSystem::tick(GameSession& s) {
     // Wer stirbt, lässt die Gegenstände mit Fallmerker sofort fallen (belegt: 0x47e490 -> 0x50ee10); ebenso, wer mit
     // ihnen aus dem Raum verschwindet (vermutet: remove_char).
     for (ItemInstance& it : state_.items) {
-        if (it.place != ItemPlace::Actor) continue;
+        if (it.place != ItemPlace::Actor || s.history().holds(it.actor)) continue;
         const Actor* a = s.actor(it.actor);
         if (a) {
             actor_pos_[it.actor] = a->position;
@@ -849,6 +870,7 @@ void ItemSystem::tick(GameSession& s) {
         }
         drop_all(s, it.actor, p->second);
     }
+    reveal_hidden(s);
     tick_chests(s);
     // Aufheben nach dem Hinlaufen.
     if (pending_uid_) {

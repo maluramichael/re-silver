@@ -7,6 +7,8 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "assets/game_data.h"
 #include "check.h"
@@ -19,6 +21,7 @@
 #include "game/items_state.h"
 #include "game/items_system.h"
 #include "game/items_view.h"
+#include "game/savegame.h"
 #include "game/story.h"
 #include "gamedata/game_database.h"
 #include "script/game_vars.h"
@@ -54,18 +57,28 @@ Shared& shared(const std::string& game_dir) {
     return *s;
 }
 
+// Merkt die Tonnummern, die die Logik spielen lässt.
+struct Sounds : AudioSink {
+    std::vector<std::pair<int, int>> played;  // Satz, Nummer
+    void play_sound(int32_t, int32_t set, int32_t number, bool, bool, const Vec3&) override {
+        played.push_back({set, number});
+    }
+};
+
 // Session mit ItemSystem als Senke.
 struct World {
     Shared& sh;
     ItemSystem items;
+    Sounds sounds;
     GameSession s;
     GameApiImpl api;  // eigene GameApi auf derselben Session: ruft die Skriptfunktionen wie ein Raumskript
 
     explicit World(const std::string& game_dir)
-        : sh(shared(game_dir)), items(*sh.db, sh.items_data), s(*sh.data, sinks(items)), api(s) {}
-    static GameSession::Sinks sinks(ItemSystem& i) {
+        : sh(shared(game_dir)), items(*sh.db, sh.items_data), s(*sh.data, sinks(items, sounds)), api(s) {}
+    static GameSession::Sinks sinks(ItemSystem& i, Sounds& a) {
         GameSession::Sinks k;
         k.items = &i;
+        k.audio = &a;
         return k;
     }
     const Actor& david() const { return *s.primary_actor(); }
@@ -312,6 +325,7 @@ SILVER_TEST_DATA(items_locked_chest) {
         if (kv.second.enemy) w.s.mutable_actor(kv.first)->dead = true;
     check(!w.items.request_loot(w.s, w.david_handle(), h), "ohne Schlüssel: nicht hinlaufen");
     check(w.david().anim.find("/no.") != std::string::npos, "David schüttelt den Kopf: " + w.david().anim);
+    check(!w.sounds.played.empty() && w.sounds.played.back() == std::make_pair(0, 102), "Ton 102 aus Satz 0");
     check(!w.items.loot(w.s, w.david_handle(), h) && state() == ItemSystem::kChestClosed, "bleibt zu");
     w.items.give("david", 64);
     check(w.items.loot(w.s, w.david_handle(), h), "mit Schlüssel offen");
@@ -324,6 +338,93 @@ SILVER_TEST_DATA(items_locked_chest) {
     check(w.api.fn_175(ItemSystem::kGold) != 0, "Gold liegt am Boden");
     check(!w.items.party_has(w.s, 64), "SCRIPT_10 nimmt bei Zustand 11 den Schlüssel aus dem Rucksack");
     check(!w.items.chest_closed(w.s, h), "kein zweites Öffnen");
+}
+
+// Karte 3476: eine ungeöffnete Truhe ist nach dem Wiederbetreten noch da, mit Inhalt, eine geöffnete bleibt offen;
+// auch über einen Spielstand, der in einem anderen Raum entsteht.
+SILVER_TEST_DATA(items_chest_survives_room_change) {
+    World w(game_dir);
+    w.s.start_in("verdante/davinner");
+    auto chests = [](const GameSession& s) {
+        std::vector<int32_t> out;
+        for (const auto& kv : s.actors())
+            if (kv.second.id == "btreasure") out.push_back(kv.first);
+        return out;
+    };
+    for (int i = 0; i < 5; ++i) w.s.tick();
+    check(chests(w.s).size() == 1, "davinner: eine Truhe");
+    if (chests(w.s).size() != 1) return;
+    const int32_t h = chests(w.s)[0];
+    w.api.add_item_to_char(h, 40, 0, 0);
+    const size_t content = w.items.actor_items(h).size();
+    w.s.debug_goto("verdante/davhouse");
+    for (int i = 0; i < 20; ++i) w.s.tick();
+    check(chests(w.s).empty(), "davhouse: keine Truhe");
+
+    World l(game_dir);
+    const std::vector<uint8_t> save = save_session(w.s);
+    load_session(l.s, {save.data(), save.size()});
+    l.s.debug_goto("verdante/davinner");
+    for (int i = 0; i < 20; ++i) l.s.tick();
+    check(chests(l.s) == std::vector<int32_t>{h}, fmt("zurück: dieselbe Truhe, keine zweite (%.0f)", double(chests(l.s).size())));
+    check(l.items.actor_items(h).size() == content && l.items.chest_closed(l.s, h), "zu und mit Inhalt");
+    check(l.items.loot(l.s, l.david_handle(), h), "öffnen");
+    l.s.tick();
+    l.s.debug_goto("verdante/davhouse");  // mitten im Aufklappen weg
+    l.s.tick();
+    l.s.debug_goto("verdante/davinner");
+    for (int i = 0; i < 100; ++i) l.s.tick();
+    check(l.s.vars().object_field(h, GameVars::kObject, GameVars::kObjectState) == ItemSystem::kChestOpen, "offen");
+    check(l.items.actor_items(h).empty() && !l.items.chest_closed(l.s, h), "leer, kein zweites Öffnen");
+}
+
+// Kein Raum legt beim zweiten Betreten eine zweite Truhe neben die gemerkte.
+SILVER_TEST_DATA(items_no_second_chest_on_revisit) {
+    World w(game_dir);
+    int rooms = 0;
+    for (const LevelZone& z : w.s.levels().zones)
+        for (const LevelRoom& r : z.rooms) {
+            const std::string name = z.folder + "/" + r.folder;
+            auto boxes = [&] {
+                int n = 0;
+                for (const auto& kv : w.s.actors()) n += kv.second.prefix('b') && !kv.second.dead;
+                return n;
+            };
+            try {
+                w.s.start_in(name);
+                for (int i = 0; i < 3; ++i) w.s.tick();
+                const int first = boxes();
+                if (!first || w.s.room().name != name) continue;
+                w.s.debug_goto("verdante/davhouse");
+                w.s.tick();
+                w.s.debug_goto(name);
+                for (int i = 0; i < 3; ++i) w.s.tick();
+                if (w.s.room().name != name) continue;
+                ++rooms;
+                check(boxes() == first, name + fmt(": %.0f Truhen, nach dem Zurückkommen %.0f", first, boxes()));
+            } catch (const std::exception&) {
+            }
+        }
+    check(rooms >= 20, fmt("Räume mit Truhen geprüft: %.0f", double(rooms)));
+}
+
+// Karte 3476: btreasure9 ist unsichtbar (170) und nicht zu öffnen, bis ein Held den Ring der Sicht trägt. Die Skripte
+// finden sie unter 0x170009 wieder.
+SILVER_TEST_DATA(items_hidden_chest) {
+    World w(game_dir);
+    check(w.sh.db->item(77) && w.sh.db->item(77)->raw[13] == ItemSystem::kRingOfSight, "Gegenstand 77: Ring der Sicht");
+    w.s.start_in("gno/screen7");
+    for (int i = 0; i < 5; ++i) w.s.tick();
+    const int32_t h = w.api.is_char_handle_in_level(0x170009);
+    check(h != 0, "gno/screen7: btreasure9 unter 0x170009");
+    if (!h) return;
+    check(w.s.hidden(h), "unsichtbar");
+    w.api.add_item_to_char(h, 40, 0, 0);
+    check(!w.items.chest_closed(w.s, h) && !w.items.loot(w.s, w.david_handle(), h), "nicht anklickbar");
+    const int32_t ring = w.items.give("david", 77);
+    check(w.items.equip("david", ring), "Ring anlegen");
+    w.s.tick();
+    check(!w.s.hidden(h) && w.items.chest_closed(w.s, h), "mit Ring sichtbar und zu öffnen");
 }
 
 // Story-Gegenstände (Handbuch S. 9: an Türen und im Hintergrund). rain/wiztower Zustand 2: Ausgang 0 ist verschlossen

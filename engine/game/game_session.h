@@ -29,6 +29,7 @@ class CharScripts;
 class Generators;
 class CombatSystem;
 class Camp;   // game/camp.h
+class CharHistory;  // game/char_history.h
 class Story;  // game/story.h: Raumwechsel aus Skripten, Karte, Filme, Spielende
 struct SceneChange;
 
@@ -155,6 +156,12 @@ public:
     void debug_set_script_var(uint32_t word, int32_t value);
     // Handlung: Raumwechsel aus Skripten, Weltkarte, Filme, Spielende (game/story.h).
     Story& story() { return *story_; }
+    // Truhen in verlassenen Räumen (game/char_history.h).
+    const CharHistory& history() const { return *history_; }
+    // Unsichtbare Figur (Funktion 170): nicht gezeichnet, nicht anklickbar.
+    bool hidden(int32_t actor) const {
+        return (vars_.object_field(actor, GameVars::kObject, GameVars::kObjectMarks) & GameVars::kObjectHidden) != 0;
+    }
     // Gefährten, die im Rebellenlager warten (game/camp.h).
     Camp& camp() { return *camp_; }
     const Story& story() const { return *story_; }
@@ -249,6 +256,7 @@ private:
     friend class CombatSystem;
     friend class Story;
     friend class Camp;
+    friend class CharHistory;
 
     void reset_state();
     void init_scene_fields();
@@ -266,7 +274,8 @@ private:
     void set_anim(Actor& a, const std::string& path, uint32_t frames, bool one_shot);
     void update_move_anim(Actor& a);
     bool walk_to(Actor& a, const Vec3& target, bool straight = false);
-    Actor& create_actor(const std::string& id, const Vec3& pos, float yaw, int32_t enemy_type = -1);
+    // handle 0 = neue Kennung, sonst die einer gemerkten Figur (game/char_history.h).
+    Actor& create_actor(const std::string& id, const Vec3& pos, float yaw, int32_t enemy_type = -1, int32_t handle = 0);
     Actor* find(int32_t handle);
     int32_t david() const { return david_; }
     float speed(const Actor& a) const;
@@ -290,6 +299,7 @@ std::unique_ptr<Generators> generators_;  // Gegnergeneratoren (164, 165, game/g
 std::unique_ptr<CharScripts> charscripts_;  // Befehlslisten der Figuren (263, 277, game/char_script.h)
     std::unique_ptr<Story> story_;
     std::unique_ptr<Camp> camp_;
+    std::unique_ptr<CharHistory> history_;
     std::unique_ptr<ScriptVm> vm_;
     std::unique_ptr<Room> room_;
     Viewport view_;

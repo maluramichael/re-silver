@@ -29,7 +29,7 @@ Haken in gemeinsamen Dateien (klein, abgegrenzt):
 - `engine/game/game_session.h/.cpp`: `Actor::time_scale` (Zeitzauber, wirkt in `speed()` und im Bildvorschub), `actor_mut()`, `magic()`, `friend class MagicSystem`; Aufrufe `magic_->reset()` (Ende von `reset_state`), `leave_room()` (Raumwechsel), `apply()` (zwei Befehle), `tick()` (nach den Figuren), `state_hash()`.
 - `engine/game/game_api_impl.h`: fünf Deklarationen, Umsetzung in `magic_api.cpp`.
 - `engine/game/sinks.h`: `AudioSink::play_file` (Ton nach Dateiname, Grundfassung leer).
-- `app/game_view.cpp`: `MagicView` im Zeichner, `MagicInput` vor `ClassicInput`, Mauszeiger, `DeviceAudio::play_file`, Optionen und Eingabeskript (unten).
+- `app/game_app.cpp`: `MagicView` im Zeichner, `MagicInput` vor `ClassicInput`, Mauszeiger, `DeviceAudio::play_file`, Optionen und Eingabeskript (unten).
 
 ## Schnittstelle
 

@@ -41,9 +41,6 @@ public:
     void seek(double s);
     void draw(Surface& s) const;
     bool finished() const { return finished_; }
-    // Länge in Sekunden (Bildzahl durch Bildrate): ab t >= duration() meldet update(t) das Ende. So kennt die
-    // Spielschleife das Filmende, ohne zu dekodieren.
-    double duration() const;
 
 private:
     void on_audio(const PcmBlock& b);

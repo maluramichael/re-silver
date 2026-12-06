@@ -1,6 +1,6 @@
 # Modul Handlung: Wege durch das Spiel, Raumwechsel aus Skripten, Varianten, Karte, Filme, Spielende (Meilenstein 8)
 
-Stand 02.12.2026, GOG-Fassung 1.23 deutsch (Build 22789). Baut auf der Deutung der Skriptfunktionen auf (`docs/module-funktionen.md`, Tabelle `docs/funktionen.tsv`) und macht die Handlung im Spielkern spielbar: Raumwechsel aus Skripten, Raumzustände anderer Räume, Raumvarianten (`rep<n>.pak`), Raumgedächtnis, Klickflächen, Weltkarte, Filme aus Skripten und das Spielende mit Abspann. Code: `engine/game/story.h/.cpp`, `engine/game/story_api.cpp`, Änderungen in `game_session`, `game_api_impl`, `room`, `savegame`, `shell_flow`; Ansicht `app/game_story.h/.cpp`, `app/game_view.cpp`, `app/game_shell.cpp`. Test `tests/test_story.cpp` (Filter `story`).
+Stand 02.12.2026, GOG-Fassung 1.23 deutsch (Build 22789). Baut auf der Deutung der Skriptfunktionen auf (`docs/module-funktionen.md`, Tabelle `docs/funktionen.tsv`) und macht die Handlung im Spielkern spielbar: Raumwechsel aus Skripten, Raumzustände anderer Räume, Raumvarianten (`rep<n>.pak`), Raumgedächtnis, Klickflächen, Weltkarte, Filme aus Skripten und das Spielende mit Abspann. Code: `engine/game/story.h/.cpp`, `engine/game/story_api.cpp`, Änderungen in `game_session`, `game_api_impl`, `room`, `savegame`, `shell_flow`; Ansicht `app/game_story.h/.cpp`, `app/game_app.cpp`, `app/game_shell.cpp`. Test `tests/test_story.cpp` (Filter `story`).
 
 "Belegt" heißt: steht im Test oder ist an den Spieldaten geprüft (Zahlen genannt). "Vermutet" heißt: Deutung aus den Skripten ohne Gegenprobe am Original (das Original wurde nicht gestartet). "Offen" heißt: unbekannt, die Engine trifft eine benannte Annahme.
 
@@ -63,7 +63,7 @@ Viertes Argument von 160 `play_2d_anim` ist ein Satz im Datenabschnitt; Wort 0 s
 
 - `MovieSink` (game/sinks.h): `play_movie(rel)`, `game_completed()`. Die Logik steht während eines Films (`Story::waiting`, kein Takt, deterministisch).
 - Spielablauf: `ShellFlow::play_game_movie` geht in den Zustand Film, Esc oder Klick überspringt, danach zurück ins Spiel mit dem Auftrag `GameMovieDone` (die Ansicht ruft `finish_movie()`). `end_game` führt zu `ShellFlow::game_completed()`: Spiel beendet, Abspann `intro/outroa.smk`, Hauptmenü (Test `story_shell`).
-- `-game` läuft durch dieselbe Schleife; nach dem Abspann endet das Programm.
+- `-game` ohne Ablauf: `GameMovieOverlay` spielt den Film und nach dem Ende den Abspann, dann endet das Programm.
 - AVI: `VideoView` nimmt die gewandelte Fassung (`docs/module-video.md`).
 
 Belegt (`story_movies_end`): outro/e_onship Zustand 1 meldet `intro/out2.avi`, 20 Takte ohne Wirkung (gleicher Zustand, MovieActive 1), danach `intro/outcomp.avi` und `end_game`; danach kein Takt, kein Speichern. Die Figuren in e_onship erreichen ihre Plätze über Befehlslisten (277, noch nicht gebaut); im Test `story_movies_end` setzt das Werkzeug die beiden Merker (Datenwörter 9 und 8, VAR_9 und VAR_8, deren Adressen in den Befehlslisten VAR_22 und VAR_23 stehen). `story_final_battles` erreicht `end_game` ohne das Werkzeug.
@@ -89,7 +89,7 @@ silver.exe ... -shell -input "...;goto,gebiet/raum,n;var,wort,wert;map;..."
 
 - `goto,gebiet/raum[,zustand]` (`GameSession::debug_goto`): Gruppe sofort dorthin, Raumzustand vorher setzen, Ankunft ohne Tür.
 - `var,wort,wert` (`debug_set_script_var`): Datenwort des laufenden Raumskripts, für Zwischensequenzen, die auf noch fehlende Teile warten (Befehlslisten 277, Kampf). Achtung: die Namen `VAR_n` in silver-sct sind nur am Anfang des Datenabschnitts Wortnummern (e_onship VAR_5 bis VAR_9 und nether VAR_0 geprüft), danach nicht.
-- `map` gibt die Karte. `exit,n` oder `exit,gebiet[/raum]` schickt den primären Helden durch Ausgang n bzw. den ersten mit diesem Ziel; `walk,x,y,z` lässt ihn zu einem Raumpunkt laufen; `clickzone,art` klickt mit der Maus auf die Bildmitte der Klickfläche dieser Art (echter Klick über die Ansicht).
+- `map` gibt die Karte. Nur `-game`: `exit,n` oder `exit,gebiet[/raum]` schickt den primären Helden durch Ausgang n bzw. den ersten mit diesem Ziel; `walk,x,y,z` lässt ihn zu einem Raumpunkt laufen; `clickzone,art` klickt mit der Maus auf die Bildmitte der Klickfläche dieser Art (echter Klick über die Ansicht).
 - Im Protokoll stehen beim Betreten jetzt auch die Klickflächen mit Lage im Bild (zum Klicken in Eingabeskripten).
 
 ## Test `story`

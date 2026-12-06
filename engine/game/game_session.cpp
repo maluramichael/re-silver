@@ -7,6 +7,7 @@
 #include "assets/game_data.h"
 #include "core/log.h"
 #include "game/camp.h"
+#include "game/char_history.h"
 #include "game/char_script.h"
 #include "game/dialog_runner.h"
 #include "game/generators.h"
@@ -72,6 +73,7 @@ GameSession::GameSession(const GameData& data, Sinks sinks)
     generators_.reset(new Generators(*this));
     story_.reset(new Story(*this));
     camp_.reset(new Camp(*this));
+    history_.reset(new CharHistory(*this));
     vm_.reset(new ScriptVm(*api_, vars_));
     dialog_.reset(new DialogRunner(*this));
     sinks_.combat->attach(*this);
@@ -131,6 +133,7 @@ void GameSession::reset_state() {
     waypoints_.clear();
     room_memory_.clear();
     if (camp_) camp_->clear();
+    if (history_) history_->clear();
     music_.clear();
     loop_sounds_.clear();
     tick_ = 0;
@@ -245,9 +248,9 @@ void GameSession::leave_party(int32_t handle) {
     if (!party_.empty()) party_[size_t(primary_)].selected = true;
 }
 
-Actor& GameSession::create_actor(const std::string& id, const Vec3& pos, float yaw, int32_t enemy_type) {
+Actor& GameSession::create_actor(const std::string& id, const Vec3& pos, float yaw, int32_t enemy_type, int32_t handle) {
     Actor a;
-    a.handle = GameApiImpl::kActorBase + 16 * next_handle_++;
+    a.handle = handle ? handle : GameApiImpl::kActorBase + 16 * next_handle_++;
     a.id = id;
     a.set = &chars_.get(id);
     // Figurnummer aus charstat.sct (engine/gamedata, David 65536), sonst eigene Nummer ab 1000 << 16.
@@ -631,6 +634,7 @@ void GameSession::enter_room(const std::string& name, int arrival_exit, bool pla
     vars_.set_global(GameVars::kClickedDoor, -1);
     // Neue VM je Raum: die alte zeigt auf das Skript des alten Raums.
     vm_.reset(new ScriptVm(*api_, vars_));
+    if (room_) history_->leave(room_->name);
     room_ = std::move(next);
     for (auto it = actors_.begin(); it != actors_.end();) {
         if (it->second.hero) ++it;
@@ -645,6 +649,7 @@ void GameSession::enter_room(const std::string& name, int arrival_exit, bool pla
     force_scroll_ = false;
     vars_.set_global(global_index("door_restriction_p"), 0);
     dialog_->enter_room(room_->name);
+    history_->enter(room_->name);
     if (place) {
         if (change && change->has_pos) place_party_at(change->pos);
         else place_party(change ? change->arrival : arrival_exit);

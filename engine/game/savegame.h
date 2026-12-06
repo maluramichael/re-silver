@@ -32,7 +32,8 @@ constexpr uint32_t kSaveVersion = 1;
 // des geladenen Raums, Raumgedächtnis als drei Ganzzahlen statt Lage. Ältere bleiben lesbar.
 // Version 9 (06.12.2026): zurückgestellte Gefährten (51, 221) hinter der Handlung. Ältere bleiben lesbar.
 // Version 10 (06.12.2026): je Eintrag, ob er im Rebellenlager wartet (game/camp.h). Ältere bleiben lesbar.
-constexpr uint32_t kSessionStateVersion = 10;  // 7: Befehlslisten der Figuren (game/char_script.h)
+// Version 11 (06.12.2026): Truhen in verlassenen Räumen (game/char_history.h). Ältere bleiben lesbar.
+constexpr uint32_t kSessionStateVersion = 11;  // 7: Befehlslisten der Figuren (game/char_script.h)
 
 // Plätze: das Handbuch (S. 4) nennt keine Zahl, sagt aber "To scroll through the saved game slots, use the up and
 // down cursor keys", also mehr Plätze als die Liste auf einmal zeigt. 20 ist eigene Wahl (offen).
@@ -96,12 +97,6 @@ SaveGame decode_save(ByteView file, bool info_only = false);
 
 uint32_t crc32(ByteView data, uint32_t crc = 0);
 
-// Eine Spielstandsdatei an beliebigem Ort (Plätze von SaveStore, Schnappschüsse game/snapshots.h). Schreiben legt den
-// Ordner an (eine Ebene), schreibt erst eine Zwischendatei und ersetzt dann: ein Absturz zerstört den alten Stand
-// nicht. Lesen wirft wie decode_save.
-void write_save_file(const std::string& path, const SaveGame& g);
-SaveGame read_save_file(const std::string& path);
-
 // "02.12.2026 14:05" in Ortszeit.
 std::string format_save_time(int64_t saved_at);
 // "1:02:03" aus Takten.
@@ -130,7 +125,8 @@ public:
 
     Entry entry(int slot) const;
     std::vector<Entry> list() const;
-    void write(int slot, const SaveGame& g);  // write_save_file
+    // Schreibt erst eine Zwischendatei und ersetzt dann (ein Absturz beim Schreiben zerstört den alten Stand nicht).
+    void write(int slot, const SaveGame& g);
     SaveGame read(int slot) const;
     bool remove(int slot);
 

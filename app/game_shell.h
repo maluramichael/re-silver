@@ -2,28 +2,19 @@
 
 namespace silver {
 
-// Das Spiel mit Fenster: die eine Schleife für Spielablauf und -game (docs/module-ablauf.md). Spielablauf
-// (Meilenstein 8): Firmenlogo, Intro, Titel, Hauptmenü, Spiel, Spielmenü mit Speichern, Laden und Optionen, Gruppe
-// besiegt, Abspann; Zustände in engine/game/shell_flow.h, Spielstände in engine/game/savegame.h, Einstellungen in
-// engine/game/settings.h (silver.ini neben der Exe).
+// Spielablauf (Meilenstein 8, docs/module-ablauf.md): Firmenlogo, Intro, Titel, Hauptmenü, Spiel, Spielmenü mit
+// Speichern, Laden und Optionen, Gruppe besiegt, Abspann. Zustände in engine/game/shell_flow.h, Spielstände in
+// engine/game/savegame.h, Einstellungen in engine/game/settings.h (silver.ini neben der Exe).
 //
-//   silver.exe [-data <dir>] [-shell | -game [gebiet/raum]] [Schalter]
+//   silver.exe [-data <dir>] -shell [-skipintro|-playintro] [-saves <ordner>] [-ini <datei>] [-mute] [-scale n]
+//              [-input "skript"] [-quit s] [-shot datei.bmp] [-shot-at s] [-controls classic|modern] [-combat-bot]
 //
-// -shell (auch ohne jeden Schalter): Spielablauf mit Menüs. -game (Entwicklerstart): sofort im Spiel, ohne Menüs und
-// silver.ini, Esc beendet; ohne Raum ein neues Spiel.
-//   -skipintro (-no-intro) | -playintro   Startfilme, überstimmt silver.ini
-//   -saves <ordner>  -ini <datei>  -mute  -scale n  -controls classic|modern  -combat-bot
-//   -autopilot                            Filme, Dialoge, Fragen, Gefährtenwahl durchklicken (keine Rätsel)
-//   -input "folge" | -input @datei        Eingabefolge in Logiktakten (engine/game/input_script.h)
-//   -quit s  -shot datei.bmp  -shot-at s  Ende und Bild nach der Uhr
-//   -quit-tick n  -shot-tick n            Ende und Bild nach Logiktakt n (mit -shot datei.bmp)
-//   -speed n  -headless                   Zeitraffer: n Takte je Bild bzw. ohne Warten, Zeichnen und Ton
-//   -load datei.sav                       direkt in diesen Stand (wie -game)
-//   -snapshot datei.sav [-snapshot-tick n]  Stand nach Takt n, ohne ihn am Ende (game/snapshots.h)
-//   -snapshot-dir ordner                  ein Stand je Raumwechsel
-// Startzustand (GameStart in app/game_view.h): -arrive n  -state n  -hero kennung  -enemy name:x,z  -item n
-// -equip n  -gold n  -drop n  -orbs all|0,1  -orb-level n  -magic-modern
-bool game_requested();
-int run_game();
+// Später der Standardstart ohne Optionen. -input spielt eine Eingabefolge ab, ein Bild = 1/20 s, ein Logiktakt je
+// Bild im Spiel: wait,s; click,x,y (drücken, im nächsten Bild loslassen); dclick,x,y; rclick,x,y; move,x,y;
+// key,esc|return|space|tab|back|del|up|down|<zeichen>; type,text; shot,datei.bmp; die (Gruppe besiegt);
+// end (Spielende, Abspann); chronicler (Speichern beim Chronisten); quit. -controls überschreibt "steuerung" aus
+// silver.ini, -combat-bot lässt den Autopiloten David spielen (app/game_combat.h, Übungskampf in davhouse).
+bool shell_requested();
+int run_game_shell();
 
 }  // namespace silver
