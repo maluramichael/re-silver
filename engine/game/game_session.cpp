@@ -346,6 +346,9 @@ void GameSession::update_actor(Actor& a) {
         a.path.clear();
         a.path_index = 0;
         a.move_dir_active = false;
+    } else if (input_system_ != 1) {
+        // Zwischenszene und Dialog: das Skript führt, niemand folgt von selbst (vermutet; gno/entouter schickt den
+        // folgenden Großvater die Treppe hinauf und wartet auf ihn, während David unten stehen bleibt).
     } else if (a.engaged) {
         // Im Kampf führt CombatSystem die Figur (annähern, zurückweichen): kein Folgen, keine Streife.
     } else if (a.hero && !party_.empty() && a.handle != party_[size_t(primary_)].handle && a.pending_exit < 0) {
