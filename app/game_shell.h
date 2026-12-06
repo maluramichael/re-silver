@@ -15,6 +15,8 @@ namespace silver {
 //   -saves <ordner>  -ini <datei>  -mute  -scale n  -controls classic|modern  -combat-bot
 //   -input "folge" | -input @datei        Eingabefolge in Logiktakten (engine/game/input_script.h)
 //   -quit s  -shot datei.bmp  -shot-at s  Ende und Bild nach der Uhr
+//   -quit-tick n  -shot-tick n            Ende und Bild nach Logiktakt n (mit -shot datei.bmp)
+//   -speed n  -headless                   Zeitraffer: n Takte je Bild bzw. ohne Warten, Zeichnen und Ton
 // Startzustand (GameStart in app/game_view.h): -arrive n  -state n  -hero kennung  -enemy name:x,z  -item n
 // -equip n  -gold n  -drop n  -orbs all|0,1  -orb-level n  -magic-modern
 bool game_requested();

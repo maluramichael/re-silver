@@ -59,6 +59,12 @@ public:
     // Eingabe des Takts `tick` (aufsteigend aufrufen): Maus und Tasten nach `in`, getippte Zeichen an `typed`, alle
     // übrigen Ereignisse an `rest`. Die Ausgabegröße in `in` bleibt, wie sie ist.
     void step(int64_t tick, InputFrame& in, std::string& typed, std::vector<InputEvent>& rest);
+    // Beendet die Folge den Lauf selbst (quit)?
+    bool quits() const {
+        for (const InputEvent& e : events_)
+            if (e.kind == InputKind::Quit) return true;
+        return false;
+    }
 
 private:
     std::vector<InputEvent> events_;

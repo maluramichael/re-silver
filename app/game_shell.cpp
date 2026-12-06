@@ -59,6 +59,11 @@ struct Options {
     double quit_after = 0;
     std::string shot;
     double shot_at = 1;
+    // Zeitraffer und Aufnahme an festen Takten (docs/module-ablauf.md, Speed-Modus)
+    int speed = 1;              // -speed n: n Logikschritte je Bild
+    bool headless = false;      // -headless: kein Warten, kein Ton, gezeichnet nur an Aufnahme-Takten
+    long long shot_tick = -1;   // -shot-tick n: -shot nach Logiktakt n statt nach der Uhr
+    long long quit_tick = -1;   // -quit-tick n: Ende nach Logiktakt n
     bool combat_bot = false;  // -combat-bot: Autopilot im Spiel (app/game_combat.h), für Bildbelege
     bool magic_modern = false;
     std::string controls;     // -controls classic|modern: überschreibt "steuerung" aus silver.ini
@@ -88,6 +93,10 @@ Options parse_options() {
         else if (a == "-quit") o.quit_after = std::atof(next().c_str());
         else if (a == "-shot") o.shot = next();
         else if (a == "-shot-at") o.shot_at = std::atof(next().c_str());
+        else if (a == "-speed") o.speed = std::max(1, number());
+        else if (a == "-headless") o.headless = true;
+        else if (a == "-shot-tick") o.shot_tick = std::atoll(next().c_str());
+        else if (a == "-quit-tick") o.quit_tick = std::atoll(next().c_str());
         else if (a == "-combat-bot") o.combat_bot = true;
         else if (a == "-controls") o.controls = next();
         else if (a == "-background") continue;  // wirkt über SILVER_BACKGROUND (app/main.cpp)
@@ -109,6 +118,7 @@ Options parse_options() {
         else if (a == "-magic-modern") o.magic_modern = true;
         else throw std::runtime_error("unbekannte Option für das Spiel: " + a);
     }
+    if (o.shot_tick >= 0 && o.shot.empty()) throw std::runtime_error("-shot-tick braucht -shot datei.bmp");
     if (o.data.empty()) o.data = exe_directory();
     if (o.saves.empty()) o.saves = SaveStore::default_dir();
     if (o.ini.empty()) o.ini = default_settings_path();
@@ -229,7 +239,7 @@ int run_game() {
     win.set_fullscreen_kind(settings.fullscreen_exclusive ? WindowMode::Exclusive : WindowMode::Borderless);
     if (settings.fullscreen) win.set_mode(settings.fullscreen_exclusive ? WindowMode::Exclusive : WindowMode::Borderless);
     std::unique_ptr<AudioDevice> device;
-    if (!opt.mute) {
+    if (!opt.mute && !opt.headless) {
         device.reset(new AudioDevice(win.handle(), data));
         apply_audio_settings(settings, *device);
     }
@@ -270,7 +280,11 @@ int run_game() {
 
     const bool scripted = !opt.input.empty();
     InputPlayer player(scripted ? parse_input_script(read_input_script(opt.input)) : std::vector<InputEvent>());
-    const bool fixed = scripted;  // unbeaufsichtigt: je Schritt genau ein Logiktakt, die Uhr bremst nur
+    // Feste Schritte (Eingabefolge, Zeitraffer, Takt-Schalter): je Schritt genau ein Logiktakt, die Uhr bremst nur. So
+    // ergibt dieselbe Eingabe am selben Takt dasselbe Bild, bei jedem Tempo und kopflos.
+    const bool fixed = scripted || opt.speed > 1 || opt.headless || opt.shot_tick >= 0 || opt.quit_tick >= 0;
+    if (opt.headless && opt.quit_tick < 0 && opt.quit_after <= 0 && !player.quits())
+        throw std::runtime_error("-headless braucht ein Ende: -quit-tick, -quit oder quit in der Eingabefolge");
 
     LARGE_INTEGER freq, start, now;
     QueryPerformanceFrequency(&freq);
@@ -281,7 +295,7 @@ int run_game() {
     };
     double last_wall = 0;
     bool prev_left = false, prev_right = false, keys[256] = {};
-    bool shot_done = opt.shot.empty();
+    bool shot_done = opt.shot.empty() || opt.shot_tick >= 0;  // -shot nach der Uhr (-shot-at)
     State logged = State::Quit;
     bool running = true;
 
@@ -331,6 +345,7 @@ int run_game() {
         v.set_energy_bars(settings.energy_always);
         v.set_modern_controls(settings.controls == Settings::ControlScheme::Modern, opt.magic_modern);
         v.set_combat_bot(opt.combat_bot);
+        v.set_speed(opt.speed);
         story_movies = MovieRequests();
         v.session().set_movie_sink(&story_movies);
     };
@@ -483,7 +498,7 @@ int run_game() {
         // Maus nur im laufenden Spiel einfangen; Menüs, Filme und Seiten lassen sie frei.
         win.set_mouse_confined(!opt.direct && flow.state() == State::Playing);
         const double wall = wall_now();
-        int steps = 1, ticks = 1;
+        int steps = fixed ? opt.speed : 1, ticks = 1;
         if (!fixed) ticks = clock.due(std::max(0.0, wall - last_wall));
         last_wall = wall;
 
@@ -653,6 +668,8 @@ int run_game() {
         run_requests(t);
         if (game) game->set_running(flow.state() == State::Playing);
         last_in = in;
+        if (opt.shot_tick == (long long)clock.tick()) shots.push_back(opt.shot);
+        if (opt.quit_tick == (long long)clock.tick()) running = false;
         if (!shots.empty()) render(in);
         for (const std::string& f : shots) {
             shown.save_bmp(f);
@@ -662,22 +679,28 @@ int run_game() {
         }
         for (int i = 0; i < ticks; ++i) clock.step();
         }
-        render(last_in);
-        win.present(shown);
+        if (!opt.headless) {
+            render(last_in);
+            win.present(shown);
+        }
 
         if (!shot_done && wall >= opt.shot_at) {
+            if (opt.headless) render(last_in);
             shown.save_bmp(opt.shot);
             log_line("Bild gespeichert: %s", opt.shot.c_str());
             shot_done = true;
         }
         if (opt.quit_after > 0 && wall >= opt.quit_after) break;
-        if (fixed) {
-            const double ahead = clock.seconds() - wall_now();
+        if (opt.headless) {
+            // so schnell die CPU kann
+        } else if (fixed) {
+            const double ahead = clock.seconds() / opt.speed - wall_now();
             if (ahead > 0) Sleep(DWORD(ahead * 1000.0));
         } else {
             Sleep(5);
         }
     }
+    log_line("%.1f s Spielzeit in %.2f s (%llu Takte)", clock.seconds(), wall_now(), (unsigned long long)clock.tick());
     end_game();
     log_line("Ablauf beendet in %s", state_name(flow.state()));
     return 0;

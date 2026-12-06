@@ -142,7 +142,8 @@ int run() {
     // (platform/window.h). Von Hand: -background oder SILVER_BACKGROUND=1.
     for (int i = 1; i < __argc; ++i) {
         const std::string a = __argv[i];
-        if (a == "-shot" || a == "-quit" || a == "-input" || a == "-background") _putenv("SILVER_BACKGROUND=1");
+        if (a == "-shot" || a == "-quit" || a == "-quit-tick" || a == "-headless" || a == "-input" || a == "-background")
+            _putenv("SILVER_BACKGROUND=1");
     }
     if (game_requested()) return run_game();  // -shell, -game, ohne Ansicht (app/game_shell.h)
     if (ui_view_requested()) return run_ui_view();  // -menu, -ui-demo, -dialog, -font, -map (app/ui_views.h)
@@ -238,9 +239,12 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
         return run();
     } catch (const std::exception& e) {
         log_line("Fehler: %s", e.what());
-        // Mit -quit läuft die Exe unbeaufsichtigt (Bildbelege, XP-Testrechner): kein Dialog, der den Lauf aufhält.
+        // Mit -quit, -quit-tick oder -headless läuft die Exe unbeaufsichtigt (Bildbelege, XP-Testrechner): kein Dialog, der den Lauf aufhält.
         bool unattended = false;
-        for (int i = 1; i < __argc; ++i) unattended = unattended || std::string(__argv[i]) == "-quit";
+        for (int i = 1; i < __argc; ++i) {
+            const std::string a = __argv[i];
+            unattended = unattended || a == "-quit" || a == "-quit-tick" || a == "-headless";
+        }
         if (!unattended) MessageBoxA(nullptr, e.what(), "silver.exe", MB_ICONERROR);
         return 1;
     }
