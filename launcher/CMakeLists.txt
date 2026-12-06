@@ -3,6 +3,8 @@
 add_library(silver_launcher_logic STATIC launcher_logic.cpp launcher_logic.h)
 target_include_directories(silver_launcher_logic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
+# Das Manifest steht schon in der .rc; als Quelle bettete Ninja (tools/check.ps1) es ein zweites Mal ein (CVT1100).
+set_source_files_properties(launcher.manifest PROPERTIES HEADER_FILE_ONLY ON)
 add_executable(re_silver_launcher WIN32 launcher.cpp launcher.rc launcher.manifest)
 set_target_properties(re_silver_launcher PROPERTIES OUTPUT_NAME re-silver-launcher
                       LINK_FLAGS "/SUBSYSTEM:WINDOWS,5.01 /MANIFEST:NO /ENTRY:wWinMainCRTStartup")

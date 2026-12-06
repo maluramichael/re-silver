@@ -1,7 +1,11 @@
 #!/bin/sh
-# Vor jedem Push (also am Ende einer Welle) müssen Fortschritts-Chart und Galerie zum Stand passen.
+# Vor jedem Push (also am Ende einer Welle) müssen Fortschritts-Chart und Galerie zum Stand passen und die
+# Codeprüfung bestehen.
 # Vorlage: re-playbook/templates/.githooks/pre-push (nach re-stta .githooks/pre-push, 8df74ef). HANDBUCH.md Abschnitte
-# 16 und 21. Einschalten je Klon: git config core.hooksPath .githooks
+# 16, 21 und 26. Einschalten je Klon, mit dem absoluten Pfad des Hauptarbeitsbaums, damit auch Worktrees auf altem
+# Stand die Hooks haben:  git config core.hooksPath "<hauptbaum>/.githooks"
+# Der lokale Pfad verdeckt den globalen des Benutzers (commit-msg, git lfs): beide Hooks reichen deshalb weiter, und
+# die eigenen Schritte lesen nicht von stdin (dort stehen die Refs für den globalen pre-push).
 #
 # 1. Gibt es einen vollen Testlauf mit Spieldaten (.local/bin/test-results.json ohne übersprungene Fälle), übernimmt
 #    tools/progress.py --record ihn nach progress/results.json und progress/verlauf.csv.
@@ -9,9 +13,14 @@
 # 3. Hat sich dadurch etwas geändert, hält der Hook den Push an: committen und erneut pushen.
 # 4. tools/shots.ps1 -Check: Galerie im README passt zu docs/images/shots.txt, alle Bilder da. Die Bilder selbst
 #    erzeugt tools/shots.ps1 (braucht Spieldaten), das gehört zum Ende jeder Welle, die etwas Sichtbares ändert.
+# 5. tools/check.ps1: Format, Lint der geänderten Dateien, Tests mit AddressSanitizer (Abschnitt 26).
+#    RE_CHECK_SKIP=1 git push überspringt das, nur wenn der Rechner gerade nicht bauen darf.
+#    Solange es den Format-Commit nicht gibt (kein Hash in .git-blame-ignore-revs), schlüge der Schritt "format" an
+#    jeder Datei an. Bis dahin laufen nur tidy und asan, dazu die Prüfung von common/ (die sonst in "format" steckt).
+#    Wer den Format-Commit einträgt, schaltet damit den ganzen Lauf ein; hier ist dann nichts zu ändern.
 cd "$(git rev-parse --show-toplevel)" || exit 1
-if [ -f tools/progress.py ]; then
-  uv run --no-project python -I tools/progress.py --record > /dev/null 2>&1 || uv run --no-project python -I tools/progress.py > /dev/null
+if [ -f tools/progress.py ] && grep -q -- '--record' tools/progress.py; then
+  uv run --no-project python -I tools/progress.py --record < /dev/null > /dev/null 2>&1 || uv run --no-project python -I tools/progress.py < /dev/null > /dev/null
   files="README.md docs/progress.md docs/progress.svg progress/results.json progress/verlauf.csv"
   # Inhalt vergleichen, nicht den Status: mit core.autocrlf=true meldet status frisch geschriebene LF-Dateien als
   # geändert, auch wenn der Inhalt gleich ist.
@@ -22,6 +31,16 @@ if [ -f tools/progress.py ]; then
   fi
 fi
 if [ -f tools/shots.ps1 ] && [ -f docs/images/shots.txt ]; then
-  pwsh -NoProfile -File tools/shots.ps1 -Check >&2 || { echo "pre-push: Galerie veraltet (pwsh -File tools/shots.ps1)" >&2; exit 1; }
+  pwsh -NoProfile -File tools/shots.ps1 -Check < /dev/null >&2 || { echo "pre-push: Galerie veraltet (pwsh -File tools/shots.ps1)" >&2; exit 1; }
 fi
+if [ -f tools/check.ps1 ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
+  if grep -qE '^[0-9a-f]{40}' .git-blame-ignore-revs 2> /dev/null; then
+    pwsh -NoProfile -File tools/check.ps1 < /dev/null >&2 || { echo "pre-push: tools/check.ps1 fehlgeschlagen" >&2; exit 1; }
+  else
+    pwsh -NoProfile -File tools/sync-common.ps1 -Check < /dev/null >&2 || { echo "pre-push: common/ weicht ab (pwsh -File tools/sync-common.ps1)" >&2; exit 1; }
+    pwsh -NoProfile -File tools/check.ps1 -Only tidy,asan < /dev/null >&2 || { echo "pre-push: tools/check.ps1 fehlgeschlagen" >&2; exit 1; }
+  fi
+fi
+global=$(git config --global --path core.hooksPath)
+if [ -n "$global" ] && [ -x "$global/pre-push" ]; then exec "$global/pre-push" "$@"; fi
 exit 0

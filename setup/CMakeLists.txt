@@ -9,6 +9,8 @@ target_link_libraries(silver_setup_check PUBLIC advapi32)
 
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/payload-$<CONFIG>.rc"
      CONTENT "2000 RCDATA \"$<TARGET_FILE:silver>\"\n2001 RCDATA \"$<TARGET_FILE:re_silver_launcher>\"\n")
+# Das Manifest steht schon in der .rc; als Quelle bettete Ninja (tools/check.ps1) es ein zweites Mal ein (CVT1100).
+set_source_files_properties(setup.manifest PROPERTIES HEADER_FILE_ONLY ON)
 add_executable(re_silver_setup WIN32 setup.cpp setup.rc resource.h setup.manifest
                "${CMAKE_CURRENT_BINARY_DIR}/payload-$<CONFIG>.rc")
 add_dependencies(re_silver_setup silver re_silver_launcher)

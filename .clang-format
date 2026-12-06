@@ -1,0 +1,24 @@
+# Formatierung für allen C++-Code (HANDBUCH.md Abschnitt 26). Vorlage: re-playbook/templates/.clang-format (aus re-evermore).
+# Immer mit clang-format aus Visual Studio 2022 (19.x), nie mit einer Fassung aus dem PATH: pwsh -File tools/check.ps1 [-Fix]
+BasedOnStyle: Google
+IndentWidth: 4
+AccessModifierOffset: -4
+ColumnLimit: 120
+DerivePointerAlignment: false
+PointerAlignment: Left
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortIfStatementsOnASingleLine: WithoutElse
+AllowShortLoopsOnASingleLine: true
+IncludeBlocks: Preserve
+SortIncludes: CaseSensitive
+# winsock2.h, windows.h und mmsystem.h bleiben vorn: sonst sortiert clang-format z. B. wincrypt.h oder dsound.h davor
+# und der Build bricht. Die übrigen Kategorien sind die des Google-Stils.
+IncludeCategories:
+  - { Regex: '^<winsock2\.h>', Priority: -3 }
+  - { Regex: '^<windows\.h>', Priority: -2 }
+  - { Regex: '^<mmsystem\.h>', Priority: -1 }
+  - { Regex: '^<ext/.*\.h>', Priority: 2 }
+  - { Regex: '^<.*\.h>', Priority: 1 }
+  - { Regex: '^<.*', Priority: 2 }
+  - { Regex: '.*', Priority: 3 }
+ReflowComments: true

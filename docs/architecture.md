@@ -8,13 +8,13 @@ Build constraints (`CMakeLists.txt`): 32-bit, toolset `v141_xp`, C++17, static r
 
 | Directory | Output | Links | Purpose |
 |---|---|---|---|
-| `engine/` | `silver_engine` (static lib) | gdi32, user32, dsound | Everything reusable |
+| `engine/` | `silver_engine` (static lib) | `re_common`, gdi32, user32, dsound | Everything reusable |
 | `app/` | `silver.exe` | engine | Window loops, drawing the game, developer viewers |
 | `launcher/` | `re-silver-launcher.exe` | engine, `silver_setup_check`, `silver_launcher_logic` | Settings and start options |
 | `setup/` | `re-silver-setup.exe` | `silver_setup_check` only | Per-user installer; embeds `silver.exe` and the launcher, no game files |
 | `tests/` | `silver_test.exe` | engine, both helper libs | All tests in one program |
-| `tools/` | scripts | | Build, release, progress chart, video conversion, XP test run, speed-mode probe |
-| `common/` | headers | | Code shared with the other re-implementations, unchanged copies (`re/timeline.h`) |
+| `tools/` | scripts | | Build, code check, release, progress chart, video conversion, XP test run, speed-mode probe |
+| `common/` | `re_common` (static lib) | | Code shared with the other re-implementations, an unchanged copy fetched with `tools/sync-common.ps1`: log, background mode, `re::Timeline`, test framework with memory limit and leak check |
 
 `classes/` and `patches/` are notes and a patch for the original executable. They are not part of the build.
 
@@ -34,7 +34,7 @@ A module includes only modules in lower rows, and today only these:
 
 | Module | Includes | Responsible for | Start reading at |
 |---|---|---|---|
-| `core` | nothing | Byte views, file I/O, memory mapping, log, RNC unpacking, `Vec3` | `bytes.h`, `file.h` |
+| `core` | nothing | Byte views, file I/O, memory mapping, log (forwards to `common/`), RNC unpacking, `Vec3` | `bytes.h`, `file.h` |
 | `assets` | core | Parsers for the original formats, game directory lookup | `game_data.h`, `room_pak.h`, `script.h` |
 | `script` | assets | Interpreter for `.sct` scripts, game variables, the `GameApi` interface | `vm.h`, `game_api.h`, `game_vars.h` |
 | `gfx` | core, assets | 32-bit software surface, rasterizer, model drawing, window fitting math | `surface.h`, `model_draw.h`, `viewport.h` |
@@ -162,10 +162,24 @@ New `.cpp` and `.h` files are picked up by a glob anywhere under `engine/`, and 
 | A Win32 call | `engine/core` (files, log), `engine/platform` (window, input), `engine/audio` (sound); not `engine/game` | It must exist on XP SP3 |
 | A setting | `engine/game/settings.*` | A control in `launcher/launcher.cpp` and a row in `kIniKeys` (`launcher/launcher_logic.cpp`) in the same commit |
 | A start option | The `parse_options` of the mode in `app/` | Unknown options are errors. Game options need `-shell`, `-game` or `-load` to reach the game parser. Add a row to `kDevSwitches` (`launcher/launcher_logic.cpp`) or an exemption; `launcher_covers_engine` fails otherwise |
-| A test | `tests/test_*.cpp`, `SILVER_TEST` or `SILVER_TEST_DATA` | Name the case in `progress/features.txt` if it proves a feature |
+| A test | `tests/test_*.cpp`, `SILVER_TEST` or `SILVER_TEST_DATA` | Name the case in `progress/features.txt` if it proves a feature. Cases must be repeatable (the leak build runs each twice) |
+| Code the other re-implementations need too | Not in `common/` here: it is a copy | Propose it to the playbook, then `tools/sync-common.ps1` |
 
 ## Build and test
 
 `pwsh -File tools/build.ps1` builds to `.local/bin` and runs `silver_test.exe` against `game_dir` from `.local/machine.json` (template: `tools/machine.example.json`). `silver_test.exe <game dir> [filter]` runs a subset. Cases that need game data are skipped when `fixed.pal` is missing, which is how the GitHub build runs them. `tools/build-setup.ps1` builds the installer the same way as `.github/workflows/build.yml`.
+
+### Code check
+
+`pwsh -File tools/check.ps1` needs the Clang tools of Visual Studio 2022 and never takes a tool from the PATH. The check builds use Ninja and v143 (`cmake/ReCheck.cmake`, `.local/build-check`), not the XP toolset.
+
+| Step | What |
+|---|---|
+| `format` | `clang-format` (`.clang-format`) over all own code without changing it, plus `common/` against its manifest |
+| `tidy` | `clang-tidy` (`.clang-tidy`) over the `.cpp` files changed against `origin/master`, `-All` for everything |
+| `asan` | AddressSanitizer build and the tests; game data only with `-Full` |
+| `leak` | Debug build, every test case runs twice, memory kept by the second run fails it. Only with `-Full` or `-Only leak` |
+
+`-Only asan` picks single steps. For ASan with game data set `SILVER_TEST_MEM_MB=3072` and add `-Full`. `.githooks/pre-push` runs the check after the progress and gallery checks. Until the one-time format commit is listed in `.git-blame-ignore-revs` it skips `format` (every file would fail) and only runs `tidy`, `asan` and the `common/` manifest check. The GitHub workflow does not run `check.ps1` yet.
 
 Never commit game files, executables from the original game or memory dumps.

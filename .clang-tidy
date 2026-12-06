@@ -1,0 +1,21 @@
+# Lint für den eigenen C++-Code (HANDBUCH.md Abschnitt 26). Vorlage: re-playbook/templates/.clang-tidy.
+# Abgewählt, weil Fehlalarm oder Rauschen: valist (meldet korrektes va_start mit den MSVC-Headern),
+# dynamic-static-initializers (funktionslokale statics in Headern), exception-escape (main).
+# Nur Prüfungen, die Fehler finden, kein Stil. Jeder Fund bricht ab. tools/check.ps1 prüft die geänderten Dateien.
+Checks: >
+  -*,
+  bugprone-*,
+  clang-analyzer-*,
+  performance-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-narrowing-conversions,
+  -bugprone-implicit-widening-of-multiplication-result,
+  -bugprone-branch-clone,
+  -bugprone-dynamic-static-initializers,
+  -bugprone-exception-escape,
+  -clang-analyzer-valist.*,
+  -performance-enum-size,
+  -performance-no-int-to-ptr,
+  -clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling
+WarningsAsErrors: '*'
+HeaderFilterRegex: '[\\/](engine|app|launcher|setup|common|tests)[\\/]'

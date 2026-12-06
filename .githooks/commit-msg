@@ -1,0 +1,6 @@
+#!/bin/sh
+# Der lokale core.hooksPath (siehe pre-push) verdeckt den globalen des Benutzers. Sein commit-msg-Hook muss weiter
+# greifen, deshalb nur weiterreichen. Vorlage: re-playbook/templates/.githooks/commit-msg (aus re-sacredgold).
+global=$(git config --global --path core.hooksPath)
+if [ -n "$global" ] && [ -x "$global/commit-msg" ]; then exec "$global/commit-msg" "$@"; fi
+exit 0
