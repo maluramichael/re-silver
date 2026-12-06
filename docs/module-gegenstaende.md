@@ -40,7 +40,7 @@ Stapel (eigene Regel nach Handbuch S. 11 "the amount you are carrying"): Nahrung
 
 | Nr | Name (Katalog) | Umsetzung | Beleg |
 |---|---|---|---|
-| 6 | `add_item_to_char(Figur, Nummer, a, b)` | Held: in seinen Rucksack; andere Figur: bei ihr. Rückgabe Kennung. `a` Bit 0 = ausgerüstet, hohes Halbwort = Menge; `b` ungleich 0 = behalten (nicht fallen lassen) | Menge belegt: alle 47 Aufrufe mit Gold (85) tragen im hohen Halbwort 5, 15, 25, 50, 100, 125, 200, 300, das niedrige ist immer 0x0201 (Erhebung, Test mit 0x00320201 = 50). Sonst ist `a` 0 (167) oder 1 (281), `b` 0 (380) oder 1 (138). "Ausgerüstet" vermutet nach chartemp (Hauptmann Schwert 17 und Schild 48 mit 1). "Behalten" vermutet: 1 nur bei Waffen nachgebauter Helden (ndavid, nrichard, Nemesis) |
+| 6 | `add_item_to_char(Figur, Nummer, Merker, ausrüsten)` | Held: in seinen Rucksack; andere Figur: bei ihr. Rückgabe Kennung. Merker: Bit 0 = fällt beim Tod, hohes Halbwort = Menge; viertes Argument ungleich 0 = ausrüsten | Belegt an der Exe (`0x48daa0`, `0x48cba0`: das vierte Argument rüstet aus, das dritte steht in `Stück+0x16c`; `0x50ee10` wirft beim Tod ab, was dort Bit 0 hat). Menge belegt: alle 47 Aufrufe mit Gold (85) tragen im hohen Halbwort 5, 15, 25, 50, 100, 125, 200, 300 |
 | 48 | `create_item(Nummer)` | Stück dieser Art im Rucksack der Gruppe, sonst 0. Legt nichts an | belegt im Ablauf: adesew02 `valve = create_item(98); if(valve != 0)`, das Ventil liegt in adesew01 per `put_item_in_position`; davhouse fragt `if(create_item(16))` und dann `get_char_item_if_equiped`. Der Katalogname führt in die Irre |
 | 96 | `fn_96(Figur, Gegenstand)` | ablegen | vermutet: gnolast und moss rufen es direkt vor dem Abgeben (182, 181) |
 | 97 | `char_remove_magic_and_weapons(Figur)` | Handwaffe, Fernwaffe, Kugel, magischer Gegenstand abgelegt (bleiben im Rucksack) | Name nach Katalog, "ablegen statt wegnehmen" vermutet |
@@ -81,7 +81,15 @@ Plätze nach der Kategorie (Wort 0 hohes Halbwort): 2 Kugel, 3 Fernwaffe, 4 magi
 
 - Am Boden: Modell aus Wort 8, gedreht mit `chars/items/itemspin.anm` (Wort 18, vermutet), sonst um die Hochachse. Handbuch S. 9: Mauszeiger über dem Gegenstand wird zur Hand, Klick schickt den gesteuerten Helden hin (MoveTo), im Takt hebt er auf, sobald er höchstens 110 Einheiten entfernt ist (eigene Wahl), der Gegenstand erscheint oben rechts. Klick woanders vergisst das Aufheben.
 - Truhen: siehe unten.
-- Beute: verschwindet eine Figur mit Gegenständen im selben Raum (Tod, `remove_char`), fallen sie an ihrer letzten Lage zu Boden, außer mit "behalten" (vermutet; gnolast nimmt dem Großvater das Schwert vorher ab). Beim Raumwechsel verfallen die Gegenstände der Figuren; Händlerwaren legt das Skript beim Betreten neu an. `drop_all` steht für den Kampf bereit.
+- Beute: siehe unten.
+
+## Beute der Gegner, blaue Kugeln
+
+Gegner bekommen beim Anlegen die Gegenstände ihres Typs aus `chartemp.sct` (belegt: `0x451900` ruft `add_item_to_char` mit {Nummer, ausrüsten, Merker}), die Engine führt davon die mit Fallmerker; die Kampfausrüstung führt der Kampf. Stirbt eine Figur, fallen die Stücke mit Fallmerker sofort zu Boden (belegt: Tod `0x47e490` ruft `0x50ee10`). Blaue Kugeln (83 MAGICORB) tragen der Maim (zwei) und Gegner, denen das Raumskript sie gibt (haven/fountain, lmetalon/boar, palace/s_room_3); Aufheben füllt die Magie (Handbuch S. 13, Menge aus Wort 20 vermutet). Test `items_enemy_orbs`.
+
+Dass eine Figur beim Entfernen (`remove_char`) ihre Beute liegen lässt, ist vermutet. Beim Raumwechsel verfallen die Gegenstände der Figuren; Händlerwaren legt das Skript beim Betreten neu an.
+
+Offen: Schilde fallen im Original auch ohne Merker (`0x50ee10`, Art 3); das Original wirft nur, wenn der Held die Figur erreichen kann (`0x4fdcd0`); zwei Boss-Routinen legen eigene blaue Kugeln aus (`0x454590` "create_orb_in_direction", `0x45a320`).
 - Vorsilbe i: `create_char("iapple", ...)` (davinner, glade; adesew04 icheese, chain ipie und idrumstik) legt keine Figur an, sondern einen Gegenstand am Boden (`ItemSink::spawn_ground_item`). Die Nummer ist der Eintrag der item_table, dessen Modellname (Wort 8) dem Namen ohne i entspricht; ohne Treffer (ilight in atro10) bleibt es eine Figur. Schon aufgehobene bleiben weg wie bei `put_item_in_position`. Belegt: Test `items_char_prefix_i_is_ground_item`, Bild im Spiel (Handzeiger über dem Apfel in davinner, Karte 3382).
 - Gegenstände am Boden bleiben dem Raum (Ablegen, Beute); das Log nennt beim Betreten jeden mit Lage im Bild.
 
@@ -179,7 +187,7 @@ Im Bilderordner der Karte (BMP und PNG), Entwicklungsrechner, 640 x 480, mit `-i
 
 Belegt (Test oder Daten): 20 Schlösser mit Schlüsseln aus der Tabelle; Munitionstabelle; Goldmenge im hohen Halbwort der Mengenargumente; `create_item` sucht statt anzulegen (adesew02); alle 105 Gegenstandsnummern aus Skripten und Gegnereinträgen haben einen Eintrag, alle 93 genannten Modelle gibt es; gleicher Knotenaufbau der Heldenmodelle; Schlüssel öffnet gno/screen3 Ausgang 1 und führt nach gno/screen7; Zustand schreiben/lesen gleich.
 
-Vermutet: Bedeutung der Funktionen 96, 175, 182, 202, 247, 249; Bit 0 als "ausgerüstet" und viertes Argument als "behalten"; Preise aus Wort 3; Anhängeknoten aus Wort 6; Aufheben-Animation `duck`; Trankwirkungen und Dauer; Beute beim Verschwinden; Gruppenrucksack bei `get_char_item_if_exists`.
+Vermutet: Bedeutung der Funktionen 96, 175, 182, 202, 247, 249; Preise aus Wort 3; Anhängeknoten aus Wort 6; Aufheben-Animation `duck`; Trankwirkungen und Dauer; Beute beim Entfernen einer Figur; Gruppenrucksack bei `get_char_item_if_exists`.
 
 Eigene Regel: Anfangsausrüstung Davids; Stapeln; Reichweite beim Aufheben; Fundorte bleiben leer; Händler mit unbegrenzten Waren; Schlüssel bleiben; Lage der Fenster.
 

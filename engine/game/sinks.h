@@ -107,6 +107,8 @@ public:
     virtual bool consume_shot(GameSession& /*s*/, const Actor& /*hero*/, int /*ranged_item*/) { return true; }
     // Nach jedem Takt (Aufheben am Ziel, Anzeigen, Figuren, die mit Gegenständen verschwinden).
     virtual void tick(GameSession& /*s*/) {}
+    // Neuer Gegner: die Gegenstände seines Typs (chartemp.sct), die er beim Tod fallen lässt.
+    virtual void enemy_created(const GameSession& /*s*/, int32_t /*actor*/, int32_t /*enemy_type*/) {}
     // Neues Spiel, nach den Raumfeldern aus levels.sct: die Türen der Schlösser verschließen.
     virtual void lock_doors(GameVars& /*vars*/) const {}
     // Verschlossener Ausgang (Türmerker Bit 0).

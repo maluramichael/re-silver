@@ -122,8 +122,10 @@ SILVER_TEST_DATA(items_script_gives) {
     check(w.items.state().picked_up == 57, "fn_249(Gegenstand, 100): oben rechts angezeigt");
     w.api.add_item_to_char(d, ItemSystem::kGold, 0x00320201, 0);  // 50 Gold wie barabott, adesew11
     check(w.items.state().gold == 50, fmt("Gold aus dem hohen Halbwort: %.0f (erwartet 50)", w.items.state().gold));
-    const int32_t sc = w.api.add_item_to_char(d, 24, 1, 0);  // h_camptp: Spezial "Netz des Todes", ausgerüstet
-    check(w.api.get_char_item_if_equiped(d, 24) == sc, "add_item_to_char(David, 24, 1, 0): Spezial ausgerüstet");
+    const int32_t sc = w.api.add_item_to_char(d, 24, 1, 0);  // h_camptp: Spezial "Netz des Todes", nur Rucksack
+    check(sc != 0 && w.api.get_char_item_if_equiped(d, 24) == 0, "add_item_to_char(David, 24, 1, 0): nicht ausgerüstet");
+    const int32_t sw = w.api.add_item_to_char(d, 16, 0, 1);  // viertes Argument rüstet aus (0x48cba0)
+    check(w.api.get_char_item_if_equiped(d, 16) == sw, "add_item_to_char(David, 16, 0, 1): ausgerüstet");
     w.api.remove_item_from_pie(key);
     check(!w.items.party_has(w.s, 57) && w.api.create_item(57) == 0, "remove_item_from_pie nimmt den Schlüssel weg");
     check(w.s.handled_counts().count(6) && w.s.placeholder_counts().count(6) == 0,
@@ -545,7 +547,9 @@ SILVER_TEST_DATA(items_actors_trade) {
     const int32_t h = npc->handle;
     w.api.add_item_to_char(h, 40, 0, 0);  // wie exbarrac: Händler bekommt Apfel, Käse
     w.api.add_item_to_char(h, 43, 0, 0);
-    const size_t carried = w.items.actor_items(h).size();
+    w.api.add_item_to_char(h, 57, 1, 0);  // mit Fallmerker (Bit 0): Beute, die Waren haben keinen
+    size_t loot = 0;
+    for (const auto& it : w.items.actor_items(h)) loot += it->keep ? 0 : 1;
     TradeRequest r = w.items.trade_request(w.s, h);
     int apple = -1, cheese = -1;
     for (const TradeOffer& o : r.offers) {
@@ -560,14 +564,14 @@ SILVER_TEST_DATA(items_actors_trade) {
     check(w.items.state().gold == 5 && w.items.party_has(w.s, 43), "Gold 25 - 20 = 5, Käse im Rucksack");
     check(w.s.vars().global(global_var("items_bought")) > 0, "Spielvariable items_bought gesetzt");
     check(!w.items.buy(w.s, h, 47, "david"), "nicht angebotene Ware: kein Kauf");
-    // Gegner mit Beute: verschwindet die Figur, liegt der Gegenstand an ihrer letzten Lage.
+    // Verschwindet die Figur, liegt die Beute an ihrer letzten Lage.
     const Vec3 where = npc->position;
     w.s.tick();
     w.api.remove_char(h);
     w.s.tick();
     w.s.tick();
     const auto ground = w.items.ground_items("verdante/burntedg");
-    check(ground.size() == carried, fmt("Figur entfernt: alle %.0f Gegenstände fallen zu Boden", double(ground.size())));
+    check(loot > 0 && ground.size() == loot, fmt("Figur entfernt: nur die Beute fällt (%.0f)", double(ground.size())));
     check(!ground.empty() && dist_xz(ground[0]->pos, where) < 1, "an ihrer letzten Lage");
 }
 
@@ -759,4 +763,43 @@ SILVER_TEST_DATA(items_auto_shots_keys) {
         w.s.tick();
         check(cs->fighter(d)->auto_shots == expect[k], fmt("F%.0f: %.0f Schüsse", 5 + k, expect[k]));
     }
+}
+
+// Blaue Kugeln: der Maim (chartemp.sct, zwei Kugeln mit Fallmerker) lässt sie beim Tod fallen, aufheben füllt die
+// Magie; die Waffe des Grunts hat keinen Fallmerker und bleibt weg.
+SILVER_TEST_DATA(items_enemy_orbs) {
+    World w(game_dir);
+    w.items.new_game();
+    w.s.start_in("gno/boilarea", 0);
+    w.s.tick();
+    CombatSystem* cs = w.s.combat();
+    int32_t maim = -1;
+    for (int32_t t = 0; t < 216 && maim < 0; ++t)
+        if (cs->enemy_character(t) == "fmaim") maim = t;
+    check(maim >= 0, "Gegnertyp fmaim");
+
+    auto die = [&w](int32_t enemy) {
+        w.api.kill_char(enemy);
+        w.s.tick();
+        w.s.tick();
+    };
+    die(spawn_still_enemy(w, 150));  // fsgrunt: Schwert ohne Fallmerker
+    check(w.items.ground_items("gno/boilarea").empty(), "Grunt lässt nichts fallen");
+
+    const Actor& d = w.david();
+    const float r = d.yaw * 3.14159265f / 180.0f;
+    const int32_t g = cs->spawn_enemy(maim, 0, d.position + Vec3{std::sin(r) * 150, 0, std::cos(r) * 150}, 0);
+    w.s.tick();
+    check(w.items.ground_items("gno/boilarea").empty(), "solange er lebt, liegt nichts");
+    die(g);
+    const std::vector<const ItemInstance*> ground = w.items.ground_items("gno/boilarea");
+    check(ground.size() == 1 && ground[0]->type == ItemSystem::kMagicOrb && ground[0]->count == 2,
+          fmt("zwei blaue Kugeln liegen sofort beim Tod (%.0f Stapel)", double(ground.size())));
+    if (ground.empty()) return;
+    Actor* hero = w.s.actor_mut(w.david_handle());
+    hero->mp_max = 100;
+    hero->mp = 5;
+    const bool taken = w.items.pick_up(w.s, hero->handle, ground[0]->uid);
+    check(taken && hero->mp > 5,
+          fmt("aufgehoben: Magie %.0f", double(hero->mp)));
 }

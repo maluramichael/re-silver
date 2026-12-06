@@ -183,7 +183,7 @@ void log_enemies(const GameDatabase& db) {
     for (const EnemyType& e : db.enemies) {
         std::string items;
         for (const EnemyItem& i : e.items)
-            items += std::to_string(i.item) + (i.equipped ? "a" : "") + (i.dropped ? "f" : "") + " ";
+            items += std::to_string(i.item) + (i.equipped ? "a" : "") + (i.flags & 1 ? "f" : "") + " ";
         log_line("Gegner %3d %-12s %-24s Ordner %-10s Art %d Effekt %d/%d Stufe-KI %d Räume %d Gegenstände %s| KI %s",
                  e.id, e.template_name.c_str(), e.long_name.c_str(), e.folder.empty() ? "-" : e.folder.c_str(), e.kind,
                  e.spawn_fx, e.spawn_param, e.ai_level, e.created, items.c_str(), join_ints(e.ai).c_str());

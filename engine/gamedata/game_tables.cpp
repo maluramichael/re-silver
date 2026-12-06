@@ -303,7 +303,7 @@ void load_enemies(const GameData& data, GameDatabase& db) {
             EnemyItem it;
             it.item = next();
             it.equipped = next();
-            it.dropped = next();
+            it.flags = next();
             // Kugeln (Nummer 0 bis 7) tragen ein viertes Wort (Feuer- und Schneegeist: "0 1 0 1", "1 1 0 1",
             // vermutet Stufe); sonst stünde der Rest um ein Wort verschoben.
             if (it.item >= 0 && it.item < 8) it.level = next();

@@ -37,8 +37,7 @@ struct ItemInstance {
     std::string room;         // Ground, Actor: "gebiet/raum"
     Vec3 pos;                 // Ground
     bool equipped = false;    // Hero/Actor: ausgerüstet
-    bool keep = false;        // Actor: wird beim Verschwinden der Figur nicht fallen gelassen (viertes Argument
-                              // von add_item_to_char, vermutet)
+    bool keep = false;        // Actor: fällt beim Tod nicht (Fallmerker fehlt, add_item_to_char drittes Argument Bit 0)
     int charge = 100;         // Ladung 0 bis 100 (magische Gegenstände, Spezial; Handbuch S. 11, 12)
     int level = 1;            // Stufe einer Kugel 1 bis 3 (Handbuch S. 13)
     int uses = 0;             // Einsätze einer Kugel (rules::orb_level)

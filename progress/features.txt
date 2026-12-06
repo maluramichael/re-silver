@@ -68,7 +68,7 @@ Magic | Time spell | magic_time
 Magic | Effect scripts and animations | magic_fx_scripts,magic_script_effects,magic_effect_anim_ends
 Magic | Enemy spell casters | magic_enemy_cast
 Magic | Magic controls | magic_input
-Magic | Blue orbs of enemies | -
+Magic | Blue orbs of enemies | items_enemy_orbs
 
 Items | Item table and backpack | items_tables,items_equip,items_view
 Items | Eating and drinking | items_consume

@@ -249,8 +249,8 @@ struct SpellInfo {
 
 struct EnemyItem {
     int item = -1;
-    int equipped = 0;          // wie add_item_to_char(char, nr, ausgerüstet, fallen lassen), Deutung nach silver-sct
-    int dropped = 0;
+    int equipped = 0;          // wie add_item_to_char(char, nr, Merker, ausrüsten), belegt: 0x451900 -> 0x48cba0
+    int flags = 0;             // Bit 0: fällt beim Tod
     int level = 0;             // nur Kugeln: viertes Wort (vermutet Stufe)
 };
 

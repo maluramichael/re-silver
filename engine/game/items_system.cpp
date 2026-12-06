@@ -332,6 +332,14 @@ int32_t ItemSystem::give_actor(const GameSession& s, int32_t actor, int type, in
     return state_.items.back().uid;
 }
 
+// Gegner bekommen die Gegenstände ihres Typs wie über add_item_to_char (belegt: 0x451900 -> 0x48cba0, drittes Wort sind
+// die Merker). Hier nur die mit Fallmerker; die Kampfausrüstung führt CombatSystem.
+void ItemSystem::enemy_created(const GameSession& s, int32_t actor, int32_t enemy_type) {
+    if (const EnemyType* e = db_.enemy(enemy_type))
+        for (const EnemyItem& it : e->items)
+            if (it.flags & 1) give_actor(s, actor, it.item, 1, it.equipped != 0, false);
+}
+
 bool ItemSystem::equip(const std::string& hero, int32_t uid) {
     ItemInstance* it = state_.find(uid);
     if (!it || it->place != ItemPlace::Hero || it->owner != hero) return false;
@@ -775,11 +783,7 @@ int32_t ItemSystem::spawn_ground_item(GameSession& s, const std::string& model_n
 void ItemSystem::drop_all(GameSession& s, int32_t actor, const Vec3& pos) {
     float off = 0;
     for (ItemInstance& it : state_.items) {
-        if (it.place != ItemPlace::Actor || it.actor != actor) continue;
-        if (it.keep) {
-            it.place = ItemPlace::Gone;
-            continue;
-        }
+        if (it.place != ItemPlace::Actor || it.actor != actor || it.keep) continue;
         it.place = ItemPlace::Ground;
         it.equipped = false;
         it.actor = 0;
@@ -816,14 +820,14 @@ void ItemSystem::tick(GameSession& s) {
         last_room_changes_ = s.room_changes();
         room_ = s.room().name;
     }
-    // Figuren, die mit Gegenständen im Raum verschwinden (Tod, remove_char), lassen sie fallen (vermutet: gnolast
-    // nimmt dem Großvater das Schwert mit fn_182 ab, bevor remove_char ihn entfernt).
+    // Wer stirbt, lässt die Gegenstände mit Fallmerker sofort fallen (belegt: 0x47e490 -> 0x50ee10); ebenso, wer mit
+    // ihnen aus dem Raum verschwindet (vermutet: remove_char).
     for (ItemInstance& it : state_.items) {
         if (it.place != ItemPlace::Actor) continue;
         const Actor* a = s.actor(it.actor);
         if (a) {
             actor_pos_[it.actor] = a->position;
-            continue;
+            if (!a->dead || a->hero || it.keep) continue;
         }
         auto p = actor_pos_.find(it.actor);
         if (p == actor_pos_.end() || it.keep) {
@@ -899,13 +903,13 @@ bool ItemSystem::item_call(GameSession& s, const GameApiImpl& api, uint32_t fn, 
     ++calls_[fn];
     result = 0;
     switch (fn) {
-    case 6: {  // add_item_to_char(Figur, Nummer, Menge|ausgerüstet, behalten)
+    case 6: {  // add_item_to_char(Figur, Nummer, Menge << 16 | Merker (1 fällt beim Tod), ausrüsten), 0x48daa0
         const Actor* c = actor_of(arg(0));
         if (!c || !info(arg(1))) return true;
         const int count = amount_of(arg(2));
-        const bool eq = (arg(2) & 1) != 0;
+        const bool drops = (arg(2) & 1) != 0, eq = arg(3) != 0;
         if (is_party_hero(s, c->handle)) result = give(hero_key(*c), arg(1), count, eq && arg(1) != kGold);
-        else result = give_actor(s, c->handle, arg(1), count, eq, arg(3) != 0);
+        else result = give_actor(s, c->handle, arg(1), count, eq, !drops);
         return true;
     }
     case 48: {  // create_item(Nummer): Gegenstand dieser Art im Rucksack der Gruppe, sonst 0

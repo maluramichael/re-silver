@@ -173,4 +173,4 @@ Vermutet: Lichtstufe (Befehl 7), Ausblenden (13), Ton (5); additive Darstellung 
 
 Eigene Regel: Geschwindigkeit, Trefferradius, Abklingzeit, Heilwerte, Verlangsamung, Gegner-KI, Tod, Größe und Aussehen aller Effekte, Teilchen der 3D-Effekte.
 
-Offen: übrige Befehle der Effektskripte; welches Skript einer Flächenliste zu welchem Zauber und welcher Stufe gehört; Wert 255 in alphaspr; Nachspann der Maskenbilder (Kantenglättung?) wird nicht genutzt; Verdeckung von Effekten durch Figuren; wie das Original die 3D-Effekte zeichnet; Blaue Kugeln der Gegner (Gegenstand 83 MAGICORB, Baustein Gegenstände); automatisches Feuern F5 bis F8 (Handbuch S. 9); Lauf auf dem XP-Testrechner (in der Werkstatt).
+Offen: übrige Befehle der Effektskripte; welches Skript einer Flächenliste zu welchem Zauber und welcher Stufe gehört; Wert 255 in alphaspr; Nachspann der Maskenbilder (Kantenglättung?) wird nicht genutzt; Verdeckung von Effekten durch Figuren; wie das Original die 3D-Effekte zeichnet; die Boss-Routinen, die blaue Kugeln auslegen (`docs/module-gegenstaende.md`); automatisches Feuern F5 bis F8 (Handbuch S. 9); Lauf auf dem XP-Testrechner (in der Werkstatt).

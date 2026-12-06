@@ -251,6 +251,7 @@ Actor& GameSession::create_actor(const std::string& id, const Vec3& pos, float y
     // Die neue Figur wird script_object (belegt: 0x48a70c); spires/entrance verschließt so seine Truhe ohne Zuweisung.
     vars_.set_global(GameVars::kScriptObject, ref.handle);
     sinks_.combat->actor_created(ref.handle, enemy_type);
+    if (enemy_type >= 0) sinks_.items->enemy_created(*this, ref.handle, enemy_type);
     return ref;
 }
 

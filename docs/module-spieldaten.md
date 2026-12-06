@@ -157,7 +157,7 @@ Eintrag: Name mit Vorsilbe (`fsgrunt`; f Feind, n neutral, h Held, b und i ander
 |---|---|---|
 | 1 | 13 meist, 16 bei Fliegenden (Biene, Fledermaus, Flügelwicht), 18 bei "drop_"/"fall_" | Zahlen belegt, Deutung vermutet |
 | 2, 3 | 140 bei "grow_", 69 bei "spin_in_", sonst -1; Zahl dazu | vermutet Erscheinungseffekt |
-| ab 4 | Gegenstände als {Nummer, ausgerüstet, fallen lassen} bis -1, bei Kugeln mit viertem Wort | belegt an Hauptmann (17 1 0, 48 1 0), Bogenschütze (17 0 0, 10 1 0), Maims (83 MAGICORB, fallen lassen 1; Handbuch S. 13: blaue Kugeln von Gegnern), Feuergeist (0 1 0 1) |
+| ab 4 | Gegenstände als {Nummer, ausrüsten, Merker} bis -1, bei Kugeln mit viertem Wort; Merker Bit 0 = fällt beim Tod | belegt an der Exe `0x451900` (Aufruf von `add_item_to_char`) und an Hauptmann (17 1 0, 48 1 0), Bogenschütze (17 0 0, 10 1 0), Maims (83 MAGICORB, Merker 1; Handbuch S. 13: blaue Kugeln von Gegnern), Feuergeist (0 1 0 1) |
 | Rest | Paare {Schlüssel, Wert} in Gruppen bis -1 | offen; Schlüssel 7 folgt den Langnamen: grunt 2, devious 3, heroic 1, cowardly 4, bezerk 0 (belegt bei Grunts, Leutnants, Hauptleuten, Hundeführern, Wichten), vermutet Angriffslust |
 
 Werte, Modell und Animationen eines Gegners kommen aus seinem Figurenordner (`EnemyType::character`); Gegnerwerte sind niedrig (Grunt HP 15, Bär 20, Dämon 600).
