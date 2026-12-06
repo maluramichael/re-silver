@@ -50,7 +50,8 @@ SILVER_TEST(launcher_command_line) {
     p.game_dir = L"C:\\GOG Games\\Silver";
     check(build_command_line(p) == L"-shell -data \"C:\\GOG Games\\Silver\"", "Spielordner in Anführungszeichen");
     p.game_dir = L"D:\\Spiele\\Silver\\";
-    check(build_command_line(p) == L"-shell -data \"D:\\Spiele\\Silver\\.\"", "Backslash am Ende gesichert");
+    check(build_command_line(p) == L"-shell -data \"D:\\Spiele\\Silver\\\\\"" && split(build_command_line(p))[2] == p.game_dir,
+          "Backslash am Ende verdoppelt, kommt unverändert an");
     p.game_dir = L"C:\\g";
     p.skip_intro = true;
     p.dev[L"-mute"] = L"1";
@@ -85,7 +86,7 @@ SILVER_TEST(launcher_command_line) {
 
 // Alle Felder gefüllt, Windows zerlegt die Zeile: jeder Wert kommt unverändert an.
 SILVER_TEST(launcher_arguments_survive) {
-    const std::wstring awkward = L"wait,1;type, Anfang \"A\";shot,C:\\neuer ordner\\a.bmp";
+    const std::wstring awkward = L"wait,1;type, Anfang \"A\\\" B;shot,C:\\neuer ordner\\";
     Prefs p;
     for (size_t i = 0; i < kDevSwitchCount; ++i)
         p.dev[kDevSwitches[i].sw] = kDevSwitches[i].kind == DevSwitch::Flag ? L"1" : L"7";

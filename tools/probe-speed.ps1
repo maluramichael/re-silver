@@ -16,8 +16,8 @@ $cases = @(
 	# Raum mit Raumanimationen, Gehen, Magie und Gegner
 	@{ name = "boiler"; tick = 450; args = @("-game", "gno/boilarea", "-orbs", "0,1", "-enemy", "fsgrunt:-1200,1000",
 		"-input", "wait,1;click,200,330;wait,3;ctrlclick,420,260;wait,2;key,f1") },
-	# Neues Spiel: Vorspiel mit Dialogen, Autopilot im Kampf
-	@{ name = "newgame"; tick = 3000; args = @("-game", "-combat-bot") },
+	# Neues Spiel: Vorspiel, Davids Haus und Übungskampf mit beiden Autopiloten
+	@{ name = "newgame"; tick = 3600; args = @("-game", "-autopilot", "-combat-bot") },
 	# Spielablauf: Titelfilm, Hauptmenü, Spiel starten, Spielmenü
 	@{ name = "shell"; tick = 500; args = @("-shell", "-skipintro", "-input", "wait,6;click,320,353;wait,8;key,esc") }
 )

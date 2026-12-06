@@ -51,6 +51,9 @@ public:
     void set_modern_controls(bool modern, bool magic_modern = false);
     // Autopilot (app/game_combat.h, -combat-bot): spielt David durch den Übungskampf.
     void set_combat_bot(bool on);
+    // Durchklicken (game/autopilot.h, -autopilot): Dialoge, Fragen, Gefährtenwahl, Händler, Weltkarte. Filme
+    // überspringt die Schleife.
+    void set_autopilot(bool on);
     // Ton zum Takt (game/game_audio.h): Zeitraffer-Faktor; läuft die Logik gerade? (false: Menü; Karte zählt selbst)
     void set_speed(int speed);
     void set_running(bool running);

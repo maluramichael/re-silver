@@ -35,7 +35,7 @@ struct Prefs {
 };
 
 // Argumente für re-silver.exe (ohne den Exe-Namen). Werte mit Leerzeichen, Backslash oder Anführungszeichen stehen in
-// Anführungszeichen; ein Backslash am Ende wird mit einem Punkt gesichert, sonst maskiert er das schließende.
+// Anführungszeichen, maskiert nach den Regeln von CommandLineToArgvW.
 std::wstring build_command_line(const Prefs& p);
 
 // Zeile "gebiet/raum" prüfen (nur Buchstaben, Ziffern, Unterstrich, genau ein Schrägstrich): kein Schalter-Einschleusen.

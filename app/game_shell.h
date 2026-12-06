@@ -13,6 +13,7 @@ namespace silver {
 // silver.ini, Esc beendet; ohne Raum ein neues Spiel.
 //   -skipintro (-no-intro) | -playintro   Startfilme, überstimmt silver.ini
 //   -saves <ordner>  -ini <datei>  -mute  -scale n  -controls classic|modern  -combat-bot
+//   -autopilot                            Filme, Dialoge, Fragen, Gefährtenwahl durchklicken (keine Rätsel)
 //   -input "folge" | -input @datei        Eingabefolge in Logiktakten (engine/game/input_script.h)
 //   -quit s  -shot datei.bmp  -shot-at s  Ende und Bild nach der Uhr
 //   -quit-tick n  -shot-tick n            Ende und Bild nach Logiktakt n (mit -shot datei.bmp)

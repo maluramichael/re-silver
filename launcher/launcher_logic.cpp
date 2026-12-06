@@ -7,6 +7,7 @@ namespace silver::launcher {
 const DevSwitch kDevSwitches[] = {
     // Reiter Developer: Ablauf und Aufnahmen
     {L"-combat-bot", L"combat_bot", DevSwitch::Flag, DevSwitch::Developer, L"Combat autopilot for David", false},
+    {L"-autopilot", L"autopilot", DevSwitch::Flag, DevSwitch::Developer, L"Click through dialogues", false},
     {L"-mute", L"mute", DevSwitch::Flag, DevSwitch::Developer, L"No sound", false},
     {L"-background", L"background", DevSwitch::Flag, DevSwitch::Developer, L"Hidden run", false},
     {L"-headless", L"headless", DevSwitch::Flag, DevSwitch::Developer, L"No drawing, no waiting", false},
@@ -19,10 +20,10 @@ const DevSwitch kDevSwitches[] = {
     {L"-speed", L"speed", DevSwitch::Value, DevSwitch::Developer, L"Speed factor", false},
     {L"-scale", L"scale", DevSwitch::Value, DevSwitch::Developer, L"Window factor", false},
     {L"-controls", L"controls", DevSwitch::Value, DevSwitch::Developer, L"classic/modern", false},
-    {L"-snapshot-tick", L"snapshot_tick", DevSwitch::Value, DevSwitch::Developer, L"Snapshot at tick", false},
+    {L"-snapshot-tick", L"snapshot_tick", DevSwitch::Value, DevSwitch::Developer, L"at tick", false},
     {L"-load", L"load", DevSwitch::Value, DevSwitch::Developer, L"Load snapshot", true},
     {L"-snapshot", L"snapshot", DevSwitch::Value, DevSwitch::Developer, L"Write snapshot", true},
-    {L"-snapshot-dir", L"snapshot_dir", DevSwitch::Value, DevSwitch::Developer, L"Room snapshots", true},
+    {L"-snapshot-dir", L"snapshot_dir", DevSwitch::Value, DevSwitch::Developer, L"Per room", true},
     {L"-saves", L"saves", DevSwitch::Value, DevSwitch::Developer, L"Savegame folder", true},
     {L"-ini", L"ini", DevSwitch::Value, DevSwitch::Developer, L"Settings file", true},
     // Reiter Start state: womit ein Spiel beginnt
@@ -81,13 +82,17 @@ const Covered kIniKeys[] = {
     {"filter", nullptr},             // ebenso
 };
 
-std::wstring quoted(std::wstring s) {
-    if (!s.empty() && s.back() == L'\\') s += L'.';
+// Regeln von CommandLineToArgvW und der CRT: Backslashes vor einem Anführungszeichen (auch dem schließenden) zählen
+// doppelt, das Anführungszeichen selbst bekommt noch einen.
+std::wstring quoted(const std::wstring& s) {
     std::wstring out = L"\"";
+    size_t slashes = 0;
     for (wchar_t c : s) {
-        if (c == L'"') out += L'\\';
+        if (c == L'"') out.append(slashes + 1, L'\\');
+        slashes = c == L'\\' ? slashes + 1 : 0;
         out += c;
     }
+    out.append(slashes, L'\\');
     return out + L"\"";
 }
 

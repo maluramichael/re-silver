@@ -68,6 +68,7 @@ struct Options {
     std::string snapshot;       // -snapshot datei.sav: Stand an -snapshot-tick, ohne ihn am Ende
     long long snapshot_tick = -1;
     std::string snapshot_dir;   // -snapshot-dir ordner: ein Stand je Raumwechsel
+    bool autopilot = false;     // -autopilot: Filme, Dialoge und Fragen durchklicken (game/autopilot.h)
     bool combat_bot = false;  // -combat-bot: Autopilot im Spiel (app/game_combat.h), für Bildbelege
     bool magic_modern = false;
     std::string controls;     // -controls classic|modern: überschreibt "steuerung" aus silver.ini
@@ -106,6 +107,7 @@ Options parse_options() {
         else if (a == "-shot-tick") o.shot_tick = std::atoll(next().c_str());
         else if (a == "-quit-tick") o.quit_tick = std::atoll(next().c_str());
         else if (a == "-combat-bot") o.combat_bot = true;
+        else if (a == "-autopilot") o.autopilot = true;
         else if (a == "-controls") o.controls = next();
         else if (a == "-background") continue;  // wirkt über SILVER_BACKGROUND (app/main.cpp)
         else if (a == "-arrive") o.start.arrive = number();
@@ -357,6 +359,7 @@ int run_game() {
         v.set_energy_bars(settings.energy_always);
         v.set_modern_controls(settings.controls == Settings::ControlScheme::Modern, opt.magic_modern);
         v.set_combat_bot(opt.combat_bot);
+        v.set_autopilot(opt.autopilot);
         v.set_speed(opt.speed);
         story_movies = MovieRequests();
         v.session().set_movie_sink(&story_movies);
@@ -494,7 +497,6 @@ int run_game() {
         if (edges) typed = typed_from_keys(in.ui, in.shift);
     };
 
-
     run_requests(0);
     // -quit, -shot-at und das Bremsen zählen ab hier: das Laden des ersten Spiels gehört nicht zur Laufzeit.
     QueryPerformanceCounter(&start);
@@ -543,7 +545,7 @@ int run_game() {
         const State st = flow.state();
         switch (st) {
         case State::Movie: {
-            const bool skip = esc || in.ui.key(VK_SPACE) || in.ui.key(VK_RETURN) || in.ui.left_pressed;
+            const bool skip = opt.autopilot || esc || in.ui.key(VK_SPACE) || in.ui.key(VK_RETURN) || in.ui.left_pressed;
             if (skip) {
                 log_line("Film %s übersprungen", flow.movie().c_str());
                 flow.movie_finished();

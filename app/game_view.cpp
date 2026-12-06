@@ -22,6 +22,7 @@
 #include "assets/sprite_sheet.h"
 #include "core/file.h"
 #include "core/log.h"
+#include "game/autopilot.h"
 #include "game/dialog_runner.h"
 #include "game/game_audio.h"
 #include "game/combat.h"
@@ -295,6 +296,7 @@ struct GameView::Impl {
         view.width = 640, view.height = 480;
         session.set_viewport(view);
         bot.set_items(&items);
+        autopilot.auto_movies = false;
         install_combat_signals(session, nullptr);  // Log; Game Over über GameView::party_dead
         make_input();
     }
@@ -332,6 +334,8 @@ struct GameView::Impl {
     std::unique_ptr<InputScheme> input;
     std::unique_ptr<MagicInput> magic_input;
     bool bot_on = false;
+    Autopilot autopilot;
+    bool autopilot_on = false;
     bool modern = false;
     bool magic_modern = false;
     GameMapOverlay map_overlay;  // Weltkarte (docs/module-handlung.md)
@@ -402,6 +406,8 @@ void GameView::set_modern_controls(bool modern, bool magic_modern) {
 
 void GameView::set_combat_bot(bool on) { impl_->bot_on = on; }
 
+void GameView::set_autopilot(bool on) { impl_->autopilot_on = on; }
+
 void GameView::set_speed(int speed) {
     if (impl_->audio) impl_->audio->set_speed(speed);
 }
@@ -420,6 +426,7 @@ void GameView::update(const InputFrame& frame, int ticks) {
     GameSession& g = m.session;
     InputFrame in = frame;
     // Weltkarte offen: kein Takt (docs/module-handlung.md). Film aus einem Skript: die Logik steht von selbst.
+    if (m.autopilot_on) g.story().take_map_request();  // die Karte hielte den Lauf an
     if (m.map_overlay.update(in, g)) return;
     story_click_zones(in, g);
     // Reihenfolge: Dialog zuerst (docs/module-dialoge.md), dann Gegenstände (Kreismenü, Inventar, Handel verbrauchen die
@@ -443,7 +450,10 @@ void GameView::update(const InputFrame& frame, int ticks) {
         log_line("Takt %lld: Befehl %s", (long long)g.ticks(), describe(c).c_str());
         g.submit(c);
     }
-    for (int i = 0; i < ticks; ++i) g.tick();
+    for (int i = 0; i < ticks; ++i) {
+        if (m.autopilot_on && g.has_room()) m.autopilot.step(g);
+        g.tick();
+    }
     if (const CombatSystem* cs = g.combat()) m.dead_ticks = cs->party_dead() ? m.dead_ticks + ticks : 0;
     if (g.has_room() && g.room().name != m.last_room) {
         m.last_room = g.room().name;
