@@ -20,7 +20,7 @@ struct Actor;
 class CharHistory {
 public:
     explicit CharHistory(GameSession& s) : s_(s) {}
-    void clear() { rooms_.clear(); }
+    void clear() { rooms_.clear(), heroes_.clear(); }
     // Vor dem Entfernen der Figuren des alten Raums `room`.
     void leave(const std::string& room);
     // Im neuen Raum, vor Skript 0.
@@ -30,6 +30,13 @@ public:
     // Figur wartet in einem Raum, der gerade nicht geladen ist.
     bool holds(int32_t actor) const;
 
+    // Gefährten, die die Gruppe verlassen (51, Rebellenlager), behalten ihre Werte. Belegt: die Exe schreibt sie in
+    // dieselbe Geschichte (0x4cc9e0, 0x4cbc90: Stufe, Lebens- und Magiepunkte, ausgerüstete Plätze) und liest sie
+    // beim Wiederanlegen (0x4cd4f0, 0x4cd090). Der Rucksack hängt hier am Heldennamen und bleibt von selbst.
+    void keep_hero(const Actor& a);
+    // `a` ist eine neu angelegte Figur dieser Nummer: Werte und Kugel zurückgeben (ohne Eintrag: nichts).
+    void restore_hero(Actor& a);
+
 private:
     friend class SaveAccess;
     struct Entry {
@@ -38,8 +45,13 @@ private:
         Vec3 position;
         float yaw = 0;
     };
+    struct Hero {
+        int32_t handle = 0;  // letzte Figur: ihre Objektfelder tragen die Werte
+        int32_t hp_max = 0, mp = 0, mp_max = 0, orb = -1;
+    };
     GameSession& s_;
     std::map<std::string, std::vector<Entry>> rooms_;
+    std::map<int32_t, Hero> heroes_;  // Figurnummer
 };
 
 }  // namespace silver::game

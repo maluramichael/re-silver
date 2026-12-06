@@ -1,6 +1,7 @@
 #include "game/char_history.h"
 
 #include "game/game_session.h"
+#include "game/magic.h"
 
 namespace silver::game {
 
@@ -45,6 +46,31 @@ bool CharHistory::holds(int32_t actor) const {
         for (const Entry& e : kv.second)
             if (e.handle == actor) return true;
     return false;
+}
+
+void CharHistory::keep_hero(const Actor& a) {
+    heroes_[a.handle_id] = {a.handle, a.hp_max, a.mp, a.mp_max, s_.magic_->equipped(a.handle)};
+}
+
+void CharHistory::restore_hero(Actor& a) {
+    const auto it = heroes_.find(a.handle_id);
+    if (it == heroes_.end()) return;
+    Hero& h = it->second;
+    std::map<uint32_t, int32_t> stats;
+    for (const auto& kv : s_.vars_.object_fields())
+        if (std::get<0>(kv.first) == h.handle && std::get<1>(kv.first) == GameVars::kCharacterStats)
+            stats[std::get<2>(kv.first)] = kv.second;
+    for (const auto& kv : stats) s_.vars_.set_object_field(a.handle, GameVars::kCharacterStats, kv.first, kv.second);
+    const auto hp = stats.find(28);  // character_stats_p + 28: Lebenspunkte
+    if (hp != stats.end()) a.hp = hp->second;
+    a.hp_max = h.hp_max;
+    a.mp = h.mp;
+    a.mp_max = h.mp_max;
+    // Die Kugel nur, wenn sie inzwischen niemand in der Gruppe trägt.
+    bool taken = false;
+    for (const PartyMember& m : s_.party_) taken = taken || (m.handle != a.handle && s_.magic_->equipped(m.handle) == h.orb);
+    if (h.orb >= 0 && !taken) s_.magic_->equip(a.handle, h.orb);
+    h.handle = a.handle;
 }
 
 }  // namespace silver::game

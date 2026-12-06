@@ -277,6 +277,12 @@ std::vector<uint8_t> SaveAccess::save(const GameSession& s) {
         for (const CharHistory::Entry& e : kv.second)
             w.i32(e.handle), w.i32(e.handle_id), w.str(e.id), w.vec(e.position), w.f32(e.yaw);
     }
+    // Version 12: Werte der Gefährten, die die Gruppe verlassen haben.
+    w.count(s.history_->heroes_.size());
+    for (const auto& kv : s.history_->heroes_) {
+        const CharHistory::Hero& h = kv.second;
+        w.i32(kv.first), w.i32(h.handle), w.i32(h.hp_max), w.i32(h.mp), w.i32(h.mp_max), w.i32(h.orb);
+    }
     return w.bytes;
 }
 
@@ -468,6 +474,13 @@ void SaveAccess::load(GameSession& s, ByteView state) {
                 e.handle = r.i32(), e.handle_id = r.i32(), e.id = r.str(), e.position = r.vec(), e.yaw = r.f32();
         }
     }
+    std::map<int32_t, CharHistory::Hero> heroes;
+    if (version >= 12) {
+        for (size_t n = r.count(24); n > 0; --n) {
+            CharHistory::Hero& h = heroes[r.i32()];
+            h.handle = r.i32(), h.hp_max = r.i32(), h.mp = r.i32(), h.mp_max = r.i32(), h.orb = r.i32();
+        }
+    }
     if (r.remaining() != 0) throw std::runtime_error("Spielstand: Daten hinter dem Zustand");
     if (primary < 0 || (!party.empty() && primary >= int(party.size())))
         throw std::runtime_error("Spielstand: primärer Held außerhalb der Gruppe");
@@ -511,6 +524,7 @@ void SaveAccess::load(GameSession& s, ByteView state) {
     s.waypoints_ = std::move(waypoints);
     s.room_memory_ = std::move(memory);
     s.history_->rooms_ = std::move(history);
+    s.history_->heroes_ = std::move(heroes);
     s.loop_sounds_ = std::move(loops);
     for (uint32_t b = 0; b < GameVars::kGlobalCount; ++b) s.vars_.set_global(b, globals[b]);
     s.vars_.replace_fields(std::move(objects), std::move(scenes), std::move(levels));

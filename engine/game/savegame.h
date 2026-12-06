@@ -33,7 +33,8 @@ constexpr uint32_t kSaveVersion = 1;
 // Version 9 (06.12.2026): zurückgestellte Gefährten (51, 221) hinter der Handlung. Ältere bleiben lesbar.
 // Version 10 (06.12.2026): je Eintrag, ob er im Rebellenlager wartet (game/camp.h). Ältere bleiben lesbar.
 // Version 11 (06.12.2026): Truhen in verlassenen Räumen (game/char_history.h). Ältere bleiben lesbar.
-constexpr uint32_t kSessionStateVersion = 11;  // 7: Befehlslisten der Figuren (game/char_script.h)
+// Version 12 (06.12.2026): Werte der Gefährten, die die Gruppe verlassen haben. Ältere bleiben lesbar.
+constexpr uint32_t kSessionStateVersion = 12;  // 7: Befehlslisten der Figuren (game/char_script.h)
 
 // Plätze: das Handbuch (S. 4) nennt keine Zahl, sagt aber "To scroll through the saved game slots, use the up and
 // down cursor keys", also mehr Plätze als die Liste auf einmal zeigt. 20 ist eigene Wahl (offen).

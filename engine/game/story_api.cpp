@@ -5,6 +5,7 @@
 #include <array>
 
 #include "core/log.h"
+#include "game/char_history.h"
 #include "game/animation_set.h"
 #include "game/game_api_impl.h"
 #include "game/game_session.h"
@@ -149,7 +150,10 @@ int32_t GameApiImpl::fn_248(int32_t item_type, int32_t duration) {
 // outro/e_throne holt sie wieder.
 int32_t GameApiImpl::create_char_game_history_link(int32_t char_ptr) {
     handled(51);
-    if (const Actor* a = actor(char_ptr)) s_.story().keep_char(a->id);
+    if (const Actor* a = actor(char_ptr)) {
+        s_.story().keep_char(a->id);
+        s_.history_->keep_hero(*a);
+    }
     return 0;
 }
 
@@ -161,7 +165,8 @@ int32_t GameApiImpl::fn_68() {
 
 int32_t GameApiImpl::fn_221() {
     handled(221);
-    for (const std::string& id : s_.story().take_kept_chars()) s_.add_hero(id);
+    for (const std::string& id : s_.story().take_kept_chars())
+        if (Actor* a = s_.find(s_.add_hero(id))) s_.history_->restore_hero(*a);
     return 0;
 }
 

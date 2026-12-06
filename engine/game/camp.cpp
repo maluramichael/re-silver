@@ -3,6 +3,7 @@
 #include <string>
 
 #include "core/log.h"
+#include "game/char_history.h"
 #include "game/game_session.h"
 #include "game/story.h"
 #include "gamedata/game_database.h"
@@ -22,6 +23,7 @@ void Camp::send(int door) {
         if (!a || !s_.room_) continue;
         s_.story().leave_camp(a->handle_id);
         s_.story().keep_char(a->id, a->handle_id);
+        s_.history_->keep_hero(*a);
         if (door >= 0) {
             const RoomExit* e = s_.room_->exit(door);
             if (!e) continue;
@@ -41,13 +43,18 @@ void Camp::populate() {
     if (!db || !s_.room_ || s_.room_->name != kRoom) return;
     for (const CampSpot& p : db->camp_spots) {
         if (!s_.story().in_camp(p.handle)) continue;
-        bool there = false;
-        for (const auto& kv : s_.actors()) there = there || kv.second.handle_id == p.handle;
-        if (there) continue;  // in der Gruppe oder vom Raumskript angelegt (Zustand 1: nsekune)
+        const Actor* there = nullptr;
+        for (const auto& kv : s_.actors())
+            if (kv.second.handle_id == p.handle) there = &kv.second;
+        if (there) {  // in der Gruppe oder vom Raumskript angelegt (Zustand 1: nsekune)
+            if (!there->hero) s_.history_->restore_hero(*s_.find(there->handle));
+            continue;
+        }
         for (const CharacterInfo& c : db->characters) {
             if (c.handle != p.handle) continue;
             Actor& a = s_.create_actor("n" + c.name, {float(p.x), float(p.y), float(p.z)}, float(p.yaw));
             a.handle_id = p.handle;
+            s_.history_->restore_hero(a);
             break;
         }
     }

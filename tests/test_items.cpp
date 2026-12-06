@@ -13,6 +13,7 @@
 #include "assets/game_data.h"
 #include "check.h"
 #include "core/file.h"
+#include "game/camp.h"
 #include "game/combat.h"
 #include "game/dialog_runner.h"
 #include "game/game_api_impl.h"
@@ -425,6 +426,64 @@ SILVER_TEST_DATA(items_hidden_chest) {
     check(w.items.equip("david", ring), "Ring anlegen");
     w.s.tick();
     check(!w.s.hidden(h) && w.items.chest_closed(w.s, h), "mit Ring sichtbar und zu öffnen");
+}
+
+// Karte 3479: ein zurückgeholter Gefährte hat Stufe, Werte, Lebenspunkte und Ausrüstung wie beim Gehen, über 51/221
+// (Finale) und über das Rebellenlager, auch mit einem Spielstand dazwischen.
+SILVER_TEST_DATA(items_companion_keeps_stats) {
+    auto sekune = [](const GameSession& s) -> const Actor* {
+        for (const auto& kv : s.actors())
+            if (kv.second.set && kv.second.set->folder == "sekune") return &kv.second;
+        return nullptr;
+    };
+    auto level = [](const GameSession& s, const Actor& a) {
+        return s.vars().object_field(a.handle, GameVars::kCharacterStats, 4);
+    };
+    World w(game_dir);
+    w.s.start_in("verdante/davhouse", -1, 2);
+    const int32_t h = w.s.add_hero("hsekune");
+    const int32_t args[] = {h, 8};
+    int32_t result = 0;
+    w.s.combat()->script_call(266, args, 2, result);  // set_char_lvl
+    w.s.combat()->set_hp(*w.s.mutable_actor(h), 17);
+    const int hp_max = w.s.actor(h)->hp_max;
+    const int32_t bow = w.items.give("sekune", 16);
+    w.items.equip("sekune", bow);
+    w.s.tick();
+
+    w.api.create_char_game_history_link(h);  // 51
+    w.api.remove_char(h);
+    w.s.tick();
+    check(!sekune(w.s), "Sekune ist fort");
+    w.api.fn_221();
+    w.s.tick();
+    const Actor* a = sekune(w.s);
+    check(a && a->handle != h && a->hero, "221: neu angelegt und in der Gruppe");
+    if (!a) return;
+    check(level(w.s, *a) == 8, fmt("Stufe 8 (%.0f)", level(w.s, *a)));
+    check(a->hp == 17 && a->hp_max == hp_max, fmt("17 von %.0f Lebenspunkten (%.0f von %.0f)", hp_max, a->hp, a->hp_max));
+    check(w.items.equipped("sekune", EquipSlot::Weapon) != nullptr, "Waffe noch ausgerüstet");
+
+    w.s.camp().chosen({}, {a->handle});  // abgewählt, 258: ins Lager
+    w.s.camp().send(-1);
+    w.s.set_companions({});
+    w.s.debug_goto("verdante/davhouse");
+    w.s.tick();
+    check(!sekune(w.s), "nicht mehr dabei");
+    World l(game_dir);
+    const std::vector<uint8_t> save = save_session(w.s);
+    load_session(l.s, {save.data(), save.size()});
+    for (int visit = 0; visit < 2; ++visit) {
+        l.s.debug_goto("haven/h_camptp", 2);
+        l.s.tick();
+        a = sekune(l.s);
+        check(a != nullptr, "wartet im Lager");
+        if (!a) return;
+        check(level(l.s, *a) == 8 && a->hp == 17 && a->hp_max == hp_max, fmt("Besuch %.0f: Werte da", visit + 1));
+        l.s.debug_goto("verdante/davhouse");
+        l.s.tick();
+    }
+    check(l.items.equipped("sekune", EquipSlot::Weapon) != nullptr, "Ausrüstung im Lager behalten");
 }
 
 // Story-Gegenstände (Handbuch S. 9: an Türen und im Hintergrund). rain/wiztower Zustand 2: Ausgang 0 ist verschlossen
