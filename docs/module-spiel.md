@@ -42,10 +42,10 @@ Offen: ob vor davhouse noch etwas läuft (Intro `intro.avi`, Text des Chronisten
 
 ## Taktrate
 
-Feste Logiktaktrate 20 je Sekunde (`kTicksPerSecond`). Ein Takt = ein Bild der Figurenanimationen = ein Durchlauf von Skript 1, `script_time`, `scene_counter` und `time` zählen Takte.
+Feste Logiktaktrate 30 je Sekunde (`kTicksPerSecond`, belegt an der Original-Exe, siehe unten). Ein Takt = ein Bild der Figurenanimationen = ein Durchlauf von Skript 1, `script_time`, `scene_counter` und `time` zählen Takte.
 
 - Belegt, dass die Skripte in Animationsbildern warten (Erhebung über alle `play_char_anim` mit folgendem `is_local_timer_greater_than`, 39 Fälle): `pfew.anm` hat 22 Bilder, davhouse und screen6 warten 20; `tyrosumn.anm` 42 Bilder, Wartezeit 40; `stepb` 40 Bilder, 5 oder 10 (Unterbrechung). Die Wartezeiten liegen also in der Einheit der Animationsbilder knapp vor deren Ende. Damit ist ein Logiktakt ein Animationsbild.
-- Vermutet: 20 Bilder je Sekunde (wie in `docs/module-figuren.md`; `walk.anm` legt 228 Einheiten in 30 Bildern zurück, David ist 231 groß, also 152 Einheiten je Sekunde, ein ruhiger Schritt). Die Raumanimationen (SMK) laufen mit ihrer eigenen Bildrate aus dem Kopf, gerechnet in Takten.
+- Belegt (Karte 3365, Rennen zu langsam): 30 Takte je Sekunde. In der GOG-Exe (silver.exe 1.23, SHA-256 0fa0b607...) ruft die Hauptschleife (0x4a9f90) je Durchlauf einmal die Zustandsmaschine `FUN_004a7f30` (ein Zustand je Aufruf, keine Zeitschritte) und dann `FUN_004a7720` (Zeichnen). Das wartet nach dem Tausch der Bilder auf die Mindestzeit je Bild `DAT_006bcbb0`, Startwert 0x21 = 33 ms (also höchstens 30,3 Bilder je Sekunde); ein Schalter der Befehlszeile (Text bei 0x6af6f8) setzt sie auf 0. Vorher stand hier 20 Takte je Sekunde (vermutet), alles lief um ein Drittel zu langsam. Folge: `walk.anm` legt 228 Einheiten in 30 Bildern zurück, David ist 231 groß, also 228 Einheiten je Sekunde (ein Körper je Sekunde), Laufen 20,5 je Takt = 616 je Sekunde. Offen: ob das Original auf langsamen Rechnern weniger Takte schafft (ja, ohne Zeitausgleich, vermutet) und ob einzelne Zustände eigene Zeitgeber haben. Test `game_speed_per_second`. Die Raumanimationen (SMK) laufen mit ihrer eigenen Bildrate aus dem Kopf, gerechnet in Takten. Die Raumanimationen (SMK) laufen mit ihrer eigenen Bildrate aus dem Kopf, gerechnet in Takten.
 - Folgerung: Raumgeräusche in `boilarea` Skript 4 kommen alle 100 bis 200 Takte, also alle 5 bis 10 s (plausibel, nicht geprüft).
 
 Die Ansicht rechnet die Logik nach der Uhr (höchstens 10 Takte nachholen) und zeichnet so oft wie möglich. Mit `-input` läuft genau ein Takt je Bild (reproduzierbar, Uhr nur zum Bremsen).
@@ -125,7 +125,7 @@ silver.exe ... -input "wait,0.5;click,200,330;wait,1;shot,a.bmp;dclick,480,330;m
 
 - Zeichnen: eigenes Raumarchiv für die Darstellung (die Raumanimationen werden in den Hintergrund geschrieben, Farben über den Farbwürfel auf die Raumpalette, dann zeichnet `RoomScene` Figuren mit Verdeckung darüber), Figuren aus CHR und ANM, Pose aus dem Animationsbild der Logik, Schatten. HUD aus `ui::Hud` (Porträts: David `c_ports` 2, Sekune 3, Jug 4 wie in der Oberflächen-Demo, vermutet), Mauszeiger Pfeil, Ausgang (Bild 11), gesperrter Ausgang (Bild 10).
 - Ton: `AudioSink` über `AudioDevice` und `sound/sfxdefs.sct` (Wort 3 als Lautstärke, 100 = voll, vermutet), Musik über `play_music` (Vorspann und Schleife, `docs/module-ton.md`).
-- Eingabeskript `-input`: Ereignisse getrennt durch `;`, Koordinaten in 640 x 480, `wait,s` (Sekunden zu 20 Takten), `click,x,y`, `dclick,x,y` (zweiter Druck 2 Takte später), `rclick,x,y`, `move,x,y`, `key,1|2|3|tab|quote|esc|space|<zeichen>`, `shot,datei.bmp`, `quit`. Ein Takt je Bild, also reproduzierbar.
+- Eingabeskript `-input`: Ereignisse getrennt durch `;`, Koordinaten in 640 x 480, `wait,s` (Sekunden zu 30 Takten), `click,x,y`, `dclick,x,y` (zweiter Druck 2 Takte später), `rclick,x,y`, `move,x,y`, `key,1|2|3|tab|quote|esc|space|<zeichen>`, `shot,datei.bmp`, `quit`. Ein Takt je Bild, also reproduzierbar.
 - Log (`silver.log`): Ausgänge mit Lage im Bild, Figuren mit Modell und Lage beim Betreten, jeder Befehl, Raumwechsel, am Ende Zähler der bedienten, an Platzhalter gegebenen und unbekannten Skriptfunktionen.
 
 ## Bildbelege
@@ -147,7 +147,7 @@ Im Bilderordner der Karte (BMP und PNG), Entwicklungsrechner, 640 x 480, alle mi
 
 Belegt (Test oder Daten): Startraum davhouse mit `room_state` 1 aus levels.sct in allen 397 Räumen; Skripte warten in Animationsbildern; allgemeine Bewegungstabelle aus gen_anim.sct und Figurentabellen; Modellordner zu den Skriptkennungen; Gehgeschwindigkeit aus der Fortbewegung der Animation; Gehen erreicht das Ziel auf dem Laufnetz ohne Schritt neben den Boden; Raumwechsel mit Ankunft an Türsatz C; 30 zufällige Räume je 100 Takte ohne Ausnahme; Determinismus; gesperrte Ausgänge über `door_restriction_p`.
 
-Vermutet: 20 Takte je Sekunde; Wörter der Raumtabelle als Anfangswerte der Raumfelder; Bedeutung der bedienten Funktionen nach Katalog (Tabelle oben); Rückgabe von `play_bgm`; Wiederholen bei `play_2d_anim`; Lautstärke in sfxdefs Wort 3; Porträtwahl.
+Vermutet: Wörter der Raumtabelle als Anfangswerte der Raumfelder; Bedeutung der bedienten Funktionen nach Katalog (Tabelle oben); Rückgabe von `play_bgm`; Wiederholen bei `play_2d_anim`; Lautstärke in sfxdefs Wort 3; Porträtwahl.
 
 Offen: Startraum in der Exe und was davor läuft; echte Figurnummern (charstat.sct, engine/gamedata); Nullrichtung und Drehsinn der Gradzahlen in `create_char`; Bedeutung von Eingabesystem 2 und 4, `set_scene_overwrite_act`, Funktion 138, 13, 19, 106, 288; Merker (viertes Argument) von `play_2d_anim`; Umweg in gno/boilarea; Lauf auf dem XP-Testrechner (in der Werkstatt).
 

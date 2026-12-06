@@ -269,7 +269,7 @@ SILVER_TEST_DATA(savegame_store) {
     check(k.used && k.broken, "beschädigte Datei erkannt: " + k.error);
     check(store.remove(2) && !store.exists(2), "löschen");
     store.remove(4);
-    check(format_play_time(20 * 3723) == "1:02:03", "Spielzeit 1:02:03");
+    check(format_play_time(kTicksPerSecond * 3723) == "1:02:03", "Spielzeit 1:02:03");
 }
 
 SILVER_TEST(settings_ini) {

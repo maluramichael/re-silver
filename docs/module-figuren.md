@@ -105,9 +105,9 @@ Gegenprobe: Mit dieser Umrechnung läuft David mit Vorlage, Armschwung und gestr
 
 `stdstill.anm` zeigt David mit beiden Händen vor dem Körper und eng stehenden Knien (`m3b-david-stdstill`); vermutlich hält er dort das Schwert, das als eigenes Modell (`chars/daveswrd`) an einem Handknoten hängt (Knoten 39 bis 41 tragen keine Netze und hängen an den Händen). Das Anhängen von Waffen ist offen.
 
-### Bildrate (vermutet)
+### Bildrate (belegt: 30 je Sekunde)
 
-Die Dateien nennen keine Zeit. `walk.anm` legt in 30 Bildern 228 Einheiten zurück, David ist 231 Einheiten groß. Mit 20 Bildern je Sekunde wäre das ein gemächlicher Schritt; die Ansicht nimmt 20 (`kAnimFps` in `app/model_view.cpp`). Gegenprobe am Original offen.
+Die Dateien nennen keine Zeit. `walk.anm` legt in 30 Bildern 228 Einheiten zurück, David ist 231 Einheiten groß. Das Original tickt mit 30 Bildern je Sekunde (Mindestzeit je Bild 33 ms, `docs/module-spiel.md` Abschnitt Taktrate), also 228 Einheiten je Sekunde beim Gehen; `rules::kAnimFps` und die Ansichten nehmen 30.
 
 ## AS und S3D (`chars/anims/shapes`)
 

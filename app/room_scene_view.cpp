@@ -24,8 +24,8 @@
 namespace silver {
 
 namespace {
-// Bilder je Sekunde wie in app/model_view.cpp (vermutet, docs/module-figuren.md).
-constexpr double kAnimFps = 20.0;
+// Bilder je Sekunde wie in app/model_view.cpp (belegt).
+constexpr double kAnimFps = 30.0;
 
 std::vector<std::string> split(const std::string& s, char sep) {
     std::vector<std::string> out(1);

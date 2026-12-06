@@ -178,7 +178,7 @@ SILVER_TEST_DATA(gamedata_walk_speed) {
           "walk.anm: 228 in 30 Bildern, gemessen " + (david ? str(int(david->walk_distance)) + " in " +
                                                           str(david->walk_frames) : std::string("-")));
     check(david && david->run_distance > david->walk_distance, "laufen legt je Zyklus mehr Weg zurück als gehen");
-    check(david && std::fabs(rules::walk_speed(*david) - 152.0f) < 1.0f, "Gehgeschwindigkeit 152 Einheiten/s bei 20 Bildern/s");
+    check(david && std::fabs(rules::walk_speed(*david) - 228.0f) < 1.0f, "Gehgeschwindigkeit 228 Einheiten/s bei 30 Bildern/s (Original-Takt, ein Körper je Sekunde)");
 }
 
 SILVER_TEST_DATA(gamedata_items) {

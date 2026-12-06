@@ -20,9 +20,8 @@
 namespace silver {
 
 namespace {
-// Bilder je Sekunde der Animationen: vermutet (walk.anm: 30 Bilder für 228 Einheiten Weg, bei rund 230 Einheiten
-// Körpergröße wäre das mit 20 Bildern/s ein gemächlicher Schritt). Offen, docs/module-figuren.md.
-constexpr double kAnimFps = 20.0;
+// Bilder je Sekunde der Animationen: 30, belegt an der Original-Exe (docs/module-spiel.md, Abschnitt Taktrate).
+constexpr double kAnimFps = 30.0;
 }  // namespace
 
 struct ModelView::State {

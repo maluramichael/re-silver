@@ -35,7 +35,7 @@ namespace silver::game {
 //         char_gen 6 7 bis 0 nach dem Ton "fadein".
 //   11    vermutet Ende des Ausblendens (steht nach 13 0 in char_gen 6 und 9).
 //   alle übrigen (0 bis 4, 6, 8 bis 10, 14, 16 bis 19, 21, 22, 25): offen, werden gelesen und übergangen.
-// Takt: Logiktakte (20 je Sekunde, vermutet wie in docs/module-spiel.md).
+// Takt: Logiktakte (30 je Sekunde, belegt wie in game_session.h).
 enum class FxTable : uint8_t {
     AreaFire, AreaEarth, AreaLight, AreaAcid, AreaIce, AreaLightning, CharGen, Misc, Count
 };

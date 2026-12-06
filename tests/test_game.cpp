@@ -167,6 +167,31 @@ SILVER_TEST_DATA(game_walk) {
     check(m.room().mesh.floor_at(p1.x, p1.z, p1.y) >= 0, "MoveDir: David bleibt auf dem Boden");
 }
 
+// Karte 3365: Strecke je Spielsekunde (kTicksPerSecond Takte), unabhängig von der Bildrate des Fensters. Das Original
+// tickt mit 30 Bildern je Sekunde (game_session.h, belegt an der Exe); Gehen legt 228 Einheiten je Sekunde zurück
+// (walk.anm 228 in 30 Bildern), Laufen run.anm je Bild x 30. Gemessen als größte freie Strecke in vier Richtungen.
+SILVER_TEST_DATA(game_speed_per_second) {
+    GameData data(game_dir);
+    const Vec3 dirs[4] = {{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}};
+    float walk = 0, run = 0;
+    for (const Vec3& dir : dirs) {
+        for (int mode = 0; mode < 2; ++mode) {
+            GameSession s(data);
+            s.start_in("gno/boilarea");
+            const Vec3 p0 = s.primary_actor()->position;
+            for (int i = 0; i < kTicksPerSecond; ++i) {
+                s.submit(Command::move_dir(dir, mode == 1));
+                s.tick();
+            }
+            const float d = dist_xz(p0, s.primary_actor()->position);
+            (mode == 0 ? walk : run) = std::max(mode == 0 ? walk : run, d);
+        }
+    }
+    check(walk > 200 && walk < 245, fmt("Gehen: %.0f Einheiten in einer Spielsekunde (erwartet 228)", walk));
+    check(run > 480 && run < 700, fmt("Laufen: %.0f Einheiten in einer Spielsekunde (run.anm je Bild x 30)", run));
+    check(run > 2 * walk, "Laufen mehr als doppelt so schnell wie Gehen");
+}
+
 // Ausgang führt in den Zielraum, Ankunft an Türsatz C.
 SILVER_TEST_DATA(game_exit) {
     GameData data(game_dir);

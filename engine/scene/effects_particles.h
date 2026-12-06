@@ -27,7 +27,7 @@ struct ParticleEmitter {
     float radius = 0;         // AREA: Halbmesser in Raumeinheiten
     int intensity = 0;        // DOOR: Stärke (zweites Argument von 64)
     uint32_t seed = 1;
-    int64_t age = 0;          // Takte seit Start (20 je Sekunde)
+    int64_t age = 0;          // Takte seit Start (30 je Sekunde)
     int64_t duration = -1;    // Takte, -1 ohne Ende; nach dem Ende entstehen keine neuen Teilchen
 };
 

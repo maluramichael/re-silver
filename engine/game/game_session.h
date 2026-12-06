@@ -32,8 +32,10 @@ struct SceneChange;
 // Feste Taktrate der Logik (Begründung docs/module-spiel.md): ein Takt = ein Bild der Figurenanimationen =
 // ein Durchlauf von Skript 1, script_time zählt Takte. Die Skripte warten in Animationsbildern (davhouse: nach
 // play_char_anim "pfew" mit 22 Bildern is_local_timer_greater_than(20); "tyrosumn" 42 Bilder, Wartezeit 40),
-// die Bildrate 20 je Sekunde ist vermutet (docs/module-figuren.md).
-constexpr int kTicksPerSecond = 20;
+// Bildrate: 30 je Sekunde, belegt an der Original-Exe (GOG 1.23): die Hauptschleife (0x4a9f90) ruft je Durchlauf
+// einmal die Zustandsmaschine (0x4a7f30) und dann das Zeichnen (0x4a7720), das auf die Mindestzeit je Bild
+// (DAT_006bcbb0, Startwert 0x21 = 33 ms) wartet; ein Schalter der Befehlszeile setzt sie auf 0 (unbegrenzt).
+constexpr int kTicksPerSecond = 30;
 
 enum class ActorState : uint8_t { Standing, Walking, Running, Action };
 

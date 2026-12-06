@@ -795,7 +795,7 @@ void MagicSystem::tick() {
         const CharStats* st = stats(*a);
         CharStats none;
         HeroMagic& h = magic_of(a->handle);
-        h.mp_fraction += float(rules::magic_regen(st ? *st : none)) / 20.0f;
+        h.mp_fraction += float(rules::magic_regen(st ? *st : none)) / float(kTicksPerSecond);
         while (h.mp_fraction >= 1.0f && a->mp < a->mp_max) a->mp += 1, h.mp_fraction -= 1.0f;
     }
     for (auto it = slowed_.begin(); it != slowed_.end();) {

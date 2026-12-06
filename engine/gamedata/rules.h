@@ -18,7 +18,7 @@ namespace silver::rules {
 // Meilenstein 9).
 
 // ---- Zeit und Fortbewegung ----
-constexpr double kAnimFps = 20.0;          // Bilder je Sekunde der ANM: vermutet (docs/module-figuren.md)
+constexpr double kAnimFps = 30.0;          // Bilder je Sekunde der ANM = Logiktakte: belegt an der Original-Exe (game_session.h)
 constexpr float kWalkCycleDistance = 228;  // walk.anm, Knoten 0 in 30 Bildern: belegt (Test gamedata_walk_speed)
 constexpr int kWalkCycleFrames = 30;       // belegt, ebenda
 constexpr float kRunFallback = 2.0f;       // eigene Regel: ohne Laufanimation doppelte Gehgeschwindigkeit

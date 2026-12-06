@@ -238,7 +238,7 @@ SILVER_TEST_DATA(magic_cost) {
     check(m.orb_uses(0) == 2, "zwei Einsätze gezählt");
     // Erholung: 0,5 + 0,02 x WISDOM (David 25) = 1,0 Punkte je Sekunde.
     const int before = s.actor(d)->mp;
-    for (int i = 0; i < 100; ++i) s.tick();
+    for (int i = 0; i < 5 * kTicksPerSecond; ++i) s.tick();
     check(s.actor(d)->mp == before + 5, fmt("Erholung in 5 s: %.0f Punkte", s.actor(d)->mp - before));
 }
 
