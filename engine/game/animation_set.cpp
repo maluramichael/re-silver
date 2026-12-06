@@ -192,6 +192,7 @@ AnimationSet CharacterLibrary::resolve(const std::string& id) {
         if (!a) return;
         path = a->path;
         frames = a->frames;
+        if (event == 0) s.stand_loop = a->loop || a->frames <= 1;
         if (speed && a->root_motion > 0.5f) *speed = a->root_motion;
     };
     pick(0, "ustand", s.stand, s.stand_frames, nullptr);
@@ -221,6 +222,8 @@ AnimationSet CharacterLibrary::resolve(const std::string& id) {
                 frames = a->frames;
             };
             take(0, s.stand, s.stand_frames);
+            if (!c->anims.move.empty() && !c->anims.move[0].file.empty())
+                if (const AnimInfo* st = anim_file(c->anims.move[0].file)) s.stand_loop = st->loop || st->frames <= 1;
             take(2, s.walk, s.walk_frames);
             take(8, s.run, s.run_frames);
             // Fortbewegung je Bild aus dem Weg eines Zyklus (walk.anm 228 in 30 Bildern, belegt in gamedata).
@@ -229,6 +232,9 @@ AnimationSet CharacterLibrary::resolve(const std::string& id) {
             if (s.run_speed < s.walk_speed) s.run_speed = 2 * s.walk_speed;
         }
     }
+    // Nur Truhen (Vorsilbe b) halten die Stehanimation auf Bild 0. Lerche, Hirsch, Lloyd und Baumgeist haben auch
+    // eine Stehanimation ohne Schleifenkennzeichen, ihr Verhalten im Original ist offen: sie laufen wie bisher.
+    if (s.id.empty() || (s.id[0] != 'b' && s.id[0] != 'B')) s.stand_loop = true;
     return s;
 }
 

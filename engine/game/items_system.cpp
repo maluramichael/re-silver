@@ -522,6 +522,16 @@ bool ItemSystem::loot(GameSession& s, int32_t hero_actor, int32_t chest) {
         }
     }
     play(s, *hero, "duck");
+    // Die Truhe klappt auf (Stehanimation flipopen des Figurenskripts, einmal) und bleibt offen (#3383).
+    Actor* c = s.mutable_actor(chest);
+    if (c && c->set && !c->set->stand_loop && !c->set->stand.empty() && !c->moving()) {
+        c->anim = c->set->stand;
+        c->anim_frames = c->set->stand_frames ? c->set->stand_frames : 1;
+        c->frame = 0;
+        c->one_shot = true;
+        c->hold = true;
+        c->state = ActorState::Action;
+    }
     if (last >= 0) picked_up(s, last);
     if (pending_chest_ == chest) cancel_pickup();
     return true;

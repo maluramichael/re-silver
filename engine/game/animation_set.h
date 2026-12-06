@@ -41,6 +41,9 @@ struct AnimationSet {
     std::string model;         // Pfad unter silver/, leer = unsichtbar (Gegenstände, unbekannte Figuren)
     std::string stand, walk, run;  // Pfade unter silver/, leer wenn nicht gefunden
     uint32_t stand_frames = 1, walk_frames = 1, run_frames = 1;  // letzte Bildnummer + 1
+    // false: die Stehanimation hat in der Datei kein Schleifenkennzeichen (Kopf Wort 2, AnimInfo::loop). Dann bleibt
+    // die Figur auf Bild 0 stehen, statt sie zu wiederholen (Truhe: Stehen = flipopen, die Deckelklappe, #3383).
+    bool stand_loop = true;
     float walk_speed = 7.6f;   // Raumeinheiten je Takt
     float run_speed = 15.0f;
     int32_t hp = 0, mp = 0;    // aus dem Figurenskript, 0 wenn keins

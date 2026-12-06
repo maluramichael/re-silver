@@ -268,6 +268,39 @@ SILVER_TEST_DATA(items_char_prefix_i_is_ground_item) {
     check(w.items.pick_up(w.s, w.david_handle(), apple->uid) && w.items.party_has(w.s, 40), "Apfel aufgehoben");
 }
 
+// Karte 3383: die Truhe in davinner (btreasure) lief als Schleife und klappte ständig von allein auf und zu. Ihr Stehen
+// ist flipopen (Figurenskript), ohne Schleifenkennzeichen: geschlossen auf Bild 0 stehen, beim Öffnen einmal ablaufen
+// und offen bleiben.
+SILVER_TEST_DATA(items_chest_stays_closed_until_opened) {
+    World w(game_dir);
+    w.s.start_in("verdante/davinner");
+    const Actor* chest = nullptr;
+    for (const auto& kv : w.s.actors())
+        if (kv.second.id == "btreasure") chest = &kv.second;
+    check(chest != nullptr, "davinner: Truhe btreasure da");
+    if (!chest) return;
+    const int32_t h = chest->handle;
+    check(chest->set && !chest->set->stand_loop, "Stehen der Truhe ist keine Schleife");
+    for (int i = 0; i < 120; ++i) w.s.tick();
+    check(w.s.actor(h)->frame == 0, fmt("nach 120 Takten noch geschlossen (Bild %.0f)", w.s.actor(h)->frame));
+    w.api.add_item_to_char(h, 40, 0, 0);
+    check(w.items.loot(w.s, w.david_handle(), h), "Truhe öffnen");
+    for (int i = 0; i < 200; ++i) w.s.tick();
+    const Actor* c = w.s.actor(h);
+    check(c->frame >= c->anim_frames - 1, fmt("offen: Deckel auf dem letzten Bild (%.0f)", c->frame));
+}
+
+// Welche Figuren halten Bild 0? Nur Truhen (Vorsilbe b). Lerche, Hirsch, Lloyd, Baumgeist haben auch ein Stehen ohne
+// Schleifenkennzeichen (belegt am Lauf über alle Figuren), laufen aber wie bisher (Original offen).
+SILVER_TEST_DATA(items_stand_without_loop) {
+    World w(game_dir);
+    CharacterLibrary& lib = w.s.characters();
+    check(!lib.get("btreasure").stand_loop, "Truhe: Stehen ohne Schleife");
+    for (const char* n : {"nlark", "nstag", "nlloyd", "ntreesprt", "HDAVID", "nimp"})
+        check(lib.get(n).stand_loop, std::string(n) + ": Stehen läuft als Schleife");
+}
+
+
 // Schlüssel öffnet Ausgang (door_key.sct): gno/screen3 Ausgang 1 braucht den Silberschlüssel.
 SILVER_TEST_DATA(items_key_opens_exit) {
     // Ohne Schlüssel: Ausgang 1 bleibt zu.

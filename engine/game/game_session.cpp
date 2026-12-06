@@ -373,6 +373,8 @@ void GameSession::update_actor(Actor& a) {
     }
 
     update_move_anim(a);
+    // Stehanimation ohne Schleifenkennzeichen (Truhe, flipopen): auf Bild 0 stehen bleiben (#3383).
+    if (a.set && !a.set->stand_loop && !a.one_shot && a.anim == a.stand_anim) a.frame = -a.time_scale;
     a.frame += a.time_scale;
     if (a.frame >= float(a.anim_frames)) {
         if (a.one_shot && a.hold) {
