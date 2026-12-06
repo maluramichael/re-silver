@@ -1,11 +1,14 @@
 # Launcher
 
-Stand 06.12.2026. `re-silver-launcher.exe` (Quelle `launcher/`) ist das Fenster, in dem man Haken setzt, statt Schalter auf der Kommandozeile zu tippen (Vorgabe:re-playbook Abschnitt 11). Das Setup legt ihn neben `re-silver.exe` ab, die Verknüpfungen im Startmenü und auf dem Desktop zeigen auf ihn. Er läuft ohne Adminrechte, Win32 mit Common Controls 6, v141_xp, statische Runtime.
+Stand 07.12.2026. `re-silver-launcher.exe` (Quelle `launcher/`) ist das Fenster, in dem man Haken setzt, statt Schalter auf der Kommandozeile zu tippen (Vorgabe:re-playbook Abschnitt 11). Das Setup legt ihn neben `re-silver.exe` ab, die Verknüpfungen im Startmenü und auf dem Desktop zeigen auf ihn. Er läuft ohne Adminrechte, Win32 mit Common Controls 6, v141_xp, statische Runtime.
 
 ## Wohin er schreibt
 
 - Spieleinstellungen: `silver.ini` neben der Exe, mit demselben Code wie die Engine (`engine/game/settings.*`, `load_settings`, `save_settings`). Unbekannte Schlüssel bleiben dabei nicht erhalten (die Engine schreibt die Datei neu), bekannte werden nie verändert, ohne dass man "Save" oder "Play" drückt.
-- Spielordner und Startschalter: `launcher.ini` neben der Exe, Abschnitt `[launcher]`: `game`, `room`, `new_game`, `extra` und je Schalter der Schlüssel aus `kDevSwitches`. Fehlt der Spielordner, sucht er die GOG-Installation in der Registry.
+- Spielordner und Startschalter: `launcher.ini` neben der Exe, Abschnitt `[launcher]`: `game`, `room`, `new_game`, `extra` und je Dauerschalter der Schlüssel aus `kDevSwitches` (`read_ini`, `write_ini`). Fehlt der Spielordner, sucht er die GOG-Installation in der Registry.
+- **Einmal-Schalter merkt er sich nicht** (re-playbook Abschnitt 11). Sie gehen beim nächsten "Play" mit und stehen nie in `launcher.ini`, auch nicht, wenn sie unter "More switches" getippt sind; Reste aus älteren Fassungen werden beim Lesen übergangen und beim Speichern gelöscht (Test `launcher_one_shot_switches`, der genau diese Liste prüft):
+  `-shot`, `-shot-at`, `-shot-tick`, `-quit`, `-quit-tick` (Aufnahme und Ende), `-background`, `-headless` (versteckter Lauf), `-input`, `-combat-bot`, `-autopilot` (Eingaben), `-load`, `-snapshot`, `-snapshot-tick`, `-snapshot-dir` (Schnappschüsse), `-speed`.
+  Grund: ein gewöhnlicher Start darf nicht unsichtbar laufen, sich selbst beenden, sich selbst spielen, Dateien überschreiben, bei einem alten Stand beginnen oder im Zeitraffer ohne Ton laufen.
 - "Play" speichert beides, startet `re-silver.exe` (sonst `silver.exe`) mit der Kommandozeile aus `build_command_line` (`launcher/launcher_logic.*`, Tests `launcher_command_line`, `launcher_arguments_survive`) und schließt sich.
 
 ## Bedienelemente
@@ -31,7 +34,7 @@ Was die Schalter tun: `docs/module-ablauf.md` und `app/game_shell.h`.
 
 ## Neuer Schalter, neue Einstellung
 
-- Startschalter: eine Zeile in `kDevSwitches` (`launcher/launcher_logic.cpp`). Feld, `launcher.ini` und Kommandozeile entstehen daraus.
+- Startschalter: eine Zeile in `kDevSwitches` (`launcher/launcher_logic.cpp`). Feld, `launcher.ini` und Kommandozeile entstehen daraus. Gilt er nur für einen Lauf, bekommt die Zeile am Ende `true` (`DevSwitch::once`) und der Test seinen Namen.
 - Einstellung in silver.ini: Element in `launcher/launcher.cpp` (`build_controls`, `settings_to_controls`, `controls_to_settings`) und Zeile in `kIniKeys`.
 - Der Test `launcher_covers_engine` liest alle `== "-name"` in `app/*.cpp` und alle `key == "..."` in `engine/game/settings.cpp` und wird rot, wenn etwas weder ein Bedienelement noch eine Ausnahme mit Grund hat (Betrachter-Modi, vorbereitete Schlüssel ohne Wirkung). Gegenprobe im selben Test.
 

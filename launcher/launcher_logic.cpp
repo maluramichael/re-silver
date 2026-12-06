@@ -1,29 +1,32 @@
 #include "launcher_logic.h"
 
+#include <windows.h>
+#include <shellapi.h>
+
 #include <sstream>
 
 namespace silver::launcher {
 
 const DevSwitch kDevSwitches[] = {
     // Reiter Developer: Ablauf und Aufnahmen
-    {L"-combat-bot", L"combat_bot", DevSwitch::Flag, DevSwitch::Developer, L"Combat autopilot for David", false},
-    {L"-autopilot", L"autopilot", DevSwitch::Flag, DevSwitch::Developer, L"Click through dialogues", false},
+    {L"-combat-bot", L"combat_bot", DevSwitch::Flag, DevSwitch::Developer, L"Combat autopilot for David", false, true},
+    {L"-autopilot", L"autopilot", DevSwitch::Flag, DevSwitch::Developer, L"Click through dialogues", false, true},
     {L"-mute", L"mute", DevSwitch::Flag, DevSwitch::Developer, L"No sound", false},
-    {L"-background", L"background", DevSwitch::Flag, DevSwitch::Developer, L"Hidden run", false},
-    {L"-headless", L"headless", DevSwitch::Flag, DevSwitch::Developer, L"No drawing, no waiting", false},
-    {L"-input", L"input", DevSwitch::Value, DevSwitch::Developer, L"Input script or @file", true},
-    {L"-shot", L"shot", DevSwitch::Value, DevSwitch::Developer, L"Screenshot .bmp", true},
-    {L"-shot-at", L"shot_at", DevSwitch::Value, DevSwitch::Developer, L"at second", false},
-    {L"-quit", L"quit", DevSwitch::Value, DevSwitch::Developer, L"Quit after s", false},
-    {L"-shot-tick", L"shot_tick", DevSwitch::Value, DevSwitch::Developer, L"Shot at tick", false},
-    {L"-quit-tick", L"quit_tick", DevSwitch::Value, DevSwitch::Developer, L"Quit at tick", false},
-    {L"-speed", L"speed", DevSwitch::Value, DevSwitch::Developer, L"Speed factor", false},
+    {L"-background", L"background", DevSwitch::Flag, DevSwitch::Developer, L"Hidden run", false, true},
+    {L"-headless", L"headless", DevSwitch::Flag, DevSwitch::Developer, L"No drawing, no waiting", false, true},
+    {L"-input", L"input", DevSwitch::Value, DevSwitch::Developer, L"Input script or @file", true, true},
+    {L"-shot", L"shot", DevSwitch::Value, DevSwitch::Developer, L"Screenshot .bmp", true, true},
+    {L"-shot-at", L"shot_at", DevSwitch::Value, DevSwitch::Developer, L"at second", false, true},
+    {L"-quit", L"quit", DevSwitch::Value, DevSwitch::Developer, L"Quit after s", false, true},
+    {L"-shot-tick", L"shot_tick", DevSwitch::Value, DevSwitch::Developer, L"Shot at tick", false, true},
+    {L"-quit-tick", L"quit_tick", DevSwitch::Value, DevSwitch::Developer, L"Quit at tick", false, true},
+    {L"-speed", L"speed", DevSwitch::Value, DevSwitch::Developer, L"Speed factor", false, true},
     {L"-scale", L"scale", DevSwitch::Value, DevSwitch::Developer, L"Window factor", false},
     {L"-controls", L"controls", DevSwitch::Value, DevSwitch::Developer, L"classic/modern", false},
-    {L"-snapshot-tick", L"snapshot_tick", DevSwitch::Value, DevSwitch::Developer, L"at tick", false},
-    {L"-load", L"load", DevSwitch::Value, DevSwitch::Developer, L"Load snapshot", true},
-    {L"-snapshot", L"snapshot", DevSwitch::Value, DevSwitch::Developer, L"Write snapshot", true},
-    {L"-snapshot-dir", L"snapshot_dir", DevSwitch::Value, DevSwitch::Developer, L"Per room", true},
+    {L"-snapshot-tick", L"snapshot_tick", DevSwitch::Value, DevSwitch::Developer, L"at tick", false, true},
+    {L"-load", L"load", DevSwitch::Value, DevSwitch::Developer, L"Load snapshot", true, true},
+    {L"-snapshot", L"snapshot", DevSwitch::Value, DevSwitch::Developer, L"Write snapshot", true, true},
+    {L"-snapshot-dir", L"snapshot_dir", DevSwitch::Value, DevSwitch::Developer, L"Per room", true, true},
     {L"-saves", L"saves", DevSwitch::Value, DevSwitch::Developer, L"Savegame folder", true},
     {L"-ini", L"ini", DevSwitch::Value, DevSwitch::Developer, L"Settings file", true},
     // Reiter Start state: womit ein Spiel beginnt
@@ -165,6 +168,62 @@ std::wstring build_command_line(const Prefs& p) {
     }
     if (!p.extra.empty()) a += L" " + p.extra;
     return a;
+}
+
+std::wstring without_once_switches(const std::wstring& args) {
+    if (args.empty()) return args;
+    int n = 0;
+    LPWSTR* v = CommandLineToArgvW((L"x " + args).c_str(), &n);  // das erste Wort zählt als Programmname
+    if (!v) return args;
+    std::wstring out;
+    bool dropped = false;
+    for (int i = 1; i < n; ++i) {
+        const std::wstring word = v[i];
+        const DevSwitch* once = nullptr;
+        for (size_t k = 0; k < kDevSwitchCount; ++k)
+            if (kDevSwitches[k].once && word == kDevSwitches[k].sw) once = &kDevSwitches[k];
+        if (once) {
+            dropped = true;
+            if (once->kind != DevSwitch::Flag) ++i;  // der Wert gehört dazu
+            continue;
+        }
+        if (!out.empty()) out += L' ';
+        out += word.empty() ? quoted(word) : value(word);
+    }
+    LocalFree(v);
+    return dropped ? out : args;
+}
+
+void read_ini(const std::wstring& path, Prefs& p) {
+    auto str = [&](const wchar_t* key) {
+        wchar_t buf[1024] = {};
+        GetPrivateProfileStringW(L"launcher", key, L"", buf, 1024, path.c_str());
+        return std::wstring(buf);
+    };
+    p.game_dir = str(L"game");
+    p.room = str(L"room");
+    p.new_game = str(L"new_game") == L"1";
+    for (size_t i = 0; i < kDevSwitchCount; ++i) {
+        const DevSwitch& s = kDevSwitches[i];
+        const std::wstring v = s.once ? std::wstring() : str(s.key);
+        p.dev[s.sw] = s.kind == DevSwitch::Flag && v != L"1" ? std::wstring() : v;
+    }
+    p.extra = without_once_switches(str(L"extra"));
+}
+
+void write_ini(const std::wstring& path, const Prefs& p) {
+    auto put = [&](const wchar_t* key, const wchar_t* v) {  // v == nullptr löscht den Schlüssel
+        WritePrivateProfileStringW(L"launcher", key, v, path.c_str());
+    };
+    put(L"game", p.game_dir.c_str());
+    put(L"room", p.room.c_str());
+    put(L"new_game", p.new_game ? L"1" : L"0");
+    for (size_t i = 0; i < kDevSwitchCount; ++i) {
+        const DevSwitch& s = kDevSwitches[i];
+        const auto it = p.dev.find(s.sw);
+        put(s.key, s.once ? nullptr : it == p.dev.end() ? L"" : it->second.c_str());
+    }
+    put(L"extra", without_once_switches(p.extra).c_str());
 }
 
 std::vector<std::string> parser_switches(const std::string& source) {

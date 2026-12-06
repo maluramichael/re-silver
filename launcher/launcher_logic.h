@@ -20,6 +20,7 @@ struct DevSwitch {
     Tab tab;
     const wchar_t* label;  // Beschriftung (ohne den Schalternamen)
     bool wide;             // Textfeld über die ganze Breite
+    bool once = false;     // Einmal-Schalter: gilt für den nächsten Start, steht nie in launcher.ini
 };
 extern const DevSwitch kDevSwitches[];
 extern const size_t kDevSwitchCount;
@@ -40,6 +41,15 @@ std::wstring build_command_line(const Prefs& p);
 
 // Zeile "gebiet/raum" prüfen (nur Buchstaben, Ziffern, Unterstrich, genau ein Schrägstrich): kein Schalter-Einschleusen.
 bool valid_room(const std::wstring& room);
+
+// ---- launcher.ini, Abschnitt [launcher] ----
+// Einmal-Schalter (Aufnahme, Eingabe, Schnappschüsse, Tempo, versteckter Lauf) merkt sich der Launcher nicht
+// (re-playbook Abschnitt 11), auch nicht im Feld für weitere Schalter: write_ini löscht ihre Schlüssel, read_ini
+// übergeht Reste aus älteren Fassungen. `path` muss ein voller Pfad sein, sonst nimmt Windows den Windows-Ordner.
+void read_ini(const std::wstring& path, Prefs& p);
+void write_ini(const std::wstring& path, const Prefs& p);
+// Die Argumentzeile ohne Einmal-Schalter und ihre Werte; unverändert, wenn keiner darin steht.
+std::wstring without_once_switches(const std::wstring& args);
 
 // ---- Abgleich mit der Engine (tests/test_launcher.cpp) ----
 // Alle Schalter, die ein C++-Text mit `== "-name"` vergleicht.

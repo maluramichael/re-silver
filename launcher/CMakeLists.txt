@@ -2,6 +2,7 @@
 # Die Logik (Kommandozeile aus den Schaltern) ist eine eigene Bibliothek, damit silver_test sie prüft.
 add_library(silver_launcher_logic STATIC launcher_logic.cpp launcher_logic.h)
 target_include_directories(silver_launcher_logic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(silver_launcher_logic PUBLIC shell32)  # CommandLineToArgvW
 
 # Das Manifest steht schon in der .rc; als Quelle bettete Ninja (tools/check.ps1) es ein zweites Mal ein (CVT1100).
 set_source_files_properties(launcher.manifest PROPERTIES HEADER_FILE_ONLY ON)

@@ -139,3 +139,63 @@ SILVER_TEST(launcher_covers_engine) {
               !ini_key_covered("neuer_wert", launcher) && !ini_key_covered("helligkeit", "kein Bedienelement"),
           "Gegenprobe: unbekannter Schlüssel und fehlendes Feld fallen auf");
 }
+
+// Einmal-Schalter (re-playbook Abschnitt 11): gelten für diesen Start, stehen nie in launcher.ini.
+SILVER_TEST(launcher_one_shot_switches) {
+    const std::set<std::wstring> expected = {L"-combat-bot", L"-autopilot", L"-background", L"-headless", L"-input",
+                                             L"-shot",       L"-shot-at",   L"-quit",       L"-shot-tick", L"-quit-tick",
+                                             L"-speed",      L"-load",      L"-snapshot",   L"-snapshot-tick",
+                                             L"-snapshot-dir"};
+    std::set<std::wstring> once;
+    for (size_t i = 0; i < kDevSwitchCount; ++i)
+        if (kDevSwitches[i].once) once.insert(kDevSwitches[i].sw);
+    check(once == expected, "genau diese " + std::to_string(expected.size()) + " Schalter gelten nur einmal");
+
+    wchar_t temp[MAX_PATH] = {};
+    GetTempPathW(MAX_PATH, temp);
+    const std::wstring ini =
+        std::wstring(temp) + L"re-silver-launcher-test-" + std::to_wstring(GetCurrentProcessId()) + L".ini";
+    auto stored = [&](const wchar_t* key) {
+        wchar_t buf[1024] = {};
+        GetPrivateProfileStringW(L"launcher", key, L"?", buf, 1024, ini.c_str());
+        return std::wstring(buf);
+    };
+    DeleteFileW(ini.c_str());
+    // Eine launcher.ini aus einer Fassung, die noch alles gemerkt hat.
+    WritePrivateProfileStringW(L"launcher", L"shot", L"alt.bmp", ini.c_str());
+    WritePrivateProfileStringW(L"launcher", L"quit", L"4", ini.c_str());
+    WritePrivateProfileStringW(L"launcher", L"background", L"1", ini.c_str());
+    WritePrivateProfileStringW(L"launcher", L"mute", L"1", ini.c_str());
+    WritePrivateProfileStringW(L"launcher", L"extra", L"-quit-tick 9 -scale 3 -headless", ini.c_str());
+    Prefs old;
+    read_ini(ini, old);
+    check(old.dev[L"-shot"].empty() && old.dev[L"-quit"].empty() && old.dev[L"-background"].empty() &&
+              old.dev[L"-mute"] == L"1" && old.extra == L"-scale 3",
+          "alte Reste werden nicht gelesen, der Rest schon");
+    write_ini(ini, old);
+    check(stored(L"shot") == L"?" && stored(L"quit") == L"?" && stored(L"background") == L"?" && stored(L"mute") == L"1",
+          "Speichern entfernt die alten Schlüssel");
+
+    Prefs p;
+    p.game_dir = L"C:\\g";
+    p.room = L"gno/boilarea";
+    for (size_t i = 0; i < kDevSwitchCount; ++i)
+        p.dev[kDevSwitches[i].sw] = kDevSwitches[i].kind == DevSwitch::Flag ? L"1" : L"7";
+    p.extra = L"-shot \"ein bild.bmp\" -controls modern -autopilot";
+    check(build_command_line(p).find(L"-shot 7") != std::wstring::npos, "beim Start gehen sie mit");
+    write_ini(ini, p);
+    Prefs back;
+    read_ini(ini, back);
+    bool right = true;
+    for (size_t i = 0; i < kDevSwitchCount; ++i) {
+        const DevSwitch& s = kDevSwitches[i];
+        right = right && (stored(s.key) == L"?") == s.once;
+        right = right && back.dev[s.sw] == (s.once ? std::wstring() : p.dev[s.sw]);
+    }
+    check(right, "ini: jeder Dauerschalter steht darin, kein Einmal-Schalter");
+    check(back.game_dir == p.game_dir && back.room == p.room && back.extra == L"-controls modern",
+          "Spielordner, Raum und die übrigen weiteren Schalter bleiben");
+    check(without_once_switches(L"-scale 2  -controls \"a b\"") == L"-scale 2  -controls \"a b\"",
+          "ohne Einmal-Schalter bleibt die Zeile wie getippt");
+    DeleteFileW(ini.c_str());
+}

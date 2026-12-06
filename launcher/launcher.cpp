@@ -1,6 +1,7 @@
 // re-silver-launcher.exe: Fenster mit Haken und Feldern für alle Einstellungen und Startschalter von re-silver
 // (docs/launcher.md, re-playbook Abschnitt 11). Die Spieleinstellungen schreibt er in silver.ini (engine/game/settings.h,
-// derselbe Code wie die Engine), die Startschalter und der Spielordner liegen in launcher.ini neben der Exe.
+// derselbe Code wie die Engine), die Startschalter und der Spielordner liegen in launcher.ini neben der Exe
+// (Einmal-Schalter nicht, DevSwitch::once).
 //   re-silver-launcher.exe                       Fenster
 //   re-silver-launcher.exe -background           Fenster minimiert, ohne Fokus (Tests)
 //   re-silver-launcher.exe -select <n>           Reiter n (0 bis 5) öffnen
@@ -40,7 +41,7 @@ enum Id {
 };
 
 constexpr int kPages = 6;
-constexpr int kButtonsY = 410;  // unter den Reitern
+constexpr int kButtonsY = 426;  // unter den Reitern
 
 struct App {
     HWND wnd = nullptr, tab = nullptr;
@@ -185,6 +186,7 @@ void build_controls() {
     const int y = build_switches(4, DevSwitch::Developer, 8);
     label(4, L"More switches:", 12, y + 3, 150);
     edit(4, IDC_EXTRA, 167, y, 335);
+    label(4, L"Capture, input, autopilot, snapshot and speed switches are not saved.", 12, y + 24, 490);
     // Reiter 5: Startzustand
     label(5, L"Room area/name (-game)", 12, 11, 152);
     edit(5, IDC_ROOM, 167, 8, 160);
@@ -294,45 +296,17 @@ void controls_to_prefs() {
     p.extra = get_text(IDC_EXTRA);
 }
 
-// launcher.ini: Spielordner und Entwicklerschalter (Win32-Profilfunktionen, kein eigener Leser nötig).
+// launcher.ini: Spielordner und Startschalter (read_ini/write_ini, ohne die Einmal-Schalter).
 void load_prefs() {
-    auto str = [&](const wchar_t* key) {
-        wchar_t buf[1024] = {};
-        GetPrivateProfileStringW(L"launcher", key, L"", buf, 1024, g.prefs_path.c_str());
-        return std::wstring(buf);
-    };
-    Prefs& p = g.prefs;
-    p.game_dir = str(L"game");
-    p.room = str(L"room");
-    p.new_game = str(L"new_game") == L"1";
-    for (size_t i = 0; i < kDevSwitchCount; ++i) {
-        const std::wstring v = str(kDevSwitches[i].key);
-        p.dev[kDevSwitches[i].sw] = kDevSwitches[i].kind == DevSwitch::Flag && v != L"1" ? L"" : v;
-    }
-    p.extra = str(L"extra");
-    if (p.game_dir.empty()) p.game_dir = setup::find_gog_dir();
-}
-
-void save_prefs() {
-    auto put = [&](const wchar_t* key, const std::wstring& v) {
-        WritePrivateProfileStringW(L"launcher", key, v.c_str(), g.prefs_path.c_str());
-    };
-    const Prefs& p = g.prefs;
-    put(L"game", p.game_dir);
-    put(L"room", p.room);
-    put(L"new_game", p.new_game ? L"1" : L"0");
-    for (size_t i = 0; i < kDevSwitchCount; ++i) {
-        const auto it = p.dev.find(kDevSwitches[i].sw);
-        put(kDevSwitches[i].key, it == p.dev.end() ? std::wstring() : it->second);
-    }
-    put(L"extra", p.extra);
+    read_ini(g.prefs_path, g.prefs);
+    if (g.prefs.game_dir.empty()) g.prefs.game_dir = setup::find_gog_dir();
 }
 
 void save_all() {
     controls_to_settings();
     controls_to_prefs();
     save_settings(narrow(g.ini_path), g.settings);
-    save_prefs();
+    write_ini(g.prefs_path, g.prefs);
 }
 
 void play() {
@@ -483,7 +457,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
     wc.lpszClassName = L"ReSilverLauncher";
     wc.hIcon = LoadIcon(inst, MAKEINTRESOURCE(1));
     RegisterClassW(&wc);
-    RECT r = {0, 0, px(528), px(448)};
+    RECT r = {0, 0, px(528), px(464)};
     AdjustWindowRect(&r, WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX, FALSE);
     // -background: außerhalb des Bildschirms, ohne Taskleistenknopf und Fokus (PrintWindow braucht ein nicht minimiertes Fenster).
     const int pos = g.background ? -32000 : CW_USEDEFAULT;
@@ -493,7 +467,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
     SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(ncm), &ncm, 0);
     g.font = CreateFontIndirectW(&ncm.lfMessageFont);
 
-    g.tab = CreateWindowExW(0, WC_TABCONTROLW, L"", WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_TABSTOP, px(6), px(6), px(516), px(396),
+    g.tab = CreateWindowExW(0, WC_TABCONTROLW, L"", WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_TABSTOP, px(6), px(6), px(516), px(412),
                             g.wnd, reinterpret_cast<HMENU>(INT_PTR(IDC_TAB)), inst, nullptr);
     SendMessageW(g.tab, WM_SETFONT, WPARAM(g.font), TRUE);
     const wchar_t* names[kPages] = {L"Game", L"Graphics", L"Controls", L"Sound", L"Developer", L"Start state"};
