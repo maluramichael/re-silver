@@ -155,7 +155,7 @@ Auch ältere `-game -input`-Zeilen verschieben sich: `shot` dauert jetzt 1 Takt 
 
 ## Zeitquelle (`re/timeline.h`, Karte 3469)
 
-Die Schleife zählt Logiktakte in `re::Timeline` (30 Hz, höchstens 10 Takte nachholen). Die Uhr bestimmt nur, wie viele Takte fällig sind. Aus dem Zähler leiten sich ab: `InputFrame::ui.time` (HUD- und Kreismenü-Animationen, Doppelklick, Haltezeiten der Kampfgesten), die Filmzeit, die Eingabefolge, `-shot-tick`, `-quit-tick`. Raumanimationen, Dialogzeilen, Magie und Figuren rechneten schon vorher in Takten der Session.
+Die Schleife zählt Logiktakte in `re::Timeline` (30 Hz, höchstens 10 Takte nachholen). Die Uhr bestimmt nur, wie viele Takte fällig sind. Aus dem Zähler leiten sich ab: `InputFrame::ui.time` (HUD- und Kreismenü-Animationen, Doppelklick, Haltezeiten der Kampfgesten), die Filmzeit, die Eingabefolge, `-shot-tick`, `-quit-tick`. Raumanimationen, Dialogzeilen, Magie und Figuren rechneten schon vorher in Takten der Session. Auch der animierte Mauszeiger (`ui::MouseCursor`) nimmt sein Bild allein aus dieser Zeit; bis 07.12.2026 zählte er ab dem Bild, in dem er zuerst gezeichnet wurde, also je nach Tempo verschieden (Test `timeline_mouse_cursor`; zu sehen war es nicht, die Bilder der Animation sind 1x1).
 
 Befund am Code vor dem Umbau (06.12.2026): Filme liefen nach der Uhr (`-game` auch mit `-input`), HUD-Animationen im freien Spiel nach der Uhr, Sprache und Geräusche spielten im Menü weiter, während die Logik stand, und das Raumarchiv der Darstellung hing davon ab, wie oft gezeichnet wurde.
 
@@ -185,7 +185,7 @@ Am Ende steht `x s Spielzeit in y s (n Takte)` im Log. Sobald eine Eingabefolge,
 
 **Bytegleich:** `pwsh -File tools/probe-speed.ps1` lässt drei Fälle (Raum mit Magie und Gegner, neues Spiel mit Autopiloten, Spielablauf mit Film und Menü) normal, mit `-speed 8` und mit `-headless` laufen und vergleicht die Bilder. Gemessen am 06.12.2026 auf dem Entwicklungsrechner: 120 s Spielzeit (neues Spiel) normal in 120 s, mit `-speed 8` in 15 s, kopflos in 3 s.
 
-Offen: ein Lauf durch die ganze Handlung bis zum Abspann (Karte 3297, der Autopilot ist die Grundlage); Aufnahme eigener Eingaben als Eingabedatei; `ui::MouseCursor` merkt sich beim animierten Zeiger noch den Zeitpunkt, an dem er ihn zuerst sah (deterministisch, weil die Zeit aus dem Takt kommt, und unsichtbar, weil die Bilder 1x1 sind, aber das Muster aus re-playbook Abschnitt 28).
+Offen: ein Lauf durch die ganze Handlung bis zum Abspann (Karte 3297, der Autopilot ist die Grundlage); Aufnahme eigener Eingaben als Eingabedatei.
 
 ## Schnittstelle zu anderen Bausteinen
 

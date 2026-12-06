@@ -30,10 +30,12 @@ public:
 
     explicit MouseCursor(const SpriteSet& mouse);
 
-    void set_kind(int kind);
+    void set_kind(int kind) { kind_ = kind; }
     int kind() const { return kind_; }
     // Bildnummer, die gerade gezeigt wird (bei Animated aus dem Animationsprogramm).
     int frame() const;
+    // `seconds` ist die Zeit der einen Zeitquelle (re::Timeline in der Spielschleife). Das Bild der Animation hängt nur
+    // an ihr, nicht daran, seit wann oder wie oft gezeichnet wird (re-playbook Abschnitt 28).
     void update(double seconds);
     void draw(Surface& s, const Palette& pal, int x, int y) const;
 
@@ -41,7 +43,6 @@ private:
     const SpriteSet& mouse_;
     int kind_ = Arrow;
     SpriteAnimPlayer anim_;
-    double anim_start_ = -1;
 };
 
 }  // namespace silver::ui

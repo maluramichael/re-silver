@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -15,6 +16,7 @@
 #include "game/game_session.h"
 #include "game/savegame.h"
 #include "re/timeline.h"
+#include "ui/cursor.h"
 
 using namespace silver;
 using namespace silver::game;
@@ -110,6 +112,22 @@ GameSession::Sinks with(GameAudio& a) {
     GameSession::Sinks s;
     s.audio = &a;
     return s;
+}
+
+// Künstliches mouse.spr: 4 leere Bilder, eine Animation 0 1 2 3 in Schleife, Verzögerung 12 (assets/sprite_sheet.h).
+std::vector<uint8_t> four_frame_cursor() {
+    const int32_t words[] = {0, 0, 0, 4, 0, 1, 0,                    // Kopf: Größe - 4, ..., 4 Bilder, 1 Animation
+                             0, 1, 1, 0, 0, 0, 1, 1, 0, 0,           // je Bild: Datengröße, Breite, Höhe, links, oben
+                             0, 1, 1, 0, 0, 0, 1, 1, 0, 0,           //
+                             0,                                      // je Animation ein unbekanntes Wort
+                             4, 12, 6, 0, 0, 0, 1, 2, 3, -1, 5,      // Bildzahl, Verzögerung, Indexzahl, ?, ?, Programm
+                             0, 0, 0, 0};                            // Bilddaten, alle leer
+    std::vector<uint8_t> out;
+    for (int32_t w : words)
+        for (int shift = 0; shift < 32; shift += 8) out.push_back(uint8_t(uint32_t(w) >> shift));
+    const uint32_t size = uint32_t(out.size() - 4);
+    for (int i = 0; i < 4; ++i) out[size_t(i)] = uint8_t(size >> (8 * i));
+    return out;
 }
 
 }  // namespace
@@ -226,4 +244,30 @@ SILVER_TEST_DATA(timeline_fast_forward) {
     for (const std::string& path : out.lasting())
         check(path.rfind("music:", 0) == 0 || std::find(boiler.begin(), boiler.end(), path) == boiler.end(),
               "keine Schleife aus dem verlassenen Raum: " + path);
+}
+
+// Der animierte Mauszeiger steht an der Stelle der Zeitquelle, egal seit wann und wie oft er gezeichnet wurde.
+SILVER_TEST(timeline_mouse_cursor) {
+    const ui::SpriteSet mouse(four_frame_cursor(), "test");
+    re::Timeline clock(kTicksPerSecond);
+    ui::MouseCursor every(mouse), late(mouse);
+    every.set_kind(ui::MouseCursor::Animated);
+    std::set<int> seen;
+    for (int i = 0; i < 210; ++i) {  // 7 s, `every` nach jedem Takt gezeichnet
+        clock.step();
+        every.update(clock.seconds());
+        seen.insert(every.frame());
+    }
+    late.set_kind(ui::MouseCursor::Animated);  // wie kopflos: erstmals gezeichnet bei der Aufnahme
+    late.update(clock.seconds());
+    check(seen.size() == 4 && late.frame() == every.frame(), "spät zum ersten Mal gezeichnet: dasselbe Bild");
+    every.set_kind(ui::MouseCursor::Arrow);
+    every.update(clock.seconds());
+    every.set_kind(ui::MouseCursor::Animated);
+    every.update(clock.seconds());
+    check(every.frame() == 3, "ein Wechsel des Zeigers setzt die Animation nicht zurück (7 s: Bild 3)");
+    clock.jump(15);  // Laden: 0,5 s sind 30 Takte zu 1/60 s, also Bild 2
+    every.update(clock.seconds());
+    late.update(clock.seconds());
+    check(every.frame() == 2 && late.frame() == 2, "nach einem Sprung zurück: Bild zur neuen Zeit");
 }
