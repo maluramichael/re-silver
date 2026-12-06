@@ -1,0 +1,114 @@
+# Funktionen des Spiels und ihr Nachweis, Grundlage für tools/progress.py (re-playbook Abschnitt 16).
+# Je Zeile: Bereich | Funktion (englisch, erscheint so im README) | Testfälle (kommagetrennt) oder "-"
+# Eine Funktion zählt als erledigt, wenn alle genannten Fälle im letzten vollen Testlauf bestanden haben.
+# "-" heißt: noch kein Nachweis, zählt als offen. Die Liste enthält von Anfang an alle Funktionen des Spiels (auch die
+# noch nicht gebauten), sonst stiege die Kurve nur, weil die Liste wächst. Neue Funktionen eintragen, sobald sie
+# geplant sind, den Test dazuschreiben, sobald es ihn gibt.
+
+Formats | Unpack RNC archives | rnc_crc_known_value
+Formats | Decode raw images and palettes | raw_images,palettes
+Formats | Decode room archives | room_paks,room_data_all
+Formats | Decode sprite sheets | sprite_sheets,ui_anim_programs
+Formats | Decode 3D models | models,model_face_coords,model_david_rest_pose
+Formats | Decode figure animations | animations
+Formats | Decode dialog files | dialogs,ui_eng_charset
+Formats | Read script files | script_files,script_checksum_known
+Formats | Decode Smacker movies | smacker_all,smacker_known
+Formats | Decode and convert AVI movies | avi_headers,video_convert_jpeg_color,video_convert_files
+Formats | Read sound files | audio_wav_all,audio_ima_reference
+Formats | Read game tables (items, spells, enemies, rules) | gamedata_items,gamedata_spells,gamedata_enemies,gamedata_rules
+Formats | Read character scripts and animation tables | gamedata_char_scripts,gamedata_anim_tables
+
+Scripts | Expressions and control flow | vm_expressions,vm_control
+Scripts | Waiting and script variables | vm_wait_and_vars
+Scripts | Run all room scripts | vm_all_scripts,script_errors
+Scripts | Script function table | vm_function_table,function_survey
+Scripts | Command lists of characters (263, 277) | story_movies_end
+Scripts | Party enumeration for scripts | story_movies_end
+Scripts | Item functions | items_script_gives,items_all_script_numbers
+Scripts | Gold of the party (134, 272) | items_ferry_to_deadgate
+
+Rooms | Room scenes and projection | scene_projection_room,scene_floor,scene_rooms
+Rooms | Occlusion by the scenery | scene_occlusion,room_anim_occlusion_sets
+Rooms | Room animations | room_anims
+Rooms | Walking on the floor mesh | navigation_boilarea,navigation_all_rooms
+Rooms | Exits and room changes | game_exit,story_probes
+Rooms | All rooms reachable | story_reach,world_graph_reachability
+Rooms | Room variants | story_variants
+Rooms | World map | story_map,ui_map_locations
+Rooms | Doors with keys | items_key_opens_exit
+
+Figures | Figures with stand, walk and run | game_characters,game_walk
+Figures | Walking speed of the original (30 ticks) | game_speed_per_second
+Figures | Party and hero selection | game_party
+Figures | Shadows and figure colours | scene_shadow_sprite,scene_figure_colors
+Figures | Chests that stay closed until opened | items_chest_stays_closed_until_opened,items_stand_without_loop
+Figures | Items lying in the room | items_char_prefix_i_is_ground_item,items_ground_pickup
+
+Combat | Melee attacks and reach | combat_reach,combat_hit_frame
+Combat | Shield and dodge | combat_defense
+Combat | Death of fighters | combat_death
+Combat | Enemy behaviour | combat_enemy_ai,combat_data
+Combat | Companions fight along | combat_companion
+Combat | Classic controls | combat_input_classic
+Combat | Modern controls | combat_input_modern
+Combat | Training in the grandfather's house | combat_training_davhouse
+Combat | Ranged weapons and ammunition | items_ranged_ammo
+Combat | Special attacks | items_special_attack
+Combat | Automatic firing (F5 to F8) | items_auto_shots_keys
+Combat | Enemy generators | -
+Combat | Wandering enemy generators | -
+Combat | Final battles | -
+
+Magic | Orbs and spell costs | magic_cost,magic_assets
+Magic | Missile spells | magic_projectile_hits
+Magic | Area spells | magic_area_hits_many
+Magic | Healing spells | magic_heal
+Magic | Time spell | magic_time
+Magic | Effect scripts and animations | magic_fx_scripts,magic_script_effects,magic_effect_anim_ends
+Magic | Enemy spell casters | magic_enemy_cast
+Magic | Magic controls | magic_input
+Magic | Blue orbs of enemies | -
+
+Items | Item table and backpack | items_tables,items_equip,items_view
+Items | Eating and drinking | items_consume
+Items | Equipment in combat | items_combat_equipment
+Items | Merchants | items_actors_trade
+Items | Locked chests | -
+Items | Story items at doors and in the scenery | -
+Items | Ferry to Deadgate | items_ferry_to_deadgate
+
+Dialogue | Dialogue lines, speakers and breaks | dialog_codes,dialog_script_events,dialog_boilintr
+Dialogue | Clicking on characters | dialog_click_mayor,dialog_input
+Dialogue | Questions | dialog_question
+Dialogue | Choosing companions | dialog_choose_and_trade
+Dialogue | Chronicler lines | -
+Dialogue | Companions returning to the camp | -
+
+Interface | Main menu and options | ui_menu,shell_pages
+Interface | Heads-up display | ui_hud_bars,ui_hero_portrait
+Interface | Pie menu and inventory | items_view,ui_widgets_hit
+Interface | Dialogue panel and portraits | ui_dialog_structure,ui_dialog_portraits
+Interface | Fonts and text | ui_font_coverage,ui_font_mapping,ui_wrap,ui_text_colors
+Interface | Mouse pointers | ui_sprite_hit
+
+Flow | Start flow with intro movies | shell_startup,shell_transitions
+Flow | Skip the intro movies | settings_ini
+Flow | Prologue and new game | story_prologue,game_new_game
+Flow | Movies and the end of the game | story_movies_end
+Flow | Save and load | savegame_exact,savegame_contents,savegame_load_errors,savegame_file_format,shell_save_load_cycle
+Flow | Saves in the middle of a fight or a spell | savegame_combat_midfight,savegame_magic_in_flight
+Flow | Settings file | settings_ini
+Flow | Play from the start to the credits | -
+
+Audio | Sound effects and music mixing | audio_mixer,audio_stream_vs_clip,audio_sound_table
+Video | Play movies | video_audio_bridge,smacker_dump
+
+Display | Window modes and Alt+Enter | display_window_modes,display_alt_enter
+Display | Scaling and borders | display_scale_table,display_borders,viewport_fit
+Display | Mouse capture and input | display_mouse_roundtrip,display_mouse_capture,display_input
+Display | Hidden test runs | display_background_never_foreground
+
+Extras | Installer | setup_game_check
+Extras | Launcher | launcher_command_line
+Extras | Mods | -

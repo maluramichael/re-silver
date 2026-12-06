@@ -11,7 +11,13 @@ This started in 2018 as a reverse engineering notebook with the goal of an open 
 
 ## Status
 
-Every file format the game uses is read: room archives, room data (camera, geometry, occlusion), sprites, fonts, dialogs, room scripts, 3D models, animations, sounds (IMA ADPCM) and Smacker videos. On top of that the engine already has a script interpreter for all room scripts, characters drawn into the pre-rendered rooms with the room camera and correct occlusion, sound and music over DirectSound, Smacker cutscenes and room animations, and the user interface (main menu, pie menu, inventory, dialogs, world map) with the original fonts and German texts. Floors, stairs and exits are decoded from the room data, with path finding and room changes. The game is playable in its first form: from the company logo and intro movie through the main menu into the game; a new game opens with the prologue at the docks and continues at David's house, room scripts run and place villagers, the party walks and changes rooms with music and sound, dialogs run with speech and yes/no answers, and the game can be saved and loaded. Items (pie menu, inventory, equipment, keys and locked doors), magic (eight orbs, projectiles, area spells, scripted room effects) and combat (melee and ranged attacks, hits, enemy AI, companions, the training fight at David's house) work and are part of the save games. The story runs on the room scripts: scripted room changes, room variants, the world map with travel, scripted movies and the ending with credits; from the prologue 264 of the 266 rooms are reachable, and a test crosses into each of the 13 areas. Still open: a few endgame scripts, then modern controls with widescreen and 4K, and finally co-op. Plan and milestones: [docs/xp-build.md](docs/xp-build.md) (German). File formats with what is verified and what is still a guess: [docs/formate.md](docs/formate.md) (German).
+<!-- status:start -->
+**Features: 85 of 95 (89 %).** Formats 13/13, Scripts 8/8, Rooms 9/9, Figures 6/6, Combat 11/14, Magic 8/9, Items 5/7, Dialogue 4/6, Interface 6/6, Flow 7/8, Audio 1/1, Video 1/1, Display 4/4, Extras 2/3. As of 2026-12-06 21:30, details in [docs/progress.md](docs/progress.md).
+
+![Progress](docs/progress.svg)
+<!-- status:end -->
+
+All file formats of the game are read, the room scripts run, and the game is playable from the company logo through the prologue into the story: rooms, party, dialogs, items, magic, combat, saving and loading, movies and the ending. The numbers above are measured from the test suite, not estimated; the list of game features is `progress/features.txt`. Plan and milestones: [docs/xp-build.md](docs/xp-build.md) (German). File formats with what is verified and what is still a guess: [docs/formate.md](docs/formate.md) (German).
 
 ## Screenshots
 

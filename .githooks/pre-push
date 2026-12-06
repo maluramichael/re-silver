@@ -1,0 +1,27 @@
+#!/bin/sh
+# Vor jedem Push (also am Ende einer Welle) müssen Fortschritts-Chart und Galerie zum Stand passen.
+# Vorlage: re-playbook/templates/.githooks/pre-push (nach re-stta .githooks/pre-push, 8df74ef). HANDBUCH.md Abschnitte
+# 16 und 21. Einschalten je Klon: git config core.hooksPath .githooks
+#
+# 1. Gibt es einen vollen Testlauf mit Spieldaten (.local/bin/test-results.json ohne übersprungene Fälle), übernimmt
+#    tools/progress.py --record ihn nach progress/results.json und progress/verlauf.csv.
+# 2. tools/progress.py schreibt Chart, docs/progress.md und den README-Block neu (nur aus eingecheckten Dateien).
+# 3. Hat sich dadurch etwas geändert, hält der Hook den Push an: committen und erneut pushen.
+# 4. tools/shots.ps1 -Check: Galerie im README passt zu docs/images/shots.txt, alle Bilder da. Die Bilder selbst
+#    erzeugt tools/shots.ps1 (braucht Spieldaten), das gehört zum Ende jeder Welle, die etwas Sichtbares ändert.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+if [ -f tools/progress.py ]; then
+  uv run --no-project python -I tools/progress.py --record > /dev/null 2>&1 || uv run --no-project python -I tools/progress.py > /dev/null
+  files="README.md docs/progress.md docs/progress.svg progress/results.json progress/verlauf.csv"
+  # Inhalt vergleichen, nicht den Status: mit core.autocrlf=true meldet status frisch geschriebene LF-Dateien als
+  # geändert, auch wenn der Inhalt gleich ist.
+  if ! git diff --quiet -- $files; then
+    echo "pre-push: Fortschritt veraltet. tools/progress.py ist gelaufen, bitte committen und erneut pushen:" >&2
+    git status --short -- $files >&2
+    exit 1
+  fi
+fi
+if [ -f tools/shots.ps1 ] && [ -f docs/images/shots.txt ]; then
+  pwsh -NoProfile -File tools/shots.ps1 -Check >&2 || { echo "pre-push: Galerie veraltet (pwsh -File tools/shots.ps1)" >&2; exit 1; }
+fi
+exit 0
