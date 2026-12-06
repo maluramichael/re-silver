@@ -74,7 +74,7 @@ Items | Item table and backpack | items_tables,items_equip,items_view
 Items | Eating and drinking | items_consume
 Items | Equipment in combat | items_combat_equipment
 Items | Merchants | items_actors_trade
-Items | Locked chests | -
+Items | Locked chests | items_locked_chest
 Items | Story items at doors and in the scenery | -
 Items | Ferry to Deadgate | items_ferry_to_deadgate
 

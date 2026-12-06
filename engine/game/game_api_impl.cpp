@@ -70,8 +70,9 @@ bool GameApiImpl::resolve_pos(int32_t ptr, Vec3& out) const {
 // act1 legt ihn so an; in den übrigen Räumen holen die Skripte ihn mit get_char_handle(65536)). Weitere Kennungen
 // mit h und ohne Punkt am Ende ("hsekune") kommen in die Gruppe (silver-sct characters.md: h = spielbar, h...'.' =
 // Freund, nicht spielbar; vermutet). Richtung: Gradzahl wie in RoomScene (Nullrichtung und Drehsinn offen,
-// docs/module-szene.md). Der Anfangszustand (13 meist, 14 Truhen, 16 Fledermäuse, 17 Mimiks) wird nicht gedeutet.
-int32_t GameApiImpl::create_char(int32_t pos_ptr, int32_t char_string_id, int32_t face, int32_t /*init_state*/) {
+// docs/module-szene.md). Der Anfangszustand (13 meist, 14 Truhen, 15 offene Truhe, 16 Fledermäuse, 17 Mimiks) wird nur
+// bei Figuren mit Vorsilbe b gemerkt (object_p+20, game/items_system.h).
+int32_t GameApiImpl::create_char(int32_t pos_ptr, int32_t char_string_id, int32_t face, int32_t init_state) {
     handled(147);
     Vec3 pos;
     const bool has_pos = resolve_pos(pos_ptr, pos);
@@ -93,6 +94,7 @@ int32_t GameApiImpl::create_char(int32_t pos_ptr, int32_t char_string_id, int32_
     if (!a) {
         a = &s_.create_actor(id, pos, float(face));
         const std::string l = lower_ascii(id);
+        if (l[0] == 'b') s_.vars_.set_object_field(a->handle, GameVars::kObject, GameVars::kObjectState, init_state);
         if (is_david && !s_.david_) {
             // Neues Spiel nach dem Vorspiel (verdante/dockside ohne David, game/story.h): davhouse act1 legt David an,
             // er wird David und primärer Held.

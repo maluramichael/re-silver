@@ -40,6 +40,10 @@ public:
 
     // Bekannte Zeiger (a) und Felder (b) der Art 4.
     static constexpr uint32_t kCharacterStats = 3;
+    static constexpr uint32_t kCharacterMisc = 6;  // Wort 0 einer Truhe: Schlüssel
+    static constexpr uint32_t kObject = 7;         // die Figur selbst (belegt an der Exe, 0x4cee50)
+    static constexpr uint32_t kObjectState = 20;   // object_p + 20: Zustand (Anfangszustand von create_char)
+    static constexpr uint32_t kObjectFlags = 24;   // object_p + 24: Merker, Bit 12 = Truhe verschlossen
     static constexpr uint32_t kLevelInfo = 8;
     static constexpr uint32_t kSceneInfo = 9;
     static constexpr uint32_t kRoomState = 8;      // scene_info_p + 8

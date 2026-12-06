@@ -79,10 +79,34 @@ Plätze nach der Kategorie (Wort 0 hohes Halbwort): 2 Kugel, 3 Fernwaffe, 4 magi
 ## Gegenstände im Raum
 
 - Am Boden: Modell aus Wort 8, gedreht mit `chars/items/itemspin.anm` (Wort 18, vermutet), sonst um die Hochachse. Handbuch S. 9: Mauszeiger über dem Gegenstand wird zur Hand, Klick schickt den gesteuerten Helden hin (MoveTo), im Takt hebt er auf, sobald er höchstens 110 Einheiten entfernt ist (eigene Wahl), der Gegenstand erscheint oben rechts. Klick woanders vergisst das Aufheben.
-- Truhen: Figuren mit Vorsilbe b ("btreasure", silver-sct characters.md), denen das Skript Gegenstände gibt (adesew11: Schriftrolle 31, Gold). Klick öffnet: Hinlaufen, alles geht an den Helden (Handbuch S. 9 "Opening chests"; verschlossene Truhen offen). Animation: Das Figurenskript treasure.sct setzt Stehen = `flipopen` (50 Bilder, Deckel klappt auf) und Gehen = `opened`, beide ohne Schleifenkennzeichen im Kopf (belegt an den Dateien). Eine Truhe hält darum Bild 0 (geschlossen, `AnimationSet::stand_loop`, vorher lief die Klappe als Dauerschleife, Karte 3383) und spielt beim Öffnen `flipopen` einmal und bleibt offen (eigene Wahl, Original vermutet so). Lerche, Hirsch, Lloyd und Baumgeist haben ebenfalls ein Stehen ohne Schleifenkennzeichen, laufen aber unverändert (Verhalten im Original offen). Test `items_chest_stays_closed_until_opened`, `items_stand_without_loop`.
+- Truhen: siehe unten.
 - Beute: verschwindet eine Figur mit Gegenständen im selben Raum (Tod, `remove_char`), fallen sie an ihrer letzten Lage zu Boden, außer mit "behalten" (vermutet; gnolast nimmt dem Großvater das Schwert vorher ab). Beim Raumwechsel verfallen die Gegenstände der Figuren; Händlerwaren legt das Skript beim Betreten neu an. `drop_all` steht für den Kampf bereit.
 - Vorsilbe i: `create_char("iapple", ...)` (davinner, glade; adesew04 icheese, chain ipie und idrumstik) legt keine Figur an, sondern einen Gegenstand am Boden (`ItemSink::spawn_ground_item`). Die Nummer ist der Eintrag der item_table, dessen Modellname (Wort 8) dem Namen ohne i entspricht; ohne Treffer (ilight in atro10) bleibt es eine Figur. Schon aufgehobene bleiben weg wie bei `put_item_in_position`. Belegt: Test `items_char_prefix_i_is_ground_item`, Bild im Spiel (Handzeiger über dem Apfel in davinner, Karte 3382).
 - Gegenstände am Boden bleiben dem Raum (Ablegen, Beute); das Log nennt beim Betreten jeden mit Lage im Bild.
+
+## Truhen
+
+Figuren mit Vorsilbe b ("btreasure", silver-sct characters.md), denen das Skript Gegenstände gibt (adesew11: Schriftrolle 31, Gold). Klick: Hinlaufen, die Truhe klappt auf und wirft ihren Inhalt auf den Boden, dort hebt man ihn wie jeden Gegenstand auf.
+
+Belegt an der Original-Exe (GOG 1.23):
+
+- Zustand in `object_p + 20` (Wort 5), anfangs das vierte Argument von `create_char`: 14 zu, 15 offen (verdante/temple legt sie so an), 17 Mimik. Zustandstabelle bei `0x6ba95c`, Zeiger der Art 4 aufgelöst in `0x4cee50` (6 = `character_misc_p`, 7 = die Figur selbst).
+- Öffnen `0x50d120`: Zustand 11, nach 14 Bildern 12 (`0x50d230`), dann fliegt ein Gegenstand nach dem anderen im Fächer vor die Truhe (Abstand zufällig 0 bis 15 Takte, Abwurf `0x512620`), wenn alle draußen sind 15. Die Skripte fragen danach: spires/entrance Skript 10 nimmt bei Zustand 11 den Steinschlüssel aus dem Rucksack, adesew11 startet dann einen Generator, Skript 9 in spires/entrance merkt sich Zustand 15.
+- Verschlossen: `object_p + 24` Bit 12 (`0x1000`), Schlüssel in `character_misc_p` Wort 0. Der Klick (`0x48c580`) prüft, ob der Held den Schlüssel hat und kein Gegner im Raum ist; sonst Animation 100 ("no") und Ton 102, kein Hinlaufen. Der Mauszeiger über einer verschlossenen Truhe ist ein eigener (`0x497d10`). Das einzige Schloss in den Raumskripten, das so gesetzt wird: spires/entrance Zustand 1, Schlüssel 64 (den gibt Ganitos in deadgate/boneyrd3), Inhalt Amulett 80 und 50 Gold.
+- `create_char` und `create_enemy` machen die neue Figur zum `script_object` (`0x48a70c`). Ohne das träfen `object_p + 24` und `character_misc_p` in spires/entrance eine fremde Figur.
+
+Umsetzung (`ItemSystem::loot`, `request_loot`, `tick_chests`; Tests `items_locked_chest`, `items_chest_stays_closed_until_opened`):
+
+- Eigene Wahl: Gegenstände ohne Flugbahn gleich am Ziel (220 Einheiten, aus Geschwindigkeit und Fall gerechnet), alle 8 Takte einer, Fächer in Schritten von 27 Grad um die Blickrichtung der Truhe. Ob die Blickrichtung der Engine die Vorderseite des Originals ist, ist offen (`docs/module-szene.md`).
+- Eigene Wahl: über einer verschlossenen Truhe das Bild des Schlüssels wie an Türen.
+- Animation: treasure.sct setzt Stehen = `flipopen` (50 Bilder) und Gehen = `opened`, beide ohne Schleifenkennzeichen (belegt an den Dateien). Eine Truhe hält darum Bild 0 (`AnimationSet::stand_loop`, Karte 3383), spielt beim Öffnen `flipopen` einmal und bleibt offen; eine offen angelegte zeigt `opened` (belegt `0x50d520`). Lerche, Hirsch, Lloyd und Baumgeist haben ebenfalls ein Stehen ohne Schleifenkennzeichen, laufen aber unverändert (Verhalten im Original offen). Test `items_stand_without_loop`.
+
+Offen:
+
+- `btreasure9` in 20 Räumen: das Skript ruft Funktion 170 (`0x48f690`), sie macht die Truhe unsichtbar und setzt `object_p + 28` Bit 22, damit ist sie nicht anklickbar. Wie das Original sie wieder sichtbar macht (vermutet über einen Ring), ist offen; die Engine zeigt sie deshalb weiter und lässt sie öffnen.
+- Die Engine behält Figuren nicht über einen Raumwechsel; eine ungeöffnete Truhe, die das Skript nur beim ersten Besuch anlegt, ist beim Wiederkommen weg. Das Original merkt sich den Zustand (`+0x60` wird beim Öffnen auf 15 gesetzt).
+- Der Filter beim Abwerfen (`0x50e750`: Waffen, von denen die Gruppe schon genug hat, verfallen, Bögen werden zu Köchern) ist nicht nachgebaut.
+- Ton 102 beim Kopfschütteln.
 
 ## Schlösser (`door_key.sct`)
 
@@ -138,4 +162,4 @@ Vermutet: Bedeutung der Funktionen 96, 175, 182, 202, 247, 249; Bit 0 als "ausge
 
 Eigene Regel: Anfangsausrüstung Davids; Stapeln; Reichweite beim Aufheben; Fundorte bleiben leer; Händler mit unbegrenzten Waren; Schlüssel bleiben; Lage der Fenster.
 
-Offen: `universal_inventory_p`; Merker und Lage in `door_key.sct`; verschlossene Truhen; mehrere Helden mit demselben Spezialangriff (Handbuch S. 12, hier ein Stück je Held); ob das Spiel bei offenem Kreismenü anhält (hier läuft es weiter); Story-Gegenstände an Türen und im Hintergrund benutzen (Handbuch S. 9); Gegnerausrüstung aus chartemp beim Anlegen (Aufgabe des Kampfs: `give_actor` steht bereit).
+Offen: `universal_inventory_p`; Merker und Lage in `door_key.sct`; unsichtbare Truhen (siehe Truhen); mehrere Helden mit demselben Spezialangriff (Handbuch S. 12, hier ein Stück je Held); ob das Spiel bei offenem Kreismenü anhält (hier läuft es weiter); Story-Gegenstände an Türen und im Hintergrund benutzen (Handbuch S. 9); Gegnerausrüstung aus chartemp beim Anlegen (Aufgabe des Kampfs: `give_actor` steht bereit).

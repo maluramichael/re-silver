@@ -133,11 +133,20 @@ public:
     void request_pickup(int32_t hero_actor, int32_t uid);
     int32_t pending_pickup() const { return pending_uid_; }
     void cancel_pickup() { pending_uid_ = 0, pending_actor_ = 0, pending_chest_ = 0; }
-    // Truhe öffnen (Handbuch S. 9 "Opening chests"): alles, was die Figur trägt, geht an den Helden. Sofort bzw.
-    // nach dem Hinlaufen wie beim Aufheben. Truhen sind Figuren mit Vorsilbe b ("btreasure", silver-sct
-    // characters.md), denen das Skript Gegenstände gibt (adesew11: Schriftrolle, Gold).
+    // Truhen (Handbuch S. 9 "Opening chests") sind Figuren mit Vorsilbe b ("btreasure"), denen das Skript Gegenstände
+    // gibt. Zustand in object_p+20 wie im Original: 14 zu, 11 klappt auf, 12 wirft aus, 15 offen. Verschlossen:
+    // object_p+24 Bit 12, Schlüssel in character_misc_p+0 (spires/entrance). docs/module-gegenstaende.md, "Truhen".
+    static constexpr int32_t kChestOpening = 11, kChestSpilling = 12, kChestClosed = 14, kChestOpen = 15;
+    static constexpr int32_t kChestLocked = 0x1000;
+    // Truhe mit Inhalt, die noch niemand geöffnet hat.
+    bool chest_closed(const GameSession& s, int32_t chest) const;
+    // Schlüssel (Gegenstandsnummer) einer verschlossenen Truhe, -1 ohne Schloss.
+    int chest_key(const GameSession& s, int32_t chest) const;
+    // Öffnet sofort: die Truhe klappt auf und wirft ihren Inhalt nacheinander vor sich auf den Boden (tick).
+    // Verschlossen nur mit dem Schlüssel in der Gruppe und ohne lebende Gegner, sonst schüttelt der Held den Kopf.
     bool loot(GameSession& s, int32_t hero_actor, int32_t chest);
-    void request_loot(int32_t hero_actor, int32_t chest);
+    // Öffnen nach dem Hinlaufen (wie beim Aufheben). false = verschlossen oder schon offen: nicht hinlaufen.
+    bool request_loot(GameSession& s, int32_t hero_actor, int32_t chest);
     int32_t pending_loot() const { return pending_chest_; }
     // Schlösser: Schlüssel des Ausgangs (door_key.sct), nullptr ohne Schloss.
     const DoorKey* lock_of(const GameSession& s, int exit) const;
@@ -167,6 +176,9 @@ private:
     void consume_one(ItemInstance& it);
     bool consume(GameSession& s, Actor& hero, ItemInstance& it);
     void play(GameSession& s, Actor& a, const char* anim);
+    bool may_open(GameSession& s, int32_t hero_actor, int32_t chest);
+    void tick_chests(GameSession& s);
+    void spill_one(GameSession& s, const Actor& chest);
     void picked_up(const GameSession& s, int type);
     std::string taken_key(const std::string& room, int type, const Vec3& pos) const;
     bool is_party_hero(const GameSession& s, int32_t handle) const;

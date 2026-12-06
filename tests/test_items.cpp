@@ -291,6 +291,38 @@ SILVER_TEST_DATA(items_chest_stays_closed_until_opened) {
     check(c->frame >= c->anim_frames - 1, fmt("offen: Deckel auf dem letzten Bild (%.0f)", c->frame));
 }
 
+// Verschlossene Truhe: spires/entrance Zustand 1 setzt object_p+24 Bit 12 und den Schlüssel 64 (SCRIPT_5). Ohne Schlüssel
+// bleibt sie zu, mit Schlüssel klappt sie auf (Zustand 11, 12, 15) und wirft Amulett 80 und Gold auf den Boden.
+SILVER_TEST_DATA(items_locked_chest) {
+    World w(game_dir);
+    w.s.start_in("spires/entrance", -1, 1);
+    for (int i = 0; i < 5; ++i) w.s.tick();
+    int32_t h = 0;
+    for (const auto& kv : w.s.actors())
+        if (kv.second.id == "btreasure") h = kv.first;
+    check(h != 0, "spires/entrance Zustand 1: Truhe da");
+    if (!h) return;
+    auto state = [&] { return w.s.vars().object_field(h, GameVars::kObject, GameVars::kObjectState); };
+    check(state() == ItemSystem::kChestClosed, fmt("Zustand 14 = zu (%.0f)", state()));
+    check(w.items.chest_key(w.s, h) == 64, fmt("verschlossen mit Schlüssel 64 (%.0f)", w.items.chest_key(w.s, h)));
+    for (const auto& kv : w.s.actors())
+        if (kv.second.enemy) w.s.mutable_actor(kv.first)->dead = true;
+    check(!w.items.request_loot(w.s, w.david_handle(), h), "ohne Schlüssel: nicht hinlaufen");
+    check(w.david().anim.find("/no.") != std::string::npos, "David schüttelt den Kopf: " + w.david().anim);
+    check(!w.items.loot(w.s, w.david_handle(), h) && state() == ItemSystem::kChestClosed, "bleibt zu");
+    w.items.give("david", 64);
+    check(w.items.loot(w.s, w.david_handle(), h), "mit Schlüssel offen");
+    check(state() == ItemSystem::kChestOpening, "Zustand 11 = klappt auf");
+    check(w.items.actor_items(h).size() == 2, "Inhalt fliegt erst, wenn der Deckel offen ist");
+    for (int i = 0; i < 100; ++i) w.s.tick();
+    check(state() == ItemSystem::kChestOpen, fmt("Zustand 15 = offen (%.0f)", state()));
+    check(w.items.actor_items(h).empty(), "Truhe leer");
+    check(w.api.fn_175(80) != 0, "Amulett 80 liegt am Boden");
+    check(w.api.fn_175(ItemSystem::kGold) != 0, "Gold liegt am Boden");
+    check(!w.items.party_has(w.s, 64), "SCRIPT_10 nimmt bei Zustand 11 den Schlüssel aus dem Rucksack");
+    check(!w.items.chest_closed(w.s, h), "kein zweites Öffnen");
+}
+
 // Karte 3295: Überfahrt nach Deadgate. dockside Zustand 5: der Kapitän wartet; wer ihn anspricht und 300 Gold hat, fährt
 // mit Ja nach deadgate/shipdock (Gold 300 weniger); ohne Gold sagt er es und bleibt (SCRIPT_20, silver-sct dockside).
 SILVER_TEST_DATA(items_ferry_to_deadgate) {

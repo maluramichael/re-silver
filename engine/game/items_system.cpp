@@ -503,25 +503,37 @@ bool ItemSystem::pick_up(GameSession& s, int32_t hero_actor, int32_t uid) {
     return true;
 }
 
-bool ItemSystem::loot(GameSession& s, int32_t hero_actor, int32_t chest) {
+bool ItemSystem::chest_closed(const GameSession& s, int32_t chest) const {
+    const int32_t st = s.vars().object_field(chest, GameVars::kObject, GameVars::kObjectState);
+    return st != kChestOpening && st != kChestSpilling && st != kChestOpen && !actor_items(chest).empty();
+}
+
+int ItemSystem::chest_key(const GameSession& s, int32_t chest) const {
+    if (!(s.vars().object_field(chest, GameVars::kObject, GameVars::kObjectFlags) & kChestLocked)) return -1;
+    return s.vars().object_field(chest, GameVars::kCharacterMisc, 0);
+}
+
+// Verschlossene Truhe (belegt, 0x48c580): ohne den Schlüssel oder solange Gegner da sind, schüttelt der Held den Kopf
+// (Animation 100 "no"). Den Schlüssel nimmt nicht die Engine, sondern das Raumskript (spires/entrance Skript 10).
+bool ItemSystem::may_open(GameSession& s, int32_t hero_actor, int32_t chest) {
     Actor* hero = s.mutable_actor(hero_actor);
-    if (!hero || actor_items(chest).empty()) return false;
-    const std::string key = hero_key(*hero);
-    int last = -1;
-    for (size_t i = 0; i < state_.items.size(); ++i) {
-        ItemInstance& it = state_.items[i];
-        if (it.place != ItemPlace::Actor || it.actor != chest) continue;
-        const int type = it.type, count = it.count;
-        last = type;
-        if (type == kGold || type == kQuiver || type == kFireQuiver ||
-            (info(type) && info(type)->kind == ItemKind::Thrown)) {
-            it.place = ItemPlace::Gone;
-            give(key, type, count);  // kann state_.items wachsen lassen: it nicht mehr benutzen
-        } else {
-            add_to_hero(state_.items[i], key);
-        }
-    }
-    play(s, *hero, "duck");
+    if (!hero || !chest_closed(s, chest)) return false;
+    const int key = chest_key(s, chest);
+    if (key < 0) return true;
+    bool enemies = false;
+    for (const auto& kv : s.actors()) enemies = enemies || (kv.second.enemy && !kv.second.dead);
+    if (!enemies && party_item_of_type(s, key)) return true;
+    hero->path.clear();
+    hero->path_index = 0;
+    play(s, *hero, "no");
+    log_line("Gegenstände: Truhe verschlossen (Schlüssel %d%s)", key, enemies ? ", Gegner im Raum" : "");
+    return false;
+}
+
+bool ItemSystem::loot(GameSession& s, int32_t hero_actor, int32_t chest) {
+    if (pending_chest_ == chest) cancel_pickup();
+    if (!may_open(s, hero_actor, chest)) return false;
+    s.vars().set_object_field(chest, GameVars::kObject, GameVars::kObjectState, kChestOpening);
     // Die Truhe klappt auf (Stehanimation flipopen des Figurenskripts, einmal) und bleibt offen (#3383).
     Actor* c = s.mutable_actor(chest);
     if (c && c->set && !c->set->stand_loop && !c->set->stand.empty() && !c->moving()) {
@@ -532,15 +544,60 @@ bool ItemSystem::loot(GameSession& s, int32_t hero_actor, int32_t chest) {
         c->hold = true;
         c->state = ActorState::Action;
     }
-    if (last >= 0) picked_up(s, last);
-    if (pending_chest_ == chest) cancel_pickup();
     return true;
 }
 
-void ItemSystem::request_loot(int32_t hero_actor, int32_t chest) {
+// Ein Gegenstand fliegt aus der Truhe (belegt, 0x50d230: einzeln, im Fächer vor der Truhe; 0x512620: Abwurf mit
+// Anfangsgeschwindigkeit 3 vorwärts und 20 aufwärts, Fall 0,55 je Takt, daraus rund 220 Einheiten Weite). Ohne
+// Flugbahn: er liegt gleich am Ziel (eigene Wahl).
+void ItemSystem::spill_one(GameSession& s, const Actor& chest) {
+    const int left = int(actor_items(chest.handle).size());
+    for (ItemInstance& it : state_.items) {
+        if (it.place != ItemPlace::Actor || it.actor != chest.handle) continue;
+        // Reihenfolge der Winkel (eigene Wahl): der letzte gerade vor die Truhe, die anderen abwechselnd daneben.
+        const float a = (chest.yaw + float(left / 2 * (left % 2 ? 1 : -1)) * 27.0f) * 3.14159265f / 180.0f;
+        Vec3 p = chest.position + Vec3{std::sin(a) * 220.0f, 0, std::cos(a) * 220.0f};
+        Vec3 g;
+        p = s.room().mesh.ground(p, g) && std::fabs(g.y - chest.position.y) < 300 ? g : chest.position;
+        it.place = ItemPlace::Ground;
+        it.equipped = false;
+        it.actor = 0;
+        it.room = s.room().name;
+        it.pos = p;
+        return;
+    }
+}
+
+void ItemSystem::tick_chests(GameSession& s) {
+    for (const auto& kv : s.actors()) {
+        const Actor& c = kv.second;
+        if (c.id.empty() || (c.id[0] != 'b' && c.id[0] != 'B')) continue;
+        const int32_t st = s.vars().object_field(c.handle, GameVars::kObject, GameVars::kObjectState);
+        auto next = [&](int32_t v) { s.vars().set_object_field(c.handle, GameVars::kObject, GameVars::kObjectState, v); };
+        if (st == kChestOpening) {
+            if (c.frame >= std::min(14.0f, float(c.anim_frames) - 1.0f)) next(kChestSpilling);  // belegt: ab Bild 14
+        } else if (st == kChestSpilling) {
+            if (actor_items(c.handle).empty()) next(kChestOpen);
+            else if (s.ticks() % 8 == 0) spill_one(s, c);  // Original: zufällig 0 bis 15 Takte Abstand
+        } else if (st == kChestOpen && !c.hold && c.set && !c.set->walk.empty()) {
+            // Schon offen angelegt (verdante/temple, Zustand 15): Animation "opened" (Platz Gehen, belegt 0x50d520).
+            Actor* m = s.mutable_actor(c.handle);
+            m->anim = c.set->walk;
+            m->anim_frames = c.set->walk_frames ? c.set->walk_frames : 1;
+            m->frame = float(m->anim_frames) - 1.0f;
+            m->one_shot = true;
+            m->hold = true;
+            m->state = ActorState::Action;
+        }
+    }
+}
+
+bool ItemSystem::request_loot(GameSession& s, int32_t hero_actor, int32_t chest) {
     cancel_pickup();
+    if (!may_open(s, hero_actor, chest)) return false;
     pending_actor_ = hero_actor;
     pending_chest_ = chest;
+    return true;
 }
 
 void ItemSystem::request_pickup(int32_t hero_actor, int32_t uid) {
@@ -765,6 +822,7 @@ void ItemSystem::tick(GameSession& s) {
         }
         drop_all(s, it.actor, p->second);
     }
+    tick_chests(s);
     // Aufheben nach dem Hinlaufen.
     if (pending_uid_) {
         const ItemInstance* it = state_.find(pending_uid_);
