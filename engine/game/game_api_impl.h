@@ -114,6 +114,14 @@ public:
     int32_t create_enemy(int32_t enemy_type, int32_t id, int32_t position_ptr, int32_t face) override;
     int32_t char_attack(int32_t src_char, int32_t dest_char) override;
 
+    // ---- Laufgruppen (game/group_api.cpp) ----
+    int32_t alloc_space_in_general_heap() override;             // 98
+    int32_t fn_4(int32_t group, int32_t char_ptr) override;     // group_add_char
+    int32_t fn_45(int32_t group) override;                      // is_group_standing
+    int32_t fn_46(int32_t group, int32_t door) override;        // group_walk_to_door
+    int32_t fn_69(int32_t group) override;                      // group_free
+    int32_t fn_99(int32_t group, int32_t position_ptr) override;  // group_walk_to_pos
+
     // ---- Effekte (game/magic.h; Umsetzung in game/magic_api.cpp) ----
     int32_t fn_30(int32_t a0, int32_t a1) override;
     int32_t set_door_particle_effect(int32_t door_num, int32_t intensity, int32_t type, int32_t time_length) override;
@@ -187,6 +195,8 @@ private:
     void handled(uint32_t function);
     int32_t placeholder(uint32_t function, const int32_t* args, size_t argc);
     bool past_line(int32_t line_ptr, const Vec3& p);               // 138, 299
+    std::vector<Actor*> group_members(int32_t group);              // game/group_api.cpp
+    void group_walk(int32_t group, const Vec3& target);            // 46, 99
     int32_t item(uint32_t function, const int32_t* args, size_t argc);  // Gegenstände: ItemSink, sonst Platzhalter
     std::string str(int32_t ptr) const;
     std::string room_key(int32_t zone, int32_t room) const;  // "gebiet/raum" in Kleinbuchstaben (game/story_api.cpp)

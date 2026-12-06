@@ -510,7 +510,7 @@ SILVER_TEST_DATA(magic_draw_occlusion) {
 SILVER_TEST_DATA(magic_enemy_cast) {
     GameData data(game_dir);
     GameSession s(data);
-    s.start_in("gno/boilarea", 0);
+    s.start_in("gno/boilarea", 0, 2);  // Zustand 2: ohne die Tür-Szene des ersten Besuchs (game_group_walk)
     MagicSystem& m = s.magic();
     const GameDatabase& db = m.db();
     int casters = 0;

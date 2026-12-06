@@ -83,7 +83,7 @@ Bedient von `GameApiImpl` (Bedeutung nach silver-sct, vermutet, wo nicht anders 
 | Dialoge | 75 und Verwandte über `DialogRunner` | `docs/module-dialoge.md` |
 | Kampf | 1, 2, 13, 15, 19, 25, 47, 55, 67, 72, 81, 92, 129, 150, 151, 199, 210, 214, 263, 266 über `CombatSystem` (Funktionen ohne eigene Methode erst an `CombatSink::script_call`, 174 ohne Gegenstände-Baustein ebenfalls) | `docs/module-kampf.md` |
 
-Alles andere geht an `NullApi::unhandled` (zählt, Standardwerte, Zufall und Zeitgeber aus `engine/script/null_api.h`) und erscheint am Ende im Log (`Skriptfunktionen ohne Umsetzung`). Die Platzhalter zählen dort mit. Häufig ohne Umsetzung (30 Räume je 100 Takte: 2.011 Aufrufe): 138, 211 (Zufall, absichtlich NullApi), 297/213 (Zeitgeber, NullApi), 13, 19, 106, 288.
+Alles andere geht an `NullApi::unhandled` (zählt, Standardwerte, Zufall und Zeitgeber aus `engine/script/null_api.h`) und erscheint am Ende im Log (`Skriptfunktionen ohne Umsetzung`). Die Platzhalter zählen dort mit. Häufig ohne Umsetzung (30 Räume je 100 Takte: 1.650 Aufrufe): 211 (Zufall, absichtlich NullApi), 297/213 (Zeitgeber, NullApi), 13, 19, 106, 288.
 
 Raumzustand: `GameVars` lebt über das ganze Spiel; Raumfelder je "gebiet/raum". Beim Betreten setzt der Kern `door_restriction_p` auf 0 (eigene Wahl: der Zeiger zeigte sonst in die Daten des vorigen Raums), `scene_counter` und `time` zählen je Takt (vermutet).
 
@@ -149,7 +149,7 @@ Belegt (Test oder Daten): Startraum davhouse mit `room_state` 1 aus levels.sct i
 
 Vermutet: Wörter der Raumtabelle als Anfangswerte der Raumfelder; Bedeutung der bedienten Funktionen nach Katalog (Tabelle oben); Rückgabe von `play_bgm`; Wiederholen bei `play_2d_anim`; Lautstärke in sfxdefs Wort 3; Porträtwahl.
 
-Offen: Startraum in der Exe und was davor läuft; echte Figurnummern (charstat.sct, engine/gamedata); Nullrichtung und Drehsinn der Gradzahlen in `create_char`; Bedeutung von Eingabesystem 2 und 4, `set_scene_overwrite_act`, Funktion 138, 13, 19, 106, 288; Merker (viertes Argument) von `play_2d_anim`; Umweg in gno/boilarea; Lauf auf dem XP-Testrechner (in der Werkstatt).
+Offen: Startraum in der Exe und was davor läuft; echte Figurnummern (charstat.sct, engine/gamedata); Nullrichtung und Drehsinn der Gradzahlen in `create_char`; Bedeutung von Eingabesystem 2 und 4, `set_scene_overwrite_act`, Funktion 13, 19, 106, 288; Merker (viertes Argument) von `play_2d_anim`; Umweg in gno/boilarea; Lauf auf dem XP-Testrechner (in der Werkstatt).
 
 ## Nächste Schritte
 

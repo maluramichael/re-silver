@@ -887,13 +887,6 @@ bool GameApiImpl::past_line(int32_t line_ptr, const Vec3& p) {
 
 // 138 is_party_in_box (Exe 0x49f0c0): der erste Held hinter der Schwelle.
 int32_t GameApiImpl::fn_138(int32_t line_ptr) {
-    // ponytail: bisher nur im Finale (Thronsaal und outro). Überall eingeschaltet startet z. B. gno/boilarea beim
-    // Überschreiten ihre Tür-Szene, die auf die noch fehlenden Gruppenbefehle (4, 45, 46, 98, 99) wartet und dort
-    // hängt (71 Räume benutzen 138). Mit den Gruppenbefehlen fällt diese Abfrage weg.
-    if (!s_.room_ || (s_.room_->name != "palace/s_throne" && s_.room_->name.compare(0, 6, "outro/") != 0)) {
-        const int32_t a[] = {line_ptr};
-        return NullApi::unhandled(138, a, 1);
-    }
     handled(138);
     for (const PartyMember& m : s_.party_)
         if (const Actor* a = s_.actor(m.handle))

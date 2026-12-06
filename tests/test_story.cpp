@@ -486,7 +486,7 @@ SILVER_TEST_DATA(story_map) {
         if (places[i].room == "haven/h_campbt") camp = int(i);
     }
     GameSession s(data);
-    s.start_in("gno/boilarea");
+    s.start_in("gno/boilarea", -1, 2);  // Zustand 2: ohne die Tür-Szene des ersten Besuchs (game_group_walk)
     for (int i = 0; i < 5; ++i) s.tick();
     check(!s.travel(turt), "ohne Karte keine Reise");
     s.story().give_map();

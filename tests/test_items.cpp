@@ -211,7 +211,7 @@ SILVER_TEST_DATA(items_consume) {
 // erneutes Hinlegen beim Wiederbetreten bleibt aus.
 SILVER_TEST_DATA(items_ground_pickup) {
     World w(game_dir);
-    w.s.start_in("gno/boilarea");
+    w.s.start_in("gno/boilarea", -1, 2);  // Zustand 2: ohne die Tür-Szene des ersten Besuchs (game_group_walk)
     const int32_t d = w.david_handle();
     const Vec3 start = w.david().position;
     // Ziel: ein Punkt 300 Einheiten neben David auf dem Laufnetz.

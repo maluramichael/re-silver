@@ -34,6 +34,7 @@ const Actor* find_id(const GameSession& s, const std::string& id) {
     return nullptr;
 }
 
+// gno/boilarea in Zustand 2: ohne die Tür-Szene des ersten Besuchs (game_group_walk).
 // Erster Ausgang mit Ziel, der nicht gesperrt ist.
 const RoomExit* usable_exit(const GameSession& s) {
     for (const RoomExit& e : s.room().exits)
@@ -105,7 +106,7 @@ SILVER_TEST_DATA(game_room_scripts) {
     check(j && j->set && j->set->model == "chars/janitor/janitor.chr", "NJANITOR: Modell chars/janitor/janitor.chr");
     check(s.actors().size() >= 2, fmt("%.0f Figuren im Raum", double(s.actors().size())));
     check(s.handled_counts().count(147) == 1, "create_char bedient");
-    s.start_in("gno/boilarea");
+    s.start_in("gno/boilarea", -1, 2);
     for (int i = 0; i < 200; ++i) s.tick();
     std::printf("     gno/boilarea nach 200 Takten: %zu Figuren, %zu Raumanimationen\n", s.actors().size(),
                 s.room_anims().size());
@@ -115,7 +116,7 @@ SILVER_TEST_DATA(game_room_scripts) {
 SILVER_TEST_DATA(game_walk) {
     GameData data(game_dir);
     GameSession s(data);
-    s.start_in("gno/boilarea");
+    s.start_in("gno/boilarea", -1, 2);
     const Actor* d = s.primary_actor();
     check(d != nullptr, "David im Raum");
     if (!d) return;
@@ -146,7 +147,7 @@ SILVER_TEST_DATA(game_walk) {
     check(ticks > expect * 0.8f && ticks < expect * 1.3f + 5, fmt("Dauer passt zur Gehgeschwindigkeit (erwartet %.0f)", expect));
     // Laufen ist schneller.
     GameSession r(data);
-    r.start_in("gno/boilarea");
+    r.start_in("gno/boilarea", -1, 2);
     r.submit(Command::move_to(target, true));
     int run_ticks = 0;
     for (; run_ticks < 2000; ++run_ticks) {
@@ -156,7 +157,7 @@ SILVER_TEST_DATA(game_walk) {
     check(run_ticks < ticks, fmt("Laufen %.0f Takte statt %.0f", run_ticks, ticks));
     // Bewegen in Richtung (modernes Schema): gleitet auf dem Boden.
     GameSession m(data);
-    m.start_in("gno/boilarea");
+    m.start_in("gno/boilarea", -1, 2);
     const Vec3 p0 = m.primary_actor()->position;
     for (int i = 0; i < 40; ++i) {
         m.submit(Command::move_dir({1, 0, 0}, false));
@@ -177,7 +178,7 @@ SILVER_TEST_DATA(game_speed_per_second) {
     for (const Vec3& dir : dirs) {
         for (int mode = 0; mode < 2; ++mode) {
             GameSession s(data);
-            s.start_in("gno/boilarea");
+            s.start_in("gno/boilarea", -1, 2);
             const Vec3 p0 = s.primary_actor()->position;
             for (int i = 0; i < kTicksPerSecond; ++i) {
                 s.submit(Command::move_dir(dir, mode == 1));
@@ -196,7 +197,7 @@ SILVER_TEST_DATA(game_speed_per_second) {
 SILVER_TEST_DATA(game_exit) {
     GameData data(game_dir);
     GameSession s(data);
-    s.start_in("gno/boilarea");
+    s.start_in("gno/boilarea", -1, 2);
     const RoomExit* e = usable_exit(s);
     check(e != nullptr, "gno/boilarea hat einen offenen Ausgang");
     if (!e) return;
@@ -220,10 +221,10 @@ SILVER_TEST_DATA(game_exit) {
 
     // Jeder Ausgang von gno/boilarea führt vom Startpunkt aus in sein Ziel.
     GameSession probe(data);
-    probe.start_in("gno/boilarea");
+    probe.start_in("gno/boilarea", -1, 2);
     for (const RoomExit& ex : probe.room().exits) {
         GameSession t(data);
-        t.start_in("gno/boilarea");
+        t.start_in("gno/boilarea", -1, 2);
         const Vec3 from = t.primary_actor()->position;
         NavPath p = t.room().mesh.find_path(from, ex.walk_to);
         t.submit(Command::use_exit(ex.exit, false));
@@ -260,12 +261,40 @@ SILVER_TEST_DATA(game_random_rooms) {
     std::printf("     %d Figuren angelegt, %llu Aufrufe ohne eigene Umsetzung\n", created, (unsigned long long)unhandled);
 }
 
+// Tür-Szene in gno/boilarea (Skript 8): 138 löst sie aus, zwei Imps kommen herein, laufen als Gruppe zu einer Lage
+// (98, 4, 99), dann hinaus (46), 45 wartet darauf, 69 gibt die Gruppe frei und die Eingabe geht wieder auf 1.
+SILVER_TEST_DATA(game_group_walk) {
+    GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("gno/boilarea");
+    int locked = -1, freed = -1;
+    float imp_walk = 0;
+    std::map<int32_t, Vec3> first_seen;
+    for (int t = 0; t < 3000 && freed < 0; ++t) {
+        s.tick();
+        if (s.input_system() == 2 && locked < 0) locked = t;
+        if (s.input_system() == 1 && locked >= 0) freed = t;
+        for (const auto& kv : s.actors())
+            if (lower_ascii(kv.second.id) == "nimp") {
+                first_seen.emplace(kv.first, kv.second.position);
+                imp_walk = std::max(imp_walk, dist_xz(kv.second.position, first_seen[kv.first]));
+            }
+    }
+    check(locked >= 0 && freed > locked, fmt("Szene gesperrt ab Takt %.0f, frei ab Takt %.0f", locked, freed));
+    check(first_seen.size() == 2 && imp_walk > 500, fmt("%.0f Imps, weitester Weg %.0f", double(first_seen.size()), imp_walk));
+    s.tick();
+    check(find_id(s, "nimp") == nullptr, "Imps wieder entfernt");
+    auto calls = s.vm().stats().calls_per_function;
+    check(calls[98] == 1 && calls[4] == 2 && calls[99] == 1 && calls[46] == 1 && calls[45] >= 1 && calls[69] == 1,
+          fmt("98, 4, 99, 46 und 69 je Szene, 45 %.0f mal", double(calls[45])));
+}
+
 // Zwei Läufe mit derselben Befehlsfolge ergeben denselben Zustand.
 SILVER_TEST_DATA(game_determinism) {
     GameData data(game_dir);
     auto run = [&](bool commands) {
         GameSession s(data);
-        s.start_in("gno/boilarea");
+        s.start_in("gno/boilarea", -1, 2);
         const Vec3 p = s.primary_actor()->position;
         for (int t = 0; t < 400; ++t) {
             if (commands && t == 5) s.submit(Command::move_to(p + Vec3{200, 0, 300}, false));
@@ -287,7 +316,7 @@ SILVER_TEST_DATA(game_determinism) {
 SILVER_TEST_DATA(game_party) {
     GameData data(game_dir);
     GameSession s(data);
-    s.start_in("gno/boilarea");
+    s.start_in("gno/boilarea", -1, 2);
     s.add_hero("hbeth");
     s.add_hero("hcagen");
     check(s.party().size() == 3, "drei Helden");
@@ -321,7 +350,7 @@ SILVER_TEST_DATA(game_party) {
 SILVER_TEST_DATA(game_input) {
     GameData data(game_dir);
     GameSession s(data);
-    s.start_in("gno/boilarea");
+    s.start_in("gno/boilarea", -1, 2);
     ClassicInput in;
     InputFrame f;
     // Ein Bodenpunkt im Bild ohne Ausgang darunter.

@@ -48,7 +48,7 @@ struct Arena {
     GameSession s;
     CombatSystem* cs;
     explicit Arena(const GameData& data) : s(data) {
-        s.start_in("gno/boilarea");
+        s.start_in("gno/boilarea", -1, 2);  // Zustand 2: ohne die Tür-Szene des ersten Besuchs (game_group_walk)
         cs = s.combat();
         for (int i = 0; i < 5; ++i) s.tick();
     }
