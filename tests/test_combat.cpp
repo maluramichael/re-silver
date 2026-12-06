@@ -163,7 +163,7 @@ SILVER_TEST_DATA(combat_reach) {
     // Drehung um 180 Grad) trifft.
     Arena c(data);
     c.cs->set_always_hit(true);
-    const int32_t back = c.spawn(180, 180);
+    c.spawn(180, 180);
     const float yaw0 = c.david().yaw;
     Command q = Command::act(Command::Action::Slash, 0);
     q.has_point = true;
@@ -209,8 +209,11 @@ SILVER_TEST_DATA(combat_defense) {
     const int32_t g = a.spawn(170);
     const int hp0 = a.david().hp;
     int32_t r = 0;
-    const int32_t args[] = {g, a.david().handle};
-    a.cs->script_call(13, args, 3, r);  // Grunt: char_play_attack_anim(Grunt, 28, ...) als echter Hieb
+    // Grunt: char_play_attack_anim(Grunt, 28, Lage Davids) als echter Hieb.
+    const int32_t david_pos = GameApiImpl::kPosBase + (a.david().handle - GameApiImpl::kActorBase);
+    const int32_t args[] = {g, attack_code::kQuick, david_pos};
+    a.cs->script_call(13, args, 3, r);
+    check(a.count(CombatEvent::Swing, g) == 1, "Skriptfunktion 13: der Grunt holt aus");
     a.cs->attack(g, a.david().handle, 0);
     for (int i = 0; i < 30; ++i) {
         a.s.submit(Command::act(Command::Action::Shield, 0));
