@@ -16,6 +16,7 @@
 #include "assets/game_data.h"
 #include "assets/script.h"
 #include "check.h"
+#include "game/char_script.h"
 #include "game/combat.h"
 #include "core/file.h"
 #include "game/animation_set.h"
@@ -475,6 +476,9 @@ SILVER_TEST_DATA(story_movies_end) {
     sinks.movie = &sink;
     GameSession s(data, sinks);
     s.start_in("outro/e_onship", -1, 1);
+    s.add_hero("hsekune");  // Gruppe wie im Spiel: VAR_1 und VAR_2 des Raumskripts sind die Gefährten, nicht David
+    s.add_hero("hjug");
+    s.debug_goto("outro/e_onship", 1);  // Raum neu betreten: SCRIPT_7 liest die Gruppe beim Laden
     Driver d(s);
     d.auto_movies = false;
     d.run(600, [&] { return !s.story().movie().empty(); });
@@ -487,14 +491,12 @@ SILVER_TEST_DATA(story_movies_end) {
           "während des Films kein Takt, MovieActive = 1");
     s.finish_movie();
     check(s.vars().global(active) == 0, "Film zu Ende: MovieActive = 0");
-    // Die Figuren erreichen ihre Plätze über Befehlslisten (277, noch nicht gebaut): VAR_9 und VAR_8 per Werkzeug.
-    d.each = [](Driver& dd) {
-        // Datenwörter 9 und 8 sind VAR_9 und VAR_8 (die Befehlslisten VAR_22 und VAR_23 zeigen auf diese Adressen).
-        if (!dd.data(9)) dd.s.debug_set_script_var(9, 1);
-        if (!dd.data(8)) dd.s.debug_set_script_var(8, 1);
-    };
+    // Die Figuren erreichen ihre Plätze über Befehlslisten (277, game/char_script.h): kein Werkzeug nötig (Karte 3292).
     d.auto_movies = true;
     d.run(3000, [&] { return s.story().ended(); });
+    int halted = 0;
+    for (const PartyMember& m : s.party()) halted += s.charscripts().halted(m.handle) ? 1 : 0;
+    check(halted == 3, "alle drei Listen erreichen ihr Ende (Opcode 8, Handschlag über VAR_5 bis VAR_9)");
     check(d.movies.size() == 1 && d.movies[0] == "intro/outcomp.avi", "danach Film intro/outcomp.avi");
     check(s.story().ended() && sink.ended == 1, "end_game (38) meldet das Ende über MovieSink");
     const int64_t t1 = s.ticks();

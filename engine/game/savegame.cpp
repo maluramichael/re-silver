@@ -1,5 +1,6 @@
 #include "game/savegame.h"
 
+#include "game/char_script.h"
 #include "game/combat.h"
 #include "game/dialog_runner.h"
 #include "game/magic.h"
@@ -256,6 +257,11 @@ std::vector<uint8_t> SaveAccess::save(const GameSession& s) {
     s.story_->write_state(story);
     w.count(story.size());
     w.bytes.insert(w.bytes.end(), story.begin(), story.end());
+    // Version 7: Befehlslisten der Figuren (263, 277).
+    const std::vector<CharScripts::Entry> lists = s.charscripts_->snapshot();
+    w.count(lists.size());
+    for (const CharScripts::Entry& e : lists)
+        w.i32(e.actor), w.i32(e.head), w.i32(e.pc), w.i32(e.count), w.b(e.polling), w.b(e.halted), w.b(e.bad);
     return w.bytes;
 }
 
@@ -423,6 +429,16 @@ void SaveAccess::load(GameSession& s, ByteView state) {
         story_state = r.take(r.count(0));
         s.story_->read_state(story_state, false);  // nur prüfen
     }
+    std::vector<CharScripts::Entry> lists;
+    if (version >= 7) {
+        const size_t n = r.count(16);
+        for (size_t i = 0; i < n; ++i) {
+            CharScripts::Entry e;
+            e.actor = r.i32(), e.head = r.i32(), e.pc = r.i32(), e.count = r.i32();
+            e.polling = r.b(), e.halted = r.b(), e.bad = r.b();
+            lists.push_back(e);
+        }
+    }
     if (r.remaining() != 0) throw std::runtime_error("Spielstand: Daten hinter dem Zustand");
     if (primary < 0 || (!party.empty() && primary >= int(party.size())))
         throw std::runtime_error("Spielstand: primärer Held außerhalb der Gruppe");
@@ -487,6 +503,7 @@ void SaveAccess::load(GameSession& s, ByteView state) {
         if (has_combat && combat_state.size) s.combat_->read_state(combat_state, true);
         else s.combat_->rebuild_from_actors();
     }
+    s.charscripts_->restore(lists);
     if (has_story) {
         s.story_->read_state(story_state, true);
     } else {

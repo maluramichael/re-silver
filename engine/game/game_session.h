@@ -25,6 +25,7 @@ class GameApiImpl;
 class SaveAccess;  // game/savegame.cpp: liest und setzt den ganzen Zustand für Spielstände
 class DialogRunner;
 class MagicSystem;
+class CharScripts;
 class CombatSystem;
 class Story;  // game/story.h: Raumwechsel aus Skripten, Karte, Filme, Spielende
 struct SceneChange;
@@ -223,6 +224,7 @@ public:
     CombatSink& combat_sink() { return *sinks_.combat; }
     CombatSystem* combat() { return combat_; }
     const CombatSystem* combat() const { return combat_; }
+    CharScripts& charscripts() { return *charscripts_; }  // Befehlslisten der Figuren (game/char_script.h)
     AudioSink& audio_sink() { return *sinks_.audio; }
 
 private:
@@ -230,6 +232,7 @@ private:
     friend class SaveAccess;
     friend class DialogRunner;
     friend class MagicSystem;
+    friend class CharScripts;
     friend class CombatSystem;
     friend class Story;
 
@@ -267,6 +270,7 @@ private:
     std::unique_ptr<GameApiImpl> api_;
     std::unique_ptr<DialogRunner> dialog_;
     std::unique_ptr<MagicSystem> magic_;
+std::unique_ptr<CharScripts> charscripts_;  // Befehlslisten der Figuren (263, 277, game/char_script.h)
     std::unique_ptr<Story> story_;
     std::unique_ptr<ScriptVm> vm_;
     std::unique_ptr<Room> room_;

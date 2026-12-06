@@ -8,6 +8,7 @@
 #include "core/log.h"
 #include "game/dialog_runner.h"
 #include "game/combat.h"
+#include "game/char_script.h"
 #include "game/game_session.h"
 #include "script/vm.h"
 #include "video/room_anim.h"
@@ -238,9 +239,19 @@ int32_t GameApiImpl::is_char_handle_in_level(int32_t char_handle_id) {
     return 0;
 }
 
+// 112 get_david_char beginnt die Aufzählung der Gruppe (erster Held, David), 126 get_next_char_from_list liefert den
+// nächsten Helden, am Ende 0 (belegt: while(david) { ...; david = get_next_char_from_list() } in lmetalon/black_in,
+// palace/s_room_2, outro/e_onship SCRIPT_7 ordnet so VAR_0 David, VAR_1 und VAR_2 den Gefährten zu).
 int32_t GameApiImpl::get_david_char() {
     handled(112);
-    return s_.david_;
+    list_pos_ = 0;
+    return s_.party_.empty() ? s_.david_ : s_.party_[0].handle;
+}
+
+int32_t GameApiImpl::get_next_char_from_list() {
+    handled(126);
+    ++list_pos_;
+    return list_pos_ < s_.party_.size() ? s_.party_[list_pos_].handle : 0;
 }
 
 int32_t GameApiImpl::get_selected_hero() {
@@ -581,6 +592,14 @@ int32_t GameApiImpl::fn_253(int32_t a0, int32_t a1) {
 
 int32_t GameApiImpl::unhandled(uint32_t function, const int32_t* args, size_t argc) {
     int32_t result = 0;
+    // Befehlslisten der Figuren (game/char_script.h): 277 läuft allein dort, 263 setzt zusätzlich die KI an (Kampf).
+    if ((function == 277 || function == 263) && argc >= 2) {
+        s_.charscripts_->start(args[0], args[1], function == 277);
+        if (function == 277) {
+            handled(277);
+            return 0;
+        }
+    }
     if (s_.sinks_.combat->script_call(function, args, argc, result)) {
         handled(function);
         return result;

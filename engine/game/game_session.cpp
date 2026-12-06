@@ -6,6 +6,7 @@
 
 #include "assets/game_data.h"
 #include "core/log.h"
+#include "game/char_script.h"
 #include "game/dialog_runner.h"
 #include "game/combat.h"
 #include "game/game_api_impl.h"
@@ -65,6 +66,7 @@ GameSession::GameSession(const GameData& data, Sinks sinks)
     if (!sinks_.movie) sinks_.movie = &null_movie_;
     api_.reset(new GameApiImpl(*this));
     magic_.reset(new MagicSystem(*this));
+    charscripts_.reset(new CharScripts(*this));
     story_.reset(new Story(*this));
     vm_.reset(new ScriptVm(*api_, vars_));
     dialog_.reset(new DialogRunner(*this));
@@ -112,6 +114,7 @@ void GameSession::reset_state() {
     vm_.reset(new ScriptVm(*api_, vars_));
     room_.reset();
     actors_.clear();
+    if (charscripts_) charscripts_->clear();
     party_.clear();
     primary_ = 0;
     david_ = 0;
@@ -653,6 +656,7 @@ void GameSession::tick() {
     for (const Command& c : cmds) apply(c);
 
     sinks_.combat->tick();
+    charscripts_->tick();
     for (auto& kv : actors_) update_actor(kv.second);
     magic_->tick();
     for (auto it = actors_.begin(); it != actors_.end();) {

@@ -51,6 +51,7 @@ public:
     int32_t get_char_pos(int32_t char_ptr) override;
     int32_t get_char_handle(int32_t char_handle_id) override;
     int32_t get_david_char() override;
+    int32_t get_next_char_from_list() override;
     int32_t get_selected_hero() override;
     int32_t get_char_x(int32_t char_ptr) override;
     int32_t get_char_y(int32_t char_ptr) override;
@@ -163,6 +164,7 @@ public:
     int32_t log_string(int32_t some_string) override;
 
 private:
+    size_t list_pos_ = 0;  // Aufzählung der Gruppe (get_david_char, get_next_char_from_list)
     friend class SaveAccess;  // game/savegame.cpp
     Actor* actor(int32_t char_ptr) const;
     void handled(uint32_t function);
