@@ -1,38 +1,21 @@
 #pragma once
-// Minimaler Testrahmen: Jede tests/test_*.cpp registriert Fälle mit SILVER_TEST(name) { ... }
-// und prüft mit check(bedingung, text). Fälle bekommen das Spielverzeichnis als Argument.
-// SILVER_TEST_DATA(name): Fall braucht Spieldaten. Fehlt <spielverzeichnis>/fixed.pal (GitHub-Runner, leerer
-// Ordner), wird er übersprungen und gemeldet; alle anderen müssen bestehen (re-playbook Abschnitt 13).
-#include <string>
-#include <vector>
+// Testrahmen: re/test.h aus common/ (re-playbook Abschnitt 27), hier nur unter den Namen dieses Projekts.
+// Jede tests/test_*.cpp registriert Fälle mit SILVER_TEST(name) { ... } und prüft mit check(bedingung, text). Fälle
+// bekommen das Spielverzeichnis als game_dir. SILVER_TEST_DATA(name): Fall braucht Spieldaten; fehlt
+// <spielverzeichnis>/fixed.pal (GitHub-Runner, leerer Ordner), wird er übersprungen und gemeldet.
+// main() liefert common/src/test_main.cpp (tests/CMakeLists.txt, re_test_main):
+//   silver_test.exe <spielverzeichnis> [filter]
+// Ohne Filter entsteht test-results.json neben der Exe (Grundlage von tools/progress.py). Der Lauf begrenzt seinen
+// Speicher (SILVER_TEST_MEM_MB, Vorgabe 4096, 0 aus) und läuft im Hintergrundmodus. Im Leck-Build von
+// tools/check.ps1 läuft jeder Fall zweimal, Fälle müssen also wiederholbar sein.
+#include "re/test.h"
+
+#define SILVER_TEST RE_TEST
+#define SILVER_TEST_DATA RE_TEST_DATA
 
 namespace silver::test {
 
-using TestFn = void (*)(const std::string& game_dir);
-
-struct Registry {
-    struct Entry {
-        const char* name;
-        TestFn fn;
-        bool needs_data;
-    };
-    static std::vector<Entry>& all() {
-        static std::vector<Entry> entries;
-        return entries;
-    }
-};
-
-struct Registrar {
-    Registrar(const char* name, TestFn fn, bool needs_data) { Registry::all().push_back({name, fn, needs_data}); }
-};
-
-void check(bool ok, const std::string& what);
+using re::test::check;
+using re::test::progress;
 
 }  // namespace silver::test
-
-#define SILVER_TEST_IMPL(name, needs_data)                                        \
-    static void name(const std::string& game_dir);                               \
-    static ::silver::test::Registrar name##_registrar(#name, &name, needs_data); \
-    static void name([[maybe_unused]] const std::string& game_dir)
-#define SILVER_TEST(name) SILVER_TEST_IMPL(name, false)
-#define SILVER_TEST_DATA(name) SILVER_TEST_IMPL(name, true)

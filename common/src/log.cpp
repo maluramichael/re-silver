@@ -1,11 +1,14 @@
-#include "core/log.h"
-
+// SPDX-License-Identifier: MIT
+// Gemeinsamer Code aller Spiele-Nachbauten (re-playbook common/, HANDBUCH.md Abschnitt 27). In den Projekten ist das
+// eine Kopie: nicht dort ändern, sondern hier, und mit tools/sync-common.ps1 holen.
 #include <windows.h>
 
 #include <cstdarg>
 #include <cstdio>
 
-namespace silver {
+#include "re/log.h"
+
+namespace re {
 namespace {
 FILE* g_log = nullptr;
 }
@@ -29,4 +32,4 @@ void log_line(const char* fmt, ...) {
     }
 }
 
-}  // namespace silver
+}  // namespace re

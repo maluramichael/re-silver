@@ -1,4 +1,4 @@
-// Das Testprogramm steckt in einem Job Object mit Speichergrenze (mem_limit.h, re-playbook Abschnitt 18).
+// Das Testprogramm steckt in einem Job Object mit Speichergrenze (re/mem_limit.h, re-playbook Abschnitt 18).
 #include <windows.h>
 
 #include "check.h"

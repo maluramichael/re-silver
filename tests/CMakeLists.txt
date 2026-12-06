@@ -7,3 +7,5 @@ target_compile_definitions(silver_test PRIVATE SILVER_SOURCE_DIR="${CMAKE_SOURCE
 target_link_libraries(silver_test PRIVATE shell32)
 # Konsolenprogramm, Subsystem-Version 5.01 für XP.
 set_target_properties(silver_test PROPERTIES LINK_FLAGS "/SUBSYSTEM:CONSOLE,5.01")
+# main() des Testrahmens aus common/: Pflichtdatei fixed.pal, Vorgabe für den Spielordner ist der aktuelle Ordner.
+re_test_main(silver_test SILVER fixed.pal .)

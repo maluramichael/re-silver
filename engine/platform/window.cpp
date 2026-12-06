@@ -2,12 +2,12 @@
 
 #include <windowsx.h>
 
-#include <cstdlib>
 #include <cstring>
 #include <stdexcept>
 
 #include "gfx/surface.h"
 #include "gfx/viewport.h"
+#include "re/background.h"
 
 namespace silver {
 namespace {
@@ -41,10 +41,7 @@ bool same_rect(const RECT& a, const RECT& b) {
 }
 }  // namespace
 
-bool background_mode() {
-    const char* v = std::getenv("SILVER_BACKGROUND");
-    return v && *v && std::strcmp(v, "0") != 0;
-}
+bool background_mode() { return re::background_mode("SILVER_BACKGROUND"); }
 
 Window::Window(const std::string& title, int client_width, int client_height) {
     enable_dpi_awareness_once();
