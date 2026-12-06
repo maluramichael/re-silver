@@ -925,7 +925,7 @@ void CombatSystem::tick() {
         default: break;
         }
         if (is_primary(a->handle)) update_player(f, *a);
-        else if ((f.forced || f.ai) && now >= f.next_think &&
+        else if (!f.halted && (f.forced || f.ai) && now >= f.next_think &&
                  (f.forced || side(a->handle) != Side::Foe || !s_->enemies_paused())) {
             think(f, *a);
             f.next_think = now + kThinkTicks;
@@ -1015,6 +1015,21 @@ bool CombatSystem::script_call(uint32_t function, const int32_t* args, size_t ar
         return true;
     case 2:  // fn_2(Figur): KI an, die Figur greift an (davhouse: die zwei übrigen Grunts nach Fuges Abgang)
         if (fa(f, a) && !boss_released(*f, *a)) f->ai = true, f->alarmed = true;
+        return true;
+    // 201 und 218 (Exe 0x451df0, 0x452020): alle Gegner (Liste der Vorsilbe f) anhalten und wieder loslassen; die Exe
+    // schaltet dazu ihre Verhaltensmodule ab und merkt sich, welche liefen. havenadd rettet so David vor dem Tod,
+    // während der Großvater spricht. Neu angelegte Gegner sind nicht angehalten.
+    case 201:
+    case 218:
+        for (auto& kv : fighters_) {
+            Actor* x = actor(kv.first);
+            if (!x || !x->prefix('f')) continue;
+            kv.second.halted = function == 201;
+            if (function != 201) continue;
+            x->path.clear();
+            x->path_index = 0;
+            if (kv.second.phase == Phase::Attack || kv.second.phase == Phase::Ranged) kv.second.phase = Phase::Idle;
+        }
         return true;
     case 72:  // freeze_enemy(Figur): KI aus (aftastep: Leutnants warten auf das Skript)
         if (fa(f, a)) f->ai = false, f->alarmed = false, a->engaged = f->forced;

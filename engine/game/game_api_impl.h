@@ -87,6 +87,7 @@ public:
     int32_t get_char_item_if_equiped(int32_t char_ptr, int32_t item_type) override;
     int32_t fn_141(int32_t char_ptr, int32_t handle_kind) override;
     int32_t fn_142() override;
+    int32_t fn_207(int32_t predicate, int32_t action, int32_t value, int32_t position_ptr) override;
     int32_t fn_209(int32_t line_ptr) override;
     int32_t set_input_sys_2_if_pos_occupied(int32_t position_ptr, int32_t speed) override;  // 287
     int32_t fn_288(int32_t target_ptr, int32_t speed) override;

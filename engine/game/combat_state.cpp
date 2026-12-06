@@ -13,7 +13,7 @@
 namespace silver::game {
 namespace {
 
-constexpr uint32_t kCombatStateVersion = 2;  // 2: zweites Leben der Endgegner
+constexpr uint32_t kCombatStateVersion = 3;  // 2: zweites Leben der Endgegner, 3: angehaltene Gegner (201)
 
 class Out {
 public:
@@ -90,6 +90,7 @@ void CombatSystem::write_state(std::vector<uint8_t>& out) const {
         o.i64(f.pending_until);
         o.i32(f.hits_taken), o.i32(f.hits_dealt);
         o.b(f.second_life);
+        o.b(f.halted);
     }
 }
 
@@ -129,6 +130,7 @@ void CombatSystem::read_state(ByteView view, bool apply) {
         f.pending_until = in.i64();
         f.hits_taken = in.i32(), f.hits_dealt = in.i32();
         if (version >= 2) f.second_life = in.b();
+        if (version >= 3) f.halted = in.b();
         if (fighters.count(f.handle)) throw std::runtime_error("Kampf im Spielstand: Kämpfer doppelt");
         fighters[f.handle] = f;
     }

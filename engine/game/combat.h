@@ -77,6 +77,7 @@ struct Fighter {
     int32_t type = 0;             // set_char_type, 0 = nicht gesetzt
     bool ai = true;               // eigenes Verhalten (Gegner, Gefährten); fn_1(x, -1) und freeze_enemy halten an
     bool alarmed = false;         // hat einen Gegner bemerkt oder wurde freigelassen (fn_2): sucht im ganzen Raum
+    bool halted = false;          // 201: ein Skript hat alle Gegner angehalten, bis 218
     int32_t forced = 0;           // char_attack: Ziel, bis fn_214
     int32_t target = 0;           // aktuelles Ziel der KI
     int weapon = -1, shield = -1, ranged = -1;  // Gegenstandsnummern (weapons.sct), -1 keiner
