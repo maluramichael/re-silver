@@ -20,11 +20,10 @@
 #include "assets/room_data.h"
 #include "assets/room_pak.h"
 #include "assets/sprite_sheet.h"
-#include "audio/audio_device.h"
-#include "audio/sound_table.h"
 #include "core/file.h"
 #include "core/log.h"
 #include "game/dialog_runner.h"
+#include "game/game_audio.h"
 #include "game/combat.h"
 #include "game/game_session.h"
 #include "game/input.h"
@@ -46,71 +45,6 @@ namespace silver {
 using namespace silver::game;
 
 namespace {
-
-// ---------------------------------------------------------------------------------------------------------
-// Ton: AudioSink über AudioDevice und die Tontabelle aus sfxdefs.sct (docs/module-ton.md).
-
-class DeviceAudio : public AudioSink {
-public:
-    DeviceAudio(AudioDevice& dev, const GameData& data) : dev_(dev), dev_data_(data) {
-        try {
-            table_ = load_sound_table(data);
-        } catch (const std::exception& e) {
-            log_line("Tontabelle: %s", e.what());
-        }
-    }
-    void play_file(int32_t handle, const std::string& name, bool, const Vec3&) override {
-        SoundParams p;
-        const SoundHandle h = dev_.play(sound_file(name), p);
-        if (h) handles_[handle] = h;
-    }
-    void play_sound(int32_t handle, int32_t set, int32_t number, bool loop, bool, const Vec3&) override {
-        const SoundEntry* e = table_.entry(set, number);
-        if (!e || e->variants.empty()) return;
-        const SoundVariant& v = e->variants[e->random ? size_t(std::rand()) % e->variants.size() : 0];
-        if (v.name.empty()) return;
-        SoundParams p;
-        p.loop = loop;
-        // Wort 3 als Lautstärke (vermutet), 100 = voll.
-        p.volume = std::max(0.1f, std::min(1.0f, float(v.volume) / 100.0f));
-        const SoundHandle h = dev_.play(sound_file(v.name), p);
-        if (h) handles_[handle] = h;
-    }
-    void stop_sound(int32_t handle) override {
-        auto it = handles_.find(handle);
-        if (it != handles_.end()) dev_.stop(it->second), handles_.erase(it);
-    }
-    void set_volume(int32_t handle, int32_t volume) override {
-        auto it = handles_.find(handle);
-        if (it != handles_.end()) dev_.set_volume(it->second, std::max(0, volume) / 100.0f);
-    }
-    void play_music(const std::string& name) override {
-        if (name.empty()) dev_.stop_music();
-        else dev_.play_music(name);
-    }
-    void play_speech(int32_t handle, const std::string& path) override {
-        SoundParams p;
-        p.category = SoundCategory::Speech;
-        const SoundHandle h = dev_.play(path, p);
-        if (h) handles_[handle] = h;
-    }
-    void stop_room_sounds() override {
-        for (auto& kv : handles_) dev_.stop(kv.second);
-        handles_.clear();
-    }
-    void play_named(const std::string& name, bool, const Vec3&) override {
-        if (!file_exists(dev_data_.path(sound_file(name)))) return;
-        SoundParams p;
-        p.volume = 0.8f;
-        dev_.play(sound_file(name), p);
-    }
-
-private:
-    AudioDevice& dev_;
-    const GameData& dev_data_;
-    SoundTable table_;
-    std::map<int32_t, SoundHandle> handles_;
-};
 
 // ---------------------------------------------------------------------------------------------------------
 // Darstellung: eigenes Raumarchiv (der Hintergrund wird für die Raumanimationen geändert), Figuren, Animationen.
@@ -350,9 +284,9 @@ constexpr int64_t kGameOverDelayTicks = 40;  // Todesanimation des letzten Helde
 }  // namespace
 
 struct GameView::Impl {
-    Impl(const GameData& d, AudioDevice* device)
+    Impl(const GameData& d, SoundOutput* sound)
         : data(d), db(load_game_database(d)), items(db, load_items_data(d)),
-          audio(device ? new DeviceAudio(*device, d) : nullptr), session(d, sinks_for(audio.get(), &items, &bot)),
+          audio(sound ? new GameAudio(*sound, d) : nullptr), session(d, sinks_for(audio.get(), &items, &bot)),
           assets(d), hud(assets), cursor(assets.sprites("mouse")), renderer(new GameRenderer(d)), dialog_view(assets),
           items_ui(d, assets, items), map_overlay(assets) {
         for (const std::string& w : items.data().warnings) log_line("Gegenstände: %s", w.c_str());
@@ -385,7 +319,7 @@ struct GameView::Impl {
     const GameData& data;
     const GameDatabase db;
     ItemSystem items;
-    std::unique_ptr<DeviceAudio> audio;
+    std::unique_ptr<GameAudio> audio;
     CombatBot bot;  // vor der Session: sie bekommt ihn als DialogSink
     GameSession session;
     ui::UiAssets assets;
@@ -404,7 +338,7 @@ struct GameView::Impl {
     int64_t dead_ticks = 0;  // Takte seit dem Tod der Gruppe
 };
 
-GameView::GameView(const GameData& data, AudioDevice* audio) : impl_(new Impl(data, audio)) {}
+GameView::GameView(const GameData& data, SoundOutput* sound) : impl_(new Impl(data, sound)) {}
 GameView::~GameView() = default;
 
 GameSession& GameView::session() { return impl_->session; }
@@ -459,6 +393,14 @@ void GameView::set_modern_controls(bool modern, bool magic_modern) {
 }
 
 void GameView::set_combat_bot(bool on) { impl_->bot_on = on; }
+
+void GameView::set_speed(int speed) {
+    if (impl_->audio) impl_->audio->set_speed(speed);
+}
+
+void GameView::set_running(bool running) {
+    if (impl_->audio) impl_->audio->set_running(running && !impl_->map_overlay.is_open());
+}
 
 bool GameView::party_dead() const {
     const CombatSystem* cs = impl_->session.combat();

@@ -73,6 +73,8 @@ public:
     void stop(SoundHandle h);
     void stop_all();
     void stop_category(SoundCategory c);
+    // Hält Effekte und Sprache an ihrer Stelle an (die Spiellogik steht: Menü, Karte); Musik und Film laufen weiter.
+    void set_hold(bool hold);
     void set_volume(SoundHandle h, float volume);
     void set_pan(SoundHandle h, float pan);
     // true, solange der Ton läuft (endet von selbst, wenn er ohne Schleife ausgespielt ist).
@@ -120,6 +122,7 @@ private:
 
     uint32_t rate_;
     float master_ = 1.0f;
+    bool hold_ = false;
     float category_volume_[kSoundCategories] = {1.0f, 1.0f, 1.0f, 1.0f};
     SoundHandle next_handle_ = 1;
     CriticalSection lock_;

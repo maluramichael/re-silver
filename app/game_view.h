@@ -5,8 +5,8 @@
 
 namespace silver {
 
-class AudioDevice;
 class GameData;
+class SoundOutput;
 class Surface;
 namespace game {
 class GameSession;
@@ -29,7 +29,7 @@ struct GameStart {
 // app/game_shell.cpp ruft je Logiktakt (oder je Bild mit den fälligen Takten) update() und zum Zeigen draw().
 class GameView {
 public:
-    GameView(const GameData& data, AudioDevice* audio);  // audio darf nullptr sein (stumm)
+    GameView(const GameData& data, SoundOutput* sound);  // sound darf nullptr sein (stumm)
     ~GameView();
     GameView(const GameView&) = delete;
     GameView& operator=(const GameView&) = delete;
@@ -50,6 +50,9 @@ public:
     void set_modern_controls(bool modern, bool magic_modern = false);
     // Autopilot (app/game_combat.h, -combat-bot): spielt David durch den Übungskampf.
     void set_combat_bot(bool on);
+    // Ton zum Takt (game/game_audio.h): Zeitraffer-Faktor; läuft die Logik gerade? (false: Menü; Karte zählt selbst)
+    void set_speed(int speed);
+    void set_running(bool running);
     // Alle Helden tot (CombatSystem::party_dead) und die Todesanimation gezeigt (2 s, eigene Wahl): Game Over.
     bool party_dead() const;
     // Zeilen für silver.log am Ende eines Laufs: Lage, Kampf, bediente und fehlende Skriptfunktionen.

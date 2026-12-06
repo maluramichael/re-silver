@@ -285,11 +285,14 @@ int run_game() {
     State logged = State::Quit;
     bool running = true;
 
-    // Eine Stelle für Sprünge (neues Spiel, Laden): angesammelte Zeit verfällt, nichts wird nachgeholt.
-    auto jump = [&]() {
-        clock.jump(clock.tick());
+    // Eine Stelle für Sprünge (neues Spiel, Laden, Raumwechsel auch durch goto, Film zu Ende oder übersprungen):
+    // angesammelte Zeit verfällt, nichts wird nachgeholt. Wer eine eigene Position führt, hängt sich an on_jump.
+    int rooms_seen = 0;
+    clock.on_jump([&](const re::Timeline&) {
         last_wall = wall_now();
-    };
+        rooms_seen = game ? game->session().room_changes() : 0;
+    });
+    auto jump = [&]() { clock.jump(clock.tick()); };
 
     auto persist_settings = [&]() {
         if (!persist) return;
@@ -318,8 +321,11 @@ int run_game() {
         game->draw(screen, in, false);
         preview = make_preview(screen.pixels(), screen.width(), screen.height());
     };
+    // Alter Zustand verlassen: alle Stimmen enden, bevor der neue Musik und Schleifen anwirft.
     auto stop_sounds = [&]() {
-        if (device) device->stop_all();
+        if (!device) return;
+        device->stop_all();
+        device->set_hold(false);
     };
     auto configure = [&](GameView& v) {
         v.set_energy_bars(settings.energy_always);
@@ -380,6 +386,7 @@ int run_game() {
             case ShellFlow::Request::Kind::Quit: running = false; break;
             case ShellFlow::Request::Kind::GameMovieDone:
                 if (game) game->session().finish_movie();  // die Logik läuft weiter
+                jump();
                 break;
             }
         }
@@ -590,6 +597,7 @@ int run_game() {
                 }
                 pending.clear();
                 game->update(in, ticks);
+                if (game->session().room_changes() != rooms_seen) jump();
                 if (!story_movies.movie.empty()) {
                     flow.play_game_movie(story_movies.movie);
                     story_movies.movie.clear();
@@ -643,6 +651,7 @@ int run_game() {
             break;
         }
         run_requests(t);
+        if (game) game->set_running(flow.state() == State::Playing);
         last_in = in;
         if (!shots.empty()) render(in);
         for (const std::string& f : shots) {
