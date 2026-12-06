@@ -1,0 +1,17 @@
+# Gno. Der Weg führt durch die dunkle Höhle: erst die Fackel aus dem Lager holen.
+equip 16
+go haven/h_cavext
+# Ohne Fackel: Großvater kehrt um, der Spieler führt danach wieder.
+door 1
+free 3000
+go haven/h_camptp
+take 89
+go haven/h_cavext
+equip 89
+go gno/entouter
+equip 16
+free
+look
+go gno/entrance
+free
+look

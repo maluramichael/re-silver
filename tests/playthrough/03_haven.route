@@ -1,0 +1,7 @@
+# Haven: durch die Höhle zum Lager der Rebellen.
+go haven/h_cavext
+free
+look
+go haven/h_campbt
+free
+look

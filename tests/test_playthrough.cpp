@@ -45,7 +45,7 @@ using silver::test::check;
 namespace {
 
 // Abschnitte in Spielreihenfolge (Dateien in tests/playthrough/).
-const char* const kSections[] = {"01_verdante", "02_dorf"};
+const char* const kSections[] = {"01_verdante", "02_dorf", "03_haven", "04_gno"};
 
 std::string num(long long n) { return std::to_string(n); }
 
@@ -391,6 +391,12 @@ struct Player {
             for (const RoomExit& e : s.room().exits)
                 if (e.target == a) return leave(e.exit);
             return a.find('/') == std::string::npos ? leave(n) : fail("kein Ausgang nach " + a);
+        }
+        if (verb == "door") {  // einmal auf den Ausgang klicken, ohne Raumwechsel zu verlangen
+            if (!until_free()) return false;
+            s.submit(Command::use_exit(n, true));
+            tick();
+            return true;
         }
         if (verb == "walk") {
             if (!until_free()) return false;
