@@ -1,0 +1,5 @@
+// Manifest und Symbol von re-silver-launcher.exe.
+#include <windows.h>
+
+1 RT_MANIFEST "launcher.manifest"
+1 ICON "../app/silver.ico"

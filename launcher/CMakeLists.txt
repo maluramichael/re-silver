@@ -1,0 +1,11 @@
+# re-silver-launcher.exe: Haken und Felder für alle Einstellungen und Startschalter (docs/launcher.md).
+# Die Logik (Kommandozeile aus den Schaltern) ist eine eigene Bibliothek, damit silver_test sie prüft.
+add_library(silver_launcher_logic STATIC launcher_logic.cpp launcher_logic.h)
+target_include_directories(silver_launcher_logic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+
+add_executable(re_silver_launcher WIN32 launcher.cpp launcher.rc launcher.manifest)
+set_target_properties(re_silver_launcher PROPERTIES OUTPUT_NAME re-silver-launcher
+                      LINK_FLAGS "/SUBSYSTEM:WINDOWS,5.01 /MANIFEST:NO /ENTRY:wWinMainCRTStartup")
+target_compile_definitions(re_silver_launcher PRIVATE UNICODE _UNICODE)
+target_link_libraries(re_silver_launcher PRIVATE silver_engine silver_setup_check silver_launcher_logic comctl32 shell32 ole32
+                      user32 gdi32)

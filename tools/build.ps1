@@ -22,10 +22,10 @@ cmake --build $build --config Release -- /nologo /v:minimal /p:XPDeprecationWarn
 if ($LASTEXITCODE -ne 0) { throw "Build fehlgeschlagen" }
 
 New-Item -ItemType Directory -Force $bin | Out-Null
-foreach ($exe in "app/Release/silver.exe", "tests/Release/silver_test.exe", "setup/Release/re-silver-setup.exe") {
+foreach ($exe in "app/Release/silver.exe", "tests/Release/silver_test.exe", "setup/Release/re-silver-setup.exe", "launcher/Release/re-silver-launcher.exe") {
 	Copy-Item (Join-Path $build $exe) $bin -Force
 }
-Write-Host "gebaut: $bin/silver.exe, $bin/silver_test.exe, $bin/re-silver-setup.exe"
+Write-Host "gebaut: $bin/silver.exe, $bin/silver_test.exe, $bin/re-silver-setup.exe, $bin/re-silver-launcher.exe"
 
 if (-not $NoTest) {
 	. (Join-Path $PSScriptRoot "machine.ps1")
@@ -46,6 +46,7 @@ if (-not $NoTest) {
 		try {
 			Copy-Item (Join-Path $bin "silver.exe") (Join-Path $dir "re-silver.exe") -Force
 			Copy-Item (Join-Path $bin "re-silver-setup.exe") $dir -Force
+			Copy-Item (Join-Path $bin "re-silver-launcher.exe") $dir -Force
 			Write-Host "installiert: $dir\re-silver.exe"
 		} catch {
 			Write-Warning "Installierte Fassung nicht ersetzt (läuft re-silver noch?): $($_.Exception.Message)"

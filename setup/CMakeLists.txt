@@ -8,10 +8,10 @@ target_include_directories(silver_setup_check PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
 target_link_libraries(silver_setup_check PUBLIC advapi32)
 
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/payload-$<CONFIG>.rc"
-     CONTENT "2000 RCDATA \"$<TARGET_FILE:silver>\"\n")
+     CONTENT "2000 RCDATA \"$<TARGET_FILE:silver>\"\n2001 RCDATA \"$<TARGET_FILE:re_silver_launcher>\"\n")
 add_executable(re_silver_setup WIN32 setup.cpp setup.rc resource.h setup.manifest
                "${CMAKE_CURRENT_BINARY_DIR}/payload-$<CONFIG>.rc")
-add_dependencies(re_silver_setup silver)
+add_dependencies(re_silver_setup silver re_silver_launcher)
 set_target_properties(re_silver_setup PROPERTIES OUTPUT_NAME re-silver-setup
                       LINK_FLAGS "/SUBSYSTEM:WINDOWS,5.01 /MANIFEST:NO /ENTRY:wWinMainCRTStartup")
 target_compile_definitions(re_silver_setup PRIVATE UNICODE _UNICODE RESILVER_VERSION="${SILVER_VERSION}")

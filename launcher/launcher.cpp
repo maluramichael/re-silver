@@ -1,0 +1,513 @@
+// re-silver-launcher.exe: Fenster mit Haken und Feldern für alle Einstellungen und Startschalter von re-silver
+// (docs/launcher.md, re-playbook Abschnitt 11). Die Spieleinstellungen schreibt er in silver.ini (engine/game/settings.h,
+// derselbe Code wie die Engine), die Startschalter und der Spielordner liegen in launcher.ini neben der Exe.
+//   re-silver-launcher.exe                       Fenster
+//   re-silver-launcher.exe -background           Fenster minimiert, ohne Fokus (Tests)
+//   re-silver-launcher.exe -select <n>           Reiter n (0 bis 4) öffnen
+//   re-silver-launcher.exe -shot <datei.bmp>     Fensterinhalt (PrintWindow) speichern
+//   re-silver-launcher.exe -quit <s>             nach s Sekunden beenden
+//   re-silver-launcher.exe -play                 wie "Spielen" nach dem Start
+// Jede neue Einstellung der Engine bekommt hier im selben Commit ein Bedienelement.
+#include <windows.h>
+#include <commctrl.h>
+#include <shellapi.h>
+#include <shlobj.h>
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+#include <vector>
+
+#include "game/settings.h"
+#include "game_check.h"
+#include "launcher_logic.h"
+
+using namespace silver;
+using namespace silver::launcher;
+using namespace silver::game;
+
+namespace {
+
+enum Id {
+    IDC_TAB = 100,
+    IDC_GAME, IDC_BROWSE, IDC_STATUS, IDC_SKIPINTRO, IDC_SAVEANY, IDC_DIALOGUE, IDC_ENERGY, IDC_AUTOWEAPON, IDC_MENUCLOSE,
+    IDC_LEFTHAND, IDC_BRIGHT, IDC_WINMODE, IDC_SCALE, IDC_INTEGER, IDC_BLUR, IDC_SFX, IDC_MUSIC, IDC_SPEECH,
+    IDC_CONTROLS, IDC_BACKGROUND, IDC_MUTE, IDC_BOT, IDC_ROOM, IDC_SHOT, IDC_SHOTAT, IDC_QUIT, IDC_EXTRA, IDC_PLAY,
+    IDC_SAVE, IDC_EXIT, IDC_LABEL = 900
+};
+
+struct App {
+    HWND wnd = nullptr, tab = nullptr;
+    HFONT font = nullptr;
+    int dpi = 96;
+    std::vector<std::vector<HWND>> pages;
+    Settings settings;
+    Prefs prefs;
+    std::wstring ini_path, prefs_path, exe_dir;
+    bool autoplay = false;
+    int select = 0;
+    std::wstring shot;
+    double quit = 0;
+    bool background = false;
+};
+
+App g;
+
+int px(int v) { return MulDiv(v, g.dpi, 96); }
+
+std::wstring widen(const std::string& s) { return std::wstring(s.begin(), s.end()); }
+std::string narrow(const std::wstring& s) {
+    std::string r;
+    for (wchar_t c : s) r += c < 128 ? char(c) : '?';
+    return r;
+}
+
+std::wstring dir_of(const std::wstring& path) {
+    const size_t i = path.find_last_of(L"\\/");
+    return i == std::wstring::npos ? L"" : path.substr(0, i);
+}
+
+bool exists(const std::wstring& p) { return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES; }
+
+std::wstring get_text(int id) {
+    wchar_t buf[1024] = {};
+    GetDlgItemTextW(g.wnd, id, buf, 1024);
+    return buf;
+}
+
+bool checked(int id) { return IsDlgButtonChecked(g.wnd, id) == BST_CHECKED; }
+void set_check(int id, bool v) { CheckDlgButton(g.wnd, id, v ? BST_CHECKED : BST_UNCHECKED); }
+int combo_sel(int id) { return int(SendDlgItemMessageW(g.wnd, id, CB_GETCURSEL, 0, 0)); }
+void combo_set(int id, int v) { SendDlgItemMessageW(g.wnd, id, CB_SETCURSEL, WPARAM(v), 0); }
+int slider(int id) { return int(SendDlgItemMessageW(g.wnd, id, TBM_GETPOS, 0, 0)); }
+void slider_set(int id, int v) { SendDlgItemMessageW(g.wnd, id, TBM_SETPOS, TRUE, LPARAM(v)); }
+
+// ---- Bedienelemente anlegen -------------------------------------------------------------------------------------
+
+HWND add(int page, const wchar_t* cls, const wchar_t* text, DWORD style, int x, int y, int w, int h, int id = IDC_LABEL) {
+    HWND c = CreateWindowExW(0, cls, text, WS_CHILD | style, px(x), px(y), px(w), px(h), g.wnd, reinterpret_cast<HMENU>(INT_PTR(id)),
+                             nullptr, nullptr);
+    SendMessageW(c, WM_SETFONT, WPARAM(g.font), TRUE);
+    g.pages[size_t(page)].push_back(c);
+    return c;
+}
+
+void label(int page, const wchar_t* text, int x, int y, int w = 200) { add(page, L"STATIC", text, 0, x, y, w, 16); }
+void check(int page, int id, const wchar_t* text, int x, int y, int w = 380) {
+    add(page, L"BUTTON", text, BS_AUTOCHECKBOX | WS_TABSTOP, x, y, w, 18, id);
+}
+void edit(int page, int id, int x, int y, int w) {
+    add(page, L"EDIT", L"", WS_BORDER | ES_AUTOHSCROLL | WS_TABSTOP, x, y, w, 20, id);
+}
+void combo(int page, int id, int x, int y, int w, std::initializer_list<const wchar_t*> items) {
+    HWND c = add(page, L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, x, y, w, 200, id);
+    for (const wchar_t* s : items) SendMessageW(c, CB_ADDSTRING, 0, LPARAM(s));
+}
+void trackbar(int page, int id, int x, int y, int w) {
+    HWND c = add(page, TRACKBAR_CLASSW, L"", TBS_AUTOTICKS | WS_TABSTOP, x, y, w, 30, id);
+    SendMessageW(c, TBM_SETRANGE, TRUE, MAKELPARAM(0, 100));
+    SendMessageW(c, TBM_SETTICFREQ, 10, 0);
+}
+
+void build_controls() {
+    g.pages.assign(5, {});
+    // Reiter 0: Spiel
+    label(0, L"Silver folder (with silver.exe and the silver subfolder):", 12, 8, 400);
+    edit(0, IDC_GAME, 12, 26, 330);
+    add(0, L"BUTTON", L"Browse...", BS_PUSHBUTTON | WS_TABSTOP, 350, 25, 80, 22, IDC_BROWSE);
+    add(0, L"STATIC", L"", 0, 12, 50, 470, 16, IDC_STATUS);
+    check(0, IDC_SKIPINTRO, L"Skip the intro movies (logo and intro) at start", 12, 76);
+    check(0, IDC_SAVEANY, L"Allow saving anywhere (the original only at the chronicler)", 12, 98);
+    check(0, IDC_ENERGY, L"Energy bars always visible (off: only in battles)", 12, 120);
+    check(0, IDC_AUTOWEAPON, L"Change to the next ranged weapon when out of ammunition", 12, 142);
+    check(0, IDC_MENUCLOSE, L"Close the pie menu after a selection", 12, 164);
+    check(0, IDC_LEFTHAND, L"Left hand mouse (swap the mouse buttons)", 12, 186);
+    label(0, L"Dialogue:", 12, 214, 70);
+    combo(0, IDC_DIALOGUE, 90, 210, 140, {L"Text", L"Speech", L"Text and speech"});
+    label(0, L"Brightness:", 250, 214, 70);
+    trackbar(0, IDC_BRIGHT, 320, 206, 170);
+    // Reiter 1: Grafik
+    label(1, L"Window mode:", 12, 16, 100);
+    combo(1, IDC_WINMODE, 120, 12, 220, {L"Window", L"Borderless fullscreen", L"Fullscreen (changes screen mode)"});
+    label(1, L"Window size:", 12, 48, 100);
+    combo(1, IDC_SCALE, 120, 44, 220, {L"Largest that fits", L"1x (640 x 480)", L"2x (1280 x 960)", L"3x (1920 x 1440)", L"4x"});
+    check(1, IDC_INTEGER, L"Scale by whole numbers only (sharp pixels)", 12, 80);
+    check(1, IDC_BLUR, L"Blurred borders (off: black)", 12, 102);
+    label(1, L"Alt+Enter switches window and fullscreen in the game and is saved.", 12, 134, 470);
+    // Reiter 2: Steuerung
+    label(2, L"Controls:", 12, 16, 100);
+    combo(2, IDC_CONTROLS, 120, 12, 220, {L"Classic (manual, Ctrl and mouse)", L"Modern (WASD and action keys)"});
+    // Reiter 3: Ton
+    label(3, L"Effects", 12, 16, 100);
+    trackbar(3, IDC_SFX, 120, 10, 300);
+    label(3, L"Music", 12, 56, 100);
+    trackbar(3, IDC_MUSIC, 120, 50, 300);
+    label(3, L"Speech", 12, 96, 100);
+    trackbar(3, IDC_SPEECH, 120, 90, 300);
+    // Reiter 4: Entwickler
+    check(4, IDC_BACKGROUND, L"Hidden run: minimised, no focus, no sound, silver.ini untouched (-background)", 12, 8, 480);
+    check(4, IDC_MUTE, L"No sound (-mute)", 12, 30);
+    check(4, IDC_BOT, L"Combat autopilot for David (-combat-bot)", 12, 52);
+    label(4, L"Start room (gebiet/raum, empty: normal game flow):", 12, 80, 330);
+    edit(4, IDC_ROOM, 12, 98, 200);
+    label(4, L"Screenshot file (-shot, .bmp):", 12, 128, 250);
+    edit(4, IDC_SHOT, 12, 146, 300);
+    label(4, L"at second (-shot-at):", 330, 128, 140);
+    edit(4, IDC_SHOTAT, 330, 146, 70);
+    label(4, L"Quit after seconds (-quit):", 12, 176, 250);
+    edit(4, IDC_QUIT, 12, 194, 70);
+    label(4, L"More switches:", 12, 224, 200);
+    edit(4, IDC_EXTRA, 12, 242, 470);
+    // Knöpfe unter allen Reitern
+    HWND b;
+    b = CreateWindowExW(0, L"BUTTON", L"Play", WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON | WS_TABSTOP, px(250), px(370), px(80), px(26), g.wnd,
+                        reinterpret_cast<HMENU>(INT_PTR(IDC_PLAY)), nullptr, nullptr);
+    SendMessageW(b, WM_SETFONT, WPARAM(g.font), TRUE);
+    b = CreateWindowExW(0, L"BUTTON", L"Save", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON | WS_TABSTOP, px(340), px(370), px(80), px(26), g.wnd,
+                        reinterpret_cast<HMENU>(INT_PTR(IDC_SAVE)), nullptr, nullptr);
+    SendMessageW(b, WM_SETFONT, WPARAM(g.font), TRUE);
+    b = CreateWindowExW(0, L"BUTTON", L"Exit", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON | WS_TABSTOP, px(430), px(370), px(80), px(26), g.wnd,
+                        reinterpret_cast<HMENU>(INT_PTR(IDC_EXIT)), nullptr, nullptr);
+    SendMessageW(b, WM_SETFONT, WPARAM(g.font), TRUE);
+}
+
+void show_page(int n) {
+    for (size_t i = 0; i < g.pages.size(); ++i)
+        for (HWND c : g.pages[i]) ShowWindow(c, int(i) == n ? SW_SHOWNA : SW_HIDE);
+}
+
+// ---- Werte zwischen Einstellungen und Bedienelementen -----------------------------------------------------------
+
+void game_status() {
+    const std::wstring dir = get_text(IDC_GAME);
+    std::wstring t;
+    if (dir.empty()) {
+        t = L"No folder chosen.";
+    } else {
+        const setup::GameCheck c = setup::check_game_dir(dir);
+        if (c.state == setup::GameState::Missing) t = L"Not a Silver folder (missing: " + c.missing + L").";
+        else if (c.state == setup::GameState::Known) t = L"Found: " + c.version + L".";
+        else t = L"Silver data found, version not known to re-silver.";
+    }
+    SetDlgItemTextW(g.wnd, IDC_STATUS, t.c_str());
+}
+
+void settings_to_controls() {
+    const Settings& s = g.settings;
+    set_check(IDC_SKIPINTRO, s.skip_intro);
+    set_check(IDC_SAVEANY, s.save_anywhere);
+    set_check(IDC_ENERGY, s.energy_always);
+    set_check(IDC_AUTOWEAPON, s.auto_change_weapons);
+    set_check(IDC_MENUCLOSE, s.menu_auto_close);
+    set_check(IDC_LEFTHAND, s.left_hand_mouse);
+    combo_set(IDC_DIALOGUE, int(s.dialogue));
+    slider_set(IDC_BRIGHT, s.brightness);
+    combo_set(IDC_WINMODE, !s.fullscreen ? 0 : s.fullscreen_exclusive ? 2 : 1);
+    combo_set(IDC_SCALE, s.window_scale < 0 ? 0 : s.window_scale > 4 ? 4 : s.window_scale);
+    set_check(IDC_INTEGER, s.integer_scaling);
+    set_check(IDC_BLUR, s.blur_borders);
+    slider_set(IDC_SFX, s.sfx_volume);
+    slider_set(IDC_MUSIC, s.music_volume);
+    slider_set(IDC_SPEECH, s.speech_volume);
+    combo_set(IDC_CONTROLS, s.controls == Settings::ControlScheme::Modern ? 1 : 0);
+}
+
+void controls_to_settings() {
+    Settings& s = g.settings;
+    s.skip_intro = checked(IDC_SKIPINTRO);
+    s.save_anywhere = checked(IDC_SAVEANY);
+    s.energy_always = checked(IDC_ENERGY);
+    s.auto_change_weapons = checked(IDC_AUTOWEAPON);
+    s.menu_auto_close = checked(IDC_MENUCLOSE);
+    s.left_hand_mouse = checked(IDC_LEFTHAND);
+    s.dialogue = Settings::Dialogue(std::max(0, std::min(2, combo_sel(IDC_DIALOGUE))));
+    s.brightness = slider(IDC_BRIGHT);
+    const int mode = combo_sel(IDC_WINMODE);
+    s.fullscreen = mode > 0;
+    s.fullscreen_exclusive = mode == 2;
+    s.window_scale = std::max(0, combo_sel(IDC_SCALE));
+    s.integer_scaling = checked(IDC_INTEGER);
+    s.blur_borders = checked(IDC_BLUR);
+    s.sfx_volume = slider(IDC_SFX);
+    s.music_volume = slider(IDC_MUSIC);
+    s.speech_volume = slider(IDC_SPEECH);
+    s.controls = combo_sel(IDC_CONTROLS) == 1 ? Settings::ControlScheme::Modern : Settings::ControlScheme::Classic;
+}
+
+std::wstring num_text(double v) {
+    if (v <= 0) return L"";
+    wchar_t b[32];
+    std::swprintf(b, 32, L"%g", v);
+    return b;
+}
+
+void prefs_to_controls() {
+    const Prefs& p = g.prefs;
+    SetDlgItemTextW(g.wnd, IDC_GAME, p.game_dir.c_str());
+    set_check(IDC_BACKGROUND, p.background);
+    set_check(IDC_MUTE, p.mute);
+    set_check(IDC_BOT, p.combat_bot);
+    SetDlgItemTextW(g.wnd, IDC_ROOM, p.room.c_str());
+    SetDlgItemTextW(g.wnd, IDC_SHOT, p.shot.c_str());
+    SetDlgItemTextW(g.wnd, IDC_SHOTAT, num_text(p.shot_at).c_str());
+    SetDlgItemTextW(g.wnd, IDC_QUIT, num_text(p.quit_after).c_str());
+    SetDlgItemTextW(g.wnd, IDC_EXTRA, p.extra.c_str());
+}
+
+void controls_to_prefs() {
+    Prefs& p = g.prefs;
+    p.game_dir = get_text(IDC_GAME);
+    p.background = checked(IDC_BACKGROUND);
+    p.mute = checked(IDC_MUTE);
+    p.combat_bot = checked(IDC_BOT);
+    p.room = get_text(IDC_ROOM);
+    p.shot = get_text(IDC_SHOT);
+    p.shot_at = _wtof(get_text(IDC_SHOTAT).c_str());
+    p.quit_after = _wtof(get_text(IDC_QUIT).c_str());
+    p.extra = get_text(IDC_EXTRA);
+}
+
+// launcher.ini: Spielordner und Entwicklerschalter (Win32-Profilfunktionen, kein eigener Leser nötig).
+void load_prefs() {
+    auto str = [&](const wchar_t* key) {
+        wchar_t buf[1024] = {};
+        GetPrivateProfileStringW(L"launcher", key, L"", buf, 1024, g.prefs_path.c_str());
+        return std::wstring(buf);
+    };
+    Prefs& p = g.prefs;
+    p.game_dir = str(L"game");
+    p.room = str(L"room");
+    p.background = str(L"background") == L"1";
+    p.mute = str(L"mute") == L"1";
+    p.combat_bot = str(L"combat_bot") == L"1";
+    p.shot = str(L"shot");
+    p.shot_at = _wtof(str(L"shot_at").c_str());
+    p.quit_after = _wtof(str(L"quit").c_str());
+    p.extra = str(L"extra");
+    if (p.game_dir.empty()) p.game_dir = setup::find_gog_dir();
+}
+
+void save_prefs() {
+    auto put = [&](const wchar_t* key, const std::wstring& v) {
+        WritePrivateProfileStringW(L"launcher", key, v.c_str(), g.prefs_path.c_str());
+    };
+    const Prefs& p = g.prefs;
+    put(L"game", p.game_dir);
+    put(L"room", p.room);
+    put(L"background", p.background ? L"1" : L"0");
+    put(L"mute", p.mute ? L"1" : L"0");
+    put(L"combat_bot", p.combat_bot ? L"1" : L"0");
+    put(L"shot", p.shot);
+    put(L"shot_at", num_text(p.shot_at));
+    put(L"quit", num_text(p.quit_after));
+    put(L"extra", p.extra);
+}
+
+void save_all() {
+    controls_to_settings();
+    controls_to_prefs();
+    save_settings(narrow(g.ini_path), g.settings);
+    save_prefs();
+}
+
+void play() {
+    save_all();
+    std::wstring exe = g.exe_dir + L"\\re-silver.exe";
+    if (!exists(exe)) exe = g.exe_dir + L"\\silver.exe";
+    if (!exists(exe)) {
+        MessageBoxW(g.wnd, L"re-silver.exe was not found next to the launcher.", L"re-silver", MB_ICONERROR);
+        return;
+    }
+    Prefs p = g.prefs;
+    if (p.room.size() && !valid_room(p.room)) {
+        MessageBoxW(g.wnd, L"The start room must look like gno/boilarea.", L"re-silver", MB_ICONWARNING);
+        return;
+    }
+    std::wstring cmd = L"\"" + exe + L"\" " + build_command_line(p);
+    STARTUPINFOW si = {};
+    si.cb = sizeof(si);
+    PROCESS_INFORMATION pi = {};
+    std::vector<wchar_t> buf(cmd.begin(), cmd.end());
+    buf.push_back(0);
+    if (CreateProcessW(exe.c_str(), buf.data(), nullptr, nullptr, FALSE, 0, nullptr, g.exe_dir.c_str(), &si, &pi)) {
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+        PostMessageW(g.wnd, WM_CLOSE, 0, 0);
+    } else {
+        MessageBoxW(g.wnd, L"Could not start re-silver.", L"re-silver", MB_ICONERROR);
+    }
+}
+
+void browse() {
+    BROWSEINFOW bi = {};
+    bi.hwndOwner = g.wnd;
+    bi.lpszTitle = L"Select the Silver folder";
+    bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
+    PIDLIST_ABSOLUTE pidl = SHBrowseForFolderW(&bi);
+    if (!pidl) return;
+    wchar_t path[MAX_PATH] = {};
+    if (SHGetPathFromIDListW(pidl, path)) {
+        SetDlgItemTextW(g.wnd, IDC_GAME, path);
+        game_status();
+    }
+    CoTaskMemFree(pidl);
+}
+
+// PrintWindow in eine 24-Bit-BMP (Test: das Fenster wird unsichtbar aufgenommen).
+bool save_shot(HWND w, const std::wstring& file) {
+    RECT r;
+    GetClientRect(w, &r);
+    const int W = r.right, H = r.bottom;
+    HDC dc = GetDC(w);
+    HDC mem = CreateCompatibleDC(dc);
+    BITMAPINFO bi = {};
+    bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+    bi.bmiHeader.biWidth = W;
+    bi.bmiHeader.biHeight = -H;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 24;
+    void* bits = nullptr;
+    HBITMAP bmp = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    HGDIOBJ old = SelectObject(mem, bmp);
+    PrintWindow(w, mem, PW_CLIENTONLY);
+    const int stride = (W * 3 + 3) & ~3;
+    BITMAPFILEHEADER fh = {};
+    fh.bfType = 0x4d42;
+    fh.bfOffBits = sizeof(fh) + sizeof(bi.bmiHeader);
+    fh.bfSize = fh.bfOffBits + DWORD(stride * H);
+    bi.bmiHeader.biHeight = -H;
+    FILE* f = _wfopen(file.c_str(), L"wb");
+    bool ok = f != nullptr;
+    if (f) {
+        // BMP speichert unten nach oben: Höhe negativ lassen und Zeilen so schreiben, wie das DIB sie hat.
+        ok = fwrite(&fh, sizeof(fh), 1, f) == 1 && fwrite(&bi.bmiHeader, sizeof(bi.bmiHeader), 1, f) == 1 &&
+             fwrite(bits, size_t(stride) * size_t(H), 1, f) == 1;
+        fclose(f);
+    }
+    SelectObject(mem, old);
+    DeleteObject(bmp);
+    DeleteDC(mem);
+    ReleaseDC(w, dc);
+    return ok;
+}
+
+LRESULT CALLBACK proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
+    switch (m) {
+    case WM_COMMAND:
+        switch (LOWORD(wp)) {
+        case IDC_BROWSE: browse(); return 0;
+        case IDC_GAME:
+            if (HIWORD(wp) == EN_CHANGE) game_status();
+            return 0;
+        case IDC_PLAY: play(); return 0;
+        case IDC_SAVE: save_all(); return 0;
+        case IDC_EXIT: PostMessageW(w, WM_CLOSE, 0, 0); return 0;
+        }
+        break;
+    case WM_NOTIFY: {
+        const NMHDR* h = reinterpret_cast<const NMHDR*>(lp);
+        if (h->idFrom == IDC_TAB && h->code == TCN_SELCHANGE) show_page(TabCtrl_GetCurSel(g.tab));
+        break;
+    }
+    case WM_TIMER:
+        if (wp == 1) {
+            KillTimer(w, 1);
+            if (!g.shot.empty()) save_shot(w, g.shot);
+            if (g.quit > 0) SetTimer(w, 2, UINT(g.quit * 1000), nullptr);
+            if (g.autoplay) play();
+        } else if (wp == 2) {
+            PostMessageW(w, WM_CLOSE, 0, 0);
+        }
+        return 0;
+    case WM_CLOSE: DestroyWindow(w); return 0;
+    case WM_DESTROY: PostQuitMessage(0); return 0;
+    }
+    return DefWindowProcW(w, m, wp, lp);
+}
+
+}  // namespace
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
+    INITCOMMONCONTROLSEX icc = {sizeof(icc), ICC_TAB_CLASSES | ICC_BAR_CLASSES};
+    InitCommonControlsEx(&icc);
+    CoInitialize(nullptr);
+    int argc = 0;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    for (int i = 1; i < argc; ++i) {
+        const std::wstring a = argv[i];
+        if (a == L"-background") g.background = true;
+        else if (a == L"-select" && i + 1 < argc) g.select = _wtoi(argv[++i]);
+        else if (a == L"-shot" && i + 1 < argc) g.shot = argv[++i];
+        else if (a == L"-quit" && i + 1 < argc) g.quit = _wtof(argv[++i]);
+        else if (a == L"-play") g.autoplay = true;
+    }
+    wchar_t self[MAX_PATH] = {};
+    GetModuleFileNameW(nullptr, self, MAX_PATH);
+    g.exe_dir = dir_of(self);
+    g.prefs_path = g.exe_dir + L"\\launcher.ini";
+    g.ini_path = widen(default_settings_path());
+    // Hintergrundlauf: die ini des Spielers nicht lesen oder schreiben (re-playbook Abschnitt 18).
+    g.settings = g.background ? Settings() : load_settings(narrow(g.ini_path));
+    g.dpi = GetDeviceCaps(GetDC(nullptr), LOGPIXELSX);
+
+    WNDCLASSW wc = {};
+    wc.lpfnWndProc = proc;
+    wc.hInstance = inst;
+    wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
+    wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_BTNFACE + 1);
+    wc.lpszClassName = L"ReSilverLauncher";
+    wc.hIcon = LoadIcon(inst, MAKEINTRESOURCE(1));
+    RegisterClassW(&wc);
+    RECT r = {0, 0, px(528), px(408)};
+    AdjustWindowRect(&r, WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX, FALSE);
+    // -background: außerhalb des Bildschirms, ohne Taskleistenknopf und Fokus (PrintWindow braucht ein nicht minimiertes Fenster).
+    const int pos = g.background ? -32000 : CW_USEDEFAULT;
+    g.wnd = CreateWindowExW(g.background ? WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE : 0, wc.lpszClassName, L"re-silver",
+                            WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN, pos, pos, r.right - r.left, r.bottom - r.top, nullptr, nullptr, inst, nullptr);
+    NONCLIENTMETRICSW ncm = {sizeof(ncm)};
+    SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(ncm), &ncm, 0);
+    g.font = CreateFontIndirectW(&ncm.lfMessageFont);
+
+    g.tab = CreateWindowExW(0, WC_TABCONTROLW, L"", WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_TABSTOP, px(6), px(6), px(516), px(356),
+                            g.wnd, reinterpret_cast<HMENU>(INT_PTR(IDC_TAB)), inst, nullptr);
+    SendMessageW(g.tab, WM_SETFONT, WPARAM(g.font), TRUE);
+    const wchar_t* names[] = {L"Game", L"Graphics", L"Controls", L"Sound", L"Developer"};
+    for (int i = 0; i < 5; ++i) {
+        TCITEMW it = {};
+        it.mask = TCIF_TEXT;
+        it.pszText = const_cast<wchar_t*>(names[i]);
+        TabCtrl_InsertItem(g.tab, i, &it);
+    }
+    build_controls();
+    // Die Seiten liegen im Rahmen des Reiters: Koordinaten der Elemente sind relativ zum Fenster, also unter die Reiterleiste schieben.
+    RECT tabr;
+    GetClientRect(g.tab, &tabr);
+    TabCtrl_AdjustRect(g.tab, FALSE, &tabr);
+    for (auto& page : g.pages)
+        for (HWND c : page) {
+            RECT cr;
+            GetWindowRect(c, &cr);
+            POINT p = {cr.left, cr.top};
+            ScreenToClient(g.wnd, &p);
+            SetWindowPos(c, nullptr, p.x + px(6) + tabr.left, p.y + px(6) + tabr.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
+        }
+    load_prefs();
+    settings_to_controls();
+    prefs_to_controls();
+    game_status();
+    g.select = std::max(0, std::min(4, g.select));
+    TabCtrl_SetCurSel(g.tab, g.select);
+    show_page(g.select);
+    ShowWindow(g.wnd, g.background ? SW_SHOWNOACTIVATE : SW_SHOW);
+    SetTimer(g.wnd, 1, 400, nullptr);
+
+    MSG msg;
+    while (GetMessageW(&msg, nullptr, 0, 0)) {
+        if (!IsDialogMessageW(g.wnd, &msg)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    }
+    return 0;
+}

@@ -28,6 +28,7 @@ namespace {
 const wchar_t kUninstallKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\re-silver";
 const wchar_t kExeName[] = L"re-silver.exe";
 const wchar_t kSetupName[] = L"re-silver-setup.exe";
+const wchar_t kLauncherName[] = L"re-silver-launcher.exe";
 const wchar_t kLinkName[] = L"re-silver.lnk";
 
 bool g_quiet = false;
@@ -90,8 +91,8 @@ std::wstring reg_get(const wchar_t* name) {
     return r == ERROR_SUCCESS && type == REG_SZ ? buf : L"";
 }
 
-bool write_payload(const std::wstring& path) {
-    HRSRC res = FindResourceW(nullptr, MAKEINTRESOURCEW(IDR_PAYLOAD), MAKEINTRESOURCEW(10));  // RT_RCDATA
+bool write_payload(const std::wstring& path, int id = IDR_PAYLOAD) {
+    HRSRC res = FindResourceW(nullptr, MAKEINTRESOURCEW(id), MAKEINTRESOURCEW(10));  // RT_RCDATA
     HGLOBAL h = res ? LoadResource(nullptr, res) : nullptr;
     const void* data = h ? LockResource(h) : nullptr;
     DWORD size = res ? SizeofResource(nullptr, res) : 0;
@@ -145,6 +146,15 @@ bool install(const std::wstring& game, bool desktop, std::wstring& err) {
         err = L"Could not write " + exe + L". Is re-silver still running? Close it and try again.";
         return false;
     }
+    // Launcher (Einstellungen und Startschalter): die Verknüpfungen zeigen auf ihn. Er liest den Spielordner aus
+    // launcher.ini, die das Setup nur anlegt, wenn es sie noch nicht gibt (die Wahl des Spielers bleibt).
+    const std::wstring launcher = dir + L"\\" + kLauncherName;
+    if (!write_payload(launcher, IDR_LAUNCHER)) {
+        err = L"Could not write " + launcher + L". Is the launcher still running? Close it and try again.";
+        return false;
+    }
+    const std::wstring launcher_ini = dir + L"\\launcher.ini";
+    if (!exists(launcher_ini)) WritePrivateProfileStringW(L"launcher", L"game", game.c_str(), launcher_ini.c_str());
     // Kopie des Setups zum Deinstallieren (Apps-Eintrag). Läuft das Setup schon von dort, bleibt es.
     const std::wstring setup = dir + L"\\" + kSetupName;
     if (lstrcmpiW(self_path().c_str(), setup.c_str()) != 0 && !CopyFileW(self_path().c_str(), setup.c_str(), FALSE)) {
@@ -156,11 +166,11 @@ bool install(const std::wstring& game, bool desktop, std::wstring& err) {
     const std::wstring args = data_arg(game);
     const std::wstring menu = start_menu_dir();
     SHCreateDirectoryExW(nullptr, menu.c_str(), nullptr);
-    if (!make_link(menu + L"\\" + kLinkName, exe, args, dir, icon)) {
+    if (!make_link(menu + L"\\" + kLinkName, launcher, L"", dir, icon)) {
         err = L"Could not create the Start menu shortcut.";
         return false;
     }
-    if (desktop && !make_link(desktop_link(), exe, args, dir, icon)) {
+    if (desktop && !make_link(desktop_link(), launcher, L"", dir, icon)) {
         err = L"Could not create the desktop shortcut.";
         return false;
     }
@@ -192,6 +202,7 @@ bool uninstall(std::wstring& err) {
         err = L"Could not remove " + exe + L". Is re-silver still running? Close it and try again.";
         return false;
     }
+    DeleteFileW((dir + L"\\" + kLauncherName).c_str());
     DeleteFileW((dir + L"\\silver.log").c_str());
     DeleteFileW((start_menu_dir() + L"\\" + kLinkName).c_str());
     RemoveDirectoryW(start_menu_dir().c_str());
@@ -286,8 +297,8 @@ void on_install(HWND dlg) {
                     (L"re-silver " + widen(RESILVER_VERSION) + L" is installed. Start it from the Start menu (re-silver)"
                      L" or the desktop shortcut.\n\nStart re-silver now?").c_str(),
                     L"re-silver Setup", MB_YESNO | MB_ICONINFORMATION) == IDYES) {
-        ShellExecuteW(dlg, nullptr, (install_dir() + L"\\" + kExeName).c_str(), data_arg(game).c_str(),
-                      install_dir().c_str(), SW_SHOWNORMAL);
+        ShellExecuteW(dlg, nullptr, (install_dir() + L"\\" + kLauncherName).c_str(), nullptr, install_dir().c_str(),
+                      SW_SHOWNORMAL);
         EndDialog(dlg, 0);
     }
 }
