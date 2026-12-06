@@ -7,6 +7,7 @@
 
 #include "check.h"
 #include "game_check.h"
+#include "self_delete.h"
 
 using namespace silver::setup;
 using silver::test::check;
@@ -61,4 +62,22 @@ SILVER_TEST_DATA(setup_game_check) {
     c = check_game_dir(widen(game_dir));
     check(c.state == GameState::Known && c.version == L"GOG 1.23 German",
           "Spielverzeichnis als GOG 1.23 deutsch erkannt (silver.exe " + c.exe_sha256 + ")");
+}
+
+// Karte 3460: Die Datei ist 4 s gesperrt (wie die laufende Setup-Exe hinter der Abschlussmeldung) und verschwindet
+// danach samt Ordner.
+SILVER_TEST(setup_self_delete_waits_for_lock) {
+    wchar_t temp[MAX_PATH] = {};
+    GetTempPathW(MAX_PATH, temp);
+    const std::wstring dir = std::wstring(temp) + L"resilver_del_" + std::to_wstring(GetCurrentProcessId());
+    CreateDirectoryW(dir.c_str(), nullptr);
+    const std::wstring file = dir + L"\\setup.exe";
+    HANDLE h = CreateFileW(file.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    check(h != INVALID_HANDLE_VALUE, "Probedatei angelegt");
+    check(start_self_delete(file, dir), "Löschprozess gestartet");
+    Sleep(4000);
+    check(GetFileAttributesW(file.c_str()) != INVALID_FILE_ATTRIBUTES, "gesperrte Datei noch da");
+    CloseHandle(h);
+    for (int i = 0; i < 100 && GetFileAttributesW(dir.c_str()) != INVALID_FILE_ATTRIBUTES; ++i) Sleep(100);
+    check(GetFileAttributesW(dir.c_str()) == INVALID_FILE_ATTRIBUTES, "Datei und Ordner nach dem Ende der Sperre weg");
 }

@@ -3,7 +3,7 @@
 set(SILVER_VERSION "dev" CACHE STRING "Versionsnummer in Setup und Apps-Eintrag (tools/build.ps1 -Version)")
 
 # Prüfung der Spielfassung, auch für silver_test (tests/test_setup.cpp).
-add_library(silver_setup_check STATIC game_check.cpp game_check.h)
+add_library(silver_setup_check STATIC game_check.cpp game_check.h self_delete.cpp self_delete.h)
 target_include_directories(silver_setup_check PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(silver_setup_check PUBLIC advapi32)
 

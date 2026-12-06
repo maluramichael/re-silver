@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "game_check.h"
+#include "self_delete.h"
 #include "resource.h"
 
 #ifndef RESILVER_VERSION
@@ -210,19 +211,7 @@ bool uninstall(std::wstring& err) {
     RegDeleteKeyW(HKEY_CURRENT_USER, kUninstallKey);
     const std::wstring setup = dir + L"\\" + kSetupName;
     if (lstrcmpiW(self_path().c_str(), setup.c_str()) == 0) {
-        // Ein laufendes Programm kann sich nicht selbst löschen: cmd wartet kurz, löscht die Kopie und den
-        // Ordner (rd ohne /s scheitert, wenn noch Spielstände drin sind, und lässt ihn dann stehen).
-        std::wstring cmd = L"cmd.exe /c ping -n 3 127.0.0.1 >nul & del /f /q \"" + setup + L"\" & rd \"" + dir + L"\"";
-        STARTUPINFOW si = {};
-        si.cb = sizeof(si);
-        PROCESS_INFORMATION pi = {};
-        std::vector<wchar_t> line(cmd.begin(), cmd.end());
-        line.push_back(0);
-        if (CreateProcessW(nullptr, line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si,
-                           &pi)) {
-            CloseHandle(pi.hThread);
-            CloseHandle(pi.hProcess);
-        }
+        start_self_delete(setup, dir);
     } else {
         DeleteFileW(setup.c_str());
         RemoveDirectoryW(dir.c_str());
