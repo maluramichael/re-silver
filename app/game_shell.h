@@ -17,6 +17,9 @@ namespace silver {
 //   -quit s  -shot datei.bmp  -shot-at s  Ende und Bild nach der Uhr
 //   -quit-tick n  -shot-tick n            Ende und Bild nach Logiktakt n (mit -shot datei.bmp)
 //   -speed n  -headless                   Zeitraffer: n Takte je Bild bzw. ohne Warten, Zeichnen und Ton
+//   -load datei.sav                       direkt in diesen Stand (wie -game)
+//   -snapshot datei.sav [-snapshot-tick n]  Stand nach Takt n, ohne ihn am Ende (game/snapshots.h)
+//   -snapshot-dir ordner                  ein Stand je Raumwechsel
 // Startzustand (GameStart in app/game_view.h): -arrive n  -state n  -hero kennung  -enemy name:x,z  -item n
 // -equip n  -gold n  -drop n  -orbs all|0,1  -orb-level n  -magic-modern
 bool game_requested();

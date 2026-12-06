@@ -15,6 +15,7 @@ struct InputFrame;
 
 // Womit ein Spiel beginnt. Alles außer dem leeren Zustand sind Entwicklerschalter (app/game_shell.h).
 struct GameStart {
+    std::string load;                  // -load datei.sav: Spielstand oder Schnappschuss statt Raum oder neuem Spiel
     std::string room;                  // -game gebiet/raum; leer: neues Spiel
     int arrive = -1;                   // -arrive: Ankunft durch diesen Ausgang
     int state = 0;                     // -state: room_state des Startraums
@@ -35,14 +36,14 @@ public:
     GameView& operator=(const GameView&) = delete;
 
     game::GameSession& session();
-    // Neues Spiel mit Startausrüstung oder Sprung in einen Raum, dazu die Beigaben aus `start`.
+    // Spielstand laden, Sprung in einen Raum oder neues Spiel mit Startausrüstung, dazu die Beigaben aus `start`.
     void start(const GameStart& start);
+    // Zustand aus einem Spielstand (save_session). Wirft, dann ist die Session unverändert.
+    void load(const std::vector<uint8_t>& state);
     // Eingabe an Porträts und Eingabeschema, dann `ticks` Logiktakte.
     void update(const game::InputFrame& in, int ticks);
     // Raum und Figuren, mit HUD und Mauszeiger, wenn `overlay`.
     void draw(Surface& s, const game::InputFrame& in, bool overlay);
-    // Nach dem Laden eines Spielstands: Darstellung neu aufbauen (Raumanimationen, Hintergrund).
-    void reset_renderer();
     void set_energy_bars(bool always) { energy_always_ = always; }
     // Steuerschema (Settings::controls, docs/module-ablauf.md): klassisch (ClassicInput, Magie mit Strg plus Klick und
     // F1 bis F3) oder modern (ModernInput: W/A/S/D, Aktionstasten; Magie 1 bis 8, Q, E). magic_modern (-magic-modern):

@@ -28,6 +28,7 @@
 #include "game/game_session.h"
 #include "game/input.h"
 #include "game/items_system.h"
+#include "game/savegame.h"
 #include "gamedata/game_database.h"
 #include "game/magic.h"
 #include "game/magic_input.h"
@@ -345,7 +346,12 @@ GameSession& GameView::session() { return impl_->session; }
 
 void GameView::start(const GameStart& start) {
     GameSession& g = impl_->session;
-    if (start.room.empty()) {
+    if (!start.load.empty()) {
+        const SaveGame save = read_save_file(start.load);
+        load(save.session);
+        log_line("Schnappschuss %s geladen: %s, Takt %lld", start.load.c_str(), save.info.room.c_str(),
+                 (long long)save.info.ticks);
+    } else if (start.room.empty()) {
         impl_->items.new_game();  // Startausrüstung (docs/module-gegenstaende.md)
         g.new_game();
     } else {
@@ -378,7 +384,9 @@ void GameView::log_summary() const {
     log_counts("Skriptfunktionen ohne Umsetzung (NullApi)", g.unhandled_counts());
 }
 
-void GameView::reset_renderer() {
+void GameView::load(const std::vector<uint8_t>& state) {
+    load_session(impl_->session, {state.data(), state.size()});
+    // Darstellung neu aufbauen (Raumanimationen, Hintergrund), Gestenzustand vergessen.
     impl_->renderer.reset(new GameRenderer(impl_->data));
     impl_->make_input();
     impl_->dead_ticks = 0;

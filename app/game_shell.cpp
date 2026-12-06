@@ -24,6 +24,7 @@
 #include "game/savegame.h"
 #include "game/settings.h"
 #include "game/shell_flow.h"
+#include "game/snapshots.h"
 #include "game/story.h"
 #include "game_items_ui.h"
 #include "game_story.h"
@@ -64,6 +65,9 @@ struct Options {
     bool headless = false;      // -headless: kein Warten, kein Ton, gezeichnet nur an Aufnahme-Takten
     long long shot_tick = -1;   // -shot-tick n: -shot nach Logiktakt n statt nach der Uhr
     long long quit_tick = -1;   // -quit-tick n: Ende nach Logiktakt n
+    std::string snapshot;       // -snapshot datei.sav: Stand an -snapshot-tick, ohne ihn am Ende
+    long long snapshot_tick = -1;
+    std::string snapshot_dir;   // -snapshot-dir ordner: ein Stand je Raumwechsel
     bool combat_bot = false;  // -combat-bot: Autopilot im Spiel (app/game_combat.h), für Bildbelege
     bool magic_modern = false;
     std::string controls;     // -controls classic|modern: überschreibt "steuerung" aus silver.ini
@@ -93,6 +97,10 @@ Options parse_options() {
         else if (a == "-quit") o.quit_after = std::atof(next().c_str());
         else if (a == "-shot") o.shot = next();
         else if (a == "-shot-at") o.shot_at = std::atof(next().c_str());
+        else if (a == "-load") o.direct = true, o.start.load = next();
+        else if (a == "-snapshot") o.snapshot = next();
+        else if (a == "-snapshot-tick") o.snapshot_tick = std::atoll(next().c_str());
+        else if (a == "-snapshot-dir") o.snapshot_dir = next();
         else if (a == "-speed") o.speed = std::max(1, number());
         else if (a == "-headless") o.headless = true;
         else if (a == "-shot-tick") o.shot_tick = std::atoll(next().c_str());
@@ -118,6 +126,7 @@ Options parse_options() {
         else if (a == "-magic-modern") o.magic_modern = true;
         else throw std::runtime_error("unbekannte Option für das Spiel: " + a);
     }
+    if (o.snapshot_tick >= 0 && o.snapshot.empty()) throw std::runtime_error("-snapshot-tick braucht -snapshot datei.sav");
     if (o.shot_tick >= 0 && o.shot.empty()) throw std::runtime_error("-shot-tick braucht -shot datei.bmp");
     if (o.data.empty()) o.data = exe_directory();
     if (o.saves.empty()) o.saves = SaveStore::default_dir();
@@ -195,7 +204,7 @@ bool game_requested() {
     bool only_data = true;
     for (int i = 1; i < __argc; ++i) {
         const std::string a = __argv[i];
-        if (a == "-shell" || a == "-game") return true;
+        if (a == "-shell" || a == "-game" || a == "-load") return true;
         if (a == "-skipintro" || a == "-playintro") continue;  // gehören zum Spielablauf (silver.exe -skipintro)
         if (a == "-data") {
             ++i;
@@ -220,7 +229,8 @@ int run_game() {
     else if (opt.controls == "classic") settings.controls = Settings::ControlScheme::Classic;
     if (opt.direct)
         log_line("silver.exe Spiel, Daten: %s, Raum %s", data.root().c_str(),
-                 opt.start.room.empty() ? "(neues Spiel)" : opt.start.room.c_str());
+                 !opt.start.load.empty() ? opt.start.load.c_str()
+                 : opt.start.room.empty() ? "(neues Spiel)" : opt.start.room.c_str());
     else
         log_line("silver.exe Ablauf, Daten %s, Spielstände %s, Einstellungen %s", data.root().c_str(), opt.saves.c_str(),
                  opt.ini.c_str());
@@ -272,6 +282,7 @@ int run_game() {
 
     double video_start = 0;
     bool movie_failed = false;
+    Snapshots snapshots(opt.snapshot_dir);
     SavePreview preview;  // Bild des Spiels beim Öffnen des Spielmenüs, für den nächsten Spielstand
 
     Surface screen(out_w, out_h), shown(out_w, out_h);
@@ -282,7 +293,8 @@ int run_game() {
     InputPlayer player(scripted ? parse_input_script(read_input_script(opt.input)) : std::vector<InputEvent>());
     // Feste Schritte (Eingabefolge, Zeitraffer, Takt-Schalter): je Schritt genau ein Logiktakt, die Uhr bremst nur. So
     // ergibt dieselbe Eingabe am selben Takt dasselbe Bild, bei jedem Tempo und kopflos.
-    const bool fixed = scripted || opt.speed > 1 || opt.headless || opt.shot_tick >= 0 || opt.quit_tick >= 0;
+    const bool fixed = scripted || opt.speed > 1 || opt.headless || opt.shot_tick >= 0 || opt.quit_tick >= 0 ||
+                       opt.snapshot_tick >= 0;
     if (opt.headless && opt.quit_tick < 0 && opt.quit_after <= 0 && !player.quits())
         throw std::runtime_error("-headless braucht ein Ende: -quit-tick, -quit oder quit in der Eingabefolge");
 
@@ -375,7 +387,7 @@ int run_game() {
                 game.reset(new GameView(data, device.get()));
                 configure(*game);
                 game->start(opt.start);
-                log_line("Neues Spiel in %s", game->session().room().name.c_str());
+                if (opt.start.load.empty()) log_line("Neues Spiel in %s", game->session().room().name.c_str());
                 jump();
                 break;
             case ShellFlow::Request::Kind::LoadGame:
@@ -383,10 +395,9 @@ int run_game() {
                     SaveGame g = store.read(r.slot);
                     std::unique_ptr<GameView> v(new GameView(data, device.get()));
                     stop_sounds();
-                    load_session(v->session(), {g.session.data(), g.session.size()});
+                    v->load(g.session);
                     game = std::move(v);
                     configure(*game);
-                    game->reset_renderer();
                     log_line("Spielstand %d geladen: \"%s\", %s, Takt %lld", r.slot + 1, g.info.name.c_str(),
                              g.info.room.c_str(), (long long)g.info.ticks);
                     jump();
@@ -520,10 +531,11 @@ int run_game() {
             case InputKind::End: ev_end = true; break;
             case InputKind::Chronicler: ev_chron = true; break;
             case InputKind::Quit: running = false; break;
-            case InputKind::Snapshot: break;
+            case InputKind::Snapshot: snapshots.request(e.text); break;
             default: pending.push_back(e); break;
             }
         }
+        if (opt.snapshot_tick == (long long)clock.tick()) snapshots.request(opt.snapshot);
         const bool esc = in.ui.key(VK_ESCAPE);
         const double t = in.ui.time;
 
@@ -613,6 +625,7 @@ int run_game() {
                 pending.clear();
                 game->update(in, ticks);
                 if (game->session().room_changes() != rooms_seen) jump();
+                snapshots.step(game->session());
                 if (!story_movies.movie.empty()) {
                     flow.play_game_movie(story_movies.movie);
                     story_movies.movie.clear();
@@ -700,6 +713,9 @@ int run_game() {
             Sleep(5);
         }
     }
+    if (!opt.snapshot.empty() && opt.snapshot_tick < 0) snapshots.request(opt.snapshot);  // am Ende des Laufs
+    if (game) snapshots.step(game->session());
+    if (snapshots.waiting()) log_line("Schnappschuss nicht geschrieben: seit der Anforderung konnte nicht gespeichert werden");
     log_line("%.1f s Spielzeit in %.2f s (%llu Takte)", clock.seconds(), wall_now(), (unsigned long long)clock.tick());
     end_game();
     log_line("Ablauf beendet in %s", state_name(flow.state()));

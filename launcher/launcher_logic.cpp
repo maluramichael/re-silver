@@ -19,6 +19,10 @@ const DevSwitch kDevSwitches[] = {
     {L"-speed", L"speed", DevSwitch::Value, DevSwitch::Developer, L"Speed factor", false},
     {L"-scale", L"scale", DevSwitch::Value, DevSwitch::Developer, L"Window factor", false},
     {L"-controls", L"controls", DevSwitch::Value, DevSwitch::Developer, L"classic/modern", false},
+    {L"-snapshot-tick", L"snapshot_tick", DevSwitch::Value, DevSwitch::Developer, L"Snapshot at tick", false},
+    {L"-load", L"load", DevSwitch::Value, DevSwitch::Developer, L"Load snapshot", true},
+    {L"-snapshot", L"snapshot", DevSwitch::Value, DevSwitch::Developer, L"Write snapshot", true},
+    {L"-snapshot-dir", L"snapshot_dir", DevSwitch::Value, DevSwitch::Developer, L"Room snapshots", true},
     {L"-saves", L"saves", DevSwitch::Value, DevSwitch::Developer, L"Savegame folder", true},
     {L"-ini", L"ini", DevSwitch::Value, DevSwitch::Developer, L"Settings file", true},
     // Reiter Start state: womit ein Spiel beginnt
