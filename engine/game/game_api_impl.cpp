@@ -75,6 +75,14 @@ int32_t GameApiImpl::create_char(int32_t pos_ptr, int32_t char_string_id, int32_
     const bool has_pos = resolve_pos(pos_ptr, pos);
     std::string id = str(char_string_id);
     if (id.empty()) id = "unbekannt";
+    if ((id[0] == 'i' || id[0] == 'I') && has_pos) {
+        // Vorsilbe i = Gegenstand am Boden (davinner "iapple"): die Gegenstandssenke legt ihn hin, aufheben per Klick.
+        Vec3 g;
+        Vec3 p = pos;
+        if (s_.room_ && s_.room_->mesh.ground(p, g) && std::fabs(g.y - p.y) < 300) p = g;
+        const int32_t uid = s_.sinks_.items->spawn_ground_item(s_, id.substr(1), p);
+        if (uid != 0) return uid > 0 ? uid : 0;
+    }
     Actor* a = nullptr;
     const bool is_david = s_.chars_.folder_for(id) == "david";
     if (is_david && s_.david_) {

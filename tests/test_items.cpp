@@ -250,6 +250,24 @@ SILVER_TEST_DATA(items_ground_pickup) {
     check(w.items.ground_items("gno/boilarea").empty(), "Boden leer");
 }
 
+// Karte 3382: davinner legt den Apfel mit create_char("iapple") an. Er muss ein Gegenstand am Boden sein (Handzeiger,
+// Klick, Aufheben), keine Figur.
+SILVER_TEST_DATA(items_char_prefix_i_is_ground_item) {
+    World w(game_dir);
+    w.s.start_in("verdante/davinner");
+    const std::vector<const ItemInstance*> ground = w.items.ground_items("verdante/davinner");
+    int apples = 0;
+    for (const ItemInstance* it : ground)
+        if (it->type == 40) ++apples;
+    check(apples == 1, fmt("davinner: ein Apfel (Nummer 40) am Boden, gefunden %.0f", apples));
+    for (const auto& kv : w.s.actors()) check(kv.second.id != "iapple", "iapple ist keine Figur");
+    const ItemInstance* apple = nullptr;
+    for (const ItemInstance* it : ground)
+        if (it->type == 40) apple = it;
+    if (!apple) return;
+    check(w.items.pick_up(w.s, w.david_handle(), apple->uid) && w.items.party_has(w.s, 40), "Apfel aufgehoben");
+}
+
 // Schlüssel öffnet Ausgang (door_key.sct): gno/screen3 Ausgang 1 braucht den Silberschlüssel.
 SILVER_TEST_DATA(items_key_opens_exit) {
     // Ohne Schlüssel: Ausgang 1 bleibt zu.

@@ -86,6 +86,12 @@ public:
                            const int32_t* /*args*/, size_t /*argc*/, int32_t& /*result*/) {
         return false;
     }
+    // create_char mit Vorsilbe i ("iapple"): keine Figur, sondern ein Gegenstand am Boden. model_name = Kennung ohne
+    // das i, wie Wort 8 der item_table. Rückgabe Kennung des Gegenstands, 0 = keiner dieses Namens (dann bleibt es
+    // eine Figur).
+    virtual int32_t spawn_ground_item(GameSession& /*s*/, const std::string& /*model_name*/, const Vec3& /*pos*/) {
+        return 0;
+    }
     // Nach jedem Takt (Aufheben am Ziel, Anzeigen, Figuren, die mit Gegenständen verschwinden).
     virtual void tick(GameSession& /*s*/) {}
     // Ausgang mit Schloss, das noch nicht aufgeschlossen ist (chars/door_key.sct).

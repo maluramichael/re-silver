@@ -617,6 +617,33 @@ bool ItemSystem::buy(GameSession& s, int32_t trader, int type, const std::string
     return true;
 }
 
+// create_char("iapple", ...): Die Skripte legen Gegenstände am Boden mit Vorsilbe i an (silver-sct davinner, glade,
+// adesew04, chain). Die Gegenstandsnummer ist der Eintrag der item_table, dessen Modellname (Wort 8) dem Namen
+// ohne i entspricht (belegt: apple, cheese, pie, drumstik). Wie put_item_in_position: schon aufgehoben bleibt weg,
+// erneutes Betreten legt nicht doppelt hin.
+int32_t ItemSystem::spawn_ground_item(GameSession& s, const std::string& model_name, const Vec3& pos) {
+    if (!s.has_room()) return 0;
+    const std::string want = lower_ascii(model_name);
+    int type = -1;
+    for (const ItemInfo& i : db_.items)
+        if (i.id >= 0 && lower_ascii(i.model_name) == want) {
+            type = i.id;
+            break;
+        }
+    if (type < 0) return 0;
+    const std::string& room = s.room().name;
+    for (const ItemInstance& it : state_.items)
+        if (it.place == ItemPlace::Ground && it.room == room && it.type == type && dist_xz(it.pos, pos) < 1.0f &&
+            std::fabs(it.pos.y - pos.y) < 1.0f)
+            return it.uid;
+    if (state_.taken.count(taken_key(room, type, pos))) return -1;  // schon aufgehoben: bleibt weg, keine Figur
+    ItemInstance& it = make(type, 1);
+    it.place = ItemPlace::Ground;
+    it.room = room;
+    it.pos = pos;
+    return it.uid;
+}
+
 void ItemSystem::drop_all(GameSession& s, int32_t actor, const Vec3& pos) {
     float off = 0;
     for (ItemInstance& it : state_.items) {

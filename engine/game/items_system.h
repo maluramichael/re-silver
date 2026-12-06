@@ -63,6 +63,7 @@ public:
     bool item_call(GameSession& s, const GameApiImpl& api, uint32_t function, const int32_t* args, size_t argc,
                    int32_t& result) override;
     void tick(GameSession& s) override;
+    int32_t spawn_ground_item(GameSession& s, const std::string& model_name, const Vec3& pos) override;
     bool exit_locked(const GameSession& s, int exit) const override;
     bool save_state(std::vector<uint8_t>& out) const override {
         state_.write(out);
