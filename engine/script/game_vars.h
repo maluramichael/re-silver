@@ -32,6 +32,7 @@ public:
     // Bekannte globale Nummern (b).
     static constexpr uint32_t kCurrentLevel = 0;   // Zeiger auf den Gebietsnamen (vermutet: Argument wie "gno")
     static constexpr uint32_t kCurrentScene = 1;   // Zeiger auf den Raumnamen
+    static constexpr uint32_t kGlobalInventory = 18;  // global_inventory_p: Inhalt der nächsten angelegten Figur
     static constexpr uint32_t kClickedDoor = 31;
     static constexpr uint32_t kClickedCharacter = 32;
     static constexpr uint32_t kScriptObject = 37;  // Bezugsobjekt der Art-4-Variablen

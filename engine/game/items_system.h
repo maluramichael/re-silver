@@ -90,9 +90,8 @@ public:
     const ItemsState& state() const { return state_; }
     void set_state(const ItemsState& st) { state_ = st; }
 
-    // Neues Spiel: leerer Zustand, David trägt Kurzschwert (16) und Holzschild (48), nicht ausgerüstet. Eigene
-    // Regel nach Handbuch S. 10 (Beispiel "equip the short sword and wooden shield") und davhouse act1 (prüft
-    // get_char_item_if_equiped(HDAVID, 16) und 48); kein Skript gibt sie (docs/module-gegenstaende.md).
+    // Neues Spiel: leerer Zustand. Kurzschwert und Holzschild holt David aus der Truhe in verdante/davinner
+    // (global_inventory_p, docs/module-gegenstaende.md).
     void new_game();
 
     // ---- Abfragen ----

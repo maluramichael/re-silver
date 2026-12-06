@@ -85,6 +85,12 @@ struct World {
     }
     const Actor& david() const { return *s.primary_actor(); }
     int32_t david_handle() const { return s.primary_actor()->handle; }
+    // Ausrüstung nach der Truhe in Davids Haus (verdante/davinner).
+    void sword_and_shield() {
+        items.new_game();
+        items.give("david", 16);
+        items.give("david", 48);
+    }
 };
 
 uint32_t global_var(const char* name) {
@@ -150,14 +156,14 @@ SILVER_TEST_DATA(items_script_gives) {
 // Ausrüsten: Waffe wechselt, Schild und Fernwaffe schließen sich aus (Handbuch S. 11), Tausch zwischen Helden.
 SILVER_TEST_DATA(items_equip) {
     World w(game_dir);
-    w.items.new_game();
+    w.sword_and_shield();
     w.s.start_in("gno/boilarea");
     w.s.add_hero("hsekune");
     const int32_t d = w.david_handle();
     const std::string dk = ItemSystem::hero_key(w.david());
     check(dk == "david", "Schlüssel des Helden: david");
-    check(w.items.party_has(w.s, 16) && w.items.party_has(w.s, 48), "neues Spiel: David trägt Kurzschwert und Holzschild");
-    check(!w.items.equipped(dk, EquipSlot::Weapon), "neues Spiel: nichts ausgerüstet (davhouse act1 fragt danach)");
+    check(w.items.party_has(w.s, 16) && w.items.party_has(w.s, 48), "David trägt Kurzschwert und Holzschild");
+    check(!w.items.equipped(dk, EquipSlot::Weapon), "nichts ausgerüstet (davhouse act1 fragt danach)");
     const int32_t sword = w.api.create_item(16);
     check(w.items.use(w.s, d, sword), "Kurzschwert benutzen = ausrüsten");
     check(w.api.get_char_item_if_equiped(d, 16) == sword, "get_char_item_if_equiped(David, 16) nach dem Ausrüsten");
@@ -761,7 +767,7 @@ SILVER_TEST_DATA(items_actors_trade) {
 // Oberflächendaten: Kreismenü-Untermenüs, grüner Edelstein, Rucksack, Gold.
 SILVER_TEST_DATA(items_view) {
     World w(game_dir);
-    w.items.new_game();
+    w.sword_and_shield();
     w.s.start_in("gno/boilarea");
     const int32_t d = w.david_handle();
     w.items.use(w.s, d, w.api.create_item(16));
@@ -792,7 +798,7 @@ SILVER_TEST_DATA(items_view) {
 // Zustand schreiben und lesen ergibt denselben Zustand; kaputte Daten werfen.
 SILVER_TEST_DATA(items_state_roundtrip) {
     World w(game_dir);
-    w.items.new_game();
+    w.sword_and_shield();
     w.s.start_in("gno/screen3");
     const int32_t d = w.david_handle();
     w.items.use(w.s, d, w.api.create_item(16));
@@ -831,7 +837,7 @@ SILVER_TEST_DATA(items_state_roundtrip) {
 // Stärke des Gegenstands im Rucksack.
 SILVER_TEST_DATA(items_combat_equipment) {
     World w(game_dir);
-    w.items.new_game();
+    w.sword_and_shield();
     w.s.start_in("gno/boilarea", 0);
     w.s.tick();
     const CombatSystem* cs = w.s.combat();
@@ -880,7 +886,7 @@ int32_t spawn_still_enemy(World& w, float dist) {
 // Karte 3294: ein Schuss kostet Munition der Gruppe, bei leerem Köcher wechselt der Held die Fernwaffe, der Schuss fällt aus.
 SILVER_TEST_DATA(items_ranged_ammo) {
     World w(game_dir);
-    w.items.new_game();
+    w.sword_and_shield();
     w.s.start_in("gno/boilarea", 0);
     w.s.tick();
     check(std::string(ItemSystem::ammo_kind_of(10)) == "Arrows" && std::string(ItemSystem::ammo_kind_of(14)) == "Fire" &&
@@ -908,7 +914,7 @@ SILVER_TEST_DATA(items_ranged_ammo) {
 // aus und entlädt sich.
 SILVER_TEST_DATA(items_special_attack) {
     World w(game_dir);
-    w.items.new_game();
+    w.sword_and_shield();
     w.s.start_in("gno/boilarea", 0);
     w.s.tick();
     const int32_t g = spawn_still_enemy(w, 150);
@@ -952,7 +958,7 @@ SILVER_TEST_DATA(items_auto_shots_keys) {
 // Magie; die Waffe des Grunts hat keinen Fallmerker und bleibt weg.
 SILVER_TEST_DATA(items_enemy_orbs) {
     World w(game_dir);
-    w.items.new_game();
+    w.sword_and_shield();
     w.s.start_in("gno/boilarea", 0);
     w.s.tick();
     CombatSystem* cs = w.s.combat();

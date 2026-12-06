@@ -200,6 +200,7 @@ private:
     friend class SaveAccess;  // game/savegame.cpp
     Actor* actor(int32_t char_ptr) const;
     void pan_to(const Vec3& p, int32_t speed, int32_t follow);  // 287, 288
+    void take_global_inventory(const Actor& a);          // global_inventory_p an eine neue Figur
     void join_if_hero(Actor& a, const std::string& id);  // Vorsilbe h ohne Punkt: in die Gruppe (bis 3)
     void handled(uint32_t function);
     int32_t placeholder(uint32_t function, const int32_t* args, size_t argc);

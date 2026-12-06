@@ -65,7 +65,7 @@ Lauf über jeden vierten Raum (70 Räume je 10 Takte, Test `items_rooms`): keine
 
 ## Neues Spiel
 
-Kein Skript gibt David seine Anfangsausrüstung. davhouse act1 fragt `create_item(16)` und `get_char_item_if_equiped(HDAVID, 16)`, sonst sagt der Großvater "Wir vergeuden Zeit! Wo ist dein Schwert?" (`S_DVDSWO`, aus davhouse.eng gelesen), später ebenso für den Holzschild 48; das Handbuch S. 10 erklärt das Kreismenü genau am Beispiel "equip the short sword and wooden shield". Eigene Regel: `ItemSystem::new_game` gibt David Kurzschwert und Holzschild, nicht ausgerüstet. Wo das Original sie herhat (Exe), ist offen.
+David beginnt mit leerem Rucksack. Kurzschwert (16) und Holzschild (48) liegen in der Truhe in Davids Haus: `verdante/davinner` setzt vor `create_char("btreasure")` die Variable `global_inventory_p` auf {16, 1, 48, 1, -1}. Belegt an der Exe (GOG 1.23): `create_char` (`0x48a4e0`) gibt der neuen Figur über `0x48d350` die Paare {Gegenstand, Menge << 16 | Merker} dieser Liste wie `add_item_to_char` und leert die Variable. So füllen auch gnolast, inwiztow, liblink, mill1, palace17, palace23, room2 und room3 ihre Truhen. Paare mit Merker 0x20 und die Grundwaffe aus `chars/david.sct` (Funktion 84, `0x49da30`) gelten nur, wenn `DAT_006e5140` gesetzt ist; die einzigen Schreibzugriffe darauf setzen es kurz auf 0 und stellen es wieder her (`0x50e800`), der Anfangswert ist 0. Die frühere eigene Regel (`ItemSystem::new_game` gibt David Schwert und Schild) ist damit entfallen; davhouse act1 nahm das Schwert beim Verlassen ohnehin wieder weg (`remove_item_from_pie`). Das Handbuch S. 10 erklärt das Kreismenü am Beispiel "equip the short sword and wooden shield".
 
 ## Ausrüsten, Benutzen, Tausch
 

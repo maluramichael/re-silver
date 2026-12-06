@@ -122,7 +122,24 @@ int32_t GameApiImpl::create_char(int32_t pos_ptr, int32_t char_string_id, int32_
     a->path_index = 0;
     a->pending_exit = -1;
     if (a->prefix('b')) s_.history_->replaced(*a);
+    take_global_inventory(*a);
     return a->handle;
+}
+
+// create_char (Exe 0x48a4e0) gibt der neuen Figur über 0x48d350 die Liste global_inventory_p: Paare {Gegenstand,
+// Menge << 16 | Merker} bis -1, wie add_item_to_char; danach ist die Variable leer. So füllen die Raumskripte ihre
+// Truhen (davinner: Kurzschwert und Holzschild). Paare mit Merker 0x20 gibt die Exe nur unter einer Bedingung
+// (DAT_006e5140, Bedeutung offen), hier nie.
+void GameApiImpl::take_global_inventory(const Actor& a) {
+    const int32_t list = s_.vars_.global(GameVars::kGlobalInventory);
+    s_.vars_.set_global(GameVars::kGlobalInventory, 0);
+    if (a.hero || !list || !vm().is_data_address(list)) return;
+    for (int i = 0; i < 64; i += 2) {
+        const int32_t args[4] = {a.handle, vm().read_word(list, i), vm().read_word(list, i + 1), 0};
+        if (args[1] < 0) break;
+        int32_t uid = 0;
+        if (!(args[2] & 0x20)) s_.sinks_.items->item_call(s_, *this, 6, args, 4, uid);
+    }
 }
 
 int32_t GameApiImpl::char_walk_to(int32_t char_ptr, int32_t x, int32_t y, int32_t z) {

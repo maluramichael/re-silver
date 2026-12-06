@@ -240,8 +240,6 @@ void ItemSystem::new_game() {
     pending_uid_ = pending_actor_ = 0;
     last_room_changes_ = -1;
     actor_pos_.clear();
-    give("david", 16);
-    give("david", 48);
 }
 
 ItemInstance& ItemSystem::make(int type, int count) {
