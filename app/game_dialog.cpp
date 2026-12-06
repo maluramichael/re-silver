@@ -16,7 +16,7 @@ namespace {
 
 // Porträt in c_ports.spr nach dem Dialogkürzel der Figur, nach Ansicht der Bilder gewählt (vermutet): 0 Mann mit
 // Hut (Cagen), 1 grüne Haare (Chiaro), 2 blond (David), 3 rote Haare (Vivienne), 4 Glatze (Jug), 5 Frau mit grünen
-// Augen (Sekune, passt zu bigports 11). Die Leiste (app/game_app.cpp) nimmt für Sekune noch 3, beides ist offen.
+// Augen (Sekune, passt zu bigports 11). Dieselbe Zuordnung für die Leiste: ui::hero_portrait (engine/ui/hud.h).
 int small_portrait(const std::string& code) {
     if (code == "CAG") return 0;
     if (code == "CHI") return 1;

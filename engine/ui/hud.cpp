@@ -6,6 +6,13 @@
 
 namespace silver::ui {
 
+int hero_portrait(const std::string& folder) {
+    static const char* const kFolders[] = {"cagen", "chiaro", "david", "vivienne", "jug", "sekune"};
+    for (int i = 0; i < 6; ++i)
+        if (folder == kFolders[i]) return i;
+    return -1;
+}
+
 const OrbInfo kOrbs[8] = {
     {"fireorb", 8, "F_MAGIC"},  {"iceorb", 12, "I_MAGIC"},   {"earthorb", 9, "E_MAGIC"},  {"lifeorb", 10, "LF_MAGIC"},
     {"timeorb", 15, "T_MAGIC"}, {"acidorb", 13, "A_MAGIC"}, {"lningorb", 11, "LN_MAGIC"}, {"lightorb", 14, "LT_MAGIC"},

@@ -490,3 +490,16 @@ SILVER_TEST_DATA(ui_dialog_portraits) {
                                                std::to_string(changed) + " Pixel");
     }
 }
+
+// Karte 3296: eine Zuordnung Figur -> Porträt (c_ports.spr) für Leiste und Dialog; Sekune hatte in der Leiste Viviennes Bild.
+SILVER_TEST(ui_hero_portrait) {
+    const char* const names[] = {"cagen", "chiaro", "david", "vivienne", "jug", "sekune"};
+    std::set<int> seen;
+    for (int i = 0; i < 6; ++i) {
+        check(silver::ui::hero_portrait(names[i]) == i, std::string("Porträt ") + names[i]);
+        seen.insert(silver::ui::hero_portrait(names[i]));
+    }
+    check(seen.size() == 6, "sechs Helden, sechs verschiedene Porträts");
+    check(silver::ui::hero_portrait("sekune") == 5 && silver::ui::hero_portrait("vivienne") == 3, "Sekune 5, Vivienne 3");
+    check(silver::ui::hero_portrait("tyronis") == -1, "Nicht-Held: kein Porträt");
+}

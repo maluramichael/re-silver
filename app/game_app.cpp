@@ -483,14 +483,11 @@ private:
     std::map<std::string, std::unique_ptr<Animation>> anims_;
 };
 
-// Porträt in c_ports.spr nach Ordner der Figur. David 2, Sekune 3, Jug 4 wie in der Oberflächen-Demo
-// (docs/module-oberflaeche.md, vermutet); die übrigen sind offen.
+// Porträt in c_ports.spr nach Ordner der Figur (ui::hero_portrait, eine Stelle mit dem Dialog, Karte 3296: Sekune
+// hatte in der Leiste das Bild von Vivienne, alle übrigen Helden das von Sekune).
 int portrait_for(const Actor& a) {
-    const std::string f = a.set ? a.set->folder : std::string();
-    if (f == "david") return 2;
-    if (f == "sekune") return 3;
-    if (f == "jug") return 4;
-    return 5;
+    const int p = ui::hero_portrait(a.set ? a.set->folder : std::string());
+    return p >= 0 ? p : 2;
 }
 
 ui::PartyView party_view(const GameSession& g) {

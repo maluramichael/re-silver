@@ -1,4 +1,6 @@
 #pragma once
+#include <string>
+
 #include "ui/ui_assets.h"
 #include "ui/ui_input.h"
 #include "ui/ui_state.h"
@@ -45,6 +47,11 @@ public:
 private:
     const UiAssets& assets_;
 };
+
+// Porträt in c_ports.spr nach dem Ordner der Figur (chars/<ordner>), eine Stelle für Leiste, Dialog und Kreismenü.
+// Zuordnung nach Ansicht des Blatts (Bildbeleg 3296, vermutet): 0 Cagen (Mann mit Hut), 1 Chiaro (grüne Haare),
+// 2 David, 3 Vivienne (rote Haare), 4 Jug (Glatze, Bart), 5 Sekune. Unbekannte Figuren: -1 (kein Porträt).
+int hero_portrait(const std::string& folder);
 
 // Bild für einen Balken: Leben, Magie oder Schild bei einem Anteil 0 bis 1.
 int health_bar_frame(double fraction);
