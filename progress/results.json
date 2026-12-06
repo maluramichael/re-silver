@@ -151,6 +151,7 @@
   "story_shell",
   "story_variants",
   "story_zones",
+  "test_memory_limit",
   "ui_anim_programs",
   "ui_dialog_portraits",
   "ui_dialog_structure",

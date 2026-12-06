@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "check.h"
+#include "mem_limit.h"
 
 namespace silver::test {
 namespace {
@@ -59,6 +60,7 @@ void check(bool ok, const std::string& what) {
 }  // namespace silver::test
 
 int main(int argc, char** argv) {
+    limit_test_memory();  // erste Zeile: harte Speichergrenze, auch für Kindprozesse (re-playbook Abschnitt 18)
     using namespace silver::test;
     const std::string game = argc > 1 ? argv[1] : ".";
     const std::string filter = argc > 2 ? argv[2] : "";
