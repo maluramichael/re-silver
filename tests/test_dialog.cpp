@@ -377,6 +377,40 @@ SILVER_TEST_DATA(dialog_click_mayor) {
     check(!s.can_talk(m), "danach Auslöser act2 (Funktion 268): kein Ereignis, kein Gespräch mehr");
 }
 
+// Der Chronist (gno/liblink, mit create_enemy angelegt) lässt sich ansprechen: DVDCHR mit dem Thema aus
+// chronicler_variation (Funktion 269), beim nächsten Gespräch das nächste (110).
+SILVER_TEST_DATA(dialog_chronicler) {
+    GameData data(game_dir);
+    RecordDialog rec;
+    GameSession::Sinks sinks;
+    sinks.dialog = &rec;
+    GameSession s(data, sinks);
+    s.start_in("gno/liblink");
+    for (int i = 0; i < 60; ++i) s.tick();
+    const Actor* chr = find_id(s, "nchronicl");
+    check(chr != nullptr, "gno/liblink: Chronist da");
+    if (!chr) return;
+    const int32_t h = chr->handle;
+    std::string trig;
+    check(s.dialog().talk_event(h, &trig) == "DVDCHR" && trig == "NULL", "Klick auf den Chronisten: Ereignis DVDCHR:NULL");
+    std::vector<std::string> lines;
+    for (int talk = 0; talk < 3; ++talk) {
+        rec.log.clear();
+        s.submit(Command::talk(h));
+        check(run_until(s, 2000, [&] { return s.dialog().active(); }) >= 0, fmt("Gespräch %.0f beginnt", talk + 1));
+        for (int i = 0; i < 3000 && s.dialog().active(); ++i) {
+            if (s.dialog().phase() == DialogPhase::Line && i % 4 == 0) s.submit(Command::simple(Command::Kind::DialogNext));
+            s.tick();
+        }
+        for (const std::string& l : rec.log)
+            if (l.compare(0, 3, "CHR") == 0) lines.push_back(l);
+        run_until(s, 200, [] { return false; });  // Skript: Speichermenü, "game not saved", nächstes Thema
+    }
+    std::string got;
+    for (const std::string& l : lines) got += l + " ";
+    check(lines == std::vector<std::string>({"CHRONE", "CHRTWO", "CHRTHREE"}), "drei Gespräche, drei Themen: " + got);
+}
+
 // rain/rayalley: Klick auf den alten Dorfbewohner (noldvill), Dialog DVDVOM endet mit der Frage ?VOMBUY. Antwort
 // geht über Funktion 74 an das Skript.
 SILVER_TEST_DATA(dialog_question) {

@@ -57,6 +57,14 @@ Belegt, dass Skript 1 weiterläuft: an einem `BREAKn` muss das Skript den Stand 
 
 22 Paare aus festen Zeichenketten fehlen in der ENG ihres Raums und in `global.eng` (Test): Chronist-Ereignisse `DVDCHR`, `SEKCHR`, `VIVCHR`, `JUGCHR`, `CAGCHR`, `CHICHR` in gno/gnosnake, haven/h_campbt, verdante/barrlink (je 6) und `CHICHR` in gno/screen1, dazu `S_DVDCAG`, `S_DVDCHI`, `S_DVDJUG` in verdante/gorge. Die Engine startet dann nichts und protokolliert es; das Eingabesystem bleibt, Skripte, die auf `!= 4` warten, laufen weiter. Stand Karte 3296: In gnosnake, screen1 und h_campbt steht der Chronist nicht im Raum (kein `nchronicl` unter den Figuren), die Zeilen sind dort totes Skript; in barrlink steht er, seine Zeilen fehlen in den Spieldaten selbst (das Original liest dieselben Dateien), er sagt dort also nichts. Das blockiert den Spielablauf nicht. Was das Original tut, ist offen (`global.eng` hat ein Ereignis `CHRONICLER`, vielleicht der Ersatz).
 
+## Chronist
+
+Die Raumskripte legen ihn mit `create_enemy(178)` an, Kennung "nchronicl". Belegt an der Exe (`0x48a4e0`): die Vorsilbe der Kennung ordnet die Figur ein, `n` ist eine Nebenfigur, auch aus `create_enemy`; er lässt sich also ansprechen. Vorher galt er der Engine als Gegner und schwieg.
+
+Ablauf (47 Räume, gleich gebaut): das Skript fragt `get_char_handle_id(control_char_p)` und wählt mit 269 das Thema `chronicler_variation` des Ereignisses `DVDCHR`, `SEKCHR` usw.; der Klick spielt es, `open_save_screen` (302) öffnet das Speichermenü, ohne Speichern holt 110 das nächste Thema. Test `dialog_chronicler` (gno/liblink): drei Gespräche, CHRONE, CHRTWO, CHRTHREE.
+
+Offen: 302 ist nicht gebaut (die Engine speichert jederzeit über das Menü), darum verschwindet der Chronist nie nach dem Speichern; was 285 danach tut.
+
 ## Klick auf eine Figur
 
 Handbuch S. 15: über einer Figur wird der Mauszeiger zum Mund (`mouse.spr` Bild 9), Linksklick spricht sie an.
@@ -65,7 +73,7 @@ Handbuch S. 15: über einer Figur wird der Mauszeiger zum Mund (`mouse.spr` Bild
 - Kürzel (belegt): `charstat.sct` Skript 0 setzt `tricode_names_pp` auf Zeigerpaare (Kürzel, Name), 130 Einträge (Test `dialog_codes`: DAVID DVD, MAYOR MAY, JANITOR JAN, CHRONICL CHR, OLDVILL VOM, BOATMAN BOM ...). Die Namen haben Reste hinter dem Namen ("MAYORri", "CHRONICLpts"); ein Name passt, wenn er Anfang des Eintrags ist und kein Großbuchstabe folgt (eigene Regel, deckt alle geprüften Fälle). Der Name einer Figur kommt aus ihrer create_char-Kennung wie der Modellordner (`NMAYOR` → MAYOR).
 - Auslöser: der der Figur (268), sonst der des Raums (264), sonst `NULL`. Belegt für die Hälfte: von 128 festen Auslösern aus 264/268 sind 58 Auslöser eines Ereignisses der Raum-ENG, 59 kommen in keiner ENG vor ("ARSE", "bug1205", "act2" beim Bürgermeister): vermutet ein absichtlicher Wert, der das Gespräch sperrt. 11 stehen nur in anderen ENG (meist `ACT2` gegen `ACT_2` geschrieben; offen, ob das Original solche Schreibweisen gleichsetzt).
 - Ablauf: steht der Held weiter als 260 Einheiten weg, geht er erst hin (eigene Wahl), dann drehen sich beide zueinander, `clicked_character` wird die Figur, der Dialog startet. Dass der Held sich zuwendet, ist indirekt belegt (burntedg dreht bei Klickdialogen nur die übrigen Helden per Skript, beim Skriptdialog auch den Sprecher); dass die Figur sich zuwendet, ist vermutet. Beginnt unterwegs ein Skriptdialog (burntedg: nach 120 Takten im Umkreis spricht der Bürgermeister zuerst), bleibt der Held stehen.
-- Mund-Zeiger nur, wenn es zum Helden, zur Figur und zum Auslöser ein Ereignis gibt (eigene Wahl); Helden der eigenen Gruppe und Gegner spricht man nicht an. Trefferfläche: Rechteck um Füße und Kopf im Bild (Höhe 220 Einheiten).
+- Mund-Zeiger nur, wenn es zum Helden, zur Figur und zum Auslöser ein Ereignis gibt (eigene Wahl); Helden der eigenen Gruppe und Gegner spricht man nicht an (Figuren mit Vorsilbe n sind keine, siehe Chronist). Trefferfläche: Rechteck um Füße und Kopf im Bild (Höhe 220 Einheiten).
 
 ## Ablauf eines Dialogs
 

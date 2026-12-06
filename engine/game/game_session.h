@@ -85,6 +85,9 @@ struct Actor {
     int32_t engaged = 0;
 
     bool moving() const { return !path.empty() || move_dir_active; }
+    // Das Original ordnet eine Figur nach der Vorsilbe ihrer Kennung ein (belegt, 0x48a4e0): f Gegner, n Nebenfigur,
+    // auch wenn create_enemy sie anlegt (Chronist "nchronicl").
+    bool prefix(char c) const { return !id.empty() && (id[0] | 0x20) == c; }
 };
 
 // Raumanimation (play_2d_anim, Funktion 160) an SMACKER_X/Y in Hintergrundpixeln (docs/module-video.md).

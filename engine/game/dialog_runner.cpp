@@ -364,7 +364,7 @@ std::string DialogRunner::code_of(const Actor& a) const {
 std::string DialogRunner::talk_event(int32_t actor, std::string* trigger) const {
     const Actor* npc = s_.actor(actor);
     const Actor* p = s_.primary_actor();
-    if (!npc || !p || npc == p || npc->enemy) return std::string();
+    if (!npc || !p || npc == p || (npc->enemy && !npc->prefix('n'))) return std::string();
     for (const PartyMember& m : s_.party())
         if (m.handle == actor) return std::string();
     const std::string hc = code_of(*p), nc = code_of(*npc);

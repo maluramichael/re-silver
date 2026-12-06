@@ -521,7 +521,7 @@ bool ItemSystem::may_open(GameSession& s, int32_t hero_actor, int32_t chest) {
     const int key = chest_key(s, chest);
     if (key < 0) return true;
     bool enemies = false;
-    for (const auto& kv : s.actors()) enemies = enemies || (kv.second.enemy && !kv.second.dead);
+    for (const auto& kv : s.actors()) enemies = enemies || (kv.second.prefix('f') && !kv.second.dead);
     if (!enemies && party_item_of_type(s, key)) return true;
     hero->path.clear();
     hero->path_index = 0;
@@ -571,7 +571,7 @@ void ItemSystem::spill_one(GameSession& s, const Actor& chest) {
 void ItemSystem::tick_chests(GameSession& s) {
     for (const auto& kv : s.actors()) {
         const Actor& c = kv.second;
-        if (c.id.empty() || (c.id[0] != 'b' && c.id[0] != 'B')) continue;
+        if (!c.prefix('b')) continue;
         const int32_t st = s.vars().object_field(c.handle, GameVars::kObject, GameVars::kObjectState);
         auto next = [&](int32_t v) { s.vars().set_object_field(c.handle, GameVars::kObject, GameVars::kObjectState, v); };
         if (st == kChestOpening) {

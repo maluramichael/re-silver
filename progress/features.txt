@@ -82,7 +82,7 @@ Dialogue | Dialogue lines, speakers and breaks | dialog_codes,dialog_script_even
 Dialogue | Clicking on characters | dialog_click_mayor,dialog_input
 Dialogue | Questions | dialog_question
 Dialogue | Choosing companions | dialog_choose_and_trade
-Dialogue | Chronicler lines | -
+Dialogue | Chronicler lines | dialog_chronicler
 Dialogue | Companions returning to the camp | -
 
 Interface | Main menu and options | ui_menu,shell_pages

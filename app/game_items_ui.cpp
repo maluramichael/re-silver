@@ -315,7 +315,7 @@ bool GameItemsUi::update_world(InputFrame& in, GameSession& g) {
     if (!best) {
         for (const auto& kv : g.actors()) {
             const Actor& a = kv.second;
-            if (a.hero || a.id.empty() || (a.id[0] != 'b' && a.id[0] != 'B') || !items_.chest_closed(g, a.handle)) continue;
+            if (a.hero || !a.prefix('b') || !items_.chest_closed(g, a.handle)) continue;
             float px = 0, py = 0, depth = 0;
             if (!g.room().projection.project(a.position + Vec3{0, 50, 0}, px, py, depth)) continue;
             if (std::fabs(px - mx) <= 40 && std::fabs(py - my) <= 45) chest = a.handle;
