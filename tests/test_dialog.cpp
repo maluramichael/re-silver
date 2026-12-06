@@ -15,7 +15,6 @@
 #include "assets/script.h"
 #include "check.h"
 #include "core/file.h"
-#include "game/camp.h"
 #include "game/dialog_codes.h"
 #include "game/dialog_runner.h"
 #include "game/game_session.h"
@@ -413,28 +412,30 @@ SILVER_TEST_DATA(dialog_chronicler) {
     check(lines == std::vector<std::string>({"CHRONE", "CHRTWO", "CHRTHREE"}), "drei Gespräche, drei Themen: " + got);
 }
 
-// Abgewählte Gefährten warten im Rebellenlager: Gefährtenwahl in verdante/vivhouse ohne Sekune, danach schickt 258(0)
-// sie durch Ausgang 0; im Lager steht sie an ihrem Platz aus valid_hero_list_p, und wer sie dort wieder wählt, nimmt
-// sie mit.
+// Abgewählte Gefährten warten im Rebellenlager, alles über die Raumskripte: verdante/vivhouse Zustand 2 (S_VIVJOI mit
+// Gefährtenwahl, danach 258(0)), im Lager haven/h_camptp stehen sie an ihrem Platz aus valid_hero_list_p, und wer dort
+// angesprochen wird, kommt wieder mit.
 SILVER_TEST_DATA(dialog_companions_return_to_camp) {
     GameData data(game_dir);
     GameSession s(data);
     s.start_in("verdante/vivhouse");
     const int32_t sek = s.add_hero("hsekune");
-    auto skip = [&s](int ticks) {
-        for (int i = 0; i < ticks; ++i) {
-            if (s.dialog().phase() == DialogPhase::Line && i % 4 == 0) s.submit(Command::simple(Command::Kind::DialogNext));
-            s.tick();
+    s.debug_goto("verdante/vivhouse", 2);
+    std::vector<int32_t> pick;  // Antwort auf die Gefährtenwahl
+    bool chose = false;
+    auto step = [&](int i) {
+        if (s.dialog().phase() == DialogPhase::ChooseHeroes) {
+            s.submit(Command::dialog_heroes(pick));
+            chose = true;
+        } else if (s.dialog().active() && i % 4 == 0) {
+            s.submit(Command::simple(Command::Kind::DialogNext));
         }
+        s.tick();
     };
-    check(s.dialog().start("S_VIVJOI", "NULL"), "S_VIVJOI startet");
-    for (int i = 0; i < 50 && s.dialog().phase() == DialogPhase::Line; ++i) skip(1);
-    check(s.dialog().phase() == DialogPhase::ChooseHeroes, "vivhouse: Gefährtenwahl");
-    s.submit(Command::dialog_heroes({}));
-    s.tick();
-    s.camp().send(0);  // verdante/vivhouse Skript 5: f258(0)
-    for (int i = 0; i < 1500 && s.actor(sek); ++i) skip(1);
-    check(!s.actor(sek), "Sekune hat den Raum durch Ausgang 0 verlassen");
+    for (int i = 0; i < 4000 && (s.actor(sek) || !chose); ++i) step(i);
+    check(chose, "vivhouse: Gefährtenwahl aus dem Raumskript");
+    check(s.handled_counts().count(258) != 0, "vivhouse: das Skript ruft 258");
+    check(!s.actor(sek), "Sekune hat den Raum durch den Ausgang verlassen");
     std::vector<uint8_t> saved;
     s.story().write_state(saved);
     GameSession loaded(data);
@@ -449,18 +450,21 @@ SILVER_TEST_DATA(dialog_companions_return_to_camp) {
         return out;
     };
     s.debug_goto("haven/h_camptp", 4);
-    s.tick();
+    for (int i = 0; i < 20; ++i) step(i);
     check(waiting().size() == 1 && !waiting()[0]->hero, "im Lager wartet Sekune");
     if (waiting().size() != 1) return;
     const Actor* there = waiting()[0];
     check(std::fabs(there->position.x - 193) < 150 && std::fabs(there->position.z + 225) < 150,
           fmt("an ihrem Platz (%.0f, %.0f)", there->position.x, there->position.z));
     const int32_t h = there->handle;
-    s.camp().chosen({h}, {});
-    s.set_companions({h});
+    pick = {h};
+    chose = false;
+    s.submit(Command::talk(h));
+    for (int i = 0; i < 4000 && !(chose && !s.dialog().active()); ++i) step(i);
+    check(chose, "Ansprechen im Lager: Gefährtenwahl");
+    check(s.party().size() == 2 && s.actor(h) && s.actor(h)->hero, "wieder gewählt: sie kommt mit");
     s.debug_goto("haven/h_campbt");
     s.tick();
-    check(s.party().size() == 2, "wieder gewählt: sie kommt mit");
     s.debug_goto("haven/h_camptp", 4);
     s.tick();
     check(waiting().size() == 1 && waiting()[0]->hero, "im Lager steht keine zweite Sekune");
