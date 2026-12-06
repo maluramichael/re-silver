@@ -7,6 +7,10 @@
 #include "core/bytes.h"
 #include "core/vec3.h"
 
+namespace silver {
+class GameVars;
+}
+
 namespace silver::game {
 
 // Schmale Schnittstellen vom Spielkern zu Bausteinen, die (noch) nicht zur Logik gehören. Die Logik ruft sie,
@@ -103,7 +107,9 @@ public:
     virtual bool consume_shot(GameSession& /*s*/, const Actor& /*hero*/, int /*ranged_item*/) { return true; }
     // Nach jedem Takt (Aufheben am Ziel, Anzeigen, Figuren, die mit Gegenständen verschwinden).
     virtual void tick(GameSession& /*s*/) {}
-    // Ausgang mit Schloss, das noch nicht aufgeschlossen ist (chars/door_key.sct).
+    // Neues Spiel, nach den Raumfeldern aus levels.sct: die Türen der Schlösser verschließen.
+    virtual void lock_doors(GameVars& /*vars*/) const {}
+    // Verschlossener Ausgang (Türmerker Bit 0).
     virtual bool exit_locked(const GameSession& /*s*/, int /*exit*/) const { return false; }
     // Spielstand (game/savegame.cpp): eigener Zustand als Binärform. save_state liefert false, wenn es nichts zu
     // speichern gibt; check_state wirft bei unlesbaren Daten, ohne etwas zu ändern; load_state setzt ihn.

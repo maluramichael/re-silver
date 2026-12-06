@@ -174,6 +174,17 @@ int32_t GameApiImpl::is_char_standing(int32_t char_ptr) {
     return !a->moving() && !a->one_shot ? 1 : 0;
 }
 
+// 299: steht die Figur jenseits der Linie A nach B (6 Wörter, Draufsicht)? Belegt an der Exe (0x495290): kein Quader,
+// sondern das Vorzeichen von (B - A) x (Figur - A). rain/wiztower prüft so, ob der Held vor der Tür steht.
+int32_t GameApiImpl::fn_299(int32_t char_ptr, int32_t line_ptr) {
+    handled(299);
+    const Actor* c = actor(char_ptr);
+    if (!c || !vm().is_data_address(line_ptr)) return 0;
+    auto w = [&](int i) { return float(vm().read_word(line_ptr, i)); };
+    const float ax = w(0), az = w(2), bx = w(3), bz = w(5);
+    return (bx - ax) * (c->position.z - az) - (bz - az) * (c->position.x - ax) > 0 ? 1 : 0;
+}
+
 int32_t GameApiImpl::char_turn_to_pos(int32_t char_ptr, int32_t pos_ptr) {
     handled(53);
     Actor* a = actor(char_ptr);

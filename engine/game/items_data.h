@@ -15,9 +15,9 @@ namespace silver::game {
 
 // chars/door_key.sct, door_key_table_p: Sätze zu 10 Wörtern {Gebiet, Raum, Ausgang, Gegenstand, x, y, z, 0, 0,
 // Merker} bis Gebiet = 0. Belegt: 20 Sätze, alle Gegenstände sind Schlüssel (56 bis 72) oder 99 (Zauberhorn) und
-// stehen in item_table. Vermutet: der Ausgang ist zu, bis jemand aus der Gruppe den
-// Schlüssel hat und auf die Tür klickt (Handbuch S. 9 "Unlocking doors"); x, y, z ist der Ort des Schlosses
-// (offen); Merker (1, beim Zauberhorn 0) offen. Belegt: items_tables (Test).
+// stehen in item_table. Belegt an der Exe (0x4fe430, 0x4fe110): beim Start wird jede dieser Türen verschlossen; hat
+// jemand aus der Gruppe den Gegenstand und Merker Bit 0, schließt der Klick auf (der Held geht dazu nach x, y, z; die
+// Engine schließt sofort auf). Merker 0 (Zauberhorn, rain/wiztower): das Raumskript schließt auf. Test items_tables.
 struct DoorKey {
     std::string zone, room;   // "gno", "screen3"
     int exit = -1;            // Ausgangsnummer im Raum (RoomExit::exit)

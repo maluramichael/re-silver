@@ -110,6 +110,7 @@ void GameSession::init_scene_fields() {
         for (const LevelRoom& r : z.rooms)
             for (uint32_t i = 0; i < 15; ++i)
                 if (r.words[i]) vars_.set_scene_field(z.folder + "/" + r.folder, 4 * (i + 1), int32_t(r.words[i]));
+    sinks_.items->lock_doors(vars_);
 }
 
 void GameSession::reset_state() {
@@ -435,11 +436,13 @@ void GameSession::apply(const Command& c) {
         if (!p || !room_) break;
         const RoomExit* e = room_->exit(c.exit);
         if (!e) break;
+        // Auch der Klick auf eine gesperrte Tür zählt (belegt, 0x4aa560): gno/screen3 lässt dann den Wächter sprechen,
+        // rain/wiztower beginnt mit dem Horn.
+        vars_.set_global(GameVars::kClickedDoor, c.exit);
         if (exit_blocked(c.exit)) {
             log_line("Takt %lld: Ausgang %d gesperrt", (long long)tick_, c.exit);
             break;
         }
-        vars_.set_global(GameVars::kClickedDoor, c.exit);
         p->running = c.run;
         if (!walk_to(*p, e->walk_to)) walk_to(*p, e->walk_to, true);
         p->pending_exit = c.exit;
@@ -606,6 +609,9 @@ void GameSession::enter_room(const std::string& name, int arrival_exit, bool pla
     if (change && change->set_state) vars_.set_scene_field(name, GameVars::kRoomState, change->state);
     // Raumvariante (Raumfeld +4) beim Betreten: rep<n>.pak statt <raum>.pak (docs/module-handlung.md).
     std::unique_ptr<Room> next = load_room(data_, levels_, name, vars_.scene_field(name, 4));
+    // Der Raumwechsel vergisst den angeklickten Ausgang (belegt, 0x4fe1d0): sonst hielte rain/wiztower den Anfangswert 0
+    // für einen Klick auf Ausgang 0.
+    vars_.set_global(GameVars::kClickedDoor, -1);
     // Neue VM je Raum: die alte zeigt auf das Skript des alten Raums.
     vm_.reset(new ScriptVm(*api_, vars_));
     room_ = std::move(next);
@@ -633,13 +639,19 @@ void GameSession::enter_room(const std::string& name, int arrival_exit, bool pla
     update_camera(true);
     if (room_->has_script) {
         vm_->load(room_->script, room_->name, room_->zone);
+        update_control_char();
         vm_->enter();
     }
     update_camera(true);
     ++room_changes_;
 }
 
-// Steuerwort der Raumanimationen (RoomAnim::flag_ptr): 1 startet eine wartende, -1 meldet das Ende (game/story.h).
+void GameSession::update_control_char() {
+    if (const Actor* p = primary_actor()) vars_.set_global(GameVars::kControlChar, p->handle);
+}
+
+// Steuersatz der Raumanimationen (RoomAnim::flag_ptr): Wort 0 gleich 1 startet eine wartende, -1 meldet das Ende
+// (game/story.h); Wort 1 ist das laufende Bild (belegt, 0x506f10; rain/adesew02 wartet auf 149).
 void GameSession::update_room_anim_flags() {
     if (!vm_->loaded()) return;
     for (RoomAnim& r : room_anims_) {
@@ -649,9 +661,13 @@ void GameSession::update_room_anim_flags() {
             if (v == 1) r.paused = false, r.start_tick = tick_;
             continue;
         }
+        const double ms = double(tick_ + 1 - r.start_tick) * 1000.0 / kTicksPerSecond;
+        if (r.frames > 0 && r.frame_ms > 0) {
+            const int frame = int(ms / r.frame_ms);
+            vm_->write_word(r.flag_ptr, 1, r.loop ? frame % r.frames : std::min(frame, r.frames - 1));
+        }
         if (r.loop || v == -1) continue;
-        if (double(tick_ + 1 - r.start_tick) * 1000.0 / kTicksPerSecond >= double(r.frames) * r.frame_ms)
-            vm_->write_word(r.flag_ptr, 0, -1);
+        if (ms >= double(r.frames) * r.frame_ms) vm_->write_word(r.flag_ptr, 0, -1);
     }
 }
 
@@ -678,6 +694,7 @@ void GameSession::tick() {
     static const uint32_t time = global_index("time");
     vars_.set_global(counter, vars_.global(counter) + 1);
     vars_.set_global(time, vars_.global(time) + 1);
+    update_control_char();
     if (room_->has_script && vm_->loaded()) vm_->tick(1);
     update_room_anim_flags();
 

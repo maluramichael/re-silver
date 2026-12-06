@@ -70,6 +70,7 @@ public:
     // Munitionsart einer Fern- oder Wurfwaffe ("Arrows", "Fire", "Knives", "Axes", "Bombs"), leer = unbegrenzt
     // (Schleuder, Glaive). Zuordnung nach den Namen der Gegenstände und der Munitionstabelle (ammo_list_p).
     static const char* ammo_kind_of(int type);
+    void lock_doors(GameVars& vars) const override;
     bool exit_locked(const GameSession& s, int exit) const override;
     bool save_state(std::vector<uint8_t>& out) const override {
         state_.write(out);
@@ -150,7 +151,8 @@ public:
     int32_t pending_loot() const { return pending_chest_; }
     // Schlösser: Schlüssel des Ausgangs (door_key.sct), nullptr ohne Schloss.
     const DoorKey* lock_of(const GameSession& s, int exit) const;
-    // Schließt auf, wenn die Gruppe den Schlüssel hat; der Schlüssel bleibt (Begründung in der .cpp). true = offen.
+    // Schließt auf, wenn die Gruppe den Schlüssel hat und der Satz das Aufschließen per Klick erlaubt (Merker Bit 0);
+    // der Schlüssel bleibt (Begründung in der .cpp). true = offen.
     bool try_unlock(GameSession& s, int exit);
     // Handel
     int32_t trader_near(const GameSession& s, float radius = 600.0f) const;

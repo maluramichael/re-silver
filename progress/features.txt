@@ -75,7 +75,7 @@ Items | Eating and drinking | items_consume
 Items | Equipment in combat | items_combat_equipment
 Items | Merchants | items_actors_trade
 Items | Locked chests | items_locked_chest
-Items | Story items at doors and in the scenery | -
+Items | Story items at doors and in the scenery | items_story_at_doors_and_scenery
 Items | Ferry to Deadgate | items_ferry_to_deadgate
 
 Dialogue | Dialogue lines, speakers and breaks | dialog_codes,dialog_script_events,dialog_boilintr

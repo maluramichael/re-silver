@@ -259,8 +259,11 @@ void Story::click_zone(int type) {
     log_line("Takt %lld: Klickfläche %d (global_zone_type)", (long long)s_.ticks(), type);
 }
 
+// 113 schreibt die Türmerker eines anderen Raums (belegt, 0x500390): dasselbe Raumfeld, das die Skripte über
+// scene_info_p lesen.
 void Story::set_door_flags(const std::string& room, int exit, int32_t flags) {
     door_flags_[std::make_pair(room, exit)] = flags;
+    if (exit >= 0 && exit < 8) s_.vars_.set_scene_field(room, GameVars::door_field(exit), flags);
 }
 
 int32_t Story::door_flags(const std::string& room, int exit) const {

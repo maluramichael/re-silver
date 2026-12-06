@@ -611,23 +611,33 @@ const DoorKey* ItemSystem::lock_of(const GameSession& s, int exit) const {
     return data_.door_key(s.room().name, exit);
 }
 
+// Belegt (0x4fe430): beim Start bekommt jede Tür aus door_key.sct das Merkerbit 0 ihres Raumfelds. Zu ist, was das Bit
+// trägt, und auch ein Skript kann aufschließen (gno/middle Variante 1, rain/wiztower mit dem Horn).
+void ItemSystem::lock_doors(GameVars& vars) const {
+    for (const DoorKey& k : data_.door_keys) {
+        const std::string room = lower_ascii(k.room_name());
+        vars.set_scene_field(room, GameVars::door_field(k.exit), vars.scene_field(room, GameVars::door_field(k.exit)) | GameVars::kDoorLocked);
+    }
+}
+
 bool ItemSystem::exit_locked(const GameSession& s, int exit) const {
-    const DoorKey* k = lock_of(s, exit);
-    if (!k) return false;
+    if (!s.has_room() || exit < 0 || exit >= 8) return false;
+    if (!(s.vars().scene_field(s.room().name, GameVars::door_field(exit)) & GameVars::kDoorLocked)) return false;
     static const uint32_t open_all = global_var("open_all_doors");
     if (s.vars().global(open_all) != 0) return false;  // havenadd setzt open_all_doors = 1 (Bedeutung vermutet)
     return state_.unlocked.count(lock_room_key(s.room().name, exit)) == 0;
 }
 
 bool ItemSystem::try_unlock(GameSession& s, int exit) {
+    if (!exit_locked(s, exit)) return lock_of(s, exit) != nullptr;
     const DoorKey* k = lock_of(s, exit);
-    if (!k) return false;
-    const std::string key = lock_room_key(s.room().name, exit);
-    if (state_.unlocked.count(key)) return true;
-    if (!party_item_of_type(s, k->item)) return false;
+    // Merker 0 (rain/wiztower Zauberhorn): der Klick schließt nicht auf, das macht das Raumskript (belegt, 0x4fe110).
+    if (!k || !(k->flag & 1) || !party_item_of_type(s, k->item)) return false;
     // Der Schlüssel bleibt im Rucksack: gno/screen3 fragt bei jedem Betreten create_item(57) und öffnet die Tür nur
     // dann (Skript 14 und 11); wäre er verbraucht, käme beim Wiederkommen der Hinweis des Wächters (Skript 12).
-    state_.unlocked.insert(key);
+    state_.unlocked.insert(lock_room_key(s.room().name, exit));
+    const uint32_t field = GameVars::door_field(exit);
+    s.vars().set_scene_field(s.room().name, field, s.vars().scene_field(s.room().name, field) & ~GameVars::kDoorLocked);
     log_line("Gegenstände: Ausgang %d in %s mit %s aufgeschlossen", exit, s.room().name.c_str(),
              info(k->item) ? info(k->item)->key.c_str() : "?");
     return true;

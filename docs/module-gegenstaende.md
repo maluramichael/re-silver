@@ -56,6 +56,7 @@ Stapel (eigene Regel nach Handbuch S. 11 "the amount you are carrying"): Nahrung
 | 247 | `fn_247(Kugel, Stufe)` | Stufe der Kugel setzen | vermutet: Blitz mit 1 und 2 in s_throne, teleroom |
 | 249 | `fn_249(Gegenstand, 100)` | Gegenstand oben rechts zeigen (Handbuch S. 9), Dauer in Takten | vermutet: folgt in allen 11 Aufrufen direkt auf ein Geben |
 | 253 | `char_unequip_item(Figur, Gegenstand)` | legt den ausgerüsteten Gegenstand ab (Karte 3295) | vermutet nach Namen und dem Warten auf `!get_char_item_if_equiped` |
+| 299 | `fn_299(Figur, &Linie)` | steht die Figur jenseits der Linie | belegt `0x495290` |
 | 134, 272 | `get_party_gold()`, `set_party_gold(Gold)` | Gold der Gruppe lesen und setzen (Karte 3295) | belegt an dockside: unter 300 "heroes have no money", sonst "go to deadgate", Abzug über `set_party_gold(get_party_gold() - 300)`; Test `items_ferry_to_deadgate` |
 
 Wenn eine Figur nicht auflösbar ist und das Argument 0 lautet (`gamevar control_char_p` ohne Wert), gilt der gesteuerte Held (eigene Wahl).
@@ -112,9 +113,29 @@ Offen:
 
 Belegt (Test `items_tables`): `door_key_table_p` hat 20 Sätze zu 10 Wörtern {Gebiet, Raum, Ausgang, Gegenstand, x, y, z, 0, 0, Merker}; alle Gegenstände sind Schlüssel (56 bis 72) oder 99 (Zauberhorn); gno/screen3 Ausgang 1 braucht den Silberschlüssel 57, den der Hauswart in gno/boilintr gibt (`add_item_to_char(DAVID, 57, 0, 0)`, danach `fn_249`).
 
-Umsetzung (vermutet nach Handbuch S. 9 "If you have the right key, simply click the left mouse button over the door and it will unlock"): der Ausgang ist gesperrt (`exit_blocked`), bis jemand aus der Gruppe den Schlüssel hat und auf die Tür klickt; über der Tür zeigt der Zeiger das Bild des Schlüssels. Der Schlüssel bleibt im Rucksack: gno/screen3 fragt bei jedem Betreten `create_item(57)` und öffnet die Tür nur dann (Skript 14 und 11, "Door opened"), ohne Schlüssel spricht beim Klick auf Ausgang 1 der Wächter (Skript 12); verbraucht, käme beim Wiederkommen wieder der Wächter. `open_all_doors` ungleich 0 (havenadd) öffnet alle (vermutet). Test `items_key_opens_exit`: ohne Schlüssel kein Raumwechsel, mit Schlüssel aufgeschlossen und nach 97 Takten in gno/screen7.
+Belegt an der Original-Exe (GOG 1.23):
 
-Offen: x, y, z (vermutet Lage des Schlosses), Merker (1, nur beim Zauberhorn 0), ob das Original das Aufschließen in `scene_info_p` + 4 merkt (screen3 prüft dort Bit 0).
+- Verschlossen ist ein Ausgang, dessen Türmerker (`scene_info_p + 12 + 4 * Ausgang`) Bit 0 tragen. Beim Start setzt `0x4fe430` das Bit an allen Türen aus `door_key.sct`; Funktion 113 (`0x500390`) schreibt dieselben Merker eines anderen Raums, und Raumskripte löschen das Bit selbst (gno/middle in Variante 1, rain/wiztower).
+- Klick (`0x4aa560`): `CLICKED_DOOR` wird in jedem Fall gesetzt, auch an der verschlossenen Tür. Hat jemand aus der Gruppe den Gegenstand und trägt der Satz Merker Bit 0, geht der Held nach x, y, z und schließt auf (`0x4fe110`).
+- Der Raumwechsel setzt `CLICKED_DOOR` auf -1 (`0x4fe1d0`).
+
+Umsetzung: `ItemSystem::lock_doors`, `exit_locked`, `try_unlock`; der Klick schließt sofort auf (ohne den Gang zum Schloss). Über der Tür zeigt der Zeiger das Bild des Gegenstands (Handbuch S. 9). Der Schlüssel bleibt im Rucksack, außer ein Skript nimmt ihn: gno/screen3 fragt bei jedem Betreten `create_item(57)` und öffnet die Tür nur dann (Skript 14 und 11, "Door opened"), ohne Schlüssel spricht beim Klick auf Ausgang 1 der Wächter (Skript 12). `open_all_doors` ungleich 0 (havenadd) öffnet alle (vermutet). Test `items_key_opens_exit`: ohne Schlüssel kein Raumwechsel, mit Schlüssel aufgeschlossen und weiter nach gno/screen7. Spielstände aus der Zeit vor den Türmerkern (bis 06.12.2026) haben die Bits nicht, dort stehen noch nicht aufgeschlossene Türen offen.
+
+## Story-Gegenstände an Türen und im Hintergrund
+
+Handbuch S. 9: "Story objects can be used in several ways. By talking to characters, clicking on doorway icons, or clicking on items in the background." Es gibt dafür keine eigene Handlung in der Engine: der Klick setzt `CLICKED_DOOR` bzw. `global_zone_type` (`docs/module-handlung.md`, Klickflächen), das Raumskript fragt `create_item` und nimmt den Gegenstand mit 181. Beispiele aus den Skripten (Test `items_story_at_doors_and_scenery`):
+
+- rain/wiztower Zustand 2, Ausgang 0: verschlossen, `door_key.sct` nennt das Zauberhorn 99 mit Merker 0. Skript 7 führt den Helden vor die Tür, prüft mit Funktion 299, ob er jenseits der Linie steht, bläst das Horn, nimmt es und löscht Bit 0.
+- rain/adesew02 Zustand 2, Klickfläche 18: mit dem Ventil 98 dreht der Held das Wasser ab, die Szene wartet auf Bild 149 der Raumanimation und führt nach palace/s_throne.
+- lmetalon/black_in und bloodfal: Analect 84 an der Klickfläche 18 (nicht im Test).
+
+Dafür nötig waren, jeweils an der Exe belegt:
+
+- `control_char_p` zeigt auf den gesteuerten Helden (rund 200 Fundstellen; vorher immer 0).
+- Funktion 299 prüft, ob eine Figur jenseits einer Linie steht: Vorzeichen von (B - A) x (Figur - A) in der Draufsicht (`0x495290`), kein Quader wie in `docs/funktionen.tsv` vermutet.
+- Wort 1 des Steuersatzes einer Raumanimation ist das laufende Bild (`0x506f10`).
+
+Offen: der Held nimmt den Gegenstand nicht sichtbar in die Hand (Funktionen 85, 306); die übrigen Türmerker (4 = keine Tür, 2, 8, 16) wertet die Engine nicht aus.
 
 ## Gold, Munition
 
@@ -162,4 +183,4 @@ Vermutet: Bedeutung der Funktionen 96, 175, 182, 202, 247, 249; Bit 0 als "ausge
 
 Eigene Regel: Anfangsausrüstung Davids; Stapeln; Reichweite beim Aufheben; Fundorte bleiben leer; Händler mit unbegrenzten Waren; Schlüssel bleiben; Lage der Fenster.
 
-Offen: `universal_inventory_p`; Merker und Lage in `door_key.sct`; unsichtbare Truhen (siehe Truhen); mehrere Helden mit demselben Spezialangriff (Handbuch S. 12, hier ein Stück je Held); ob das Spiel bei offenem Kreismenü anhält (hier läuft es weiter); Story-Gegenstände an Türen und im Hintergrund benutzen (Handbuch S. 9); Gegnerausrüstung aus chartemp beim Anlegen (Aufgabe des Kampfs: `give_actor` steht bereit).
+Offen: `universal_inventory_p`; unsichtbare Truhen (siehe Truhen); mehrere Helden mit demselben Spezialangriff (Handbuch S. 12, hier ein Stück je Held); ob das Spiel bei offenem Kreismenü anhält (hier läuft es weiter); Gegnerausrüstung aus chartemp beim Anlegen (Aufgabe des Kampfs: `give_actor` steht bereit).

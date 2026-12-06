@@ -19,6 +19,7 @@
 #include "game/items_state.h"
 #include "game/items_system.h"
 #include "game/items_view.h"
+#include "game/story.h"
 #include "gamedata/game_database.h"
 #include "script/game_vars.h"
 
@@ -321,6 +322,62 @@ SILVER_TEST_DATA(items_locked_chest) {
     check(w.api.fn_175(ItemSystem::kGold) != 0, "Gold liegt am Boden");
     check(!w.items.party_has(w.s, 64), "SCRIPT_10 nimmt bei Zustand 11 den Schlüssel aus dem Rucksack");
     check(!w.items.chest_closed(w.s, h), "kein zweites Öffnen");
+}
+
+// Story-Gegenstände (Handbuch S. 9: an Türen und im Hintergrund). rain/wiztower Zustand 2: Ausgang 0 ist verschlossen
+// (door_key.sct: Zauberhorn 99, Merker 0); der Klick setzt CLICKED_DOOR, Skript 7 bläst das Horn, nimmt es und
+// schließt auf.
+// rain/adesew02 Zustand 2: mit dem Ventil 98 löst der Klick auf die Klickfläche 18 das Wasser ab und führt weiter nach
+// palace/s_throne.
+SILVER_TEST_DATA(items_story_at_doors_and_scenery) {
+    {
+        World w(game_dir);
+        w.s.start_in("rain/wiztower", -1, 2);
+        w.items.give("david", 99);
+        for (int i = 0; i < 30; ++i) w.s.tick();
+        check(w.items.exit_locked(w.s, 0) && w.s.exit_blocked(0), "rain/wiztower Ausgang 0 ist verschlossen");
+        check(!w.items.try_unlock(w.s, 0), "Merker 0: der Klick allein schließt auch mit Horn nicht auf");
+        w.s.submit(Command::use_exit(0, true));
+        for (int i = 0; i < 900 && w.items.exit_locked(w.s, 0); ++i) w.s.tick();
+        check(!w.items.exit_locked(w.s, 0), "nach dem Horn ist die Tür offen");
+        check(!w.items.party_has(w.s, 99), "das Skript hat das Horn genommen");
+    }
+    {
+        World w(game_dir);
+        w.items.give("david", 98);
+        w.s.start_in("rain/adesew02", -1, 2);
+        for (int i = 0; i < 30; ++i) w.s.tick();
+        w.s.story().click_zone(18);
+        bool went = false;
+        for (int i = 0; i < 3000 && !went; ++i) {
+            if (w.s.dialog().phase() == DialogPhase::Line && i % 40 == 0) w.s.submit(Command::simple(Command::Kind::DialogNext));
+            w.s.tick();
+            went = w.s.room().name == "palace/s_throne";
+        }
+        check(!w.items.party_has(w.s, 98), "das Ventil ist eingesetzt");
+        check(went, "danach weiter nach palace/s_throne (in " + w.s.room().name + ")");
+    }
+    // gno/screen3: der Klick auf die verschlossene Tür lässt den Wächter sprechen (Skript 12). gno/middle schließt in
+    // Variante 1 Ausgang 0 selbst auf, ohne Goldschlüssel.
+    {
+        World w(game_dir);
+        w.s.start_in("gno/screen3", -1, 2);
+        for (int i = 0; i < 30; ++i) w.s.tick();
+        check(w.s.dialog().phase() != DialogPhase::Line, "gno/screen3 Zustand 2: ohne Klick sagt der Wächter nichts");
+        w.s.submit(Command::use_exit(1, true));
+        bool guard = false;
+        for (int i = 0; i < 200 && !guard; ++i) {
+            w.s.tick();
+            guard = w.s.dialog().phase() == DialogPhase::Line;
+        }
+        check(guard, "gno/screen3: Klick auf die verschlossene Tür, der Wächter spricht");
+    }
+    World w(game_dir);
+    w.s.start_in("gno/middle");
+    check(w.items.exit_locked(w.s, 0), "gno/middle Ausgang 0: Goldschlüssel");
+    w.s.vars().set_scene_field("gno/middle", 4, 1);
+    w.s.debug_goto("gno/middle");
+    check(!w.items.exit_locked(w.s, 0), "Variante 1: das Raumskript hat aufgeschlossen");
 }
 
 // Karte 3295: Überfahrt nach Deadgate. dockside Zustand 5: der Kapitän wartet; wer ihn anspricht und 300 Gold hat, fährt

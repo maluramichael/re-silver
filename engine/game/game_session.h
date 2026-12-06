@@ -249,6 +249,8 @@ private:
     void update_actor(Actor& a);
     void update_camera(bool snap);
     void update_room_anim_flags();
+    // control_char_p der Skripte = gesteuerter Held (200 Fundstellen, rain/wiztower und der Chronist fragen danach).
+    void update_control_char();
     void finish_path(Actor& a);
     void set_anim(Actor& a, const std::string& path, uint32_t frames, bool one_shot);
     void update_move_anim(Actor& a);
