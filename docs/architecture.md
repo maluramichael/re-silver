@@ -71,6 +71,7 @@ The simulation runs at a fixed `kTicksPerSecond = 30` (`engine/game/game_session
 
 * There is one time base: `re::Timeline` in the loop counts ticks at 30 Hz. The wall clock only decides how many ticks are due (at most 10 per frame). UI animation time, double clicks, movie time, input scripts and `-shot-tick` all derive from the counter. It keeps counting while the game logic is paused (menu, movie, world map), so it is not the same number as `GameSession::ticks()`.
 * Jumps go through one place, `Timeline::jump`: new game, load, room change, end or skip of a movie. Accumulated time is dropped.
+* Animations take their frame from this time. None of them remembers when it was first drawn (`ui::MouseCursor` is covered by `timeline_mouse_cursor`).
 * Sound is started by the logic and has no clock of its own. `game::GameAudio` holds effects and speech while the logic is paused and mutes above speed 1.
 * State that lives in the renderer (room animations written into the background) is advanced after every tick, whether or not a frame is drawn.
 
@@ -144,7 +145,7 @@ Code: `engine/game/savegame.h` and `.cpp`. The format is the project's own, not 
 * `SaveStore`: 20 slots, `<exe>/saves/saveNN.sav`, written to a temporary file first.
 * Snapshots (`engine/game/snapshots.h`) are ordinary savegame files written at any tick or at every room change.
 
-Settings are in `<exe>/silver.ini` (`engine/game/settings.h`), shared by the shell and the launcher (`-game` does not read it). Background runs (`-shot`, `-quit`, `-quit-tick`, `-headless`, `-input`, `-background`) leave the ini alone unless `-ini` is given. The log is `<exe>/silver.log`.
+Settings are in `<exe>/silver.ini` (`engine/game/settings.h`), shared by the shell and the launcher (`-game` does not read it). The launcher keeps its start options in `<exe>/launcher.ini`, except one-shot switches (capture, input, snapshots, speed, hidden run), which it never stores. Background runs (`-shot`, `-quit`, `-quit-tick`, `-headless`, `-input`, `-background`) leave the ini alone unless `-ini` is given. The log is `<exe>/silver.log`.
 
 ## Where do I put X
 
@@ -161,7 +162,7 @@ New `.cpp` and `.h` files are picked up by a glob anywhere under `engine/`, and 
 | Drawing in the room | `engine/scene`; reading it from the session in `app/` | |
 | A Win32 call | `engine/core` (files, log), `engine/platform` (window, input), `engine/audio` (sound); not `engine/game` | It must exist on XP SP3 |
 | A setting | `engine/game/settings.*` | A control in `launcher/launcher.cpp` and a row in `kIniKeys` (`launcher/launcher_logic.cpp`) in the same commit |
-| A start option | The `parse_options` of the mode in `app/` | Unknown options are errors. Game options need `-shell`, `-game` or `-load` to reach the game parser. Add a row to `kDevSwitches` (`launcher/launcher_logic.cpp`) or an exemption; `launcher_covers_engine` fails otherwise |
+| A start option | The `parse_options` of the mode in `app/` | Unknown options are errors. Game options need `-shell`, `-game` or `-load` to reach the game parser. Add a row to `kDevSwitches` (`launcher/launcher_logic.cpp`) or an exemption; `launcher_covers_engine` fails otherwise. Mark a one-shot switch with `once` and add it to `launcher_one_shot_switches` |
 | A test | `tests/test_*.cpp`, `SILVER_TEST` or `SILVER_TEST_DATA` | Name the case in `progress/features.txt` if it proves a feature. Cases must be repeatable (the leak build runs each twice) |
 | Code the other re-implementations need too | Not in `common/` here: it is a copy | Propose it to the playbook, then `tools/sync-common.ps1` |
 
