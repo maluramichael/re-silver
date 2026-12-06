@@ -195,6 +195,12 @@ void VideoView::restart_avi(double wall) {
     if (mjpeg_) mjpeg_->frame(0);
 }
 
+double VideoView::duration() const {
+    if (smk_) return smk_->frame_count() * smk_->frame_ms() / 1000.0;
+    const double fps = avi_ && !avi_->streams.empty() ? avi_->streams[0].frames_per_second() : 0;
+    return fps > 0 ? double(avi_frames_) / fps : 0;
+}
+
 bool VideoView::update(double wall_total) {
     if (finished_) return false;
     const double wall = wall_total - base_;

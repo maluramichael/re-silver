@@ -1,11 +1,48 @@
-// Launcher (launcher/launcher_logic.*, docs/launcher.md) ohne Fenster: Kommandozeile aus den Schaltern.
+// Launcher (launcher/launcher_logic.*, docs/launcher.md) ohne Fenster: Kommandozeile aus den Feldern, und der
+// Abgleich mit den Quellen: jeder Startschalter der Engine und jeder ini-Schlüssel hat ein Bedienelement oder eine
+// begründete Ausnahme (re-playbook Abschnitt 11).
+#include <windows.h>
+#include <shellapi.h>
+
+#include <set>
 #include <string>
+#include <vector>
 
 #include "check.h"
+#include "core/file.h"
 #include "launcher_logic.h"
 
+using namespace silver;
 using namespace silver::launcher;
 using silver::test::check;
+
+namespace {
+
+std::string source(const std::string& rel) {
+    const std::vector<uint8_t> bytes = read_file(std::string(SILVER_SOURCE_DIR) + "/" + rel);
+    return std::string(bytes.begin(), bytes.end());
+}
+
+std::vector<std::string> app_sources() {
+    std::vector<std::string> out;
+    WIN32_FIND_DATAA f;
+    const HANDLE h = FindFirstFileA((std::string(SILVER_SOURCE_DIR) + "/app/*.cpp").c_str(), &f);
+    if (h == INVALID_HANDLE_VALUE) return out;
+    do out.push_back(source(std::string("app/") + f.cFileName));
+    while (FindNextFileA(h, &f));
+    FindClose(h);
+    return out;
+}
+
+std::vector<std::wstring> split(const std::wstring& args) {
+    int n = 0;
+    LPWSTR* v = CommandLineToArgvW((L"x.exe " + args).c_str(), &n);
+    std::vector<std::wstring> out(v + 1, v + n);
+    LocalFree(v);
+    return out;
+}
+
+}  // namespace
 
 SILVER_TEST(launcher_command_line) {
     Prefs p;
@@ -13,28 +50,92 @@ SILVER_TEST(launcher_command_line) {
     p.game_dir = L"C:\\GOG Games\\Silver";
     check(build_command_line(p) == L"-shell -data \"C:\\GOG Games\\Silver\"", "Spielordner in Anführungszeichen");
     p.game_dir = L"D:\\Spiele\\Silver\\";
-    check(build_command_line(p) == L"-shell -data \"D:\\Spiele\\Silver\\.\"", "Backslash am Ende gesichert");
+    check(build_command_line(p) == L"-shell -data \"D:\\Spiele\\Silver\\\\\"" && split(build_command_line(p))[2] == p.game_dir,
+          "Backslash am Ende verdoppelt, kommt unverändert an");
     p.game_dir = L"C:\\g";
     p.skip_intro = true;
-    p.mute = true;
-    p.background = true;
-    p.combat_bot = true;
-    check(build_command_line(p) == L"-shell -data \"C:\\g\" -skipintro -combat-bot -mute -background", "Schalter des Spielablaufs");
+    p.dev[L"-mute"] = L"1";
+    p.dev[L"-background"] = L"1";
+    p.dev[L"-combat-bot"] = L"1";
+    check(build_command_line(p) == L"-shell -data \"C:\\g\" -skipintro -combat-bot -mute -background",
+          "Schalter des Spielablaufs");
     p.play_intro = true;
     check(build_command_line(p).find(L"-playintro") != std::wstring::npos &&
               build_command_line(p).find(L"-skipintro") == std::wstring::npos,
           "-playintro schlägt -skipintro");
     p.room = L"gno/boilarea";
-    p.shot = L"C:\\bild.bmp";
-    p.shot_at = 2.5;
-    p.quit_after = 4;
+    p.dev[L"-combat-bot"] = L"";
+    p.dev[L"-shot"] = L"C:\\bild.bmp";
+    p.dev[L"-shot-at"] = L"2.5";
+    p.dev[L"-quit"] = L"4";
+    p.dev[L"-hero"] = L" hbeth  hjug ";
     p.extra = L"-scale 2";
-    check(build_command_line(p) == L"-game gno/boilarea -data \"C:\\g\" -mute -background -shot \"C:\\bild.bmp\" -shot-at 2.5 -quit 4 -scale 2",
-          "Startraum: -game, Aufnahme, Zeitlimit, weitere Schalter");
+    check(build_command_line(p) == L"-game gno/boilarea -data \"C:\\g\" -mute -background -shot \"C:\\bild.bmp\" "
+                                   L"-shot-at 2.5 -quit 4 -hero hbeth -hero hjug -scale 2",
+          "Startraum: -game, Aufnahme, Zeitlimit, Listen je Wert, weitere Schalter");
+    Prefs now;
+    now.new_game = true;
+    check(build_command_line(now) == L"-game", "direkt ins Spiel ohne Raum");
     check(valid_room(L"gno/boilarea") && valid_room(L"rain/cld_rd_3") && !valid_room(L"gno") && !valid_room(L"a/b/c") &&
               !valid_room(L"gno/boil area") && !valid_room(L"gno/x -quit") && !valid_room(L"/x") && !valid_room(L""),
           "Raumname: gebiet/raum, nichts einschleusbar");
     Prefs bad;
     bad.room = L"gno/x -mute";
     check(build_command_line(bad) == L"-shell", "ungültiger Raum wird ignoriert");
+}
+
+// Alle Felder gefüllt, Windows zerlegt die Zeile: jeder Wert kommt unverändert an.
+SILVER_TEST(launcher_arguments_survive) {
+    const std::wstring awkward = L"wait,1;type, Anfang \"A\\\" B;shot,C:\\neuer ordner\\";
+    Prefs p;
+    for (size_t i = 0; i < kDevSwitchCount; ++i)
+        p.dev[kDevSwitches[i].sw] = kDevSwitches[i].kind == DevSwitch::Flag ? L"1" : L"7";
+    p.dev[L"-input"] = awkward;
+    p.dev[L"-enemy"] = L"nimp:1,2 fsgrunt:-3,4";
+    const std::vector<std::wstring> a = split(build_command_line(p));
+    size_t found = 0;
+    for (size_t i = 0; i < kDevSwitchCount; ++i)
+        for (const std::wstring& x : a) found += x == kDevSwitches[i].sw ? 1 : 0;
+    check(found == kDevSwitchCount + 1, "jeder Schalter genau einmal, -enemy zweimal");
+    bool input = false, enemy = false;
+    for (size_t i = 0; i + 1 < a.size(); ++i) {
+        input = input || (a[i] == L"-input" && a[i + 1] == awkward);
+        enemy = enemy || (a[i] == L"-enemy" && a[i + 1] == L"fsgrunt:-3,4");
+    }
+    check(input && enemy, "Eingabefolge mit Leerzeichen, Anführungszeichen und Backslash kommt unverändert an");
+}
+
+SILVER_TEST(launcher_covers_engine) {
+    std::set<std::string> found;
+    for (const std::string& text : app_sources())
+        for (const std::string& s : parser_switches(text)) found.insert(s);
+    check(found.size() > 40 && found.count("-game") && found.count("-item") && found.count("-gamedata-page"),
+          "Schalter aus app/*.cpp gelesen (" + std::to_string(found.size()) + ")");
+    std::string missing;
+    for (const std::string& s : found)
+        if (!switch_covered(s)) missing += " " + s;
+    check(missing.empty(), "jeder Schalter hat ein Feld im Launcher oder eine Ausnahme mit Grund:" + missing);
+    std::string stale;
+    for (size_t i = 0; i < kDevSwitchCount; ++i) {
+        std::string name;
+        for (const wchar_t* w = kDevSwitches[i].sw; *w; ++w) name += char(*w);
+        if (!found.count(name)) stale += " " + name;
+    }
+    check(stale.empty(), "kein Feld für einen Schalter, den die Engine nicht kennt:" + stale);
+
+    const std::vector<std::string> keys = ini_keys(source("engine/game/settings.cpp"));
+    const std::string launcher = source("launcher/launcher.cpp");
+    std::string unbound;
+    for (const std::string& k : keys)
+        if (!ini_key_covered(k, launcher)) unbound += " " + k;
+    check(keys.size() >= 20 && unbound.empty(),
+          "jeder der " + std::to_string(keys.size()) + " ini-Schlüssel hat ein Bedienelement:" + unbound);
+
+    // Gegenprobe: ein neuer Schalter und ein neuer Schlüssel ohne Bedienelement fallen auf.
+    const std::vector<std::string> fresh = parser_switches("else if (a == \"-neuer-schalter\") o.x = next();");
+    check(fresh.size() == 1 && fresh[0] == "-neuer-schalter" && !switch_covered(fresh[0]),
+          "Gegenprobe: unbekannter Schalter gilt als nicht abgedeckt");
+    check(ini_keys("else if (key == \"neuer_wert\") set_int(s.x, 0, 1);") == std::vector<std::string>{"neuer_wert"} &&
+              !ini_key_covered("neuer_wert", launcher) && !ini_key_covered("helligkeit", "kein Bedienelement"),
+          "Gegenprobe: unbekannter Schlüssel und fehlendes Feld fallen auf");
 }

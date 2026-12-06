@@ -1,6 +1,6 @@
 # Modul Ablauf: Spielablauf, Menüs, Spielstände, Einstellungen (Meilenstein 8)
 
-Stand 02.12.2026, GOG-Fassung 1.23 deutsch. Der Ablauf legt sich um das Spiel (`docs/module-spiel.md`): Firmenlogo, Intro, Titel, Hauptmenü, Spiel, Spielmenü mit Speichern, Laden und Optionen, Gruppe besiegt, Abspann. Code: `engine/game/shell_flow`, `engine/game/savegame`, `engine/game/settings`, `engine/ui/game_menu`, Ansicht `app/game_shell`. Tests: `tests/test_shell.cpp` (Filter `shell`), `tests/test_savegame.cpp` (Filter `savegame`, `settings`).
+Stand 02.12.2026, GOG-Fassung 1.23 deutsch. Der Ablauf legt sich um das Spiel (`docs/module-spiel.md`): Firmenlogo, Intro, Titel, Hauptmenü, Spiel, Spielmenü mit Speichern, Laden und Optionen, Gruppe besiegt, Abspann. Code: `engine/game/shell_flow`, `engine/game/savegame`, `engine/game/settings`, `engine/ui/game_menu`, Ansicht `app/game_shell` (Schleife) und `app/game_view` (Spiel ohne Schleife). Speed-Modus und Zeitquelle: `engine/game/input_script`, `autopilot`, `snapshots`, `game_audio`, `common/include/re/timeline.h`. Tests: `tests/test_shell.cpp` (Filter `shell`), `tests/test_savegame.cpp` (Filter `savegame`, `settings`), `test_input_script.cpp`, `test_timeline.cpp`, `test_snapshots.cpp`, `test_autopilot.cpp`.
 
 "Belegt" heißt: steht im Test, ist an den Spieldaten geprüft oder steht im Handbuch. "Vermutet" heißt: Deutung ohne Gegenprobe am Original (das Original wurde nicht gestartet, die Exe nicht untersucht). "Offen" heißt: unbekannt, die Engine trifft eine benannte Annahme.
 
@@ -20,7 +20,7 @@ Stand 02.12.2026, GOG-Fassung 1.23 deutsch. Der Ablauf legt sich um das Spiel (`
 | Movie | Film läuft, Esc, Leertaste, Eingabe oder Klick überspringt den einen Film | nächster Film, danach Hauptmenü |
 | MainMenu | `ui::MainMenu` auf `levels/menu.raw`: Neues Spiel, Laden, Optionen, Spiel beenden (fragt nach) | Playing, MainLoad, MainOptions, Quit |
 | MainLoad, MainOptions | Laden-Seite, Optionen (Seiten des Hauptmenüs) | Esc zurück; Laden: Playing |
-| Playing | Spiel läuft (`GameView`, ein Logiktakt je 1/20 s) | Esc: GameMenu; Gruppe tot: GameOver; Spielende: Abspann |
+| Playing | Spiel läuft (`GameView`, 30 Logiktakte je Sekunde) | Esc: GameMenu; Gruppe tot: GameOver; Spielende: Abspann |
 | GameMenu | Spiel angehalten, Menü darüber: Weiter, Speichern, Laden, Optionen, Hauptmenü, Spiel beenden (die letzten beiden fragen SURE) | Esc oder Weiter: Playing |
 | GameSave, GameLoad, GameOptions | Seiten über dem angehaltenen Spiel | Esc zurück ins Spielmenü |
 | GameOver | "Game Over" (GAME_O) mit Laden, Hauptmenü, Spiel beenden | Laden, MainMenu, Quit |
@@ -118,30 +118,86 @@ Handbuch S. 5: alle Einstellungen werden automatisch gespeichert; die Engine sch
 
 Eine Schwierigkeitsstufe gibt es im Original nicht (belegt: weder Handbuch S. 5 noch die Menütexte in global.eng nennen eine). Unbekannte Schlüssel und unlesbare Werte werden übergangen und ins Log geschrieben, Werte auf ihren Bereich geklemmt (Test `settings_ini`).
 
-## Ansicht `-shell`
+## Eine Schleife (`app/game_shell.cpp`)
 
 ```
-silver.exe -data <spiel> -shell [-skipintro|-playintro] [-saves <ordner>] [-ini <datei>] [-mute] [-scale n] [-controls classic|modern] [-combat-bot]
+silver.exe -data <spiel> [-shell] [-skipintro|-playintro] [-saves <ordner>] [-ini <datei>] [-mute] [-scale n] [-controls classic|modern]
+silver.exe -data <spiel> -game [gebiet/raum] [-state n] [-arrive n] [-hero hsekune ...] [-enemy name:x,z] [-item n] [-orbs all]
 silver.exe ... -shell -input "wait,2;click,320,353;wait,4;key,esc;click,320,174;type, Anfang;key,return;shot,a.bmp;quit"
 ```
 
-- Wird später der Standardstart ohne Optionen.
+Spielablauf und `-game` laufen durch dieselbe Schleife und dasselbe `GameView` (bis 06.12.2026 hatte `-game` eine eigene Schleife und eine eigene `-input`-Sprache). `-game` unterscheidet sich nur darin: sofort im Spiel ohne Menüs, `silver.ini` wird nicht gelesen, Esc beendet, der Tod der Gruppe führt nicht nach Game Over, nach dem Abspann endet das Programm. Probe beim Umbau: bei gleichen Takten liefern alter und neuer Build bytegleiche Bilder (boilarea, davhouse, Kreismenü).
+
 - Startfilme (Karte 3431): Firmenlogo `intro/info.avi` und Intro `intro/intro.avi` werden standardmäßig übersprungen (silver.ini `[ablauf]` `skipintro=ja`, Vorgabe). `skipintro=nein` oder `-playintro` lässt sie wie im Original laufen, `-skipintro` (alt: `-no-intro`) überspringt sie trotz ini; `-playintro` schlägt `-skipintro`, beide schlagen die Datei (`skip_startup_movies`, Test `settings_ini`). Esc, Leertaste, Eingabe oder Klick beendet jeden laufenden Film, auch Titelfilm und Abspann. Der alte Schlüssel `intro=` wird ignoriert. Das Optionsmenü bleibt wie im Original (nur die Seiten aus dem Handbuch S. 5), eine Zeile dafür gibt es nicht.
 - `-controls` überschreibt `steuerung` aus silver.ini; `-combat-bot` lässt den Autopiloten des Kampfs David spielen (Bildbelege, `docs/module-kampf.md`). Mit `-no-intro` läuft der Titelfilm noch: der erste Klick überspringt ihn, erst der zweite trifft das Hauptmenü (`wait,1;click,320,353;wait,1;click,320,353` startet ein neues Spiel).
-- Eingabeskript: ein Bild = 1/30 s, ein Logiktakt je Bild. `click` drückt und lässt im nächsten Bild los (Knöpfe lösen beim Loslassen aus), `type,text` tippt, `key,esc|return|space|back|del|up|down|pgup|pgdn|<zeichen>`, `die` meldet die Gruppe als besiegt, `end` das Spielende, `chronicler` öffnet die Speichern-Seite wie beim Chronisten, `shot,datei.bmp` belegt ein eigenes Bild.
-- Log (`silver.log`): jeder Zustandswechsel mit Bildnummer, Filme, Speichern und Laden mit Raum und Takt.
+- Log (`silver.log`): jeder Zustandswechsel mit Takt, Filme, Speichern und Laden mit Raum und Takt, am Ende Zähler der Skriptfunktionen.
+
+## Eingabefolge (`engine/game/input_script.h`)
+
+`-input "folge"` oder `-input @datei`. Befehle sind durch `;` oder Zeilenende getrennt, Werte durch `,`; Zeilen, die mit `#` beginnen, sind Kommentare. Koordinaten in 640 x 480. Zeitbasis sind Logiktakte zu 1/30 s ab Programmstart; der Zähler läuft auch, während die Spiellogik steht (Menü, Film, Weltkarte). In Klammern die Dauer, der folgende Befehl wirkt erst danach.
+
+| Befehl | Takte | Wirkung |
+|---|---|---|
+| `wait,s` / `ticks,n` | s x 30 / n | warten |
+| `click,x,y`, `rclick,x,y`, `ctrlclick,x,y` | 2 | drücken, im nächsten Takt loslassen |
+| `dclick,x,y` | 4 | zwei Klicks im Abstand von 2 Takten |
+| `move,x,y`, `down,x,y`, `drag,x,y`, `up`, `rdown,x,y`, `rup` | 1 | Maus, Kampfgesten |
+| `key,<taste>`, `type,text` | 1 | Taste (`esc return space tab quote back del up down pgup pgdn f1..f12` oder Zeichen), Text tippen |
+| `hold,<taste>`, `release,<taste>`, `ctrl,1\|0`, `shift,1\|0` | 0 | Tasten halten, wirkt mit dem nächsten Befehl |
+| `goto,gebiet/raum[,zustand]`, `var,wort,wert`, `map`, `orb,kugel[,stufe]`, `exit,n\|gebiet[/raum]`, `walk,x,y,z`, `clickzone,art` | 1 | Werkzeuge (`docs/module-handlung.md`) |
+| `shot,datei.bmp`, `snapshot,datei.sav` | 1 | Bild, Schnappschuss |
+| `die`, `end`, `chronicler` | 1 | Gruppe besiegt, Spielende, Speichern beim Chronisten |
+| `quit` | 1 | Ende |
+
+Der Spielablauf zählte bis 06.12.2026 in Bildern zu 1/20 s. `wait,s` bleibt in Sekunden, ergibt dort jetzt aber 30 statt 20 Logiktakte; ältere Befehlszeilen im Spielablauf mit langen Wartezeiten treffen also andere Spielstellen (`docs/module-kampf.md`, Bildbelege).
+
+Auch ältere `-game -input`-Zeilen verschieben sich: `shot` dauert jetzt 1 Takt (vorher 0), `click`, `rclick` und `ctrlclick` 2 (vorher 1, ohne eigenes Loslassen), `dclick` 4 (vorher 3), `var` und `map` 1 (vorher 0). Beim Umbau fiel das an einer Probe auf: `shot,a.bmp;rclick,320,240` nahm vorher das schon offene Kreismenü auf, jetzt den Raum davor; bei gleichen Takten waren die Bilder alt und neu bytegleich. Die Aufrufe bei den Bildbelegen in `module-kampf.md`, `module-magie.md` und `module-gegenstaende.md` sind auf dem Stand von damals und treffen heute leicht andere Takte.
+
+## Zeitquelle (`re/timeline.h`, Karte 3469)
+
+Die Schleife zählt Logiktakte in `re::Timeline` (30 Hz, höchstens 10 Takte nachholen). Die Uhr bestimmt nur, wie viele Takte fällig sind. Aus dem Zähler leiten sich ab: `InputFrame::ui.time` (HUD- und Kreismenü-Animationen, Doppelklick, Haltezeiten der Kampfgesten), die Filmzeit, die Eingabefolge, `-shot-tick`, `-quit-tick`. Raumanimationen, Dialogzeilen, Magie und Figuren rechneten schon vorher in Takten der Session.
+
+Befund am Code vor dem Umbau (06.12.2026): Filme liefen nach der Uhr (`-game` auch mit `-input`), HUD-Animationen im freien Spiel nach der Uhr, Sprache und Geräusche spielten im Menü weiter, während die Logik stand, und das Raumarchiv der Darstellung hing davon ab, wie oft gezeichnet wurde.
+
+- **Sprünge** laufen über eine Stelle (`Timeline::jump`): neues Spiel, Laden, Raumwechsel (auch durch `goto`), Ende oder Überspringen eines Films. Angesammelte Zeit verfällt.
+- **Ton** (`game/game_audio.h`): er wird von der Logik angestoßen und hat keine eigene Uhr. Steht die Logik (Spielmenü, Weltkarte), halten Effekte und Sprache an (`Mixer::set_hold`), die Musik läuft weiter (eigene Wahl). Ab `-speed 2` ist er stumm.
+- **Darstellung:** `GameView::update` bringt Raumarchiv und Raumanimationen nach jedem Takt auf Stand, auch wenn nicht gezeichnet wird.
+- **Filme** enden nach Bildzahl durch Bildrate (`VideoView::duration`), dekodiert wird erst beim Zeichnen. Im Spiel haben Filme keinen Ton (`start_audio` ruft nur der Betrachter `-video`).
+
+Belegt ohne Tongerät mit einem Doppel, das je Stimme die Position meldet (`tests/test_timeline.cpp`): Sprache an der Stelle der Zeile, im Menü angehalten, nach dem Überspringen die neue Zeile; nach Laden und Raumwechsel nur Musik und Schleifen des Raums von vorn; im Zeitraffer keine Stimme und danach nichts aufgestaut.
+
+## Speed-Modus (re-playbook Abschnitt 29)
+
+| Schalter | Wirkung |
+|---|---|
+| `-speed n` | n Logikschritte je Bild, Eingaben und Aufnahmen in der inneren Schleife |
+| `-headless` | kein Warten, kein Ton, gezeichnet nur an Aufnahme-Takten; braucht ein Ende (`-quit-tick`, `-quit` oder `quit`) |
+| `-shot-tick n` (mit `-shot datei.bmp`), `-quit-tick n` | Bild und Ende nach Logiktakt n (wie `ticks,n;shot` in der Eingabefolge) |
+| `-game gebiet/raum -state n` | Sprung |
+| `-load datei.sav` | direkt in einen Spielstand oder Schnappschuss |
+| `-snapshot datei.sav [-snapshot-tick n]` | Stand nach Takt n, ohne `-snapshot-tick` am Ende |
+| `-snapshot-dir ordner` | ein Stand je Raumwechsel (`<nummer>-<gebiet>_<raum>.sav`) |
+| `-autopilot` | Filme, Dialoge, Fragen (Ja), Gefährtenwahl (alle), Händler und Weltkarte durchklicken; keine Rätsel, kein Laufen |
+
+Am Ende steht `x s Spielzeit in y s (n Takte)` im Log. Sobald eine Eingabefolge, `-speed`, `-headless`, `-shot-tick`, `-quit-tick` oder `-snapshot-tick` gesetzt ist, läuft die Schleife in festen Schritten (ein Logiktakt je Schritt). Ein normaler Start läuft nicht in festen Schritten: die Uhr bestimmt die Zahl der Takte (geändert hat sich dort nur, was unter Zeitquelle steht).
+
+**Schnappschüsse** sind gewöhnliche Spielstände (Format unten), ohne Vorschaubild. Geschrieben wird nur, wo das Spiel speichern kann: mitten in einem Dialog, Film oder Auftritt wartet die Anforderung auf den ersten möglichen Takt. Nicht im Stand und darum nach dem Laden neu: der Taktzähler des Laufs (Eingabefolge und `-shot-tick` zählen ab 0), offene Fenster, Mausposition (für denselben Bildvergleich nach dem Laden `move,x,y` mitgeben), Gestenzustand, Zähler der Autopiloten und das letzte Bild bereits beendeter Raumanimationen im Hintergrund (gilt auch für normale Spielstände, offen).
+
+**Bytegleich:** `pwsh -File tools/probe-speed.ps1` lässt drei Fälle (Raum mit Magie und Gegner, neues Spiel mit Autopiloten, Spielablauf mit Film und Menü) normal, mit `-speed 8` und mit `-headless` laufen und vergleicht die Bilder. Gemessen am 06.12.2026 auf dem Entwicklungsrechner: 120 s Spielzeit (neues Spiel) normal in 120 s, mit `-speed 8` in 15 s, kopflos in 3 s.
+
+Offen: ein Lauf durch die ganze Handlung bis zum Abspann (Karte 3297, der Autopilot ist die Grundlage); Aufnahme eigener Eingaben als Eingabedatei; `ui::MouseCursor` merkt sich beim animierten Zeiger noch den Zeitpunkt, an dem er ihn zuerst sah (deterministisch, weil die Zeit aus dem Takt kommt, und unsichtbar, weil die Bilder 1x1 sind, aber das Muster aus re-playbook Abschnitt 28).
 
 ## Schnittstelle zu anderen Bausteinen
 
 | Für | Was |
 |---|---|
-| Dialoge | `ShellFlow::open_chronicler_save()` wenn der Chronist das Speichern anbietet; `Settings::subtitles()`, `speech()`. Im Ablauf läuft das Spiel über `GameView` (unten), der Dialog muss dort eingehängt werden wie in `run_game_app` |
+| Dialoge | `ShellFlow::open_chronicler_save()` wenn der Chronist das Speichern anbietet; `Settings::subtitles()`, `speech()`. Im Ablauf läuft das Spiel über `GameView` (unten), der Dialog ist dort eingehängt |
 | Spieldaten, Kampf | neue Felder in `Actor` oder der Session in `SaveAccess::save/load` (`engine/game/savegame.cpp`) ergänzen und `kSessionStateVersion` erhöhen (Kampf: Version 5); Game Over über `GameView::party_dead` |
 | Gegenstände | `SaveGame::items` (Abschnitt ITEM) ist vorbereitet |
 | Video | Ablauf benutzt nur `VideoView(data, datei, false, false)`, `update(t)`, `finished()`, `draw()` |
 | Spielende | `ShellFlow::game_completed()` aus dem Skript des letzten Raums |
 
-Kleine Änderungen an vorhandenen Dateien: `GameSession` und `GameApiImpl` nennen `SaveAccess` als friend; `GameSession::loop_sounds_` merkt Töne in Schleife (gesetzt in `play_loaded_sound`, gelöscht in `stop_playing_sound` und beim Raumwechsel); `GameVars` gibt seine Tabellen heraus (`object_fields`, `scene_fields`, `level_fields`, `replace_fields`); `NullApi::state()/set_state()`; `MainMenu::set_show_title`; `app/game_app.h` bekommt `GameView` (Spiel ohne eigene Schleife, am Ende von `game_app.cpp`, nutzt dieselbe Darstellung wie `-game`).
+Kleine Änderungen an vorhandenen Dateien: `GameSession` und `GameApiImpl` nennen `SaveAccess` als friend; `GameSession::loop_sounds_` merkt Töne in Schleife (gesetzt in `play_loaded_sound`, gelöscht in `stop_playing_sound` und beim Raumwechsel); `GameVars` gibt seine Tabellen heraus (`object_fields`, `scene_fields`, `level_fields`, `replace_fields`); `NullApi::state()/set_state()`; `MainMenu::set_show_title`; `app/game_view.h` hält `GameView` (Spiel ohne eigene Schleife, auch für `-game`).
 
 ## Bildbelege
 

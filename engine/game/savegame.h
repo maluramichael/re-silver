@@ -99,6 +99,12 @@ SaveGame decode_save(ByteView file, bool info_only = false);
 
 uint32_t crc32(ByteView data, uint32_t crc = 0);
 
+// Eine Spielstandsdatei an beliebigem Ort (Plätze von SaveStore, Schnappschüsse game/snapshots.h). Schreiben legt den
+// Ordner an (eine Ebene), schreibt erst eine Zwischendatei und ersetzt dann: ein Absturz zerstört den alten Stand
+// nicht. Lesen wirft wie decode_save.
+void write_save_file(const std::string& path, const SaveGame& g);
+SaveGame read_save_file(const std::string& path);
+
 // "02.12.2026 14:05" in Ortszeit.
 std::string format_save_time(int64_t saved_at);
 // "1:02:03" aus Takten.
@@ -127,8 +133,7 @@ public:
 
     Entry entry(int slot) const;
     std::vector<Entry> list() const;
-    // Schreibt erst eine Zwischendatei und ersetzt dann (ein Absturz beim Schreiben zerstört den alten Stand nicht).
-    void write(int slot, const SaveGame& g);
+    void write(int slot, const SaveGame& g);  // write_save_file
     SaveGame read(int slot) const;
     bool remove(int slot);
 

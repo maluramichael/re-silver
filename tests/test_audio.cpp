@@ -193,6 +193,19 @@ SILVER_TEST_DATA(audio_ima_reference) {
 // Mischer ohne Gerät: Summe, Begrenzung, Schleife, Ende, Panorama, Kategorien, Umrechnung der Abtastrate.
 SILVER_TEST(audio_mixer) {
     {
+        // Anhalten (die Spiellogik steht): Effekte und Sprache bleiben an ihrer Stelle, Musik spielt weiter.
+        Mixer m(44100);
+        SoundParams music;
+        music.category = SoundCategory::Music;
+        m.play(make_clip(44100, 1, {1000, 2000}));
+        m.play(make_clip(44100, 1, {10, 20}), music);
+        m.set_hold(true);
+        const std::vector<int16_t> held = render(m, 1);
+        m.set_hold(false);
+        const std::vector<int16_t> on = render(m, 2);
+        check(held[0] == 10 && on[0] == 1020 && on[2] == 2000, "angehalten: nur Musik, danach Effekt vom Anfang weiter");
+    }
+    {
         Mixer m(44100);
         auto a = make_clip(44100, 1, {1000, 2000, 3000, 4000});
         auto b = make_clip(44100, 2, {100, -100, 200, -200, 300, -300, 400, -400});

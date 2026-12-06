@@ -7,9 +7,7 @@
 
 namespace silver {
 
-class GameData;
 class Surface;
-class VideoView;
 namespace game {
 class GameSession;
 }
@@ -19,7 +17,7 @@ class WorldMap;
 }  // namespace ui
 
 // Handlung in der Ansicht (docs/module-handlung.md): Weltkarte über dem Spiel, Klickflächen (global_zone_type),
-// Filme aus Skripten ohne Spielablauf (-game). Der Spielablauf (app/game_shell) spielt die Filme selbst über ShellFlow.
+// Filme aus Skripten (die Spielschleife app/game_shell spielt sie über ShellFlow).
 
 // Weltkarte (Handbuch S. 12: Taste M, nur besuchte Orte, Linksklick reist). Öffnet sich auch, wenn ein Skript
 // show_map (11) ruft. Solange sie offen ist, läuft die Logik nicht.
@@ -48,26 +46,6 @@ public:
     void game_completed() override { ended = true; }
     std::string movie;
     bool ended = false;
-};
-
-// Film aus einem Skript in -game: spielt ihn über VideoView, Esc, Leertaste oder Klick überspringt; danach
-// GameSession::finish_movie(). Nach end_game spielt es den Abspann (ShellFlow::kEndMovie) und meldet finished.
-class GameMovieOverlay {
-public:
-    explicit GameMovieOverlay(const GameData& data);
-    ~GameMovieOverlay();
-    // true: Film läuft (kein Takt, Bild vom Film). t: Wanduhr in Sekunden.
-    bool update(const game::InputFrame& in, game::GameSession& g, double t);
-    void draw(Surface& s) const;
-    // Abspann nach end_game gezeigt.
-    bool credits_done() const { return credits_done_; }
-
-private:
-    const GameData& data_;
-    std::unique_ptr<VideoView> video_;
-    std::string playing_;
-    double start_ = 0;
-    bool credits_ = false, credits_done_ = false;
 };
 
 }  // namespace silver

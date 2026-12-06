@@ -720,6 +720,23 @@ std::string format_play_time(int64_t ticks) {
 // ---------------------------------------------------------------------------------------------------------
 // Ablage
 
+void write_save_file(const std::string& path, const SaveGame& g) {
+    const size_t slash = path.find_last_of("\\/");
+    if (slash != std::string::npos) _mkdir(path.substr(0, slash).c_str());  // gibt es den Ordner schon: kein Fehler
+    const std::string tmp = path + ".tmp";
+    write_file(tmp, encode_save(g));
+    std::remove(path.c_str());
+    if (std::rename(tmp.c_str(), path.c_str()) != 0) {
+        std::remove(tmp.c_str());
+        throw std::runtime_error("Spielstand: kann " + path + " nicht schreiben");
+    }
+}
+
+SaveGame read_save_file(const std::string& path) {
+    std::vector<uint8_t> bytes = read_file(path);
+    return decode_save({bytes.data(), bytes.size()});
+}
+
 SaveStore::SaveStore(std::string dir, int slots) : dir_(std::move(dir)), slots_(slots < 1 ? 1 : slots) {}
 
 std::string SaveStore::default_dir() { return path_join(exe_directory(), "saves"); }
@@ -760,22 +777,9 @@ std::vector<SaveStore::Entry> SaveStore::list() const {
     return out;
 }
 
-void SaveStore::write(int slot, const SaveGame& g) {
-    const std::string target = path(slot);
-    _mkdir(dir_.c_str());  // gibt es den Ordner schon, ist das kein Fehler
-    const std::string tmp = target + ".tmp";
-    write_file(tmp, encode_save(g));
-    std::remove(target.c_str());
-    if (std::rename(tmp.c_str(), target.c_str()) != 0) {
-        std::remove(tmp.c_str());
-        throw std::runtime_error("Spielstand: kann " + target + " nicht schreiben");
-    }
-}
+void SaveStore::write(int slot, const SaveGame& g) { write_save_file(path(slot), g); }
 
-SaveGame SaveStore::read(int slot) const {
-    std::vector<uint8_t> bytes = read_file(path(slot));
-    return decode_save({bytes.data(), bytes.size()});
-}
+SaveGame SaveStore::read(int slot) const { return read_save_file(path(slot)); }
 
 bool SaveStore::remove(int slot) { return std::remove(path(slot).c_str()) == 0; }
 

@@ -1,6 +1,6 @@
 # Modul Spiel: Spielkern (Meilenstein 4, Grundgerüst Meilenstein 8)
 
-Stand 02.12.2026, GOG-Fassung 1.23 deutsch. Der Spielkern verbindet die gelesenen Bausteine (Raumarchive, Laufnetz und Ausgänge, Skript-VM, Figuren, Raumanimationen, Ton, Oberfläche) zu einem spielbaren Ablauf: neues Spiel, Raum mit seinen Skripten, David läuft per Klick, Gruppe folgt, Raumwechsel über Ausgänge. Code: `engine/game/`, Ansicht `app/game_app.h/.cpp`, Test `tests/test_game.cpp` (Filter `game_`).
+Stand 02.12.2026, GOG-Fassung 1.23 deutsch. Der Spielkern verbindet die gelesenen Bausteine (Raumarchive, Laufnetz und Ausgänge, Skript-VM, Figuren, Raumanimationen, Ton, Oberfläche) zu einem spielbaren Ablauf: neues Spiel, Raum mit seinen Skripten, David läuft per Klick, Gruppe folgt, Raumwechsel über Ausgänge. Code: `engine/game/`, Ansicht `app/game_view.h/.cpp`, Test `tests/test_game.cpp` (Filter `game_`).
 
 "Belegt" heißt: steht im Test oder ist an den Spieldaten geprüft (Zahlen genannt). "Vermutet" heißt: Deutung ohne Gegenprobe am Original. "Offen" heißt: unbekannt, der Kern trifft eine benannte Annahme.
 
@@ -23,7 +23,7 @@ Stand 02.12.2026, GOG-Fassung 1.23 deutsch. Der Spielkern verbindet die gelesene
 | `engine/game/animation_set.h/.cpp` | VORLÄUFIG: `CharacterLibrary`, `resolve_animations` (Figur zu Modell und Bewegungsanimationen) |
 | `engine/game/sinks.h` | `AudioSink`, `CombatSink`, `ItemSink`, `DialogSink` mit Grundfassungen |
 | `engine/world/navigation.h` | neu: `NavMesh::slide` (Gleiten am Rand ohne Wegsuche, für das Bewegen in Richtung) |
-| `app/game_app.h/.cpp` | `-game`: Fenster, feste Taktrate, Zeichnen, HUD, Mauszeiger, Ton, Eingabeskript |
+| `app/game_view.h/.cpp` | `GameView`: Zeichnen, HUD, Mauszeiger, Eingabe; Fenster, Takt und Eingabefolge liegen in `app/game_shell.cpp` (`docs/module-ablauf.md`) |
 
 `engine/game` bindet keinen Windows-Kopf ein (nur `core/file` für Dateien, das selbst Win32 kapselt). Abhängigkeiten: `game` → `script`, `world`, `assets`, `scene` (nur `largest_floor_center`), `video` (nur SMK-Kopf). Die Darstellung liegt in `app/`.
 
@@ -48,7 +48,7 @@ Feste Logiktaktrate 30 je Sekunde (`kTicksPerSecond`, belegt an der Original-Exe
 - Belegt (Karte 3365, Rennen zu langsam): 30 Takte je Sekunde. In der GOG-Exe (silver.exe 1.23, SHA-256 0fa0b607...) ruft die Hauptschleife (0x4a9f90) je Durchlauf einmal die Zustandsmaschine `FUN_004a7f30` (ein Zustand je Aufruf, keine Zeitschritte) und dann `FUN_004a7720` (Zeichnen). Das wartet nach dem Tausch der Bilder auf die Mindestzeit je Bild `DAT_006bcbb0`, Startwert 0x21 = 33 ms (also höchstens 30,3 Bilder je Sekunde); ein Schalter der Befehlszeile (Text bei 0x6af6f8) setzt sie auf 0. Vorher stand hier 20 Takte je Sekunde (vermutet), alles lief um ein Drittel zu langsam. Folge: `walk.anm` legt 228 Einheiten in 30 Bildern zurück, David ist 231 groß, also 228 Einheiten je Sekunde (ein Körper je Sekunde), Laufen 20,5 je Takt = 616 je Sekunde. Offen: ob das Original auf langsamen Rechnern weniger Takte schafft (ja, ohne Zeitausgleich, vermutet) und ob einzelne Zustände eigene Zeitgeber haben. Test `game_speed_per_second`. Die Raumanimationen (SMK) laufen mit ihrer eigenen Bildrate aus dem Kopf, gerechnet in Takten. Die Raumanimationen (SMK) laufen mit ihrer eigenen Bildrate aus dem Kopf, gerechnet in Takten.
 - Folgerung: Raumgeräusche in `boilarea` Skript 4 kommen alle 100 bis 200 Takte, also alle 5 bis 10 s (plausibel, nicht geprüft).
 
-Die Ansicht rechnet die Logik nach der Uhr (höchstens 10 Takte nachholen) und zeichnet so oft wie möglich. Mit `-input` läuft genau ein Takt je Bild (reproduzierbar, Uhr nur zum Bremsen).
+Die Ansicht rechnet die Logik nach der Uhr (höchstens 10 Takte nachholen) und zeichnet so oft wie möglich. Mit Eingabefolge oder Speed-Schaltern läuft genau ein Takt je Schritt (reproduzierbar, Uhr nur zum Bremsen; `docs/module-ablauf.md`, Zeitquelle).
 
 ## Figuren (`Actor`)
 
@@ -113,7 +113,7 @@ Kommt später: WASD relativ zur Kamera, Umschalt rennt, Aktionstasten für Schla
 - `Viewport` (Sichtfenster in Hintergrundpixeln) ist ein Parameter der Session (`set_viewport`), keine feste 640 x 480 in der Logik: Ausschnitt, Heldenmitte (Hälfte der Breite, 55 % der Höhe) und Zwangsrollen rechnen mit ihm. Räume schmaler oder niedriger als die Sicht stehen mittig (negativer Ausschnitt = Rand).
 - `InputFrame::output_w/h` ist die Ausgabegröße; `output_to_background` rechnet Ausgabepixel über Sichtfenster und Ausschnitt in Hintergrundpixel um, Ausgabe und Sicht dürfen abweichen (Vergrößerung).
 - HUD: `ui::Hud` liegt oben links (Lage relativ zum Rand), der Mauszeiger an der Maus. `RoomScene::draw` zeichnet in einen Surface beliebiger Größe.
-- Heute: Ausgabe und Sicht 640 x 480 in `app/game_app.cpp` (`out_w`, `out_h`), Fenster `-scale`.
+- Heute: Ausgabe und Sicht 640 x 480 in `app/game_shell.cpp` (`out_w`, `out_h`), Fenster `-scale`.
 
 ## Ansicht `-game`
 
@@ -124,8 +124,8 @@ silver.exe ... -input "wait,0.5;click,200,330;wait,1;shot,a.bmp;dclick,480,330;m
 ```
 
 - Zeichnen: eigenes Raumarchiv für die Darstellung (die Raumanimationen werden in den Hintergrund geschrieben, Farben über den Farbwürfel auf die Raumpalette, dann zeichnet `RoomScene` Figuren mit Verdeckung darüber), Figuren aus CHR und ANM, Pose aus dem Animationsbild der Logik, Schatten. HUD aus `ui::Hud` (Porträts: David `c_ports` 2, Sekune 3, Jug 4 wie in der Oberflächen-Demo, vermutet), Mauszeiger Pfeil, Ausgang (Bild 11), gesperrter Ausgang (Bild 10).
-- Ton: `AudioSink` über `AudioDevice` und `sound/sfxdefs.sct` (Wort 3 als Lautstärke, 100 = voll, vermutet), Musik über `play_music` (Vorspann und Schleife, `docs/module-ton.md`).
-- Eingabeskript `-input`: Ereignisse getrennt durch `;`, Koordinaten in 640 x 480, `wait,s` (Sekunden zu 30 Takten), `click,x,y`, `dclick,x,y` (zweiter Druck 2 Takte später), `rclick,x,y`, `move,x,y`, `key,1|2|3|tab|quote|esc|space|<zeichen>`, `shot,datei.bmp`, `quit`. Ein Takt je Bild, also reproduzierbar.
+- Ton: `game::GameAudio` (`AudioSink`) über `AudioDevice` und `sound/sfxdefs.sct` (Wort 3 als Lautstärke, 100 = voll, vermutet), Musik über `play_music` (Vorspann und Schleife, `docs/module-ton.md`).
+- Eingabefolge `-input` (auch `@datei`): Befehle und Zeitbasis in `docs/module-ablauf.md`, Abschnitt Eingabefolge.
 - Log (`silver.log`): Ausgänge mit Lage im Bild, Figuren mit Modell und Lage beim Betreten, jeder Befehl, Raumwechsel, am Ende Zähler der bedienten, an Platzhalter gegebenen und unbekannten Skriptfunktionen.
 
 ## Bildbelege
