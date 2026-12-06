@@ -180,7 +180,7 @@ void Story::reset() {
     movie_.clear();
     ended_ = false;
     door_flags_.clear();
-    kept_.clear();
+    away_.clear();
     redirect_actor_ = 0;
     redirect_ = SceneChange();
     has_change_ = false;
