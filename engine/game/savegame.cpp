@@ -121,7 +121,7 @@ public:
         // speichert beim Chronisten nach dem Gespräch (Handbuch S. 4).
         // Nicht während eines Films aus einem Skript, nach dem Spielende oder mit anstehendem Raumwechsel (230, 193).
         return s.room_ && s.pending_room_.empty() && !(s.vm_ && s.vm_->waiting()) && !s.dialog_->active() &&
-               !s.story_->waiting() && !s.story_->has_change();
+               !s.story_->waiting() && !s.story_->has_change() && !(s.combat() && s.combat()->intro_running());
     }
 };
 

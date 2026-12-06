@@ -647,3 +647,13 @@ SILVER_TEST_DATA(story_boss_dragade) {
     check(d.data(101) == 7 && s.input_system() == 1,
           "spires/window: Auftritt vorbei, Schritt " + num(d.data(101)) + ", Eingabe " + num(s.input_system()));
 }
+
+// Gemerkte Gefährten (51) gehören zum laufenden Spiel: ein neues Spiel kennt sie nicht mehr.
+SILVER_TEST_DATA(story_new_game_forgets_kept) {
+    const GameData data(game_dir);
+    GameSession s(data);
+    s.new_game();
+    s.story().keep_char("hsekune");
+    s.new_game();
+    check(s.story().take_kept_chars().empty(), "neues Spiel ohne gemerkte Gefährten");
+}

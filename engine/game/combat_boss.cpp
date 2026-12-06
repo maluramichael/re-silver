@@ -44,7 +44,7 @@ bool CombatSystem::boss_state(const Fighter& f, const Actor& a, int32_t& state) 
 }
 
 void CombatSystem::boss_tick() {
-    // Während des ganzen Auftritts läuft ein Dialog, gespeichert werden kann darum nicht: kein Teil des Spielstands.
+    // Kein Teil des Spielstands: can_save lehnt ab, solange der Auftritt läuft (auch zwischen Dialogende und Takt).
     if (!boss_intro_ || s_->dialog_->active()) return;
     if (Fighter* f = get(boss_intro_)) {
         f->ai = true;

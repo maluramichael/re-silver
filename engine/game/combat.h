@@ -193,6 +193,9 @@ public:
     std::function<void(int32_t hero)> on_hero_died;
     std::function<void()> on_party_dead;
 
+    // Auftritt eines Endgegners läuft noch (combat_boss.cpp): er steht nicht im Spielstand, solange nicht speichern.
+    bool intro_running() const { return boss_intro_ != 0; }
+
 protected:
     // Für abgeleitete Fassungen (Tests): Zugriff auf die Session.
     GameSession& session() { return *s_; }
