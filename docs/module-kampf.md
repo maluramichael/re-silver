@@ -256,7 +256,7 @@ Vermutet oder vereinfacht: Fluggeschwindigkeit 32 je Takt (der Wert steht in den
 Dazu die Skriptfunktionen des Finales:
 
 - 141 (`0x50e800`): Aussehen einer anderen Figurenart bei gleichen Werten, David als nemdave. Die Engine tauscht nur das Modell (nemdave hat dieselben allgemeinen Animationen). Test `items_nemesis_identity`.
-- 142 (`0x4f39a0`): leert das ganze Inventar der Gruppe; Gold und Pfeile bleiben in der Engine.
+- 142 (`0x4f39a0`): entfernt alles aus dem gemeinsamen Inventargitter `0x7f2230`. Dass dieses Gitter der Rucksack der Gruppe ist, ist erschlossen (`0x4ccab0` sichert für dessen Träger keine Gegenstände). Die Engine leert alle Heldenrucksäcke, auch die zurückgestellter Gefährten; Gold und Pfeile bleiben.
 - 209 (`0x478630`): 1, wenn ein Geschoss jenseits der Schwelle ist (Prüfung wie 138); palace/s_throne lässt Silver so ausweichen, viele Räume nutzen es neben 138 als Auslöser. Pfeile sind in der Engine keine Geschosse und zählen nicht.
 - 287, 288 (`0x501b60`, `0x501bf0`): Kamerafahrt zu einer Lage bzw. hinter einer Figur her, Höchsttempo in 16.16 Pixeln je Takt, Ende im mittleren Fenster von 240 Pixeln. Ohne die Beschleunigung des Originals. Test `combat_projectile_line_and_pan`.
 

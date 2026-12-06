@@ -90,6 +90,7 @@ public:
     int32_t fn_209(int32_t line_ptr) override;
     int32_t set_input_sys_2_if_pos_occupied(int32_t position_ptr, int32_t speed) override;  // 287
     int32_t fn_288(int32_t target_ptr, int32_t speed) override;
+    int32_t get_char_movement_ptr(int32_t char_ptr) override;
     int32_t fn_170(int32_t char_ptr) override;
     int32_t fn_175(int32_t a0) override;
     int32_t get_char_item_if_exists(int32_t char_ptr, int32_t item_type) override;

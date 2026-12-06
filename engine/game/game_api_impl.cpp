@@ -238,6 +238,12 @@ int32_t GameApiImpl::get_char_pos(int32_t char_ptr) {
     return actor(char_ptr) ? kPosBase + (char_ptr - kActorBase) : 0;
 }
 
+// 106 (Exe 0x49e6a0): Zeiger auf die Lage der Figur, also wie 103 (Möwenschreie, Kamerafahrt 288).
+int32_t GameApiImpl::get_char_movement_ptr(int32_t char_ptr) {
+    handled(106);
+    return actor(char_ptr) ? kPosBase + (char_ptr - kActorBase) : 0;
+}
+
 int32_t GameApiImpl::get_char_handle(int32_t char_handle_id) {
     handled(105);
     for (const auto& kv : s_.actors_)
@@ -864,7 +870,9 @@ int32_t GameApiImpl::set_input_sys_2_if_pos_occupied(int32_t position_ptr, int32
 
 int32_t GameApiImpl::fn_288(int32_t target_ptr, int32_t speed) {
     handled(288);
-    if (const Actor* c = actor(target_ptr)) {
+    // Die Skripte geben get_char_movement_ptr(Figur), die Kamera folgt dann der Figur.
+    const bool follows = target_ptr >= kPosBase && target_ptr < kPosBase + 0x01000000;
+    if (const Actor* c = actor(follows ? kActorBase + (target_ptr - kPosBase) : target_ptr)) {
         pan_to(c->position, speed, c->handle);
     } else if (vm().is_data_address(target_ptr)) {
         // palace/s_throne gibt statt einer Figur ein Feld mit der Lage als Gleitkommazahlen.

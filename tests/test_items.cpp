@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "assets/game_data.h"
+#include "assets/model.h"
 #include "check.h"
 #include "core/file.h"
 #include "game/camp.h"
@@ -497,6 +498,12 @@ SILVER_TEST_DATA(items_nemesis_identity) {
     check(w.items.hero_items("david").empty(), "Inventar leer");
     w.api.fn_141(w.david_handle(), 0xc40000);
     check(w.s.model_of(w.david()) == "chars/nemdave/nemdave.chr", "Modell " + w.s.model_of(w.david()));
+    // Davids Animationen laufen auf dem anderen Modell: gleich viele Knoten.
+    auto nodes = [&](const std::string& path) {
+        const std::vector<uint8_t> f = read_file(w.sh.data->path(path));
+        return parse_model({f.data(), f.size()}).nodes.size();
+    };
+    check(nodes("chars/nemdave/nemdave.chr") == nodes(own), "gleich viele Knoten wie David");
     check(ItemSystem::hero_key(w.david()) == "david", "Rucksack bleibt der von David");
     w.api.fn_141(w.david_handle(), 65536);
     check(w.s.model_of(w.david()) == own, "wieder David");

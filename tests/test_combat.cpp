@@ -740,4 +740,8 @@ SILVER_TEST_DATA(combat_projectile_line_and_pan) {
     check(moved > 0 && moved <= 20, fmt("2 Pixel je Takt (%.0f in 10 Takten)", moved));
     for (int i = 0; i < 3000 && !api.is_not_force_scrolling(); ++i) a.s.tick();
     check(api.is_not_force_scrolling() == 1, "Fahrt endet");
+    // 288 mit get_char_movement_ptr wie in davhouse: die Kamera fährt zur Figur.
+    const int32_t far_foe = a.spawn(900, 90);
+    api.fn_288(api.get_char_movement_ptr(far_foe), 65536 * 4);
+    check(far_foe != 0 && api.is_not_force_scrolling() == 0, "288 fährt zur Figur");
 }
