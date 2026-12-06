@@ -143,6 +143,12 @@ struct CharacterInfo {
     int walk_frames = 0, run_frames = 0;
 };
 
+// Platz eines Helden im Rebellenlager haven/h_camptp: valid_hero_list_p Wörter 1 bis 4 (belegt, 0x4cbc90).
+struct CampSpot {
+    int32_t handle = 0;                // Figurnummer
+    int32_t x = 0, y = 0, z = 0, yaw = 0;
+};
+
 // ---------------------------------------------------------------------------------------------------------------
 // Gegenstände (chars/items/weapons.sct, item_table, 24 Wörter je Eintrag)
 
@@ -288,6 +294,7 @@ struct GameDatabase {
     std::vector<ItemInfo> items;
     std::vector<SpellInfo> spells;
     std::vector<EnemyType> enemies;
+    std::vector<CampSpot> camp_spots;          // Plätze der Gefährten im Rebellenlager
     std::vector<std::string> move_slot_names;  // gen_anim.sct, 165 Plätze
     std::vector<std::vector<AttackAnim>> attack_groups;  // gen_anim.sct, 5 Gruppen x 28 Plätze
     std::vector<std::string> extra_templates;  // extra.sct (Geschossmodelle)

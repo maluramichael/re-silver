@@ -6,6 +6,7 @@
 
 #include "assets/game_data.h"
 #include "core/log.h"
+#include "game/camp.h"
 #include "game/char_script.h"
 #include "game/dialog_runner.h"
 #include "game/generators.h"
@@ -70,6 +71,7 @@ GameSession::GameSession(const GameData& data, Sinks sinks)
     charscripts_.reset(new CharScripts(*this));
     generators_.reset(new Generators(*this));
     story_.reset(new Story(*this));
+    camp_.reset(new Camp(*this));
     vm_.reset(new ScriptVm(*api_, vars_));
     dialog_.reset(new DialogRunner(*this));
     sinks_.combat->attach(*this);
@@ -128,6 +130,7 @@ void GameSession::reset_state() {
     room_anims_.clear();
     waypoints_.clear();
     room_memory_.clear();
+    if (camp_) camp_->clear();
     music_.clear();
     loop_sounds_.clear();
     tick_ = 0;
@@ -642,6 +645,7 @@ void GameSession::enter_room(const std::string& name, int arrival_exit, bool pla
         update_control_char();
         vm_->enter();
     }
+    camp_->populate();
     update_camera(true);
     ++room_changes_;
 }

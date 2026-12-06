@@ -65,6 +65,14 @@ Ablauf (47 Räume, gleich gebaut): das Skript fragt `get_char_handle_id(control_
 
 Offen: 302 ist nicht gebaut (die Engine speichert jederzeit über das Menü), darum verschwindet der Chronist nie nach dem Speichern; was 285 danach tut.
 
+## Rebellenlager
+
+`engine/game/camp.h/.cpp`. Belegt an der Exe: die Bestätigung der Gefährtenwahl (`0x4a0950`, Fall `+`) merkt die Abgewählten in Wort 5 der Heldenliste und macht sie zu Nebenfiguren; Funktion 258 (`0x4cdc30`) schickt sie los: mit -1 an ihren Platz im Lager, sonst durch den genannten Ausgang, dabei speichert die Exe sie in den Raum haven/h_camptp an ihrem Platz (`0x4cbc90`). Die Plätze stehen in `valid_hero_list_p` (Wörter 1 bis 4: x, y, z, Richtung; David hat keinen).
+
+Aufrufer von 258 (alle Räume mit `+`-Dialog): verdante/vivhouse und rain/tavern01 mit 0, verdante/undermil mit 1, monarea/location mit 3, haven/h_camptp Skripte 55 bis 59 mit -1 (Gespräch mit einem Wartenden).
+
+Die Engine merkt die Wartenden im Raumgedächtnis des Lagers (damit im Spielstand) und stellt sie beim Betreten an ihre Plätze, außer das Raumskript legt sie selbst an (Zustand 1: nsekune). Wer wieder gewählt wird, verlässt das Lager. Test `dialog_companions_return_to_camp`.
+
 ## Klick auf eine Figur
 
 Handbuch S. 15: über einer Figur wird der Mauszeiger zum Mund (`mouse.spr` Bild 9), Linksklick spricht sie an.
@@ -84,7 +92,7 @@ Phasen (`DialogPhase`): Zeile, Pause (BREAK), Frage, Gefährtenwahl, Händler.
 - `BREAKn` (BREAK1 bis BREAK18; BREAK1 in 128 Themen, Themen je Name gezählt): Pause, siehe oben.
 - `INTERUPT` und `INTERUP2` (56 und 8 Themen, je Name gezählt): vor ihnen endet die Zeile ohne Pause. Vermutet: der nächste Sprecher fällt ins Wort; 55 der 64 Zeilen davor enden mit "..." (Bürgermeister: "Entschuldigt bitte, könntet ihr..." INTERUPT "Wie könnt ihr es wagen"). `INTERUP2` steht beim Bürgermeister als zweite Unterbrechung im selben Thema; ob die Ziffer mehr bedeutet, ist offen.
 - `?` (Frage, Ja/Nein): nach der Zeile Haken und Kreuz; die Antwort geht an Funktion 74. Belegt an rayalley (Test `dialog_question`): DVDVOM endet mit `?VOMBUY`, ja → das Skript startet `O_HERMON` ("Ich weiß, das ist 'ne Menge Geld", weil das Gold, Funktion 134, noch 0 ist), nein → `O_HERNO`. Fast immer ist `?` die letzte Zeile eines Themas.
-- `+` (Gefährtenwahl): Porträts der Helden im Raum außer David (Handbuch: "The portraits of those heroes present are displayed"), Klick wählt ab oder an (rotes Kreuz), Haken bestätigt; David und höchstens zwei. Gewählte Figuren werden Helden und folgen, abgewählte bleiben als Figuren im Raum (Handbuch: "they will usually return to the Rebel camp", das Zurückgehen fehlt noch). Porträts aus `c_ports.spr` nach Ansicht gewählt (vermutet: 0 Cagen, 1 Chiaro, 2 David, 3 Vivienne, 4 Jug, 5 Sekune; eine Zuordnung `ui::hero_portrait` für Dialog und Leiste, Test `ui_hero_portrait`, Karte 3296).
+- `+` (Gefährtenwahl): Porträts der Helden im Raum außer David (Handbuch: "The portraits of those heroes present are displayed"), Klick wählt ab oder an (rotes Kreuz), Haken bestätigt; David und höchstens zwei. Gewählte Figuren werden Helden und folgen, abgewählte bleiben als Figuren im Raum (Handbuch: "they will usually return to the Rebel camp", siehe Rebellenlager). Porträts aus `c_ports.spr` nach Ansicht gewählt (vermutet: 0 Cagen, 1 Chiaro, 2 David, 3 Vivienne, 4 Jug, 5 Sekune; eine Zuordnung `ui::hero_portrait` für Dialog und Leiste, Test `ui_hero_portrait`, Karte 3296).
 - `$` (Händler): Platzhalter mit Hinweis, Haken oder Kreuz schließt (Handbuch S. 16 beschreibt Preise, Klick kauft, rechte Taste storniert; kommt mit den Gegenständen).
 
 Startet ein Skript einen Dialog, während einer läuft, endet der alte (eigene Wahl, protokolliert). Raumwechsel beendet jeden Dialog.
@@ -100,6 +108,7 @@ Startet ein Skript einen Dialog, während einer läuft, endet der alte (eigene W
 | `dialog_question` | rain/rayalley: Klick auf noldvill, Frage ?VOMBUY, 74 = -1, ja und nein, Skript startet O_HERMON bzw. O_HERNO |
 | `dialog_input` | ClassicInput: Mund-Zeiger über dem Bürgermeister, Klick wird `Command::Talk` |
 | `dialog_choose_and_trade` | vivhouse S_VIVJOI: Gefährtenwahl ab- und wieder anwählen; h_orout B_SELECT:ALL: Händler-Platzhalter schließen |
+| `dialog_companions_return_to_camp` | Sekune in vivhouse abgewählt, geht durch Ausgang 0, wartet in haven/h_camptp an ihrem Platz, kommt wieder gewählt mit |
 
 ## Bildbelege
 
@@ -120,7 +129,7 @@ Belegt: Ereignisname der Klickdialoge aus zwei Kürzeln (677 von 677 mit Held vo
 
 Vermutet: Bedeutung von 101 (Feld 13 = 17 im Gespräch), 171 (Gruppe im Umkreis), 92 (Animation fertig), 264/268 als Auslöser von Raum und Figur, 0 bei 268 = Raum; Auslöser ohne Ereignis sperren das Gespräch; INTERUPT als Unterbrechung; die Figur dreht sich zum Helden; Porträts der Gefährtenwahl.
 
-Offen: ob das Original zwischen BREAKs das Spiel anhält; ob es am Ende der Sprache selbst weiterschaltet und wie lange die Pause ist; Ziffer in INTERUP2; was bei fehlenden Ereignissen geschieht (CHRONICLER in global.eng?); `ACT2` gegen `ACT_2`; Hingehen vor dem Gespräch (Abstand); Händler mit Waren (Gegenstände fehlen); Rückweg abgewählter Gefährten ins Rebellenlager (die Skripte kennen keinen Befehl dafür, vermutet Sache der Exe; abgewählte Figuren verschwinden mit dem Raumwechsel, für den Spieler also "zurück im Lager", ohne Gang dorthin); Zuordnung Sprecher zu `bigports` (nach Ansicht David 1, Grandad 14, Jennifer 6; die übrigen ohne Bild, `docs/module-oberflaeche.md`); Bedeutung von Eingabesystem 1 und 2.
+Offen: ob das Original zwischen BREAKs das Spiel anhält; ob es am Ende der Sprache selbst weiterschaltet und wie lange die Pause ist; Ziffer in INTERUP2; was bei fehlenden Ereignissen geschieht (CHRONICLER in global.eng?); `ACT2` gegen `ACT_2`; Hingehen vor dem Gespräch (Abstand); Händler mit Waren (Gegenstände fehlen); Zuordnung Sprecher zu `bigports` (nach Ansicht David 1, Grandad 14, Jennifer 6; die übrigen ohne Bild, `docs/module-oberflaeche.md`); Bedeutung von Eingabesystem 1 und 2.
 
 ## Schnittstelle
 

@@ -83,7 +83,7 @@ Dialogue | Clicking on characters | dialog_click_mayor,dialog_input
 Dialogue | Questions | dialog_question
 Dialogue | Choosing companions | dialog_choose_and_trade
 Dialogue | Chronicler lines | dialog_chronicler
-Dialogue | Companions returning to the camp | -
+Dialogue | Companions returning to the camp | dialog_companions_return_to_camp
 
 Interface | Main menu and options | ui_menu,shell_pages
 Interface | Heads-up display | ui_hud_bars,ui_hero_portrait

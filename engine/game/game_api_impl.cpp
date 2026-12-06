@@ -6,6 +6,7 @@
 #include "assets/game_data.h"
 #include "core/file.h"
 #include "core/log.h"
+#include "game/camp.h"
 #include "game/dialog_runner.h"
 #include "game/combat.h"
 #include "game/char_script.h"
@@ -172,6 +173,12 @@ int32_t GameApiImpl::is_char_standing(int32_t char_ptr) {
     const Actor* a = actor(char_ptr);
     if (!a) return 1;
     return !a->moving() && !a->one_shot ? 1 : 0;
+}
+
+int32_t GameApiImpl::fn_258(int32_t door) {
+    handled(258);
+    s_.camp().send(door);
+    return 0;
 }
 
 // 299: steht die Figur jenseits der Linie A nach B (6 Wörter, Draufsicht)? Belegt an der Exe (0x495290): kein Quader,

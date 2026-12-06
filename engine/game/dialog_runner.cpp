@@ -10,6 +10,7 @@
 #include "audio/wave.h"
 #include "core/file.h"
 #include "core/log.h"
+#include "game/camp.h"
 #include "game/game_session.h"
 #include "script/game_vars.h"
 
@@ -430,6 +431,10 @@ void DialogRunner::choose_heroes(const std::vector<int32_t>& heroes) {
     std::vector<int32_t> pick;
     for (int32_t h : heroes)
         if (std::find(candidates_.begin(), candidates_.end(), h) != candidates_.end() && pick.size() < 2) pick.push_back(h);
+    std::vector<int32_t> rest;
+    for (int32_t h : candidates_)
+        if (std::find(pick.begin(), pick.end(), h) == pick.end()) rest.push_back(h);
+    s_.camp().chosen(pick, rest);
     s_.set_companions(pick);
     history_.push_back("gefährten " + std::to_string(pick.size()));
     ++step_;

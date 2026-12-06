@@ -28,6 +28,7 @@ class MagicSystem;
 class CharScripts;
 class Generators;
 class CombatSystem;
+class Camp;   // game/camp.h
 class Story;  // game/story.h: Raumwechsel aus Skripten, Karte, Filme, Spielende
 struct SceneChange;
 
@@ -154,6 +155,8 @@ public:
     void debug_set_script_var(uint32_t word, int32_t value);
     // Handlung: Raumwechsel aus Skripten, Weltkarte, Filme, Spielende (game/story.h).
     Story& story() { return *story_; }
+    // Gefährten, die im Rebellenlager warten (game/camp.h).
+    Camp& camp() { return *camp_; }
     const Story& story() const { return *story_; }
     // Film aus einem Skript ist zu Ende (oder übersprungen): die Logik läuft weiter (MovieSink).
     void finish_movie();
@@ -241,6 +244,7 @@ private:
     friend class Generators;
     friend class CombatSystem;
     friend class Story;
+    friend class Camp;
 
     void reset_state();
     void init_scene_fields();
@@ -281,6 +285,7 @@ private:
 std::unique_ptr<Generators> generators_;  // Gegnergeneratoren (164, 165, game/generators.h)
 std::unique_ptr<CharScripts> charscripts_;  // Befehlslisten der Figuren (263, 277, game/char_script.h)
     std::unique_ptr<Story> story_;
+    std::unique_ptr<Camp> camp_;
     std::unique_ptr<ScriptVm> vm_;
     std::unique_ptr<Room> room_;
     Viewport view_;

@@ -15,6 +15,7 @@
 #include "assets/script.h"
 #include "check.h"
 #include "core/file.h"
+#include "game/camp.h"
 #include "game/dialog_codes.h"
 #include "game/dialog_runner.h"
 #include "game/game_session.h"
@@ -409,6 +410,53 @@ SILVER_TEST_DATA(dialog_chronicler) {
     std::string got;
     for (const std::string& l : lines) got += l + " ";
     check(lines == std::vector<std::string>({"CHRONE", "CHRTWO", "CHRTHREE"}), "drei Gespräche, drei Themen: " + got);
+}
+
+// Abgewählte Gefährten warten im Rebellenlager: Gefährtenwahl in verdante/vivhouse ohne Sekune, danach schickt 258(0)
+// sie durch Ausgang 0; im Lager steht sie an ihrem Platz aus valid_hero_list_p, und wer sie dort wieder wählt, nimmt
+// sie mit.
+SILVER_TEST_DATA(dialog_companions_return_to_camp) {
+    GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("verdante/vivhouse");
+    const int32_t sek = s.add_hero("hsekune");
+    auto skip = [&s](int ticks) {
+        for (int i = 0; i < ticks; ++i) {
+            if (s.dialog().phase() == DialogPhase::Line && i % 4 == 0) s.submit(Command::simple(Command::Kind::DialogNext));
+            s.tick();
+        }
+    };
+    check(s.dialog().start("S_VIVJOI", "NULL"), "S_VIVJOI startet");
+    for (int i = 0; i < 50 && s.dialog().phase() == DialogPhase::Line; ++i) skip(1);
+    check(s.dialog().phase() == DialogPhase::ChooseHeroes, "vivhouse: Gefährtenwahl");
+    s.submit(Command::dialog_heroes({}));
+    s.tick();
+    s.camp().send(0);  // verdante/vivhouse Skript 5: f258(0)
+    for (int i = 0; i < 1500 && s.actor(sek); ++i) skip(1);
+    check(!s.actor(sek), "Sekune hat den Raum durch Ausgang 0 verlassen");
+
+    auto waiting = [&s]() {
+        std::vector<const Actor*> out;
+        for (const auto& kv : s.actors())
+            if (kv.second.handle_id == 786432) out.push_back(&kv.second);
+        return out;
+    };
+    s.debug_goto("haven/h_camptp", 4);
+    s.tick();
+    check(waiting().size() == 1 && !waiting()[0]->hero, "im Lager wartet Sekune");
+    if (waiting().size() != 1) return;
+    const Actor* there = waiting()[0];
+    check(std::fabs(there->position.x - 193) < 150 && std::fabs(there->position.z + 225) < 150,
+          fmt("an ihrem Platz (%.0f, %.0f)", there->position.x, there->position.z));
+    const int32_t h = there->handle;
+    s.camp().chosen({h}, {});
+    s.set_companions({h});
+    s.debug_goto("haven/h_campbt");
+    s.tick();
+    check(s.party().size() == 2, "wieder gewählt: sie kommt mit");
+    s.debug_goto("haven/h_camptp", 4);
+    s.tick();
+    check(waiting().size() == 1 && waiting()[0]->hero, "im Lager steht keine zweite Sekune");
 }
 
 // rain/rayalley: Klick auf den alten Dorfbewohner (noldvill), Dialog DVDVOM endet mit der Frage ?VOMBUY. Antwort
