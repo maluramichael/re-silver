@@ -41,6 +41,7 @@
   "game_characters",
   "game_determinism",
   "game_exit",
+  "game_group_walk",
   "game_input",
   "game_new_game",
   "game_party",
