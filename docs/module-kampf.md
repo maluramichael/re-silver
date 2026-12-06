@@ -240,7 +240,7 @@ Belegt an der Exe (GOG 1.23):
 - Die Gegner-KI ruht in Zwischenszene und Dialog (Eingabesystem 2 und 4): Abfrage `0x4983d0`, KI-Funktionen `0x45fe60` und `0x456e60`. Die beiden KI-Funktionen ruhen auch beim Eingabesystem 0; das ist hier nicht nachgebaut. Vorgegebene Angriffe (`char_attack`) laufen weiter (eigene Wahl). Ohne diese Pause erschlug die Kugel in s_throne David, während er per Skript an seinen Platz lief.
 - Jeder Endgegner hat eine eigene KI-Funktion (Tabelle `0x6b6e50`, Index = erster Wert des KI-Teils in `chartemp.sct`: 16 dragade, 19 apocalypse). Die Skripte geben ihn mit `fn_2` frei und warten auf das Eingabesystem 1; diesen Wechsel macht die KI nach ihrem Auftritt (apocalypse `0x4556e0`: `resume_conversation`, warten bis kein Dialog läuft, `set_input_system(1)`; dragade `0x4533a0`). Umsetzung `game/combat_boss.cpp`.
 - 109 `get_dialog_answer` (`0x49e980`) liefert ohne Dialog 0, vorher die letzte BREAK-Nummer (s_throne hing in den Schritten 7, 19 und 60).
-- 138 und 299 (`0x49f0c0`, `0x4a2a50`, Prüfung `0x495290`) sind eine Schwelle aus zwei Punkten, kein Quader. Beide gelten in jedem Raum (138: 96 Aufrufe in 71 Skriptdateien; die Lücke dazu waren die Laufgruppen unten). 139 (`0x49f1b0`): kein Held mehr unterwegs.
+- 138 und 299 (`0x49f0c0`, `0x4a2a50`, Prüfung `0x495290`) sind eine Schwelle aus zwei Punkten, kein Quader. Beide gelten in jedem Raum (138: 96 Aufrufe in 71 Skriptdateien). Belegt ist: die Tür-Szene in gno/boilarea hing an den fehlenden Laufgruppen (unten, Test `game_group_walk`). 139 (`0x49f1b0`): kein Held mehr unterwegs.
 - 43 `char_walk_to_door` (`0x49cc20`) geht zu Punkt B des Türsatzes (jenseits der Schwelle), ohne den Raum zu verlassen.
 - 51, 68, 221 (`0x4cc9e0`, `0x4cca20`, `0x4cd4f0`): Gefährten merken, Liste leeren, wieder holen; `remove_char` (`0x49fa40`) entfernt auch Gefährten.
 
@@ -263,11 +263,11 @@ Belegt an der Exe (GOG 1.23, Funktionstabelle `0x6bd3c8`):
 | 45 | `0x4af0e0` | 1, wenn keine Figur der Liste mehr läuft (leere Liste: 1) |
 | 69 | `0x4b0d60` | Liste freigeben |
 
-Vereinfacht oder vermutet: ein Radius für alle Figuren (50, die Exe liest ihn je Figur); die Startrichtung des Rings (+z) und gleiche Winkelschritte (die Exe addiert den Winkel bei jedem Versuch auf); ohne freien Platz geht die Figur hier zum Ziel selbst; die Exe lässt die Figuren je nach Abstand versetzt loslaufen (bis Anzahl * 8,75 Takte, `0x4add50`, `0x4b4480`), hier laufen alle sofort. Die Liste liegt in den Objektfeldern der Spielvariablen und damit im Spielstand.
+Vereinfacht oder vermutet: ein Radius für alle Figuren (50, die Exe liest ihn je Figur); die Startrichtung des Rings (+z) und gleiche Winkelschritte (die Exe addiert den Winkel bei jedem Versuch auf); ohne freien Platz geht die Figur hier zum Ziel selbst; die Exe lässt die Figuren je nach Abstand versetzt loslaufen (bis Anzahl * 8,75 Takte, `0x4add50`, `0x4b4480`), hier laufen alle sofort. Für 45 liest die Exe je Figur ein Merkwort (`+0xd8+0x1c`), das der Laufauftrag auf 1 setzt; dass es am Ziel wieder 0 wird, ist vermutet, hier zählt, ob die Figur noch einen Weg hat. Die Liste liegt in den Objektfeldern der Spielvariablen und damit im Spielstand.
 
 Test `game_group_walk`: die Tür-Szene in gno/boilarea läuft durch (Eingabe 2, zwei Imps kommen und gehen, Eingabe wieder 1). Andere Tests, die gno/boilarea nur als Prüfraum benutzen, starten sie in `room_state` 2 (ohne die Szene des ersten Besuchs).
 
-Offen: Gefährten folgen auch während eines Gruppenwegs dem primären Helden, ihr Platz auf dem Ring kann davon überschrieben werden; haven/h_campbt und haven/h_cavext sind mit den Gruppen nicht durchgespielt.
+Offen: Gefährten folgen auch während eines Gruppenwegs dem primären Helden, ihr Platz auf dem Ring kann davon überschrieben werden; haven/h_campbt, haven/h_cavext und rain/river mit Gefährten sind nicht durchgespielt. Die übrigen Räume mit 138 sind nicht gezielt über ihre Schwellen gespielt (eine Stichprobe ohne festen Test fand keine hängende Szene).
 
 ## Gegnergeneratoren (Karte 3293)
 
