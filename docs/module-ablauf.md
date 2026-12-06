@@ -151,6 +151,8 @@ Spielablauf und `-game` laufen durch dieselbe Schleife und dasselbe `GameView` (
 
 Der Spielablauf zählte bis 06.12.2026 in Bildern zu 1/20 s. `wait,s` bleibt in Sekunden, ergibt dort jetzt aber 30 statt 20 Logiktakte; ältere Befehlszeilen im Spielablauf mit langen Wartezeiten treffen also andere Spielstellen (`docs/module-kampf.md`, Bildbelege).
 
+Auch ältere `-game -input`-Zeilen verschieben sich: `shot` dauert jetzt 1 Takt (vorher 0), `click`, `rclick` und `ctrlclick` 2 (vorher 1, ohne eigenes Loslassen), `dclick` 4 (vorher 3), `var` und `map` 1 (vorher 0). Beim Umbau fiel das an einer Probe auf: `shot,a.bmp;rclick,320,240` nahm vorher das schon offene Kreismenü auf, jetzt den Raum davor; bei gleichen Takten waren die Bilder alt und neu bytegleich. Die Aufrufe bei den Bildbelegen in `module-kampf.md`, `module-magie.md` und `module-gegenstaende.md` sind auf dem Stand von damals und treffen heute leicht andere Takte.
+
 ## Zeitquelle (`re/timeline.h`, Karte 3469)
 
 Die Schleife zählt Logiktakte in `re::Timeline` (30 Hz, höchstens 10 Takte nachholen). Die Uhr bestimmt nur, wie viele Takte fällig sind. Aus dem Zähler leiten sich ab: `InputFrame::ui.time` (HUD- und Kreismenü-Animationen, Doppelklick, Haltezeiten der Kampfgesten), die Filmzeit, die Eingabefolge, `-shot-tick`, `-quit-tick`. Raumanimationen, Dialogzeilen, Magie und Figuren rechneten schon vorher in Takten der Session.
@@ -177,13 +179,13 @@ Belegt ohne Tongerät mit einem Doppel, das je Stimme die Position meldet (`test
 | `-snapshot-dir ordner` | ein Stand je Raumwechsel (`<nummer>-<gebiet>_<raum>.sav`) |
 | `-autopilot` | Filme, Dialoge, Fragen (Ja), Gefährtenwahl (alle), Händler und Weltkarte durchklicken; keine Rätsel, kein Laufen |
 
-Am Ende steht `x s Spielzeit in y s (n Takte)` im Log. Sobald eine Eingabefolge, `-speed`, `-headless`, `-shot-tick`, `-quit-tick` oder `-snapshot-tick` gesetzt ist, läuft die Schleife in festen Schritten (ein Logiktakt je Schritt). Ein normaler Start bleibt wie bisher: die Uhr bestimmt die Zahl der Takte.
+Am Ende steht `x s Spielzeit in y s (n Takte)` im Log. Sobald eine Eingabefolge, `-speed`, `-headless`, `-shot-tick`, `-quit-tick` oder `-snapshot-tick` gesetzt ist, läuft die Schleife in festen Schritten (ein Logiktakt je Schritt). Ein normaler Start läuft nicht in festen Schritten: die Uhr bestimmt die Zahl der Takte (geändert hat sich dort nur, was unter Zeitquelle steht).
 
-**Schnappschüsse** sind gewöhnliche Spielstände (Format unten), ohne Vorschaubild. Geschrieben wird nur, wo das Spiel speichern kann: mitten in einem Dialog, Film oder Auftritt wartet die Anforderung auf den ersten möglichen Takt. Nicht im Stand und darum nach dem Laden neu: der Taktzähler des Laufs (Eingabefolge und `-shot-tick` zählen ab 0), offene Fenster, Gestenzustand, Zähler der Autopiloten und das letzte Bild bereits beendeter Raumanimationen im Hintergrund (gilt auch für normale Spielstände, offen).
+**Schnappschüsse** sind gewöhnliche Spielstände (Format unten), ohne Vorschaubild. Geschrieben wird nur, wo das Spiel speichern kann: mitten in einem Dialog, Film oder Auftritt wartet die Anforderung auf den ersten möglichen Takt. Nicht im Stand und darum nach dem Laden neu: der Taktzähler des Laufs (Eingabefolge und `-shot-tick` zählen ab 0), offene Fenster, Mausposition (für denselben Bildvergleich nach dem Laden `move,x,y` mitgeben), Gestenzustand, Zähler der Autopiloten und das letzte Bild bereits beendeter Raumanimationen im Hintergrund (gilt auch für normale Spielstände, offen).
 
 **Bytegleich:** `pwsh -File tools/probe-speed.ps1` lässt drei Fälle (Raum mit Magie und Gegner, neues Spiel mit Autopiloten, Spielablauf mit Film und Menü) normal, mit `-speed 8` und mit `-headless` laufen und vergleicht die Bilder. Gemessen am 06.12.2026 auf dem Entwicklungsrechner: 120 s Spielzeit (neues Spiel) normal in 120 s, mit `-speed 8` in 15 s, kopflos in 3 s.
 
-Offen: ein Lauf durch die ganze Handlung bis zum Abspann (Karte 3297, der Autopilot ist die Grundlage); Aufnahme eigener Eingaben als Eingabedatei.
+Offen: ein Lauf durch die ganze Handlung bis zum Abspann (Karte 3297, der Autopilot ist die Grundlage); Aufnahme eigener Eingaben als Eingabedatei; `ui::MouseCursor` merkt sich beim animierten Zeiger noch den Zeitpunkt, an dem er ihn zuerst sah (deterministisch, weil die Zeit aus dem Takt kommt, und unsichtbar, weil die Bilder 1x1 sind, aber das Muster aus re-playbook Abschnitt 28).
 
 ## Schnittstelle zu anderen Bausteinen
 
