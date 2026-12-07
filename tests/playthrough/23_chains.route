@@ -1,6 +1,5 @@
-# Chains (Schloss 70 in rain/jack2). In chains/cells der Kampf vor der Zelle, der Schlüssel 62 liegt in
-# chains/mosslink. Mit ihm kommt der Herzog frei, David landet bei der Glaskönigin in winter/palace33.
-# Der Kampf-Bot bleibt an unerreichbaren Gegnern hängen, auf den Wegen ist er aus. Hilfe: heal on in Chains.
+# Chains (Schloss 70 in rain/jack2): Winde in der Halle, Schützen auf den Balkons mit Zauber, Gespräch mit dem Herzog,
+# Spülung in arches, Fuge in chain, Schlüssel 62 in mosslink. Der Herzog kommt frei, David landet in winter/palace33.
 equip 16
 bot on
 travel rain/to_dock
@@ -20,26 +19,61 @@ go chains/bridge
 free 9000
 bot on
 heal on
+go chains/hall
+free 9000
+bot off
+walk 2000 0 -555
+free 9000
+wait 900
+exit 1
+free 9000
 go chains/cells
 free 20000
+# Die Linie vor der Zelle weckt die Echsen (cells Skript 3); danach kommt eine Welle, dann spricht der Herzog.
+walk 1500 -720 3600
+bot on
+wait 600
+# Die beiden Schützen auf dem Balkon sind nur mit Zauber zu treffen.
+cast 0 fgroad 20000
+fight 30000
+bot off
 wait 900
 free 20000
+# Spülung in arches (Klickfläche 18): öffnet die Treppe nach unten.
+go chains/arches
+free 9000
+bot on
+wait 600
+cast 0 fgroad 20000
 bot off
+free
+zone 18
+wait 900
+free 20000
+go chains/bigroom1
+go chains/chain
+free 9000
+wait 900
+free 20000
+take 68
 go chains/mosslink
 free 9000
 wait 600
 bot on
-fight
+fight 9000
+bot off
 loot
 have 62
-bot off
 go chains/cells
 free 9000
 walk 1500 -720 3850
 wait 300
 free 9000
+# Erster Klick schließt auf, der zweite führt durch.
 door 1
 wait 300
+free 9000
+door 1
 # Zwischenszene im Thronsaal, am Ende steht der Chronist da.
 room winter/palace33 20000
 state verdante/dockside 4 600
