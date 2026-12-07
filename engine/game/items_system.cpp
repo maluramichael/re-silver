@@ -666,8 +666,8 @@ bool ItemSystem::request_loot(GameSession& s, int32_t hero_actor, int32_t chest)
 
 void ItemSystem::request_pickup(GameSession& s, int32_t hero_actor, int32_t uid) {
     cancel_pickup();
-    // winter/ice_tomb prüft so, ob der Spieler die Kugel des Eises angeklickt hat (clicked_character gegen die Kennung
-    // aus 154); erst dann schwebt sie herab.
+    // Belegt (0x49a4e0, 0x498e70): auch der Klick auf einen Gegenstand setzt clicked_character (0x6d39ec), anders als
+    // CLICKED_DOOR bleibt es stehen. winter/ice_tomb holt die Kugel des Eises erst nach diesem Klick herab.
     s.vars().set_global(GameVars::kClickedCharacter, uid);
     pending_actor_ = hero_actor;
     pending_uid_ = uid;
