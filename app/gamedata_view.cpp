@@ -135,8 +135,8 @@ void log_character(const CharacterInfo& c, bool details) {
         log_line(
             "  Werte: LEVEL %d STRENGTH %d DEXTERITY %d RANGED %d WISDOM %d CONSTITUTION %d HP %d MAGIC %d "
             "ARMOUR_CLASS %d (+48: %d, +52: %d)",
-            s.level, s.strength, s.dexterity, s.ranged, s.wisdom, s.constitution, s.hp, s.magic, s.armour, s.body_height,
-            s.body_radius);
+            s.level, s.strength, s.dexterity, s.ranged, s.wisdom, s.constitution, s.hp, s.magic, s.armour,
+            s.body_height, s.body_radius);
     }
     if (!c.inventory.empty() || c.selected_weapon != -1) {
         std::string inv;

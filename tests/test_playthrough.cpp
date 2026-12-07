@@ -46,10 +46,10 @@ using silver::test::check;
 namespace {
 
 // Abschnitte in Spielreihenfolge (Dateien in tests/playthrough/).
-const char* const kSections[] = {"01_verdante", "02_dorf",       "03_haven",  "04_gno",    "05_bibliothek",
-                                 "06_keller",   "07_sternwarte", "08_rain",   "09_karte",  "10_kanal",
-                                 "11_tempel",   "12_rattengott", "13_faehre", "14_winter", "15_othias",
-                                 "16_ventil",   "17_spires", "18_sumpf",   "19_kloster", "20_muehle"};
+const char* const kSections[] = {"01_verdante", "02_dorf",       "03_haven",  "04_gno",     "05_bibliothek",
+                                 "06_keller",   "07_sternwarte", "08_rain",   "09_karte",   "10_kanal",
+                                 "11_tempel",   "12_rattengott", "13_faehre", "14_winter",  "15_othias",
+                                 "16_ventil",   "17_spires",     "18_sumpf",  "19_kloster", "20_muehle"};
 
 std::string num(long long n) {
     return std::to_string(n);
