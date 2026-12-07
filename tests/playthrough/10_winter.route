@@ -1,5 +1,4 @@
 # Winter: durch die Eishöhlen. In icecave4 kommen Wampas den Hang herauf.
-# Hilfe: heal on wie in 10_kanal.
 equip 16
 travel haven/h_campbt
 free 3000

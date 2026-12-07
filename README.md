@@ -12,12 +12,12 @@ This started in 2018 as a reverse engineering notebook with the goal of an open 
 ## Status
 
 <!-- status:start -->
-**Features: 93 of 95 (98 %).** Formats 13/13, Scripts 8/8, Rooms 9/9, Figures 6/6, Combat 14/14, Magic 9/9, Items 7/7, Dialogue 6/6, Interface 6/6, Flow 7/8, Audio 1/1, Video 1/1, Display 4/4, Extras 2/3. As of 2026-12-06 23:16, details in [docs/progress.md](docs/progress.md).
+**Features: 94 of 95 (99 %).** Formats 13/13, Scripts 8/8, Rooms 9/9, Figures 6/6, Combat 14/14, Magic 9/9, Items 7/7, Dialogue 6/6, Interface 6/6, Flow 8/8, Audio 1/1, Video 1/1, Display 4/4, Extras 2/3. As of 2026-12-07 08:19, details in [docs/progress.md](docs/progress.md).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
 
-All file formats of the game are read, the room scripts run, and the game is playable from the company logo through the prologue into the story: rooms, party, dialogs, items, magic, combat, saving and loading, movies and the ending. A complete playthrough from start to credits has not been verified yet. The numbers above are measured from the test suite, not estimated; the list of game features is `progress/features.txt`. Plan and milestones: [docs/xp-build.md](docs/xp-build.md) (German). File formats with what is verified and what is still a guess: [docs/formate.md](docs/formate.md) (German). How the code is organised: [docs/architecture.md](docs/architecture.md).
+All file formats of the game are read, the room scripts run, and the game is playable from the company logo through the prologue into the story: rooms, party, dialogs, items, magic, combat, saving and loading, movies and the ending. An automated test run plays the main story with the German GOG release 1.23 from a new game to the end of the game, using player commands at engine level and one heal as help ([docs/durchspielen.md](docs/durchspielen.md), German). Nobody has played it through by hand yet, and combat and some script functions still differ from the original. The numbers above are measured from the test suite, not estimated; the list of game features is `progress/features.txt`. Plan and milestones: [docs/xp-build.md](docs/xp-build.md) (German). File formats with what is verified and what is still a guess: [docs/formate.md](docs/formate.md) (German). How the code is organised: [docs/architecture.md](docs/architecture.md).
 
 ## Screenshots
 
@@ -25,6 +25,10 @@ All images are rendered by this engine from the original game files.
 
 | | |
 |---|---|
+| ![Silver's throne room](docs/images/play-throne-silver.png) | ![Winter palace](docs/images/play-winter-palace.png) |
+| From the automated playthrough: Silver's throne room | The winter palace above the clouds |
+| ![Atro](docs/images/play-atro.png) | ![Deadgate](docs/images/play-deadgate.png) |
+| Atro, where the orb of light waits | Deadgate, after picking up a story item |
 | ![Prologue](docs/images/prologue-docks.png) | ![Combat](docs/images/combat-grunts.png) |
 | A new game opens with the prologue at the docks, run by the room script | Melee combat with health bars over the fighters |
 | ![Combat in the swamp](docs/images/combat-swamp.png) | ![Choosing companions](docs/images/story-companions.png) |

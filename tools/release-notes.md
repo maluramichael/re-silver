@@ -2,12 +2,10 @@ Test build. No compiler needed, but you need your own copy of Silver.
 
 ## What's new
 
-- A launcher with every setting: window mode, scaling, controls, sound, intro movies, developer switches. The shortcuts open it.
-- Walking and running at the original speed.
-- The intro movies are skipped by default (switch it off in the launcher).
-- More of the game works: enemy waves and wandering enemies, the final battles up to the credits, locked chests, story items at doors, the chronicler, companions returning to the camp, blue orbs of enemies, the ferry to Deadgate, special attacks, ammunition for ranged weapons.
-- Developer tools in the launcher: fast forward, headless runs, screenshots at a fixed tick, snapshots, an autopilot that clicks through dialogs.
-- Fixed: the apple in Grandfather's house can be picked up, chests stay closed until opened, the uninstaller removes itself.
+- The main story can be completed: an automated test run goes from a new game to the end of the game, with one heal as help. Nobody has played it through by hand yet, so please report where you get stuck.
+- All eight orbs, the boss fights along the way, locked doors and doors that stay shut while enemies are near, as in the original.
+- Original mode in the launcher: save only at the chronicler, intro movies, classic controls.
+- Saving at the chronicler, finished room animations survive loading, many script functions and scenes that used to hang.
 
 ## What you need
 
@@ -34,4 +32,4 @@ If your copy of Silver is a version the setup doesn't know, it shows two hashes 
 - Uninstall through Windows "Installed apps" or the "Uninstall" button in the setup. Save games are kept.
 - If the setup says your version is unknown, please open an issue with the two SHA256 values it shows. The setup log is `%TEMP%\re-silver-setup.log`.
 
-A complete playthrough from start to credits has not been verified yet. What works and what is still missing: see the [README](https://github.com/maluramichael/re-silver#status).
+What works and what is still missing: see the [README](https://github.com/maluramichael/re-silver#status).

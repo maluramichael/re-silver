@@ -706,6 +706,10 @@ SILVER_TEST_DATA(playthrough) {
         check(flow.state() == ShellFlow::State::MainMenu && !flow.in_game(), "nach dem Abspann im Hauptmenü");
     }
     for (const auto& kv : p.heals) std::printf("     Hilfe: %d-mal geheilt in %s\n", kv.second, kv.first.c_str());
+    // Die Hilfen dürfen nicht still wachsen: genau die eine Heilung in gno/screen4 (docs/durchspielen.md).
+    int healed = 0;
+    for (const auto& kv : p.heals) healed += kv.second;
+    check(healed <= 1, "höchstens eine Heilung als Hilfe, hier " + num(healed));
     std::printf("     Skriptfunktionen ohne Umsetzung:");
     for (const auto& kv : p.s.unhandled_counts()) std::printf(" %u(x%llu)", kv.first, (unsigned long long)kv.second);
     std::printf("\n");
