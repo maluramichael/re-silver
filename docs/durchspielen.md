@@ -15,7 +15,7 @@ SILVER_BACKGROUND=1 .local/bin/silver_test.exe "C:/GOG Games/Silver" playthrough
 
 ## Stand
 
-Der Lauf geht durch bis nach dem Orakel, mit der Weltkarte zurück nach Rain und zu Fuß durch die Taverne in die Kanäle: etwa Takt 49.200 (27 Minuten Spielzeit bei 30 Takten je Sekunde).
+Der Lauf geht durch die Kanäle zum Tempel und zum Rattengott (erste Kugel, Säure), zum Fährmann und mit der Weltkarte in die Eishöhlen im Winter: etwa Takt 65.100 (36 Minuten Spielzeit bei 30 Takten je Sekunde).
 
 | Abschnitt | Inhalt | endet in |
 |---|---|---|
@@ -29,16 +29,22 @@ Der Lauf geht durch bis nach dem Orakel, mit der Weltkarte zurück nach Rain und
 | 08_rain | Stadt, Turm des Othmar, Orakel | haven/h_orout |
 | 09_karte | Reise mit der Weltkarte ins Lager und nach Rain | rain/to_dock |
 | 10_kanal | Schlägerei vor der Taverne, durch die Taverne in die Kanäle | rain/adesew07 |
+| 11_tempel | Zwischenszene im Tempel, Wellen aus den Türen, Chronist | rain/temple |
+| 12_rattengott | Rattengott, Kugel der Säure aufheben | rain/ratunder |
+| 13_faehre | Geldbeutel, Dublone vom Kapitän, erstes Gespräch mit dem Fährmann | rain/rain_w |
+| 14_winter | Eishöhlen, Wampas am Hang | winter/icecave4 |
 
 ## Wo es hängt
 
-rain/temple (hinter rain/adesew07, auf dem Weg nach rain/ratunder) bleibt in der Zwischenszene (Eingabesystem 2, nach `T_JUGTAV`). Im Raum stehen nmuscles mit 2 Lebenspunkten und mehrere Skaven und Rattenraptoren still. Die Ursache ist nicht untersucht. Vermutung: eine Befehlsliste (@130) greift mit Opcode 12 immer wieder die Stelle an, an der nmuscles steht, und die Engine trifft mit einem Hieb ohne Ziel keine Figur, die dem Angreifer nicht feindlich ist.
+winter/icecave4: wer am Ausgang zum Eisgrab klickt, startet den Endgegner fangus. Sein Skript wartet auf den KI-Zustand 2 (101 mit Feld 2), dazu 83 mit Verhalten 6. Die Engine kennt nur die Auftritte von apocalypse und dragade (`game/combat_boss.cpp`), die Zwischenszene endet nicht.
 
-Mit 09_karte beginnt die freie Phase (acht Kugeln über die Weltkarte), danach Metalon, Silvers Palast und der Abspann (`docs/module-funktionen.md`, Handlungsablauf). Noch ist keine Kugel im Lauf.
+Davon hängt der weitere Weg in Rain ab (belegt an den Skripten): winter/icecave4 setzt gno/entrance auf Zustand 4, dort gibt der Professor den Spruch (gno/entrance Skript 17 setzt rain/cld_rd_3 auf Zustand 3), erst dann fährt der Fährmann zum Turm des Thadeus. Andere Wege zu weiteren Kugeln (haven/dig, verdante/mill1, Deadgate und Atro, Chains) sind noch nicht untersucht.
+
+Mit 09_karte beginnt die freie Phase (acht Kugeln über die Weltkarte), danach Metalon, Silvers Palast und der Abspann (`docs/module-funktionen.md`, Handlungsablauf). Eine Kugel ist im Lauf.
 
 ## Hilfen
 
-Heilen nur in 10_kanal (`heal on`, im Lauf einmal in rain/adesew10): David kommt mit wenig Leben und ohne Essen in die Kanäle, der Kampf-Bot verliert gegen die Skaven. Gegner wurden nicht entfernt. Kämpfe führt der Autopilot (`bot on`), die Übungen im Vorspiel macht der Testfahrer nach den Hinweisen des Spiels, er isst Nahrung unter einem Drittel Leben.
+Heilen ist in 10_kanal bis 14_winter erlaubt (`heal on`), gebraucht wurde es im Lauf je einmal in rain/adesew10 und rain/ratunder: David kommt mit wenig Leben und ohne Essen in die Kanäle, der Kampf-Bot verliert gegen die Skaven. Gegner wurden nicht entfernt. Kämpfe führt der Autopilot (`bot on`), die Übungen im Vorspiel macht der Testfahrer nach den Hinweisen des Spiels, er isst Nahrung unter einem Drittel Leben.
 
 06_keller: der Feuerdämon schwebt über dem Becken, die Route schickt David mit `walk` an den Rand neben ihm. Nötig ist das nicht mehr, der Angriffsklick läuft selbst hin (Karte #3502, `docs/module-kampf.md`). Auch seit der Dämon sich wehrt, läuft der Abschnitt ohne Heilen durch. Ein beim Tod des Dämons noch lebender `fimp` stirbt durch 133, erst dann wartet das Raumskript nicht mehr auf Gegner (`docs/module-kampf.md`, "Gegner nach einem Endgegner").
 
@@ -66,6 +72,12 @@ Adressen beziehen sich auf die GOG-Exe 1.23. Belegt heißt: an der Exe gelesen u
 | Orakel wartet auf das Horn | 155 und 56 fehlten | 0x4d1660, 0x49ced0 |
 | rain/tavpass endlos in der Schlägerei | 263 schaltete die KI ein, Befehlsliste ohne Warten (Opcode 4), Gefährten kämpften in der Zwischenszene | 0x468540, 0x467ea0, 0x451260, 0x45fe60 |
 | David geht mit 1 Leben in den Überfall | Treffer im Übungskampf kosten nichts | 0x4bb3a0 |
+| rain/temple, Zwischenszene endlos | Hiebe trafen nur Feinde: ein Gegner trifft auch Neutrale; 226 (Opcode 12) und 234 fehlten | 0x47fc70, 0x484490, 0x4a17a0, 0x4ca130 |
+| rain/temple, zweite Welle und Chronist fehlen | der verbündete Großvater zählte als Gegner | 0x4c8060, 0x506700 |
+| rain/ratunder, Kampf endet nicht | 166 (Befehlsliste auf Halt) fehlte | 0x4683e0 |
+| Kugel im Rucksack, aber kein Zauber | die Kugel wurde der Magie nie gemeldet; 66 zählte nichts | 0x4f22f0 (66), Meldung an die Magie eigene Lösung |
+| rain/cld_rd_3, Fährmann merkt das Gespräch nicht | 101 mit Feld 13 (Zustand der Befehlsliste) fehlte | 0x451850, 0x467ea0 |
+| winter/icecave4, Kampf am Hang ohne Treffer | in der Ebene in Reichweite, in der Höhe nicht: niemand ging näher heran | eigene Regel |
 
 ## Gno (Karte #3503)
 
@@ -80,13 +92,14 @@ Vermutet oder vereinfacht: Aussehen des Blitzes (Zacken, Farben); die Exe stellt
 
 ## Offen
 
-- rain/temple hängt (oben). Freie Phase (noch keine Kugel), Metalon, Palast, Abspann: noch nicht gefahren.
-- Feuerdämon: die Abwehr gegen Wurfgeschosse (`dbdefend`) fehlt.
-
-## Fehlender Raum winter/inturt (Karte #3501)
-
-winter/turt Ausgang 1 führt nach winter/inturt. Den Raum gibt es nicht; `levels.sct` hat für ihn Wort 12 des Raumsatzes (Byte 0x30) auf 2, nach dem Fehlertext der Exe "Tagged As Deleted In 'Levels.c'". Die Vermutung, das Spiel beende sich, war falsch: `GameSession::tick` fing den Fehler schon ab. Nur lief vorher das Abschlussskript des alten Raums (in winter/turt zählt es den Raumzustand hoch).
-
-Das Original (belegt, GOG 1.23): `load_scene` (0x4fec80) baut den Pfad der PAK und ruft 0x4fdd40; solange sich die Datei nicht öffnen lässt, steht "Please insert Silver CD" auf dem Schirm, ESC beendet das Programm (0x4a93d0). Die Ausgangslogik (0x4aa560, 0x4ab9c0) prüft das Ziel nicht.
-
-Hier (eigene Regel, weil das Spiel nicht enden soll): fehlt die PAK des Zielraums, bleibt es beim laufenden Raum, noch vor dessen Abschlussskript, mit einer Zeile im Protokoll. Test `game_missing_room`.
+- winter/icecave4: Auftritt von fangus fehlt (oben). Freie Phase (sieben Kugeln), Metalon, Palast, Abspann: noch nicht gefahren.
+- Befehlslisten: Opcode 34 braucht 149 (Figurenton, nicht umgesetzt), Opcode 27 spielt nur das Sprungbild und versetzt die Figur nicht.
+- 308 (Ende des Endkampfs) ist nicht umgesetzt, 211 (`randomize_int`) schließt in der Exe die Obergrenze aus (0x4da200), die Engine schließt sie ein.
+- rain/river: zwei Türflächen tragen die Ausgangsnummer 3 mit verschiedenen Zielen, die Engine nimmt immer die erste. Was das Original tut, ist nicht geprüft.
+- Feuerdämon: Auftauchen, Feuerbälle, Block und Imps rufen fehlen, er wehrt sich nicht (0x457970, Funktion 301).
+- Angriffsklick auf den Dämon läuft nicht an eine erreichbare Seite des Beckens.
+- gno/gnostair: die Truhe im unteren Stock ist nicht erreichbar.
+- gno/gotolift: ein Imp ist für den Autopiloten nicht erreichbar, der Raum lässt sich trotzdem verlassen.
+- Funktion 161 (`create_char_from_preset`) fehlt, gno/gnolast braucht sie vermutlich.
+- Funktion 207 ohne den sichtbaren Effekt, 248 (Einblendung des erhaltenen Gegenstands) fehlt.
+- winter/turt Ausgang 1 zeigt auf den fehlenden Raum winter/inturt. `load_room` wirft dafür (belegt durch die Wegsuche des Tests), im Spiel fängt das beim Raumwechsel niemand: vermutlich beendet sich das Spiel. Was das Original tut, ist nicht geprüft.
