@@ -668,8 +668,6 @@ void ItemSystem::lock_doors(GameVars& vars) const {
 bool ItemSystem::exit_locked(const GameSession& s, int exit) const {
     if (!s.has_room() || exit < 0 || exit >= 8) return false;
     if (!(s.vars().scene_field(s.room().name, GameVars::door_field(exit)) & GameVars::kDoorLocked)) return false;
-    static const uint32_t open_all = global_var("open_all_doors");
-    if (s.vars().global(open_all) != 0) return false;  // havenadd setzt open_all_doors = 1 (Bedeutung vermutet)
     return state_.unlocked.count(lock_room_key(s.room().name, exit)) == 0;
 }
 
