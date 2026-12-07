@@ -90,6 +90,8 @@ public:
     int32_t fn_66(int32_t a0, int32_t a1) override;
     int32_t fn_155(int32_t a0, int32_t a1, int32_t a2) override;
     int32_t char_remove_magic_and_weapons(int32_t char_ptr) override;
+    int32_t fn_104(int32_t a0) override;  // store_char_equipment
+    int32_t fn_125(int32_t a0) override;  // restore_char_equipment
     int32_t put_item_in_position(int32_t position_ptr, int32_t item_id, int32_t flag1, int32_t flag2) override;
     int32_t get_char_item_if_equiped(int32_t char_ptr, int32_t item_type) override;
     int32_t fn_141(int32_t char_ptr, int32_t handle_kind) override;

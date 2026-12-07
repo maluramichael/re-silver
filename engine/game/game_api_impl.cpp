@@ -729,6 +729,14 @@ int32_t GameApiImpl::char_remove_magic_and_weapons(int32_t char_ptr) {
     return item(97, &char_ptr, 1);
 }
 
+int32_t GameApiImpl::fn_104(int32_t a0) {
+    return item(104, &a0, 1);
+}
+
+int32_t GameApiImpl::fn_125(int32_t a0) {
+    return item(125, &a0, 1);
+}
+
 int32_t GameApiImpl::put_item_in_position(int32_t position_ptr, int32_t item_id, int32_t flag1, int32_t flag2) {
     const int32_t a[] = {position_ptr, item_id, flag1, flag2};
     return item(154, a, 4);
