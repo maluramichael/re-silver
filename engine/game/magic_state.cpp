@@ -120,7 +120,7 @@ void write_map_i64(Out& o, const std::map<K, V>& m) {
 
 void MagicSystem::write_state(std::vector<uint8_t>& out) const {
     Out o(out);
-    o.u32(1);  // eigene Fassung
+    o.u32(2);  // eigene Fassung, 2: Geschosse mit festem Schaden
     o.count(owned_.size());
     for (int k : owned_) o.i32(k);
     o.count(uses_.size());
@@ -159,6 +159,7 @@ void MagicSystem::write_state(std::vector<uint8_t>& out) const {
         write_look(o, p.look);
         o.str(p.model);
         o.b(p.beam);
+        o.i32(p.power);
     }
     o.count(pending_.size());
     for (const Pending& p : pending_) {
@@ -178,7 +179,8 @@ void MagicSystem::write_state(std::vector<uint8_t>& out) const {
 
 void MagicSystem::read_state(ByteView in_view, bool apply) {
     In in(in_view);
-    if (in.u32() != 1) throw std::runtime_error("Magie im Spielstand: unbekannte Fassung");
+    const uint32_t version = in.u32();
+    if (version < 1 || version > 2) throw std::runtime_error("Magie im Spielstand: unbekannte Fassung");
     std::set<int> owned;
     for (size_t n = in.count(4); n > 0; --n) owned.insert(in.i32());
     std::map<int, int> uses;
@@ -220,6 +222,7 @@ void MagicSystem::read_state(ByteView in_view, bool apply) {
         p.look = read_look(in);
         p.model = in.str();
         p.beam = in.b();
+        if (version >= 2) p.power = in.i32();
     }
     std::vector<Pending> pending(in.count(16));
     for (Pending& p : pending) {

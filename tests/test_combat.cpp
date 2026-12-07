@@ -7,6 +7,8 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <functional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -79,6 +81,114 @@ struct Arena {
 };
 
 }  // namespace
+
+// Feuerdämon in gno/screen6 (Karte 3502, Exe 0x457970): unsichtbar und unverwundbar bis 301, dann Feuerball auf
+// David, Salven nach einem Treffer, gerufene Imps. Dazu der Angriffsklick vom anderen Ende des Beckens.
+SILVER_TEST_DATA(combat_fire_demon) {
+    GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("gno/screen6", -1, 1);
+    CombatSystem* cs = s.combat();
+    int32_t demon = 0;
+    for (int i = 0; i < 10 && !demon; ++i) {
+        s.tick();
+        for (const auto& kv : s.actors())
+            if (kv.second.id == "fdemonb") demon = kv.first;
+    }
+    check(demon != 0 && s.hidden(demon), "Dämon angelegt und noch unsichtbar");
+    if (!demon) return;
+    DamageInfo hit;
+    hit.source = s.primary_actor()->handle;
+    hit.amount = 1;
+    check(!cs->take_damage(demon, hit).valid, "vor dem Auftauchen trifft ihn nichts");
+
+    auto heal = [&] { cs->heal(s.primary_actor()->handle, 1000); };
+    auto run_until = [&](int max, const std::function<bool()>& done) {
+        for (int i = 0; i < max; ++i) {
+            if (done()) return true;
+            heal();
+            s.tick();
+        }
+        return false;
+    };
+    // Geschosse des Dämons seit dem letzten Aufruf (verfolgend oder gerade).
+    std::set<int32_t> seen;
+    int homing = 0, straight = 0;
+    auto count_bolts = [&] {
+        for (const Projectile& p : s.magic().projectiles())
+            if (p.power > 0 && seen.insert(p.handle).second) ++(p.target ? homing : straight);
+    };
+    check(run_until(2000, [&] { return !s.hidden(demon); }), "301: er taucht auf");
+    const int hp = s.primary_actor()->hp;
+    bool hurt = false;
+    for (int i = 0; i < 600 && !(homing && hurt); ++i) {
+        heal();
+        const int before = s.primary_actor()->hp;
+        s.tick();
+        hurt = hurt || s.primary_actor()->hp < before;
+        count_bolts();
+    }
+    check(homing > 0 && hurt, fmt("Feuerball verfolgt David und trifft (Leben vorher %.0f)", hp));
+
+    check(cs->take_damage(demon, hit).dealt == 1, "jetzt trifft ihn ein Hieb");
+    straight = 0;
+    for (int i = 0; i < 300 && straight < 4; ++i) {
+        heal();
+        s.tick();
+        count_bolts();
+    }
+    check(straight == 4, fmt("nach dem Treffer zwei Salven aus beiden Händen (%.0f Geschosse)", straight));
+
+    std::vector<uint8_t> saved, again;
+    cs->write_state(saved);
+    cs->read_state({saved.data(), saved.size()});
+    cs->write_state(again);
+    check(saved == again, "Zustand des Dämons im Spielstand");
+
+    // Die beiden Imps des Raums weg, dann ruft er neue.
+    std::set<int32_t> old;
+    for (const auto& kv : s.actors())
+        if (kv.first != demon && kv.second.prefix('f')) old.insert(kv.first);
+    GameApiImpl api(s);
+    for (int32_t h : old) api.kill_char(h);
+    check(run_until(2000,
+                    [&] {
+                        for (const auto& kv : s.actors())
+                            if (kv.first != demon && !old.count(kv.first) && kv.second.prefix('f')) return true;
+                        return false;
+                    }),
+          "er ruft einen Imp");
+}
+
+SILVER_TEST_DATA(combat_attack_around_basin) {
+    GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("gno/screen6", -1, 1);
+    CombatSystem* cs = s.combat();
+    int32_t demon = 0;
+    for (int i = 0; i < 2500; ++i) {
+        s.tick();
+        for (const auto& kv : s.actors())
+            if (kv.second.id == "fdemonb") demon = kv.first;
+        if (demon && !s.hidden(demon) && s.input_system() == 1) break;
+    }
+    check(demon != 0 && !s.hidden(demon), "Dämon da, der Spieler führt");
+    if (!demon) return;
+    cs->set_always_hit(true);
+    const int32_t david = s.primary_actor()->handle;
+    for (int i = 0; i < 160; ++i) cs->heal(david, 1000), s.tick();
+    const int before = s.actor(demon)->hp;
+    bool done = false;
+    for (int i = 0; i < 900 && !done; ++i) {
+        cs->heal(david, 1000);
+        if (i % 30 == 0) s.submit(Command::act(Command::Action::Slash, demon));
+        s.tick();
+        done = s.actor(demon)->hp < before;
+    }
+    const Actor& d = *s.primary_actor();
+    check(done, fmt("ein Klick aus der Ferne führt an den Beckenrand und trifft (David bei %.0f %.0f)", d.position.x,
+                    d.position.z));
+}
 
 // Figuren und Gegner aus engine/gamedata statt der Heuristik; Figurnummern aus charstat.sct.
 SILVER_TEST_DATA(combat_data) {

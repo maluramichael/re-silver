@@ -13,7 +13,7 @@
 namespace silver::game {
 namespace {
 
-constexpr uint32_t kCombatStateVersion = 4;  // 2: zweites Leben, 3: angehaltene Gegner (201), 4: Feuerdämon
+constexpr uint32_t kCombatStateVersion = 5;  // 2: zweites Leben, 3: angehaltene Gegner (201), 4/5: Feuerdämon
 
 class Out {
 public:
@@ -91,8 +91,12 @@ void CombatSystem::write_state(std::vector<uint8_t>& out) const {
         o.i32(f.hits_taken), o.i32(f.hits_dealt);
         o.b(f.second_life);
         o.b(f.halted);
-        o.b(f.rooted);
     }
+    const DemonRun& d = demon_;
+    o.i32(d.handle), o.i32(d.state), o.i32(d.wait), o.i32(d.pattern), o.i32(d.volleys), o.i32(d.shots), o.i32(d.hits);
+    o.i64(d.since), o.i64(d.imp_at);
+    o.f32(d.imp_pos.x), o.f32(d.imp_pos.y), o.f32(d.imp_pos.z);
+    o.b(d.winged), o.b(d.tired);
 }
 
 void CombatSystem::read_state(ByteView view, bool apply) {
@@ -102,6 +106,7 @@ void CombatSystem::read_state(ByteView view, bool apply) {
     const uint32_t rng = in.u32();
     const bool party_dead = in.b();
     std::map<int32_t, Fighter> fighters;
+    DemonRun d;
     for (size_t n = in.count(100); n > 0; --n) {
         Fighter f;
         f.handle = in.i32();
@@ -132,9 +137,21 @@ void CombatSystem::read_state(ByteView view, bool apply) {
         f.hits_taken = in.i32(), f.hits_dealt = in.i32();
         if (version >= 2) f.second_life = in.b();
         if (version >= 3) f.halted = in.b();
-        if (version >= 4) f.rooted = in.b();
+        if (version == 4 && in.b()) {  // Stand 4 kannte nur "bleibt an seinem Platz": als aufgetaucht weiter
+            d.handle = f.handle;
+            d.state = 3;
+            d.hits = f.hits_taken;
+        }
         if (fighters.count(f.handle)) throw std::runtime_error("Kampf im Spielstand: Kämpfer doppelt");
         fighters[f.handle] = f;
+    }
+    if (version >= 5) {
+        d.handle = in.i32(), d.state = in.i32(), d.wait = in.i32(), d.pattern = in.i32(), d.volleys = in.i32();
+        d.shots = in.i32(), d.hits = in.i32();
+        d.since = in.i64(), d.imp_at = in.i64();
+        d.imp_pos.x = in.f32(), d.imp_pos.y = in.f32(), d.imp_pos.z = in.f32();
+        d.winged = in.b(), d.tired = in.b();
+        if (d.pattern < 0) throw std::runtime_error("Kampf im Spielstand: Feuerdämon unplausibel");
     }
     if (in.remaining() != 0) throw std::runtime_error("Kampf im Spielstand: Daten hinter dem Zustand");
     if (!apply) return;
@@ -142,6 +159,7 @@ void CombatSystem::read_state(ByteView view, bool apply) {
     party_dead_ = party_dead;
     events_.clear();
     fighters_ = std::move(fighters);
+    demon_ = d;
     // Fighter::info aus der Figur (Modell und Werte aus engine/gamedata) bzw. dem Gegnertyp, wie in actor_created.
     for (auto& kv : fighters_) {
         Fighter& f = kv.second;

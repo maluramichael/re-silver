@@ -262,6 +262,27 @@ Dazu die Skriptfunktionen des Finales:
 
 Offen, Luftangriffe von apocalypse (Zustände 0xe bis 0x14 in `0x4556e0`, gelesen, nicht nachgebaut): nach 200 Takten am Boden hebt er ab; Salven aus Abständen bei `0x6b8320` (5, 10, 8, 15 / 4, 15, 12, 7 / 3, 10, 10, 15 Takte) auf den Helden; Flug zu einem von drei Punkten (`0x6b813c`: (1300, -200, -170), (0, -200, -170), (-900, -200, -170)) und zwei Geschosse (Art 0x30) aus den Händen; dreimal bricht das Loch (FHOLE bei `0x6b835c`, fünf Stück) aus, das dem Helden am nächsten ist; Landung an einem von sieben Plätzen (`0x6b82bc`). Schaden der Geschosse und Löcher ist nicht ermittelt. Ebenso offen: die Flugangriffe von dragade (Zustand 5 ff.) und die Kamera, die apocalypse beim zweiten Flug folgt.
 
+## Feuerdämon (Karte 3502)
+
+gno/screen6 legt `fdemonb` an, gibt ihm mit 83 das Verhalten 2 und ruft nach dem Felssturz 301. Umsetzung `engine/game/combat_demon.cpp`.
+
+Belegt an der Exe (GOG 1.23, KI-Funktion `0x457970`, 301 = `0x458990`):
+
+- Platz (545, 640, 7725) bei `0x6b845c`, er kehrt mit 6 je Takt dorthin zurück (`0x4585f0`). Bis 301 ist seine Farbe 0, danach blendet er 125 Takte ein.
+- Folge bei `0x6b8470`: 1, 2, 1, 2, 1, 2, 1, 1, 3, 1, 3, 1, 1, 2, 2, 3. Zwischen zwei Handlungen 10 bis 51 Takte.
+- 1: Animation 58 (`dbfire`), bei Bild 40 ein Feuerball, der David verfolgt (Geschossart 6, Schadenssatz 46: Grundwert 50).
+- 2 und 3: nur bei weniger als drei Gegnern Animation 39 (`dbsumn`), bei Bild 29 ein Portal an dem der 13 Plätze `0x6b84c8`, der David am nächsten, aber weiter als 100 ist; 80 Takte später `fimp` (Vorlage 100) oder `fwingimp` (105). Danach 74 (`dbphew`). Sonst ein Feuerball, und die Folge bleibt stehen.
+- Treffer: Animation 57 (`dblaugh`), dann zweimal 59 (`dbrapid`) mit je einem geraden Feuerball bei Bild 18 und 25 (Geschossart 10, Schadenssatz 0: Grundwert 24). Ein Treffer beim Lachen oder nach dem Rufen macht ihn 60 Takte wehrlos, danach eine Salve.
+- Tempo der Feuerbälle 25 je Takt.
+
+Vermutet oder eigene Regel: unverwundbar und unsichtbar bis zum Ende der 125 Takte (sichtbar ab 301, der Rasterer kennt keine Durchsicht); Treffer wirken auch während des Lachens; Lage der Hände 200 über und 80 neben ihm; Rüstung mindert den Grundwert wie bei Zaubern (die Schadensformel der Exe `0x495c10` ist nicht gelesen); gerade Feuerbälle enden dort, wo David beim Abschuss stand; Aussehen von Portal und Geschossen (Feuerkugel der Magie).
+
+Nicht gebaut: die Abwehr 106 (`dbdefend`), die ein Geschoss der Art 7 im Umkreis von 600 auslöst (ein Wurfgeschoss, welche Waffe ist offen; die Engine hat keine fliegenden Wurfgeschosse), und die Dauertöne.
+
+Angriffsklick: schwebt das Ziel (der Boden darunter liegt mehr als 100 tiefer) und führt die gerade Linie zu keinem Platz in Reichweite, sucht `CombatSystem::approach` rundum den Platz mit dem kürzesten Weg (eigene Regel).
+
+Tests `combat_fire_demon`, `combat_attack_around_basin`. Spielstand Version 15 (Kampfzustand 5, Magie 2). Bilder im Ordner der Karte (`daemon-*`).
+
 ## Laufgruppen (Karte 3467)
 
 Raumskripte schicken mehrere Figuren gemeinsam los: gno/boilarea (zwei Imps in der Tür-Szene), rain/river (die Gruppe), haven/h_campbt und haven/h_cavext. Umsetzung in `engine/game/group_api.cpp`.

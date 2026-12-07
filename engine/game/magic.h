@@ -39,6 +39,7 @@ struct Actor;
 constexpr float kProjectileSpeed = 32.0f;      // Raumeinheiten je Takt (640/s)
 constexpr float kProjectileHitRadius = 70.0f;  // Treffer, wenn das Geschoss so nah an der Brust des Ziels ist
 constexpr int kProjectileMaxTicks = 120;       // danach verpufft es
+constexpr float kBoltSpeed = 25.0f;            // Feuerbälle des Dämons (belegt: Geschossarten 6 und 10)
 constexpr float kCastHeight = 150.0f;          // Hand des Zaubernden über dem Fußpunkt (David 231 hoch)
 constexpr float kChestHeight = 120.0f;         // Trefferpunkt über dem Fußpunkt
 constexpr float kAreaRadiusDefault = 400.0f;   // Flächenzauber, wenn damage.sct keinen Halbmesser liefert
@@ -94,6 +95,7 @@ struct Projectile {
     SpriteLook look;
     std::string model;           // Geschossmodell (extra.sct, chars/<name>/<name>.chr), leer = nur Bild
     bool beam = false;           // Blitz: Strahl, trifft im nächsten Takt
+    int power = 0;               // > 0: Geschoss mit festem Grundschaden gegen Helden (Feuerdämon)
 };
 
 // Was ein Held an Magie trägt.
@@ -156,6 +158,8 @@ public:
     float area_radius(int orb, int level) const;
 
     // ---- Effekte für Raumskripte (GameApiImpl, engine/game/magic_api.cpp) ----
+    // Feuerball eines Gegners (combat_demon.cpp): fliegt zu `to`, mit target verfolgt er die Figur.
+    void enemy_bolt(int32_t caster, const Vec3& from, const Vec3& to, int32_t target, int power);
     int32_t play_3d_fx(const std::string& name, const std::vector<Vec3>& points, const Vec3& dir, int param);
     int32_t play_tele_effect(const Vec3& pos);
     int32_t door_particles(int door, int intensity, int type, int time);

@@ -101,6 +101,7 @@ void CombatSystem::attach(GameSession& session) {
     rng_ = 0x51a7e5u;
     party_dead_ = false;
     boss_ = {};
+    demon_ = {};
 }
 
 Fighter* CombatSystem::get(int32_t handle) {
@@ -736,7 +737,7 @@ void CombatSystem::apply_hit(Fighter& att, Actor& aa, Fighter& v, Actor& va, int
 DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, int amount, int32_t code,
                                        bool animate) {
     DamageResult r;
-    if (va.dead || va.gone || va.handle == boss_.handle) return r;
+    if (va.dead || va.gone || va.handle == boss_.handle || demon_untouchable(va.handle)) return r;
     r.valid = true;
     // Figuren ohne Werte (unsichtbare Gegner) bekommen 1 Lebenspunkt, damit sie besiegbar sind (eigene Regel aus
     // game/damage.h).
@@ -927,7 +928,7 @@ void CombatSystem::tick() {
         default: break;
         }
         if (is_primary(a->handle)) update_player(f, *a);
-        else if (!f.halted && !f.rooted && (f.forced || f.ai) && now >= f.next_think &&
+        else if (!f.halted && a->handle != demon_.handle && (f.forced || f.ai) && now >= f.next_think &&
                  (f.forced || side(a->handle) != Side::Foe || !s_->enemies_paused())) {
             think(f, *a);
             f.next_think = now + kThinkTicks;
@@ -948,6 +949,7 @@ void CombatSystem::tick() {
         }
         sync_actor(f, *a);
     }
+    demon_tick();
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -1033,12 +1035,15 @@ bool CombatSystem::script_call(uint32_t function, const int32_t* args, size_t ar
             if (kv.second.phase == Phase::Attack || kv.second.phase == Phase::Ranged) kv.second.phase = Phase::Idle;
         }
         return true;
-    // 83(Figur, Art) gibt der Figur ihr Verhalten (0x4515c0, Tabelle 0x6b6e50). Art 2 ist der Feuerdämon (0x457970): er
-    // kehrt immer an seinen Platz über dem Becken zurück (0x4585f0) und läuft nie. Auftauchen, Feuerbälle, Block und
-    // Imps rufen sind nicht gebaut. Die anderen Arten (Hunde, Gefährten) bleiben bei der eigenen KI.
+    // 83(Figur, Art) gibt der Figur ihr Verhalten (0x4515c0, Tabelle 0x6b6e50). Art 2 ist der Feuerdämon
+    // (combat_demon.cpp), 301 (0x458990) lässt ihn auftauchen. Die anderen Arten (Hunde, Gefährten) bleiben bei der
+    // eigenen KI.
     case 83:
         if (!fa(f, a) || argc < 2 || args[1] != 2) return false;
-        f->rooted = true;
+        demon_bind(*a);
+        return true;
+    case 301:
+        if (argc >= 1) demon_appear(args[0]);
         return true;
     case 72:  // freeze_enemy(Figur): KI aus (aftastep: Leutnants warten auf das Skript)
         if (fa(f, a)) f->ai = false, f->alarmed = false, a->engaged = f->forced;

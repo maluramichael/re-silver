@@ -4,6 +4,7 @@
 // solange eine Skriptanimation läuft oder die Figur durch einen Ausgang geht, entscheidet die KI nichts.
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 #include "game/combat.h"
 #include "game/game_session.h"
@@ -84,7 +85,31 @@ void CombatSystem::approach(Fighter& f, Actor& a, const Actor& t, float keep) {
         goal = a.position + (t.position - a.position) * k;
     }
     a.running = d > 600;  // eigene Wahl: weite Wege laufen
-    if (!s_->walk_to(a, goal)) s_->walk_to(a, t.position);
+    // Schwebt das Ziel (der Feuerdämon über dem Becken: der Boden darunter liegt weit tiefer), führt die gerade Linie
+    // zu keinem Platz in Reichweite: dann rundum den Platz mit dem kürzesten Weg nehmen (eigene Regel, Karte 3502).
+    const float limit = melee_reach(a.handle) + radius_of(fighter(t.handle));
+    const int under = s_->room_ ? s_->room_->mesh.floor_at(t.position.x, t.position.z, t.position.y) : -1;
+    const bool floats = s_->room_ && (under < 0 || std::fabs(s_->room_->mesh.height_at(under, t.position.x, t.position.z) -
+                                                             t.position.y) > 100);
+    const bool walked = s_->walk_to(a, goal);
+    if (floats && (!walked || a.path.empty() || dist_xz(a.path.back(), t.position) > limit)) {
+        Vec3 best;
+        float length = std::numeric_limits<float>::max();
+        for (float ring : {0.95f, 0.75f, 0.55f})
+            for (int i = 0; i < 24 && s_->room_; ++i) {
+                const float angle = float(i) * kPi / 12.0f;
+                const Vec3 p{t.position.x + std::sin(angle) * limit * ring, a.position.y,
+                             t.position.z + std::cos(angle) * limit * ring};
+                const NavPath way = s_->room_->mesh.find_path(a.position, p);
+                if (way.found && !way.points.empty() && way.length < length &&
+                    dist_xz(way.points.back(), t.position) <= limit)
+                    best = way.points.back(), length = way.length;
+            }
+        if (length < std::numeric_limits<float>::max()) s_->walk_to(a, best);
+        else if (a.path.empty()) s_->walk_to(a, t.position);
+    } else if (!walked) {
+        s_->walk_to(a, t.position);
+    }
     f.repath_at = now + 10;
 }
 

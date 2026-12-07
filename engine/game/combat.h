@@ -78,7 +78,6 @@ struct Fighter {
     bool ai = true;               // eigenes Verhalten (Gegner, Gefährten); fn_1(x, -1) und freeze_enemy halten an
     bool alarmed = false;         // hat einen Gegner bemerkt oder wurde freigelassen (fn_2): sucht im ganzen Raum
     bool halted = false;          // 201: ein Skript hat alle Gegner angehalten, bis 218
-    bool rooted = false;          // 83(x, 2): Feuerdämon, bleibt an seinem Platz
     int32_t forced = 0;           // char_attack: Ziel, bis fn_214
     int32_t target = 0;           // aktuelles Ziel der KI
     int weapon = -1, shield = -1, ranged = -1;  // Gegenstandsnummern (weapons.sct), -1 keiner
@@ -230,6 +229,11 @@ private:
                             const Vec3& point) const;
     bool in_reach(const Fighter& f, const Actor& a, const Actor& t, float reach, float arc_min, float arc_max) const;
     void face(Actor& a, const Vec3& p);
+    // Feuerdämon (engine/game/combat_demon.cpp): 83(x, 2), 301 und sein Takt. Bis er aufgetaucht ist, trifft ihn nichts.
+    void demon_bind(Actor& a);
+    void demon_appear(int32_t handle);
+    void demon_tick();
+    bool demon_untouchable(int32_t handle) const;
     // Endgegner (engine/game/combat_boss.cpp): ai_kind, sonst 0. Während eines Auftritts ist er unverwundbar.
     int boss_kind(const Fighter& f) const;
     void boss_start(Fighter& f, Actor& a, const BossStep* steps);
@@ -275,6 +279,15 @@ private:
         int32_t state = 0;
     };
     BossRun boss_;
+    struct DemonRun {
+        int32_t handle = 0;  // Figur mit Verhalten 2, 0 keine
+        int32_t state = 0, wait = 0, pattern = 0, volleys = 0, shots = 0, hits = 0;
+        int64_t since = 0;
+        int64_t imp_at = 0;  // Takt, an dem der gerufene Imp erscheint, 0 keiner
+        Vec3 imp_pos{};
+        bool winged = false, tired = false;
+    };
+    DemonRun demon_;
 };
 
 }  // namespace silver::game

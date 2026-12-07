@@ -404,6 +404,19 @@ void MagicSystem::release(const Pending& p) {
     projectiles_.push_back(pr);
 }
 
+void MagicSystem::enemy_bolt(int32_t caster, const Vec3& from, const Vec3& to, int32_t target, int power) {
+    Projectile pr;
+    pr.handle = next_handle();
+    pr.caster = caster;
+    pr.target = target;
+    pr.pos = from;
+    pr.dest = to;
+    pr.start = now();
+    pr.look = visual(0).missile;
+    pr.power = std::max(1, power);
+    projectiles_.push_back(pr);
+}
+
 void MagicSystem::play_sound(const std::string& name, const Vec3& pos) {
     if (name.empty()) return;
     s_.sinks_.audio->play_file(next_handle(), name, true, pos);
@@ -477,6 +490,24 @@ void MagicSystem::hit(const Projectile& p, const Vec3& at) {
     const OrbVisual& v = visual(p.orb);
     if (p.orb != 2) add_sprite(v.impact, at, 0, false, std::string(orb_name(p.orb)) + " Einschlag");
     play_sound(v.hit_sound, at);
+    if (p.power > 0) {
+        // Nur Helden: das verfolgte Ziel, sonst wer am Einschlag steht. Rüstung wie bei Zaubern (eigene Regel).
+        for (const PartyMember& m : s_.party_) {
+            const Actor* t = s_.actor(m.handle);
+            if (!t || defeated(m.handle) || (p.target && p.target != m.handle) ||
+                dist(t->position + Vec3{0, kChestHeight, 0}, at) > kProjectileHitRadius * 1.5f)
+                continue;
+            CharStats none;
+            const CharStats* ts = stats(*t);
+            DamageInfo d;
+            d.source = p.caster;
+            d.amount = rules::apply_armour(p.power, ts ? *ts : none);
+            d.element = 1;
+            d.kind = DamageKind::Magic;
+            apply_damage(s_, m.handle, d);
+        }
+        return;
+    }
     std::vector<int32_t> targets;
     if (p.target) targets.push_back(p.target);
     else
@@ -846,12 +877,13 @@ void MagicSystem::tick() {
         }
         const Vec3 d = p.dest - p.pos;
         const float len = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
-        if (len <= kProjectileSpeed || (p.target && len <= kProjectileHitRadius)) {
+        const float speed = p.power ? kBoltSpeed : kProjectileSpeed;
+        if (len <= speed || (p.target && len <= kProjectileHitRadius)) {
             p.pos = p.dest;
             hits.push_back({p, p.dest});
             continue;
         }
-        p.pos = p.pos + d * (kProjectileSpeed / len);
+        p.pos = p.pos + d * (speed / len);
         if (t - p.start > kProjectileMaxTicks) continue;  // verpufft
         keep.push_back(p);
     }

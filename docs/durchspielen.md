@@ -39,7 +39,7 @@ Auf dem Weg von rain/to_dock nach rain/ratunder (Kugel der Säure) bleibt `rain/
 
 Keine. Die Route kann mit `heal on` heilen, sie tut es nirgends. Gegner wurden nicht entfernt. Kämpfe führt der Autopilot (`bot on`), die Übungen im Vorspiel macht der Testfahrer nach den Hinweisen des Spiels, er isst Nahrung unter einem Drittel Leben.
 
-Eine Besonderheit in 06_keller: der Feuerdämon schwebt über dem Becken, David läuft vor dem Angriff an den Rand neben ihm (`walk`). Ein Angriffsklick aus der Ferne läuft nicht um das Becken herum.
+06_keller: seit der Feuerdämon sich wehrt (Karte #3502, `docs/module-kampf.md`), reicht Davids Rest an Leben nicht mehr; die Route braucht `heal on` am Anfang (geprüft an einer Kopie der Routen: alle neun Abschnitte laufen durch, einmal geheilt in gno/boilarea). Der `walk` an den Beckenrand ist nicht mehr nötig, der Angriffsklick läuft selbst hin.
 
 ## Behobene Hänger
 
@@ -77,6 +77,5 @@ Vermutet oder vereinfacht: Aussehen des Blitzes (Zacken, Farben); die Exe stellt
 
 - KI-Skripttabellen (263) werden nicht ausgeführt, rain/tavpass hängt daran.
 - Freie Phase, Metalon, Palast, Abspann: noch nicht gefahren.
-- Feuerdämon: Auftauchen, Feuerbälle, Block und Imps rufen fehlen, er wehrt sich nicht (0x457970, Funktion 301).
-- Angriffsklick auf den Dämon läuft nicht an eine erreichbare Seite des Beckens.
+- Feuerdämon: die Abwehr gegen Wurfgeschosse (`dbdefend`) fehlt.
 - winter/turt Ausgang 1 zeigt auf den fehlenden Raum winter/inturt. `load_room` wirft dafür (belegt durch die Wegsuche des Tests), im Spiel fängt das beim Raumwechsel niemand: vermutlich beendet sich das Spiel. Was das Original tut, ist nicht geprüft.
