@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 // Gemeinsamer Code aller Spiele-Nachbauten (re-playbook common/, HANDBUCH.md Abschnitt 27). In den Projekten ist das
 // eine Kopie: nicht dort ändern, sondern hier, und mit tools/sync-common.ps1 holen.
 // Abbildung der virtuellen Fläche auf den Schirm und die Maus zurück (HANDBUCH.md Abschnitt 5): ein Faktor für beide

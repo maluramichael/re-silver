@@ -1,4 +1,14 @@
 #!/bin/sh
+# 0. common/hooks/re-history (Handbuch 33): keine Merge-Commits, nichts Privates in Texten und Dateien. Liest die
+#    Refs von stdin, prüft sie und startet den Hook mit denselben Refs neu, damit die folgenden Schritte sie lesen können.
+if [ -z "$RE_HISTORY_DONE" ]; then
+  rules="$(cd "$(dirname "$0")" && pwd)/../common/hooks/re-history"
+  if [ ! -f "$rules" ]; then echo "pre-push: $rules fehlt: pwsh -File tools/sync-common.ps1" >&2; exit 1; fi
+  refs=$(cat)
+  printf '%s\n' "$refs" | sh "$rules" push "$1" || exit 1
+  printf '%s\n' "$refs" | RE_HISTORY_DONE=1 sh "$0" "$@"
+  exit $?
+fi
 # Vor jedem Push (also am Ende einer Welle) müssen Fortschritts-Chart und Galerie zum Stand passen und die
 # Codeprüfung bestehen.
 # Vorlage: re-playbook/templates/.githooks/pre-push (nach re-stta .githooks/pre-push, 8df74ef). HANDBUCH.md Abschnitte

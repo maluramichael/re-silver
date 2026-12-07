@@ -1,0 +1,8 @@
+#!/bin/sh
+# Nichts Privates in eingecheckte Dateien (common/hooks/re-history, Handbuch Abschnitt 33). Dann weiterreichen.
+rules="$(dirname "$0")/../common/hooks/re-history"
+if [ ! -f "$rules" ]; then echo "pre-commit: $rules fehlt: pwsh -File tools/sync-common.ps1" >&2; exit 1; fi
+sh "$rules" staged || exit 1
+global=$(git config --global --path core.hooksPath)
+if [ -n "$global" ] && [ -x "$global/pre-commit" ]; then exec "$global/pre-commit" "$@"; fi
+exit 0
