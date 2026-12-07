@@ -417,13 +417,28 @@ Nicht gebaut: Animationstempo (75000/65536 zu Beginn, nach einem Sprung Lebensan
 
 Folge für das Spielen: Die Wanderer des Raums belegen Gegnerplätze (höchstens acht). Solange die nächste Welle keinen Platz hat, springt er nur. Die Route `25_grabung` erschlägt deshalb drei Golems und wirft einen Feuerzauber auf die Männer.
 
+## fsamnimp, Art 13 (Karte 3583)
+
+gno/screen2 legt vier Golems und den Schamanen (Typ 135) an und gibt ihm mit 262 (Modul 3, Feld 1) ein Generatorprogramm: bis zu 16 weitere Golems, einer, sobald weniger als fünf Gegner im Raum sind. Umsetzung `engine/game/combat_shaman.cpp`, Test `combat_shaman`.
+
+Belegt an der Exe und an den Daten:
+
+- Nur der Golem kann liegen bleiben (`chars/golem/golem.sct`: Merker `0x1000000` in object_p + 32, Grenze 4 in character_stats_p + 164). Solange ein Schamane lebt, stirbt er nicht (`0x47e420`): Leben = Höchstwert durch 2 je Tod, er liegt unverwundbar. Der vierte Tod ist endgültig. Er steht auf, wenn der Schamane ihn belebt oder stirbt (`0x480450`, Animation 113).
+- Der Schamane (`0x4668d0`) ist unsichtbar und greift nicht an. Kommt ein Held näher als 500, geht er auf 1200 Abstand. Alle 100 Takte sucht er den nächsten liegenden Golem, geht hin, zeigt sich, wartet 100 Takte, spielt Animation 96 und belebt ihn bei Takt 22; danach ist er wieder unsichtbar. Sichtbar kann man ihn schlagen.
+- Gibt es keinen Golem mehr, zeigt er sich und kämpft.
+
+Vermutet oder anders: Der Generator läuft nach seinem Tod weiter (er ist in der Exe eine eigene Aufgabe, ein Anhalten beim Tod wurde nicht gefunden). Unsichtbar ist hier wie bei 170 (nicht gezeichnet, nicht anwählbar). Der Ort beim Ausweichen ist eine eigene Wahl aus zwölf Richtungen; nach dem letzten Golem kämpft er mit der KI der Engine.
+
+Nicht gebaut: die Effekte beim Erscheinen und Beleben, Animation 91 des Schamanen bei neuen Golems, und die Generatoren der Schamanen vom Typ 106 (gno/libarea2, 4, 5; sie haben keine KI-Art 13).
+
+Folge für den Durchspiel-Lauf: gno/screen2 dauert mit den 16 Golems deutlich länger. `06_keller` wartet vor dem ersten Raum 300 Takte, damit es bei einer Heilung bleibt; das verschiebt nur den Würfel.
+
 ## Noch nicht nachgebaute KI-Arten (Karte 3583)
 
 Diese Figuren kämpfen mit der eigenen KI der Engine. Die Stichworte stammen aus dem Dekompilat (GOG 1.23), nichts davon ist am laufenden Original oder mit einem Test geprüft. Für jede fehlen noch Unterfunktionen, Schadenssätze oder Element-Masken.
 
 | Art | Figur, Funktion | Gelesen |
 |---|---|---|
-| 13 | `fsamnimp`, `0x4668d0` | weicht aus, wenn der Held näher als 500 ist; sucht alle 100 Takte einen toten Imp, geht hin und belebt ihn (Animation 96) |
 | 8 | `fratgod`, `ftarasqu`, `0x4697c0` | Zyklus aus Zaubern und Fenstern, in denen die Element-Masken wechseln |
 | 10 | `ffirel`, `0x45a460` | nicht ausgewertet |
 | 3 | `fyimpboss`, `0x4570e0` | nicht gelesen, Ghidra hat dort keine Funktion angelegt |

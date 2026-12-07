@@ -244,7 +244,7 @@ void model_measure(const GameData& data, const std::string& rel, CharacterInfo& 
 
 const struct {
     uint32_t ptr, offset;
-} kScanPointers[] = {{1, 24}, {2, 256}, {3, 220}, {4, 60}, {5, 252}, {6, 64}, {7, 32}, {10, 64}, {11, 32}, {12, 64}};
+} kScanPointers[] = {{1, 24}, {2, 256}, {3, 220}, {4, 60}, {5, 252}, {6, 64}, {7, 36}, {10, 64}, {11, 32}, {12, 64}};
 
 void load_character(const GameData& data, const AnimIndex& index, const GameDatabase& db, const std::string& folder,
                     bool has_model, bool has_script, CharacterInfo& c) {

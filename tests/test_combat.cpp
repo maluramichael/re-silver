@@ -1525,3 +1525,53 @@ SILVER_TEST_DATA(combat_plague_boss) {
     check(cs->fighter(h)->ai, "danach greift er selbst an");
     std::printf("     Sprünge %d\n", jumps);
 }
+
+// Schamanen-Imp (Exe 0x4668d0, 0x47e420) mit den Daten aus gno/screen2: gefallene Golems bleiben liegen, er zeigt
+// sich nur zum Beleben, und mit seinem Tod ist es damit vorbei.
+SILVER_TEST_DATA(combat_shaman) {
+    GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("gno/screen2", -1, 1);
+    CombatSystem* cs = s.combat();
+    for (int i = 0; i < 5; ++i) s.tick();
+    s.vars().set_object_field(s.primary_actor()->handle, GameVars::kCharacterStats, 28, 1000000);
+    int32_t shaman = 0;
+    std::vector<int32_t> golems;
+    for (const auto& kv : s.actors()) {
+        const Fighter* f = cs->fighter(kv.first);
+        if (f && f->enemy_type == 135) shaman = kv.first;
+        if (f && f->enemy_type == 137) golems.push_back(kv.first);
+    }
+    check(shaman != 0 && golems.size() == 4, "Schamane und vier Golems");
+    if (!shaman || golems.empty()) return;
+    check(s.hidden(shaman), "der Schamane ist unsichtbar");
+    for (int i = 0; i < 900; ++i) s.tick();
+    check(cs->enemies_alive() == 5, "sein Generator wartet, bis weniger als fünf Gegner stehen");
+
+    const int32_t g = golems[0];
+    DamageInfo hit;
+    hit.amount = 100000;
+    const int full = s.actor(g)->hp_max;
+    cs->take_damage(g, hit);
+    check(!s.actor(g)->dead && s.actor(g)->hp == full / 2, fmt("er bleibt liegen, Leben %.0f", s.actor(g)->hp));
+    cs->take_damage(g, hit);
+    check(!s.actor(g)->dead && s.actor(g)->hp == full / 2, "liegend nimmt er keinen Schaden");
+    bool shown = false, up = false;
+    for (int i = 0; i < 3000 && !up; ++i) {
+        s.tick();
+        shown = shown || !s.hidden(shaman);
+        up = cs->fighter(g)->phase != Phase::Dying;
+    }
+    check(shown && up, "der Schamane zeigt sich und belebt ihn");
+    for (int i = 0; i < 300; ++i) s.tick();
+    check(s.hidden(shaman), "danach ist er wieder unsichtbar");
+
+    cs->take_damage(g, hit);
+    check(!s.actor(g)->dead && s.actor(g)->hp == full / 4, fmt("zweiter Tod, Leben %.0f", s.actor(g)->hp));
+    cs->take_damage(shaman, hit);
+    s.tick();
+    check(s.actor(shaman)->dead && cs->fighter(g)->phase != Phase::Dying, "ohne Schamanen steht er auf");
+    for (int i = 0; i < 200; ++i) s.tick();
+    cs->take_damage(g, hit);
+    check(s.actor(g)->dead, "danach stirbt er wirklich");
+}

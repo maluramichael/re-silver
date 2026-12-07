@@ -340,6 +340,14 @@ private:
     bool plague_busy(int32_t handle) const;
     bool plague_untouchable(int32_t handle) const;
     void plague_tick();
+    // fsamnimp (engine/game/combat_shaman.cpp): er belebt liegende Golems.
+    bool shaman_kind(const Fighter& f) const;
+    bool shaman_alive() const;
+    bool shaman_busy(int32_t handle) const;
+    bool lying(int32_t handle) const;
+    bool falls_lying(Fighter& f, Actor& a);
+    void get_up(Fighter& f, Actor& a);
+    void shaman_tick();
     // Luftangriffe von apocalypse (engine/game/combat_apoc.cpp).
     void apoc_start(Fighter& f, Actor& a, bool second_life);
     void apoc_tick();
@@ -433,6 +441,12 @@ private:
         int64_t since = 0;
     };
     PlagueRun plague_;
+    struct ShamanRun {
+        int32_t handle = 0;  // Figur mit KI-Art 13, 0 keine
+        int32_t state = 0, corpse = 0;
+        int64_t since = 0;
+    };
+    ShamanRun shaman_;
     int32_t sweep_ = 0;           // 133 läuft: Takte ohne Gegner, bis es endet; 0 aus
     int32_t sweep_wait_ = 0;      // Takte bis zum nächsten Tod
     int64_t level_up_until_ = 0;  // nicht im Spielstand: das Skript sperrt solange die Eingabe

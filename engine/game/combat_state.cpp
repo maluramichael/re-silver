@@ -15,7 +15,7 @@ namespace {
 
 // 2: zweites Leben, 3: angehaltene Gegner (201), 4: Feuerdämon bleibt am Platz, 5: Liste aus, 6: Feuerdämon kämpft, 133
 // läuft
-constexpr uint32_t kCombatStateVersion = 13;  // 7: Fighter::behaviour, 8: Geschosse, Schussziel, 9: Sprünge
+constexpr uint32_t kCombatStateVersion = 14;  // 7: Fighter::behaviour, 8: Geschosse, Schussziel, 9: Sprünge
 
 class Out {
 public:
@@ -162,6 +162,8 @@ void CombatSystem::write_state(std::vector<uint8_t>& out) const {
     o.i64(g.since);
     o.u32(uint32_t(g.points.size()));
     for (const Vec3& v : g.points) o.f32(v.x), o.f32(v.y), o.f32(v.z);
+    // Fassung 14: Schamanen-Imp.
+    o.i32(shaman_.handle), o.i32(shaman_.state), o.i32(shaman_.corpse), o.i64(shaman_.since);
 }
 
 void CombatSystem::read_state(ByteView view, bool apply) {
@@ -294,6 +296,7 @@ void CombatSystem::read_state(ByteView view, bool apply) {
             throw std::runtime_error("Kampf im Spielstand: apocalypse außerhalb seiner Tabellen");
     }
     PlagueRun plague;
+    ShamanRun shaman;
     if (version >= 13) {
         for (int32_t* v : {&plague.handle, &plague.state, &plague.wave, &plague.generator, &plague.count,
                            &plague.lists[0], &plague.lists[1], &plague.lists[2]})
@@ -303,6 +306,10 @@ void CombatSystem::read_state(ByteView view, bool apply) {
         for (Vec3& v : plague.points) v.x = in.f32(), v.y = in.f32(), v.z = in.f32();
         if (plague.wave < 0 || plague.wave > 4 || plague.count < 0 || plague.count > 64)
             throw std::runtime_error("Kampf im Spielstand: fplguebos außerhalb seiner Grenzen");
+    }
+    if (version >= 14) {
+        shaman.handle = in.i32(), shaman.state = in.i32(), shaman.corpse = in.i32();
+        shaman.since = in.i64();
     }
     if (in.remaining() != 0) throw std::runtime_error("Kampf im Spielstand: Daten hinter dem Zustand");
     if (!apply) return;
@@ -315,6 +322,7 @@ void CombatSystem::read_state(ByteView view, bool apply) {
     drake_ = drake;
     apoc_ = apoc;
     plague_ = plague;
+    shaman_ = shaman;
     sweep_ = sweep, sweep_wait_ = sweep_wait;
     shots_ = std::move(shots);
     next_shot_ = next_shot;

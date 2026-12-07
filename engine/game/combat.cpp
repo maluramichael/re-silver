@@ -10,6 +10,7 @@
 #include "core/log.h"
 #include "game/game_api_impl.h"
 #include "game/game_session.h"
+#include "game/generators.h"
 #include "game/magic.h"
 #include "script/null_api.h"
 #include "script/vm.h"
@@ -136,6 +137,7 @@ void CombatSystem::attach(GameSession& session) {
     drake_ = {};
     apoc_ = {};
     plague_ = {};
+    shaman_ = {};
     sweep_ = 0;
     level_up_until_ = 0;
 }
@@ -295,6 +297,7 @@ void CombatSystem::actor_created(int32_t handle, int32_t enemy_type) {
     f.info = a->set ? a->set->info : nullptr;
     if (const EnemyType* e = db_ && enemy_type >= 0 ? db_->enemy(enemy_type) : nullptr) {
         f.prefix = e->prefix;
+        if (shaman_kind(f) && shaman_.handle != handle) shaman_ = {handle};
         if (e->ai_level >= 0) f.ai_level = e->ai_level;
         if (!f.info && e->character >= 0 && size_t(e->character) < db_->characters.size())
             f.info = &db_->characters[size_t(e->character)];
@@ -331,6 +334,9 @@ void CombatSystem::init_fighter(Fighter& f, Actor& a) {
                     if (field.ptr == GameVars::kCharacterStats && field.offset == offset) mask = field.value;
             set_stat(a, offset, mask);
         }
+        // Tode und "liegt" gelten der neuen Figur nicht (Kennungen wiederholen sich, game/combat_shaman.cpp).
+        set_stat(a, 68, 0);
+        s_->vars_.set_object_field(a.handle, GameVars::kObject, 24, 0);
     }
     // Lebenspunkte: Actor::hp/hp_max sind die Quelle, das Objektfeld + 28 der Spiegel für die Skripte.
     a.hp = std::max(0, stat(a, 28));
@@ -404,6 +410,7 @@ void CombatSystem::room_entered() {
     if (drake_.handle && !actor(drake_.handle)) drake_ = {}, thaw();
     if (apoc_.handle && !actor(apoc_.handle)) apoc_ = {};
     if (plague_.handle && !actor(plague_.handle)) plague_ = {};
+    if (shaman_.handle && !actor(shaman_.handle)) shaman_ = {};
     sweep_ = 0;
     shots_.clear();
     for (auto it = fighters_.begin(); it != fighters_.end();) {
@@ -511,7 +518,7 @@ int32_t CombatSystem::nearest_hostile(int32_t from, float max_dist, float cone_d
     float best_d = max_dist;
     for (const auto& kv : fighters_) {
         const Actor* t = actor(kv.first);
-        if (!t || t->dead || t->gone || !hostile(from, kv.first)) continue;
+        if (!t || t->dead || t->gone || !hostile(from, kv.first) || s_->hidden(kv.first) || lying(kv.first)) continue;
         if (active_only && !kv.second.ai && !kv.second.forced && !kv.second.alarmed) continue;
         const float d = dist_xz(a->position, t->position) - body_radius(&kv.second);
         if (d > best_d) continue;
@@ -860,7 +867,7 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
     // Jeder Treffer zählt für das offene Fenster des Eisdrachen, auch ein wirkungsloser.
     if (va.handle == drake_.handle && va.handle != boss_.handle) drake_.hit = true;
     if (va.dead || va.gone || va.handle == boss_.handle || demon_untouchable(va.handle) || teleporting(v) ||
-        frozen(v) || plague_untouchable(va.handle))
+        frozen(v) || plague_untouchable(va.handle) || lying(va.handle))
         return r;
     if (va.handle == apoc_.handle) apoc_.hit = true;  // bricht den laufenden Angriff ab
     r.valid = true;
@@ -899,7 +906,8 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
     // Endgegner nicht: ihr Auftritt beginnt erst mit fn_2 (combat_boss.cpp).
     const bool rend = va.handle == rend_.handle;
     if (!v.ai && !v.forced && !(v.type & kTypeSparring) && side(va.handle) == Side::Foe && !boss_kind(v) && !rend &&
-        va.handle != drake_.handle && va.handle != apoc_.handle && !plague_busy(va.handle) && v.enemy_type != 212)
+        va.handle != drake_.handle && va.handle != apoc_.handle && !plague_busy(va.handle) && !shaman_busy(va.handle) &&
+        v.enemy_type != 212)
         v.ai = true;
     if (v.ai && !v.forced && !v.target && aa) v.target = source;
     if (hp <= 0) {
@@ -948,7 +956,7 @@ int CombatSystem::heal(int32_t target, int amount) {
 }
 
 void CombatSystem::kill(Fighter& f, Actor& a) {
-    if (a.dead || boss_survives(f, a)) return;
+    if (a.dead || boss_survives(f, a) || falls_lying(f, a)) return;
     a.dead = true;
     // Zustand 27 = tot (0x47e490); gno/screen6 wartet so auf den Dämon.
     s_->vars_.set_object_field(a.handle, GameVars::kObject, GameVars::kObjectState, GameVars::kStateDead);
@@ -1093,7 +1101,8 @@ void CombatSystem::tick() {
         } else {
             teleport_tick(f, *a);
             if (f.tele_state < 6 && !f.halted && a->handle != demon_.handle && !rend_busy(a->handle) &&
-                !plague_busy(a->handle) && (f.forced || f.ai) && now >= f.next_think) {
+                !plague_busy(a->handle) && !shaman_busy(a->handle) && !lying(a->handle) && (f.forced || f.ai) &&
+                now >= f.next_think) {
                 think(f, *a);
                 f.next_think = now + kThinkTicks;
             }
@@ -1121,6 +1130,7 @@ void CombatSystem::tick() {
     drake_tick();
     apoc_tick();
     plague_tick();
+    shaman_tick();
     sweep_tick();
 }
 
@@ -1269,9 +1279,14 @@ bool CombatSystem::script_call(uint32_t function, const int32_t* args, size_t ar
             else
                 ice_dragon_start(*f, *a);
             return true;
-        case 262:  // set_char_state_param(Figur, Modul, Feld, Wert), 0x4522f0: hier nur Modul 2
-            return fa(f, a) && argc >= 4 && args[1] == 2 &&
-                   (plague_param(*f, args[2], args[3]) || teleport_param(*f, args[2], args[3]));
+        case 262:  // set_char_state_param(Figur, Modul, Feld, Wert), 0x4522f0
+            if (!fa(f, a) || argc < 4) return false;
+            // Modul 3, Feld 1: der eigene Gegnergenerator (0x466eb0), hier nur für den Schamanen.
+            if (args[1] == 3 && args[2] == 1 && shaman_kind(*f)) {
+                s_->generators().run_enemy(args[3], 0);
+                return true;
+            }
+            return args[1] == 2 && (plague_param(*f, args[2], args[3]) || teleport_param(*f, args[2], args[3]));
         case 301:
             if (argc >= 1) demon_appear(args[0]);
             return true;
