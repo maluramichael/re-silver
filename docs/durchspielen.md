@@ -24,7 +24,8 @@ SILVER_BACKGROUND=1 .local/bin/silver_test.exe "C:/GOG Games/Silver" playthrough
 
 Dieselbe Route mit demselben Fahrer im Fenster (`app/showcase.cpp`, re-playbook Abschnitt 31, alle Spiele zusammen: `re-playbook/tools/showcase.ps1`). Oben rechts stehen Schritt n von allen und die Zahl der Hilfen, am Ende "fertig, Hilfen: n", bis das Fenster geschlossen wird; Esc beendet.
 
-- `-showcase-window` ist das Außenmaß in echten Pixeln. Das Fenster nimmt den Fokus nicht, liegt nicht dauerhaft oben, kennt kein Vollbild (Alt+Enter wirkt nicht) und fängt die Maus nicht. Eingaben ändern den Lauf nicht.
+- `-showcase-window` ist das Außenmaß in echten Pixeln. Das Fenster soll den Fokus nicht nehmen, nicht dauerhaft oben liegen, kein Vollbild kennen (Alt+Enter wirkt nicht) und die Maus nicht fangen. Eingaben ändern den Lauf nicht.
+- Belegt am versteckten Fenster (`display_showcase_tile`): Außenmaß, kein `WS_EX_TOPMOST`, Alt+Enter und Mausfang wirkungslos. Nicht geprüft am sichtbaren Fenster: Fokus beim Erscheinen, Lage in der Fensterreihenfolge, Ton.
 - `-showcase-speed 1` ist Echtzeit (30 Takte je Sekunde, der ganze Lauf rund drei Stunden). Jeder Takt wird gezeichnet, ein hohes Tempo begrenzt also die Zeichenzeit. Ton nur mit `-showcase-sound` und ab Tempo 2 immer stumm.
 - silver.ini und die Spielstände des Spielers werden weder gelesen noch geschrieben, die Stände der Abschnitte bleiben im Speicher. Filme entfallen wie im Test.
 - Die Routen stecken als Ressourcen in der Exe (`app/CMakeLists.txt`), laufen also auch aus dem Setup-Install. Nach einer Änderung an einer Route für das Schaufenster neu bauen.

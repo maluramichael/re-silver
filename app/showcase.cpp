@@ -77,14 +77,7 @@ Options parse_options() {
             o.quit_tick = std::atoll(next().c_str());
         else if (a == "-quit")
             o.quit_after = std::atof(next().c_str());
-        // Was der Launcher mitschickt (auch gemerkte Dauerschalter), hat hier keine Bedeutung.
-        else if (a == "-shell" || a == "-skipintro" || a == "-playintro" || a == "-no-intro")
-            continue;
-        else if (a == "-scale" || a == "-controls" || a == "-saves" || a == "-ini")
-            next();
-        else if (a == "-game") {
-            if (i + 1 < __argc && __argv[i + 1][0] != '-') ++i;
-        } else
+        else
             throw std::runtime_error("unbekannte Option für das Schaufenster: " + a);
     }
     if (o.data.empty()) o.data = exe_directory();
@@ -141,6 +134,7 @@ int run_showcase() {
 
     GameView view(data, device.get());
     view.set_speed(opt.speed);
+    view.set_running(true);
     GameSession& session = view.session();
     Playthrough route(data, session, view.items());
     const ui::UiAssets assets(data);
@@ -175,7 +169,7 @@ int run_showcase() {
 
     route.print = [](const std::string& line) { log_line("%s", line.c_str()); };
     route.before_load = [&]() {
-        if (device) device->stop_all();
+        if (device) device->stop_all(), device->set_hold(false);
         view.reset_view();
     };
     // Je Takt ein Bild; die Uhr bremst nur, Rückstand (Laden, Fenster gezogen) wird nicht nachgeholt.

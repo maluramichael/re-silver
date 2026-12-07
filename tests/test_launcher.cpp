@@ -75,6 +75,11 @@ SILVER_TEST(launcher_command_line) {
               L"-game gno/boilarea -data \"C:\\g\" -mute -background -shot \"C:\\bild.bmp\" "
               L"-shot-at 2.5 -quit 4 -hero hbeth -hero hjug -scale 2",
           "Startraum: -game, Aufnahme, Zeitlimit, Listen je Wert, weitere Schalter");
+    Prefs watch = p;  // alles gesetzt: Zusehen nimmt nur Spielordner, -mute und seine eigenen Schalter mit
+    watch.dev[L"-showcase"] = L"1";
+    watch.dev[L"-showcase-speed"] = L"4";
+    check(build_command_line(watch) == L"-showcase -data \"C:\\g\" -mute -showcase-speed 4",
+          "Zusehen ohne Startzustand, Aufnahme und weitere Schalter");
     Prefs now;
     now.new_game = true;
     check(build_command_line(now) == L"-game", "direkt ins Spiel ohne Raum");
@@ -94,11 +99,12 @@ SILVER_TEST(launcher_arguments_survive) {
         p.dev[kDevSwitches[i].sw] = kDevSwitches[i].kind == DevSwitch::Flag ? L"1" : L"7";
     p.dev[L"-input"] = awkward;
     p.dev[L"-enemy"] = L"nimp:1,2 fsgrunt:-3,4";
+    p.dev[L"-showcase"] = L"";  // ließe die übrigen Schalter weg (launcher_command_line)
     const std::vector<std::wstring> a = split(build_command_line(p));
     size_t found = 0;
     for (size_t i = 0; i < kDevSwitchCount; ++i)
         for (const std::wstring& x : a) found += x == kDevSwitches[i].sw ? 1 : 0;
-    check(found == kDevSwitchCount + 1, "jeder Schalter genau einmal, -enemy zweimal");
+    check(found == kDevSwitchCount, "jeder Schalter außer -showcase genau einmal, -enemy zweimal");
     bool input = false, enemy = false;
     for (size_t i = 0; i + 1 < a.size(); ++i) {
         input = input || (a[i] == L"-input" && a[i + 1] == awkward);
@@ -186,7 +192,9 @@ SILVER_TEST(launcher_one_shot_switches) {
     for (size_t i = 0; i < kDevSwitchCount; ++i)
         p.dev[kDevSwitches[i].sw] = kDevSwitches[i].kind == DevSwitch::Flag ? L"1" : L"7";
     p.extra = L"-shot \"ein bild.bmp\" -controls modern -autopilot";
-    check(build_command_line(p).find(L"-shot 7") != std::wstring::npos, "beim Start gehen sie mit");
+    Prefs plain = p;
+    plain.dev[L"-showcase"] = L"";
+    check(build_command_line(plain).find(L"-shot 7") != std::wstring::npos, "beim Start gehen sie mit");
     write_ini(ini, p);
     Prefs back;
     read_ini(ini, back);

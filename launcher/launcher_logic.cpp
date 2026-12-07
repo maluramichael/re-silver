@@ -187,9 +187,13 @@ bool valid_room(const std::wstring& room) {
 std::wstring build_command_line(const Prefs& p) {
     std::wstring a;
     const bool room = valid_room(p.room);
-    a += room ? L"-game " + p.room : p.new_game ? L"-game" : L"-shell";
+    // Zusehen spielt seine eigene Route: nur Spielordner, -mute und die Schalter des Schaufensters gehen mit, sonst
+    // lehnte es gemerkte Schalter oder den Startzustand ab.
+    const auto watch = p.dev.find(L"-showcase");
+    const bool show = watch != p.dev.end() && watch->second == L"1";
+    a += show ? L"-showcase" : room ? L"-game " + p.room : p.new_game ? L"-game" : L"-shell";
     if (!p.game_dir.empty()) a += L" -data " + quoted(p.game_dir);
-    if (!room && !p.new_game) {
+    if (!show && !room && !p.new_game) {
         if (p.play_intro)
             a += L" -playintro";
         else if (p.skip_intro)
@@ -199,6 +203,8 @@ std::wstring build_command_line(const Prefs& p) {
         const DevSwitch& s = kDevSwitches[i];
         const auto it = p.dev.find(s.sw);
         if (it == p.dev.end() || it->second.empty()) continue;
+        const std::wstring name = s.sw;
+        if (show && name != L"-mute" && name.compare(0, 10, L"-showcase-") != 0) continue;
         if (s.kind == DevSwitch::Flag) {
             if (it->second == L"1") a += std::wstring(L" ") + s.sw;
         } else if (s.kind == DevSwitch::List) {
@@ -208,7 +214,7 @@ std::wstring build_command_line(const Prefs& p) {
             a += std::wstring(L" ") + s.sw + L" " + value(it->second);
         }
     }
-    if (!p.extra.empty()) a += L" " + p.extra;
+    if (!show && !p.extra.empty()) a += L" " + p.extra;
     return a;
 }
 
