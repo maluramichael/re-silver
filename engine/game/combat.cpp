@@ -460,7 +460,7 @@ int32_t CombatSystem::nearest_hostile(int32_t from, float max_dist, float cone_d
 bool CombatSystem::in_reach(const Fighter& f, const Actor& a, const Actor& t, float reach, float arc_min,
                             float arc_max) const {
     (void)f;
-    if (std::fabs(t.position.y - a.position.y) > kHeightTolerance) return false;
+    if (!same_level(a, t)) return false;
     const float r = body_radius(fighter(t.handle));
     const float d = dist_xz(a.position, t.position);
     if (d - r > reach) return false;
@@ -470,6 +470,10 @@ bool CombatSystem::in_reach(const Fighter& f, const Actor& a, const Actor& t, fl
 }
 
 void CombatSystem::face(Actor& a, const Vec3& p) { a.yaw = yaw_to(a.position, p, a.yaw); }
+
+bool CombatSystem::same_level(const Actor& a, const Actor& t) {
+    return std::fabs(t.position.y - a.position.y) <= kHeightTolerance;
+}
 
 // ---------------------------------------------------------------------------------------------------------
 // Animationen
@@ -676,7 +680,7 @@ void CombatSystem::attack_at(int32_t attacker, int32_t target, int action, const
     const Actor* t = target ? actor(target) : nullptr;
     if (t && hostile(attacker, target)) {
         const float d = dist_xz(a->position, t->position) - body_radius(fighter(target));
-        if (d > melee_reach(attacker) * 1.1f) {
+        if (d > melee_reach(attacker) * 1.1f || !same_level(*a, *t)) {
             // Klick auf einen Gegner außer Reichweite: hinlaufen, dann zuschlagen (Handbuch S. 7: "the selected
             // heroes will move to attack").
             f->pending_action = action;

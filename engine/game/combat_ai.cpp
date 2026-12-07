@@ -80,6 +80,7 @@ void CombatSystem::approach(Fighter& f, Actor& a, const Actor& t, float keep) {
     if (!a.path.empty() && now < f.repath_at) return;
     const float d = dist_xz(a.position, t.position);
     Vec3 goal = t.position;
+    if (!same_level(a, t)) keep = 0;  // Hang oder Stufe: bis zum Ziel hin, sonst schlägt jeder Hieb daneben
     if (d > 1) {
         const float k = std::max(0.0f, d - keep) / d;
         goal = a.position + (t.position - a.position) * k;
@@ -129,7 +130,7 @@ void CombatSystem::update_player(Fighter& f, Actor& a) {
     }
     if (f.phase != Phase::Idle) return;
     const float d = dist_xz(a.position, t->position) - radius_of(fighter(t->handle));
-    if (d <= melee_reach(a.handle)) {
+    if (d <= melee_reach(a.handle) && same_level(a, *t)) {
         const int action = f.pending_action;
         const int32_t target = f.pending_target;
         f.pending_action = 0;
@@ -199,7 +200,7 @@ void CombatSystem::think(Fighter& f, Actor& a) {
     }
 
     const float reach = melee_reach(a.handle) + radius_of(fighter(tgt));
-    if (d <= reach * 0.95f) {
+    if (d <= reach * 0.95f && same_level(a, *t)) {
         if (!a.path.empty()) {
             a.path.clear();
             a.path_index = 0;
