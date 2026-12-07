@@ -1,0 +1,4 @@
+{
+  "description": "A from-scratch engine for Silver, the action RPG by Spiral House (Infogrames, 1999), written in C++ for Windows XP. It reads the original game data and reimplements the game. It contains no code from the original executable, uses no hooks and loads none of the original DLLs.",
+  "discord": "https://discord.gg/uquETQfWzK"
+}
