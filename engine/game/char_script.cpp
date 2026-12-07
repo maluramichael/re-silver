@@ -155,10 +155,7 @@ bool CharScripts::play(Actor& a, const std::string& name) {
 }
 
 bool CharScripts::walk(Entry& r, Actor& a, const Vec3& p, bool straight) {
-    if (!s_.walk_to(a, p, straight)) {
-        log_line("Befehlsliste %d: kein Weg zu %.0f %.0f %.0f", int(a.handle), p.x, p.y, p.z);
-        return false;
-    }
+    if (!s_.walk_to(a, p, straight)) return false;  // die Anweisung beginnt im nächsten Takt neu
     r.goal = a.path.empty() ? a.position : a.path.back();
     return true;
 }
@@ -190,11 +187,12 @@ bool CharScripts::start_op(Entry& r, Actor& a) {
     const Fighter* f = s_.combat() ? s_.combat()->fighter(r.actor) : nullptr;
 
     switch (op) {
-    case 0: return walk(r, a, point(0), false) || skip();
-    case 10: return walk(r, a, point(0), true) || skip();
+    // Ohne Weg bleibt die Anweisung stehen, die Exe versucht es weiter (0x467a40).
+    case 0: return walk(r, a, point(0), false);
+    case 10: return walk(r, a, point(0), true);
     case 29: {
         const Actor* t = s_.find(var(0));
-        return (t && walk(r, a, t->position, false)) || skip();
+        return t ? walk(r, a, t->position, false) : skip();
     }
     case 13: case 17: case 31: {  // Punkt aus dem Feld
         const int n = std::max(1, arg(0));
@@ -206,7 +204,7 @@ bool CharScripts::start_op(Entry& r, Actor& a) {
             return true;
         }
         const Vec3 p{float(s_.vm_->read_word(at, 0)), float(s_.vm_->read_word(at, 1)), float(s_.vm_->read_word(at, 2))};
-        return walk(r, a, p, op == 13) || skip();
+        return walk(r, a, p, op == 13);
     }
     case 1: {
         if (const Actor* t = s_.find(var(0))) a.yaw = yaw_to(a.position, t->position, a.yaw);
