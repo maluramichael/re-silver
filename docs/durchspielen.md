@@ -1,5 +1,7 @@
 # Durchspiel-Lauf
 
+Regel (07.12.2026): "Niemand darf schummeln, alles mit realen Mitteln, damit die komplette Logik getestet wird. RPGs kann man gern im God-Mode spielen." Also: Heilen ist erlaubt und markiert, alles andere (Wege, Rätsel, Schlüssel, Dialoge, Raumwechsel) läuft über Spielerbefehle. Kein Raumsprung, kein gesetztes Flag, kein geschenkter Gegenstand. Klickflächen (`zone`) gelten nur, wenn kein Dialog die Eingabe sperrt und die Fläche im Bild liegt; sonst läuft der Held erst hin.
+
 Ein Test spielt das Spiel vom neuen Spiel an in Spielreihenfolge durch, nur mit Handlungen, die auch ein Spieler hat: laufen, Ausgang benutzen, ansprechen, Klickfläche, Gegenstand benutzen und ausrüsten, kämpfen, Dialog beantworten. Kein `debug_goto`, keine gesetzten Skriptvariablen. Karte #3297, Stand 07.12.2026.
 
 ## Aufruf

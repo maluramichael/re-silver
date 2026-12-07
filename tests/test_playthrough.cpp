@@ -443,9 +443,33 @@ struct Player {
                 600))
             return fail("die Glocke schwingt nicht");
         for (int i = 0; i < delay; ++i) tick();
-        s.story().click_zone(18);
+        if (!click_zone(18)) return false;
         tick();
         return true;
+    }
+
+    // Klickfläche wie ein Spieler (app/game_story.cpp): kein Dialog sperrt die Eingabe, die Fläche gibt es im Raum und
+    // ein Klick auf ihre Mitte trifft sie, innerhalb des Bildausschnitts von 640x480. Liegt sie außerhalb, läuft der
+    // Held erst hin, bis die Kamera sie zeigt.
+    bool click_zone(int type) {
+        if (s.dialog().blocks_input()) return fail("Klickfläche " + num(type) + ": Dialog sperrt die Eingabe");
+        for (const RoomZone& z : s.room().zones) {
+            float x = 0, y = 0, d = 0;
+            if (z.type != type || !s.room().projection.project(z.center, x, y, d)) continue;
+            auto on_screen = [&] {
+                const int sx = int(x) - s.scroll_x(), sy = int(y) - s.scroll_y();
+                return sx >= 0 && sy >= 0 && sx < 640 && sy < 480;
+            };
+            if (!on_screen()) {
+                s.submit(Command::move_to(z.center, true));
+                tick();
+                until([&] { return on_screen() || !s.primary_actor() || !s.primary_actor()->moving(); }, 3000);
+            }
+            if (!on_screen() || zone_at(s, int(x), int(y)) != type) continue;
+            s.story().click_zone(type);
+            return true;
+        }
+        return fail("Klickfläche " + num(type) + " ist in " + s.room().name + " nicht anklickbar");
     }
 
     bool travel(const std::string& room) {
@@ -498,7 +522,7 @@ struct Player {
             tick();
             return until([&] { return !s.primary_actor() || !s.primary_actor()->moving() || !free_now(); }, 3000);
         }
-        if (verb == "zone") return s.story().click_zone(n), true;
+        if (verb == "zone") return click_zone(n);
         if (verb == "talk") return talk(a);
         if (verb == "answer") return ap.yes = a != "no", true;
         if (verb == "heal") return help = a == "on", true;  // Hilfe, nur wo der Kampf-Bot verliert
