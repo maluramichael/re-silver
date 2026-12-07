@@ -1,8 +1,6 @@
 # Keller der Taverne: das Lager steht auf Zustand 6 (Kugeln aus den Türmen und aus dem Palast). Ben beginnt das
 # Gespräch selbst; das Ansprechen von nfatbob merkt sich das Lager beim Verlassen (haven/h_camptp Skript 2), erst dann
 # öffnet der Wirt den Keller (rain/tavern01 Skript 9).
-# HILFE (Heilen): unterwegs sind die Räume zu, bis die Gegner tot sind.
-heal on
 bot on
 travel haven/h_campbt
 go haven/h_camptp
@@ -32,4 +30,3 @@ bot off
 shoot 0 18
 wait 300
 go rain/raythird
-heal off

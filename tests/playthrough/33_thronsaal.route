@@ -1,5 +1,4 @@
-# s_room_3 (Wellen), s_circle, s_link (setzt den Thronsaal auf Zustand 3). HILFE (Heilen).
-heal on
+# s_room_3 (Wellen), s_circle, s_link (setzt den Thronsaal auf Zustand 3).
 equip 16
 go palace/s_room_3
 free 9000

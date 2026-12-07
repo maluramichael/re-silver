@@ -18,7 +18,6 @@ free 6000
 go chains/bridge
 free 9000
 bot on
-heal on
 go chains/hall
 free 9000
 bot off
@@ -88,4 +87,3 @@ door 1
 room winter/palace33 20000
 state verdante/dockside 4 600
 free 40000
-heal off

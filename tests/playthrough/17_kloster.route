@@ -1,7 +1,5 @@
 # Kloster: durch den Sumpf zur Höhle der Mönche. monarea/location ist eine Brücke auf zwei Ebenen (Skript 11): von
 # Westen betreten führen nur die Ausgänge 3 und 0, die Höhle (Ausgang 1) erreicht man über das Kloster von Osten.
-# HILFE (Heilen): unterwegs sind die Räume zu, bis die Gegner tot sind.
-heal on
 go monarea/location
 go monarea/loctomon
 go monarea/monastry
@@ -56,4 +54,3 @@ room verdante/monkcave 6000
 free 20000
 have 61
 look
-heal off

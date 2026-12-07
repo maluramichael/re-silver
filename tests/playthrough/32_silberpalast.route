@@ -1,6 +1,4 @@
 # Silvers Palast: Tore (Wellen, danach öffnet Ausgang 0 nach s_gates Skript 5), Gänge, Treppe.
-# HILFE (Heilen): unterwegs sind die Räume zu, bis die Gegner tot sind.
-heal on
 equip 16
 go palace/s_gates
 free 9000

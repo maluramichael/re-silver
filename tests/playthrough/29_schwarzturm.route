@@ -1,7 +1,5 @@
 # Mit dem Analekt zum schwarzen Turm. black_2 ist wie monarea/location eine Brücke auf zwei Ebenen (Skript je Takt):
 # von black_1 führen nur die Ausgänge 0 und 1, der Weg nach black_3 geht über die Irrgänge zurück in den Raum.
-# HILFE (Heilen): unterwegs sind die Räume zu, bis die Gegner tot sind.
-heal on
 go lmetalon/black_2
 go lmetalon/met_maze
 go lmetalon/met_maz2

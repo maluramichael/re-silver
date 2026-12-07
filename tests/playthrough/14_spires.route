@@ -7,8 +7,6 @@ room spires/entrance 20000
 free
 look
 # Türme des Thadeus: bis zum Fenster, dort liegt nach dem Kampf die Kugel des Lebens (Gegenstand 2).
-# HILFE (Heilen): die Räume sind zu, bis die Gegner tot sind.
-heal on
 equip 16
 bot on
 wait 1500
@@ -42,4 +40,3 @@ loot
 wait 300
 have 69
 look
-heal off

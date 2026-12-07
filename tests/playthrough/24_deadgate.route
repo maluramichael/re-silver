@@ -1,8 +1,6 @@
 # Überfahrt nach Deadgate für 300 Gold (verdante/dockside Skript 20). deadgate/boneyrd3 verlangt einen Gefährten, Jug
 # und Cagen sind seit der Taverne und dem Kloster dabei.
-# HILFE (Heilen): unterwegs sind die Räume zu, bis die Gegner tot sind.
 equip 16
-heal on
 travel verdante/dockside
 free 9000
 talk ncaptain
@@ -30,4 +28,3 @@ free 9000
 take all
 have 102
 state haven/pondend 3 600
-heal off

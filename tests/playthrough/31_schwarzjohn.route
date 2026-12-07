@@ -1,6 +1,4 @@
 # Zurück zu black_3: nach dem Blutfall führt das Teleportfeld nach blacjohn (black_3 Skript 7).
-# HILFE (Heilen).
-heal on
 go lmetalon/boarbody
 free 20000
 go lmetalon/black_3

@@ -1,6 +1,4 @@
 # Atro (Schloss 65 am Gräberfeld von Deadgate): die Königin der Toten bewacht die Kugel des Lichts (Gegenstand 7).
-# HILFE (Heilen): unterwegs sind die Räume zu, bis die Gegner tot sind.
-heal on
 equip 16
 travel deadgate/boneyard
 free 9000
@@ -16,12 +14,10 @@ go atro/atro8
 free 9000
 wait 900
 free 20000
-# Die Königin der Toten. HILFE (Heilen jedes Treffers): ihr Schlag nimmt viel.
-heal full
+# Die Königin der Toten.
 bot on
 attack fdedqueen 20000
 bot off
-heal on
 wait 900
 free 20000
 go atro/atro10
@@ -37,4 +33,3 @@ wait 900
 free 20000
 # Mit der achten Kugel steht das Lager auf Zustand 9.
 state haven/h_camptp 9 600
-heal off

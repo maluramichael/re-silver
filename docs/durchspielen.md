@@ -61,16 +61,7 @@ Weltkarte: sie reist nur zu besuchten Räumen. Die Routen laufen deshalb beim er
 
 ## Hilfen
 
-Einzige Hilfe ist Heilen (`heal on` und `heal full` in den Routen, gekennzeichnet mit "HILFE"). Gegner wurden nicht entfernt, keine Skriptvariable gesetzt. Wie oft wirklich geheilt wurde, gibt der Test am Ende aus; im letzten vollen Lauf (07.12.2026) waren es fünf Heilungen:
-
-| Raum | Heilungen |
-|---|---|
-| gno/screen1 | 1 |
-| gno/screen2 | 1 |
-| spires/la_corri | 1 |
-| chains/chain | 2 |
-
-Die Routen erlauben das Heilen viel weiter (06_keller, 10_winter, 12_spruch bis 34_finale außer 27_metalon, in 26_atro `heal full`), dort greift es in diesem Lauf nicht. Schritte 32 bis 37 samt Endkämpfen und die Königin der Toten kommen ohne eine Heilung aus. Welche Räume Heilung brauchen, verschiebt sich mit dem Verlauf der Kämpfe (ein früherer Lauf auch in rain/raingate). Bedenken: der Bot pariert nicht, und das Heilen kann kurz vor dem Tod auch gar nicht nötig gewesen sein.
+Einzige Hilfe ist Heilen (`heal on`, in der Route als "HILFE" gekennzeichnet), und es steht nur noch in 06_keller: zwei Heilungen im Gewölbe von Gno (je eine in gno/screen1 und gno/screen2, Stand 07.12.2026). David kommt mit 38 von 96 Lebenspunkten an und hat nur zwei Äpfel und ein Gemüse. Ohne die Hilfe stirbt er am Feuerdämon, auch wenn er die Äpfel vorher isst. Gegner wurden nicht entfernt, keine Skriptvariable gesetzt; wie oft geheilt wurde, gibt der Test am Ende aus.
 
 Solange ein Raum zu ist, greift der Testfahrer den nächsten erreichbaren Gegner an (wie ein Spieler mit Klick), der Kampf-Bot ruht dann. Die Übungen im Vorspiel macht der Testfahrer nach den Hinweisen des Spiels, er isst Nahrung unter einem Drittel Leben. Die Glocke am Stadttor zieht er mit `ring <Takte>` nach jedem Rückschwung.
 

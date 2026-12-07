@@ -9,7 +9,6 @@ talk nprof_vel
 free 20000
 look
 # Gold für den Alten in der Taverne: die Truhe in der Bibliothek.
-heal on
 go gno/libarea4
 free 9000
 fight
@@ -18,5 +17,4 @@ wait 300
 free
 look
 go gno/entouter
-heal off
 free 9000
