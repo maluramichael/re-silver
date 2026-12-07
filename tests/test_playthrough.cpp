@@ -46,7 +46,7 @@ namespace {
 
 // Abschnitte in Spielreihenfolge (Dateien in tests/playthrough/).
 const char* const kSections[] = {"01_verdante", "02_dorf", "03_haven", "04_gno", "05_bibliothek", "06_keller",
-                                 "07_sternwarte", "08_rain", "09_karte", "10_kanal", "11_tempel", "12_rattengott", "13_faehre"};
+                                 "07_sternwarte", "08_rain", "09_karte", "10_kanal", "11_tempel", "12_rattengott", "13_faehre", "14_winter"};
 
 std::string num(long long n) { return std::to_string(n); }
 
@@ -478,6 +478,9 @@ struct Player {
             if (f && a.hero)
                 std::printf("         Waffe %d, Schild %d, Fernwaffe %d, Kampfphase %d\n", f->weapon, f->shield,
                             f->ranged, int(f->phase));
+            else if (f && a.enemy && !a.dead)
+                std::printf("         Phase %d, KI %d, bemerkt %d, Ziel %d, Zwang %d, angehalten %d\n", int(f->phase),
+                            int(f->ai), int(f->alarmed), f->target != 0, f->forced != 0, int(f->halted));
         }
         for (const RoomExit& e : s.room().exits)
             std::printf("       Ausgang %d nach %s%s bei %.0f %.0f %.0f\n", e.exit, e.target.c_str(),
