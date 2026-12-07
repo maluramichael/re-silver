@@ -46,7 +46,7 @@ namespace {
 
 // Abschnitte in Spielreihenfolge (Dateien in tests/playthrough/).
 const char* const kSections[] = {"01_verdante", "02_dorf", "03_haven", "04_gno", "05_bibliothek", "06_keller",
-                                 "07_sternwarte", "08_rain", "09_karte", "10_kanal", "11_tempel", "12_rattengott"};
+                                 "07_sternwarte", "08_rain", "09_karte", "10_kanal", "11_tempel", "12_rattengott", "13_faehre"};
 
 std::string num(long long n) { return std::to_string(n); }
 
@@ -209,7 +209,10 @@ struct Player {
             } else {
                 exits = exits_of(r);
             }
+            std::set<int> numbers;
             for (const auto& e : exits) {
+                // Zwei Türflächen mit derselben Nummer (rain/river): der Ausgang führt zur ersten.
+                if (!numbers.insert(e.first).second) continue;
                 if (closed.count({r, e.first}) || first.count(e.second)) continue;
                 first[e.second] = i == 0 ? e.first : first[r];
                 if (e.second == target) return first[e.second];

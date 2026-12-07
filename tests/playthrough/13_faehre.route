@@ -1,0 +1,18 @@
+# Die Kugel der Säure ist geholt. Geldbeutel des erschlagenen nmuscles im Tempel, der Kapitän in der Taverne
+# verkauft für 30 Gold die Dublone des Fährmanns. Der Fährmann fährt noch nicht (erst nach dem Spruch aus Gno).
+# Hilfe: heal on wie in 10_kanal.
+heal on
+go rain/temple
+free 3000
+take 85
+go rain/tavern01
+free 6000
+talk ncaptain
+free
+have 101
+go rain/cld_rd_3
+free 6000
+talk nboatman
+go rain/rain_w
+look
+heal off
