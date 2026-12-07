@@ -1,0 +1,20 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Silver",
+  "system": "PC (Windows)",
+  "wikidata": "Q743803",
+  "type": "port",
+  "status": "playable",
+  "project": "re-silver",
+  "original": {
+    "revision": "1.23 German (GOG build 22789)",
+    "sha1": "c8ec40bd029bb50c34fb9dc049da31e510ac4bcb"
+  },
+  "approach": "Own C++ engine written from the disassembled executable and file formats; reads the game data of the player's own copy.",
+  "targets": ["Windows"],
+  "maintainers": [{ "name": "maluramichael", "link": "https://github.com/maluramichael" }],
+  "links": [{ "label": "Website", "url": "https://malura.de/projekte/re-silver" }],
+  "help": ["playtesting", "bug reports"],
+  "notes": "Alpha. An automated run plays from a new game to the end credits using player commands, with one scripted heal. Not complete: several boss behaviours and the credits screen are still missing. Includes an installer, a launcher and modern controls next to the original ones.",
+  "tags": ["engine-reimplementation", "rpg"]
+}
