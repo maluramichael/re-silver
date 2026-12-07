@@ -1,5 +1,5 @@
-# Winter: durch die Eishöhlen. In icecave4 kommen Wampas den Hang herauf. Danach wartet am Ausgang zum Eisgrab der
-# Endgegner fangus (docs/durchspielen.md), der Lauf hört davor auf.
+# Winter: durch die Eishöhlen. In icecave4 kommen Wampas den Hang herauf. Danach holt der Klick auf das Tor zum
+# Eisgrab den Endgegner fangus (docs/durchspielen.md).
 # Hilfe: heal on wie in 10_kanal.
 heal on
 equip 16
@@ -11,6 +11,18 @@ free 6000
 walk 6000 1600 -6700
 wait 600
 free
+look
+door 1
+wait 100
+free 8000
+look
+attack fangus 20000
+wait 800
+free 8000
+look
+# Nach dem Sieg steht das Tor offen.
+go winter/ice_tomb
+free 8000
 look
 bot off
 heal off

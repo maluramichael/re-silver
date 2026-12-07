@@ -5,9 +5,12 @@
 //   19 apocalypse (0x4556e0): Flug über die Punkte 0x6b8040, Landung, resume_conversation, nach dem Dialog
 //      set_input_system(1), Flug 0x6b8178 und 0x6b82fc, Bodenkampf. Beim ersten Tod (Rückruf 0x456b60) 1
 //      Lebenspunkt: Todesbild, Flug nach 0x6b82d8, 90 Takte, dann weiter; erst der zweite Tod zählt.
+//   6 angus/fangus (0x454960, per 83 in winter/icecave4): er geht zum Ziel des Skripts (Zustand 1), brüllt dort
+//      (Zustand 2, Animation 57) und kämpft dann (3). Bis dahin trifft ihn nichts.
 //   16 dragade (0x4533a0): 1200 über seinem Platz, 600 Takte je 2 herab, Landung, Eingabe 2, Feuer, Abheben,
 //      Feueratem auf fjag, Eingabe 1.
-// Nicht gebaut: die Luftangriffe von apocalypse (Zustände 0xe bis 0x14) und die Flugangriffe von dragade.
+// Nicht gebaut: die Luftangriffe von apocalypse (Zustände 0xe bis 0x14), die Flugangriffe von dragade und die
+// eigenen Angriffe und der Tod von angus (er bewacht in der Exe die Tür, 0x455590, Todesrückruf 0x4555e0).
 #include <algorithm>
 #include <cmath>
 
@@ -27,6 +30,7 @@ struct BossStep {
         Rise,    // a: sofort so viel höher
         Sink,    // a Takte lang je 2 tiefer
         Wait,    // a Takte
+        Walked,  // bis der Gehbefehl des Skripts zu Ende ist
         Resume,  // resume_conversation
         Talked,  // bis kein Dialog läuft
         Input,   // a: set_input_system
@@ -46,6 +50,7 @@ constexpr float kFlySpeed = 32;
 constexpr int32_t kFjag = 0x2f0000;  // Figurnummer des Opfers in spires/window
 // Plätze in den Figurenskripten (belegt an den Daten: drtofly/apctofly, drland/apotolnd, dracfire/apofair, drfirair).
 constexpr int kAnimDie = 38, kAnimTakeOff = 57, kAnimLand = 58, kAnimFire = 59, kAnimAirFire = 131;
+constexpr int kAnimRoar = 57;  // angus
 
 using S = BossStep;
 
@@ -79,11 +84,22 @@ const S kDragadeEntry[] = {
     {S::State, 8},            {S::Input, 1}, {S::End},
 };
 
+const S kAngusEntry[] = {
+    {S::State, 1}, {S::Walked}, {S::State, 2}, {S::Anim, kAnimRoar}, {S::State, 3}, {S::End},
+};
+
 }  // namespace
 
+// 83(Figur, 6): der Auftritt beginnt, ohne den laufenden Gehbefehl abzubrechen.
+void CombatSystem::angus_start(Fighter& f, Actor& a) {
+    f.ai = false;
+    f.alarmed = false;
+    boss_ = {a.handle, kAngusEntry, -1, 1};
+}
+
 // 133 (0x4c97e0, Aufgabe 0x4c9c10), die Skripte rufen es nach dem Tod eines Endgegners: alle 10 Takte stirbt ein
-// lebender Gegner der Art 13 (chartemp.sct Wort 1, am Boden). Andere Arten bleiben leben. Die Aufgabe endet 600 Takte,
-// nachdem kein Gegner mehr lebt.
+// lebender Gegner im Zustand 13 (object_p + 20). Der Anfangszustand steht in chartemp.sct Wort 1, bei Fliegenden 16:
+// sie bleiben leben. Die Aufgabe endet 600 Takte, nachdem kein Gegner mehr lebt.
 void CombatSystem::sweep_tick() {
     if (!sweep_) return;
     bool others = false;
@@ -92,7 +108,8 @@ void CombatSystem::sweep_tick() {
         if (!a || a->dead || a->gone || !a->prefix('f')) continue;
         sweep_ = kSweepIdle;
         const EnemyType* e = db_ && kv.second.enemy_type >= 0 ? db_->enemy(kv.second.enemy_type) : nullptr;
-        if (!e || e->kind != kGroundKind) {
+        // Ohne Gegnertyp (mit 147 angelegt) steht die Figur.
+        if (e && e->kind != kStandingState) {
             others = true;
             continue;
         }
@@ -143,8 +160,12 @@ bool CombatSystem::boss_survives(Fighter& f, Actor& a) {
 // 101 get_char_state_value(Figur, 2) liest den Zustand der KI (Exe 0x451850: Block 2 zu 0xb0 Byte, Wert 0x4c, das ist
 // das Zustandswort der Endgegner). spires/window wartet auf Zustand 4 von dragade.
 bool CombatSystem::boss_state(const Fighter& f, const Actor& a, int32_t& state) const {
+    if (boss_.handle == a.handle) {
+        state = boss_.state;
+        return true;
+    }
     if (boss_kind(f) != kAiDragade) return false;
-    state = boss_.handle == a.handle ? boss_.state : f.ai ? 5 : 0;
+    state = f.ai ? 5 : 0;
     return true;
 }
 
@@ -215,6 +236,7 @@ void CombatSystem::boss_tick() {
             done = elapsed >= st.a;
             break;
         case S::Wait: done = elapsed >= st.a; break;
+        case S::Walked: done = !a->moving(); break;
         case S::Resume: s_->dialog_->resume(); break;
         case S::Talked: done = !s_->dialog_->active(); break;
         case S::Input: s_->input_system_ = st.a; break;

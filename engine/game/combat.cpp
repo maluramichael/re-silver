@@ -1104,11 +1104,12 @@ bool CombatSystem::script_call(uint32_t function, const int32_t* args, size_t ar
         }
         return true;
     // 83(Figur, Art) gibt der Figur ihr Verhalten (0x4515c0, Tabelle 0x6b6e50). Art 2 ist der Feuerdämon
-    // (combat_demon.cpp), 301 (0x458990) lässt ihn auftauchen. Die anderen Arten (Hunde, Gefährten) bleiben bei der
-    // eigenen KI.
+    // (combat_demon.cpp), 301 (0x458990) lässt ihn auftauchen; Art 6 ist fangus (combat_boss.cpp). Die anderen Arten
+    // (Hunde, Gefährten) bleiben bei der eigenen KI.
     case 83:
-        if (!fa(f, a) || argc < 2 || args[1] != 2) return false;
-        demon_bind(*a);
+        if (!fa(f, a) || argc < 2 || (args[1] != 2 && args[1] != 6)) return false;
+        if (args[1] == 2) demon_bind(*a);
+        else angus_start(*f, *a);
         return true;
     case 301:
         if (argc >= 1) demon_appear(args[0]);

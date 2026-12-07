@@ -289,12 +289,20 @@ Vier Raumskripte rufen 133 nach dem Tod eines Endgegners (arena, blacjohn, iceca
 
 Belegt an der Exe (133 = `0x4c97e0`, wiederkehrende Aufgabe `0x4c9c10`):
 
-- Sie geht die Gegnerliste durch. Je 10 Takte stirbt ein lebender Gegner der Art 13 (Figur + 0x14, aus Wort 1 des Eintrags in `chartemp.sct`, gesetzt in `0x451900`): Lebenspunkte 0 und die Todesroutine der Figur.
-- Andere Arten (16 Fliegende) bleiben leben. 600 Takte nach dem letzten lebenden Gegner endet die Aufgabe.
+- Sie geht die Gegnerliste durch. Je 10 Takte stirbt ein lebender Gegner im Zustand 13 (Figur + 0x14, dasselbe Wort wie `object_p + 20`): Lebenspunkte 0 und die Todesroutine der Figur.
+- Den Anfangszustand setzt `0x451900` aus Wort 1 des Eintrags in `chartemp.sct`. Fliegende beginnen in 16 und bleiben leben. 600 Takte nach dem letzten lebenden Gegner endet die Aufgabe.
 
-Eigene Regel: ein Raumwechsel beendet sie. Figuren ohne Gegnertyp (mit 147 angelegt) bleiben leben, ihre Art in der Exe ist nicht geprüft.
+Vereinfacht: statt des laufenden Zustands zählt hier der Anfangszustand der Vorlage; Figuren ohne Vorlage (mit 147 angelegt) gelten als stehend. Eigene Regel: ein Raumwechsel beendet die Aufgabe.
 
-Offen: lebt beim Tod des Feuerdämons noch ein `fwingimp` (Art 16), wartet gno/screen6 auf null Gegner, während der Spieler keine Eingabe hat. Nach der Exe wäre das auch dort so, am Original nicht geprüft. Test `combat_boss_sweep`.
+Offen: lebt beim Tod des Feuerdämons noch ein `fwingimp` (Zustand 16), wartet gno/screen6 auf null Gegner, während der Spieler keine Eingabe hat. Nach der Exe wäre das auch dort so, am Original nicht geprüft. Test `combat_boss_sweep`.
+
+## fangus (Karte 3509)
+
+winter/icecave4 legt `fangus` mit 147 an, schickt ihn zum Tor, gibt ihm mit 83 das Verhalten 6 und wartet, bis 101 mit Feld 2 den KI-Zustand 2 meldet.
+
+Belegt an der Exe (KI-Funktion `0x454960`, Tabelle `0x6b6e50` + 6 * 0xb0): Zustand 1, bis er steht und sein Weg zu Ende ist; Zustand 2 mit Animation 57; danach Zustand 3 (Tür bewachen). Bis Zustand 3 ist er gesperrt (Merker 0x8800000).
+
+Nicht gebaut: das Bewachen der Tür (Zustände 3 und 4, `0x455590`, Wurf `0x499600`, Rundschlag `0x471ea0`) und der eigene Tod (Zustände 6 bis 8, Rückruf `0x4555e0`). Er kämpft nach dem Auftritt mit der eigenen KI und stirbt wie andere Gegner. Test `combat_fangus`.
 
 ## Laufgruppen (Karte 3467)
 

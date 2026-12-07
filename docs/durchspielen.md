@@ -32,11 +32,11 @@ Der Lauf geht durch die Kanäle zum Tempel und zum Rattengott (erste Kugel, Säu
 | 11_tempel | Zwischenszene im Tempel, Wellen aus den Türen, Chronist | rain/temple |
 | 12_rattengott | Rattengott, Kugel der Säure aufheben | rain/ratunder |
 | 13_faehre | Geldbeutel, Dublone vom Kapitän, erstes Gespräch mit dem Fährmann | rain/rain_w |
-| 14_winter | Eishöhlen, Wampas am Hang | winter/icecave4 |
+| 14_winter | Eishöhlen, Wampas am Hang, Endgegner fangus | winter/ice_tomb |
 
 ## Wo es hängt
 
-winter/icecave4: wer am Ausgang zum Eisgrab klickt, startet den Endgegner fangus. Sein Skript wartet auf den KI-Zustand 2 (101 mit Feld 2), dazu 83 mit Verhalten 6. Die Engine kennt nur die Auftritte von apocalypse und dragade (`game/combat_boss.cpp`), die Zwischenszene endet nicht.
+Im Lauf hängt nichts, die Route endet in winter/ice_tomb hinter dem Endgegner fangus (Karte #3509, `docs/module-kampf.md`). Ab da ist noch nichts gefahren.
 
 Davon hängt der weitere Weg in Rain ab (belegt an den Skripten): winter/icecave4 setzt gno/entrance auf Zustand 4, dort gibt der Professor den Spruch (gno/entrance Skript 17 setzt rain/cld_rd_3 auf Zustand 3), erst dann fährt der Fährmann zum Turm des Thadeus. Andere Wege zu weiteren Kugeln (haven/dig, verdante/mill1, Deadgate und Atro, Chains) sind noch nicht untersucht.
 
@@ -76,6 +76,7 @@ Adressen beziehen sich auf die GOG-Exe 1.23. Belegt heißt: an der Exe gelesen u
 | rain/temple, zweite Welle und Chronist fehlen | der verbündete Großvater zählte als Gegner | 0x4c8060, 0x506700 |
 | rain/ratunder, Kampf endet nicht | 166 (Befehlsliste auf Halt) fehlte | 0x4683e0 |
 | rain/ratunder, Kugeln werden nicht gezählt | 66 fehlte | 0x4f22f0 |
+| winter/icecave4, Zwischenszene mit fangus endlos | 83 mit Verhalten 6 und 101 mit Feld 2 fehlten | 0x454960 |
 | winter/icecave4, Kampf am Hang ohne Treffer | in der Ebene in Reichweite, in der Höhe nicht: niemand ging näher heran | eigene Regel |
 
 ## Gno (Karte #3503)
@@ -91,7 +92,7 @@ Vermutet oder vereinfacht: Aussehen des Blitzes (Zacken, Farben); die Exe stellt
 
 ## Offen
 
-- winter/icecave4: Auftritt von fangus fehlt (oben). Freie Phase (sieben Kugeln), Metalon, Palast, Abspann: noch nicht gefahren.
+- fangus bewacht in der Exe die Tür und hat eigene Angriffe und einen eigenen Tod; hier kämpft er mit der eigenen KI. Freie Phase (sieben Kugeln), Metalon, Palast, Abspann: noch nicht gefahren.
 - Befehlslisten: Opcode 34 braucht 149 (Figurenton, nicht umgesetzt), Opcode 27 spielt nur das Sprungbild und versetzt die Figur nicht.
 - Eine Kugel im Rucksack wird jetzt der Magie gemeldet (eigene Lösung). Der Lauf zaubert nicht, das ist ungeprüft; abgegebene Kugeln (97, 142) bleiben bekannt.
 - Befehlslisten: Opcode 37 (aufheben) geht sofort weiter, die Exe wartet, bis der Gegenstand nicht mehr am Boden liegt (0x467e50).

@@ -160,6 +160,37 @@ SILVER_TEST_DATA(combat_fire_demon) {
           "er ruft einen Imp");
 }
 
+// fangus in winter/icecave4: 83(x, 6) und 101(x, 2), auf Zustand 2 wartet das Raumskript (Karte 3509). Der ganze Kampf
+// steht im Durchspiel-Lauf (14_winter).
+SILVER_TEST_DATA(combat_fangus) {
+    GameData data(game_dir);
+    GameSession s(data);
+    s.start_in(GameSession::kHomeRoom);
+    s.tick();
+    CombatSystem* cs = s.combat();
+    int32_t type = -1;
+    for (const EnemyType& e : cs->database()->enemies)
+        if (e.ai_kind == 16 && e.character >= 0) type = e.id;  // Ersatzfigur mit Animation 57 (angus hat keine Vorlage)
+    const int32_t angus = type >= 0 ? cs->spawn_enemy(type, 0, s.primary_actor()->position, 0) : 0;
+    check(angus != 0, "Ersatzfigur angelegt");
+    if (!angus) return;
+    const int32_t bind[] = {angus, 6}, ask[] = {angus, 2};
+    int32_t state = 0;
+    check(cs->script_call(83, bind, 2, state), "83 mit Verhalten 6 bedient");
+    check(cs->script_call(101, ask, 2, state) && state == 1, "Zustand 1: er geht");
+    DamageInfo hit;
+    hit.source = s.primary_actor()->handle;
+    hit.amount = 1;
+    check(!cs->take_damage(angus, hit).valid, "im Auftritt trifft ihn nichts");
+    std::set<int32_t> seen;
+    for (int i = 0; i < 400 && cs->intro_running(); ++i) {
+        s.tick();
+        if (cs->script_call(101, ask, 2, state)) seen.insert(state);
+    }
+    check(seen.count(2) == 1, "das Skript sieht Zustand 2");
+    check(!cs->intro_running() && cs->fighter(angus)->ai, "danach kämpft er");
+}
+
 // 133 nach einem Endgegner: Gegner am Boden sterben, fliegende bleiben (Exe 0x4c9c10).
 SILVER_TEST_DATA(combat_boss_sweep) {
     GameData data(game_dir);

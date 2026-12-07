@@ -132,8 +132,8 @@ public:
     static constexpr int kApproachTicks = 120;      // Spieler-Angriff mit Annähern verfällt nach 6 s
     static constexpr float kAutoTargetCone = 60;    // automatisches Ziel: ±60 Grad vor dem Helden
     static constexpr float kRangedReach = 2500;     // Fernkampf
-    // 133 (belegt an der Exe, kein eigener Wert): Abstand der Tode, Auslauf ohne Gegner, Art der Gegner am Boden.
-    static constexpr int kSweepTicks = 10, kSweepIdle = 600, kGroundKind = 13;
+    // 133 (belegt an der Exe, kein eigener Wert): Abstand der Tode, Auslauf ohne Gegner, Zustand "steht".
+    static constexpr int kSweepTicks = 10, kSweepIdle = 600, kStandingState = 13;
 
     CombatSystem() = default;
 
@@ -246,11 +246,12 @@ private:
     void demon_appear(int32_t handle);
     void demon_tick();
     bool demon_untouchable(int32_t handle) const;
-    // 133 nach dem Tod eines Endgegners (engine/game/combat_boss.cpp): die übrigen Gegner am Boden sterben.
+    // 133 nach dem Tod eines Endgegners (engine/game/combat_boss.cpp): die übrigen stehenden Gegner sterben.
     void sweep_tick();
     // Endgegner (engine/game/combat_boss.cpp): ai_kind, sonst 0. Während eines Auftritts ist er unverwundbar.
     int boss_kind(const Fighter& f) const;
     void boss_start(Fighter& f, Actor& a, const BossStep* steps);
+    void angus_start(Fighter& f, Actor& a);  // 83(x, 6)
     // fn_2 auf einen Endgegner: sein Auftritt beginnt, true wenn es einer ist.
     bool boss_released(Fighter& f, Actor& a);
     // Er stirbt: true, wenn er noch ein Leben hat.
