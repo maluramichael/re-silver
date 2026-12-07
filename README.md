@@ -3,6 +3,7 @@
 <!-- links:start -->
 [![Support me on Ko-fi](https://malura.de/assets/badge/kofi.svg)](https://malura.de/go/kofi?ref=re-silver)
 [![Check out my page](https://malura.de/assets/badge/malura.svg)](https://malura.de/go/site?ref=re-silver)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 <!-- links:end -->
 
 A from-scratch engine for Silver, the action RPG by Spiral House (Infogrames, 1999), written in C++ for Windows XP. It reads the original game data and reimplements the game. It contains no code from the original executable, uses no hooks and loads none of the original DLLs.
@@ -122,7 +123,7 @@ Format knowledge comes from the projects listed in [THIRD_PARTY.md](THIRD_PARTY.
 
 ## License
 
-Apache-2.0, see [LICENSE](LICENSE). Silver is a trademark of its owners; this project is not affiliated with them.
+Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). Please credit Michael Malura ([malura.de](https://malura.de)) when you use this code. Silver is a trademark of its owners; this project is not affiliated with them.
 
 ## More reverse engineering projects
 

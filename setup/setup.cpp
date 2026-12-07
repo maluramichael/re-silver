@@ -163,6 +163,10 @@ bool install(const std::wstring& game, bool desktop, std::wstring& err) {
         err = L"Could not write " + launcher + L". Is the launcher still running? Close it and try again.";
         return false;
     }
+    if (!write_payload(dir + L"\\LICENSE.txt", IDR_LICENSE) || !write_payload(dir + L"\\NOTICE.txt", IDR_NOTICE)) {
+        err = L"Could not write the license files to " + dir + L".";
+        return false;
+    }
     const std::wstring launcher_ini = dir + L"\\launcher.ini";
     if (!exists(launcher_ini)) WritePrivateProfileStringW(L"launcher", L"game", game.c_str(), launcher_ini.c_str());
     // Kopie des Setups zum Deinstallieren (Apps-Eintrag). Läuft das Setup schon von dort, bleibt es.
@@ -214,6 +218,8 @@ bool uninstall(std::wstring& err) {
     }
     DeleteFileW((dir + L"\\" + kLauncherName).c_str());
     DeleteFileW((dir + L"\\silver.log").c_str());
+    DeleteFileW((dir + L"\\LICENSE.txt").c_str());
+    DeleteFileW((dir + L"\\NOTICE.txt").c_str());
     DeleteFileW((start_menu_dir() + L"\\" + kLinkName).c_str());
     RemoveDirectoryW(start_menu_dir().c_str());
     DeleteFileW(desktop_link().c_str());

@@ -10,3 +10,6 @@
 #define IDR_PAYLOAD 2000
 // re-silver-launcher.exe als zweite Payload
 #define IDR_LAUNCHER 2001
+// LICENSE und NOTICE des Repos, liegen nach der Installation neben der Exe
+#define IDR_LICENSE 2002
+#define IDR_NOTICE 2003
