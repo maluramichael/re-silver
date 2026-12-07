@@ -123,8 +123,8 @@ struct RoomAnim {
     int frames = 0;  // aus dem SMK-Kopf
     double frame_ms = 100;
     // Viertes Argument von 160: Satz im Datenabschnitt, Wort 0 steuert (vermutet, gno/teleroom "teleseat": das Skript
-    // setzt es auf 1 und wartet auf -1): 0 = wartet auf dem ersten Bild, 1 = spielt, die Logik schreibt -1, wenn eine
-    // Animation ohne Wiederholung zu Ende ist. 0 = ohne Satz (spielt sofort).
+    // setzt es auf 1 und wartet auf -1): 0 = steht auf dem laufenden Bild (von Anfang an: dem ersten), sonst spielt
+    // sie, die Logik schreibt -1, wenn eine Animation ohne Wiederholung zu Ende ist. flag_ptr 0 = ohne Satz.
     int32_t flag_ptr = 0;
     bool paused = false;
     // Takt des letzten Bildwechsels (Spielstand ab Version 14). In dieser Reihenfolge schreibt die Darstellung in den

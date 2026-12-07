@@ -1,1 +1,29 @@
-# noch leer
+# Silvers Palast: Tore (Wellen, danach öffnet Ausgang 0 nach s_gates Skript 5), Gänge, Treppe.
+# HILFE (Heilen): unterwegs sind die Räume zu, bis die Gegner tot sind.
+heal on
+equip 16
+go palace/s_gates
+free 9000
+go palace/s_cori_1
+free 9000
+go palace/s_room_1
+free 9000
+go palace/s_stway
+free 9000
+go palace/s_cori_2
+free 9000
+go palace/s_room_2
+free 9000
+# Das Tastenrätsel: je eine Taste aus 18/19 (linke Seite) und 20/21 (rechte, danach zwei Gegner). Welche des
+# Paars, tauscht nur die Plätze der beiden Helden (Skript 6).
+zone 18
+wait 600
+free 9000
+zone 20
+wait 600
+free 9000
+# Die beiden stehen oben auf Simsen: nur Zauber treffen.
+cast 3 fflayer
+cast 3 fiwarrior
+wait 900
+free 9000

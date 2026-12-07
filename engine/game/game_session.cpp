@@ -803,7 +803,6 @@ void GameSession::update_control_char() {
 }
 
 int64_t RoomAnim::pictures(int64_t tick) const {
-    if (paused) return 1;  // wartet: erstes Bild
     const double ms = double(tick - start_tick) * 1000.0 / kTicksPerSecond;
     const int64_t n = int64_t(ms / std::max(1.0, frame_ms)) + 1;
     return loop ? n : std::min<int64_t>(n, std::max(1, frames));
@@ -818,8 +817,8 @@ std::vector<const RoomAnim*> GameSession::room_anims_in_draw_order() const {
     return order;
 }
 
-// Steuersatz der Raumanimationen (RoomAnim::flag_ptr): Wort 0 gleich 1 startet eine wartende, -1 meldet das Ende
-// (game/story.h); Wort 1 ist das laufende Bild (Exe 0x506f10; palace/s_throne wartet auf Bild 49 von blood_a,
+// Steuersatz der Raumanimationen (RoomAnim::flag_ptr): solange Wort 0 gleich 0 ist, steht die Animation auf ihrem
+// Bild, auch mitten im Ablauf (Exe 0x506f10; palace/s_room_2 hält so auf Bild 2 an), -1 meldet das Ende; Wort 1 ist das laufende Bild (Exe 0x506f10; palace/s_throne wartet auf Bild 49 von blood_a,
 // rain/adesew02 auf 149).
 void GameSession::update_room_anim_flags() {
     if (!vm_->loaded()) return;
@@ -830,13 +829,15 @@ void GameSession::update_room_anim_flags() {
             ++r.start_tick;
             continue;
         }
-        if (r.pictures(tick_ + 1) != r.pictures(tick_)) r.drawn_tick = tick_ + 1;  // tick_ + 1: Stand nach diesem Takt
-        if (!r.flag_ptr || !vm_->is_data_address(r.flag_ptr)) continue;
-        const int32_t v = vm_->read_word(r.flag_ptr, 0);
+        const bool controlled = r.flag_ptr && vm_->is_data_address(r.flag_ptr);
+        const int32_t v = controlled ? vm_->read_word(r.flag_ptr, 0) : 1;
+        r.paused = v == 0;
         if (r.paused) {
-            if (v == 1) r.paused = false, r.start_tick = tick_;
+            ++r.start_tick;
             continue;
         }
+        if (r.pictures(tick_ + 1) != r.pictures(tick_)) r.drawn_tick = tick_ + 1;  // tick_ + 1: Stand nach diesem Takt
+        if (!controlled) continue;
         const double ms = double(tick_ + 1 - r.start_tick) * 1000.0 / kTicksPerSecond;
         if (r.frames > 0 && r.frame_ms > 0 && vm_->is_data_address(r.flag_ptr + 4)) {
             const int frame = int(ms / r.frame_ms);
