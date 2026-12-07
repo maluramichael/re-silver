@@ -81,7 +81,9 @@ constexpr int kOrbUsesPerLevel[2] = {20, 60};     // Einsätze bis Stufe 2 und 3
 constexpr int kXpPerEnemyLevel = 10;
 int xp_for_kill(const CharStats& enemy);
 int xp_for_level(int level);                       // nötige Gesamterfahrung für diese Stufe (Stufe 1: 0)
-CharStats level_up(const CharStats& s);            // Werte nach einem Aufstieg
+// Werte einer Figur auf Stufe `level` (höchstens 16) aus ihren Grundwerten, belegt an der Exe (0x48bea0):
+// hp_growth 0.42 Helden, 0.352 Gegner und Nebenfiguren, 0 = keine Steigerung.
+CharStats stats_at_level(const CharStats& base, int level, float hp_growth);
 int orb_level(int uses);                           // 0 bis 2
 
 // Übersicht für das Log (-gamedata rules).

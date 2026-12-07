@@ -1051,22 +1051,22 @@ bool CombatSystem::script_call(uint32_t function, const int32_t* args, size_t ar
         if (fa(f, a) && argc >= 2)
             result = f->weapon == args[1] || f->shield == args[1] || f->ranged == args[1] ? 1 : 0;
         return true;
-    case 266: {  // set_char_lvl(Figur, Stufe): Werte über rules::level_up anheben
+    case 266: {  // set_char_lvl(Figur, Stufe), belegt an der Exe (0x48bea0): Werte aus den Grundwerten, Leben und Magie voll
         if (!fa(f, a) || argc < 2) return true;
-        CharStats s = stats(*a);
-        const int hp_before = s.hp;
-        int guard = 0;
-        while (s.level < args[1] && guard++ < 30) s = rules::level_up(s);
+        const CharStats base = f->info && f->info->has_stats ? f->info->stats : stats(*a);
+        const CharStats s = rules::stats_at_level(base, args[1], a->hero || a->prefix('h') ? 0.42f
+                                                                : a->prefix('f') || a->prefix('n') ? 0.352f : 0.0f);
         set_stat(*a, 4, s.level);
         set_stat(*a, 8, s.strength);
         set_stat(*a, 12, s.dexterity);
         set_stat(*a, 16, s.ranged);
         set_stat(*a, 20, s.wisdom);
         set_stat(*a, 24, s.constitution);
-        a->hp_max += std::max(0, s.hp - hp_before);
         set_stat(*a, 32, s.magic);
-        set_hp(*a, s.hp);
-        a->mp_max = std::max(a->mp_max, s.magic);
+        set_stat(*a, 44, s.armour);
+        a->hp_max = std::max(1, s.hp);
+        if (!a->dead) set_hp(*a, a->hp_max);
+        a->mp = a->mp_max = s.magic;
         return true;
     }
     default: return false;

@@ -92,16 +92,21 @@ int xp_for_level(int level) {
     return 100 * (level - 1) * level;  // 200, 600, 1200, ...
 }
 
-CharStats level_up(const CharStats& s) {
-    CharStats n = s;
-    n.level = s.level + 1;
-    n.strength += 2;
-    n.dexterity += 2;
-    n.ranged += 2;
-    n.wisdom += 2;
-    n.constitution += 2;
-    n.hp += std::max(5, s.constitution / 4);
-    n.magic += std::max(2, s.wisdom / 5);
+CharStats stats_at_level(const CharStats& base, int level, float hp_growth) {
+    CharStats n = base;
+    n.level = std::min(level, 16);
+    if (hp_growth <= 0) return n;
+    float str = float(base.strength), dex = float(base.dexterity), rng = float(base.ranged), wis = float(base.wisdom),
+          con = float(base.constitution), hp = float(base.hp), mag = float(base.magic), arm = float(base.armour);
+    for (int i = 1; i < n.level; ++i) {
+        str += str * 0.3f, dex += dex * 0.3f, rng += rng * 0.2f, wis += wis * 0.3f, con += con * 0.2f;
+        hp += hp * hp_growth;
+        mag += mag * 0.1f + wis * 0.125f;
+        arm += arm * 0.6f;
+    }
+    auto whole = [](float v) { return int(v + 0.5f); };
+    n.strength = whole(str), n.dexterity = whole(dex), n.ranged = whole(rng), n.wisdom = whole(wis);
+    n.constitution = whole(con), n.hp = whole(hp), n.magic = whole(mag), n.armour = whole(arm);
     return n;
 }
 

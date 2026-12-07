@@ -183,7 +183,7 @@ Das Original ist nicht belegbar: das Handbuch beschreibt nur die Bedienung, die 
 | Kugelstufe | Stufe 2 nach 20, Stufe 3 nach 60 Einsätzen | Handbuch S. 13, Zahlen eigene Regel |
 | Erfahrung, Aufstieg | 10 x Gegnerstufe je Sieg, Stufe n ab 100 x (n - 1) x n; je Stufe +2 auf alle Werte, HP + CONSTITUTION / 4, Magie + WISDOM / 5 | eigene Regel, siehe unten |
 
-Erfahrung: Das Handbuch kennt keine Erfahrungspunkte der Helden. Die Raumskripte setzen Stufen selbst mit `set_char_lvl` (266): feste Stufen 1, 3, 5, 8, 12, 14, 15 in 25 Räumen (`ScriptRefs::levels`; belegt, dass die Aufrufe so dastehen; vermutet, dass das die Stufe der Helden an Stellen der Geschichte ist). Die Erfahrungsregel ist darum nur ein Vorschlag für die Spiellogik; `level_up` liefert die Werte nach einem Aufstieg, egal ob er aus dem Skript oder aus Erfahrung kommt.
+Erfahrung: Das Handbuch kennt keine Erfahrungspunkte der Helden. Die Raumskripte setzen Stufen selbst mit `set_char_lvl` (266): feste Stufen 1, 3, 5, 8, 12, 14, 15 in 25 Räumen (`ScriptRefs::levels`; belegt, dass die Aufrufe so dastehen; vermutet, dass das die Stufe der Helden an Stellen der Geschichte ist). Die Werte einer Stufe rechnet `rules::stats_at_level` wie die Exe (0x48bea0, belegt): je Stufe Stärke, Geschick und Weisheit mal 1,3, Fernkampf und Ausdauer mal 1,2, Leben mal 1,42 (Helden) oder 1,352 (Gegner), Rüstung mal 1,6, Magie mal 1,1 plus ein Achtel der Weisheit; Leben und Magie sind danach voll.
 
 ## Ansicht und Bildbelege
 
