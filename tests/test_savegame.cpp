@@ -387,6 +387,17 @@ SILVER_TEST(settings_ini) {
     check(parse_settings("[ablauf]\nintro=ja\n", &ow).skip_intro && ow.empty(),
           "alter Schlüssel intro= stört nicht und meldet nichts");
 
+    // Karte 3520: Original-Modus schaltet die Zusätze ab, ohne die gespeicherten Werte zu ändern.
+    Settings om;
+    om.controls = Settings::ControlScheme::Modern;
+    check(om.save_allowed() && om.intro_skipped() && om.modern_controls(), "ohne Original-Modus gelten die Zusätze");
+    om.original_mode = true;
+    check(!om.save_allowed() && !om.intro_skipped() && !om.modern_controls() && !skip_startup_movies(om, false, false),
+          "Original-Modus: Speichern nur beim Chronisten, Startfilme, klassische Steuerung");
+    const Settings reread = parse_settings(format_settings(om));
+    check(reread == om && reread.save_anywhere && reread.skip_intro,
+          "originalmodus gespeichert, eigene Werte erhalten");
+
     w.clear();
     const Settings g =
         parse_settings("[x]\nhelligkeit=250\nlautstaerke_musik=abc\nunbekannt=1\nkaputt\n; kommentar\n", &w);

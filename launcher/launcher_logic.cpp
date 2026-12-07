@@ -106,6 +106,7 @@ const Covered kIniKeys[] = {
     {"lautstaerke_musik", "music_volume"},
     {"lautstaerke_sprache", "speech_volume"},
     {"skipintro", "skip_intro"},
+    {"originalmodus", "original_mode"},
     {"speichern_ueberall", "save_anywhere"},
     {"steuerung", "controls"},
     {"fenster_faktor", "window_scale"},

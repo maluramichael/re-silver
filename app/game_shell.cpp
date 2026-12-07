@@ -310,7 +310,7 @@ int run_game() {
     // die Uhr bestimmt nur, wie viele Takte fällig sind. Der Zähler läuft auch, wenn die Spiellogik steht.
     re::Timeline clock(kTicksPerSecond, 10);
     ShellFlow flow;
-    flow.set_save_allowed(settings.save_anywhere);
+    flow.set_save_allowed(settings.save_allowed());
     if (opt.direct)
         flow.new_game();
     else
@@ -377,7 +377,7 @@ int run_game() {
         brightness_table(settings.brightness, lut);
         if (device) apply_audio_settings(settings, *device);
         if (game) game->set_energy_bars(settings.energy_always);
-        if (game) game->set_modern_controls(settings.controls == Settings::ControlScheme::Modern, opt.magic_modern);
+        if (game) game->set_modern_controls(opt.controls == "modern" || settings.modern_controls(), opt.magic_modern);
         persist_settings();
     };
     auto open_page = [&](ui::SaveLoadPage::Mode m) {
@@ -405,7 +405,7 @@ int run_game() {
     };
     auto configure = [&](GameView& v) {
         v.set_energy_bars(settings.energy_always);
-        v.set_modern_controls(settings.controls == Settings::ControlScheme::Modern, opt.magic_modern);
+        v.set_modern_controls(opt.controls == "modern" || settings.modern_controls(), opt.magic_modern);
         v.set_combat_bot(opt.combat_bot);
         v.set_autopilot(opt.autopilot);
         v.set_speed(opt.speed);

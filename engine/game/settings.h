@@ -31,6 +31,7 @@ struct Settings {
     int sfx_volume = 100, music_volume = 100, speech_volume = 100;  // 0..100, ganz links = aus (Handbuch S. 5)
 
     // Eigene Zusätze
+    bool original_mode = false;  // alle Abweichungen aus, die eigenen Werte darunter bleiben gespeichert
     bool skip_intro = true;     // Firmenlogo und Intro (info.avi, intro.avi) beim Start überspringen, Vorgabe an; aus =
                                 // wie im Original. Esc oder Klick überspringt einen laufenden Film immer
     bool save_anywhere = true;  // Speichern im Spielmenü (Original: nur beim Chronisten, Handbuch S. 4)
@@ -44,6 +45,10 @@ struct Settings {
     Aspect aspect = Aspect::Classic4x3;           // vorbereitet
     Filter filter = Filter::Pixel;                // vorbereitet
 
+    // Was wirklich gilt: im Original-Modus Speichern nur beim Chronisten, Startfilme, klassische Steuerung.
+    bool save_allowed() const { return save_anywhere && !original_mode; }
+    bool intro_skipped() const { return skip_intro && !original_mode; }
+    bool modern_controls() const { return controls == ControlScheme::Modern && !original_mode; }
     bool subtitles() const { return dialogue != Dialogue::Speech; }
     bool speech() const { return dialogue != Dialogue::Text; }
     bool operator==(const Settings& o) const;

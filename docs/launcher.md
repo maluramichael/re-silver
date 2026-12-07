@@ -17,6 +17,7 @@ Stand 07.12.2026. `re-silver-launcher.exe` (Quelle `launcher/`) ist das Fenster,
 |---|---|---|
 | Game | Silver folder, Browse | `-data`, Prüfung wie im Setup (`check_game_dir`) |
 | Game | Skip the intro movies | `skipintro` in silver.ini (Vorgabe an) |
+| Game | Original mode | `originalmodus` in silver.ini: Speichern nur beim Chronisten, Startfilme laufen, klassische Steuerung; die eigenen Werte bleiben gespeichert (Karte 3520, `Settings::save_allowed`, `intro_skipped`, `modern_controls`). `-controls` und `-skipintro` auf der Kommandozeile gehen vor |
 | Game | Allow saving anywhere | `speichern_ueberall` |
 | Game | Energy bars, Auto weapon change, Pie menu closes, Left hand mouse, Dialogue, Brightness | die Optionen aus dem Handbuch S. 5 (silver.ini) |
 | Graphics | Window mode (Fenster, randlos, Vollbild mit Moduswechsel) | `fullscreen`, `fullscreen_exclusive` |
@@ -38,7 +39,7 @@ Was die Schalter tun: `docs/module-ablauf.md` und `app/game_shell.h`.
 - Einstellung in silver.ini: Element in `launcher/launcher.cpp` (`build_controls`, `settings_to_controls`, `controls_to_settings`) und Zeile in `kIniKeys`.
 - Der Test `launcher_covers_engine` liest alle `== "-name"` in `app/*.cpp` und alle `key == "..."` in `engine/game/settings.cpp` und wird rot, wenn etwas weder ein Bedienelement noch eine Ausnahme mit Grund hat (Betrachter-Modi, vorbereitete Schlüssel ohne Wirkung). Gegenprobe im selben Test.
 
-Noch ohne Bedienelement, weil es die Einstellung in der Engine noch nicht gibt: Original-Modus (alle Abweichungen vom Original aus), Auflösung und Seitenverhältnis (in `Settings` nur vorbereitet), Filter, Mods.
+Noch ohne Bedienelement, weil es die Einstellung in der Engine noch nicht gibt: Auflösung und Seitenverhältnis (in `Settings` nur vorbereitet), Filter, Mods.
 
 ## Prüfen
 

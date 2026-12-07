@@ -37,6 +37,7 @@ enum Id {
     IDC_BROWSE,
     IDC_STATUS,
     IDC_SKIPINTRO,
+    IDC_ORIGINAL,
     IDC_SAVEANY,
     IDC_DIALOGUE,
     IDC_ENERGY,
@@ -207,6 +208,7 @@ void build_controls() {
     combo(0, IDC_DIALOGUE, 90, 210, 140, {L"Text", L"Speech", L"Text and speech"});
     label(0, L"Brightness:", 250, 214, 70);
     trackbar(0, IDC_BRIGHT, 320, 206, 170);
+    check(0, IDC_ORIGINAL, L"Original mode (no additions: save at the chronicler, intro, classic controls)", 12, 240);
     // Reiter 1: Grafik
     label(1, L"Window mode:", 12, 16, 100);
     combo(1, IDC_WINMODE, 120, 12, 220, {L"Window", L"Borderless fullscreen", L"Fullscreen (changes screen mode)"});
@@ -279,6 +281,7 @@ void game_status() {
 void settings_to_controls() {
     const Settings& s = g.settings;
     set_check(IDC_SKIPINTRO, s.skip_intro);
+    set_check(IDC_ORIGINAL, s.original_mode);
     set_check(IDC_SAVEANY, s.save_anywhere);
     set_check(IDC_ENERGY, s.energy_always);
     set_check(IDC_AUTOWEAPON, s.auto_change_weapons);
@@ -299,6 +302,7 @@ void settings_to_controls() {
 void controls_to_settings() {
     Settings& s = g.settings;
     s.skip_intro = checked(IDC_SKIPINTRO);
+    s.original_mode = checked(IDC_ORIGINAL);
     s.save_anywhere = checked(IDC_SAVEANY);
     s.energy_always = checked(IDC_ENERGY);
     s.auto_change_weapons = checked(IDC_AUTOWEAPON);

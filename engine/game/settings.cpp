@@ -91,10 +91,10 @@ bool Settings::operator==(const Settings& o) const {
            auto_change_weapons == o.auto_change_weapons && dialogue == o.dialogue &&
            left_hand_mouse == o.left_hand_mouse && sfx_volume == o.sfx_volume && music_volume == o.music_volume &&
            speech_volume == o.speech_volume && skip_intro == o.skip_intro && save_anywhere == o.save_anywhere &&
-           controls == o.controls && window_scale == o.window_scale && fullscreen == o.fullscreen &&
-           fullscreen_exclusive == o.fullscreen_exclusive && integer_scaling == o.integer_scaling &&
-           blur_borders == o.blur_borders && output_width == o.output_width && output_height == o.output_height &&
-           aspect == o.aspect && filter == o.filter;
+           controls == o.controls && original_mode == o.original_mode && window_scale == o.window_scale &&
+           fullscreen == o.fullscreen && fullscreen_exclusive == o.fullscreen_exclusive &&
+           integer_scaling == o.integer_scaling && blur_borders == o.blur_borders && output_width == o.output_width &&
+           output_height == o.output_height && aspect == o.aspect && filter == o.filter;
 }
 
 Settings parse_settings(const std::string& text, std::vector<std::string>* warnings) {
@@ -157,6 +157,8 @@ Settings parse_settings(const std::string& text, std::vector<std::string>* warni
         }  // alter Schlüssel (play_intro, umgekehrt): ignoriert, gilt skipintro
         else if (key == "skipintro")
             set_bool(s.skip_intro);
+        else if (key == "originalmodus")
+            set_bool(s.original_mode);
         else if (key == "speichern_ueberall")
             set_bool(s.save_anywhere);
         else if (key == "steuerung") {
@@ -233,7 +235,7 @@ Settings parse_settings(const std::string& text, std::vector<std::string>* warni
 }
 
 bool skip_startup_movies(const Settings& s, bool force_skip, bool force_play) {
-    return force_play ? false : force_skip || s.skip_intro;
+    return force_play ? false : force_skip || s.intro_skipped();
 }
 
 std::string format_settings(const Settings& s) {
@@ -254,6 +256,7 @@ std::string format_settings(const Settings& s) {
     o << "lautstaerke_sprache=" << s.speech_volume << "\r\n";
     o << "[ablauf]\r\n";
     o << "skipintro=" << yn(s.skip_intro) << "\r\n";
+    o << "originalmodus=" << yn(s.original_mode) << "\r\n";
     o << "speichern_ueberall=" << yn(s.save_anywhere) << "\r\n";
     o << "[steuerung]\r\n";
     o << "steuerung=" << (s.controls == Settings::ControlScheme::Modern ? "modern" : "klassisch") << "\r\n";
