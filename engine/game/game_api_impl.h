@@ -197,10 +197,10 @@ public:
     int32_t fn_38() override;                                                                // end_game
     int32_t fn_11() override;                                                                // show_map
     int32_t fn_52(int32_t char_ptr) override;
-    int32_t create_char_game_history_link(int32_t char_ptr) override;                        // 51
-    int32_t fn_68() override;                                                                // clear_char_history
-    int32_t fn_221() override;                                                               // restore_char_history
-    int32_t fn_248(int32_t item_type, int32_t duration) override;                            // show_item_received
+    int32_t create_char_game_history_link(int32_t char_ptr) override;  // 51
+    int32_t fn_68() override;                                          // clear_char_history
+    int32_t fn_221() override;                                         // restore_char_history
+    int32_t fn_248(int32_t item_type, int32_t duration) override;      // show_item_received
 
     // ---- Sonstiges ----
     int32_t get_input_sys() override;

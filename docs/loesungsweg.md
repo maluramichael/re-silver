@@ -1,6 +1,6 @@
 # Lösungsweg: vom neuen Spiel bis zum Abspann
 
-Stand 07.12.2026, GOG-Fassung 1.23 deutsch. Grundlage für den Durchspiel-Test (`docs/durchspielen.md`). Nichts hiervon wurde für dieses Dokument gestartet oder gefahren.
+Stand 07.12.2026, GOG-Fassung 1.23 deutsch. Grundlage für den Durchspiel-Test (`docs/durchspielen.md`). Die Schritte 1 bis 31 fährt der Test inzwischen (außer dem unnötigen Schritt 25); Berichtigungen daraus stehen bei den Schritten, die Belege in den Klammern sind die alten.
 
 ## Belege und Quellen
 
@@ -19,27 +19,11 @@ Komplettlösungen (nur zum Abgleich der Reihenfolge, nichts übernommen):
 
 Eine englische Lösung spricht bei Thadeus von einem U-Boot. In den Skripten ist es ein Floß mit Fährmann (`nraft`, `nboatman`).
 
-## Die offenen Stellen
+## Früher offene Stellen
 
-### rain/wizard: Wechsel ins Schloss
-
-Skript 6 (Raumzustand 1) braucht in Schritt 12 (Datenwort 168 == 12) nur `global_zone_type` == 18. Dann folgen 45 Takte (Schritt 13), 100 Takte (Schritt 14) und `change_scene("palace", "s_throne", Zustand 1)`. Kein Schlüssel, keine weitere Variable. [Skript]
-
-- Davor: Sekune, Vivienne oder Jug in der Gruppe (sonst kein Gespräch, Schritt 4 wartet ewig) und Antwort 1. Das hat der Lauf erfüllt (J_DVDTHA, Effekt aus Schritt 8 bei Takt 129470).
-- Schritt 12 beginnt 50 Takte, nachdem der Spieler wieder führt (Schritt 11, Takt 100 bis 150).
-- Das Protokoll des letzten Laufs enthält in wizard **keinen** Eintrag "Klickfläche 18" (der letzte ist Takt 124573 in towngate), und `13_faehre.route` endet ohne `zone 18`. Der beobachtete Fehlschlag lässt sich daraus nicht nachvollziehen; das Skript selbst sperrt nichts.
-- Für die Route: `free`, `zone 18`, `room palace/s_throne 600`, `room spires/entrance 20000`. Der Befehl `zone` tickt nicht selbst.
-
-### Weg zu den Türmen vor dem Tavernenkeller
-
-Nicht zu Fuß: das Schloss teleportiert. `palace/s_throne` Zustand 1, Skript 4: Gespräch mit Silver (Antworten 1, 2, 3 als Haltepunkte), danach `change_scene("spires", "entrance", Zustand 1)`. Also wizard, Klickfläche 18, Thronsaal, Türme in einem Zug. [Skript; der Übergang s_throne nach spires läuft im Test `story_probes`]
-
-Zurück: `spires/entrance` Ausgang 0 führt nach rain/wizard, außerdem Weltkarte. Ein zweiter Klick auf Klickfläche 18 in wizard (Zustand 2, Skript 10) führt direkt in die Türme. Zu Fuß von wizard nach spires geht erst nach dem Ventil (Schritt 21, Variante rep1 mit Ausgang 1).
-
-### Zwei weitere Hänger, die als Nächstes kommen
-
-- **Keller:** Auslöser ist die Figur **`nfatbob`** im Lager auf Zustand 6: nach dem Ansprechen schreibt `haven/h_camptp` Skript 2 beim Verlassen das Raumgedächtnis 2, das `rain/tavern01` Skript 9 abfragt. `B_HERBEN` ist das Gespräch mit `nben`, das von selbst beginnt und dieses Gedächtnis nicht schreibt; `talk b_herben` in `17_kanal.route` reicht deshalb nicht. [Skript; "Fatbob, dann Wirt" auch in beiden deutschen Lösungen]
-- **Glocke in rain/ray_sec:** Ausgang 1 bleibt zu, bis `global_collision_type` == 18 ist (Skript 1, Treffer mit Fernwaffe). Die Engine setzt diese Variable nirgends. Ohne den Nachbau endet der Lauf dort; einen anderen Weg in die Kanäle geben die Ausgänge nicht her. Der Raum hat eine Fläche der Art 18, vermutlich das Ziel. Dieselbe Lücke trifft die Brücke in chains/wozroom (Weg zu Schlüssel 56). [Skript]
+- **rain/wizard:** `free`, `zone 18`, Thronsaal, Teleport nach spires/entrance. Zu Fuß geht es erst nach dem Ventil (Schritt 21). [Lauf]
+- **Keller:** Auslöser ist die Figur `nfatbob` im Lager auf Zustand 6: beim Verlassen schreibt `haven/h_camptp` Skript 2 das Raumgedächtnis, das `rain/tavern01` Skript 9 abfragt. [Lauf]
+- **Glocke in rain/ray_sec:** jedes Geschoss durch die Fläche der Art 18 setzt `global_collision_type` (Exe 0x492930, 0x4952e0). Der Lauf nimmt den Feuerzauber; eine Fernwaffe hat David an dieser Stelle nicht. Der Rebell in barroom gibt die Schriftrolle Falke (28), die dafür nicht gebraucht wird. Dieselbe Regel gilt für die Brücke in chains/wozroom. [Lauf, Exe]
 
 ## Weg in Spielreihenfolge
 
@@ -61,9 +45,9 @@ Zurück: `spires/entrance` Ausgang 0 führt nach rain/wizard, außerdem Weltkart
 11. **rain/wizard.** Antwort 1 (setzt h_camptp 5), dann Klickfläche 18 (siehe oben). [Lauf bis zum Gespräch, Rest Skript]
 12. **palace/s_throne.** Zwischenszene, Teleport nach spires/entrance. [Skript, Test]
 13. **spires.** entrance, spires02, la_corri, dann (a) la_madel, **window**: Jag, Drache, **Kugel Leben (2)**, Raumgedächtnis 12345; (b) la_derel, **steproom**: Kämpfe, Truhe mit Amulett 69. Beides Pflicht. [Skript, alt]
-14. **verdante/firetree, swamp6, swamp2, swamp3.** Amulett 69 öffnet firetree Ausgang 1; Endkampf, Schlüssel 60. [Skript, alt]
+14. **verdante/firetree, swamp6, swamp2, swamp3.** Amulett 69 öffnet firetree Ausgang 1 (der Klick schließt nur auf, dann läuft die Szene mit dem Baum; erst der nächste führt durch); Endkampf, Schlüssel 60. [Skript, alt]
 15. **winter/cliffsa (Schloss 60) bis palace33, palace34.** Weg ab h_campbt über turt, snow, pass, bridges, statues. Eisdrache in palace33 (Raumgedächtnis 12345), in palace34 **Kugel Erde (4)** und Schlüssel 70. [Skript, alt]
-16. **Kloster (jederzeit nach 14).** monkcave: Mönch ansprechen (gno/entrance 5), in Gno Kräuter 105 bei `nwhittle`, zurück zum Mönch, Rückblende gallery1/2, Schlüssel 61 von Reuben. Dann verdante/outermil (Schloss 61), undermil, mill1: **Kugel Blitz (3)**. [Skript, alt]
+16. **Kloster (jederzeit nach 14).** monarea/location ist eine Brücke auf zwei Ebenen: die Höhle erreicht man über loctomon, monleft, monastry, moninner und minleft. monkcave: Mönch ansprechen (gno/entrance 5), in Gno Kräuter 105 bei `nwhittle`, zurück zum Mönch, Rückblende gallery1/2, Schlüssel 61 von Reuben. Dann verdante/outermil (Schloss 61), undermil, mill1: **Kugel Blitz (3)**. [Skript, alt]
 
 ### Keller, Kanäle, Chains
 
@@ -73,7 +57,7 @@ Zurück: `spires/entrance` Ausgang 0 führt nach rain/wizard, außerdem Weltkart
 20. **raythird, rayfive, adesew14, 10, 06, 01, 07, temple, ratunder.** In adesew01 das Ventil 98 mitnehmen. Tempelkampf, Rattengott, **Kugel Säure (5)**. [Skript, alt]
 21. **rain/adesew02.** Erst alle Gegner, dann Klickfläche 18 (Rad) mit Ventil 98: Szene in palace/s_throne (Zustand 2), zurück. Setzt wizard 4 (rep1) und cld_rd_3 6 (rep1): Weg nach Chains offen. [Skript, alt]
 22. **Nach Chains:** cld_rd_3 Ausgang 2, fld_kngt, r_bridge, bunks, rayround, raystair, rayjoin, jack2 (Ausgang 2, Schlüssel 70), jackjoin, jack3, chains/bridge. [Skript, alt]
-23. **chains/hall, room2, wozroom, cells, arches, bigroom1, 5, 4, chain, bigroom7, mosslink.** In cells mit dem Herzog reden; in arches Klickfläche 18 (Spülung, öffnet die Treppe); in chain **Fuge** (lässt Schlüssel 68 fallen); in mosslink Schlüssel 62. Zurück zu cells, Ausgang 1: Herzog frei, David landet in winter/palace33 (Zustand 3, setzt h_camptp 7), dockside 4 (rep3). [Skript, alt ohne Prüfung der Spülung]
+23. **chains/hall, room2, wozroom, cells, arches, bigroom1, 5, 4, chain, bigroom7, mosslink.** In hall auf der unteren Ebene nach Osten gehen: ein Gegner läuft zur Winde und öffnet damit Ausgang 1. In cells über die Linie vor der Zelle gehen, die Schützen oben mit Zauber treffen, dann spricht der Herzog von selbst. Für Fuge braucht es einen Gefährten. In room3 liegen 100 Gold. Weiter: in arches Klickfläche 18 (Spülung, öffnet die Treppe); in chain **Fuge** (lässt Schlüssel 68 fallen); in mosslink Schlüssel 62. Zurück zu cells, Ausgang 1: Herzog frei, David landet in winter/palace33 (Zustand 3, setzt h_camptp 7), dockside 4 (rep3). [Skript, alt ohne Prüfung der Spülung]
 
 ### Deadgate, Grabung, Atro
 
@@ -81,7 +65,7 @@ Zurück: `spires/entrance` Ausgang 0 führt nach rain/wizard, außerdem Weltkart
 25. **deadgate/pitprop (laut Lösung: John nennt William als Verräter).** Setzt h_camptp 8. Für den Fortgang nach den Skripten nicht nötig. [Skript, Inhalt Lösung]
 26. **haven/glade, pondend (Ausgang 2), stairs1, fountain, orchard1, basdome, canyon2, dig.** **Kugel Zeit (6)**, Schlüssel 66. [Skript, alt]
 27. **haven/basdome, path, pathend.** Gegnerwellen, Schlüssel 63 aufheben, Ausgang 1 öffnen, Truhe mit Knochenschlüssel 65. [Skript, alt]
-28. **deadgate/boneyard Ausgang 1 (Schloss 65), atro/atro4, atro1, atro9, atro8, atro10.** Königin der Toten, **Kugel Licht (7)**. In atro10 Teleportfelder. [Skript; Tor zur Königin im Test `game_doors_atro_queen`]
+28. **deadgate/boneyard Ausgang 1 (Schloss 65), atro/atro4, atro1, atro9, atro8, atro10.** Königin der Toten, **Kugel Licht (7)**. In atro10 über eines der Teleportfelder auf die obere Ebene. [Skript; Tor zur Königin im Test `game_doors_atro_queen`]
 
 Nebenwege, laut Ausgängen nicht nötig: Truhe in spires/entrance mit Schlüssel 64 (Amulett 80), rain/adesew10 Ausgang 1 mit Schlüssel 66 (laut Lösung Armageddon), Goldschlüssel 56 aus chains/wozroom für die Bibliothek in Gno, chains/moss.
 
@@ -89,7 +73,7 @@ Nebenwege, laut Ausgängen nicht nötig: Truhe in spires/entrance mit Schlüssel
 
 29. **haven/h_camptp, Zustand 9.** Setzt jeder Kugelraum, sobald David alle 8 hat. Herzog (ACT_9), Gefährten wählen, `change_scene` nach lmetalon/met_beam. [Skript; Übergang im Test `story_probes`]
 30. **lmetalon: metleft, boar, boar_two, lmiddle, kinghd_3.** In kinghd_3 alle Gegner besiegen, dann fällt Analekt 84 (Skript 7), aufheben; Ausgang 1 geht 120 Takte später auf. Klickfläche 18 ist nur der Schalter für das siedende Öl (Skript 6) und nicht nötig; solange das Öl läuft, wartet der Abwurf. [Skript]
-31. **black_1, black_2, black_3, black_in.** Gegner besiegen, Klickfläche 18 mit Analekt: setzt black_3 auf 2 und bringt die Gruppe dorthin. [Skript]
+31. **black_1, black_2, met_maze, met_maz2, met_maz3, black_2, black_3, black_in.** black_2 ist eine Brücke auf zwei Ebenen: nach black_3 geht es nur, wenn man von den Irrgängen her hineinkommt. Gegner besiegen, Klickfläche 18 mit Analekt, dann auf das geöffnete Feld (bei 1845, 2845, -4950): setzt black_3 auf 2 und bringt die Gruppe dorthin. [Skript]
 32. **black_3 (Ausgang 3), boarbody, bloodfal.** Gegner besiegen, Klickfläche 18 mit Analekt (wird verbraucht, Waffen werden abgenommen): boarbody auf 2 (rep1). Laut Lösung Eber-Roboter. [Skript, Gegner Lösung]
 33. **Zurück zu black_3, auf das Teleportfeld** (bei -2602, 1560, -2358). Nach bloodfal führt es nach blacjohn (davor zurück nach black_in); Ausgang 1 nach palace/s_gates. [Skript]
 34. **palace: s_gates, s_cori_1, s_room_1, s_stway (Ausgang 3), s_cori_2, s_room_2.** In s_room_2 je eine Taste aus 18/19 und 20/21 (z. B. `zone 18`, später `zone 20`), erst dann sind die Ausgänge frei. Die Archivdaten haben alle vier Flächen, entgegen `docs/module-handlung.md`. [Skript]
@@ -102,11 +86,10 @@ Nebenwege, laut Ausgängen nicht nötig: Truhe in spires/entrance mit Schlüssel
 - h_camptp 9 wird von späteren Skripten überschrieben (7 nach Chains, 8 in pitprop). Die achte Kugel erst danach holen; mit Licht als letzter passt das. [Skript]
 - Reihenfolge der Pflichtstücke: 13 (69), 14 (60), 15 (70), 17 bis 21 (cld_rd_3 rep1), 23 (dockside 4), 24 (102), 26/27 (65), 28.
 - 300 Gold vor Schritt 24 sichern.
-- Fernwaffe vor Schritt 19 sichern (Schleuder oder Bogen). Wo David sie sicher bekommt, ist nicht geprüft.
+- Schritt 19 braucht Magiepunkte (oder eine Fernwaffe).
 
 ## Größte Unsicherheiten
 
-- Schritte ab 11 sind nicht in dieser Reihenfolge gefahren; die Türregel kann an weiteren Stellen sperren.
-- Die Glocke in ray_sec: wie die Exe `global_collision_type` setzt, ist nicht untersucht.
-- Metalon und das Tastenrätsel in s_room_2 hat noch nie ein Lauf gefahren; welche Taste je Paar richtig ist, ist nicht gelesen.
+- Schritte ab 32 sind nicht in dieser Reihenfolge gefahren.
+- Das Tastenrätsel in s_room_2 hat noch nie ein Lauf gefahren; welche Taste je Paar richtig ist, ist nicht gelesen.
 - Gegnernamen und Inhalte mit [Lösung] sind nicht an den Daten geprüft.

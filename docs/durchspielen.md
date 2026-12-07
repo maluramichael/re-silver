@@ -1,6 +1,6 @@
 # Durchspiel-Lauf
 
-Ein Test spielt das Spiel vom neuen Spiel an in Spielreihenfolge durch, nur mit Handlungen, die auch ein Spieler hat: laufen, Ausgang benutzen, ansprechen, Klickfläche, Gegenstand benutzen und ausrüsten, kämpfen, Dialog beantworten. Kein `debug_goto`, keine gesetzten Skriptvariablen. Karte #3297, Stand 07.12.2026 (Türregel).
+Ein Test spielt das Spiel vom neuen Spiel an in Spielreihenfolge durch, nur mit Handlungen, die auch ein Spieler hat: laufen, Ausgang benutzen, ansprechen, Klickfläche, Gegenstand benutzen und ausrüsten, kämpfen, Dialog beantworten. Kein `debug_goto`, keine gesetzten Skriptvariablen. Karte #3297, Stand 07.12.2026.
 
 ## Aufruf
 
@@ -16,7 +16,7 @@ SILVER_BACKGROUND=1 .local/bin/silver_test.exe "C:/GOG Games/Silver" playthrough
 
 ## Stand
 
-Seit der Türregel des Originals (`docs/module-gegenstaende.md`, "Türregel") geht der Lauf vom neuen Spiel in einer Linie bis rain/wizard, etwa Takt 130.000, mit zwei Kugeln (Eis und Feuer). Der frühere Lauf mit sieben Kugeln war nur möglich, weil die Engine zwei Türen des Originals nicht kannte: rain/t_square Ausgang 0 ist tot (Merker 4 aus `levels.sct`), und den Keller der Taverne öffnet der Wirt erst, wenn das Lager auf Zustand 6 steht und Herb davon erzählt hat (`rain/tavern01` Skript 9, `haven/h_camptp` Skript 0 und 36). Damit ist die Reihenfolge der Skripte eine andere.
+Der Lauf geht vom neuen Spiel in einer Linie bis lmetalon/black_3 (Zustand 2), also bis Schritt 31 des Lösungswegs (`docs/loesungsweg.md`), etwa Takt 312.000, mit allen acht Kugeln.
 
 | Abschnitt | Inhalt | endet in |
 |---|---|---|
@@ -32,21 +32,33 @@ Seit der Türregel des Originals (`docs/module-gegenstaende.md`, "Türregel") ge
 | 10_winter | Eishöhlen, fangus, Kugel des Eises | winter/ice_tomb |
 | 11_othias | Turm des Othias, Kugel des Feuers | rain/inwiztow |
 | 12_spruch | Spruch des Professors in Gno für den Fährmann, Gold aus der Bibliothek | gno/entouter |
-| 13_faehre | Schlüssel 59 vom Bürgermeister, Dublone vom Kapitän, Glockencode, Jug, Stadttor, Fähre zu Thadeus | rain/wizard |
+| 13_faehre | Schlüssel 59, Dublone, Glockencode, Jug, Stadttor, Fähre zu Thadeus | rain/wizard |
+| 14_spires | Schloss, Teleport zu den Türmen, Kugel des Lebens, Amulett 69 | spires/steproom |
+| 15_sumpf | Feuerbaum, Sumpf, Schlüssel 60 | verdante/swamp3 |
+| 16_palast | Winterpalast, Eisdrache, Kugel der Erde, Schlüssel 70 | winter/palace34 |
+| 17_kloster | Kloster, Mönch, Kräuter in Gno, Rückblende, Schlüssel 61 | verdante/monkcave |
+| 18_muehle | Mühle, Kugel des Blitzes | verdante/mill1 |
+| 19_kanal | Fatbob im Lager, Tavernenkeller, Glocke mit dem Feuerzauber | rain/raythird |
+| 20_tempel | Kanäle, Tempelkampf | rain/temple |
+| 21_rattengott | Rattengott, Kugel der Säure | rain/ratunder |
+| 22_ventil | Ventil, Wasser ablassen, Weg nach Chains | rain/wizard |
+| 23_chains | Winde, Herzog, Spülung, Fuge, Schlüssel 62, Gold in room3 | winter/palace33 |
+| 24_deadgate | Überfahrt (300 Gold), Scruttocks, Schriftrolle | deadgate/boneyard |
+| 25_grabung | Ausgrabung, Kugel der Zeit, Schlüssel 65 | haven/pathend |
+| 26_atro | Königin der Toten, Kugel des Lichts | atro/atro10 |
+| 27_metalon | Herzog im Lager, Aufbruch nach Metalon | lmetalon/met_beam |
+| 28_koenigshaupt | bis kinghd_3, Analekt | lmetalon/kinghd_3 |
+| 29_schwarzturm | black_2 über die Irrgänge, Feld in black_in | lmetalon/black_3 |
 
-## Wo es hängt
+## Wo es weitergeht
 
-rain/wizard nach dem Gespräch mit Thadeus: Skript 6 steht in Schritt 12 und wartet auf den Klick auf Ausgang 0 (zurück zur Fähre) oder auf die Klickfläche 18 (Schloss, `palace/s_throne`). `zone 18` aus der Route hat den Wechsel nicht ausgelöst; ob der Raum zu dem Zeitpunkt schon in Schritt 12 ist oder die Klickfläche fehlt, ist nicht geprüft.
+Schritt 32 (black_3 Ausgang 3, boarbody, bloodfal) bis 35 (s_link) sind noch nicht gefahren. Die Schritte 36 und 37 (Endkämpfe, Abspann) laufen einzeln im Test `story_final_battles`.
 
-Die Routen `14_spires` bis `25_grabung` stammen aus dem alten Lauf, sind noch nicht an die neue Reihenfolge angepasst und stehen deshalb nicht in `kSections`. Geplante Folge nach den Skripten (vermutet, nicht gefahren): Schloss und Wasser in adesew02, Türme des Thadeus (Schlüssel 69), Feuerbaum und Sumpf (Schlüssel 60), Palast im Winter, Lager auf Zustand 6, Herb, Keller der Taverne, Kanäle, Rattengott. Offen ist, wie man vor dem Keller an die Türme kommt: `spires/entrance` ist aus rain/wizard in Variante 0 nicht zu Fuß erreichbar.
-
-Danach, noch nicht gefahren: Atro (Kugel des Lichts, Königin der Toten: das Tor in atro/atro8 geht mit der Türregel auf, Test `game_doors_atro_queen`), haven/h_camptp Zustand 9, Metalon, Silvers Palast, Finale (die Endkämpfe selbst laufen im Test `story_final_battles`), Abspann.
-
-Weltkarte: sie reist nur zu besuchten Räumen. Die Routen laufen deshalb ab verdante/davhouse zu Fuß in den Sumpf und zur Ausgrabung.
+Weltkarte: sie reist nur zu besuchten Räumen. Die Routen laufen deshalb beim ersten Besuch zu Fuß.
 
 ## Hilfen
 
-Heilen (`heal on`) ist gekennzeichnet in 06_keller (Gewölbe vor dem Dämon), 10_winter, 12_spruch und 13_faehre: mit der Türregel muss David jeden erreichbaren Gegner töten, und der Kampf-Bot pariert nicht. Gegner wurden nicht entfernt. Solange ein Raum zu ist, greift der Testfahrer den nächsten erreichbaren Gegner an (wie ein Spieler mit Klick), der Kampf-Bot ruht dann. Die Übungen im Vorspiel macht der Testfahrer nach den Hinweisen des Spiels, er isst Nahrung unter einem Drittel Leben. Die Glocke am Stadttor zieht er mit `ring <Takte>` nach jedem Rückschwung.
+Heilen (`heal on`) ist in den Routen gekennzeichnet (Zeile "HILFE"): 06_keller (Gewölbe vor dem Dämon), 10_winter, 12_spruch bis 29_schwarzturm außer 27_metalon; in 26_atro heilt es gegen die Königin jeden Treffer (`heal full`). Mit der Türregel muss David jeden erreichbaren Gegner töten, und der Kampf-Bot pariert nicht. Wie oft geheilt wurde, gibt der Test am Ende aus. Gegner wurden nicht entfernt. Solange ein Raum zu ist, greift der Testfahrer den nächsten erreichbaren Gegner an (wie ein Spieler mit Klick), der Kampf-Bot ruht dann. Die Übungen im Vorspiel macht der Testfahrer nach den Hinweisen des Spiels, er isst Nahrung unter einem Drittel Leben. Die Glocke am Stadttor zieht er mit `ring <Takte>` nach jedem Rückschwung.
 
 06_keller: der Feuerdämon schwebt über dem Becken, die Route schickt David mit `walk` an den Rand neben ihm. Nötig ist das nicht mehr, der Angriffsklick läuft selbst hin (Karte #3502, `docs/module-kampf.md`). Ohne Hilfe (Karte #3516), seit der Türregel auch ohne das Gemüse aus dem Rucksack (das ist vorher aufgegessen). Die Höhe spielt in gno/screen6 keine Rolle (gemessen: David bei y 625, Dämon bei 640). Vermutet: die frühere eigene Regel aus d220742 hatte nur den Verlauf der Kämpfe davor verschoben. Sie ist durch die Regel der Exe ersetzt. Ein Feuerball nimmt weiter knapp die halbe Lebensleiste; die Schadensformel der Exe `0x495c10` rechnet mit Werten und Stufe des Zaubernden und ist nicht nachgebaut. Ein beim Tod des Dämons noch lebender `fimp` stirbt durch 133, erst dann wartet das Raumskript nicht mehr auf Gegner (`docs/module-kampf.md`, "Gegner nach einem Endgegner").
 
@@ -95,6 +107,9 @@ Adressen beziehen sich auf die GOG-Exe 1.23. Belegt heißt: an der Exe gelesen u
 | rain/tavern01, Kapitän fragt endlos weiter | 295 galt, solange `clicked_character` stand; es gilt nur im Gespräch, das der Klick begonnen hat | 0x4a2970, 0x49d240 |
 | rain/overarch, David bleibt über dem Gegner stehen | Annäherung zielte auf einen Punkt der geraden Linie auf der falschen Ebene und schlug in der Höhe vorbei | eigene Wegwahl, Höhenprüfung nach 0x493720 |
 | winter/palace34, Kugel der Erde mit Anzahl 3488 | viertes Argument von 154 ist dort eine Datenadresse; eine Menge haben nur stapelbare Dinge | vermutet (Exe 0x4d1430 legt das Wort im Gegenstand ab) |
+| rain/wizard bis verdante/firetree | der Klick auf eine verschlossene Tür schloss auf und führte gleich durch, die Szene am Feuerbaum (und damit Merker 16 an Ausgang 1) lief nie zu Ende | 0x4aa560, 0x4fe110 |
+| rain/ray_sec, Gitter bleibt zu | `global_collision_type` wurde nie gesetzt: ein Geschoss, das eine Fläche der Art 18 bis 25 durchstößt, schreibt ihre Art hinein | 0x492930, 0x4952e0, 0x474d50, 0x4d4200 |
+| chains/chain, nach Fuge steht die Eingabe | 52 (`char_stay_behind`) fehlte: nach der Trance beim Mönch blieben die Gefährten weg, das Skript braucht einen zweiten Helden | 0x4cca00 |
 
 ## Gno (Karte #3503)
 
@@ -109,19 +124,22 @@ Vermutet oder vereinfacht: Aussehen des Blitzes (Zacken, Farben); die Exe stellt
 
 ## Offen
 
+- Aufschließen: die Exe lässt den Helden erst ans Schloss gehen und den Schlüssel benutzen (0x4fe110, Befehl 6), hier ist die Tür sofort offen und der Held geht hin.
+- Geschosse: Pfeile gibt es nicht als fliegende Dinge, ein Schuss auf eine Zielfläche zählt sofort. Die Exe prüft die Vorderseite der Fläche und bricht an der ersten getroffenen Fläche ab, hier zählen nur Klickflächen der Art 18 bis 25, von beiden Seiten.
+- Gold: für die Überfahrt (Schritt 24) reicht das Gold des Laufs erst mit der Truhe in chains/room3.
 - Türregel: Gegner in Sonderzuständen der Exe (immer erreichbar) sind nicht nachgebaut, siehe `docs/module-gegenstaende.md`.
 - Eisdrache: Flüge, eigene Angriffe und das Vereisen der Gefährten (`0x48cf20`) fehlen, er kämpft mit der eigenen KI.
 - deadgate/boneyrd3 wartet ohne Gefährten für immer (das Skript lässt nur einen Gefährten sprechen). Ob das Original dort ebenso hängt, ist nicht geprüft.
 - Teleportfelder: der Effekt der Exe (`0x50c5e0`) fehlt, der Held steht sofort am Ziel; "nur beim Betreten" ist eigene Regel gegen das Hin und Her.
 - Der Kampf-Bot bleibt auch in rain/rayjoin, chains/hall, chains/cells und deadgate/shipdock an unerreichbaren Gegnern hängen, die Routen schalten ihn auf den Wegen ab.
-- fangus bewacht in der Exe die Tür und hat eigene Angriffe und einen eigenen Tod; hier kämpft er mit der eigenen KI. Rest der freien Phase (noch drei Kugeln), Metalon, Silvers Palast, Abspann: noch nicht gefahren.
+- fangus bewacht in der Exe die Tür und hat eigene Angriffe und einen eigenen Tod; hier kämpft er mit der eigenen KI. Silvers Palast und der Weg zum Abspann: noch nicht gefahren.
 - verdante/swamp3: Truhe geplündert, ob der Endkampf dort vollständig abläuft, ist nicht geprüft (308 fehlt).
 - winter/ice_tomb: die Effekte über dem Sarg laufen weiter (303 fehlt).
 - monarea/gallery1 und gallery2: Gefährten gehen mit in die Rückblende, 241 (Durchsichtigkeit) und der Blitz von 179 fehlen.
 - Schaden des Feuerballs in gno/screen6: Formel `0x495c10` nicht nachgebaut.
 - rain/inwiztow: 85 (`char_use_item_type`) und 231 (`char_cast_at_pos`) fehlen, Othias zaubert nicht sichtbar.
 - Befehlslisten: Opcode 34 braucht 149 (Figurenton, nicht umgesetzt), Opcode 27 spielt nur das Sprungbild und versetzt die Figur nicht.
-- Eine Kugel im Rucksack wird jetzt der Magie gemeldet (eigene Lösung). Der Lauf zaubert nicht, das ist ungeprüft; abgegebene Kugeln (97, 142) bleiben bekannt.
+- Eine Kugel im Rucksack wird jetzt der Magie gemeldet (eigene Lösung); abgegebene Kugeln (97, 142) bleiben bekannt.
 - Befehlslisten: Opcode 37 (aufheben) geht sofort weiter, die Exe wartet, bis der Gegenstand nicht mehr am Boden liegt (0x467e50).
 - 308 (Ende des Endkampfs) ist nicht umgesetzt, 211 (`randomize_int`) schließt in der Exe die Obergrenze aus (0x4da200), die Engine schließt sie ein.
 - rain/river: zwei Türflächen tragen die Ausgangsnummer 3 mit verschiedenen Zielen, die Engine nimmt immer die erste. Was das Original tut, ist nicht geprüft.
