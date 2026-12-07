@@ -745,9 +745,11 @@ void training_act1(GameSession& s, TrainingDialogs& dlg) {
     for (int i = 0; i < 40; ++i) step();
     s.submit(Command::use_exit(2, true));
     for (int i = 0; i < 600 && s.room().name != "verdante/davinner"; ++i) step();
-    for (int i = 0; i < 20; ++i) step();
-    s.submit(Command::use_exit(0, true));
-    for (int i = 0; i < 600 && s.room().name != "verdante/davhouse"; ++i) step();
+    for (int i = 0; i < 600 && s.room().name != "verdante/davhouse"; ++i) {
+        // Die Tür führt erst nach 32 Takten, und während des Gesprächs nimmt der Kern keinen Klick an.
+        if (i % 40 == 39 && !s.exit_blocked(0)) s.submit(Command::use_exit(0, true));
+        step();
+    }
 }
 
 TrainingResult run_training(const GameData& data) {

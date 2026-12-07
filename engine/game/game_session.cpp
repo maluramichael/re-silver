@@ -286,6 +286,7 @@ Actor& GameSession::create_actor(const std::string& id, const Vec3& pos, float y
     // Die neue Figur wird script_object (belegt: 0x48a70c); spires/entrance verschließt so seine Truhe ohne Zuweisung.
     vars_.set_global(GameVars::kScriptObject, ref.handle);
     sinks_.combat->actor_created(ref.handle, enemy_type);
+    if (is_foe(ref) || ref.prefix('f')) close_doors();
     if (enemy_type >= 0) sinks_.items->enemy_created(*this, ref.handle, enemy_type);
     return ref;
 }
@@ -501,6 +502,7 @@ void GameSession::apply(const Command& c) {
             if (!e) break;
             // Auch der Klick auf eine gesperrte Tür zählt (belegt, 0x4aa560): gno/screen3 lässt dann den Wächter
             // sprechen, rain/wiztower beginnt mit dem Horn.
+            if (door_flags(c.exit) & GameVars::kDoorBlocked) break;
             vars_.set_global(GameVars::kClickedDoor, c.exit);
             if (exit_blocked(c.exit)) {
                 log_line("Takt %lld: Ausgang %d gesperrt", (long long)tick_, c.exit);
@@ -572,6 +574,8 @@ bool GameSession::exit_blocked(int exit) const {
     if (!room_) return true;
     const RoomExit* e = room_->exit(exit);
     if (!e || e->target.empty()) return true;
+    const int32_t flags = door_flags(exit);
+    if (!(flags & GameVars::kDoorOpen) || (flags & GameVars::kDoorBlocked)) return true;
     if (sinks_.items->exit_locked(*this, exit)) return true;  // Schloss aus door_key.sct (game/items_system.h)
     static const uint32_t b = global_index("door_restriction_p");
     const int32_t list = vars_.global(b);
@@ -730,6 +734,8 @@ void GameSession::enter_room(const std::string& name, int arrival_exit, bool pla
     // Der Raumwechsel vergisst den angeklickten Ausgang (belegt, 0x4fe1d0): sonst hielte rain/wiztower den Anfangswert
     // 0 für einen Klick auf Ausgang 0.
     vars_.set_global(GameVars::kClickedDoor, -1);
+    vars_.set_global(GameVars::kClickedCharacter, -1);
+    vars_.set_global(GameVars::kOpenAllDoors, 0);
     // Neue VM je Raum: die alte zeigt auf das Skript des alten Raums.
     vm_.reset(new ScriptVm(*api_, vars_));
     if (room_) history_->leave(room_->name);
@@ -742,6 +748,7 @@ void GameSession::enter_room(const std::string& name, int arrival_exit, bool pla
             it = actors_.erase(it);
     }
     sinks_.combat->room_entered();
+    close_doors();
     generators_->clear();
     charscripts_->clear();
     room_anims_.clear();
@@ -858,6 +865,7 @@ void GameSession::tick() {
     update_control_char();
     if (room_->has_script && vm_->loaded()) vm_->tick(1);
     update_room_anim_flags();
+    update_doors();
 
     update_camera(false);
     ++tick_;
@@ -919,6 +927,10 @@ uint64_t GameSession::state_hash() const {
     fnv_i(h, input_system_);
     fnv_i(h, int64_t(magic_->state_hash()));
     fnv_i(h, int64_t(story_->hash()));
+    fnv_i(h, doors_.frames);
+    fnv_i(h, doors_.index);
+    fnv_i(h, doors_.unreachable);
+    fnv_i(h, doors_.open);
     if (room_) fnv_i(h, room_->variant);
     return h;
 }

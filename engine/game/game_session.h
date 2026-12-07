@@ -104,6 +104,14 @@ struct HeroTeleport {
     uint32_t next = 0;
 };
 
+// Stand der Türregel je Raum (game/doors.cpp; Exe 0x6d6518, 0x6d650c, 0x6d6510, 0x6d6514).
+struct DoorWatch {
+    int32_t frames = 0;       // Takte seit dem Schließen
+    int32_t index = 0;        // zuletzt geprüfter Gegner
+    int32_t unreachable = 0;  // davon im laufenden Durchgang nicht erreichbar
+    bool open = false;        // Türen sind geöffnet, bis wieder geschlossen wird
+};
+
 // Raumanimation (play_2d_anim, Funktion 160) an SMACKER_X/Y in Hintergrundpixeln (docs/module-video.md).
 struct RoomAnim {
     int32_t handle = 0;
@@ -247,9 +255,14 @@ public:
     int scroll_x() const { return scroll_x_; }
     int scroll_y() const { return scroll_y_; }
 
-    // Ausgang gesperrt? (Spielvariable door_restriction_p zeigt auf eine Liste von Ausgangsnummern bis -1,
-    // davhouse act1: {0, 1, -1}; Handbuch S. 6: Tür mit Sperrzeichen). Auch gesperrt: Ziel nicht in levels.sct.
+    // Ausgang gesperrt? Türmerker (game/doors.cpp), Schloss, door_restriction_p (zeigt auf eine Liste von
+    // Ausgangsnummern bis -1, davhouse act1: {0, 1, -1}; Handbuch S. 6: Tür mit Sperrzeichen) oder Ziel nicht in
+    // levels.sct.
     bool exit_blocked(int exit) const;
+    int32_t door_flags(int exit) const;  // Merkerwort des Ausgangs im laufenden Raum, 0 außerhalb 0..7
+    // Lebende Gegner im Raum (Liste f, wie get_num_of_enemies) und ob der erste Held zu einem hinlaufen kann.
+    std::vector<const Actor*> foes() const;
+    bool reachable_by_party(const Actor& a) const;
 
     // Zähler je Skriptfunktion: von der Engine bedient / an einen Platzhalter (Sink) gegeben. Unbekanntes zählt
     // die NullApi (unhandled_counts).
@@ -295,6 +308,9 @@ private:
     void update_room_anim_flags();
     // control_char_p der Skripte = gesteuerter Held (200 Fundstellen, rain/wiztower und der Chronist fragen danach).
     void update_control_char();
+    bool is_foe(const Actor& a) const;
+    void close_doors();   // Raumwechsel und neuer Gegner: kein Ausgang führt mehr (game/doors.cpp)
+    void update_doors();  // je Takt
     void finish_path(Actor& a);
     void set_anim(Actor& a, const std::string& path, uint32_t frames, bool one_shot);
     void update_move_anim(Actor& a);
@@ -340,6 +356,7 @@ private:
     std::vector<Vec3> waypoints_;
     std::vector<HeroTeleport> teleports_;
     void use_teleport(Actor& a, Vec3 before);
+    DoorWatch doors_;
     // Raumgedächtnis (7, 216, 77, 124, 191, 192): je Raum und Kennung drei Werte. Satz der Skripte: {id, a, b, c}
     // (docs/module-handlung.md). Gilt das ganze Spiel.
     std::map<std::pair<std::string, int32_t>, std::array<int32_t, 3>> room_memory_;

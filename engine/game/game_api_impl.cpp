@@ -862,11 +862,7 @@ int32_t GameApiImpl::kill_char(int32_t char_ptr) {
 // 129: Zahl der lebenden Feinde im Raum (aft2arch, aftsquar, atro4: "== 0" als Bedingung für den nächsten Schritt).
 int32_t GameApiImpl::get_num_of_enemies() {
     handled(129);
-    if (s_.combat_) return s_.combat_->enemies_alive();
-    int32_t n = 0;
-    for (const auto& kv : s_.actors_)
-        if (kv.second.enemy && !kv.second.dead) ++n;
-    return n;
+    return int32_t(s_.foes().size());
 }
 
 namespace {

@@ -696,6 +696,9 @@ bool ItemSystem::exit_locked(const GameSession& s, int exit) const {
 
 bool ItemSystem::try_unlock(GameSession& s, int exit) {
     if (!exit_locked(s, exit)) return lock_of(s, exit) != nullptr;
+    // Aufschließen nur an einem Ausgang, der führen darf (Merker 2 ohne 4, 0x4aa560): im Kampf nicht.
+    const int32_t flags = s.door_flags(exit);
+    if (!(flags & GameVars::kDoorOpen) || (flags & GameVars::kDoorBlocked)) return false;
     const DoorKey* k = lock_of(s, exit);
     // Merker 0 (rain/wiztower Zauberhorn): der Klick schließt nicht auf, das macht das Raumskript (belegt, 0x4fe110).
     if (!k || !(k->flag & 1) || !party_item_of_type(s, k->item)) return false;

@@ -378,6 +378,7 @@ SILVER_TEST_DATA(story_probes) {
         if (p.setup) p.setup(d);
         if (std::string(p.how) == "Ausgang") {
             d.heal = true;
+            d.kill = true;  // im Kampf bleibt der Raum zu; geprüft wird hier nur der Übergang
             auto go = use_exit_to(p.zone);
             d.each = [go](Driver& dd) {
                 if (dd.n % 200 == 20 && !dd.s.dialog().active()) go(dd);

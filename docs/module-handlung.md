@@ -41,7 +41,7 @@ Belegt (`story_variants`): alle 30 Varianten der 26 Räume laden ihr `rep<n>.pak
 | 278, 130 | set_room_state, get_room_state | Raumfeld +8 eines anderen Raums | 278 belegt, 130 vermutet |
 | 279 | set_room_cleared | Raumfeld +44 eines anderen Raums (bisher nur protokolliert) | belegt |
 | 280 | set_room_variant | Raumfeld +4 eines anderen Raums, wirkt beim Betreten | belegt |
-| 113 | set_door_flags_in_scene | gemerkt und gespeichert, ohne Wirkung | offen |
+| 113 | set_door_flags_in_scene | schreibt das Türfeld des Raums (`engine/game/doors.cpp`) | belegt (0x500390) |
 | 7, 216 | save/load_room_memory | Satz {id, a, b, c} im laufenden Raum; 216 schreibt alle vier Wörter (vorher fälschlich a, b, c ab Wort 0) | vermutet, gestützt: exbarrac liest nach `216(333, &VAR_59)` den Wert aus VAR_60, veranda nach `216(0, &VAR_40)` die Lage aus VAR_41 bis 43 |
 | 77, 124, 191, 192 | Raumgedächtnis anderer Räume | 77 schreibt Satz in Raum X, 124 liest, 191/192 fragen ab | vermutet |
 | 203, 204 | play_movie, play_avi | `intro/<name>.smk` bzw. `intro/<name>`; MovieSink meldet; Logik steht bis `finish_movie()`; Spielvariable MovieActive 1 währenddessen | belegt (Namen), Stillstand vermutet (e_cori_1, e_room_2, e_throne warten auf `!MovieActive`; e_onship wartet einen Takt) |

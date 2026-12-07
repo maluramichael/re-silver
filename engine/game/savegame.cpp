@@ -298,6 +298,7 @@ std::vector<uint8_t> SaveAccess::save(const GameSession& s) {
         w.count(t.targets.size());
         for (const Vec3& p : t.targets) w.vec(p);
     }
+    w.i32(s.doors_.frames), w.i32(s.doors_.index), w.i32(s.doors_.unreachable), w.b(s.doors_.open);  // Version 19
     return w.bytes;
 }
 
@@ -520,6 +521,8 @@ void SaveAccess::load(GameSession& s, ByteView state) {
             teleports.push_back(std::move(t));
         }
     }
+    DoorWatch doors;
+    if (version >= 19) doors.frames = r.i32(), doors.index = r.i32(), doors.unreachable = r.i32(), doors.open = r.b();
     if (r.remaining() != 0) throw std::runtime_error("Spielstand: Daten hinter dem Zustand");
     if (primary < 0 || (!party.empty() && primary >= int(party.size())))
         throw std::runtime_error("Spielstand: primärer Held außerhalb der Gruppe");
@@ -567,6 +570,7 @@ void SaveAccess::load(GameSession& s, ByteView state) {
     s.force_speed_ = force_speed, s.force_follow_ = force_follow;
     s.local_timer_ = local_timer;
     s.teleports_ = std::move(teleports);
+    s.doors_ = doors;
     s.loop_sounds_ = std::move(loops);
     for (uint32_t b = 0; b < GameVars::kGlobalCount; ++b) s.vars_.set_global(b, globals[b]);
     s.vars_.replace_fields(std::move(objects), std::move(scenes), std::move(levels));

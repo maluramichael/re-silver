@@ -72,8 +72,7 @@ public:
     int32_t entry_door() const { return entry_door_; }                        // 111
     void change_scene(const SceneChange& c);                                  // 230
     void send_char(int32_t actor, const std::string& room, int32_t arrival);  // 193
-    void set_door_flags(const std::string& room, int exit, int32_t flags);    // 113
-    int32_t door_flags(const std::string& room, int exit) const;
+
     void play_movie(const std::string& rel);           // 203, 204
     void end_game();                                   // 38
     void show_map();                                   // 11
@@ -126,7 +125,7 @@ private:
     bool save_request_ = false;
     std::string movie_;
     bool ended_ = false;
-    std::map<std::pair<std::string, int>, int32_t> door_flags_;
+
     // 193 an einen Helden, der gerade durch einen Ausgang geht: nach dem Ausgang in diesen Raum.
     int32_t redirect_actor_ = 0;
     struct Away {

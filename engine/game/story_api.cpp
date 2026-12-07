@@ -61,13 +61,14 @@ int32_t GameApiImpl::fn_193(int32_t char_ptr, int32_t zone, int32_t room, int32_
     return 0;
 }
 
-// 113 set_door_flags_in_scene(gebiet, raum, ausgang, 2 oder 16), vermutet; was die Merker an Ausgängen bewirken, ist
-// offen (gno/screen6 beim Umbau von Gno, rain/wiztower für to_dock). Gemerkt und gespeichert, ohne Wirkung.
+// 113 set_door_flags_in_scene(gebiet, raum, ausgang, merker), belegt (0x500390): überschreibt das Türfeld des Raums
+// (game/doors.cpp). gno/screen6 beim Umbau von Gno, rain/wiztower für to_dock.
 int32_t GameApiImpl::fn_113(int32_t zone, int32_t room, int32_t exit, int32_t flags) {
     handled(113);
     const std::string key = room_key(zone, room);
-    s_.story().set_door_flags(key, exit, flags);
-    log_line("Türmerker %s Ausgang %d = %d (offen, ohne Wirkung)", key.c_str(), exit, flags);
+    if (exit >= 0 && exit < GameVars::kDoorCount)
+        s_.vars().set_scene_field(key, GameVars::door_field(exit), flags);
+    log_line("Türmerker %s Ausgang %d = %d", key.c_str(), exit, flags);
     return 0;
 }
 

@@ -20,6 +20,7 @@
 using namespace silver;
 using namespace silver::game;
 using silver::test::check;
+using silver::test::wait_doors;
 
 namespace {
 
@@ -112,6 +113,7 @@ SILVER_TEST_DATA(game_missing_room) {
     check(gone && gone->target == "winter/inturt", "Ausgang 1 führt nach winter/inturt");
     if (!gone) return;
     const Vec3 door = gone->walk_to;
+    wait_doors(s);
     s.submit(Command::use_exit(1, true));
     for (int i = 0; i < 900; ++i) s.tick();
     check(dist_xz(s.primary_actor()->position, door) < 150, "David ist zur Tür gegangen");
@@ -283,6 +285,7 @@ SILVER_TEST_DATA(game_exit) {
     GameData data(game_dir);
     GameSession s(data);
     s.start_in("gno/boilarea", -1, 2);
+    wait_doors(s);
     const RoomExit* e = usable_exit(s);
     check(e != nullptr, "gno/boilarea hat einen offenen Ausgang");
     if (!e) return;
@@ -312,6 +315,7 @@ SILVER_TEST_DATA(game_exit) {
         t.start_in("gno/boilarea", -1, 2);
         const Vec3 from = t.primary_actor()->position;
         NavPath p = t.room().mesh.find_path(from, ex.walk_to);
+        wait_doors(t);
         t.submit(Command::use_exit(ex.exit, false));
         int n = 0;
         for (; n < 1500 && t.room().name == "gno/boilarea"; ++n) t.tick();
@@ -480,4 +484,63 @@ SILVER_TEST_DATA(game_input) {
     check(out.size() == 2 && out[0].kind == Command::Kind::SelectHero && out[0].hero == 1 &&
               out[1].kind == Command::Kind::CycleHero,
           "Taste 2 und Tab");
+}
+
+// Türregel des Originals (engine/game/doors.cpp): im Kampf bleibt der Raum zu.
+SILVER_TEST_DATA(game_doors_closed_in_fight) {
+    GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("gno/boilarea", -1, 2);
+    check(!usable_exit(s), "direkt nach dem Betreten führt kein Ausgang");
+    wait_doors(s);
+    const RoomExit* e = usable_exit(s);
+    check(e != nullptr, "ohne Gegner führt nach 32 Takten ein Ausgang");
+    if (!e) return;
+    const int exit = e->exit;
+    auto fight = [&](const char* text) {
+        const int32_t foe = s.combat()->spawn_enemy(156, 0, s.primary_actor()->position, 0);
+        check(foe && s.exit_blocked(exit), "ein neuer Gegner schließt den Raum sofort");
+        wait_doors(s);
+        check(s.exit_blocked(exit), "solange er lebt, bleibt der Ausgang zu");
+        DamageInfo hit;
+        hit.amount = 100000;
+        s.combat()->take_damage(foe, hit);
+        wait_doors(s);
+        wait_doors(s);
+        check(!s.exit_blocked(exit) == ((s.door_flags(exit) & GameVars::kDoorStayShut) == 0), text);
+    };
+    fight("nach seinem Tod führt der Ausgang wieder");
+    s.vars().set_scene_field(s.room().name, GameVars::door_field(exit), GameVars::kDoorStayShut);
+    fight("Merker 16: der Ausgang bleibt auch ohne Gegner zu");
+}
+
+// Ein Gegner, zu dem kein Weg führt, hält die Türen nicht zu (gno/gotolift: der Imp auf dem Sims).
+SILVER_TEST_DATA(game_doors_unreachable_foe) {
+    GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("gno/gotolift");
+    for (int i = 0; i < 400; ++i) s.tick();
+    int unreachable = 0, reachable = 0;
+    for (const Actor* a : s.foes()) ++(s.reachable_by_party(*a) ? reachable : unreachable);
+    std::printf("     gotolift: %d Gegner erreichbar, %d nicht, Ausgang 0 Merker %d\n", reachable, unreachable,
+                s.door_flags(0));
+    check(unreachable >= 1, "der Imp auf dem Sims ist nicht erreichbar");
+    check(reachable > 0 || (s.door_flags(0) & GameVars::kDoorOpen), "nur unerreichbare Gegner: Ausgang führt");
+}
+
+// atro/atro8: das Tor wartet auf Merker 2 des Ausgangs 0, den die Engine erst nach der Königin der Toten setzt.
+SILVER_TEST_DATA(game_doors_atro_queen) {
+    GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("atro/atro8");
+    for (int i = 0; i < 100; ++i) s.tick();
+    const std::vector<const Actor*> foes = s.foes();
+    check(foes.size() == 1 && !(s.door_flags(0) & GameVars::kDoorOpen), "mit der Königin führt Ausgang 0 nicht");
+    if (foes.size() != 1) return;
+    DamageInfo hit;
+    hit.amount = 100000;
+    s.combat()->take_damage(foes.front()->handle, hit);
+    for (int i = 0; i < 900; ++i) s.tick();
+    check((s.door_flags(0) & GameVars::kDoorOpen) != 0, "nach ihrem Tod setzt die Engine Merker 2");
+    check(s.input_system() == 1, "die Torszene ist durchgelaufen, der Spieler ist am Zug");
 }

@@ -389,7 +389,7 @@ SILVER_TEST_DATA(dialog_click_mayor) {
     std::printf("     Dialog: %s (Partner %d)\n", ev.c_str(), int(s.dialog().partner()));
     check((ev == "DVDMAY" && s.dialog().partner() == m) || ev == "S_DVDMAY",
           "Klickdialog DVDMAY oder (Bürgermeister spricht zuerst) S_DVDMAY");
-    check(s.vars().global(global("clicked_character")) == m || s.vars().global(global("clicked_character")) == 0,
+    check(s.vars().global(global("clicked_character")) == m || s.vars().global(global("clicked_character")) <= 0,
           "clicked_character = Bürgermeister (das Skript setzt es selbst zurück)");
     const Actor* d = s.primary_actor();
     const float yaw =

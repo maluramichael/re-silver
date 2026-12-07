@@ -62,7 +62,7 @@ Folgerung für die Engine: `GameVars` muss je Raum alle 15 Wörter halten (macht
 | 130 | `get_room_state` | (gebiet, raum) | vermutet | Vergleiche passen zu den Zuständen der Zielräume; Wert geht in atro4 als Zielzustand an 230 |
 | 279 | `set_room_cleared` | (gebiet, raum, 0, 1 oder 2) | belegt | Katalogname `set_scene_overwrite_act` passt nicht; Test 279 |
 | 280 | `set_room_variant` | (gebiet, raum, n) | belegt | Test PAK-Variante |
-| 113 | `set_door_flags_in_scene` | (gebiet, raum, ausgang, 2 oder 16) | vermutet | nur in gno/screen6 und rain/wiztower beim Umbau eines Gebiets |
+| 113 | `set_door_flags_in_scene` | (gebiet, raum, ausgang, merker) | belegt | überschreibt das Türfeld (`0x500390`), Türregel in `docs/module-gegenstaende.md` |
 | 193 | `send_char_to_scene` | (figur, gebiet, raum, n) | vermutet | chains/cells: `char_exit_door(DAVID, 2)`, dann 193(DAVID, winter, palace33, 65539) |
 | 44 | `char_exit_door` | (figur, ausgang) | vermutet (Katalog) | Figuren gehen durch einen Ausgang; bei David folgt der Raumwechsel |
 | 111 | `get_entry_door` | () | belegt | rain/adesew06 `log_string("entry door num:")` mit der Rückgabe; -1 = Ankunft ohne Tür (rain/cld_rd_3 "map entry from wizard") |

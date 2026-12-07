@@ -18,4 +18,10 @@ namespace silver::test {
 using re::test::check;
 using re::test::progress;
 
+// Nach dem Betreten eines Raums führt jeder Ausgang erst nach 32 Takten (engine/game/doors.cpp).
+template <class Session>
+void wait_doors(Session& s) {
+    for (int i = 0; i < 40; ++i) s.tick();
+}
+
 }  // namespace silver::test

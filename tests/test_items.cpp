@@ -32,6 +32,7 @@
 using namespace silver;
 using namespace silver::game;
 using silver::test::check;
+using silver::test::wait_doors;
 
 namespace {
 
@@ -646,6 +647,7 @@ SILVER_TEST_DATA(items_key_opens_exit) {
     {
         World w(game_dir);
         w.s.start_in("gno/screen3");
+        wait_doors(w.s);
         check(w.items.exit_locked(w.s, 1) && w.s.exit_blocked(1), "gno/screen3 Ausgang 1 ist verschlossen");
         check(!w.items.try_unlock(w.s, 1), "ohne Schlüssel: bleibt zu");
         w.s.submit(Command::use_exit(1, true));
@@ -836,6 +838,7 @@ SILVER_TEST_DATA(items_state_roundtrip) {
     const int32_t d = w.david_handle();
     w.items.use(w.s, d, w.api.create_item(16));
     w.api.add_item_to_char(d, 57, 0, 0);
+    wait_doors(w.s);
     w.items.try_unlock(w.s, 1);
     w.items.give("david", ItemSystem::kGold, 77);
     w.items.give("david", ItemSystem::kQuiver);

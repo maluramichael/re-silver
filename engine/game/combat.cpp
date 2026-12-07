@@ -1113,7 +1113,10 @@ bool CombatSystem::script_call(uint32_t function, const int32_t* args, size_t ar
             }
             return true;
         case 15:  // set_char_type(Figur, Typ)
-            if (fa(f, a) && argc >= 2) f->type = args[1];
+            if (fa(f, a) && argc >= 2) {
+                f->type = args[1];
+                if (f->type & kTypeFoe) s_->close_doors();  // Exe 0x49c220
+            }
             return true;
         case 19:  // fn_19 (silver-sct func_13): ausweichen (davhouse: der Großvater zeigt es vor dem Hinweis "dodge")
             if (fa(f, a)) start_dodge(*f, *a, 13);

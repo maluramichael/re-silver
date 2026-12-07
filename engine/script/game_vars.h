@@ -35,6 +35,9 @@ public:
     static constexpr uint32_t kGlobalInventory = 18;  // global_inventory_p: Inhalt der nächsten angelegten Figur
     static constexpr uint32_t kClickedDoor = 31;
     static constexpr uint32_t kClickedCharacter = 32;
+    // open_all_doors (Exe 0x7f6d30): ungleich 0 hält die Türregel an (game/doors.cpp), jeder Raumwechsel setzt es
+    // zurück (0x4fe1d0).
+    static constexpr uint32_t kOpenAllDoors = 77;
     static constexpr uint32_t kScriptObject = 37;  // Bezugsobjekt der Art-4-Variablen
     static constexpr uint32_t kControlChar = 68;
     static constexpr uint32_t kSavedGames = 81;  // saved_games_count, Zähler der Spielstände (Exe 0x7f084c)
@@ -57,9 +60,13 @@ public:
     static constexpr uint32_t kSceneInfo = 9;
     static constexpr uint32_t kRoomState = 8;     // scene_info_p + 8
     static constexpr uint32_t kRoomCleared = 44;  // scene_info_p + 44
-    // scene_info_p + 12 + 4 * Ausgang: Türmerker (belegt, 0x500390 und 0x4aa560). Bit 0 = verschlossen.
+    // scene_info_p + 12 + 4 * Ausgang: Türmerker (belegt, 0x500390 und 0x4aa560, Regel in game/doors.cpp).
     static constexpr uint32_t door_field(int exit) { return 12u + 4u * uint32_t(exit); }
-    static constexpr int32_t kDoorLocked = 1;
+    static constexpr int kDoorCount = 8;
+    static constexpr int32_t kDoorLocked = 1;     // verschlossen
+    static constexpr int32_t kDoorOpen = 2;       // führt; setzt die Engine, wenn kein Gegner mehr zu erreichen ist
+    static constexpr int32_t kDoorBlocked = 4;    // tot, auch der Klick zählt nicht
+    static constexpr int32_t kDoorStayShut = 16;  // die Engine setzt kDoorOpen hier nicht
     static constexpr uint32_t kSmackObject = 11;  // smack_object_p: Raumanimation in script_object
     static constexpr uint32_t kSmackFlags = 8;    // smack_object_p + 8: zweites Argument von play_2d_anim
 

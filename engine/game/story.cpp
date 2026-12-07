@@ -181,7 +181,7 @@ void Story::reset() {
     save_request_ = false;
     movie_.clear();
     ended_ = false;
-    door_flags_.clear();
+
     away_.clear();
     redirect_actor_ = 0;
     redirect_ = SceneChange();
@@ -258,17 +258,6 @@ void Story::click_zone(int type) {
     log_line("Takt %lld: Klickfläche %d (global_zone_type)", (long long)s_.ticks(), type);
 }
 
-// 113 schreibt die Türmerker eines anderen Raums (belegt, 0x500390): dasselbe Raumfeld, das die Skripte über
-// scene_info_p lesen.
-void Story::set_door_flags(const std::string& room, int exit, int32_t flags) {
-    door_flags_[std::make_pair(room, exit)] = flags;
-    if (exit >= 0 && exit < 8) s_.vars_.set_scene_field(room, GameVars::door_field(exit), flags);
-}
-
-int32_t Story::door_flags(const std::string& room, int exit) const {
-    auto it = door_flags_.find(std::make_pair(room, exit));
-    return it == door_flags_.end() ? 0 : it->second;
-}
 
 // 203/204: die Spielvariable MovieActive ist 1, solange der Film läuft (outro/e_cori_1, e_room_2, e_throne warten
 // auf !MovieActive). Die Logik steht währenddessen (Story::waiting).
@@ -379,8 +368,7 @@ void Story::write_state(std::vector<uint8_t>& out) const {
     for (const std::string& r : visited_) o.str(r);
     o.u8(map_ ? 1 : 0);
     o.u8(ended_ ? 1 : 0);
-    o.i32(int32_t(door_flags_.size()));
-    for (const auto& kv : door_flags_) o.str(kv.first.first), o.i32(kv.first.second), o.i32(kv.second);
+    o.i32(0);  // bis Version 18 eine Kopie der Türmerker aus 113; sie stehen in den Raumfeldern
     o.i32(redirect_actor_);
     o.scene(redirect_);
     o.i32(int32_t(away_.size()));  // Version 9
@@ -395,12 +383,7 @@ void Story::read_state(ByteView in, bool apply) {
     for (size_t n = r.count(4); n > 0; --n) visited.insert(r.str());
     const bool map = r.u8() != 0;
     const bool ended = r.u8() != 0;
-    std::map<std::pair<std::string, int>, int32_t> flags;
-    for (size_t n = r.count(12); n > 0; --n) {
-        std::string room = r.str();
-        const int exit = r.i32();
-        flags[std::make_pair(room, exit)] = r.i32();
-    }
+    for (size_t n = r.count(12); n > 0; --n) r.str(), r.i32(), r.i32();
     const int32_t redirect_actor = r.i32();
     SceneChange redirect = r.scene();
     std::vector<Away> away;
@@ -415,7 +398,7 @@ void Story::read_state(ByteView in, bool apply) {
     visited_ = std::move(visited);
     map_ = map;
     ended_ = ended;
-    door_flags_ = std::move(flags);
+
     redirect_actor_ = redirect_actor;
     redirect_ = redirect;
     away_ = std::move(away);
@@ -428,7 +411,7 @@ uint64_t Story::hash() const {
     fnv(h, map_ ? 1 : 0);
     fnv(h, movie_);
     fnv(h, ended_ ? 1 : 0);
-    for (const auto& kv : door_flags_) fnv(h, kv.first.first), fnv(h, kv.first.second), fnv(h, kv.second);
+
     fnv(h, redirect_actor_);
     for (const Away& a : away_) fnv(h, a.id), fnv(h, a.camp);
     fnv(h, has_change_ ? 1 : 0);
