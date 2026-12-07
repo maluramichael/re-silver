@@ -1,6 +1,6 @@
 # Lösungsweg: vom neuen Spiel bis zum Abspann
 
-Stand 07.12.2026, GOG-Fassung 1.23 deutsch. Grundlage für den Durchspiel-Test (`docs/durchspielen.md`). Die Schritte 1 bis 31 fährt der Test inzwischen (außer dem unnötigen Schritt 25); Berichtigungen daraus stehen bei den Schritten, die Belege in den Klammern sind die alten.
+Stand 07.12.2026, GOG-Fassung 1.23 deutsch. Grundlage für den Durchspiel-Test (`docs/durchspielen.md`). Alle Schritte fährt der Test inzwischen (außer dem unnötigen Schritt 25); Berichtigungen daraus stehen bei den Schritten, die Belege in den Klammern sind die alten.
 
 ## Belege und Quellen
 
@@ -74,12 +74,12 @@ Nebenwege, laut Ausgängen nicht nötig: Truhe in spires/entrance mit Schlüssel
 29. **haven/h_camptp, Zustand 9.** Setzt jeder Kugelraum, sobald David alle 8 hat. Herzog (ACT_9), Gefährten wählen, `change_scene` nach lmetalon/met_beam. [Skript; Übergang im Test `story_probes`]
 30. **lmetalon: metleft, boar, boar_two, lmiddle, kinghd_3.** In kinghd_3 alle Gegner besiegen, dann fällt Analekt 84 (Skript 7), aufheben; Ausgang 1 geht 120 Takte später auf. Klickfläche 18 ist nur der Schalter für das siedende Öl (Skript 6) und nicht nötig; solange das Öl läuft, wartet der Abwurf. [Skript]
 31. **black_1, black_2, met_maze, met_maz2, met_maz3, black_2, black_3, black_in.** black_2 ist eine Brücke auf zwei Ebenen: nach black_3 geht es nur, wenn man von den Irrgängen her hineinkommt. Gegner besiegen, Klickfläche 18 mit Analekt, dann auf das geöffnete Feld (bei 1845, 2845, -4950): setzt black_3 auf 2 und bringt die Gruppe dorthin. [Skript]
-32. **black_3 (Ausgang 3), boarbody, bloodfal.** Gegner besiegen, Klickfläche 18 mit Analekt (wird verbraucht, Waffen werden abgenommen): boarbody auf 2 (rep1). Laut Lösung Eber-Roboter. [Skript, Gegner Lösung]
-33. **Zurück zu black_3, auf das Teleportfeld** (bei -2602, 1560, -2358). Nach bloodfal führt es nach blacjohn (davor zurück nach black_in); Ausgang 1 nach palace/s_gates. [Skript]
-34. **palace: s_gates, s_cori_1, s_room_1, s_stway (Ausgang 3), s_cori_2, s_room_2.** In s_room_2 je eine Taste aus 18/19 und 20/21 (z. B. `zone 18`, später `zone 20`), erst dann sind die Ausgänge frei. Die Archivdaten haben alle vier Flächen, entgegen `docs/module-handlung.md`. [Skript]
-35. **s_room_3, s_circle, s_link.** s_link Skript 5 setzt s_throne auf Zustand 3. Schlüssel 68 und 72 (s_boxrup, s_boxrlo) liegen nicht auf diesem Weg. [Skript]
-36. **palace/s_throne, nether.** Silver (Kugel `fsilv_orb`), Nemesis, Apocalypse. [Test `story_final_battles`, bis Abspann]
-37. **outro: e_throne, e_link, e_circl2, e_room_2, e_cori_2, e_stway, e_cori_1, e_gates, e_onship.** OUT2.AVI, Gespräch, OUTCOMP.AVI, `end_game`, Abspann. [Test]
+32. **black_3 (Ausgang 3), boarbody, bloodfal.** Gegner besiegen, Klickfläche 18 mit Analekt (wird verbraucht, Waffen werden abgenommen und zurückgegeben): boarbody auf 2 (rep1), im Blutfall erscheint der Chronist. [Lauf]
+33. **Zurück über boarbody zu black_3, auf das Teleportfeld** (bei -2602, 1560, -2358): nach bloodfal führt es nach blacjohn (davor zurück nach black_in). Dort Rend (`frend`), danach Stufenaufstieg und Chronist; Ausgang 1 nach palace/s_gates. [Lauf]
+34. **palace: s_gates, s_cori_1, s_room_1, s_stway, s_cori_2, s_room_2.** In s_room_2 je eine Taste aus 18/19 und 20/21, erst dann sind die Ausgänge frei. Gefahren sind 18, dann 20 [Lauf]. Nach dem Skript gibt es keine falsche Taste: die zweite des Paars tauscht nur die Plätze der beiden Helden [Skript]. Es braucht zwei Helden. Nach der rechten Taste erscheinen zwei Gegner auf Simsen, nur Zauber treffen sie [Lauf].
+35. **s_room_3, s_circle, s_link.** s_link Skript 5 setzt s_throne auf Zustand 3. Schlüssel 68 und 72 (s_boxrup, s_boxrlo) liegen nicht auf diesem Weg. [Lauf]
+36. **palace/s_throne, nether.** Silver (Kugel `fsilv_orb`), Nemesis, Apocalypse. [Lauf, Test `story_final_battles`]
+37. **outro: e_throne, e_link, e_circl2, e_room_2, e_cori_2, e_stway, e_cori_1, e_gates, e_onship.** OUT2.AVI, Gespräch, OUTCOMP.AVI, `end_game`, Abspann. [Lauf]
 
 ## Fallen für den Test
 
@@ -90,6 +90,5 @@ Nebenwege, laut Ausgängen nicht nötig: Truhe in spires/entrance mit Schlüssel
 
 ## Größte Unsicherheiten
 
-- Schritte ab 32 sind nicht in dieser Reihenfolge gefahren.
-- Das Tastenrätsel in s_room_2 hat noch nie ein Lauf gefahren; welche Taste je Paar richtig ist, ist nicht gelesen.
 - Gegnernamen und Inhalte mit [Lösung] sind nicht an den Daten geprüft.
+- Die Tasten 19 und 21 in s_room_2 sind nicht gefahren.

@@ -16,7 +16,7 @@ SILVER_BACKGROUND=1 .local/bin/silver_test.exe "C:/GOG Games/Silver" playthrough
 
 ## Stand
 
-Der Lauf geht vom neuen Spiel in einer Linie bis lmetalon/black_3 (Zustand 2), also bis Schritt 31 des Lösungswegs (`docs/loesungsweg.md`), etwa Takt 312.000, mit allen acht Kugeln.
+Der Lauf geht vom neuen Spiel in einer Linie bis zum Ende: `end_game` in outro/e_onship (etwa Takt 339.000), Abspannfilm `intro/outroa.smk`, Hauptmenü (`ShellFlow`; den Film selbst dekodiert `smacker_all`, der Lauf spielt ihn nicht ab). Er braucht rund 20 Sekunden. Alle Schritte 1 bis 37 des Lösungswegs (`docs/loesungsweg.md`) außer dem unnötigen Schritt 25.
 
 | Abschnitt | Inhalt | endet in |
 |---|---|---|
@@ -49,22 +49,36 @@ Der Lauf geht vom neuen Spiel in einer Linie bis lmetalon/black_3 (Zustand 2), a
 | 27_metalon | Herzog im Lager, Aufbruch nach Metalon | lmetalon/met_beam |
 | 28_koenigshaupt | bis kinghd_3, Analekt | lmetalon/kinghd_3 |
 | 29_schwarzturm | black_2 über die Irrgänge, Feld in black_in | lmetalon/black_3 |
+| 30_blutfall | Eberkörper, Analekt im Blutfall | lmetalon/bloodfal |
+| 31_schwarzjohn | Teleportfeld in black_3, Rend | lmetalon/blacjohn |
+| 32_silberpalast | Silvers Palast, Tastenrätsel mit Zaubern auf die Simse | palace/s_room_2 |
+| 33_thronsaal | s_room_3, s_circle, s_link, Auftritt im Thronsaal | palace/s_throne |
+| 34_finale | Silver, Nemesis, Apocalypse, Weg durch outro, Abspann | outro/e_onship |
 
-## Wo es weitergeht
-
-Schritt 32 (black_3 Ausgang 3, boarbody, bloodfal) bis 35 (s_link) sind noch nicht gefahren. Die Schritte 36 und 37 (Endkämpfe, Abspann) laufen einzeln im Test `story_final_battles`.
+## Weg
 
 Weltkarte: sie reist nur zu besuchten Räumen. Die Routen laufen deshalb beim ersten Besuch zu Fuß.
 
 ## Hilfen
 
-Heilen (`heal on`) ist in den Routen gekennzeichnet (Zeile "HILFE"): 06_keller (Gewölbe vor dem Dämon), 10_winter, 12_spruch bis 29_schwarzturm außer 27_metalon; in 26_atro heilt es gegen die Königin jeden Treffer (`heal full`). Mit der Türregel muss David jeden erreichbaren Gegner töten, und der Kampf-Bot pariert nicht. Wie oft geheilt wurde, gibt der Test am Ende aus. Gegner wurden nicht entfernt. Solange ein Raum zu ist, greift der Testfahrer den nächsten erreichbaren Gegner an (wie ein Spieler mit Klick), der Kampf-Bot ruht dann. Die Übungen im Vorspiel macht der Testfahrer nach den Hinweisen des Spiels, er isst Nahrung unter einem Drittel Leben. Die Glocke am Stadttor zieht er mit `ring <Takte>` nach jedem Rückschwung.
+Einzige Hilfe ist Heilen (`heal on` und `heal full` in den Routen, gekennzeichnet mit "HILFE"). Gegner wurden nicht entfernt, keine Skriptvariable gesetzt. Wie oft wirklich geheilt wurde, gibt der Test am Ende aus; im letzten vollen Lauf (07.12.2026) waren es fünf Heilungen:
+
+| Raum | Heilungen |
+|---|---|
+| gno/screen1 | 1 |
+| gno/screen2 | 1 |
+| spires/la_corri | 1 |
+| chains/chain | 2 |
+
+Die Routen erlauben das Heilen viel weiter (06_keller, 10_winter, 12_spruch bis 34_finale außer 27_metalon, in 26_atro `heal full`), dort greift es in diesem Lauf nicht. Schritte 32 bis 37 samt Endkämpfen und die Königin der Toten kommen ohne eine Heilung aus. Welche Räume Heilung brauchen, verschiebt sich mit dem Verlauf der Kämpfe (ein früherer Lauf auch in rain/raingate). Bedenken: der Bot pariert nicht, und das Heilen kann kurz vor dem Tod auch gar nicht nötig gewesen sein.
+
+Solange ein Raum zu ist, greift der Testfahrer den nächsten erreichbaren Gegner an (wie ein Spieler mit Klick), der Kampf-Bot ruht dann. Die Übungen im Vorspiel macht der Testfahrer nach den Hinweisen des Spiels, er isst Nahrung unter einem Drittel Leben. Die Glocke am Stadttor zieht er mit `ring <Takte>` nach jedem Rückschwung.
 
 06_keller: der Feuerdämon schwebt über dem Becken, die Route schickt David mit `walk` an den Rand neben ihm. Nötig ist das nicht mehr, der Angriffsklick läuft selbst hin (Karte #3502, `docs/module-kampf.md`). Ohne Hilfe (Karte #3516), seit der Türregel auch ohne das Gemüse aus dem Rucksack (das ist vorher aufgegessen). Die Höhe spielt in gno/screen6 keine Rolle (gemessen: David bei y 625, Dämon bei 640). Vermutet: die frühere eigene Regel aus d220742 hatte nur den Verlauf der Kämpfe davor verschoben. Sie ist durch die Regel der Exe ersetzt. Ein Feuerball nimmt weiter knapp die halbe Lebensleiste; die Schadensformel der Exe `0x495c10` rechnet mit Werten und Stufe des Zaubernden und ist nicht nachgebaut. Ein beim Tod des Dämons noch lebender `fimp` stirbt durch 133, erst dann wartet das Raumskript nicht mehr auf Gegner (`docs/module-kampf.md`, "Gegner nach einem Endgegner").
 
 Der Kampf-Bot bleibt an Gegnern hängen, die er nicht erreicht (Galerie in spires/steproom, Schützen in rain/cld_rd_3). Die Routen schalten ihn dort ab und zaubern.
 
-Die Taverne nimmt David das Schwert aus der Hand (`char_remove_magic_and_weapons` in rain/tavern01), der Lauf legt es danach wieder an.
+Die Taverne nimmt David das Schwert aus der Hand (`char_remove_magic_and_weapons` in rain/tavern01), die Routen legen es mit `equip 16` wieder an (ob 125 es dort seit dem Bau von selbst zurückgibt, ist nicht geprüft).
 
 ## Behobene Hänger
 
@@ -109,6 +123,8 @@ Adressen beziehen sich auf die GOG-Exe 1.23. Belegt heißt: an der Exe gelesen u
 | winter/palace34, Kugel der Erde mit Anzahl 3488 | viertes Argument von 154 ist dort eine Datenadresse; eine Menge haben nur stapelbare Dinge | vermutet (Exe 0x4d1430 legt das Wort im Gegenstand ab) |
 | rain/wizard bis verdante/firetree | der Klick auf eine verschlossene Tür schloss auf und führte gleich durch, die Szene am Feuerbaum (und damit Merker 16 an Ausgang 1) lief nie zu Ende | 0x4aa560, 0x4fe110 |
 | rain/ray_sec, Gitter bleibt zu | `global_collision_type` wurde nie gesetzt: ein Geschoss, das eine Fläche der Art 18 bis 25 durchstößt, schreibt ihre Art hinein | 0x492930, 0x4952e0, 0x474d50; dass auch Zauber so zählen, ist vermutet |
+| David nach lmetalon/black_in ohne Schwert | 104 und 125 (Ausrüstung merken und wieder anlegen) fehlten; die Exe merkt vier Plätze, hier alles Angelegte | 0x5135d0, 0x5136c0 |
+| palace/s_room_2, Tastenrätsel bliebe stehen | Steuerwort 0 hielt eine laufende Raumanimation nicht an; die drei Animationen liefen beim Betreten durch statt auf Bild 2 zu warten (Spielstand 21) | 0x506f10 |
 | chains/chain, nach Fuge steht die Eingabe | 52 (`char_stay_behind`) fehlte: nach der Trance beim Mönch blieben die Gefährten weg, das Skript braucht einen zweiten Helden | belegt 0x4cca00 (Eintrag mit Gebiet und Raum); Rückkehr in die Gruppe vermutet |
 
 ## Gno (Karte #3503)
@@ -133,7 +149,10 @@ Vermutet oder vereinfacht: Aussehen des Blitzes (Zacken, Farben); die Exe stellt
 - deadgate/boneyrd3 wartet ohne Gefährten für immer (das Skript lässt nur einen Gefährten sprechen). Ob das Original dort ebenso hängt, ist nicht geprüft.
 - Teleportfelder: der Effekt der Exe (`0x50c5e0`) fehlt, der Held steht sofort am Ziel; "nur beim Betreten" ist eigene Regel gegen das Hin und Her.
 - Der Kampf-Bot bleibt auch in rain/rayjoin, chains/hall, chains/cells und deadgate/shipdock an unerreichbaren Gegnern hängen, die Routen schalten ihn auf den Wegen ab.
-- fangus bewacht in der Exe die Tür und hat eigene Angriffe und einen eigenen Tod; hier kämpft er mit der eigenen KI. Silvers Palast und der Weg zum Abspann: noch nicht gefahren.
+- fangus bewacht in der Exe die Tür und hat eigene Angriffe und einen eigenen Tod; hier kämpft er mit der eigenen KI.
+- Rend (lmetalon/blacjohn, `frend`) kämpft mit der eigenen KI und fällt schnell; ob er in der Exe-Tabelle `0x6b6e50` eine eigene KI-Funktion hat, ist nicht geprüft.
+- Nach dem Spielende: die Exe hat die Zeichenketten "Credits" und `credit\` (0x6ae808, gelesen bei 0x49ae7a), einen Ordner `silver/credit` gibt es in der GOG-Fassung nicht. Ob sie nach `outroa.smk` noch etwas zeigt, ist nicht geprüft.
+- Raumanimationen mit Merker 0x80000000 zeigen in der Exe vor dem Start kein Bild (0x506f10), hier das erste.
 - verdante/swamp3: Truhe geplündert, ob der Endkampf dort vollständig abläuft, ist nicht geprüft (308 fehlt).
 - winter/ice_tomb: die Effekte über dem Sarg laufen weiter (303 fehlt).
 - monarea/gallery1 und gallery2: Gefährten gehen mit in die Rückblende, 241 (Durchsichtigkeit) und der Blitz von 179 fehlen.
