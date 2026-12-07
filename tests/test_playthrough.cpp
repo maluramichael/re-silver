@@ -690,6 +690,9 @@ SILVER_TEST_DATA(playthrough) {
                       (ok ? "" : " (" + p.error + ")"));
         if (!ok || to == section) break;
     }
+    // Ohne SILVER_PLAY_TO geht der Lauf bis end_game (38); den Abspannfilm und das Hauptmenü danach spielt die Shell
+    // (shell_flow in test_shell).
+    if (to.empty()) check(p.s.story().ended(), "Spielende erreicht, Takt " + num(p.s.ticks()));
     for (const auto& kv : p.heals) std::printf("     Hilfe: %d-mal geheilt in %s\n", kv.second, kv.first.c_str());
     std::printf("     Skriptfunktionen ohne Umsetzung:");
     for (const auto& kv : p.s.unhandled_counts()) std::printf(" %u(x%llu)", kv.first, (unsigned long long)kv.second);
