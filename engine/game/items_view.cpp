@@ -5,6 +5,7 @@
 
 #include "game/game_session.h"
 #include "game/items_system.h"
+#include "game/story.h"
 #include "gamedata/game_database.h"
 
 namespace silver::game {
@@ -36,7 +37,44 @@ const char* ammo_kind_of(int type) {
     }
 }
 
+// Zweite Zeile unter dem Namen im Inventar (Exe 0x4f3be0). Den Schaden der Nahkampfwaffen (0x496410) nicht.
+void info_of(const ItemInfo& i, int orb_level, ui::ItemView& v) {
+    switch (i.type) {
+        case 6:
+            v.info_key = "LEVEL", v.info_value = orb_level;
+            break;
+        case 1:
+        case 2:
+        case 7:
+        case 11:
+            if (i.value_b > 0) v.info_key = "LEVEL", v.info_value = i.value_b;
+            break;
+        case 3:
+            v.info_key = "DEFENCE", v.info_value = i.value_a;
+            break;
+        case 8:
+            v.info_value = i.value_a;
+            break;
+        default:
+            break;
+    }
+}
+
 }  // namespace
+
+bool inventory_place(const ItemInfo& item, int* column, int* slot) {
+    constexpr int kStory = -2, kKeys = -3, kFirstColumn = 2;  // Untermenü 2 (Kugeln) bis 11 (Schlüssel)
+    *slot = 0;
+    if (item.category == kStory)
+        *column = 3;
+    else if (item.category == kKeys)
+        *column = ui::kInventoryColumns - 1;
+    else if (item.category >= kFirstColumn && item.category < kFirstColumn + ui::kInventoryColumns)
+        *column = item.category - kFirstColumn, *slot = item.sub_index & 7;
+    else
+        return false;
+    return true;
+}
 
 int pie_category_of(const ItemSystem& items, int type) {
     const ItemInfo* i = items.info(type);
@@ -122,7 +160,10 @@ void fill_item_view(const GameSession& s, const ItemSystem& items, int current, 
             const AmmoKind* ak = items.data().ammo_kind(k);
             if (ak && ak->max > 0) v.charge = std::max(0, std::min(100, items.ammo(k) * 100 / ak->max));
         }
-        if (v.icon.valid()) out.inventory.push_back(v);
+        if (v.icon.valid() && inventory_place(*i, &v.column, &v.slot)) {
+            info_of(*i, std::max(1, g.rep->level), v);
+            out.inventory.push_back(v);
+        }
         const int cat = pie_category_of(items, type);
         if (cat < 0) continue;
         if (cat == int(ui::PieCategory::Backpack)) {
@@ -138,6 +179,8 @@ void fill_item_view(const GameSession& s, const ItemSystem& items, int current, 
     }
     out.gold = st.gold;
     out.arrows = items.ammo("Arrows");
+    out.fire_arrows = items.ammo("Fire");
+    out.map = s.story().map_available();
     const ItemInfo* shown = st.picked_up >= 0 ? items.info(st.picked_up) : nullptr;
     out.picked_up = shown ? icon_of(shown) : ui::Icon();
     out.picked_up_name = shown ? shown->text : std::string();

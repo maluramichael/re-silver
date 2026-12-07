@@ -13,12 +13,14 @@ int hero_portrait(const std::string& folder) {
     return -1;
 }
 
+uint8_t upper_1252(uint8_t c) {
+    return (c >= 'a' && c <= 'z') || (c >= 0xe0 && c <= 0xfe && c != 0xf7) ? uint8_t(c - 32) : c;
+}
+
 std::vector<std::string> item_name_lines(const std::string& name) {
     std::vector<std::string> out(1);
     for (char ch : name) {
-        uint8_t c = uint8_t(ch);
-        // Großbuchstaben in Windows-1252 (smalfont hat keine kleinen).
-        if ((c >= 'a' && c <= 'z') || (c >= 0xe0 && c <= 0xfe && c != 0xf7)) c = uint8_t(c - 32);
+        const uint8_t c = upper_1252(uint8_t(ch));
         if (c != ' ') out.back() += char(c);
         if ((c == ' ' || c == '-') && !out.back().empty()) out.emplace_back();
     }

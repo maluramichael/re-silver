@@ -446,7 +446,7 @@ void GameView::update(const InputFrame& frame, int ticks) {
     // Weltkarte offen: kein Takt (docs/module-handlung.md). Film aus einem Skript: die Logik steht von selbst.
     if (m.autopilot_on) g.story().take_map_request();  // die Karte hielte den Lauf an
     if (m.map_overlay.update(in, g)) return;
-    story_click_zones(in, g);
+    if (!m.items_ui.window_open()) story_click_zones(in, g);
     // Reihenfolge: Dialog zuerst (docs/module-dialoge.md), dann Gegenstände (Kreismenü, Inventar, Handel verbrauchen
     // die Eingabe; Klick auf Gegenstände im Raum), dann Porträts (Handbuch S. 6: Klick auf einen Helden), dann die
     // Welt.
@@ -469,6 +469,7 @@ void GameView::update(const InputFrame& frame, int ticks) {
         log_line("Takt %lld: Befehl %s", (long long)g.ticks(), describe(c).c_str());
         g.submit(c);
     }
+    if (m.items_ui.inventory_open()) ticks = 0;  // Exe 0x4f4810: eigene Schleife, kein Spieltakt
     for (int i = 0; i < ticks; ++i) {
         if (m.autopilot_on && g.has_room()) m.autopilot.step(g);
         g.tick();
@@ -499,9 +500,10 @@ void GameView::draw(Surface& s, const InputFrame& in, bool overlay) {
     }
     m.renderer->draw(s, g, &m.items_ui);
     if (!overlay) return;
-    draw_combat_overlay(s, g);  // Lebensbalken über Gegnern im Kampf (app/game_combat.h)
+    const bool inventory = m.items_ui.inventory_open();
+    if (!inventory) draw_combat_overlay(s, g);  // Lebensbalken über Gegnern im Kampf (app/game_combat.h)
     const ui::PartyView pv = m.party(energy_always_);
-    m.hud.draw(s, pv, in.ui.time);
+    if (!inventory) m.hud.draw(s, pv, in.ui.time);
     m.items_ui.draw(s, g, pv, in.ui.time);
     m.dialog_view.draw(s, g);
     const Hover hv = g.dialog().blocks_input() ? Hover() : m.input->hover();

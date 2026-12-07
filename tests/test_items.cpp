@@ -28,6 +28,7 @@
 #include "gamedata/game_database.h"
 #include "script/game_vars.h"
 #include "ui/hud.h"
+#include "ui/inventory.h"
 
 using namespace silver;
 using namespace silver::game;
@@ -837,6 +838,36 @@ SILVER_TEST_DATA(items_view) {
     w.items.use(w.s, d, w.api.create_item(0));
     fill_item_view(w.s, w.items, 0, v);
     check(v.heroes[0].orb == 0, "Feuerkugel ausgerüstet: Kugel am Porträt");
+}
+
+// Inventar: zehn Spalten wie die Untermenüs des Originals (Exe 0x4f1d60, 0x5120c0), darin ohne Lücken nach Platz.
+SILVER_TEST_DATA(items_inventory_columns) {
+    Shared& sh = shared(game_dir);
+    // je Spalte ein Vertreter: Feuerkugel, Kurzbogen, Eisstab, Teddy, Holzschild, Kurzschwert, Berserker,
+    // Heiltrank, Apfel, Silberschlüssel (Nummern der item_table)
+    const int sample[ui::kInventoryColumns] = {0, 10, 73, 90, 48, 16, 30, 32, 40, 57};
+    for (int col = 0; col < ui::kInventoryColumns; ++col) {
+        int c = -1, s = -1;
+        const bool placed = inventory_place(sh.db->items[size_t(sample[col])], &c, &s);
+        check(placed && c == col,
+              fmt("Gegenstand %.0f in Spalte %.0f, nicht %.0f", sample[col], col, c));
+    }
+
+    World w(game_dir);
+    w.s.start_in("gno/boilarea");
+    w.items.give("david", 17);  // Breitschwert vor dem Kurzschwert erworben
+    w.items.give("david", 16);
+    w.items.give("david", 40, 3);
+    w.items.give("david", ItemSystem::kGold, 50);  // Vorrat: im Kasten rechts, nicht in den Spalten
+    ui::PartyView v;
+    v.heroes.resize(1);
+    fill_item_view(w.s, w.items, 0, v);
+    const auto cells = ui::InventoryWindow::layout(v.inventory);
+    std::map<std::string, ui::InventoryWindow::Cell> at;
+    for (size_t i = 0; i < v.inventory.size(); ++i) at[v.inventory[i].name_key] = cells[i];
+    check(at.size() == 3 && at["S_SWORD"].x == at["B_SWORD"].x && at["S_SWORD"].y < at["B_SWORD"].y,
+          "Schwerter in einer Spalte nach dem Platz der item_table, nicht nach dem Erwerb");
+    check(at["APPLE"].y == at["S_SWORD"].y && at["APPLE"].x > at["S_SWORD"].x, "Nahrung beginnt oben, ohne Lücke");
 }
 
 // Zustand schreiben und lesen ergibt denselben Zustand; kaputte Daten werfen.

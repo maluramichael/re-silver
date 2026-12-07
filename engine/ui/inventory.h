@@ -1,4 +1,6 @@
 #pragma once
+#include <vector>
+
 #include "ui/ui_assets.h"
 #include "ui/ui_input.h"
 #include "ui/ui_state.h"
@@ -14,27 +16,37 @@ struct InventoryAction {
     Kind kind = None;
 };
 
-// Inventarfenster (Handbuch S. 12): alle Gegenstände der Gruppe, die Werte des gewählten Helden, Gold und Pfeile.
-// Beschriftungen aus global.eng (INVENT, LEVEL, H_POINTS, MAGIC, STRENGTH, DEXT, R_SKILL, CONST, WISDOM, A_CLASS,
-// GOLD, ARROWS, MAP). Gegenstände als Raster der kleinen Bilder (c_weapon, c_potion, c_food, c_shield, ...),
-// Gold c_items 2, Pfeile c_items 0. Aufbau und Lage: eigene Wahl (vermutet), ein Bild des Originals fehlt.
+// Inventarfenster wie im Original (Handbuch S. 12, Exe 0x4f4810; docs/module-oberflaeche.md): die Szene dahinter in
+// der Graurampe, oben Porträt und Werte des Helden (0x4f25c0) und rechts Karte, Gold, Pfeile, Brandpfeile
+// (0x4f2980), darunter zehn Spalten wie die Untermenüs des Kreismenüs (0x4f23b0). Beschriftungen aus global.eng,
+// Schrift smalfont mit fester Schrittweite. Linksklick auf die Werte wechselt den Helden, auf die Karte öffnet sie,
+// Rechtsklick und Escape schließen. Benutzen und Ziehen der Gegenstände kommen von der Aufrufseite.
 class InventoryWindow {
 public:
     explicit InventoryWindow(const UiAssets& assets);
 
-    static constexpr Rect kFrame{40, 40, 560, 400};
-    // Zelle des Gegenstandsrasters unter der Maus (-1 keine).
-    int item_at(int x, int y, size_t count) const;
-    int hovered() const { return hover_; }
+    // Rahmen des Originals (Argumente der Zeichenaufrufe in 0x4f25c0, 0x4f2980, 0x4f5b70).
+    static constexpr Rect kStatsFrame{0, 0, 536, 96};
+    static constexpr Rect kPurseFrame{537, 0, 103, 96};
+    static constexpr Rect kItemsFrame{0, 98, 640, 382};
+
+    struct Cell {
+        int x = -1, y = -1;  // Mitte des Gegenstandsbilds
+    };
+    // Lage je Gegenstand (parallel zu items): Spalte aus ItemView::column, darin ohne Lücken nach Platz und Kennung.
+    static std::vector<Cell> layout(const std::vector<ItemView>& items);
+    // Index des Gegenstands unter der Maus (-1 keiner).
+    int item_at(int x, int y, const PartyView& party) const;
 
     InventoryAction update(const UiInput& in, const PartyView& party);
     void draw(Surface& s, const PartyView& party) const;
+    int cursor_kind() const { return cursor_; }  // Bild in mouse.spr
 
 private:
-    Rect cell(int i) const;
-
     const UiAssets& assets_;
     int hover_ = -1;
+    bool hover_map_ = false;
+    int cursor_ = 0;
 };
 
 }  // namespace silver::ui

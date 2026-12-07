@@ -12,6 +12,7 @@
 #include "game/game_session.h"
 #include "game/input.h"
 #include "game/items_view.h"
+#include "game/story.h"
 #include "gamedata/game_database.h"
 #include "gfx/model_draw.h"
 #include "gfx/surface.h"
@@ -206,9 +207,10 @@ bool GameItemsUi::update_inventory(const InputFrame& in, GameSession& g) {
     ui::PartyView pv;
     pv.heroes.resize(g.party().size());
     fill_item_view(g, items_, current_hero(g), pv);
-    const int cell = inventory_.item_at(in.ui.mouse_x, in.ui.mouse_y, pv.inventory.size());
-    // Ziehen: Druck auf eine Zelle merkt den Gegenstand; Loslassen auf derselben Zelle benutzt ihn (ausrüsten,
-    // essen), auf einem Porträt oben links gibt ihn dem Helden, außerhalb des Fensters legt ihn vor dem Helden ab.
+    const int cell = inventory_.item_at(in.ui.mouse_x, in.ui.mouse_y, pv);
+    // Eigene Bedienung (das Original zeigt hier nur): Druck auf einen Gegenstand merkt ihn; Loslassen am selben Ort
+    // benutzt ihn (ausrüsten, essen), auf einem Porträt (erscheinen beim Ziehen oben links) gibt ihn dem Helden,
+    // sonst oberhalb der Spalten legt ihn vor dem Helden ab.
     if (in.ui.left_pressed && cell >= 0) {
         drag_index_ = cell;
         drag_uid_ = pv.inventory[size_t(cell)].id;
@@ -239,7 +241,7 @@ bool GameItemsUi::update_inventory(const InputFrame& in, GameSession& g) {
                     log_line("Inventar: %s an %s gegeben", item_name(type).c_str(), to->id.c_str());
                 return true;
             }
-            if (!ui::InventoryWindow::kFrame.contains(in.ui.mouse_x, in.ui.mouse_y)) {
+            if (in.ui.mouse_y < ui::InventoryWindow::kItemsFrame.y) {
                 const Actor* a = g.actor(me);
                 if (a) {
                     items_.drop(g, uid, a->position + Vec3{0, 0, 60});
@@ -251,6 +253,8 @@ bool GameItemsUi::update_inventory(const InputFrame& in, GameSession& g) {
         return true;
     }
     const ui::InventoryAction a = inventory_.update(in.ui, pv);
+    cursor_ = inventory_.cursor_kind();
+    if (a.kind == ui::InventoryAction::OpenMap) g.story().request_map();
     if (a.kind == ui::InventoryAction::Close || a.kind == ui::InventoryAction::OpenMap) inventory_open_ = false;
     if (a.kind == ui::InventoryAction::CycleHero) current_ = current_hero(g) + 1;
     return true;
@@ -460,6 +464,11 @@ void GameItemsUi::draw(Surface& s, const GameSession& g, const ui::PartyView& pv
         if (inventory_open_) {
             inventory_.draw(s, pv);
             if (drag_uid_ && dragging_) {
+                for (int i = 0; i < int(pv.heroes.size()); ++i) {  // Ziele zum Abgeben
+                    const ui::Rect r = hud_.portrait_rect(i);
+                    assets_.sprites("c_ports").draw(s, assets_.palette(), pv.heroes[size_t(i)].portrait,
+                                                    r.x + r.w / 2 - 1, r.y + r.h / 2 - 1);
+                }
                 for (const ui::ItemView& v : pv.inventory)
                     if (v.id == drag_uid_ && v.icon.valid())
                         assets_.sprites(v.icon.sheet).draw(s, assets_.palette(), v.icon.frame, drag_mx_, drag_my_);

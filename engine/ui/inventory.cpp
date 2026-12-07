@@ -1,107 +1,198 @@
 #include "ui/inventory.h"
 
 #include <algorithm>
+#include <numeric>
 
 #include "gfx/surface.h"
+#include "ui/cursor.h"
+#include "ui/hud.h"
+#include "ui/widgets.h"
 
 namespace silver::ui {
 namespace {
-constexpr int kGridX = 260, kGridY = 96, kCell = 40, kCols = 8, kRows = 6;
+
+// Alle Lagen aus der Exe, Bildmitten bzw. linke obere Ecke der Zeile.
+constexpr int kColumnX = 37, kColumnStep = 63, kHeaderY = 106;  // 0x4f4c17
+constexpr int kRowY = kHeaderY + 42, kRowStep = 43;             // 0x4f23b0
+constexpr int kCountDx = 8, kDigitDx = 14, kCountDy = 12;
+constexpr int kGlyphStep = 6, kWordStep = 7;  // 0x4d7e80, 0x504cf0
+constexpr int kPortraitX = 44, kPortraitY = 32, kNameY = 66;
+constexpr int kLeftLabelX = 94, kLeftValueX = 262, kRightLabelX = 340, kRightValueX = 508;
+constexpr int kStatY = 8, kStatStep = 11;
+constexpr int kInfoX = 94, kInfoNameY = 68, kInfoValueY = 78;
+constexpr int kMapX = 565, kGoldX = 609, kArrowX = 565, kFireX = 609, kPurseTopY = 23, kPurseBottomY = 71;
+constexpr int kRingFrame = 4, kArrowFrame = 0, kGoldFrame = 2, kFireFrame = 9, kMapFrame = 10,
+              kMapHotFrame = 11;  // c_items
+constexpr int kTimesFrame = 1;    // smalfont: Malzeichen
+// Mauszeiger in mouse.spr (0x4f4810): Heldenwechsel über den Werten, Hand über der Karte.
+constexpr int kSwapCursor = 14, kHandCursor = 22;
+constexpr int kLineColor = 15;  // heller Grauton von fixed.pal (Farbargument 0x0f0f0f0f der Rahmen)
+constexpr int kCorner = 6;      // Eckenradius, nach dem Bild des Originals geschätzt
+
+// Porträt in bigports.spr je c_ports-Bild (nach Ansicht, dieselben Gesichter; vermutet).
+constexpr int kBigPortraits[] = {5, 41, 1, 45, 2, 11};
+
+constexpr const char* kHeaders[kInventoryColumns] = {"INV_ORBS", "RANGED",   "MAGICAL", "BACKPACK", "SHIELDS",
+                                                     "SWORDS",   "SPECIALS", "POTIONS", "FOOD",     "KEYS"};
+
+void print(Surface& s, const UiAssets& a, int x, int y, const std::string& text) {
+    const Font& f = a.font("smalfont");
+    for (size_t i = 0; i < text.size(); ++i) {
+        const uint8_t c = upper_1252(uint8_t(text[i]));
+        if (c != ' ') f.draw_glyph(s, a.palette(), c, x + int(i) * kGlyphStep, y);
+    }
 }
+
+// Mittig um x, ein Wort je Zeile.
+void print_centered(Surface& s, const UiAssets& a, int x, int y, const std::string& text) {
+    for (const std::string& word : item_name_lines(text)) {
+        print(s, a, x + kGlyphStep / 2 - int(word.size()) * (kGlyphStep / 2), y, word);
+        y += kWordStep;
+    }
+}
+
+// Alles bisher Gezeichnete in die Graurampe 1 bis 15 nach der Helligkeit (0x49e760, 0x4d7a60).
+void grey_out(Surface& s, const Palette& pal) {
+    uint32_t* p = s.pixels();
+    for (int i = 0, n = s.width() * s.height(); i < n; ++i) {
+        const int sum = int((p[i] >> 16) & 0xff) + int((p[i] >> 8) & 0xff) + int(p[i] & 0xff);
+        p[i] = pal.color(uint8_t(sum * 15 / 766 + 1));
+    }
+}
+
+void round_frame(Surface& s, const Rect& r, uint32_t color) {
+    const int x1 = r.x + r.w - 1, y1 = r.y + r.h - 1;
+    s.fill_rect(r.x + kCorner, r.y, r.w - 2 * kCorner, 1, color);
+    s.fill_rect(r.x + kCorner, y1, r.w - 2 * kCorner, 1, color);
+    s.fill_rect(r.x, r.y + kCorner, 1, r.h - 2 * kCorner, color);
+    s.fill_rect(x1, r.y + kCorner, 1, r.h - 2 * kCorner, color);
+    // Viertelkreise (Mittelpunktverfahren)
+    for (int dx = 0, dy = kCorner, d = 1 - kCorner; dx <= dy; ++dx) {
+        for (const auto& o : {std::make_pair(dx, dy), std::make_pair(dy, dx)}) {
+            s.fill_rect(r.x + kCorner - o.first, r.y + kCorner - o.second, 1, 1, color);
+            s.fill_rect(x1 - kCorner + o.first, r.y + kCorner - o.second, 1, 1, color);
+            s.fill_rect(r.x + kCorner - o.first, y1 - kCorner + o.second, 1, 1, color);
+            s.fill_rect(x1 - kCorner + o.first, y1 - kCorner + o.second, 1, 1, color);
+        }
+        if (d < 0)
+            d += 2 * dx + 3;
+        else
+            d += 2 * (dx - dy--) + 5;
+    }
+}
+
+}  // namespace
 
 InventoryWindow::InventoryWindow(const UiAssets& assets) : assets_(assets) {}
 
-Rect InventoryWindow::cell(int i) const {
-    return {kGridX + (i % kCols) * kCell, kGridY + (i / kCols) * kCell, kCell, kCell};
+std::vector<InventoryWindow::Cell> InventoryWindow::layout(const std::vector<ItemView>& items) {
+    std::vector<size_t> order(items.size());
+    std::iota(order.begin(), order.end(), size_t(0));
+    std::sort(order.begin(), order.end(), [&](size_t a, size_t b) {
+        const ItemView &x = items[a], &y = items[b];
+        return x.slot != y.slot ? x.slot < y.slot : x.id < y.id;
+    });
+    std::vector<Cell> out(items.size());
+    int rows[kInventoryColumns] = {};
+    for (size_t i : order) {
+        const int c = items[i].column;
+        if (c < 0 || c >= kInventoryColumns) continue;
+        out[i] = {kColumnX + c * kColumnStep, kRowY + rows[c]++ * kRowStep};
+    }
+    return out;
 }
 
-int InventoryWindow::item_at(int x, int y, size_t count) const {
-    if (x < kGridX || y < kGridY) return -1;
-    const int col = (x - kGridX) / kCell, row = (y - kGridY) / kCell;
-    if (col >= kCols || row >= kRows) return -1;
-    const int i = row * kCols + col;
-    return size_t(i) < count ? i : -1;
+int InventoryWindow::item_at(int x, int y, const PartyView& party) const {
+    const SpriteSet& items = assets_.sprites("c_items");
+    const std::vector<Cell> cells = layout(party.inventory);
+    for (size_t i = 0; i < cells.size(); ++i)
+        if (cells[i].x >= 0 && hit_sprite(items, kRingFrame, cells[i].x, cells[i].y, x, y)) return int(i);
+    return -1;
 }
 
 InventoryAction InventoryWindow::update(const UiInput& in, const PartyView& party) {
-    hover_ = item_at(in.mouse_x, in.mouse_y, party.inventory.size());
+    hover_ = item_at(in.mouse_x, in.mouse_y, party);
+    hover_map_ = party.map && hit_sprite(assets_.sprites("c_items"), kMapFrame, kMapX, kPurseTopY, in.mouse_x,
+                                         in.mouse_y);
+    const bool on_stats = kStatsFrame.contains(in.mouse_x, in.mouse_y);
+    cursor_ = hover_map_ ? kHandCursor : on_stats ? kSwapCursor : int(MouseCursor::Arrow);
     if (in.right_pressed || in.key(kKeyEscape)) return {InventoryAction::Close};
-    if (in.key(kKeyM)) return {InventoryAction::OpenMap};
-    if (in.key(kKeyTab)) return {InventoryAction::CycleHero};
-    if (in.left_pressed && Rect{60, 70, 60, 64}.contains(in.mouse_x, in.mouse_y)) return {InventoryAction::CycleHero};
-    if (in.left_pressed && !kFrame.contains(in.mouse_x, in.mouse_y)) return {InventoryAction::Close};
+    if (in.key(kKeyM) || (in.left_pressed && hover_map_)) return {InventoryAction::OpenMap};
+    if (in.key(kKeyTab) || (in.left_pressed && on_stats)) return {InventoryAction::CycleHero};
     return {};
 }
 
 void InventoryWindow::draw(Surface& s, const PartyView& party) const {
     const Palette& pal = assets_.palette();
     const UiStrings& t = assets_.strings();
-    const Font& big = assets_.font("font");
-    const Font& sys = assets_.font("systfont");
-    const Font& small = assets_.font("smalfont");
-    const Palette& grey = assets_.text_palette(TextColor::Grey);
-    const Palette& gold = assets_.text_palette(TextColor::Brown);
+    const SpriteSet& items = assets_.sprites("c_items");
 
-    shade_rect(s, Rect{0, 0, s.width(), s.height()}, 0, 100);
-    shade_rect(s, kFrame, 0x1b140a, 215);
-    frame_rect(s, kFrame, pal.color(47), 2);
-    frame_rect(s, Rect{kFrame.x + 4, kFrame.y + 4, kFrame.w - 8, kFrame.h - 8}, pal.color(41), 1);
-    const std::string title = t.get("INVENT");
-    big.draw(s, gold, kFrame.x + (kFrame.w - big.text_width(title)) / 2, kFrame.y + 10, title);
+    grey_out(s, pal);
+    for (const Rect& r : {kStatsFrame, kPurseFrame, kItemsFrame}) round_frame(s, r, pal.color(kLineColor));
 
-    // links: Held und Werte
     if (!party.heroes.empty()) {
         const HeroView& h = party.heroes[size_t(std::clamp(party.current, 0, int(party.heroes.size()) - 1))];
-        assets_.sprites("c_ports").draw(s, pal, h.portrait, 90, 102);
-        sys.draw(s, gold, 120, 80, h.name);
-        struct Row {
+        if (h.portrait >= 0 && h.portrait < int(std::size(kBigPortraits)))
+            assets_.sprites("bigports").draw(s, pal, kBigPortraits[h.portrait], kPortraitX, kPortraitY);
+        print_centered(s, assets_, kPortraitX, kNameY, h.name);
+        struct Stat {
             const char* key;
             std::string value;
         };
-        const Row rows[] = {
-            {"LEVEL", std::to_string(h.level)},
-            {"H_POINTS", std::to_string(h.hp) + "/" + std::to_string(h.hp_max)},
-            {"MAGIC", std::to_string(h.mp) + "/" + std::to_string(h.mp_max)},
-            {"STRENGTH", std::to_string(h.strength)},
-            {"DEXT", std::to_string(h.dexterity)},
-            {"R_SKILL", std::to_string(h.ranged_skill)},
-            {"CONST", std::to_string(h.constitution)},
-            {"WISDOM", std::to_string(h.wisdom)},
-            {"A_CLASS", std::to_string(h.armour)},
-        };
-        int y = 146;
-        for (const Row& r : rows) {
-            sys.draw(s, grey, 56, y, t.get(r.key));
-            sys.draw(s, gold, 250 - sys.text_width(r.value), y, r.value);
-            y += 24;
+        const Stat left[] = {{"LEVEL", std::to_string(h.level)},
+                             {"H_POINTS", std::to_string(h.hp) + "/" + std::to_string(h.hp_max)},
+                             {"MAGIC", std::to_string(h.mp) + "/" + std::to_string(h.mp_max)},
+                             {"STRENGTH", std::to_string(h.strength)},
+                             {"DEXT", std::to_string(h.dexterity)}};
+        const Stat right[] = {{"R_SKILL", std::to_string(h.ranged_skill)},
+                              {"CONST", std::to_string(h.constitution)},
+                              {"WISDOM", std::to_string(h.wisdom)},
+                              {"A_CLASS", std::to_string(h.armour)}};
+        int y = kStatY;
+        for (const Stat& r : left) {
+            print(s, assets_, kLeftLabelX, y, t.get(r.key));
+            print(s, assets_, kLeftValueX, y, r.value);
+            y += kStatStep;
+        }
+        y = kStatY;
+        for (const Stat& r : right) {
+            print(s, assets_, kRightLabelX, y, t.get(r.key));
+            print(s, assets_, kRightValueX, y, r.value);
+            y += kStatStep;
         }
     }
 
-    // rechts: Raster der Gegenstände
-    for (int i = 0; i < kCols * kRows; ++i) {
-        Rect c = cell(i);
-        shade_rect(s, Rect{c.x + 1, c.y + 1, c.w - 2, c.h - 2}, i == hover_ ? 0x806030 : 0x000000,
-                   i == hover_ ? 90 : 70);
-        if (size_t(i) >= party.inventory.size()) continue;
-        const ItemView& it = party.inventory[size_t(i)];
-        if (it.icon.valid()) assets_.sprites(it.icon.sheet).draw(s, pal, it.icon.frame, c.x + c.w / 2, c.y + c.h / 2);
+    auto purse = [&](int frame, int x, int y, int amount) {
+        items.draw(s, pal, frame, x, y);
+        print_centered(s, assets_, x, y, std::to_string(amount));
+    };
+    if (party.map) items.draw(s, pal, hover_map_ ? kMapHotFrame : kMapFrame, kMapX, kPurseTopY);
+    purse(kGoldFrame, kGoldX, kPurseTopY, party.gold);
+    if (party.arrows > 0) purse(kArrowFrame, kArrowX, kPurseBottomY, party.arrows);
+    if (party.fire_arrows > 0) purse(kFireFrame, kFireX, kPurseBottomY, party.fire_arrows);
+
+    for (int c = 0; c < kInventoryColumns; ++c)
+        print_centered(s, assets_, kColumnX + c * kColumnStep, kHeaderY, t.get(kHeaders[c]));
+    const std::vector<Cell> cells = layout(party.inventory);
+    const Font& small = assets_.font("smalfont");
+    for (size_t i = 0; i < cells.size(); ++i) {
+        const ItemView& it = party.inventory[i];
+        const Cell c = cells[i];
+        if (c.x < 0) continue;
+        if (int(i) == hover_) {
+            items.draw(s, pal, kRingFrame, c.x, c.y);
+            print(s, assets_, kInfoX, kInfoNameY, t.get(it.name_key));
+            if (!it.info_key.empty())
+                print(s, assets_, kInfoX, kInfoValueY, t.get(it.info_key) + " " + std::to_string(it.info_value));
+            else if (it.info_value > 0)
+                print(s, assets_, kInfoX, kInfoValueY, "+" + std::to_string(it.info_value));
+        }
+        if (it.icon.valid()) assets_.sprites(it.icon.sheet).draw(s, pal, it.icon.frame, c.x, c.y);
         if (it.count > 1) {
-            std::string n = std::to_string(it.count);
-            small.draw(s, pal, c.right() - 4 - small.text_width(n), c.bottom() - 11, n);
+            small.draw_glyph(s, pal, kTimesFrame, c.x + kCountDx, c.y + kCountDy);
+            print(s, assets_, c.x + kDigitDx, c.y + kCountDy, std::to_string(it.count));
         }
     }
-    if (hover_ >= 0 && size_t(hover_) < party.inventory.size()) {
-        const std::string name = t.get(party.inventory[size_t(hover_)].name_key);
-        sys.draw(s, gold, kGridX, kGridY + kRows * kCell + 8, name);
-    }
-
-    // unten: Gold und Pfeile
-    const SpriteSet& items = assets_.sprites("c_items");
-    const int by = kFrame.bottom() - 40;
-    items.draw(s, pal, 2, 290, by + 10);
-    sys.draw(s, grey, 316, by, t.get("GOLD") + "  " + std::to_string(party.gold));
-    items.draw(s, pal, 0, 450, by + 10);
-    sys.draw(s, grey, 472, by, t.get("ARROWS") + "  " + std::to_string(party.arrows));
 }
 
 }  // namespace silver::ui

@@ -106,6 +106,8 @@ public:
     bool travel(int place);
     // Ansicht: 11 hat die Karte geöffnet (einmal abholen).
     bool take_map_request();
+    // Ansicht: Klick auf das Kartensymbol im Inventar (nur mit Karte).
+    void request_map() { map_request_ = map_; }
     // Ansicht: 302 will die Seite "Speichern" (Chronist, einmal abholen). Ohne Ansicht passiert nichts, das Skript
     // sieht dann "nicht gespeichert".
     bool take_save_request() { return std::exchange(save_request_, false); }

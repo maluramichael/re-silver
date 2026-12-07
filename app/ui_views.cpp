@@ -214,13 +214,23 @@ PartyView demo_party() {
     p.potions = {item(70, "p_pack", 8, "H_POTION", 2), item(71, "p_pack", 9, "M_POTION", 1)};
     p.keys = {item(80, "p_pack", 32, "GOLD_KEY"), item(81, "p_pack", 33, "SILV_KEY")};
     p.story = {item(90, "p_misc", 4, "T_BEAR")};
-    p.inventory = {item(1, "c_weapon", 16, "S_SWORD"),      item(2, "c_weapon", 8, "B_SWORD"),
-                   item(3, "c_weapon", 11, "BAT_AXE"),      item(9, "c_weapon", 12, "CATAPULT"),
-                   item(10, "c_weapon", 13, "SHORTBOW", 2), item(40, "c_shield", 1, "W_SHIELD"),
-                   item(41, "c_shield", 0, "S_SHIELD"),     item(70, "c_potion", 7, "H_POTION", 2),
-                   item(71, "c_potion", 19, "M_POTION"),    item(60, "c_food", 1, "APPLE", 3),
-                   item(61, "c_food", 2, "BREAD"),          item(62, "c_food", 3, "CHEESE", 2),
-                   item(31, "c_rings", 0, "R_O_SEE")};
+    // Inventar: dieselben Gegenstände in den zehn Spalten
+    const std::vector<ItemView>* columns[kInventoryColumns] = {&p.items[size_t(C::MagicOrbs)],
+                                                              &p.items[size_t(C::Ranged)],
+                                                              &p.items[size_t(C::MagicItems)],
+                                                              &p.story,
+                                                              &p.items[size_t(C::Shields)],
+                                                              &p.items[size_t(C::HandWeapons)],
+                                                              &p.items[size_t(C::Specials)],
+                                                              &p.potions,
+                                                              &p.items[size_t(C::Food)],
+                                                              &p.keys};
+    for (int c = 0; c < kInventoryColumns; ++c)
+        for (ItemView it : *columns[c]) {
+            it.column = c;
+            p.inventory.push_back(it);
+        }
+    p.map = true;
     p.gold = 137;
     p.arrows = 24;
     p.picked_up = {"p_pack", 16};

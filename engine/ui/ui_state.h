@@ -39,11 +39,17 @@ struct ItemView {
     int charge = -1;        // Ladung 0 bis 100 als Ring um das Bild (piepower.spr), -1 keine
     int level = 0;          // Stufe einer Kugel 1 bis 3 (Handbuch S. 13), 0 keine
     bool equipped = false;  // grüner Edelstein
+    // Inventar: Spalte 0 bis 9 (-1 nicht dort) und Platz darin; Zeile unter dem Namen beim Überfahren
+    // ("STUFE 2", "+20": info_key leer).
+    int column = -1, slot = 0;
+    std::string info_key;
+    int info_value = 0;
 };
 
 // Die acht Untermenüs (Handbuch S. 11 und 12). Reihenfolge = Lage im Kreis im Uhrzeigersinn ab oben (vermutet).
 enum class PieCategory : int { HandWeapons, Ranged, MagicOrbs, MagicItems, Shields, Specials, Food, Backpack };
 constexpr int kPieCategories = 8;
+constexpr int kInventoryColumns = 10;  // Spalten des Inventarfensters
 // Untermenüs im Rucksack (Handbuch S. 12): Inventar, Tränke, Schlüssel, dazu fünf Plätze für Story-Gegenstände.
 enum class BackpackEntry : int { Inventory, Potions, Keys };
 
@@ -53,7 +59,8 @@ struct PartyView {
     std::array<std::vector<ItemView>, kPieCategories> items;
     std::vector<ItemView> potions, keys, story;  // Rucksack
     std::vector<ItemView> inventory;             // alles, was die Gruppe trägt (Inventarfenster)
-    int gold = 0, arrows = 0;
+    int gold = 0, arrows = 0, fire_arrows = 0;
+    bool map = false;            // Weltkarte frei: Kartensymbol im Inventar
     bool energy_bars = true;     // Optionen: Energieanzeige immer (oder nur im Kampf und dann von der Logik gesetzt)
     bool dispersal = false;      // Streumodus: weiße Kette zwischen den Porträts (Handbuch S. 9)
     Icon picked_up;              // zuletzt aufgehobener Gegenstand oben rechts (Handbuch S. 9)

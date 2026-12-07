@@ -26,7 +26,7 @@ struct InputFrame;
 
 // Gegenstände im Fenster des Spiels (docs/module-gegenstaende.md): Kreismenü (ui::PieMenu, rechte Taste, Handbuch
 // S. 10), Inventarfenster (ui::InventoryWindow, Rucksack > Inventar, Handbuch S. 12) mit Benutzen per Klick und
-// Abgeben per Ziehen auf ein Porträt, Handelsfenster (Handbuch S. 16), Gegenstände und Truhen im Raum mit
+// Abgeben per Ziehen auf ein Porträt (docs/module-oberflaeche.md), Handelsfenster (Handbuch S. 16), Gegenstände und Truhen im Raum mit
 // Handzeiger und Aufheben per Klick (S. 9), Schlüsselsymbol über verschlossenen Türen (S. 9), Modelle am Boden und
 // in der Hand. Die Logik steckt im ItemSystem (engine/game), hier nur Eingabe und Darstellung.
 //
@@ -53,6 +53,8 @@ public:
 
     void open_trade(const game::GameSession& g, int32_t trader);
     bool window_open() const { return pie_open_ || inventory_open_ || trade_.valid(); }
+    // Das Inventar füllt das Bild: keine Leiste darunter, die Welt steht wie im Original.
+    bool inventory_open() const { return inventory_open_; }
     // Handelsfenster offen? Der Dialog (DialogPhase::Trade) ruft open_trade und, sobald das hier false wird,
     // close_trade.
     bool trade_open() const { return trade_.valid(); }
