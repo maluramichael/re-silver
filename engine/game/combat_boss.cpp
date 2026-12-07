@@ -217,6 +217,10 @@ bool CombatSystem::boss_state(const Fighter& f, const Actor& a, int32_t& state) 
         state = shaman_.state;
         return true;
     }
+    if (tarra_.handle == a.handle) {
+        state = tarra_.state;
+        return true;
+    }
     if (plague_.handle == a.handle) {
         state = plague_.state;
         return true;

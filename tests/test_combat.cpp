@@ -1575,3 +1575,86 @@ SILVER_TEST_DATA(combat_shaman) {
     cs->take_damage(g, hit);
     check(s.actor(g)->dead, "danach stirbt er wirklich");
 }
+
+// Rattengott (Exe 0x4697c0) mit den Daten aus rain/ratunder: Nahkampf mit Zauber-Immunität, geladener Flächenzauber
+// mit Schwäche gegen Eis (Satz 16), Pause, schwerer Hieb mit doppelter Stärke.
+SILVER_TEST_DATA(combat_ratgod) {
+    GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("rain/ratunder", -1, 1);
+    CombatSystem* cs = s.combat();
+    for (int i = 0; i < 5; ++i) s.tick();
+    const int32_t david = s.primary_actor()->handle;
+    s.vars().set_object_field(david, GameVars::kCharacterStats, 28, 1000000);
+    const int32_t h = cs->spawn_enemy(146, 0, s.primary_actor()->position + Vec3{600, 0, 0}, 0);
+    check(h != 0, "Rattengott angelegt");
+    if (!h) return;
+    const int32_t ask[] = {h, 2};
+    auto state = [&] {
+        int32_t r = -1;
+        cs->script_call(101, ask, 2, r);
+        return r;
+    };
+    auto field = [&](uint32_t offset) { return uint32_t(s.vars().object_field(h, GameVars::kCharacterStats, offset)); };
+    auto until = [&](int32_t want, int max) {
+        for (int i = 0; i < max; ++i) {
+            s.tick();
+            if (state() == want) return i + 1;
+        }
+        return 0;
+    };
+    check(until(4, 600) > 0, "er beginnt den Nahkampf");
+    check((field(108) & 0xff) == 0xff && field(116) == 0, "im Nahkampf immun gegen Zauber");
+    check((field(168) & 0xff00) == 0xff00, "die oberen Elemente zählen 0,22");
+    const int fight = until(7, 2000);
+    check(fight >= 500, fmt("nach 500 Takten lädt er (%.0f)", fight));
+    check(field(116) == 16 && (field(108) & 16) == 0 && (field(108) & 1) != 0, "beim Laden schwach nur gegen Satz 16");
+    const int before = s.primary_actor()->hp;
+    // David stellt sich zu ihm: der Flächenzauber reicht 250.
+    s.submit(Command::move_to(s.actor(h)->position, true));
+    check(until(8, 600) > 0, "der Zauber geht los");
+    check(until(9, 600) > 0 && until(3, 400) >= 190, "danach ruht er 200 Takte");
+    for (int i = 0; i < 100; ++i) s.tick();
+    check(s.primary_actor()->hp < before, "der Flächenzauber trifft David");
+    // Zweite Runde: statt zu laden holt er zum Hieb aus.
+    check(until(4, 100) > 0 || state() == 4, "wieder Nahkampf");
+    const int strength = int(field(8));
+    check(until(12, 2000) > 0 && int(field(8)) == 2 * strength, "schwerer Hieb mit doppelter Stärke");
+    check(until(4, 600) > 0 && int(field(8)) == strength, "danach wieder wie vorher");
+    // Mehr als 7 Prozent Verlust im Nahkampf: er zaubert sofort.
+    DamageInfo d;
+    d.amount = s.actor(h)->hp_max / 5;
+    cs->take_damage(h, d);
+    check(until(5, 200) > 0 || until(8, 200) > 0, "verletzt zaubert er sofort");
+}
+
+// Tarasque (Typ 187, verdante/swamp3): Anlauf 100 Takte, Schwäche beim Laden Satz 2; ein Treffer bricht ab.
+SILVER_TEST_DATA(combat_tarasque) {
+    GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("verdante/swamp3", -1, 1);
+    CombatSystem* cs = s.combat();
+    for (int i = 0; i < 5; ++i) s.tick();
+    s.vars().set_object_field(s.primary_actor()->handle, GameVars::kCharacterStats, 28, 1000000);
+    const int32_t h = cs->spawn_enemy(187, 0, s.primary_actor()->position + Vec3{900, 0, 0}, 0);
+    check(h != 0, "Tarasque angelegt");
+    if (!h) return;
+    const int32_t ask[] = {h, 2};
+    auto state = [&] {
+        int32_t r = -1;
+        cs->script_call(101, ask, 2, r);
+        return r;
+    };
+    int ticks = 0;
+    while (state() != 2 && ++ticks < 400) s.tick();
+    check(ticks >= 100 && ticks < 110, fmt("Auftritt nach 100 Takten (%.0f)", ticks));
+    for (int i = 0; i < 2000 && state() != 7; ++i) s.tick();
+    check(s.vars().object_field(h, GameVars::kCharacterStats, 116) == 2, "beim Laden schwach gegen Satz 2");
+    DamageInfo d;
+    d.amount = 5;
+    cs->take_damage(h, d);
+    s.tick();
+    check(state() == 13, "der Treffer bricht den Zauber ab");
+    for (int i = 0; i < 600 && state() != 4; ++i) s.tick();
+    check(state() == 4 && s.vars().object_field(h, GameVars::kCharacterStats, 116) == 0, "wieder im Nahkampf");
+}

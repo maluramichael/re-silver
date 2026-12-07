@@ -396,12 +396,12 @@ void MagicSystem::start_cast(Actor& a, int32_t target, int orb, int level, bool 
     play_sound(area ? v.area_sound : v.cast_sound, a.position);
 }
 
-bool MagicSystem::cast_scripted(int32_t caster, int32_t target, int orb, int level) {
+bool MagicSystem::cast_scripted(int32_t caster, int32_t target, int orb, int level, bool area) {
     Actor* a = s_.find(caster);
-    if (!a || a->gone || defeated(caster) || !s_.actor(target)) return false;
+    if (!a || a->gone || defeated(caster) || (!area && !s_.actor(target))) return false;
     if (orb < 0 || orb >= kOrbCount) orb = enemy_orb(*a), level = 0;
     if (orb < 0) return false;
-    start_cast(*a, target, orb, std::max(0, std::min(2, level)), false, Vec3{});
+    start_cast(*a, target, orb, std::max(0, std::min(2, level)), area, a->position);
     log_line("Takt %lld: %s zaubert %s Stufe %d auf Ziel (Skript)", (long long)now(), a->id.c_str(), orb_name(orb),
              level + 1);
     return true;

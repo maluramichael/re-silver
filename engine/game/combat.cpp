@@ -138,6 +138,7 @@ void CombatSystem::attach(GameSession& session) {
     apoc_ = {};
     plague_ = {};
     shaman_ = {};
+    tarra_ = {};
     sweep_ = 0;
     level_up_until_ = 0;
 }
@@ -298,6 +299,7 @@ void CombatSystem::actor_created(int32_t handle, int32_t enemy_type) {
     if (const EnemyType* e = db_ && enemy_type >= 0 ? db_->enemy(enemy_type) : nullptr) {
         f.prefix = e->prefix;
         if (shaman_kind(f) && shaman_.handle != handle) shaman_ = {handle};
+        if (tarra_kind(f) && tarra_.handle != handle) tarra_ = {handle};
         if (e->ai_level >= 0) f.ai_level = e->ai_level;
         if (!f.info && e->character >= 0 && size_t(e->character) < db_->characters.size())
             f.info = &db_->characters[size_t(e->character)];
@@ -411,6 +413,7 @@ void CombatSystem::room_entered() {
     if (apoc_.handle && !actor(apoc_.handle)) apoc_ = {};
     if (plague_.handle && !actor(plague_.handle)) plague_ = {};
     if (shaman_.handle && !actor(shaman_.handle)) shaman_ = {};
+    if (tarra_.handle && !actor(tarra_.handle)) tarra_ = {};
     sweep_ = 0;
     shots_.clear();
     for (auto it = fighters_.begin(); it != fighters_.end();) {
@@ -907,7 +910,7 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
     const bool rend = va.handle == rend_.handle;
     if (!v.ai && !v.forced && !(v.type & kTypeSparring) && side(va.handle) == Side::Foe && !boss_kind(v) && !rend &&
         va.handle != drake_.handle && va.handle != apoc_.handle && !plague_busy(va.handle) && !shaman_busy(va.handle) &&
-        v.enemy_type != 212)
+        !tarra_busy(va.handle) && v.enemy_type != 212)
         v.ai = true;
     if (v.ai && !v.forced && !v.target && aa) v.target = source;
     if (hp <= 0) {
@@ -916,6 +919,7 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
         return r;
     }
     if (va.handle == plague_.handle && code >= 20) return r;  // Merker 0x10000
+    if (tarra_steady(va.handle)) return r;
     if (rend) {
         if (!animate || !rend_stunned(va.handle) || code >= 20) return r;
         rend_.flinched = true;  // beendet die Betäubung
@@ -1101,8 +1105,8 @@ void CombatSystem::tick() {
         } else {
             teleport_tick(f, *a);
             if (f.tele_state < 6 && !f.halted && a->handle != demon_.handle && !rend_busy(a->handle) &&
-                !plague_busy(a->handle) && !shaman_busy(a->handle) && !lying(a->handle) && (f.forced || f.ai) &&
-                now >= f.next_think) {
+                !plague_busy(a->handle) && !shaman_busy(a->handle) && !tarra_busy(a->handle) && !lying(a->handle) &&
+                (f.forced || f.ai) && now >= f.next_think) {
                 think(f, *a);
                 f.next_think = now + kThinkTicks;
             }
@@ -1131,6 +1135,7 @@ void CombatSystem::tick() {
     apoc_tick();
     plague_tick();
     shaman_tick();
+    tarra_tick();
     sweep_tick();
 }
 

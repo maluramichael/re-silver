@@ -153,7 +153,7 @@ public:
     bool cast(int32_t caster, bool area, int32_t target, const Vec3& point);
     // Zauber aus einem Raumskript (30 char_cast_at_char, Exe 0x451090): ohne Kosten und Abklingzeit. orb < 0: die
     // Kugel des Gegnertyps aus chartemp.sct. false: Figur oder Ziel fehlt, oder keine Kugel.
-    bool cast_scripted(int32_t caster, int32_t target, int orb, int level);
+    bool cast_scripted(int32_t caster, int32_t target, int orb, int level, bool area = false);
     int cost(int orb, int level, bool area) const;
     float area_radius(int orb, int level) const;
 

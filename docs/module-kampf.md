@@ -433,13 +433,27 @@ Nicht gebaut: die Effekte beim Erscheinen und Beleben, Animation 91 des Schamane
 
 Folge für den Durchspiel-Lauf: gno/screen2 dauert mit den 16 Golems deutlich länger. `06_keller` wartet vor dem ersten Raum 300 Takte, damit es bei einer Heilung bleibt; das verschiebt nur den Würfel.
 
+## Rattengott und Tarasque, Art 8 (Karte 3583)
+
+`fratgod` (rain/ratunder) und `ftarasqu` (verdante/swamp3), Funktion `0x4697c0`, in der Exe `ai_tarra`. Umsetzung `engine/game/combat_tarra.cpp`, Tests `combat_ratgod` und `combat_tarasque`. Die Zahlen stehen in `chartemp.sct`: Anlauf 4 bzw. 100 Takte, Nahkampf 500, Pause 200, Schwäche Satz 16 bzw. 2.
+
+Belegt an der Exe:
+
+- Auftritt (Animation 128), dann Nahkampf mit der eigenen KI: immun gegen die Sätze 0xff, Sätze 0xff00 zählen 0,22.
+- Danach abwechselnd: geladener Zauber (Animation 57; solange schwach gegen seinen Satz und immun gegen alle anderen; ein Treffer, der ihn zucken lässt, bricht ab), dann Pause; schwerer Hieb (Animation 58, Angriffscode 16 mit doppelter Stärke).
+- Nur der Rattengott zaubert sofort, wenn er im Nahkampf mehr als 7 Prozent seines Lebens verliert.
+- Beim Zaubern, in der Pause danach und beim Hieb zuckt er nicht (Merker 0x8000000).
+
+Vermutet oder anders: Der Zauber ist der Flächenzauber seiner Kugel aus `chartemp.sct` in der Stufe von dort (`0x471ea0` mit dem Gegenstand in Platz 2). Das Zucken bricht über die Trefferphase der Engine ab.
+
+Nicht gebaut: die Ladeeffekte und Töne, der Zusatz im Trefferbild des schweren Hiebs (`0x48aa30`) und der Gegenstand 83, den die Tarasque bei jedem zweiten abgebrochenen Zauber fallen lässt.
+
 ## Noch nicht nachgebaute KI-Arten (Karte 3583)
 
 Diese Figuren kämpfen mit der eigenen KI der Engine. Die Stichworte stammen aus dem Dekompilat (GOG 1.23), nichts davon ist am laufenden Original oder mit einem Test geprüft. Für jede fehlen noch Unterfunktionen, Schadenssätze oder Element-Masken.
 
 | Art | Figur, Funktion | Gelesen |
 |---|---|---|
-| 8 | `fratgod`, `ftarasqu`, `0x4697c0` | Zyklus aus Zaubern und Fenstern, in denen die Element-Masken wechseln |
 | 10 | `ffirel`, `0x45a460` | nicht ausgewertet |
 | 3 | `fyimpboss`, `0x4570e0` | nicht gelesen, Ghidra hat dort keine Funktion angelegt |
 
