@@ -580,6 +580,7 @@ void ItemSystem::spill_one(GameSession& s, const Actor& chest) {
     for (ItemInstance& it : state_.items) {
         if (it.place != ItemPlace::Actor || it.actor != chest.handle) continue;
         // Reihenfolge der Winkel (eigene Wahl): der letzte gerade vor die Truhe, die anderen abwechselnd daneben.
+        // NOLINTNEXTLINE(bugprone-integer-division): ganze Winkelschritte sind gewollt
         const float a = (chest.yaw + float(left / 2 * (left % 2 ? 1 : -1)) * 27.0f) * 3.14159265f / 180.0f;
         Vec3 p = chest.position + Vec3{std::sin(a) * 220.0f, 0, std::cos(a) * 220.0f};
         Vec3 g;

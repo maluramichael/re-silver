@@ -404,7 +404,7 @@ SILVER_TEST_DATA(items_no_second_chest_on_revisit) {
                 if (w.s.room().name != name) continue;
                 ++rooms;
                 check(boxes() == first, name + fmt(": %.0f Truhen, nach dem Zurückkommen %.0f", first, boxes()));
-            } catch (const std::exception&) {
+            } catch (const std::exception&) {  // NOLINT(bugprone-empty-catch): nicht ladbare Räume zählen nicht, die Mindestzahl prüft unten
             }
         }
     check(rooms >= 20, fmt("Räume mit Truhen geprüft: %.0f", double(rooms)));
