@@ -11,11 +11,12 @@ SILVER_BACKGROUND=1 .local/bin/silver_test.exe "C:/GOG Games/Silver" playthrough
 - Test `tests/test_playthrough.cpp`, Route je Abschnitt in `tests/playthrough/NN_name.route` (wird zur Laufzeit gelesen, Änderungen an der Route brauchen keinen Neubau).
 - Nach jedem Abschnitt liegt ein Spielstand in `.local/playthrough/NN_name.sav`, der Test lädt ihn gleich wieder. Das Protokoll der Engine steht in `.local/playthrough/playthrough.log`.
 - `SILVER_PLAY_FROM=<abschnitt>` beginnt beim Spielstand davor, `SILVER_PLAY_TO=<abschnitt>` hört dort auf.
+- `load <abschnitt>` in einer Route macht beim Spielstand jenes Abschnitts weiter (Zweig), `cast <kugel> <figur>` zaubert auf alle passenden Figuren, `door <n>` schließt wie ein Klick mit dem Schlüssel im Rucksack auf.
 - Der Befehl `look` in der Route gibt Figuren, Ausgänge, Klickflächen, Rucksack und nicht umgesetzte Skriptfunktionen aus, bei einem Hänger passiert das von selbst.
 
 ## Stand
 
-Der Lauf geht durch die Kanäle zum Tempel und zum Rattengott (erste Kugel, Säure), zum Fährmann und mit der Weltkarte in die Eishöhlen im Winter: etwa Takt 65.100 (36 Minuten Spielzeit bei 30 Takten je Sekunde).
+Der Hauptweg geht durch die Kanäle zum Tempel und zum Rattengott (Kugel der Säure), zum Fährmann und mit der Weltkarte in die Eishöhlen im Winter: etwa Takt 68.500. Ein Zweig ab dem Spielstand von 13_faehre holt die Kugeln des Feuers und des Lebens und endet bei etwa Takt 94.100 (52 Minuten Spielzeit bei 30 Takten je Sekunde).
 
 | Abschnitt | Inhalt | endet in |
 |---|---|---|
@@ -33,6 +34,9 @@ Der Lauf geht durch die Kanäle zum Tempel und zum Rattengott (erste Kugel, Säu
 | 12_rattengott | Rattengott, Kugel der Säure aufheben | rain/ratunder |
 | 13_faehre | Geldbeutel, Dublone vom Kapitän, erstes Gespräch mit dem Fährmann | rain/rain_w |
 | 14_winter | Eishöhlen, Wampas am Hang | winter/icecave4 |
+| 15_othias | Zweig ab 13_faehre: Turm des Othias, Tür mit dem Horn, Kugel des Feuers | rain/inwiztow |
+| 16_ventil | Ventil aus adesew01, Wasser in adesew02 ablassen, zu Fuß zum Turm des Thadeus | rain/wizard |
+| 17_spires | Türme des Thadeus: Kugel des Lebens, Truhe mit dem Schlüssel 69 | spires/steproom |
 
 ## Wo es hängt
 
@@ -48,15 +52,31 @@ Der Endgegner fangus in winter/icecave4 hängt nicht mehr (Karte #3509, `docs/mo
     go winter/ice_tomb
     free 8000
 
-Davon hängt der weitere Weg in Rain ab (belegt an den Skripten): winter/icecave4 setzt gno/entrance auf Zustand 4, dort gibt der Professor den Spruch (gno/entrance Skript 17 setzt rain/cld_rd_3 auf Zustand 3), erst dann fährt der Fährmann zum Turm des Thadeus. Andere Wege zu weiteren Kugeln (haven/dig, verdante/mill1, Deadgate und Atro, Chains) sind noch nicht untersucht.
+An fangus hängen (belegt an den Skripten, nicht gefahren): winter/ice_tomb (Kugel des Eises), die Überfahrt mit dem Fährmann (gno/entrance Skript 17 setzt rain/cld_rd_3 auf Zustand 3) und die Mühle. Den Turm des Thadeus erreicht man auch ohne ihn: das Ventil schaltet cld_rd_3 auf Variante 1 mit einem Ausgang nach rain/wizard (16_ventil).
 
-Mit 09_karte beginnt die freie Phase (acht Kugeln über die Weltkarte), danach Metalon, Silvers Palast und der Abspann (`docs/module-funktionen.md`, Handlungsablauf). Eine Kugel ist im Lauf.
+## Freie Phase: was vor fangus offen ist
+
+Belegt an `chars/door_key.sct` und den Raumdaten (die Schlösser setzt `0x4fe430` beim neuen Spiel):
+
+| Ziel | Schloss auf dem Weg | Schlüssel liegt in |
+|---|---|---|
+| Sumpf und Kloster | verdante/firetree Ausgang 1 (69) | spires/steproom (im Lauf) |
+| Palast im Winter (Kugel der Erde in palace34) | winter/cliffsa Ausgang 1 (60) | verdante/swamp3 |
+| Chains | rain/jack2 Ausgang 2 (70) | winter/palace34 |
+| Mühle (verdante/mill1, Kugel 3, Blitz) | verdante/outermil Ausgang 0 (61) | monarea/gallery2, Rückblende aus verdante/monkcave |
+| Atro | deadgate/boneyard Ausgang 1 (65) | haven/pathend |
+
+Die Rückblende verlangt Gegenstand 105, den nur gno/entrance Skript 19 gibt (Professor nach winter/icecave4): die Mühle liegt vermutlich hinter fangus. Nach Deadgate führt die Überfahrt aus verdante/dockside, deren Zustand erst chains/cells setzt; haven/dig (Kugel der Zeit) liegt hinter haven/pondend, das deadgate/boneyard umschaltet. Daraus folgt die vermutete Reihenfolge ohne fangus: firetree, swamp3, Palast im Winter, Chains, Deadgate, dann dig und Atro. Der Weg dorthin führt über die Ausgänge winter/snow, pass, bridges, statues und cliffsa, nicht durch die Eishöhlen.
+
+Mit 09_karte beginnt die freie Phase (acht Kugeln über die Weltkarte), danach Metalon, Silvers Palast und der Abspann (`docs/module-funktionen.md`, Handlungsablauf). Im Lauf sind drei Kugeln: Säure im Hauptweg, Feuer und Leben im Zweig.
 
 ## Hilfen
 
-Heilen ist in 10_kanal bis 14_winter erlaubt (`heal on`), gebraucht wurde es im Lauf je einmal in rain/adesew10 und rain/ratunder: David kommt mit wenig Leben und ohne Essen in die Kanäle, der Kampf-Bot verliert gegen die Skaven. Gegner wurden nicht entfernt. Kämpfe führt der Autopilot (`bot on`), die Übungen im Vorspiel macht der Testfahrer nach den Hinweisen des Spiels, er isst Nahrung unter einem Drittel Leben.
+Heilen ist in 10_kanal bis 14_winter, 16_ventil und 17_spires erlaubt (`heal on`), gebraucht wurde es im Lauf je einmal in rain/rayfive, rain/ratunder und spires/la_corri: David kommt mit wenig Leben und ohne Essen in die Kanäle, der Kampf-Bot verliert gegen die Skaven. Gegner wurden nicht entfernt. Kämpfe führt der Autopilot (`bot on`), die Übungen im Vorspiel macht der Testfahrer nach den Hinweisen des Spiels, er isst Nahrung unter einem Drittel Leben.
 
 06_keller: der Feuerdämon schwebt über dem Becken, die Route schickt David mit `walk` an den Rand neben ihm. Nötig ist das nicht mehr, der Angriffsklick läuft selbst hin (Karte #3502, `docs/module-kampf.md`). Seit der Dämon sich wehrt, braucht der Kampf Hilfe (`heal full`, im Lauf fünfmal in gno/screen6). Gemessen ohne Hilfe: David kommt mit 42 von 96 Leben in den Raum, die Imps des Raums nehmen 4, der erste Feuerball 45. Die Route weicht nicht aus und isst erst unter einem Drittel. Wie hoch der Schaden im Original ist, ist offen (Formel `0x495c10`). Ein beim Tod des Dämons noch lebender `fimp` stirbt durch 133, erst dann wartet das Raumskript nicht mehr auf Gegner (`docs/module-kampf.md`, "Gegner nach einem Endgegner").
+
+Der Kampf-Bot bleibt an Gegnern hängen, die er nicht erreicht (Galerie in spires/steproom, Schützen in rain/cld_rd_3). Die Routen schalten ihn dort ab und zaubern.
 
 In 10_kanal nimmt die Taverne David das Schwert aus der Hand (`char_remove_magic_and_weapons` in rain/tavern01), der Lauf legt es danach wieder an.
 
@@ -88,6 +108,8 @@ Adressen beziehen sich auf die GOG-Exe 1.23. Belegt heißt: an der Exe gelesen u
 | rain/ratunder, Kugeln werden nicht gezählt | 66 fehlte | 0x4f22f0 |
 | winter/icecave4, Zwischenszene mit fangus endlos | 83 mit Verhalten 6 und 101 mit Feld 2 fehlten | 0x454960 |
 | winter/icecave4, Kampf am Hang ohne Treffer | in der Ebene in Reichweite, in der Höhe nicht: niemand ging näher heran | eigene Regel |
+| alle Schlösser offen ab haven/havenadd | `open_all_doors` galt als Generalschlüssel; die Mühle und der Weg nach Chains standen deshalb offen | 0x505760, 0x4aa560, 0x4fe1d0 |
+| rain/inwiztow, Othias gibt keine Kugel | 20 (`char_drop_item`) fehlte | 0x50ea00 |
 
 ## Gno (Karte #3503)
 
@@ -102,7 +124,9 @@ Vermutet oder vereinfacht: Aussehen des Blitzes (Zacken, Farben); die Exe stellt
 
 ## Offen
 
-- fangus bewacht in der Exe die Tür und hat eigene Angriffe und einen eigenen Tod; hier kämpft er mit der eigenen KI. Freie Phase (sieben Kugeln), Metalon, Palast, Abspann: noch nicht gefahren.
+- winter/icecave4: Auftritt von fangus fehlt (oben). Freie Phase (noch fünf Kugeln), Metalon, Silvers Palast, Abspann: noch nicht gefahren.
+- Nächster Schritt des Zweigs: verdante/firetree mit Schlüssel 69, swamp3, Palast im Winter.
+- rain/inwiztow: 85 (`char_use_item_type`) und 231 (`char_cast_at_pos`) fehlen, Othias zaubert nicht sichtbar.
 - Befehlslisten: Opcode 34 braucht 149 (Figurenton, nicht umgesetzt), Opcode 27 spielt nur das Sprungbild und versetzt die Figur nicht.
 - Eine Kugel im Rucksack wird jetzt der Magie gemeldet (eigene Lösung). Der Lauf zaubert nicht, das ist ungeprüft; abgegebene Kugeln (97, 142) bleiben bekannt.
 - Befehlslisten: Opcode 37 (aufheben) geht sofort weiter, die Exe wartet, bis der Gegenstand nicht mehr am Boden liegt (0x467e50).

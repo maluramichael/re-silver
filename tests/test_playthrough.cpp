@@ -493,9 +493,11 @@ struct Player {
                     d.active() ? d.script().trigger.c_str() : "", s.story().movie().c_str());
         for (const auto& kv : s.actors()) {
             const Actor& a = kv.second;
+            const std::string walking =  // Ziel hilft, wenn eine Figur am falschen Ort stehen bleibt
+                a.path.empty() ? "" : " läuft nach " + num((long long)a.path.back().x) + " " + num((long long)a.path.back().z);
             std::printf("       %s %s%s%s bei %.0f %.0f %.0f, HP %d/%d%s%s%s\n", a.hero ? "Held" : "Figur", a.id.c_str(),
                         a.enemy ? " (Gegner)" : "", s.hidden(kv.first) ? " (unsichtbar)" : "", a.position.x, a.position.y,
-                        a.position.z, int(a.hp), int(a.hp_max), a.dead ? " tot" : "", a.path.empty() ? "" : (" läuft nach " + num((long long)a.path.back().x) + " " + num((long long)a.path.back().z) + " (" + num(a.path.size()) + ")").c_str(),
+                        a.position.z, int(a.hp), int(a.hp_max), a.dead ? " tot" : "", walking.c_str(),
                         !a.hero && s.can_talk(kv.first) ? " ansprechbar" : "");
             const Fighter* f = s.combat() ? s.combat()->fighter(kv.first) : nullptr;
             if (f && a.hero)
