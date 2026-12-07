@@ -921,6 +921,8 @@ void ItemSystem::tick(GameSession& s) {
     const int magic_every = std::max(1, int(rules::kItemChargeSeconds * rules::kAnimFps / 100));
     const int special_every = std::max(1, int(rules::kSpecialChargeSeconds * rules::kAnimFps / 100));
     for (ItemInstance& it : state_.items) {
+        // Die acht Zauberkugeln sind die Gegenstände 0 bis 7: wer sie im Rucksack hat, kann zaubern.
+        if (it.place == ItemPlace::Hero && it.type >= 0 && it.type < kOrbCount) s.magic().give_orb(it.type);
         if (it.place != ItemPlace::Hero || it.charge >= 100) continue;
         const EquipSlot slot = slot_of(it.type);
         if ((slot == EquipSlot::Magic && t % magic_every == 0) || (slot == EquipSlot::Special && t % special_every == 0))
@@ -956,6 +958,9 @@ bool ItemSystem::item_call(GameSession& s, const GameApiImpl& api, uint32_t fn, 
         else result = give_actor(s, c->handle, arg(1), count, eq, !drops);
         return true;
     }
+    // 66(Figur, Nummer): wie oft der Gegenstand im Rucksack ist (Exe 0x4f22f0). Die Skripte zählen so die acht Kugeln
+    // zusammen (rain/ratunder Skript 18). Die Exe sucht bei der Figur, hier zählt die Gruppe (vermutet gleichwertig).
+    case 66: result = party_item_of_type(s, arg(1)) ? 1 : 0; return true;
     case 48: {  // create_item(Nummer): Gegenstand dieser Art im Rucksack der Gruppe, sonst 0
         if (ItemInstance* it = party_item_of_type(s, arg(0))) result = it->uid;
         return true;

@@ -664,6 +664,11 @@ int32_t GameApiImpl::fn_56(int32_t a0, int32_t a1) {
     return item(56, a, 2);
 }
 
+int32_t GameApiImpl::fn_66(int32_t a0, int32_t a1) {
+    const int32_t a[] = {a0, a1};
+    return item(66, a, 2);
+}
+
 int32_t GameApiImpl::fn_155(int32_t a0, int32_t a1, int32_t a2) {
     const int32_t a[] = {a0, a1, a2};
     return item(155, a, 3);
