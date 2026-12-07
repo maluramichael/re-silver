@@ -21,9 +21,9 @@ class CharHistory {
 public:
     explicit CharHistory(GameSession& s) : s_(s) {}
     void clear() { rooms_.clear(), heroes_.clear(), staying_.clear(); }
-    // 52 char_stay_behind (belegt, 0x4cca00: Eintrag mit dem laufenden Gebiet und Raum): die Figur wartet in diesem
-    // Raum, auch ein Gefährte, den das Skript danach entfernt (verdante/monkcave vor der Rückblende). Beim nächsten
-    // Betreten steht sie wieder da, ein Gefährte wieder in der Gruppe.
+    // 52 char_stay_behind. Belegt (0x4cca00): die Figur kommt mit dem laufenden Gebiet und Raum in die
+    // Figurengeschichte. Vermutet (Anlegeseite nicht gelesen): beim nächsten Betreten steht sie wieder da, ein
+    // Gefährte wieder in der Gruppe; verdante/monkcave und chains/chain brauchen das nach der Rückblende.
     void stay_behind(const Actor& a);
     // Vor dem Entfernen der Figuren des alten Raums `room`.
     void leave(const std::string& room);

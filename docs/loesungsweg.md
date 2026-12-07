@@ -23,7 +23,7 @@ Eine englische Lösung spricht bei Thadeus von einem U-Boot. In den Skripten ist
 
 - **rain/wizard:** `free`, `zone 18`, Thronsaal, Teleport nach spires/entrance. Zu Fuß geht es erst nach dem Ventil (Schritt 21). [Lauf]
 - **Keller:** Auslöser ist die Figur `nfatbob` im Lager auf Zustand 6: beim Verlassen schreibt `haven/h_camptp` Skript 2 das Raumgedächtnis, das `rain/tavern01` Skript 9 abfragt. [Lauf]
-- **Glocke in rain/ray_sec:** jedes Geschoss durch die Fläche der Art 18 setzt `global_collision_type` (Exe 0x492930, 0x4952e0). Der Lauf nimmt den Feuerzauber; eine Fernwaffe hat David an dieser Stelle nicht. Der Rebell in barroom gibt die Schriftrolle Falke (28), die dafür nicht gebraucht wird. Dieselbe Regel gilt für die Brücke in chains/wozroom. [Lauf, Exe]
+- **Glocke in rain/ray_sec:** jedes Geschoss durch die Fläche der Art 18 setzt `global_collision_type` (Exe 0x492930, 0x4952e0). Der Lauf nimmt den Feuerzauber (dass die Exe Zauber wie Geschosse prüft, ist vermutet); eine Fernwaffe hat David an dieser Stelle nicht. Der Rebell in barroom gibt die Schriftrolle Falke (28), die dafür nicht gebraucht wird. Dieselbe Regel sollte für die Brücke in chains/wozroom gelten (nicht gefahren). [Lauf, Exe]
 
 ## Weg in Spielreihenfolge
 

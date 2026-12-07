@@ -108,8 +108,8 @@ Adressen beziehen sich auf die GOG-Exe 1.23. Belegt heißt: an der Exe gelesen u
 | rain/overarch, David bleibt über dem Gegner stehen | Annäherung zielte auf einen Punkt der geraden Linie auf der falschen Ebene und schlug in der Höhe vorbei | eigene Wegwahl, Höhenprüfung nach 0x493720 |
 | winter/palace34, Kugel der Erde mit Anzahl 3488 | viertes Argument von 154 ist dort eine Datenadresse; eine Menge haben nur stapelbare Dinge | vermutet (Exe 0x4d1430 legt das Wort im Gegenstand ab) |
 | rain/wizard bis verdante/firetree | der Klick auf eine verschlossene Tür schloss auf und führte gleich durch, die Szene am Feuerbaum (und damit Merker 16 an Ausgang 1) lief nie zu Ende | 0x4aa560, 0x4fe110 |
-| rain/ray_sec, Gitter bleibt zu | `global_collision_type` wurde nie gesetzt: ein Geschoss, das eine Fläche der Art 18 bis 25 durchstößt, schreibt ihre Art hinein | 0x492930, 0x4952e0, 0x474d50, 0x4d4200 |
-| chains/chain, nach Fuge steht die Eingabe | 52 (`char_stay_behind`) fehlte: nach der Trance beim Mönch blieben die Gefährten weg, das Skript braucht einen zweiten Helden | 0x4cca00 |
+| rain/ray_sec, Gitter bleibt zu | `global_collision_type` wurde nie gesetzt: ein Geschoss, das eine Fläche der Art 18 bis 25 durchstößt, schreibt ihre Art hinein | 0x492930, 0x4952e0, 0x474d50; dass auch Zauber so zählen, ist vermutet |
+| chains/chain, nach Fuge steht die Eingabe | 52 (`char_stay_behind`) fehlte: nach der Trance beim Mönch blieben die Gefährten weg, das Skript braucht einen zweiten Helden | belegt 0x4cca00 (Eintrag mit Gebiet und Raum); Rückkehr in die Gruppe vermutet |
 
 ## Gno (Karte #3503)
 
@@ -126,6 +126,7 @@ Vermutet oder vereinfacht: Aussehen des Blitzes (Zacken, Farben); die Exe stellt
 
 - Aufschließen: die Exe lässt den Helden erst ans Schloss gehen und den Schlüssel benutzen (0x4fe110, Befehl 6), hier ist die Tür sofort offen und der Held geht hin.
 - Geschosse: Pfeile gibt es nicht als fliegende Dinge, ein Schuss auf eine Zielfläche zählt sofort. Die Exe prüft die Vorderseite der Fläche und bricht an der ersten getroffenen Fläche ab, hier zählen nur Klickflächen der Art 18 bis 25, von beiden Seiten.
+- 52: ob ein Raum eine mit 52 gemerkte Figur (meist der Chronist) beim Wiederkommen selbst noch einmal anlegt, ist nicht geprüft.
 - Gold: für die Überfahrt (Schritt 24) reicht das Gold des Laufs erst mit der Truhe in chains/room3.
 - Türregel: Gegner in Sonderzuständen der Exe (immer erreichbar) sind nicht nachgebaut, siehe `docs/module-gegenstaende.md`.
 - Eisdrache: Flüge, eigene Angriffe und das Vereisen der Gefährten (`0x48cf20`) fehlen, er kämpft mit der eigenen KI.
