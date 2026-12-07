@@ -132,6 +132,7 @@ void CombatSystem::attach(GameSession& session) {
     party_dead_ = false;
     boss_ = {};
     demon_ = {};
+    rend_ = {};
     sweep_ = 0;
     level_up_until_ = 0;
 }
@@ -297,6 +298,8 @@ void CombatSystem::actor_created(int32_t handle, int32_t enemy_type) {
     }
     fighters_[handle] = f;
     init_fighter(fighters_[handle], *a);
+    const EnemyType* type = db_ && enemy_type >= 0 ? db_->enemy(enemy_type) : nullptr;
+    if (type && type->ai_kind == 18) rend_bind(fighters_[handle], *a);
 }
 
 void CombatSystem::init_fighter(Fighter& f, Actor& a) {
@@ -394,6 +397,7 @@ void CombatSystem::sync_equipment(Fighter& f, Actor& a) {
 }
 
 void CombatSystem::room_entered() {
+    if (rend_.handle && !actor(rend_.handle)) rend_ = {};
     sweep_ = 0;
     shots_.clear();
     for (auto it = fighters_.begin(); it != fighters_.end();) {
@@ -882,12 +886,19 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
     // Eigene Regel: ein angehaltener Feind (freeze_enemy, fn_1) wacht auf, wenn er getroffen wird; ausgenommen der
     // Übungskampf und Figuren mit festem Ziel (char_attack), die das Skript führt. Gilt für Hiebe, Pfeile und Zauber.
     // Endgegner nicht: ihr Auftritt beginnt erst mit fn_2 (combat_boss.cpp).
-    if (!v.ai && !v.forced && !(v.type & kTypeSparring) && side(va.handle) == Side::Foe && !boss_kind(v)) v.ai = true;
+    const bool rend = va.handle == rend_.handle;
+    if (!v.ai && !v.forced && !(v.type & kTypeSparring) && side(va.handle) == Side::Foe && !boss_kind(v) && !rend &&
+        v.enemy_type != 212)
+        v.ai = true;
     if (v.ai && !v.forced && !v.target && aa) v.target = source;
     if (hp <= 0) {
         kill(v, va);
         r.killed = va.dead;
         return r;
+    }
+    if (rend) {
+        if (!animate || !rend_stunned(va.handle) || code >= 20) return r;
+        rend_.flinched = true;  // beendet die Betäubung
     }
     if (!animate) return r;
     // Trefferanimation nach der Richtung des Angreifers: 21 HitFace (vorn), 65 HitBack, 66 HitL, 67 HitR
@@ -952,6 +963,7 @@ void CombatSystem::kill(Fighter& f, Actor& a) {
         f.phase = Phase::Dead, f.dead_at = s_->tick_, f.phase_start = s_->tick_, f.phase_frames = 1;
     sound_death(f, a);
     event(CombatEvent::Death, 0, a.handle, 0, 0);
+    if (f.enemy_type == 212) mine_explodes(a);
     log_line("Takt %lld: %s stirbt", (long long)s_->tick_, a.id.c_str());
 
     if (!a.hero) return;
@@ -1063,8 +1075,8 @@ void CombatSystem::tick() {
             a->engaged = 0;
         } else {
             teleport_tick(f, *a);
-            if (f.tele_state < 6 && !f.halted && a->handle != demon_.handle && (f.forced || f.ai) &&
-                now >= f.next_think) {
+            if (f.tele_state < 6 && !f.halted && a->handle != demon_.handle && !rend_busy(a->handle) &&
+                (f.forced || f.ai) && now >= f.next_think) {
                 think(f, *a);
                 f.next_think = now + kThinkTicks;
             }
@@ -1087,6 +1099,7 @@ void CombatSystem::tick() {
     }
     shots_tick();
     demon_tick();
+    rend_tick();
     ice_dragon_tick();
     sweep_tick();
 }

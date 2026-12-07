@@ -1217,3 +1217,105 @@ SILVER_TEST_DATA(combat_element_masks) {
     const ItemInfo* sword = a.cs->database()->item(16);
     check(sword && sword->element == 0x200000, "das Kurzschwert ist eine Klinge (0x200000)");
 }
+
+// Rend (KI-Art 18, Exe 0x464c90) in lmetalon/blacjohn: Auftritt, Element-Masken, Ansturm mit Betäubung, Spucker und
+// Mondminen. David bleibt stehen und hat dafür viele Lebenspunkte. Zustände wie in der Exe (101 mit Feld 2).
+SILVER_TEST_DATA(combat_rend) {
+    GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("lmetalon/blacjohn", -1, 1);
+    CombatSystem* cs = s.combat();
+    s.tick();
+    int32_t h = 0;
+    for (const auto& kv : s.actors())
+        if (cs->fighter(kv.first) && cs->fighter(kv.first)->enemy_type == 121) h = kv.first;
+    check(h != 0, "Rend steht im Raum");
+    if (!h) return;
+    const int32_t ask[] = {h, 2};
+    auto state = [&] {
+        int32_t r = -1;
+        cs->script_call(101, ask, 2, r);
+        return r;
+    };
+    auto mask = [&](uint32_t offset) { return uint32_t(s.vars().object_field(h, GameVars::kCharacterStats, offset)); };
+    s.tick();
+    check(s.input_system() == 2 && state() == 21, "Auftritt: Eingabesystem 2, wartet");
+    check(mask(112) == 0x8008u && mask(168) == 0xffff7ff7u, "Blitz heilt, alles andere ist gedämpft");
+    int ticks = 0;
+    while (state() == 21 && ticks < 400) s.tick(), ++ticks;
+    check(ticks >= 238 && ticks <= 242, fmt("nach 240 Takten geht er los (%.0f)", ticks));
+    while (state() == 20 && ticks < 2000) s.tick(), ++ticks;
+    check(state() == 1 && s.input_system() == 1, "am Platz: Eingabe an");
+    check(dist_xz(s.actor(h)->position, {-4946, -436, -883}) < 150,
+          fmt("steht bei 0x6b8850 (%.0f daneben)", dist_xz(s.actor(h)->position, {-4946, -436, -883})));
+
+    DamageInfo d;
+    d.amount = 100;
+    d.element = 0x200000;  // Klinge
+    const int hp = s.actor(h)->hp;
+    check(cs->take_damage(h, d).dealt == 22, "die Klinge zählt 0,22");
+    d.element = 8;
+    d.amount = 10;
+    cs->take_damage(h, d);
+    check(s.actor(h)->hp == hp - 12, "Blitz heilt ihn");
+
+    const int32_t david = s.primary_actor()->handle;
+    s.vars().set_object_field(david, GameVars::kCharacterStats, 28, 1000000);
+    int waited = 0, stun_ticks = 0, spits = 0, last = state();
+    bool charged = false, window = false, mine = false, exploded = false;
+    std::string seen;
+    // David läuft zwischen zwei Verstecken hin und her, damit Rend ihn aus allen Abständen angreift.
+    const Vec3 places[] = {{-6465, -436, 895}, {-6718, -436, -2530}};
+    for (int i = 0; i < 12000 && !(window && spits && exploded); ++i) {
+        if (i % 90 == 0) s.submit(Command::move_to(places[(i / 900) % 2], true));
+        s.tick();
+        const int now = state();
+        if (now == 1) ++waited;
+        if (now != last) seen += std::to_string(now) + " ";
+        if (now == 13 && last != 13) ++spits;
+        charged = charged || now == 9;
+        if (now == 10) {
+            if (++stun_ticks == 100 && !window) {
+                window = true;
+                check(true, "die erste Betäubung hält mindestens 100 Takte (Exe: 90 mal 1,25)");
+                check(mask(116) == 0xffff7ff7u && mask(168) == 0, "betäubt: alles außer Blitz mal 1,81");
+                DamageInfo blade;
+                blade.amount = 20;
+                blade.element = 0x200000;
+                const int before = s.actor(h)->hp;
+                check(cs->take_damage(h, blade).dealt == 36, "die Klinge zählt jetzt 1,81");
+                s.vars().set_object_field(h, GameVars::kCharacterStats, 28, before);
+            }
+        } else if (last == 10) {
+            check(stun_ticks < 105, "der Treffer ohne Hieb-Code lässt ihn zucken und beendet die Betäubung");
+            stun_ticks = 0;
+        }
+        last = now;
+        for (const auto& kv : s.actors())
+            if (!exploded && cs->fighter(kv.first) && cs->fighter(kv.first)->enemy_type == 212 && !kv.second.dead &&
+                dist_xz(kv.second.position, s.actor(david)->position) < 100) {
+                mine = true;
+                const int before = s.actor(david)->hp;
+                DamageInfo hit;
+                hit.amount = 10;
+                hit.element = 0x200000;
+                cs->take_damage(kv.first, hit);
+                exploded = s.actor(david)->hp < before;
+                check(exploded, "die erschlagene Mine explodiert und trifft David");
+                break;
+            }
+    }
+    check(waited >= 355, fmt("wartet erst 360 Takte (%.0f)", waited));
+    check(charged, "stürmt an");
+    check(window, "läuft gegen den Rand und ist betäubt");
+    check(spits > 0, "spuckt");
+    check(mine && exploded, "Mondminen erscheinen und kommen zu David");
+    std::printf("     Zustände: %.600s\n", seen.c_str());
+
+    GameSession l(data);
+    const std::vector<uint8_t> save = save_session(s);
+    load_session(l, {save.data(), save.size()});
+    int32_t after = -1;
+    l.combat()->script_call(101, ask, 2, after);
+    check(after == state(), "Zustand überlebt den Spielstand");
+}

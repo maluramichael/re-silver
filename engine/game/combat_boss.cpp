@@ -215,6 +215,10 @@ bool CombatSystem::boss_survives(Fighter& f, Actor& a) {
 // 101 get_char_state_value(Figur, 2) liest den Zustand der KI (Exe 0x451850: Block 2 zu 0xb0 Byte, Wert 0x4c, das ist
 // das Zustandswort der Endgegner). spires/window wartet auf Zustand 4 von dragade.
 bool CombatSystem::boss_state(const Fighter& f, const Actor& a, int32_t& state) const {
+    if (rend_.handle == a.handle) {
+        state = rend_.state;
+        return true;
+    }
     if (boss_.handle == a.handle) {
         state = boss_.state;
         return true;

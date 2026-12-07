@@ -15,7 +15,7 @@ namespace {
 
 // 2: zweites Leben, 3: angehaltene Gegner (201), 4: Feuerdämon bleibt am Platz, 5: Liste aus, 6: Feuerdämon kämpft, 133
 // läuft
-constexpr uint32_t kCombatStateVersion = 9;  // 7: Fighter::behaviour, 8: Geschosse, Schussziel, 9: Sprünge
+constexpr uint32_t kCombatStateVersion = 10;  // 7: Fighter::behaviour, 8: Geschosse, Schussziel, 9: Sprünge
 
 class Out {
 public:
@@ -131,6 +131,15 @@ void CombatSystem::write_state(std::vector<uint8_t>& out) const {
         o.u32(uint32_t(f.tele_points.size()));
         for (const Vec3& p : f.tele_points) o.f32(p.x), o.f32(p.y), o.f32(p.z);
     }
+    // Fassung 10: Rend.
+    const RendRun& r = rend_;
+    for (int32_t v : {r.handle, r.state, r.back, r.target, r.ammo, r.mine_ammo, r.reload, r.mode, r.speed, r.cap,
+                      r.accel, r.stun, r.spot, r.mines_made})
+        o.i32(v);
+    o.i64(r.since);
+    for (int i = 0; i < 4; ++i)
+        o.i64(r.mine_at[i]), o.f32(r.mine_pos[i].x), o.f32(r.mine_pos[i].y), o.f32(r.mine_pos[i].z);
+    o.b(r.unreachable), o.b(r.shot), o.b(r.flinched);
 }
 
 void CombatSystem::read_state(ByteView view, bool apply) {
@@ -224,6 +233,18 @@ void CombatSystem::read_state(ByteView view, bool apply) {
             for (Vec3& p : f.tele_points) p.x = in.f32(), p.y = in.f32(), p.z = in.f32();
         }
     }
+    RendRun r;
+    if (version >= 10) {
+        for (int32_t* v : {&r.handle, &r.state, &r.back, &r.target, &r.ammo, &r.mine_ammo, &r.reload, &r.mode, &r.speed,
+                           &r.cap, &r.accel, &r.stun, &r.spot, &r.mines_made})
+            *v = in.i32();
+        r.since = in.i64();
+        for (int i = 0; i < 4; ++i) {
+            r.mine_at[i] = in.i64();
+            r.mine_pos[i].x = in.f32(), r.mine_pos[i].y = in.f32(), r.mine_pos[i].z = in.f32();
+        }
+        r.unreachable = in.b(), r.shot = in.b(), r.flinched = in.b();
+    }
     if (in.remaining() != 0) throw std::runtime_error("Kampf im Spielstand: Daten hinter dem Zustand");
     if (!apply) return;
     rng_ = rng;
@@ -231,6 +252,7 @@ void CombatSystem::read_state(ByteView view, bool apply) {
     events_.clear();
     fighters_ = std::move(fighters);
     demon_ = d;
+    rend_ = r;
     sweep_ = sweep, sweep_wait_ = sweep_wait;
     shots_ = std::move(shots);
     next_shot_ = next_shot;

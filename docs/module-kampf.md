@@ -346,13 +346,34 @@ Vermutet oder vereinfacht: der Abstand ist der zwischen den Figuren im Raum; die
 
 Spielstand: Kampfzustand 9 (Plätze und Zustand), ältere Stände bleiben lesbar. Test `combat_teleporting_flayer` (`palace/s_room_1`).
 
+## Rend, Art 18 (Karte 3583)
+
+`lmetalon/blacjohn` legt `frend` (chartemp 121) an, ohne Skriptfreigabe. Umsetzung `engine/game/combat_rend.cpp`, die Zustandsnummern sind die der Exe (101 mit Feld 2 liefert sie).
+
+Belegt an der Exe (GOG 1.23, KI-Funktion `0x464c90`):
+
+- Auftritt: Masken setzen, Eingabesystem 2, 240 Takte warten, nach (-4946, -436, -883) gehen (`0x6b8850`), Eingabesystem 1, Animation 129, 360 Takte warten.
+- Masken: Blitz (0x8008) heilt, alles andere zählt 0,22. Betäubt: alles außer 0x8008 mal 1,81, nichts gedämpft.
+- Wahl: Ziel nicht vor ihm: drehen. Bis 1000 Nahkampf, bis er wieder weiter weg ist. Bis 2200 bei einem Wurf von 1 aus 0 bis 2 spucken, sonst Ansturm. Weiter weg spucken, ohne Vorrat näher gehen.
+- Spucken: Animation 104, bei Bild 29 Geschossart 16 (Blitz, Tempo 30, Satz 6 in `damage.sct`). Drei Spucker, 300 Takte später entweder drei Mondminen oder (bei mehr als drei Minen im Raum) wieder drei Spucker, dann abwechselnd.
+- Ansturm: Animation 103, dabei dreht er ein Grad je Takt, unter halbem Leben bricht er sie bei Bild 90 ab. Ist die Strecke in Körperbreite frei (`0x466040`): Animation 101, dann 102, alle 10 Takte 1/16 schneller bis zur Höchstzahl. Sonst geht er zu einem der acht Plätze `0x6b8860`, von dem aus ein Held frei zu sehen ist.
+- Wer ihm im Weg steht (`0x4662b0`), wird umgerissen und nimmt 100, je eigener Stufe um ein Fünftel gewachsen, davon 80 % fest plus bis 40 % gewürfelt.
+- Gegen den Rand: Höchsttempo + 1/4 (bis 2), Animation 64, dann Animation 19 für 90 mal Höchsttempo Takte (112, 135, 157, 180). Ein Treffer, der ihn zucken lässt, beendet das früher.
+- Er zuckt nur betäubt, und nur auf Hiebe mit Code unter 20 (Drehhiebe, nicht der schnelle Hieb) oder Geschosse und Zauber.
+- Mondminen (chartemp 212): der Spucker erzeugt sie, wo er den Boden trifft, 300 um den Helden (`0x4b2db0`, `0x4739b0`). Sie schweben mit (1 - Rends Leben) mal 26 plus 10 je Takt auf ihr Ziel zu (`0x4667a0`, `0x462a10`). Stirbt eine, explodiert sie (`0x47b310`): Fläche mit `damage.sct` Satz 44 (Effekt `area_earth` 5).
+
+Vermutet, vereinfacht oder eigene Regel: im Nahkampf kämpft er mit der KI der Engine; "Boden frei" und "gegen den Rand" prüft die Engine mit ihrem eigenen Boden; das Tempo des Ansturms ist der Weg der Animation 102 je Bild; er dreht sich ohne Animation; Abschuss auf zwei Dritteln der Körperhöhe; der Spucker fliegt wie die Feuerbälle der Engine; die Mine erscheint nach der Flugzeit und bleibt 60 vor dem Helden stehen; ihre Fläche trifft nur die Gruppe, sofort und mit dem größeren Radius des Satzes; alle Würfe aus dem Generator der Engine.
+
+Offen: wann eine Mine von selbst zündet (gelesen ist nur die Explosion beim Tod, kein Auslöser bei Berührung); der Rückweg, wenn er auf eine andere Höhe gerät (Zustand 0x13); der erzwungene Spucker nach 120 Takten Zucken (hier unerreichbar, weil er außerhalb der Betäubung nicht zuckt); Erschütterungen, Staub, Sterne über dem Betäubten und die Töne.
+
+Spielstand: Kampfzustand 10, ältere Stände bleiben lesbar. Test `combat_rend`.
+
 ## Noch nicht nachgebaute KI-Arten (Karte 3583)
 
 Diese Figuren kämpfen mit der eigenen KI der Engine. Die Stichworte stammen aus dem Dekompilat (GOG 1.23), nichts davon ist am laufenden Original oder mit einem Test geprüft. Für jede fehlen noch Unterfunktionen, Schadenssätze oder Element-Masken.
 
 | Art | Figur, Funktion | Gelesen |
 |---|---|---|
-| 18 | Rend, `0x464c90` | Auftritt mit Gang zu einem festen Platz; je nach Abstand Nahkampf (bis 1000), Ansturm oder Spucken (bis 2200), darüber Spucken (Geschossart 16); nach dem Ansturm gegen ein Hindernis betäubt. Sein Kampf hängt an den Element-Masken: sonst werden fast alle Elemente auf 0,22 gedämpft und die Maske `0x8008` heilt ihn, betäubt nimmt er das 1,81-Fache. Ohne diese Masken (in der Engine nicht gebaut) wäre ein Nachbau seiner KI nicht derselbe Kampf |
 | 11 | Eisdrache, `0x4589c0`; Vereisen `0x48cf20` | nur der Auftritt ist gebaut (oben); `0x48cf20` setzt die Figur in Zustand 0x28 mit einem Zähler von 150 |
 | 12 | `fplguebos`, `0x4644d0` | läuft Bahnen aus 262 (Felder 0 bis 2) ab; näher als 850 oder bei einem Geschoss springt er an den Platz aus Feld 6; sein Animationstempo folgt dem Lebensanteil (mal 1,2 plus 0,2) |
 | 13 | `fsamnimp`, `0x4668d0` | weicht aus, wenn der Held näher als 500 ist; sucht alle 100 Takte einen toten Imp, geht hin und belebt ihn (Animation 96) |

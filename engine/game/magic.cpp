@@ -437,7 +437,7 @@ void MagicSystem::release(const Pending& p) {
     projectiles_.push_back(pr);
 }
 
-void MagicSystem::enemy_bolt(int32_t caster, const Vec3& from, const Vec3& to, int32_t target, int record) {
+void MagicSystem::enemy_bolt(int32_t caster, const Vec3& from, const Vec3& to, int32_t target, int record, int orb) {
     const Actor* a = s_.actor(caster);
     if (!a || record < 0 || size_t(record) >= db().damage_table.size()) return;
     Projectile pr;
@@ -447,7 +447,8 @@ void MagicSystem::enemy_bolt(int32_t caster, const Vec3& from, const Vec3& to, i
     pr.pos = from;
     pr.dest = to;
     pr.start = now();
-    pr.look = visual(0).missile;
+    pr.orb = orb;
+    pr.look = visual(orb).missile;
     pr.power = std::max(1, rules::shot_damage(db().damage_table[size_t(record)], true, damage_stats(*a), true, roll()));
     projectiles_.push_back(pr);
 }
@@ -537,7 +538,7 @@ void MagicSystem::hit(const Projectile& p, const Vec3& at) {
             DamageInfo d;
             d.source = p.caster;
             d.amount = p.power;
-            d.element = 1;
+            d.element = 1u << p.orb;
             d.kind = DamageKind::Magic;
             apply_damage(s_, m.handle, d);
         }
@@ -930,7 +931,8 @@ void MagicSystem::tick() {
         }
         const Vec3 d = p.dest - p.pos;
         const float len = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
-        const float speed = p.power ? kBoltSpeed : kProjectileSpeed;
+        // Rends Spucker (Geschossart 16) fliegt mit 30, die Feuerbälle mit 25.
+        const float speed = p.power ? (p.orb == 3 ? 30.0f : kBoltSpeed) : kProjectileSpeed;
         // Zielflächen wie die Exe (0x492930). Anders als dort endet ein Zauber hier nicht an der ersten Fläche: seine
         // Bahn ist nicht die der Exe (Zielsuche 0x475b10), an Wänden blieben sonst Ziele unerreichbar.
         if (len <= speed || (p.target && len <= kProjectileHitRadius)) {

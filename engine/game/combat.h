@@ -300,6 +300,16 @@ private:
     void demon_appear(int32_t handle);
     void demon_tick();
     bool demon_untouchable(int32_t handle) const;
+    // Rend (engine/game/combat_rend.cpp): eigene KI, nur im Nahkampf läuft die der Engine mit.
+    void rend_bind(Fighter& f, Actor& a);
+    bool rend_busy(int32_t handle) const;
+    bool rend_stunned(int32_t handle) const;
+    void rend_tick();
+    void charge_hits(const Actor& boss, float radius);
+    bool floor_clear(const Vec3& from, const Vec3& to, float radius) const;
+    int32_t mines_alive() const;
+    void mines_tick();
+    void mine_explodes(const Actor& a);
     // Springende Gegner (engine/game/combat_teleport.cpp). Ab Zustand 6 ruht die übrige KI, im Sprung trifft nichts.
     bool teleporting(const Fighter& f) const;
     bool teleport_param(Fighter& f, int32_t key, int32_t value);  // 262 mit Modul 2
@@ -367,6 +377,18 @@ private:
         bool winged = false, tired = false;
     };
     DemonRun demon_;
+    struct RendRun {
+        int32_t handle = 0;  // Figur mit KI-Art 18, 0 keine
+        int32_t state = 0, back = 0, target = 0;
+        int32_t ammo = 3, mine_ammo = 3, reload = 300, mode = 0;
+        int32_t speed = 0x10000, cap = 0x10000, accel = 8, stun = 0, spot = 0, mines_made = 0;
+        int64_t since = 0;
+        // Gespuckte Minen unterwegs: Takt, an dem sie erscheinen (0 keine), und Ort.
+        int64_t mine_at[4] = {};
+        Vec3 mine_pos[4];
+        bool unreachable = false, shot = false, flinched = false;
+    };
+    RendRun rend_;
     int32_t sweep_ = 0;           // 133 läuft: Takte ohne Gegner, bis es endet; 0 aus
     int32_t sweep_wait_ = 0;      // Takte bis zum nächsten Tod
     int64_t level_up_until_ = 0;  // nicht im Spielstand: das Skript sperrt solange die Eingabe
