@@ -101,6 +101,14 @@ int32_t GameApiImpl::fn_161(int32_t name_ptr) {
     return spawn_char(str(name_ptr), pos, true, preset(28), preset(0));
 }
 
+// 146 create_char_through_door(Tür, Figur, Richtung, Zustand), Exe 0x49f1f0: wie 147 an Punkt B des Türsatzes
+// (dorthin geht auch 43). winter/palace33 holt so Frink in den Thronsaal und wartet danach auf ihn.
+int32_t GameApiImpl::fn_146(int32_t a0, int32_t a1, int32_t a2, int32_t a3) {
+    handled(146);
+    const RoomExit* e = s_.room_ ? s_.room_->exit(a0) : nullptr;
+    return spawn_char(str(a1), e ? e->beyond : Vec3(), e != nullptr, a2, a3);
+}
+
 int32_t GameApiImpl::spawn_char(std::string id, Vec3 pos, bool has_pos, int32_t face, int32_t init_state) {
     if (id.empty()) id = "unbekannt";
     if ((id[0] == 'i' || id[0] == 'I') && has_pos) {
