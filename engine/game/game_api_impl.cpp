@@ -785,6 +785,12 @@ int32_t GameApiImpl::unhandled(uint32_t function, const int32_t* args, size_t ar
         handled(function);
         return s_.charscripts_->halted(args[0]) ? 1 : 0;
     }
+    // 101(Figur, 13): Zustand ihrer Befehlsliste (Exe 0x451850, Zustandswort von Modul 13). 17 heißt: der Spieler
+    // spricht gerade mit ihr (rain/cld_rd_3 wartet so auf den Fährmann).
+    if (function == 101 && argc >= 2 && args[1] == 13) {
+        handled(function);
+        return s_.charscripts_->state_of(args[0]);
+    }
     if (s_.sinks_.combat->script_call(function, args, argc, result)) {
         handled(function);
         return result;

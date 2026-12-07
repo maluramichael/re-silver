@@ -64,6 +64,7 @@ public:
     int active() const { return int(runs_.size()); }
     int32_t pc_of(int32_t actor) const;  // Nummer der laufenden Anweisung (nicht Wortindex), -1 ohne Liste
     bool halted(int32_t actor) const;
+    int state_of(int32_t actor) const;   // Zustand wie in der Exe, 17 im Gespräch mit dem Spieler, 0 ohne Liste
     // Zahl der Operanden eines Opcodes (0 bis 38), -1 unbekannt.
     static int argc_of(int op);
 

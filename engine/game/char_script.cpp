@@ -97,6 +97,13 @@ bool CharScripts::halted(int32_t actor) const {
     return it != runs_.end() && it->second.state != kInit && read(it->second, it->second.pc) == 8;
 }
 
+int CharScripts::state_of(int32_t actor) const {
+    constexpr int kTalking = 17;  // Exe: 16 Anlauf, 19 und 17 während des Gesprächs
+    const auto it = runs_.find(actor);
+    if (it == runs_.end()) return 0;
+    return s_.dialog().active() && s_.dialog().partner() == actor ? kTalking : it->second.state;
+}
+
 void CharScripts::tick() {
     for (auto it = runs_.begin(); it != runs_.end();) {
         Actor* a = s_.find(it->first);
