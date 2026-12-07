@@ -2,6 +2,7 @@
 // Raumvarianten mit dem Raumlader des Kerns; je Gebiet ein Probe-Übergang aus einem Raum im passenden Zustand;
 // Vorspiel; Varianten laden; Klickflächen; Filme und Spielende; Weltkarte; Spielstand mit Variante, Zuständen und
 // Raumgedächtnis; Ablauf mit Filmen aus Skripten.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>

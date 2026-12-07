@@ -15,7 +15,7 @@ SILVER_BACKGROUND=1 .local/bin/silver_test.exe "C:/GOG Games/Silver" playthrough
 
 ## Stand
 
-Der Lauf geht durch bis nach dem Orakel und mit der Weltkarte zurück nach Rain: etwa Takt 41.800 (23 Minuten Spielzeit bei 30 Takten je Sekunde).
+Der Lauf geht durch bis nach dem Orakel, mit der Weltkarte zurück nach Rain und zu Fuß durch die Taverne in die Kanäle: etwa Takt 49.200 (27 Minuten Spielzeit bei 30 Takten je Sekunde).
 
 | Abschnitt | Inhalt | endet in |
 |---|---|---|
@@ -28,14 +28,21 @@ Der Lauf geht durch bis nach dem Orakel und mit der Weltkarte zurück nach Rain:
 | 07_sternwarte | Sternwarte, Aufbruch aus dem Lager | rain/rain_loc |
 | 08_rain | Stadt, Turm des Othmar, Orakel | haven/h_orout |
 | 09_karte | Reise mit der Weltkarte ins Lager und nach Rain | rain/to_dock |
+| 10_kanal | Schlägerei vor der Taverne, durch die Taverne in die Kanäle | rain/adesew07 |
 
-Ab hier beginnt die freie Phase (acht Kugeln über die Weltkarte), danach Metalon, Silvers Palast und der Abspann (`docs/module-funktionen.md`, Handlungsablauf). Davon ist noch keine Kugel im Lauf.
+## Wo es hängt
+
+rain/temple (hinter rain/adesew07, auf dem Weg nach rain/ratunder) bleibt in der Zwischenszene (Eingabesystem 2, nach `T_JUGTAV`). Im Raum stehen nmuscles mit 2 Lebenspunkten und mehrere Skaven und Rattenraptoren still. Die Ursache ist nicht untersucht. Vermutung: eine Befehlsliste (@130) greift mit Opcode 12 immer wieder die Stelle an, an der nmuscles steht, und die Engine trifft mit einem Hieb ohne Ziel keine Figur, die dem Angreifer nicht feindlich ist.
+
+Mit 09_karte beginnt die freie Phase (acht Kugeln über die Weltkarte), danach Metalon, Silvers Palast und der Abspann (`docs/module-funktionen.md`, Handlungsablauf). Noch ist keine Kugel im Lauf.
 
 ## Hilfen
 
-Keine. Die Route kann mit `heal on` heilen, sie tut es nirgends. Gegner wurden nicht entfernt. Kämpfe führt der Autopilot (`bot on`), die Übungen im Vorspiel macht der Testfahrer nach den Hinweisen des Spiels, er isst Nahrung unter einem Drittel Leben.
+Heilen nur in 10_kanal (`heal on`, im Lauf einmal in rain/adesew10): David kommt mit wenig Leben und ohne Essen in die Kanäle, der Kampf-Bot verliert gegen die Skaven. Gegner wurden nicht entfernt. Kämpfe führt der Autopilot (`bot on`), die Übungen im Vorspiel macht der Testfahrer nach den Hinweisen des Spiels, er isst Nahrung unter einem Drittel Leben.
 
-06_keller: seit der Feuerdämon sich wehrt (Karte #3502, `docs/module-kampf.md`), reicht Davids Rest an Leben nicht mehr; die Route braucht `heal on` am Anfang (geprüft an einer Kopie der Routen: alle neun Abschnitte laufen durch, einmal geheilt in gno/boilarea). Der `walk` an den Beckenrand ist nicht mehr nötig, der Angriffsklick läuft selbst hin.
+Eine Besonderheit in 06_keller: der Feuerdämon schwebt über dem Becken, David läuft vor dem Angriff an den Rand neben ihm (`walk`). Ein Angriffsklick aus der Ferne läuft nicht um das Becken herum. Ziehen die Imps ihn weg, geht er ohne Kampfhilfe noch einmal hin.
+
+In 10_kanal nimmt die Taverne David das Schwert aus der Hand (`char_remove_magic_and_weapons` in rain/tavern01), der Lauf legt es danach wieder an.
 
 ## Behobene Hänger
 
@@ -73,13 +80,11 @@ Vermutet oder vereinfacht: Aussehen des Blitzes (Zacken, Farben); die Exe stellt
 
 ## Offen
 
-- Freie Phase, Metalon, Palast, Abspann: noch nicht gefahren.
-- Feuerdämon: die Abwehr gegen Wurfgeschosse (`dbdefend`) fehlt.
-
-## Fehlender Raum winter/inturt (Karte #3501)
-
-winter/turt Ausgang 1 führt nach winter/inturt. Den Raum gibt es nicht; `levels.sct` hat für ihn Wort 12 des Raumsatzes (Byte 0x30) auf 2, nach dem Fehlertext der Exe "Tagged As Deleted In 'Levels.c'". Die Vermutung, das Spiel beende sich, war falsch: `GameSession::tick` fing den Fehler schon ab. Nur lief vorher das Abschlussskript des alten Raums (in winter/turt zählt es den Raumzustand hoch).
-
-Das Original (belegt, GOG 1.23): `load_scene` (0x4fec80) baut den Pfad der PAK und ruft 0x4fdd40; solange sich die Datei nicht öffnen lässt, steht "Please insert Silver CD" auf dem Schirm, ESC beendet das Programm (0x4a93d0). Die Ausgangslogik (0x4aa560, 0x4ab9c0) prüft das Ziel nicht.
-
-Hier (eigene Regel, weil das Spiel nicht enden soll): fehlt die PAK des Zielraums, bleibt es beim laufenden Raum, noch vor dessen Abschlussskript, mit einer Zeile im Protokoll. Test `game_missing_room`.
+- rain/temple hängt (oben). Freie Phase (noch keine Kugel), Metalon, Palast, Abspann: noch nicht gefahren.
+- Feuerdämon: Auftauchen, Feuerbälle, Block und Imps rufen fehlen, er wehrt sich nicht (0x457970, Funktion 301).
+- Angriffsklick auf den Dämon läuft nicht an eine erreichbare Seite des Beckens.
+- gno/gnostair: die Truhe im unteren Stock ist nicht erreichbar.
+- gno/gotolift: ein Imp ist für den Autopiloten nicht erreichbar, der Raum lässt sich trotzdem verlassen.
+- Funktion 161 (`create_char_from_preset`) fehlt, gno/gnolast braucht sie vermutlich.
+- Funktion 207 ohne den sichtbaren Effekt, 248 (Einblendung des erhaltenen Gegenstands) fehlt.
+- winter/turt Ausgang 1 zeigt auf den fehlenden Raum winter/inturt. `load_room` wirft dafür (belegt durch die Wegsuche des Tests), im Spiel fängt das beim Raumwechsel niemand: vermutlich beendet sich das Spiel. Was das Original tut, ist nicht geprüft.

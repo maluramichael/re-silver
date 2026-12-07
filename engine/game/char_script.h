@@ -24,7 +24,7 @@ struct Actor;
 //   7             zum Anfang der zuletzt gesetzten Liste                   8             Halt
 //   9 &Figur      Gespräch mit Gesten (beide gehen zusammen, drehen sich, je eine Geste)
 //   10 x y z      gehen ohne Wegsuche     11 lo hi  zufällig lo bis hi Takte warten
-//   12 Code       Hieb mit diesem Angriffscode in Blickrichtung            14 / 15       gehen / rennen
+//   12 Code       Hieb in Blickrichtung (Exe 226, hier angenähert über 13) 14 / 15       gehen / rennen
 //   13/17/31 n Punkte Art   Punkt aus dem Feld (Art 0 zufällig, sonst der Reihe nach):
 //                 13 hingehen ohne, 17 mit Wegsuche, 31 mit dem Bogen darauf schießen (29)
 //   16 &Wort v    Datenwort setzen        18 &Figur Kugel auf die Figur (30)

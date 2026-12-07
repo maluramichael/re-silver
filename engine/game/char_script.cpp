@@ -70,6 +70,7 @@ void CharScripts::start(int32_t actor, int32_t list_address, bool restart) {
 
 std::vector<CharScripts::Entry> CharScripts::snapshot() const {
     std::vector<Entry> out;
+    out.reserve(runs_.size());
     for (const auto& kv : runs_) out.push_back(kv.second);
     return out;
 }
