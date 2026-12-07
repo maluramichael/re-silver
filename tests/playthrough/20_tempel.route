@@ -1,12 +1,13 @@
 # Kanäle: zum Tempel. Der Skaven erschlägt nmuscles in der Zwischenszene, dann kommen die Gegner in Wellen aus den
 # Türen; danach erscheint der Chronist.
-# Hilfe: heal on wie in 10_kanal.
+# HILFE (Heilen): unterwegs sind die Räume zu, bis die Gegner tot sind.
 heal on
+go rain/rayfive
+equip 16
 go rain/temple
 free 3000
 bot on
 fight
 wait 900
 fight
-look
 heal off

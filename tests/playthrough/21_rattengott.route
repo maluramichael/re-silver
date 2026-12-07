@@ -1,5 +1,5 @@
 # Hinter dem Tempel wartet der Rattengott. Danach liegt die Kugel der Säure am Boden.
-# Hilfe: heal on wie in 10_kanal.
+# HILFE (Heilen): unterwegs sind die Räume zu, bis die Gegner tot sind.
 heal on
 go rain/ratunder
 free 4000
@@ -9,5 +9,4 @@ free 4000
 bot off
 take 5
 free
-look
 heal off
