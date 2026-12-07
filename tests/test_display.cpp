@@ -289,6 +289,7 @@ SILVER_TEST(display_background_never_foreground) {
         return pid != GetCurrentProcessId();
     };
     Window w("re-silver test", 320, 240);
+    check(!MonitorFromWindow(w.handle(), MONITOR_DEFAULTTONULL), "Testfenster liegt außerhalb aller Bildschirme");
     bool never = foreign();
     for (int i = 0; i < 10; ++i) {
         w.pump_messages();

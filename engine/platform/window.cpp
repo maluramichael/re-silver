@@ -64,9 +64,13 @@ Window::Window(const std::string& title, int client_width, int client_height, co
     AdjustWindowRect(&rc, style, FALSE);
     tiled_ = tile != nullptr;
     const RECT outer = tile ? *tile : RECT{0, 0, rc.right - rc.left, rc.bottom - rc.top};
-    hwnd_ = CreateWindowA(kClassName, title.c_str(), style, tile ? outer.left : CW_USEDEFAULT,
-                          tile ? outer.top : CW_USEDEFAULT, outer.right - outer.left, outer.bottom - outer.top, nullptr,
-                          nullptr, inst, this);
+    // Hintergrundmodus: schon beim Anlegen außerhalb aller Bildschirme. "Minimiert" allein reicht nicht, weil Windows
+    // das erste ShowWindow eines Prozesses durch die Startangabe des Aufrufers ersetzt: das Fenster blitzte auf.
+    const bool away = !tile && background_mode();
+    hwnd_ = CreateWindowA(kClassName, title.c_str(), style,
+                          tile ? outer.left : (away ? re::kBackgroundPos : CW_USEDEFAULT),
+                          tile ? outer.top : (away ? re::kBackgroundPos : CW_USEDEFAULT), outer.right - outer.left,
+                          outer.bottom - outer.top, nullptr, nullptr, inst, this);
     if (!hwnd_) throw std::runtime_error("Fenster ließ sich nicht anlegen");
     width_ = client_width;
     height_ = client_height;
@@ -83,10 +87,7 @@ Window::Window(const std::string& title, int client_width, int client_height, co
     } else if (background_mode()) {
         // Minimiert und ohne Fokus (der Autor spielt nebenher). present zeichnet dann nicht, -shot liest das Surface.
         ShowWindow(hwnd_, SW_SHOWMINNOACTIVE);
-        WINDOWPLACEMENT wpl = {};
-        wpl.length = sizeof(wpl);
-        GetWindowPlacement(hwnd_, &wpl);
-        planned_rect_ = wpl.rcNormalPosition;  // Lage vor dem Minimieren, Ausgang für die vorgemerkten Wechsel
+        planned_rect_ = outer;  // gedachte Lage auf dem Bildschirm, Ausgang für die vorgemerkten Wechsel
     } else {
         ShowWindow(hwnd_, SW_SHOW);
     }
