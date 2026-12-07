@@ -1036,6 +1036,25 @@ bool ItemSystem::item_call(GameSession& s, const GameApiImpl& api, uint32_t fn, 
             }
             return true;
         }
+        case 104: {  // store_char_equipment(Figur): merkt Waffe, Fernwaffe, Kugel, magischen Gegenstand (Exe 0x5135d0)
+            const Actor* c = actor_of(arg(0));
+            if (!c) return true;
+            std::vector<int32_t>& kept = stored_equipment_[c->handle];
+            kept.clear();
+            for (const ItemInstance& it : state_.items)
+                if (it.equipped && owner_matches(it, *c)) kept.push_back(it.uid);
+            return true;
+        }
+        case 125: {  // restore_char_equipment(Figur): das Gemerkte wieder anlegen (Exe 0x5136c0)
+            const Actor* c = actor_of(arg(0));
+            if (!c) return true;
+            for (int32_t uid : stored_equipment_[c->handle]) {
+                ItemInstance* it = state_.find(uid);
+                if (it && owner_matches(*it, *c)) it->equipped = true;
+            }
+            stored_equipment_.erase(c->handle);
+            return true;
+        }
         case 154: {  // put_item_in_position(Lage, Nummer, a, Menge): Gegenstand in den Raum legen, Rückgabe Kennung
             Vec3 p;
             if (!api.resolve_pos(arg(0), p) || !info(arg(1)) || !s.has_room()) return true;
