@@ -160,8 +160,8 @@ Vermutet oder vereinfacht: Aussehen des Blitzes (Zacken, Farben); die Exe stellt
 - Teleportfelder: der Effekt der Exe (`0x50c5e0`) fehlt, der Held steht sofort am Ziel; "nur beim Betreten" ist eigene Regel gegen das Hin und Her.
 - Der Kampf-Bot bleibt auch in rain/rayjoin, chains/hall, chains/cells und deadgate/shipdock an unerreichbaren Gegnern hängen, die Routen schalten ihn auf den Wegen ab.
 - fangus bewacht in der Exe die Tür und hat eigene Angriffe und einen eigenen Tod; hier kämpft er mit der eigenen KI.
-- Rend (lmetalon/blacjohn, `frend`) kämpft mit der eigenen KI und fällt schnell; ob er in der Exe-Tabelle `0x6b6e50` eine eigene KI-Funktion hat, ist nicht geprüft.
-- Nach dem Spielende: die Exe hat die Zeichenketten "Credits" und `credit\` (0x6ae808, gelesen bei 0x49ae7a), einen Ordner `silver/credit` gibt es in der GOG-Fassung nicht. Ob sie nach `outroa.smk` noch etwas zeigt, ist nicht geprüft.
+- Rend (lmetalon/blacjohn, `frend`) kämpft mit der eigenen KI der Engine und fällt schnell. Die Exe hat dafür eine eigene KI-Funktion (Art 18, `0x464c90`); ebenso für weitere Endgegner (`chartemp.sct`: fplguebos 12, fyimpboss 3, fsamnimp 13, fratgod 8, ffirel 10). Keine davon ist nachgebaut.
+- Nach dem Spielende: die Exe hat einen eigenen Abspann-Bildschirm (`0x49ae00` lädt `SILVER\LEVELS\credit\<name>`, in der GOG-Fassung neun Bilder). Die Engine hat ihn nicht, nach `outroa.smk` kommt gleich das Hauptmenü.
 - Ein Treffer bricht hier den Gehbefehl eines Helden ab (23_chains klickt deshalb zweimal). Ob die Exe das auch tut, ist nicht geprüft.
 - Raumanimationen mit Merker 0x80000000 zeigen in der Exe vor dem Start kein Bild (0x506f10), hier das erste.
 - verdante/swamp3: Truhe geplündert, ob der Endkampf dort vollständig abläuft, ist nicht geprüft.
