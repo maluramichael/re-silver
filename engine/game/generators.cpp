@@ -280,7 +280,9 @@ void Generators::prune(Gen& g) {
     g.members.swap(keep);
 }
 
+// Die Exe zählt die Gegnerliste (0x4c8060): Verbündete aus create_enemy (rain/temple "hgrandad.") zählen nicht mit.
 int Generators::enemies_in_room() const {
+    if (s_.combat_) return s_.combat_->enemies_alive();
     int n = 0;
     for (const auto& kv : s_.actors_)
         if (kv.second.enemy && !kv.second.dead && !kv.second.gone) ++n;

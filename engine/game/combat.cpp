@@ -415,7 +415,7 @@ int32_t CombatSystem::enemies_alive() const {
     int32_t n = 0;
     for (const auto& kv : s_->actors_) {
         const Actor& a = kv.second;
-        if (a.enemy && !a.dead && side(a.handle) == Side::Foe) ++n;
+        if (!a.dead && !a.gone && list_of(a.handle) == 'f') ++n;
     }
     return n;
 }
