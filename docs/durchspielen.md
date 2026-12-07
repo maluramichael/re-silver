@@ -61,7 +61,9 @@ Weltkarte: sie reist nur zu besuchten Räumen. Die Routen laufen deshalb beim er
 
 ## Hilfen
 
-Einzige Hilfe ist Heilen (`heal on`, in der Route als "HILFE" gekennzeichnet), und es steht nur noch in 06_keller: zwei Heilungen im Gewölbe von Gno (je eine in gno/screen1 und gno/screen2, Stand 07.12.2026). David kommt mit 38 von 96 Lebenspunkten an und hat nur zwei Äpfel und ein Gemüse. Ohne die Hilfe stirbt er am Feuerdämon, auch wenn er die Äpfel vorher isst. Gegner wurden nicht entfernt, keine Skriptvariable gesetzt; wie oft geheilt wurde, gibt der Test am Ende aus.
+Einzige Hilfe ist Heilen (`heal on`, in der Route als "HILFE" gekennzeichnet), und es steht nur noch in 06_keller. Der Fahrer isst zuerst und heilt nur, wenn nichts mehr zu essen da ist. Im vollen Lauf (07.12.2026) ist das eine Heilung, in gno/screen4. Gegner wurden nicht entfernt, keine Skriptvariable gesetzt; wie oft geheilt wurde, gibt der Test am Ende aus. Ob sich die letzte Heilung durch gekauftes Essen oder einen Zauber ersetzen lässt, ist nicht versucht.
+
+Teilläufe mit `SILVER_PLAY_FROM` können anders ausgehen als der volle Lauf: der Taktzähler des Autopiloten, `bot` und `heal` stehen nicht im Spielstand. Maßgeblich ist der volle Lauf.
 
 Solange ein Raum zu ist, greift der Testfahrer den nächsten erreichbaren Gegner an (wie ein Spieler mit Klick), der Kampf-Bot ruht dann. Die Übungen im Vorspiel macht der Testfahrer nach den Hinweisen des Spiels, er isst Nahrung unter einem Drittel Leben. Die Glocke am Stadttor zieht er mit `ring <Takte>` nach jedem Rückschwung.
 
@@ -143,6 +145,8 @@ Vermutet oder vereinfacht: Aussehen des Blitzes (Zacken, Farben); die Exe stellt
 - fangus bewacht in der Exe die Tür und hat eigene Angriffe und einen eigenen Tod; hier kämpft er mit der eigenen KI.
 - Rend (lmetalon/blacjohn, `frend`) kämpft mit der eigenen KI und fällt schnell; ob er in der Exe-Tabelle `0x6b6e50` eine eigene KI-Funktion hat, ist nicht geprüft.
 - Nach dem Spielende: die Exe hat die Zeichenketten "Credits" und `credit\` (0x6ae808, gelesen bei 0x49ae7a), einen Ordner `silver/credit` gibt es in der GOG-Fassung nicht. Ob sie nach `outroa.smk` noch etwas zeigt, ist nicht geprüft.
+- 104/125: das Gemerkte steht nicht im Spielstand. Speichert man zwischen gno/teleroom und rain/rain_loc, gibt 125 nach dem Laden nichts zurück (die Exe hält die vier Werte an der Figur, +0x3bc).
+- Ein Treffer bricht hier den Gehbefehl eines Helden ab (23_chains klickt deshalb zweimal). Ob die Exe das auch tut, ist nicht geprüft.
 - Raumanimationen mit Merker 0x80000000 zeigen in der Exe vor dem Start kein Bild (0x506f10), hier das erste.
 - verdante/swamp3: Truhe geplündert, ob der Endkampf dort vollständig abläuft, ist nicht geprüft (308 fehlt).
 - winter/ice_tomb: die Effekte über dem Sarg laufen weiter (303 fehlt).

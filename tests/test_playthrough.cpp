@@ -3,7 +3,7 @@
 // debug_goto, keine Skriptvariable. Die Route steht in tests/playthrough/<abschnitt>.route (eine Handlung je Zeile,
 // Befehle in command()), die Dialoge blättert der Autopilot der Engine. Nach jedem Abschnitt ein Spielstand nach
 // .local/playthrough/<abschnitt>.sav, der gleich wieder geladen wird. Gekennzeichnete Hilfe nur, wo die Route
-// "heal on" sagt: Heilen, wenn ein Held unter ein Drittel fällt (gezählt und ausgegeben).
+// "heal on" sagt: Heilen, wenn ein Held unter ein Drittel fällt und nichts mehr zu essen hat (gezählt und ausgegeben).
 //
 //   silver_test.exe <spiel> playthrough
 //   SILVER_PLAY_FROM=<abschnitt>   mit dem Spielstand des Abschnitts davor weitermachen
@@ -80,7 +80,7 @@ struct Player {
     Autopilot ap;
     std::string error;                 // warum die letzte Handlung nicht ging
     std::string out_dir;               // Spielstände der Abschnitte
-    bool help = false;                 // "heal on": unter einem Drittel heilen
+    bool help = false;                 // "heal on": unter einem Drittel heilen, wenn nichts zu essen da ist
     std::map<std::string, int> heals;  // Hilfe: Heilen je Raum
     std::vector<std::string> kills;    // Hilfe: entfernte Figuren
     std::string lesson;                // Übung aus einer Systemzeile ("lunge")
@@ -142,8 +142,7 @@ struct Player {
         for (const PartyMember& m : s.party()) {
             const Actor* a = s.actor(m.handle);
             if (!a || a->dead || a->hp * 3 >= a->hp_max) continue;
-            if (ap.n % 30 == 0 && eat(*a)) continue;
-            if (!help) continue;
+            if (ap.n % 30 != 0 || eat(*a) || !help) continue;
             s.combat()->heal(m.handle, a->hp_max);
             ++heals[s.room().name];
         }

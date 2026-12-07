@@ -23,7 +23,8 @@ free 9000
 bot off
 walk 2000 0 -555
 free 9000
-# Ein Treffer der Schützen auf dem Weg bricht den Gehbefehl ab (combat.cpp): noch einmal klicken.
+# Ein Treffer der Schützen auf dem Weg bricht hier den Gehbefehl ab (Verhalten der Exe nicht geprüft): noch einmal
+# klicken.
 walk 2000 0 -555
 free 9000
 wait 900

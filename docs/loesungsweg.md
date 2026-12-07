@@ -6,7 +6,7 @@ Stand 07.12.2026, GOG-Fassung 1.23 deutsch. Grundlage für den Durchspiel-Test (
 
 Hinter jedem Schritt steht, worauf er sich stützt:
 
-- **[Lauf]** die Routen 01 bis 13 fahren das heute (Stand im Worktree `agent-af7d385b3ad6d3fd4`).
+- **[Lauf]** die Routen 01 bis 34 fahren das heute (Stand im Worktree `agent-af7d385b3ad6d3fd4`).
 - **[Skript]** an den `.sct` gelesen, Ausgänge und Schlösser an den Raumarchiven und `chars/door_key.sct` (eigener Leser nach `engine/world`). Wege ohne Prüfung, ob sie innerhalb des Raums begehbar sind.
 - **[alt]** die Routen 14 bis 25 sind das vor der Türregel gefahren.
 - **[Lösung]** nur aus einer Komplettlösung.
