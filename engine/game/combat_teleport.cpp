@@ -4,6 +4,7 @@
 // (Figur, 2, 3, Anzahl) setzt. Ohne Liste bleibt die Funktion im Wartezustand 1: so ist es bei Silver
 // (palace/s_throne setzt keine, seine Sprünge macht Skript 19 selbst).
 // Belegt an der Exe:
+//   - Unverwundbar im Sprung: die Schadensfunktion 0x4bb3a0 kehrt bei Merker 0x800000 sofort zurück.
 //   - Werte aus chartemp.sct (Paare hinter ai_kind und 2) in die Felder des Moduls (0x452470): 6 Abstand (Vorgabe
 //     1000), 7 Wahrscheinlichkeit in Prozent (0), 9 Pause zwischen zwei Prüfungen (60), 11 = 1: mit Animation (1).
 //   - Erste Prüfung nach 60 Takten, mit einem Ziel. Ist es näher als der Abstand oder fliegt ein Geschoss auf die
@@ -12,9 +13,12 @@
 //     0,707), sonst dreht sie sich erst hin.
 //   - Sprung: andere Module aus, unverwundbar (Merker 0x8800000), Animation 142, dann versetzt, Animation 141. Platz:
 //     der, dessen nächster Held am weitesten weg ist (0x46a550). Nächste Prüfung 80 Takte nach dem Sprung.
-// Vermutet: der Abstand in der Prüfung ist der zwischen den Figuren im Raum; nur Geschosse der Helden zählen (die Exe
-// filtert nach zwei Merkern der Figur); die Exe wartet auch auf das Ende ihres Effekts, dessen Länge nicht ermittelt
-// ist: mit Animation zählt hier nur sie, ohne Animation (Betrachter) dauert jede Hälfte 20 Takte.
+// Vermutet: der Abstand in der Prüfung ist der zwischen den Figuren im Raum; die Liste 0x7f0510 sind die Helden
+// (erschlossen); nur Geschosse der Helden zählen (die Exe filtert nach zwei Merkern der Figur); die Exe wartet auch
+// auf das Ende ihres Effekts, dessen Länge nicht ermittelt ist: mit Animation zählt hier nur sie, ohne Animation
+// (Betrachter) dauert jede Hälfte 20 Takte.
+// Abweichungen: die Exe zählt jede Pause einen Takt länger (61, Pause + 1, 81); dass in Zwischenszene und Dialog
+// nicht gesprungen wird, ist eigene Wahl wie bei der übrigen KI.
 // Nicht gebaut: die Effekte (Felder 4 und 5).
 #include <algorithm>
 #include <cmath>

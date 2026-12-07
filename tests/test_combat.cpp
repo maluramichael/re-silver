@@ -26,6 +26,7 @@
 #include "game/magic.h"
 #include "game/savegame.h"
 #include "gamedata/rules.h"
+#include "gamedata/script_refs.h"
 #include "gfx/model_draw.h"
 #include "gfx/surface.h"
 #include "script/vm.h"
@@ -1163,11 +1164,22 @@ SILVER_TEST_DATA(combat_teleporting_flayer) {
           fmt("steht nach %.0f Takten am neuen Platz", t));
     check(l.actor(h) && dist_xz(l.actor(h)->position, to) < 80, "nach dem Laden ebenso");
 
-    Arena a(data);
-    const int32_t silver = a.cs->spawn_enemy(159, 0, ahead(a.david(), 200), 0);
-    check(silver != 0, "Silver angelegt");
-    if (!silver) return;
-    a.run(200);
-    check(a.cs->fighter(silver)->tele_points.empty() && a.cs->fighter(silver)->tele_state == 0,
-          "ohne Plätze springt er nicht");
+    // Silver (Vorlage 159, auch Art 14) bekommt in seinen Räumen keine Plätze: kein 262 in den Skripten, kein Feld 1
+    // in der Vorlage. Seine Sprünge macht das Raumskript.
+    auto calls_262 = [&](const std::string& room) {
+        const std::vector<uint8_t> file = read_file(data.path("levels/" + room + ".sct"));
+        int n = 0;
+        visit_script_calls(parse_script({file.data(), file.size()}),
+                           [&](const ScriptCallRef& c) { n += c.function == 262; });
+        return n;
+    };
+    check(calls_262("palace/s_room_1/s_room_1") > 0, "Gegenprobe: s_room_1 ruft 262");
+    check(calls_262("palace/s_throne/s_throne") == 0 && calls_262("palace/nether/nether") == 0,
+          "s_throne und nether rufen 262 nicht");
+    const EnemyType* silver = cs->database()->enemy(159);
+    check(silver && silver->template_name == "fsilver" && silver->ai_kind == 14, "fsilver hat Art 14");
+    bool list = false;
+    for (size_t i = 2; silver && i + 1 < silver->ai.size() && silver->ai[i] != -1; i += 2)
+        list = list || silver->ai[i] == 1;
+    check(!list, "seine Vorlage setzt keine Platzliste");
 }

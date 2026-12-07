@@ -328,9 +328,11 @@ Belegt an der Exe (GOG 1.23, KI-Funktion `0x469ea0`):
 - **Silver springt nicht über diese Funktion**: `palace/s_throne` setzt für ihn keine Liste. Seine Sprünge macht Skript 19 des Raums selbst (209, 246, 267).
 - Werte aus der Vorlage (`0x452470`): 6 Abstand, 7 Wahrscheinlichkeit in Prozent, 9 Pause zwischen zwei Prüfungen, 11 = 1 mit Animation. Flayer: 1000, 50 %, 50 Takte; `ffuge` 1000, 40 %, 2000; `fdedqueen` 1000, 40 %, 300.
 - Erste Prüfung 60 Takte nach dem ersten Ziel. Ist es näher als der Abstand oder fliegt ein Geschoss auf die Figur zu (`0x489a90`, höchstens 10 Grad daneben), springt sie mit der Wahrscheinlichkeit, wenn sie das Ziel vor sich hat (`0x451c70`, Skalarprodukt über 0,707), sonst dreht sie sich erst hin.
-- Sprung: übrige Module aus, unverwundbar (`0x8800000`), Animation 142, versetzt, Animation 141. Platz ist der, dessen nächster Held am weitesten weg ist (`0x46a550`). Die nächste Prüfung folgt 80 Takte später.
+- Sprung: übrige Module aus, Merker `0x8800000` (bei `0x800000` kehrt die Schadensfunktion `0x4bb3a0` sofort zurück: unverwundbar), Animation 142, versetzt, Animation 141. Platz ist der, dessen nächster Held am weitesten weg ist (`0x46a550`). Die nächste Prüfung folgt 80 Takte später.
 
-Vermutet oder vereinfacht: der Abstand ist der zwischen den Figuren im Raum; nur Geschosse der Helden zählen; die Exe wartet auch auf das Ende ihres Effekts (Länge nicht ermittelt), hier zählt die Animation, ohne Animation (Betrachter) 20 Takte je Hälfte. Offen: die Effekte der Felder 4 und 5; ob die Menschenanimationen an allen diesen Figuren richtig aussehen (nicht am Bild geprüft).
+Abweichungen: die Exe zählt jede Pause einen Takt länger, hier springt die Figur je einen Takt früher; in Zwischenszene und Dialog wird nicht gesprungen (eigene Wahl wie bei der übrigen KI).
+
+Vermutet oder vereinfacht: der Abstand ist der zwischen den Figuren im Raum; die Liste `0x7f0510` sind die Helden (erschlossen); nur Geschosse der Helden zählen; die Exe wartet auch auf das Ende ihres Effekts (Länge nicht ermittelt), hier zählt die Animation, ohne Animation (Betrachter) 20 Takte je Hälfte. Offen: die Effekte der Felder 4 und 5; ob die Menschenanimationen an allen diesen Figuren richtig aussehen (nicht am Bild geprüft).
 
 Spielstand: Kampfzustand 9 (Plätze und Zustand), ältere Stände bleiben lesbar. Test `combat_teleporting_flayer` (`palace/s_room_1`).
 
@@ -340,7 +342,7 @@ Diese Figuren kämpfen mit der eigenen KI der Engine. Die Stichworte stammen aus
 
 | Art | Figur, Funktion | Gelesen |
 |---|---|---|
-| 18 | Rend, `0x464c90` | Auftritt mit Gang zu einem festen Platz; je nach Abstand Nahkampf (bis 1000), Ansturm oder Spucken (bis 2200), darüber Spucken (Geschossart 16); nach dem Ansturm gegen ein Hindernis betäubt, dabei sind die Element-Masken umgestellt |
+| 18 | Rend, `0x464c90` | Auftritt mit Gang zu einem festen Platz; je nach Abstand Nahkampf (bis 1000), Ansturm oder Spucken (bis 2200), darüber Spucken (Geschossart 16); nach dem Ansturm gegen ein Hindernis betäubt. Sein Kampf hängt an den Element-Masken: sonst werden fast alle Elemente auf 0,22 gedämpft und die Maske `0x8008` heilt ihn, betäubt nimmt er das 1,81-Fache. Ohne diese Masken (in der Engine nicht gebaut) wäre ein Nachbau seiner KI nicht derselbe Kampf |
 | 11 | Eisdrache, `0x4589c0`; Vereisen `0x48cf20` | nur der Auftritt ist gebaut (oben); `0x48cf20` setzt die Figur in Zustand 0x28 mit einem Zähler von 150 |
 | 12 | `fplguebos`, `0x4644d0` | läuft Bahnen aus 262 (Felder 0 bis 2) ab; näher als 850 oder bei einem Geschoss springt er an den Platz aus Feld 6; sein Animationstempo folgt dem Lebensanteil (mal 1,2 plus 0,2) |
 | 13 | `fsamnimp`, `0x4668d0` | weicht aus, wenn der Held näher als 500 ist; sucht alle 100 Takte einen toten Imp, geht hin und belebt ihn (Animation 96) |
