@@ -52,7 +52,7 @@ Der Endgegner fangus in winter/icecave4 hängt nicht mehr (Karte #3509, `docs/mo
     go winter/ice_tomb
     free 8000
 
-An fangus hängen (belegt an den Skripten, nicht gefahren): winter/ice_tomb (Kugel des Eises), die Überfahrt mit dem Fährmann (gno/entrance Skript 17 setzt rain/cld_rd_3 auf Zustand 3) und die Mühle. Den Turm des Thadeus erreicht man auch ohne ihn: das Ventil schaltet cld_rd_3 auf Variante 1 mit einem Ausgang nach rain/wizard (16_ventil).
+An fangus hängen (belegt an den Skripten, nicht gefahren): winter/ice_tomb (Kugel des Eises) und die Überfahrt mit dem Fährmann (gno/entrance Skript 17 setzt rain/cld_rd_3 auf Zustand 3). Den Turm des Thadeus erreicht man auch ohne ihn: das Ventil schaltet cld_rd_3 auf Variante 1 mit einem Ausgang nach rain/wizard (16_ventil).
 
 ## Freie Phase: was vor fangus offen ist
 
@@ -66,7 +66,7 @@ Belegt an `chars/door_key.sct` und den Raumdaten (die Schlösser setzt `0x4fe430
 | Mühle (verdante/mill1, Kugel 3, Blitz) | verdante/outermil Ausgang 0 (61) | monarea/gallery2, Rückblende aus verdante/monkcave |
 | Atro | deadgate/boneyard Ausgang 1 (65) | haven/pathend |
 
-Die Rückblende verlangt Gegenstand 105, den nur gno/entrance Skript 19 gibt (Professor nach winter/icecave4): die Mühle liegt vermutlich hinter fangus. Nach Deadgate führt die Überfahrt aus verdante/dockside, deren Zustand erst chains/cells setzt; haven/dig (Kugel der Zeit) liegt hinter haven/pondend, das deadgate/boneyard umschaltet. Daraus folgt die vermutete Reihenfolge ohne fangus: firetree, swamp3, Palast im Winter, Chains, Deadgate, dann dig und Atro. Der Weg dorthin führt über die Ausgänge winter/snow, pass, bridges, statues und cliffsa, nicht durch die Eishöhlen.
+Die Rückblende verlangt Gegenstand 105. Den gibt nur gno/entrance Skript 19, und das läuft in Zustand 5, den verdante/monkcave Skript 5 setzt (belegt an den Skripten): die Mühle braucht fangus nicht, der Weg ist vermutlich Sumpf, monkcave, gno/entrance, wieder monkcave, Rückblende. Nach Deadgate führt die Überfahrt aus verdante/dockside, deren Zustand erst chains/cells setzt; haven/dig (Kugel der Zeit) liegt hinter haven/pondend, das deadgate/boneyard umschaltet. Daraus folgt die vermutete Reihenfolge ohne fangus: firetree, Kloster und Mühle, swamp3, Palast im Winter, Chains, Deadgate, dann dig und Atro. Der Weg dorthin führt über die Ausgänge winter/snow, pass, bridges, statues und cliffsa, nicht durch die Eishöhlen.
 
 Mit 09_karte beginnt die freie Phase (acht Kugeln über die Weltkarte), danach Metalon, Silvers Palast und der Abspann (`docs/module-funktionen.md`, Handlungsablauf). Im Lauf sind drei Kugeln: Säure im Hauptweg, Feuer und Leben im Zweig.
 
@@ -125,7 +125,7 @@ Vermutet oder vereinfacht: Aussehen des Blitzes (Zacken, Farben); die Exe stellt
 ## Offen
 
 - winter/icecave4: Auftritt von fangus fehlt (oben). Freie Phase (noch fünf Kugeln), Metalon, Silvers Palast, Abspann: noch nicht gefahren.
-- Nächster Schritt des Zweigs: verdante/firetree mit Schlüssel 69, swamp3, Palast im Winter.
+- Nächster Schritt des Zweigs: verdante/firetree mit Schlüssel 69, dann Kloster und Mühle, swamp3 und der Palast im Winter.
 - rain/inwiztow: 85 (`char_use_item_type`) und 231 (`char_cast_at_pos`) fehlen, Othias zaubert nicht sichtbar.
 - Befehlslisten: Opcode 34 braucht 149 (Figurenton, nicht umgesetzt), Opcode 27 spielt nur das Sprungbild und versetzt die Figur nicht.
 - Eine Kugel im Rucksack wird jetzt der Magie gemeldet (eigene Lösung). Der Lauf zaubert nicht, das ist ungeprüft; abgegebene Kugeln (97, 142) bleiben bekannt.
