@@ -236,6 +236,7 @@ Spielstand Version 5 (`engine/game/savegame.cpp`, `engine/game/combat_state.cpp`
 - Abschnitt Kampf (eigene Fassung 1): Zufall `rng_`, `party_dead_`, je Kämpfer `handle`, `enemy_type`, `prefix`, `ai_level`, `type`, `ai`, `alarmed`, `forced`, `target`, `weapon`, `shield`, `ranged`, `hp_seen`, `phase`, `phase_start`, `phase_frames`, `code`, `kind`, `hit_frame`, `hit_done`, `reach`, `arc_min`, `arc_max`, `victim`, `shield_until`, `next_think`, `cooldown_until`, `repath_at`, `retreat_until`, `dead_at`, `pending_action`, `pending_target`, `pending_until`, `hits_taken`, `hits_dealt`.
 - Kampffassung 8 (Karte #3550): Zielpunkt laufender Schüsse (`has_aim`, `aim`) und die fliegenden Geschosse; ältere Fassungen bleiben lesbar.
 - Nicht gespeichert: `Fighter::info` (aus der Figur bzw. dem Gegnertyp neu), `events_` (Protokoll für Tests und Darstellung, wirkt nicht auf den Ablauf), `default_weapons_` (Zwischenspeicher), die Rückrufe, `always_hit_` (Prüfhilfe). Die Objektfelder `character_stats_p` und `character_combat_p` stecken in den Spielvariablen.
+- Kampffassungen 13 bis 16 (Karte #3583): Zustand von fplguebos, Schamane, Rattengott oder Tarasque und Feuerboss; die Tode liegender Golems und der Merker "liegt" stehen in den Spielvariablen.
 - Ältere Stände (bis Version 4) bleiben lesbar: die Kämpfer werden aus den Figuren neu angelegt (Gegnertyp über die Kennung aus `chartemp.sct`), Lebenspunkte bleiben.
 
 Belegt im Test `savegame_combat_midfight`: in gno/boilarea zwei Grunts mit KI, David schlägt zu; gespeichert in Takt 42, während ein Hieb läuft und ein Grunt verletzt ist; in eine andere Session geladen ist der Zustand gleich, und 600 Takte mit denselben Befehlen bleiben in jedem Takt gleich (beide Grunts gefallen, gleiche Lebenspunkte, gleiche Trefferzähler). `savegame_exact` und `savegame_magic_in_flight` laufen mit Version 5.
@@ -467,13 +468,15 @@ Folge für den Durchspiel-Lauf: `15_sumpf` stellt David weiter als 600 vom Loch 
 
 ## Noch nicht nachgebaute KI-Arten (Karte 3583)
 
-Diese Figuren kämpfen mit der eigenen KI der Engine. Die Stichworte stammen aus dem Dekompilat (GOG 1.23), nichts davon ist am laufenden Original oder mit einem Test geprüft. Für jede fehlen noch Unterfunktionen, Schadenssätze oder Element-Masken.
+Diese Figur kämpft mit der eigenen KI der Engine.
 
-| Art | Figur, Funktion | Gelesen |
+| Art | Figur, Funktion | Stand |
 |---|---|---|
-| 3 | `fyimpboss`, `0x4570e0` | nicht gelesen, Ghidra hat dort keine Funktion angelegt |
+| 3 | `fyimpboss` (gno/libarea5, Typ 119), `0x4570e0` | nicht nachgebaut. Ghidra hat dort keine Funktion angelegt; `dumpbin /disasm /range:0x4570e0,0x457a00` liest sie: Zustand in KI-Block + 0x1ac, Zustände 0 bis 12, 20 bis 22 und 31 mit eigenem Code (Byte-Tabelle `0x457890`, Sprungziele `0x457848`), dazu Hilfsfunktionen ab `0x4578b0`. Nur angelesen. Kein Raum der Durchspiel-Routen legt ihn an. |
 
-Ebenfalls offen: die Luftangriffe von apocalypse und dragade (oben). Aufgefallen: `load_enemies` liest die Angriffslust (`ai_level`) aus dem ersten Paar mit Schlüssel 7; bei Art 14 ist das die Sprungwahrscheinlichkeit (40, 50 oder 100 statt 0 bis 4), diese Gegner kämpfen deshalb mit dem Profil "grunt". Nicht geändert, es würde alle Kämpfe mit ihnen verschieben.
+Ebenfalls offen: die Luftangriffe von dragade (oben).
+
+Angriffslust (`ai_level`): `chartemp.sct` führt je Gegnertyp die KI-Art, bei einer Art einen Wert und Paare bis -1, dann Verhaltensmodule [Nummer, Wert, Paare, -1] bis -1 (Exe `0x451900`). Die Stufe ist der Wert von Modul 7. Vorher las die Engine das erste Paar mit Schlüssel 7 und bekam bei Art 14 die Sprungwahrscheinlichkeit (40, 50, 100) und bei `fplguebos` 75. Test `gamedata_enemies`.
 
 ## Ende eines Bosskampfs (308)
 

@@ -339,8 +339,8 @@ struct EnemyType {
     std::vector<int32_t> ai;       // Rest: Paare in Gruppen bis -1 (offen)
     int ai_kind = -1;              // erster Wert des KI-Teils: Nummer der KI-Funktion in der Exe-Tabelle 0x6b6e50
                                    // (belegt: 19 = apocalypse, Funktion 0x4556e0 mit "APOCPT1"), -1 keine eigene
-    int ai_level = -1;             // erster Wert nach Schlüssel 7 im Rest: grunt 2, devious 3, heroic 1, cowardly 4,
-                                   // bezerk 0 (Zusammenhang mit den Langnamen belegt, Bedeutung vermutet)
+    int ai_level = -1;             // Wert des Verhaltensmoduls 7 (Exe 0x451900): grunt 2, devious 3, heroic 1,
+                                   // cowardly 4, bezerk 0 (Zusammenhang mit den Langnamen belegt, Bedeutung vermutet)
     int character = -1;            // Index in GameDatabase::characters, -1 wenn keine Figur
     int created = 0;               // Aufrufe von create_enemy(150, 151) mit dieser Nummer in allen Raumskripten
 };

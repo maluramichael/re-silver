@@ -360,14 +360,15 @@ void load_enemies(const GameData& data, GameDatabase& db) {
         if (k < e.raw.size()) ++k;  // -1 hinter den Gegenständen
         e.ai.assign(e.raw.begin() + std::ptrdiff_t(k), e.raw.end());
         if (!e.ai.empty()) e.ai_kind = e.ai[0];
-        for (size_t j = 0; j + 1 < e.ai.size();) {  // Paare (Schlüssel, Wert), Gruppen durch -1 getrennt
-            if (e.ai[j] == -1) {
-                ++j;
-                continue;
-            }
-            if (e.ai[j] == 7 && e.ai_level < 0) e.ai_level = e.ai[j + 1];
-            j += 2;
-        }
+        // Aufbau wie in der Exe (0x451900): KI-Art, bei einer Art ein Wert und Paare bis -1; danach die
+        // Verhaltensmodule [Nummer, Wert, Paare, -1] bis -1. Die Angriffslust ist der Wert von Modul 7.
+        const size_t n = e.ai.size();
+        auto skip_pairs = [&](size_t j) {
+            while (j + 1 < n && e.ai[j] != -1) j += 2;
+            return j + 1;
+        };
+        for (size_t j = e.ai_kind == -1 ? 1 : skip_pairs(2); j + 1 < n && e.ai[j] != -1; j = skip_pairs(j + 2))
+            if (e.ai[j] == 7) e.ai_level = e.ai[j + 1];
         const std::string folder = template_folder(e.template_name);
         for (size_t c = 0; c < db.characters.size(); ++c)
             if (db.characters[c].name == folder) {

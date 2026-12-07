@@ -317,6 +317,14 @@ SILVER_TEST_DATA(gamedata_enemies) {
     check(db.enemy(8)->ai_level == 2 && db.enemy(9)->ai_level == 3 && db.enemy(10)->ai_level == 1 &&
               db.enemy(101)->ai_level == 4 && db.enemy(103)->ai_level == 0,
           "KI-Stufe: grunt 2, devious 3, heroic 1, cowardly 4, bezerk 0");
+    // In der Gruppe der KI-Art kann ein Paar mit Schlüssel 7 stehen (Art 14: Sprungwahrscheinlichkeit 40 bis 100);
+    // die Stufe ist der Wert des Verhaltensmoduls 7.
+    Examples odd;
+    for (const EnemyType& e : db.enemies)
+        if (e.ai_level > 4) odd.add(e.long_name);
+    check(odd.count == 0, "KI-Stufe nie über 4: " + odd.sum());
+    check(db.enemy(83)->ai_level == 1 && db.enemy(162)->ai_level == 4 && db.enemy(155)->ai_level == -1,
+          "KI-Stufe: plague_boss 1, flayer 4, beholder_purple ohne");
     Examples outside, no_char;
     for (const auto& r : db.refs.enemies)
         if (!db.enemy(r.first)) outside.add(str(r.first));
