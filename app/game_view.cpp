@@ -335,6 +335,15 @@ struct GameView::Impl {
         magic_input.reset(
             new MagicInput(modern || magic_modern ? MagicInput::Scheme::Modern : MagicInput::Scheme::Classic));
     }
+    // Neuer Raum ins Protokoll, Darstellung auf den Takt der Session.
+    void after_ticks() {
+        if (session.has_room() && session.room().name != last_room) {
+            last_room = session.room().name;
+            log_line("Takt %lld: jetzt in %s", (long long)session.ticks(), last_room.c_str());
+            log_room(session);
+        }
+        renderer->advance(session);
+    }
     ui::PartyView party(bool energy_always) const {
         ui::PartyView v = party_view(session);
         items_ui.fill(session, v);
@@ -371,6 +380,10 @@ GameView::~GameView() = default;
 
 GameSession& GameView::session() {
     return impl_->session;
+}
+
+ItemSystem& GameView::items() {
+    return impl_->items;
 }
 
 void GameView::start(const GameStart& start) {
@@ -415,7 +428,11 @@ void GameView::log_summary() const {
 
 void GameView::load(const std::vector<uint8_t>& state) {
     load_session(impl_->session, {state.data(), state.size()});
-    // Darstellung neu aufbauen (Raumanimationen, Hintergrund), Gestenzustand vergessen.
+    reset_view();
+}
+
+// Darstellung neu aufbauen (Raumanimationen, Hintergrund), Gestenzustand vergessen.
+void GameView::reset_view() {
     impl_->renderer.reset(new GameRenderer(impl_->data));
     impl_->make_input();
     impl_->dead_ticks = 0;
@@ -486,12 +503,19 @@ void GameView::update(const InputFrame& frame, int ticks) {
         g.tick();
     }
     if (const CombatSystem* cs = g.combat()) m.dead_ticks = cs->party_dead() ? m.dead_ticks + ticks : 0;
-    if (g.has_room() && g.room().name != m.last_room) {
-        m.last_room = g.room().name;
-        log_line("Takt %lld: jetzt in %s", (long long)g.ticks(), m.last_room.c_str());
-        log_room(g);
+    m.after_ticks();
+}
+
+void GameView::follow() {
+    Impl& m = *impl_;
+    GameSession& g = m.session;
+    if (g.has_room()) {
+        ui::UiInput nobody;  // ohne Eingabe; was das Dialogfenster daraus befehlen will, verfällt
+        nobody.time = double(g.ticks()) / kTicksPerSecond;
+        std::vector<Command> dropped;
+        m.dialog_view.update(nobody, g, dropped);
     }
-    m.renderer->advance(g);
+    m.after_ticks();
 }
 
 void GameView::draw(Surface& s, const InputFrame& in, bool overlay) {

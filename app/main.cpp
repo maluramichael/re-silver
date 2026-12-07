@@ -8,6 +8,7 @@
 //              [-sound sound/hoot.wav] [-music VERDANTE]
 // -script-trace schreibt die Skriptaufrufe eines Raums (Skript 0 und 50 Takte) nach silver.log (app/script_trace.h).
 //   Spiel: -shell (Ablauf mit Menüs, Vorgabe) oder -game [gebiet/raum] (direkt), Schalter in app/game_shell.h
+//   Zusehen beim Durchspiel-Lauf: -showcase (app/showcase.h)
 //   Oberfläche (Meilenstein 5): -menu, -ui-demo, -dialog gebiet/raum[:ereignis], -font name, -map (app/ui_views.h)
 // Ohne -data: Verzeichnis der Exe. Ohne Ansicht: Titelbild levels/menu.raw.
 // Tasten: bei -room blättert Bild auf/ab durch alle Räume, Pfeile scrollen, Tab schaltet die Überlagerung der
@@ -37,6 +38,7 @@
 #include "room_overlay.h"
 #include "room_scene_view.h"
 #include "script_trace.h"
+#include "showcase.h"
 #include "ui_views.h"
 #include "video_view.h"
 
@@ -175,7 +177,8 @@ int run() {
             a == "-background")
             _putenv("SILVER_BACKGROUND=1");
     }
-    if (game_requested()) return run_game();        // -shell, -game, ohne Ansicht (app/game_shell.h)
+    if (showcase_requested()) return run_showcase();  // -showcase (app/showcase.h)
+    if (game_requested()) return run_game();  // -shell, -game, ohne Ansicht (app/game_shell.h)
     if (ui_view_requested()) return run_ui_view();  // -menu, -ui-demo, -dialog, -font, -map (app/ui_views.h)
     if (gamedata_view_requested()) return run_gamedata_view();  // -gamedata (app/gamedata_view.h)
     Options opt = parse_options();
@@ -274,7 +277,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
         bool unattended = false;
         for (int i = 1; i < __argc; ++i) {
             const std::string a = __argv[i];
-            unattended = unattended || a == "-quit" || a == "-quit-tick" || a == "-headless";
+            unattended = unattended || a == "-quit" || a == "-quit-tick" || a == "-headless" || a == "-showcase";
         }
         if (!unattended) MessageBoxA(nullptr, e.what(), "silver.exe", MB_ICONERROR);
         return 1;

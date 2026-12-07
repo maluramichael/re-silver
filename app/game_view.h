@@ -10,6 +10,7 @@ class SoundOutput;
 class Surface;
 namespace game {
 class GameSession;
+class ItemSystem;
 struct InputFrame;
 }  // namespace game
 
@@ -36,12 +37,17 @@ public:
     GameView& operator=(const GameView&) = delete;
 
     game::GameSession& session();
+    game::ItemSystem& items();
     // Spielstand laden, Sprung in einen Raum oder neues Spiel mit Startausrüstung, dazu die Beigaben aus `start`.
     void start(const GameStart& start);
     // Zustand aus einem Spielstand (save_session). Wirft, dann ist die Session unverändert.
     void load(const std::vector<uint8_t>& state);
     // Eingabe an Porträts und Eingabeschema, dann `ticks` Logiktakte.
     void update(const game::InputFrame& in, int ticks);
+    // Für das Schaufenster (app/showcase.cpp), wo der Routenfahrer statt update() die Takte macht: Darstellung nach
+    // jedem Takt nachführen (Raumanimationen, Dialogfenster), und sie vor dem Laden eines Stands neu aufbauen.
+    void follow();
+    void reset_view();
     // Raum und Figuren, mit HUD und Mauszeiger, wenn `overlay`.
     void draw(Surface& s, const game::InputFrame& in, bool overlay);
     void set_energy_bars(bool always) { energy_always_ = always; }

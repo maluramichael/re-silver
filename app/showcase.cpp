@@ -1,0 +1,216 @@
+#include "showcase.h"
+
+#include <windows.h>
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "assets/game_data.h"
+#include "audio/audio_device.h"
+#include "core/file.h"
+#include "core/log.h"
+#include "game/game_session.h"
+#include "game/input.h"
+#include "game/playthrough.h"
+#include "game/settings.h"
+#include "game_view.h"
+#include "gfx/surface.h"
+#include "platform/window.h"
+#include "re/mem_limit.h"
+#include "ui/showcase_banner.h"
+#include "ui/ui_assets.h"
+
+namespace silver {
+
+using namespace silver::game;
+
+namespace {
+
+struct Options {
+    std::string data;
+    RECT tile = {};
+    bool tile_given = false;
+    int speed = 1;
+    bool sound = false;
+    bool mute = false;
+    std::string shot;
+    long long shot_tick = -1;  // ohne: -shot nimmt das Schlussbild
+    long long quit_tick = -1;
+    double quit_after = 0;
+};
+
+Options parse_options() {
+    Options o;
+    for (int i = 1; i < __argc; ++i) {
+        const std::string a = __argv[i];
+        auto next = [&]() -> std::string {
+            if (i + 1 >= __argc) throw std::runtime_error("Wert fehlt nach " + a);
+            return __argv[++i];
+        };
+        if (a == "-showcase" || a == "-background")
+            continue;
+        else if (a == "-showcase-window") {
+            int x = 0, y = 0, w = 0, h = 0;
+            const std::string v = next();
+            if (std::sscanf(v.c_str(), "%d,%d,%d,%d", &x, &y, &w, &h) != 4 || w < 1 || h < 1)
+                throw std::runtime_error("-showcase-window braucht x,y,breite,höhe: " + v);
+            o.tile = {x, y, x + w, y + h};
+            o.tile_given = true;
+        } else if (a == "-showcase-speed")
+            o.speed = std::max(1, std::atoi(next().c_str()));
+        else if (a == "-showcase-sound")
+            o.sound = true;
+        else if (a == "-data")
+            o.data = next();
+        else if (a == "-mute")
+            o.mute = true;
+        else if (a == "-shot")
+            o.shot = next();
+        else if (a == "-shot-tick")
+            o.shot_tick = std::atoll(next().c_str());
+        else if (a == "-quit-tick")
+            o.quit_tick = std::atoll(next().c_str());
+        else if (a == "-quit")
+            o.quit_after = std::atof(next().c_str());
+        // Was der Launcher immer mitschickt, hat hier keine Bedeutung.
+        else if (a == "-shell" || a == "-skipintro" || a == "-playintro" || a == "-no-intro")
+            continue;
+        else if (a == "-game") {
+            if (i + 1 < __argc && __argv[i + 1][0] != '-') ++i;
+        } else
+            throw std::runtime_error("unbekannte Option für das Schaufenster: " + a);
+    }
+    if (o.data.empty()) o.data = exe_directory();
+    return o;
+}
+
+// Routentext aus den Ressourcen der Exe (app/CMakeLists.txt: route_<abschnitt> RCDATA).
+std::string embedded_route(const std::string& section) {
+    const HRSRC res = FindResourceA(nullptr, ("route_" + section).c_str(), MAKEINTRESOURCEA(10));  // RT_RCDATA
+    const HGLOBAL mem = res ? LoadResource(nullptr, res) : nullptr;
+    const char* text = mem ? static_cast<const char*>(LockResource(mem)) : nullptr;
+    if (!text) throw std::runtime_error("Route " + section + " fehlt in der Exe");
+    return std::string(text, SizeofResource(nullptr, res));
+}
+
+struct Closed {};  // Fenster zu, Esc oder Ende aus den Schaltern: bricht den Lauf mitten in einer Handlung ab
+
+}  // namespace
+
+bool showcase_requested() {
+    for (int i = 1; i < __argc; ++i)
+        if (std::string(__argv[i]) == "-showcase") return true;
+    return false;
+}
+
+int run_showcase() {
+    re::limit_memory("SILVER_TEST_MEM_MB");  // Speichergrenze wie bei Tests (re-playbook Abschnitt 31)
+    Options opt = parse_options();
+    log_open(path_join(exe_directory(), "silver.log"));
+    const GameData data(opt.data);
+    log_line("silver.exe Schaufenster, Daten: %s, Tempo %d", data.root().c_str(), opt.speed);
+
+    const int out_w = 640, out_h = 480;
+    if (!opt.tile_given) {
+        const int k = Window::fitting_scale(out_w, out_h);
+        RECT rc = {0, 0, out_w * k, out_h * k};
+        AdjustWindowRect(&rc, WS_OVERLAPPEDWINDOW, FALSE);
+        opt.tile = {0, 0, rc.right - rc.left, rc.bottom - rc.top};
+    }
+    Window win("Silver (re-silver) Schaufenster", out_w, out_h, &opt.tile);
+    win.set_presentation(false, true);  // das Bild füllt die Kachel, Seitenverhältnis bleibt
+    std::unique_ptr<AudioDevice> device;
+    if (opt.sound && !opt.mute) {
+        device.reset(new AudioDevice(win.handle(), data));
+        apply_audio_settings(Settings(), *device);  // Vorgaben, nie silver.ini
+    }
+
+    std::vector<std::string> routes;
+    int total = 0;
+    for (const std::string& section : playthrough_sections()) {
+        routes.push_back(embedded_route(section));
+        total += route_steps(routes.back());
+    }
+
+    GameView view(data, device.get());
+    view.set_speed(opt.speed);
+    GameSession& session = view.session();
+    Playthrough route(data, session, view.items());
+    const ui::UiAssets assets(data);
+    Surface screen(out_w, out_h);
+    InputFrame in;
+    in.output_w = out_w, in.output_h = out_h;
+    in.ui.mouse_x = in.ui.mouse_y = -1000;  // kein Zeiger im Bild
+
+    LARGE_INTEGER freq, start;
+    QueryPerformanceFrequency(&freq);
+    QueryPerformanceCounter(&start);
+    auto wall = [&]() {
+        LARGE_INTEGER now;
+        QueryPerformanceCounter(&now);
+        return double(now.QuadPart - start.QuadPart) / double(freq.QuadPart);
+    };
+    long long ticks = 0, base_tick = 0;
+    double base_time = 0;
+    bool shot_done = opt.shot.empty();
+    auto take_shot = [&]() {
+        screen.save_bmp(opt.shot);
+        log_line("Bild gespeichert: %s (Schaufenster, Takt %lld)", opt.shot.c_str(), ticks);
+        shot_done = true;
+    };
+    auto show = [&](const std::vector<std::string>& lines) {
+        in.ui.time = double(ticks) / kTicksPerSecond;
+        view.draw(screen, in, true);
+        ui::draw_showcase_banner(screen, assets, lines);
+        win.present(screen);
+    };
+    auto expired = [&]() { return opt.quit_after > 0 && wall() >= opt.quit_after; };
+
+    route.print = [](const std::string& line) { log_line("%s", line.c_str()); };
+    route.before_load = [&]() {
+        if (device) device->stop_all();
+        view.reset_view();
+    };
+    // Je Takt ein Bild; die Uhr bremst nur, Rückstand (Laden, Fenster gezogen) wird nicht nachgeholt.
+    route.on_tick = [&]() {
+        if (!win.pump_messages()) throw Closed();
+        ++ticks;
+        view.follow();
+        show(route.status(total));
+        if (!shot_done && ticks == opt.shot_tick) take_shot();
+        if (ticks == opt.quit_tick || expired()) throw Closed();
+        const double ahead = double(ticks - base_tick) / (double(kTicksPerSecond) * opt.speed) - (wall() - base_time);
+        if (ahead > 0)
+            Sleep(DWORD(ahead * 1000.0));
+        else if (ahead < -0.25)
+            base_tick = ticks, base_time = wall();
+    };
+
+    try {
+        std::vector<std::string> last;
+        const std::vector<std::string>& sections = playthrough_sections();
+        for (size_t i = 0; i < sections.size() && last.empty(); ++i)
+            if (!route.run(sections[i], routes[i]))
+                last = {"Abbruch: " + (route.failure().empty() ? route.error() : route.failure()),
+                        "Hilfen: " + std::to_string(route.helps())};
+        if (last.empty()) last = {route.finished()};
+        for (const std::string& line : last) log_line("Schaufenster: %s (Takt %lld)", line.c_str(), ticks);
+        show(last);
+        if (!shot_done) take_shot();
+        // Stehen lassen, bis jemand schließt; im Hintergrund sieht niemand zu.
+        while (!background_mode() && !expired() && win.pump_messages()) {
+            win.present(screen);
+            Sleep(50);
+        }
+    } catch (const Closed&) {
+        log_line("Schaufenster beendet nach %lld Takten", ticks);
+    }
+    return 0;
+}
+
+}  // namespace silver

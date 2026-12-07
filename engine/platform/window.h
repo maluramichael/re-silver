@@ -26,7 +26,10 @@ void present_surface(HDC dc, int dst_w, int dst_h, const Surface& s, bool intege
 // schwarz oder unscharf gefüllt. Alt+Enter wechselt zwischen Fenster und Vollbild (docs/module-anzeige.md).
 class Window {
 public:
-    Window(const std::string& title, int client_width, int client_height);
+    // tile: Kachel des Schaufensters (silver.exe -showcase-window). Das Außenmaß in echten Pixeln ist genau dieses
+    // Rechteck; das Fenster erscheint ohne den Fokus zu nehmen, nicht dauerhaft oben, im Hintergrundmodus gar nicht.
+    // Alt+Enter wirkt nicht, die Maus wird nie eingefangen.
+    Window(const std::string& title, int client_width, int client_height, const RECT* tile = nullptr);
     ~Window();
     Window(const Window&) = delete;
     Window& operator=(const Window&) = delete;
@@ -107,6 +110,7 @@ private:
     bool mouse_right_ = false;
     bool mouse_seen_ = false;
     bool escape_closes_ = true;
+    bool tiled_ = false;
 
     WindowMode mode_ = WindowMode::Windowed;
     WindowMode fullscreen_kind_ = WindowMode::Borderless;

@@ -298,3 +298,31 @@ SILVER_TEST(display_background_never_foreground) {
     check(never, "Vordergrund nie bei diesem Prozess (10 Proben)");
     check(IsIconic(w.handle()) != FALSE, "Fenster minimiert");
 }
+
+// 11. Schaufenster (silver.exe -showcase-window): Außenmaß genau die Kachel, versteckt ohne Fokus, nicht dauerhaft
+// oben, kein Vollbild durch Alt+Enter, Maus nie eingefangen.
+SILVER_TEST(display_showcase_tile) {
+    background_on();
+    const RECT tile = {37, 59, 37 + 713, 59 + 511};
+    Window w("re-silver test", 640, 480, &tile);
+    w.set_content_size(640, 480);
+    w.pump_messages();
+    RECT outer = {}, client = {}, frame = {0, 0, 0, 0};
+    GetWindowRect(w.handle(), &outer);
+    check(same(outer, tile), "Außenmaß " + str(outer) + ", Kachel " + str(tile));
+    GetClientRect(w.handle(), &client);
+    check(w.width() == client.right && w.height() == client.bottom && client.right > 600 && client.right < 713,
+          "Client-Fläche " + str(client) + " für das Bild");
+    DWORD pid = 0;
+    GetWindowThreadProcessId(GetForegroundWindow(), &pid);
+    check(!IsWindowVisible(w.handle()) && pid != GetCurrentProcessId(), "im Hintergrundmodus unsichtbar, ohne Fokus");
+    check(!(GetWindowLongA(w.handle(), GWL_EXSTYLE) & WS_EX_TOPMOST), "nicht dauerhaft oben");
+    SendMessageA(w.handle(), WM_ACTIVATE, WA_ACTIVE, 0);
+    SendMessageA(w.handle(), WM_SYSKEYDOWN, VK_RETURN, LPARAM(1) << 29);
+    check(w.mode() == WindowMode::Windowed && !w.take_mode_changed() && same(w.planned_rect(), tile),
+          "Alt+Enter wirkt nicht");
+    SendMessageA(w.handle(), WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(100, 100));
+    w.set_mouse_confined(true);
+    RECT clip = {};
+    check(!w.clip_rect(clip) && GetCapture() != w.handle(), "Maus wird nie eingefangen");
+}

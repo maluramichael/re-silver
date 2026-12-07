@@ -46,7 +46,7 @@ bool background_mode() {
     return re::background_mode("SILVER_BACKGROUND");
 }
 
-Window::Window(const std::string& title, int client_width, int client_height) {
+Window::Window(const std::string& title, int client_width, int client_height, const RECT* tile) {
     enable_dpi_awareness_once();
     HINSTANCE inst = GetModuleHandleA(nullptr);
     WNDCLASSA wc = {};
@@ -62,13 +62,25 @@ Window::Window(const std::string& title, int client_width, int client_height) {
     const DWORD style = WS_OVERLAPPEDWINDOW;
     RECT rc = {0, 0, client_width, client_height};
     AdjustWindowRect(&rc, style, FALSE);
-    hwnd_ = CreateWindowA(kClassName, title.c_str(), style, CW_USEDEFAULT, CW_USEDEFAULT, rc.right - rc.left,
-                          rc.bottom - rc.top, nullptr, nullptr, inst, this);
+    tiled_ = tile != nullptr;
+    const RECT outer = tile ? *tile : RECT{0, 0, rc.right - rc.left, rc.bottom - rc.top};
+    hwnd_ = CreateWindowA(kClassName, title.c_str(), style, tile ? outer.left : CW_USEDEFAULT,
+                          tile ? outer.top : CW_USEDEFAULT, outer.right - outer.left, outer.bottom - outer.top, nullptr,
+                          nullptr, inst, this);
     if (!hwnd_) throw std::runtime_error("Fenster ließ sich nicht anlegen");
     width_ = client_width;
     height_ = client_height;
     src_w_ = client_width, src_h_ = client_height;
-    if (background_mode()) {
+    if (tiled_) {
+        RECT cr;
+        if (GetClientRect(hwnd_, &cr)) width_ = cr.right, height_ = cr.bottom;
+        planned_rect_ = outer;
+        // SetWindowPos statt ShowWindow: das erste ShowWindow eines Prozesses ersetzt Windows durch die Startangabe
+        // des Aufrufers, und die nähme den Fokus (re-playbook Abschnitt 18).
+        if (!background_mode())
+            SetWindowPos(hwnd_, HWND_TOP, outer.left, outer.top, outer.right - outer.left, outer.bottom - outer.top,
+                         SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    } else if (background_mode()) {
         // Minimiert und ohne Fokus (der Autor spielt nebenher). present zeichnet dann nicht, -shot liest das Surface.
         ShowWindow(hwnd_, SW_SHOWMINNOACTIVE);
         WINDOWPLACEMENT wpl = {};
@@ -249,7 +261,7 @@ bool Window::take_mode_changed() {
 // ---- Maus ----
 
 void Window::set_mouse_confined(bool want) {
-    want_clip_ = want;
+    want_clip_ = want && !tiled_;
     update_clip();
 }
 
@@ -359,7 +371,7 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
             // Alt+Enter (Bit 29: Alt gedrückt, Bit 30: Wiederholung). Nicht an DefWindowProc (Menümodus) und nicht in
             // keys_, sonst sähe das Spiel zugleich Eingabe.
             if (wp == VK_RETURN && (lp & (1 << 29))) {
-                if (!(lp & (1 << 30))) {
+                if (!(lp & (1 << 30)) && !tiled_) {
                     set_mode(mode_ == WindowMode::Windowed ? fullscreen_kind_ : WindowMode::Windowed);
                     mode_changed_ = true;
                 }
@@ -392,7 +404,7 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
         case WM_LBUTTONDOWN:
             mouse_left_ = true;
             armed_ = true;  // Fenstermodus: erst ein Klick ins Bild fängt die Maus (Titelleiste bleibt greifbar)
-            SetCapture(hwnd_);
+            if (!tiled_) SetCapture(hwnd_);
             return 0;
         case WM_LBUTTONUP:
             mouse_left_ = false;
