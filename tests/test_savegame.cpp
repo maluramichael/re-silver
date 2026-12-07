@@ -331,13 +331,15 @@ SILVER_TEST_DATA(savegame_chronicler) {
     store.remove(0);
 }
 
-// palace/s_room_2: "lamp" steht in der Liste vor "rightsid", läuft aber später zu Ende. Ihr letztes Bild liegt oben,
-// auch nach dem Laden.
+// palace/s_room_2: "lamp" steht in der Liste vor "rightsid", läuft aber später. Ihr Bild liegt oben, auch nach dem
+// Laden. Beim Betreten halten alle drei auf Bild 2; die Lampe (Datenwort 6) startet sonst erst das gelöste Rätsel.
 SILVER_TEST_DATA(savegame_room_anim_order) {
     GameData data(game_dir);
     GameSession s(data);
     s.start_in("palace/s_room_2");
-    for (int i = 0; i < 360; ++i) s.tick();
+    for (int i = 0; i < 100; ++i) s.tick();
+    s.debug_set_script_var(6, 1);
+    for (int i = 0; i < 260; ++i) s.tick();
     auto order = [](const GameSession& g) {
         std::string names;
         for (const RoomAnim* r : g.room_anims_in_draw_order()) names += r->name + " ";
