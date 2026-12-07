@@ -581,7 +581,9 @@ int32_t GameApiImpl::play_2d_anim(int32_t anim_name_ptr, int32_t on_repeat, int3
     try {
         MappedFile f(full);
         const SmackerHeader h = parse_smacker_header(f.view());
-        r.frames = int(h.frames);
+        // In der Schleife zählt auch das Ringbild mit (Bildnummern 0 bis frames): gno/screen6 wartet auf Bild 29 von
+        // scr6pool (29 Bilder mit Ringbild). Ohne Schleife ist frames - 1 das letzte (s_throne: blood_a, Bild 49).
+        r.frames = int(h.frames) + (r.loop && h.has_ring_frame() ? 1 : 0);
         r.frame_ms = h.frame_ms();
     } catch (const std::exception& e) {
         log_line("play_2d_anim %s: %s", r.path.c_str(), e.what());
