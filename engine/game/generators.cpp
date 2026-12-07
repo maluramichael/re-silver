@@ -70,6 +70,7 @@ struct R {
         const int32_t n = i32();
         if (n < 0 || size_t(n) * 4 > v.size - pos) throw std::runtime_error("Spielstand: Generatoren unlesbar");
         std::vector<int> r;
+        r.reserve(size_t(n));
         for (int32_t i = 0; i < n; ++i) r.push_back(i32());
         return r;
     }
