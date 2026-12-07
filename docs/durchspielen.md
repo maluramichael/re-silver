@@ -124,7 +124,7 @@ Vermutet oder vereinfacht: Aussehen des Blitzes (Zacken, Farben); die Exe stellt
 
 ## Offen
 
-- winter/icecave4: Auftritt von fangus fehlt (oben). Freie Phase (noch fünf Kugeln), Metalon, Silvers Palast, Abspann: noch nicht gefahren.
+- fangus bewacht in der Exe die Tür und hat eigene Angriffe und einen eigenen Tod; hier kämpft er mit der eigenen KI. Freie Phase (noch fünf Kugeln), Metalon, Silvers Palast, Abspann: noch nicht gefahren.
 - Nächster Schritt des Zweigs: verdante/firetree mit Schlüssel 69, dann Kloster und Mühle, swamp3 und der Palast im Winter.
 - rain/inwiztow: 85 (`char_use_item_type`) und 231 (`char_cast_at_pos`) fehlen, Othias zaubert nicht sichtbar.
 - Befehlslisten: Opcode 34 braucht 149 (Figurenton, nicht umgesetzt), Opcode 27 spielt nur das Sprungbild und versetzt die Figur nicht.
