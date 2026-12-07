@@ -927,7 +927,7 @@ void CombatSystem::tick() {
         default: break;
         }
         if (is_primary(a->handle)) update_player(f, *a);
-        else if (!f.halted && (f.forced || f.ai) && now >= f.next_think &&
+        else if (!f.halted && !f.rooted && (f.forced || f.ai) && now >= f.next_think &&
                  (f.forced || side(a->handle) != Side::Foe || !s_->enemies_paused())) {
             think(f, *a);
             f.next_think = now + kThinkTicks;
@@ -1032,6 +1032,13 @@ bool CombatSystem::script_call(uint32_t function, const int32_t* args, size_t ar
             x->path_index = 0;
             if (kv.second.phase == Phase::Attack || kv.second.phase == Phase::Ranged) kv.second.phase = Phase::Idle;
         }
+        return true;
+    // 83(Figur, Art) gibt der Figur ihr Verhalten (0x4515c0, Tabelle 0x6b6e50). Art 2 ist der Feuerdämon (0x457970): er
+    // kehrt immer an seinen Platz über dem Becken zurück (0x4585f0) und läuft nie. Auftauchen, Feuerbälle, Block und
+    // Imps rufen sind nicht gebaut. Die anderen Arten (Hunde, Gefährten) bleiben bei der eigenen KI.
+    case 83:
+        if (!fa(f, a) || argc < 2 || args[1] != 2) return false;
+        f->rooted = true;
         return true;
     case 72:  // freeze_enemy(Figur): KI aus (aftastep: Leutnants warten auf das Skript)
         if (fa(f, a)) f->ai = false, f->alarmed = false, a->engaged = f->forced;
