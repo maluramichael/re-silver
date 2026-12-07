@@ -1,9 +1,16 @@
+# Von Thadeus ins Schloss (Klickfläche 18), Silver teleportiert David zu den Türmen.
+free
+zone 18
+room palace/s_throne 600
+free
+room spires/entrance 20000
+free
+look
 # Türme des Thadeus: bis zum Fenster, dort liegt nach dem Kampf die Kugel des Lebens (Gegenstand 2).
-# Hilfe: heal on wie in 10_kanal.
+# HILFE (Heilen): die Räume sind zu, bis die Gegner tot sind.
 heal on
+equip 16
 bot on
-go spires/entrance
-free 6000
 wait 1500
 free 6000
 go spires/window
@@ -30,7 +37,7 @@ cast 0 ffishman
 bot on
 fight
 wait 600
-# Danach steht hier eine Truhe mit dem Schlüssel 69 (Tor am Feuerbaum in Verdante).
+# Danach steht hier eine Truhe mit dem Amulett 69 (Tor am Feuerbaum in Verdante).
 loot
 wait 300
 have 69
