@@ -1,5 +1,7 @@
 #include "script/null_api.h"
 
+#include <cstdlib>
+
 #include "script/vm.h"
 
 namespace silver {
@@ -45,11 +47,11 @@ int32_t NullApi::result_for(uint32_t function, const int32_t* a, size_t n) {
             handles_by_id_[a[0]] = h;
             return h;
         }
-        case 211: {  // randomize_int(from, to)
+        case 211: {  // randomize_int(from, to): von + |Zufall| mod (bis - von), "bis" kommt nie vor (Exe 0x4da200)
             if (n < 2) return 0;
-            int64_t lo = a[0] < a[1] ? a[0] : a[1], hi = a[0] < a[1] ? a[1] : a[0];
+            const int64_t range = std::llabs(int64_t(a[1]) - a[0]);
             random_ = random_ * 1103515245u + 12345u;
-            return int32_t(lo + int64_t((random_ >> 8) % uint64_t(hi - lo + 1)));
+            return range ? int32_t(a[0] + int64_t((random_ >> 8) % uint64_t(range))) : a[0];
         }
         case 213:  // reset_local_timer
             timer_start_ = vm().vars().global(GameVars::kScriptTime);

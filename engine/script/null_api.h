@@ -15,7 +15,7 @@ namespace silver {
 //   - is_char_standing, is_char_at_pos, is_not_force_scrolling: 1 (Figuren sind sofort angekommen);
 //   - is_char_handle_in_level, get_next_char_from_list, get_num_of_enemies: 0 (keine Figuren, leere Liste);
 //   - get_char_handle_id: 65536 für kDavid (David hat in den Skripten die Nummer 65536), sonst 131072;
-//   - randomize_int(a, b): fester Pseudozufall in [a, b];
+//   - randomize_int(a, b): fester Pseudozufall in [a, b), b selbst nie (Exe 0x4da200);
 //   - reset_local_timer / is_local_timer_greater_than / is_local_timer_between: Zeit aus script_time;
 //   - alle anderen: 0.
 class NullApi : public GameApi {

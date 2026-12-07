@@ -502,6 +502,15 @@ SILVER_TEST_DATA(vm_function_table) {
     check(w.bad_vars.empty(), "Spielvariablen: alle Nummern und Zeiger bekannt");
 }
 
+// 211 wie die Exe: die Obergrenze kommt nie vor (0x4da200); gleiche Grenzen geben die Grenze.
+SILVER_TEST(vm_randomize_int_excludes_upper) {
+    NullApi api;
+    std::set<int32_t> seen;
+    for (int i = 0; i < 400; ++i) seen.insert(api.randomize_int(0, 6));
+    check(seen == std::set<int32_t>{0, 1, 2, 3, 4, 5}, "randomize_int(0, 6) gibt 0 bis 5");
+    check(api.randomize_int(3, 3) == 3, "randomize_int(3, 3) gibt 3");
+}
+
 // boilarea.sct gegen out/boilarea.tsct (silver-sct): Aufrufe in on_load, Raumzustand 4, on_exit.
 SILVER_TEST_DATA(vm_boilarea) {
     GameData data(game_dir);
