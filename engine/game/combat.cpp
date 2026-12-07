@@ -102,6 +102,7 @@ void CombatSystem::attach(GameSession& session) {
     party_dead_ = false;
     boss_ = {};
     demon_ = {};
+    sweep_ = 0;
 }
 
 Fighter* CombatSystem::get(int32_t handle) {
@@ -335,6 +336,7 @@ void CombatSystem::sync_equipment(Fighter& f, Actor& a) {
 }
 
 void CombatSystem::room_entered() {
+    sweep_ = 0;
     for (auto it = fighters_.begin(); it != fighters_.end();) {
         Actor* a = actor(it->first);
         if (!a) {
@@ -932,7 +934,7 @@ void CombatSystem::tick() {
             // Zwischenszene und Dialog: auch die Gefährten kämpfen nicht (Exe 0x45fe60, 0x456e60) und geben die Figur
             // frei, damit Befehlslisten laufen.
             a->engaged = 0;
-        } else if (!f.halted && !f.rooted && (f.forced || f.ai) && now >= f.next_think) {
+        } else if (!f.halted && a->handle != demon_.handle && (f.forced || f.ai) && now >= f.next_think) {
             think(f, *a);
             f.next_think = now + kThinkTicks;
         }
@@ -953,6 +955,7 @@ void CombatSystem::tick() {
         sync_actor(f, *a);
     }
     demon_tick();
+    sweep_tick();
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -1074,6 +1077,10 @@ bool CombatSystem::script_call(uint32_t function, const int32_t* args, size_t ar
         return true;
     case 301:
         if (argc >= 1) demon_appear(args[0]);
+        return true;
+    case 133:
+        sweep_ = kSweepIdle;
+        sweep_wait_ = kSweepTicks;
         return true;
     case 72:  // freeze_enemy(Figur): alle Module aus (Exe 0x451350; aftastep: Leutnants warten auf das Skript)
         if (fa(f, a)) set_modules(*f, *a, ~0u, false);

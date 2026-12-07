@@ -91,7 +91,7 @@ int32_t GameApiImpl::fn_161(int32_t name_ptr) {
     const auto preset = [this](uint32_t offset) {
         return s_.vars_.object_field(0, GameVars::kCreatePreset, offset);
     };
-    const Vec3 pos{float(preset(16) / 65536), float(preset(20) / 65536), float(preset(24) / 65536)};
+    const Vec3 pos{float(preset(16)) / 65536, float(preset(20)) / 65536, float(preset(24)) / 65536};
     return spawn_char(str(name_ptr), pos, true, preset(28), preset(0));
 }
 

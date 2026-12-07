@@ -263,7 +263,7 @@ std::vector<uint8_t> SaveAccess::save(const GameSession& s) {
     // Version 7: Befehlslisten der Figuren (263, 277).
     const std::vector<CharScripts::Entry> lists = s.charscripts_->snapshot();
     w.count(lists.size());
-    for (const CharScripts::Entry& e : lists) {  // Version 14: Zustände wie in der Exe, samt Gespräch
+    for (const CharScripts::Entry& e : lists) {  // Version 15: Zustände wie in der Exe, samt Gespräch
         w.i32(e.actor), w.i32(e.head), w.i32(e.base), w.i32(e.pc), w.i32(e.state), w.i32(e.count);
         w.i32(e.index), w.i32(e.rounds), w.i32(e.partner);
         w.f32(e.goal.x), w.f32(e.goal.y), w.f32(e.goal.z);
@@ -463,7 +463,7 @@ void SaveAccess::load(GameSession& s, ByteView state) {
         for (size_t i = 0; i < n; ++i) {
             CharScripts::Entry e;
             e.actor = r.i32(), e.head = r.i32();
-            if (version >= 14) {
+            if (version >= 15) {
                 e.base = r.i32(), e.pc = r.i32(), e.state = r.i32(), e.count = r.i32();
                 e.index = r.i32(), e.rounds = r.i32(), e.partner = r.i32();
                 e.goal.x = r.f32(), e.goal.y = r.f32(), e.goal.z = r.f32();

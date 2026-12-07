@@ -81,6 +81,30 @@ const S kDragadeEntry[] = {
 
 }  // namespace
 
+// 133 (0x4c97e0, Aufgabe 0x4c9c10), die Skripte rufen es nach dem Tod eines Endgegners: alle 10 Takte stirbt ein
+// lebender Gegner der Art 13 (chartemp.sct Wort 1, am Boden). Andere Arten bleiben leben. Die Aufgabe endet 600 Takte,
+// nachdem kein Gegner mehr lebt.
+void CombatSystem::sweep_tick() {
+    if (!sweep_) return;
+    bool others = false;
+    for (auto& kv : fighters_) {
+        Actor* a = actor(kv.first);
+        if (!a || a->dead || a->gone || !a->prefix('f')) continue;
+        sweep_ = kSweepIdle;
+        const EnemyType* e = db_ && kv.second.enemy_type >= 0 ? db_->enemy(kv.second.enemy_type) : nullptr;
+        if (!e || e->kind != kGroundKind) {
+            others = true;
+            continue;
+        }
+        if (--sweep_wait_ <= 0) {
+            sweep_wait_ = kSweepTicks;
+            kill(kv.second, *a);
+        }
+        return;
+    }
+    if (!others) --sweep_, sweep_wait_ = kSweepTicks;
+}
+
 int CombatSystem::boss_kind(const Fighter& f) const {
     const EnemyType* e = db_ && f.enemy_type >= 0 ? db_->enemy(f.enemy_type) : nullptr;
     return e && (e->ai_kind == kAiApocalypse || e->ai_kind == kAiDragade) ? e->ai_kind : 0;

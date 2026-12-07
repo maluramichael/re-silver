@@ -160,6 +160,29 @@ SILVER_TEST_DATA(combat_fire_demon) {
           "er ruft einen Imp");
 }
 
+// 133 nach einem Endgegner: Gegner am Boden sterben, fliegende bleiben (Exe 0x4c9c10).
+SILVER_TEST_DATA(combat_boss_sweep) {
+    GameData data(game_dir);
+    GameSession s(data);
+    s.start_in(GameSession::kHomeRoom);
+    s.tick();
+    CombatSystem* cs = s.combat();
+    const Vec3 at = s.primary_actor()->position;
+    const int32_t imp = cs->spawn_enemy(100, 0, at, 0), second = cs->spawn_enemy(100, 0, at, 0);
+    const int32_t winged = cs->spawn_enemy(105, 0, at, 0);
+    check(imp && second && winged, "Imps angelegt");
+    if (!imp || !second || !winged) return;
+    int32_t result = 0;
+    check(cs->script_call(133, nullptr, 0, result), "133 bedient");
+    auto dead = [&](int32_t h) { return !s.actor(h) || s.actor(h)->dead; };
+    for (int i = 0; i < 10; ++i) s.tick();
+    check(dead(imp) != dead(second), "nach 10 Takten stirbt einer");
+    for (int i = 0; i < 10; ++i) s.tick();
+    check(dead(imp) && dead(second), "nach 20 Takten beide");
+    for (int i = 0; i < 50; ++i) s.tick();
+    check(!dead(winged), "der Flugimp bleibt");
+}
+
 SILVER_TEST_DATA(combat_attack_around_basin) {
     GameData data(game_dir);
     GameSession s(data);

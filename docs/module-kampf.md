@@ -281,7 +281,20 @@ Nicht gebaut: die Abwehr 106 (`dbdefend`), die ein Geschoss der Art 7 im Umkreis
 
 Angriffsklick: schwebt das Ziel (der Boden darunter liegt mehr als 100 tiefer) und führt die gerade Linie zu keinem Platz in Reichweite, sucht `CombatSystem::approach` rundum den Platz mit dem kürzesten Weg (eigene Regel).
 
-Tests `combat_fire_demon`, `combat_attack_around_basin`. Spielstand Version 15 (Kampfzustand 5, Magie 2). Bilder im Ordner der Karte (`daemon-*`).
+Tests `combat_fire_demon`, `combat_attack_around_basin`. Spielstand Version 16 (Kampfzustand 6, Magie 2). Bilder im Ordner der Karte (`daemon-*`).
+
+## Gegner nach einem Endgegner (133)
+
+Vier Raumskripte rufen 133 nach dem Tod eines Endgegners (arena, blacjohn, icecave4, screen6). Umsetzung `CombatSystem::sweep_tick`.
+
+Belegt an der Exe (133 = `0x4c97e0`, wiederkehrende Aufgabe `0x4c9c10`):
+
+- Sie geht die Gegnerliste durch. Je 10 Takte stirbt ein lebender Gegner der Art 13 (Figur + 0x14, aus Wort 1 des Eintrags in `chartemp.sct`, gesetzt in `0x451900`): Lebenspunkte 0 und die Todesroutine der Figur.
+- Andere Arten (16 Fliegende) bleiben leben. 600 Takte nach dem letzten lebenden Gegner endet die Aufgabe.
+
+Eigene Regel: ein Raumwechsel beendet sie. Figuren ohne Gegnertyp (mit 147 angelegt) bleiben leben, ihre Art in der Exe ist nicht geprüft.
+
+Offen: lebt beim Tod des Feuerdämons noch ein `fwingimp` (Art 16), wartet gno/screen6 auf null Gegner, während der Spieler keine Eingabe hat. Nach der Exe wäre das auch dort so, am Original nicht geprüft. Test `combat_boss_sweep`.
 
 ## Laufgruppen (Karte 3467)
 

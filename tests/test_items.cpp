@@ -115,7 +115,7 @@ SILVER_TEST_DATA(items_show_received) {
     fill_item_view(w.s, w.items, 0, view);
     check(view.picked_up.valid() && !view.picked_up_name.empty(), "Anzeige hat Bild und Name");
     const std::vector<std::string> lines = ui::item_name_lines("Gro\xdf""es F\xfcll-Horn der Zeit");
-    check(lines == std::vector<std::string>({"GRO\xdf""ES", "F\xdcLL-", "HORN", "DER", "ZEIT"}),
+    check(lines == std::vector<std::string>({std::string("GRO\xdf") + "ES", "F\xdcLL-", "HORN", "DER", "ZEIT"}),
           "ein Wort je Zeile, groß in Windows-1252, ß bleibt");
 }
 

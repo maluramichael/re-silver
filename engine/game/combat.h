@@ -78,7 +78,6 @@ struct Fighter {
     bool ai = true;               // eigenes Verhalten (Gegner, Gefährten); fn_1(x, -1) und freeze_enemy halten an
     bool alarmed = false;         // hat einen Gegner bemerkt oder wurde freigelassen (fn_2): sucht im ganzen Raum
     bool halted = false;          // 201: ein Skript hat alle Gegner angehalten, bis 218
-    bool rooted = false;          // 83(x, 2): Feuerdämon, bleibt an seinem Platz
     bool list_off = false;        // Verhaltensmodul 13 aus: die Befehlsliste (game/char_script.h) ruht
     int32_t forced = 0;           // char_attack: Ziel, bis fn_214
     int32_t target = 0;           // aktuelles Ziel der KI
@@ -133,6 +132,8 @@ public:
     static constexpr int kApproachTicks = 120;      // Spieler-Angriff mit Annähern verfällt nach 6 s
     static constexpr float kAutoTargetCone = 60;    // automatisches Ziel: ±60 Grad vor dem Helden
     static constexpr float kRangedReach = 2500;     // Fernkampf
+    // 133 (belegt an der Exe, kein eigener Wert): Abstand der Tode, Auslauf ohne Gegner, Art der Gegner am Boden.
+    static constexpr int kSweepTicks = 10, kSweepIdle = 600, kGroundKind = 13;
 
     CombatSystem() = default;
 
@@ -239,6 +240,8 @@ private:
     void demon_appear(int32_t handle);
     void demon_tick();
     bool demon_untouchable(int32_t handle) const;
+    // 133 nach dem Tod eines Endgegners (engine/game/combat_boss.cpp): die übrigen Gegner am Boden sterben.
+    void sweep_tick();
     // Endgegner (engine/game/combat_boss.cpp): ai_kind, sonst 0. Während eines Auftritts ist er unverwundbar.
     int boss_kind(const Fighter& f) const;
     void boss_start(Fighter& f, Actor& a, const BossStep* steps);
@@ -293,6 +296,8 @@ private:
         bool winged = false, tired = false;
     };
     DemonRun demon_;
+    int32_t sweep_ = 0;       // 133 läuft: Takte ohne Gegner, bis es endet; 0 aus
+    int32_t sweep_wait_ = 0;  // Takte bis zum nächsten Tod
 };
 
 }  // namespace silver::game
