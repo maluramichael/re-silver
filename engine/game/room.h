@@ -26,6 +26,10 @@ struct RoomZone {
     Vec3 center;
 };
 
+// Zielfläche für Geschosse (Art 18 bis 25), die die Strecke from -> to zuerst durchstößt, nullptr ohne (belegt: Exe
+// 0x492930 und 0x4952e0 schreiben ihre Art nach global_collision_type). `at` ist der Durchstoßpunkt.
+const RoomZone* strike_zone(const std::vector<RoomZone>& zones, const Vec3& from, const Vec3& to, Vec3* at = nullptr);
+
 // Ein geladener Raum für die Logik: Archiv, Raumdaten, Laufnetz, Ausgänge, Raumskript. Ohne Fenster, ohne
 // Zeichnen (die Darstellung lädt sich ihr eigenes Archiv, weil sie den Hintergrund für Raumanimationen ändert).
 // Alles liegt hinter einem unique_ptr und wird nicht kopiert: RoomData zeigt in pak.unpacked.

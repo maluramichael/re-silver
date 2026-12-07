@@ -95,8 +95,10 @@ bool MagicInput::update(const InputFrame& in, const GameSession& s, std::vector<
     } else {
         int bx = 0, by = 0;
         output_to_background(s, in, in.ui.mouse_x, in.ui.mouse_y, bx, by);
-        Vec3 hit;
-        if (ray_to_plane(s.room().projection, float(bx) + 0.5f, float(by) + 0.5f, p->position.y + kChestHeight, hit))
+        Vec3 hit, o, d;
+        camera_ray(s.room().projection, float(bx) + 0.5f, float(by) + 0.5f, o, d);
+        if (strike_zone(s.room().zones, o, o + d * 1e5f, &hit) ||  // Zauber auf eine Zielfläche (Glocke)
+            ray_to_plane(s.room().projection, float(bx) + 0.5f, float(by) + 0.5f, p->position.y + kChestHeight, hit))
             out.push_back(Command::cast(false, 0, hit));
     }
     return true;

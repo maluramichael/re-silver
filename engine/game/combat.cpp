@@ -10,6 +10,7 @@
 #include "core/log.h"
 #include "game/game_api_impl.h"
 #include "game/game_session.h"
+#include "game/magic.h"
 #include "script/null_api.h"
 #include "script/vm.h"
 
@@ -738,7 +739,11 @@ void CombatSystem::attack_at(int32_t attacker, int32_t target, int action, const
             if (f->shield >= 0) raise_shield(*f, *a, kShieldHoldTicks);
             return;
         case Command::Action::Ranged:
-            start_ranged(*f, *a, target);
+            // Schuss auf einen Punkt (Glocke in rain/ray_sec): Pfeile fliegen hier nicht, die Strecke zählt sofort.
+            if (start_ranged(*f, *a, target) && has_point) {
+                const Vec3 from = a->position + Vec3{0, kChestHeight, 0};
+                s_->strike_along(from, point + (point - from) * 0.02f);
+            }
             return;
         case Command::Action::Cast:
         case Command::Action::None:

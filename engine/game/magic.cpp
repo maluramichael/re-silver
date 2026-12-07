@@ -901,7 +901,10 @@ void MagicSystem::tick() {
                 p.target = 0;  // Ziel weg: fliegt zum letzten Punkt
         }
         if (p.beam) {
-            if (t - p.start == 1) hits.push_back({p, p.dest});
+            if (t - p.start == 1) {
+                hits.push_back({p, p.dest});
+                s_.strike_along(p.pos, p.dest + (p.dest - p.pos) * 0.02f);
+            }
             if (t - p.start < 4) keep.push_back(p);
             continue;
         }
@@ -909,10 +912,12 @@ void MagicSystem::tick() {
         const float len = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
         const float speed = p.power ? kBoltSpeed : kProjectileSpeed;
         if (len <= speed || (p.target && len <= kProjectileHitRadius)) {
+            s_.strike_along(p.pos, p.dest + d * 0.02f);  // Ziel auf der Fläche: ein Stück darüber hinaus
             p.pos = p.dest;
             hits.push_back({p, p.dest});
             continue;
         }
+        s_.strike_along(p.pos, p.pos + d * (speed / len));
         p.pos = p.pos + d * (speed / len);
         if (t - p.start > kProjectileMaxTicks) continue;  // verpufft
         keep.push_back(p);

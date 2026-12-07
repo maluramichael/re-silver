@@ -90,6 +90,7 @@ bool ClassicInput::update_combat(const InputFrame& in, const GameSession& s, std
     auto floor_point = [&](Vec3& p) {
         Vec3 o, d;
         camera_ray(s.room().projection, float(bx) + 0.5f, float(by) + 0.5f, o, d);
+        if (strike_zone(s.room().zones, o, o + d * 1e5f, &p)) return true;  // Schuss auf eine Zielfläche
         FloorHit hit = s.room().mesh.raycast(o, d);
         if (hit.hit) p = hit.point;
         return hit.hit;

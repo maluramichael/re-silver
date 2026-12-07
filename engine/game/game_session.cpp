@@ -577,6 +577,14 @@ void GameSession::apply(const Command& c) {
     }
 }
 
+void GameSession::strike_along(const Vec3& from, const Vec3& to) {
+    const RoomZone* z = room_ ? strike_zone(room_->zones, from, to) : nullptr;
+    if (!z) return;
+    static const uint32_t collision = global_index("global_collision_type");
+    vars_.set_global(collision, z->type);
+    log_line("Takt %lld: Geschoss trifft Fläche %d (global_collision_type)", (long long)tick_, z->type);
+}
+
 bool GameSession::exit_blocked(int exit) const {
     if (!room_) return true;
     const RoomExit* e = room_->exit(exit);

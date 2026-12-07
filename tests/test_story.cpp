@@ -640,3 +640,16 @@ SILVER_TEST_DATA(story_new_game_forgets_kept) {
     s.new_game();
     check(s.story().take_kept_chars().empty(), "neues Spiel ohne gemerkte Gefährten");
 }
+
+// Zielflächen für Geschosse (rain/ray_sec Glocke, Exe 0x492930): nur Arten 18 bis 25, nur innerhalb der Strecke.
+SILVER_TEST(story_strike_zone) {
+    RoomZone z;
+    z.type = 18;
+    z.polygon = {{0, 0, 0}, {100, 0, 0}, {100, 100, 0}, {0, 100, 0}};
+    Vec3 at;
+    check(strike_zone({z}, {50, 40, -10}, {50, 40, 10}, &at) != nullptr && at.z == 0, "Strecke durch die Fläche");
+    check(strike_zone({z}, {150, 40, -10}, {150, 40, 10}) == nullptr, "daneben");
+    check(strike_zone({z}, {50, 40, -10}, {50, 40, -5}) == nullptr, "zu kurz");
+    z.type = 4;
+    check(strike_zone({z}, {50, 40, -10}, {50, 40, 10}) == nullptr, "keine Zielfläche");
+}

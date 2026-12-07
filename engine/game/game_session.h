@@ -311,6 +311,8 @@ private:
     bool is_foe(const Actor& a) const;
     void close_doors();   // Raumwechsel und neuer Gegner: kein Ausgang führt mehr (game/doors.cpp)
     void update_doors();  // je Takt
+    // Geschoss fliegt von from nach to: eine durchstoßene Zielfläche setzt global_collision_type (game/room.h).
+    void strike_along(const Vec3& from, const Vec3& to);
     void finish_path(Actor& a);
     void set_anim(Actor& a, const std::string& path, uint32_t frames, bool one_shot);
     void update_move_anim(Actor& a);
