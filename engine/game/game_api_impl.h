@@ -38,6 +38,9 @@ public:
     int32_t create_waypoint(int32_t x, int32_t y, int32_t z) override;
     int32_t add_waypoint_to_char(int32_t char_ptr, int32_t waypoint) override;
     int32_t is_char_handle_in_level(int32_t char_handle_id) override;
+    int32_t reset_local_timer() override;
+    int32_t is_local_timer_greater_than(int32_t time) override;
+    int32_t is_local_timer_between(int32_t min_time, int32_t max_time) override;
     int32_t char_walk_to(int32_t char_ptr, int32_t x, int32_t y, int32_t z) override;
     int32_t char_walk_to_pos(int32_t char_ptr, int32_t position_ptr) override;
     int32_t set_char_running(int32_t char_ptr) override;

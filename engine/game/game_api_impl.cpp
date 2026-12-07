@@ -1172,6 +1172,24 @@ int32_t GameApiImpl::set_input_system(int32_t type) {
     return 0;
 }
 
+// 213, 297, 298: ein Zeitgeber für alle Skripte (belegt, 0x4a1570, 0x4a2b20, 0x4a2b40: Takte seit 213, "mindestens").
+int32_t GameApiImpl::reset_local_timer() {
+    handled(213);
+    s_.local_timer_ = s_.tick_;
+    return 0;
+}
+
+int32_t GameApiImpl::is_local_timer_greater_than(int32_t time) {
+    handled(297);
+    return s_.tick_ - s_.local_timer_ >= time ? 1 : 0;
+}
+
+int32_t GameApiImpl::is_local_timer_between(int32_t min_time, int32_t max_time) {
+    handled(298);
+    const int64_t t = s_.tick_ - s_.local_timer_;
+    return t >= min_time && t <= max_time ? 1 : 0;
+}
+
 int32_t GameApiImpl::log_string(int32_t some_string) {
     handled(205);
     static int logged = 0;

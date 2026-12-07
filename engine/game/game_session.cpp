@@ -144,6 +144,7 @@ void GameSession::reset_state() {
     music_.clear();
     loop_sounds_.clear();
     tick_ = 0;
+    local_timer_ = 0;
     force_scroll_ = false;
     input_system_ = 1;
     pending_room_.clear();

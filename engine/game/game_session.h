@@ -347,6 +347,7 @@ private:
     int force_x_ = 0, force_y_ = 0;
     int32_t force_speed_ = 0;   // Kamerafahrt 287/288: Pixel je Takt in 16.16, 0 = Zwangsrollen (255)
     int32_t force_follow_ = 0;  // Figur, hinter der die Fahrt herfährt
+    int64_t local_timer_ = 0;   // Takt des letzten reset_local_timer (213, belegt 0x4a1570: ein Zähler für alles)
     int32_t input_system_ = 1;
     std::string pending_room_;
     int pending_arrival_ = -1;
