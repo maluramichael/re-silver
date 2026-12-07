@@ -376,7 +376,7 @@ Side CombatSystem::side(int32_t handle) const {
         return Side::Neutral;
     }
     if (a->hero) return Side::Hero;
-    if (f && f->prefix == 'f') return Side::Foe;
+    if (a->prefix('f') || (f && f->prefix == 'f')) return Side::Foe;
     return Side::Neutral;
 }
 
