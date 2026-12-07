@@ -25,6 +25,7 @@
 #include "game/items_view.h"
 #include "game/savegame.h"
 #include "game/story.h"
+#include "ui/hud.h"
 #include "gamedata/game_database.h"
 #include "script/game_vars.h"
 
@@ -102,6 +103,21 @@ uint32_t global_var(const char* name) {
 float dist_xz(const Vec3& a, const Vec3& b) { return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z)); }
 
 }  // namespace
+
+// 248 show_item_received (rain/tavern01: Feuerschwert): Bild und Name oben rechts für die genannten Takte.
+SILVER_TEST_DATA(items_show_received) {
+    World w(game_dir);
+    w.s.start_in("gno/boilarea", -1, 2);
+    w.api.fn_248(74, 200);
+    check(w.items.state().picked_up == 74 && w.items.state().picked_up_until == w.s.ticks() + 200,
+          "248: Gegenstand 74 für 200 Takte");
+    ui::PartyView view;
+    fill_item_view(w.s, w.items, 0, view);
+    check(view.picked_up.valid() && !view.picked_up_name.empty(), "Anzeige hat Bild und Name");
+    const std::vector<std::string> lines = ui::item_name_lines("Gro\xdf""es F\xfcll-Horn der Zeit");
+    check(lines == std::vector<std::string>({"GRO\xdf""ES", "F\xdcLL-", "HORN", "DER", "ZEIT"}),
+          "ein Wort je Zeile, groß in Windows-1252, ß bleibt");
+}
 
 // Tabellen: door_key.sct (Schlösser) und ammo_list_p (Munition).
 SILVER_TEST_DATA(items_tables) {

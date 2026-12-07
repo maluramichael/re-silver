@@ -57,6 +57,7 @@ struct PartyView {
     bool energy_bars = true;   // Optionen: Energieanzeige immer (oder nur im Kampf und dann von der Logik gesetzt)
     bool dispersal = false;    // Streumodus: weiße Kette zwischen den Porträts (Handbuch S. 9)
     Icon picked_up;            // zuletzt aufgehobener Gegenstand oben rechts (Handbuch S. 9)
+    std::string picked_up_name;  // sein Name darunter (Windows-1252)
     bool special_ready = false;  // Spezialangriff geladen: Symbol oben rechts (Handbuch S. 8)
 };
 

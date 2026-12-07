@@ -80,7 +80,22 @@ int32_t GameApiImpl::create_char(int32_t pos_ptr, int32_t char_string_id, int32_
     handled(147);
     Vec3 pos;
     const bool has_pos = resolve_pos(pos_ptr, pos);
-    std::string id = str(char_string_id);
+    return spawn_char(str(char_string_id), pos, has_pos, face, init_state);
+}
+
+// 161 (Exe 0x50d940): dieselbe Anlage wie create_char (0x49f270 ruft sie), Lage, Richtung und Zustand stehen schon in
+// der Vorgabe. Einziger Nutzer gno/gnolast ("ntyronis", "btreasure"). silver-sct druckt die großen Zahlen dort
+// gekürzt; die Datei hat 16.16-Werte (Truhe 1411 21 4459).
+int32_t GameApiImpl::fn_161(int32_t name_ptr) {
+    handled(161);
+    const auto preset = [this](uint32_t offset) {
+        return s_.vars_.object_field(0, GameVars::kCreatePreset, offset);
+    };
+    const Vec3 pos{float(preset(16) / 65536), float(preset(20) / 65536), float(preset(24) / 65536)};
+    return spawn_char(str(name_ptr), pos, true, preset(28), preset(0));
+}
+
+int32_t GameApiImpl::spawn_char(std::string id, Vec3 pos, bool has_pos, int32_t face, int32_t init_state) {
     if (id.empty()) id = "unbekannt";
     if ((id[0] == 'i' || id[0] == 'I') && has_pos) {
         // Vorsilbe i = Gegenstand am Boden (davinner "iapple"): die Gegenstandssenke legt ihn hin, aufheben per Klick.
@@ -355,8 +370,8 @@ int32_t GameApiImpl::fn_142() { return item(142, nullptr, 0); }
 
 // 207 (Exe 0x4a14d0): für jeden Gegner (Vorsilbe f) Prüfung(Gegner, Wert), bei wahr Handlung(Gegner, Lage); beides
 // sind Verweise auf Skriptfunktionen. Das Spiel nutzt nur haven/havenadd mit 169 (Exe 0x49f900: x kleiner Wert) und
-// 179 (0x49fa90: Effekt von der Lage zur Figur, Ton 139, Figur weg): das Tor der Rebellen erschlägt Verfolger. Der
-// Effekt selbst fehlt.
+// 179 (0x49fa90: Blitz von der Lage zur Figur, 50 Takte, Ton 139, Figur weg): das Tor der Rebellen erschlägt
+// Verfolger.
 int32_t GameApiImpl::fn_207(int32_t predicate, int32_t action, int32_t value, int32_t position_ptr) {
     if (predicate != ScriptVm::kFuncRefBase + 169 || action != ScriptVm::kFuncRefBase + 179) {
         const int32_t args[4] = {predicate, action, value, position_ptr};
@@ -369,6 +384,7 @@ int32_t GameApiImpl::fn_207(int32_t predicate, int32_t action, int32_t value, in
         Actor& a = kv.second;
         if (!a.prefix('f') || a.gone || a.position.x >= float(value)) continue;
         a.gone = true;
+        s_.magic_->play_3d_fx("BOLT", {has_pos ? from : a.position, a.position + Vec3{0, kCastHeight, 0}}, Vec3(), 50);
         s_.sinks_.audio->play_sound(0, 0, 139, false, has_pos, from);
     }
     return 0;

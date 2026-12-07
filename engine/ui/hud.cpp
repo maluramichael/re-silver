@@ -13,6 +13,19 @@ int hero_portrait(const std::string& folder) {
     return -1;
 }
 
+std::vector<std::string> item_name_lines(const std::string& name) {
+    std::vector<std::string> out(1);
+    for (char ch : name) {
+        uint8_t c = uint8_t(ch);
+        // Großbuchstaben in Windows-1252 (smalfont hat keine kleinen).
+        if ((c >= 'a' && c <= 'z') || (c >= 0xe0 && c <= 0xfe && c != 0xf7)) c = uint8_t(c - 32);
+        if (c != ' ') out.back() += char(c);
+        if ((c == ' ' || c == '-') && !out.back().empty()) out.emplace_back();
+    }
+    if (out.back().empty()) out.pop_back();
+    return out;
+}
+
 const OrbInfo kOrbs[8] = {
     {"fireorb", 8, "F_MAGIC"},  {"iceorb", 12, "I_MAGIC"},   {"earthorb", 9, "E_MAGIC"},  {"lifeorb", 10, "LF_MAGIC"},
     {"timeorb", 15, "T_MAGIC"}, {"acidorb", 13, "A_MAGIC"}, {"lningorb", 11, "LN_MAGIC"}, {"lightorb", 14, "LT_MAGIC"},
@@ -100,8 +113,22 @@ void Hud::draw(Surface& s, const PartyView& party, double seconds) const {
         }
         // NOLINTEND(bugprone-incorrect-roundings)
     }
-    // oben rechts: aufgehobener Gegenstand, daneben das Spezialsymbol (p_main 7 "SP", vermutet)
-    if (party.picked_up.valid()) assets_.sprites(party.picked_up.sheet).draw(s, pal, party.picked_up.frame, s.width() - 30, 28);
+    // oben rechts: aufgehobener oder erhaltener Gegenstand, daneben das Spezialsymbol (p_main 7 "SP", vermutet).
+    // Aufbau an der Exe (0x504c20, 0x504cf0): Ring c_items 4 und Bild um (608, 32), darunter ab 26 Pixel tiefer der
+    // Name, ein Wort je Zeile (auch nach Bindestrich) im Abstand 7, höchstens bis x 637. Dass das gewöhnliche
+    // Aufheben dieselbe Anzeige nutzt, ist angenommen; die Schrift (smalfont, nur Großbuchstaben) ist eigene Wahl.
+    if (party.picked_up.valid()) {
+        const int x = s.width() - 32;
+        assets_.sprites("c_items").draw(s, pal, 4, x, 32);
+        assets_.sprites(party.picked_up.sheet).draw(s, pal, party.picked_up.frame, x, 32);
+        const Font& font = assets_.font("smalfont");
+        int y = 58;
+        for (const std::string& word : item_name_lines(party.picked_up_name)) {
+            const int w = font.text_width(word);
+            font.draw(s, pal, std::min(x - w / 2, s.width() - 3 - w), y, word);
+            y += 7;
+        }
+    }
     if (party.special_ready) assets_.sprites("p_main").draw(s, pal, 7, s.width() - 76, 28);
 }
 

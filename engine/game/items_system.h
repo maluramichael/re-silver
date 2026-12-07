@@ -186,6 +186,7 @@ private:
     void spill_one(GameSession& s, const Actor& chest);
     void reveal_hidden(GameSession& s);
     void picked_up(const GameSession& s, int type);
+    void show_received(const GameSession& s, int type, int ticks);  // Anzeige oben rechts
     std::string taken_key(const std::string& room, int type, const Vec3& pos) const;
     bool is_party_hero(const GameSession& s, int32_t handle) const;
 

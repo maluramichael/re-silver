@@ -118,8 +118,9 @@ void fill_item_view(const GameSession& s, const ItemSystem& items, int current, 
     }
     out.gold = st.gold;
     out.arrows = items.ammo("Arrows");
-    if (st.picked_up >= 0) out.picked_up = icon_of(items.info(st.picked_up));
-    else out.picked_up = ui::Icon();
+    const ItemInfo* shown = st.picked_up >= 0 ? items.info(st.picked_up) : nullptr;
+    out.picked_up = shown ? icon_of(shown) : ui::Icon();
+    out.picked_up_name = shown ? shown->text : std::string();
 
     // Je Held: Schild (Balken), Kugel (neben dem Porträt), Werte aus der GameDatabase.
     for (size_t h = 0; h < out.heroes.size() && h < keys.size(); ++h) {

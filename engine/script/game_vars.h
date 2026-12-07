@@ -41,6 +41,9 @@ public:
     static constexpr uint32_t kScriptTime = 91;    // laut gamevar.c Zeit seit Betreten des Raums
 
     // Bekannte Zeiger (a) und Felder (b) der Art 4.
+    // Zeiger 2: Vorgabe zum Anlegen einer Figur, eine feste Struktur der Exe (0x829380, unabhängig von script_object):
+    // +0 Anfangszustand, +16/+20/+24 Lage als 16.16, +28 Richtung. create_char füllt sie selbst, 161 liest sie.
+    static constexpr uint32_t kCreatePreset = 2;
     static constexpr uint32_t kCharacterStats = 3;
     static constexpr uint32_t kCharacterMisc = 6;  // Wort 0 einer Truhe: Schlüssel
     static constexpr uint32_t kObject = 7;         // die Figur selbst (belegt an der Exe, 0x4cee50)

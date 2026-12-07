@@ -9,8 +9,11 @@
 #include "assets/game_data.h"
 #include "check.h"
 #include "game/animation_set.h"
+#include "game/combat.h"
+#include "game/game_api_impl.h"
 #include "game/game_session.h"
 #include "game/input.h"
+#include "game/magic.h"
 #include "script/vm.h"
 #include "world/exits.h"
 
@@ -44,6 +47,56 @@ const RoomExit* usable_exit(const GameSession& s) {
 
 }  // namespace
 
+// Getrennte Böden in Gno sind kein Fehler des Laufnetzes (Karte 3503): die Truhe im unteren Stock von gnostair liegt
+// am Ausgang zur Veranda, der Katapult-Imp in gotolift auf einem Sims, den auch kein Ausgang erreicht.
+SILVER_TEST_DATA(game_gno_split_floors) {
+    GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("gno/gnostair");
+    const Vec3 chest{-1998, 3, -2593};
+    const RoomExit* top = s.room().exit(0);
+    const RoomExit* veranda = s.room().exit(3);
+    check(top && veranda && veranda->target == "gno/veranda", "gnostair: Ausgang 3 führt zur Veranda");
+    if (!top || !veranda) return;
+    check(!s.room().mesh.find_path(top->walk_to, chest).found, "kein Weg vom oberen Eingang zur Truhe");
+    check(s.room().mesh.find_path(veranda->walk_to, chest).found, "Weg vom Eingang der Veranda zur Truhe");
+    s.start_in("gno/gotolift");
+    for (const RoomExit& e : s.room().exits)
+        check(!s.room().mesh.find_path(e.walk_to, {-2384, 2, 3983}).found, "gotolift: Sims des Katapult-Imps ohne Weg");
+}
+
+// 161 create_char_from_preset (gno/gnolast, Zustand 1): Tyronis und eine Truhe an den Lagen aus den Spielvariablen.
+SILVER_TEST_DATA(game_create_from_preset) {
+    GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("gno/gnolast", -1, 1);
+    s.tick();
+    const Actor* tyronis = find_id(s, "ntyronis");
+    const Actor* chest = find_id(s, "btreasure");
+    check(tyronis && chest, "Tyronis und Truhe angelegt");
+    if (!tyronis || !chest) return;
+    check(dist_xz(tyronis->position, {1544, 21, 4232}) < 5, fmt("Tyronis bei %.0f %.0f", tyronis->position.x, tyronis->position.z));
+    check(dist_xz(chest->position, {1411, 21, 4459}) < 5, fmt("Truhe bei %.0f %.0f", chest->position.x, chest->position.z));
+    check(s.unhandled_counts().count(161) == 0, "161 umgesetzt");
+}
+
+// 207 mit 169 und 179 (haven/havenadd): Gegner vor der Schwelle verschwinden mit einem Blitz.
+SILVER_TEST_DATA(game_gate_lightning) {
+    GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("haven/havenadd", -1, 2);
+    GameApiImpl api(s);
+    const Vec3 at = s.primary_actor()->position;
+    const int32_t enemy = s.combat()->spawn_enemy(150, 0, at, 0);
+    check(enemy != 0, "Gegner angelegt");
+    api.fn_207(ScriptVm::kFuncRefBase + 169, ScriptVm::kFuncRefBase + 179, int32_t(at.x) + 100, 0);
+    check(!s.actor(enemy) || s.actor(enemy)->gone, "Gegner vor der Schwelle ist weg");
+    int bolts = 0;
+    for (const Effect& e : s.magic().effects())
+        if (e.kind == Effect::Kind::Emitter && e.emitter.name == "BOLT") ++bolts;
+    check(bolts >= 1, "Blitz als Effekt");
+}
+
 // Vorläufige Figurenzuordnung (animation_set.h): allgemeine Tabelle aus gen_anim.sct und Heuristik.
 SILVER_TEST_DATA(game_characters) {
     GameData data(game_dir);
@@ -56,12 +109,12 @@ SILVER_TEST_DATA(game_characters) {
     const char* ids[][2] = {{"HDAVID", "david"}, {"nimp", "imp"}, {"NJANITOR", "janitor"}, {"htyronis.", "tyronis"},
                             {"nrebel1", "rebel"}, {"nrebel!", "rebel"}, {"btreasure9", "treasure"}};
     for (auto& p : ids) check(lib.folder_for(p[0]) == p[1], std::string("Ordner zu ") + p[0] + " = " + p[1]);
-    const AnimationSet& d = lib.get("HDAVID");
+    const game::AnimationSet& d = lib.get("HDAVID");
     check(d.model == "chars/david/david.chr", "David: Modell");
     check(d.hp == 96 && d.mp == 37, fmt("David: HP %.0f, MAGIC %.0f aus david.sct", d.hp, d.mp));
     check(std::fabs(d.walk_speed - 7.6f) < 0.2f, fmt("David: Gehen %.2f Einheiten je Takt (walk.anm 228 in 30)", d.walk_speed));
     check(d.run_speed > d.walk_speed, fmt("David: Laufen %.2f je Takt", d.run_speed));
-    const AnimationSet& imp = lib.get("nimp");
+    const game::AnimationSet& imp = lib.get("nimp");
     check(imp.overrides.count(0) && imp.overrides.at(0) == "impish", "imp.sct ersetzt Ereignis 0 durch impish");
     check(imp.stand == "chars/imp/impish.anm", "imp: Stehen = chars/imp/impish.anm");
 }

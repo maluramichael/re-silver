@@ -1,5 +1,6 @@
 #pragma once
 #include <string>
+#include <vector>
 
 #include "ui/ui_assets.h"
 #include "ui/ui_input.h"
@@ -52,6 +53,9 @@ private:
 // Zuordnung nach Ansicht des Blatts (Bildbeleg 3296, vermutet): 0 Cagen (Mann mit Hut), 1 Chiaro (grüne Haare),
 // 2 David, 3 Vivienne (rote Haare), 4 Jug (Glatze, Bart), 5 Sekune. Unbekannte Figuren: -1 (kein Porträt).
 int hero_portrait(const std::string& folder);
+
+// Name eines Gegenstands für die Anzeige oben rechts: Großbuchstaben, ein Wort je Zeile (Exe 0x504cf0).
+std::vector<std::string> item_name_lines(const std::string& name);
 
 // Bild für einen Balken: Leben, Magie oder Schild bei einem Anteil 0 bis 1.
 int health_bar_frame(double fraction);

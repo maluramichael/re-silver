@@ -494,10 +494,12 @@ int32_t ItemSystem::drop(GameSession& s, int32_t uid, const Vec3& pos) {
     return target;
 }
 
-void ItemSystem::picked_up(const GameSession& s, int type) {
+void ItemSystem::show_received(const GameSession& s, int type, int ticks) {
     state_.picked_up = type;
-    state_.picked_up_until = s.ticks() + kPickedUpTicks;
+    state_.picked_up_until = s.ticks() + std::max(1, ticks);
 }
+
+void ItemSystem::picked_up(const GameSession& s, int type) { show_received(s, type, kPickedUpTicks); }
 
 bool ItemSystem::pick_up(GameSession& s, int32_t hero_actor, int32_t uid) {
     Actor* hero = s.mutable_actor(hero_actor);
@@ -1077,11 +1079,11 @@ bool ItemSystem::item_call(GameSession& s, const GameApiImpl& api, uint32_t fn, 
         if (ItemInstance* it = state_.find(arg(0))) it->level = std::max(1, std::min(3, arg(1)));
         return true;
     }
-    case 249: {  // fn_249(Gegenstand, 100): nach dem Geben oben rechts zeigen (Handbuch S. 9; vermutet)
-        if (const ItemInstance* it = state_.find(arg(0))) {
-            state_.picked_up = it->type;
-            state_.picked_up_until = s.ticks() + std::max(1, arg(1));
-        }
+    case 248:  // show_item_received(Gegenstandsnummer, Takte), Exe 0x505270: Ring, Bild und Name oben rechts
+        if (info(arg(0))) show_received(s, arg(0), arg(1));
+        return true;
+    case 249: {  // fn_249(Gegenstand, Takte), Exe 0x5052f0: dasselbe für einen Gegenstand
+        if (const ItemInstance* it = state_.find(arg(0))) show_received(s, it->type, arg(1));
         return true;
     }
     case 134:  // get_party_gold(): Gold der Gruppe (belegt an dockside: kleiner als 300 gleich kein Geld)

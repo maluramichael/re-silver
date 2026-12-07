@@ -57,6 +57,7 @@ public:
     int32_t get_char_y(int32_t char_ptr) override;
     int32_t get_char_z(int32_t char_ptr) override;
     int32_t create_char(int32_t pos_ptr, int32_t char_string_id, int32_t face, int32_t init_state) override;
+    int32_t fn_161(int32_t name_ptr) override;  // create_char_from_preset
     int32_t is_char_at_pos(int32_t char_ptr, int32_t pos_ptr, int32_t radius) override;
     int32_t fn_258(int32_t door) override;                        // abgewählte Gefährten ins Lager (game/camp.h)
     int32_t remove_char(int32_t char_ptr) override;
@@ -203,6 +204,7 @@ private:
     friend class SaveAccess;  // game/savegame.cpp
     Actor* actor(int32_t char_ptr) const;
     void pan_to(const Vec3& p, int32_t speed, int32_t follow);  // 287, 288
+    int32_t spawn_char(std::string id, Vec3 pos, bool has_pos, int32_t face, int32_t init_state);  // 147, 161
     void take_global_inventory(const Actor& a);          // global_inventory_p an eine neue Figur
     void join_if_hero(Actor& a, const std::string& id);  // Vorsilbe h ohne Punkt: in die Gruppe (bis 3)
     void handled(uint32_t function);

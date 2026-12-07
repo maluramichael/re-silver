@@ -85,7 +85,7 @@ bool GameVars::get(uint32_t kind, uint32_t a, uint32_t b, const std::string& roo
     if (kind != 4) return false;
     if (a == kSceneInfo) out = scene_field(room, b);
     else if (a == kLevelInfo) out = level_field(level, b);
-    else out = object_field(globals_[kScriptObject], a, b);
+    else out = object_field(a == kCreatePreset ? 0 : globals_[kScriptObject], a, b);
     return true;
 }
 
@@ -99,7 +99,7 @@ bool GameVars::set(uint32_t kind, uint32_t a, uint32_t b, const std::string& roo
     if (kind != 4) return false;
     if (a == kSceneInfo) set_scene_field(room, b, v);
     else if (a == kLevelInfo) set_level_field(level, b, v);
-    else set_object_field(globals_[kScriptObject], a, b, v);
+    else set_object_field(a == kCreatePreset ? 0 : globals_[kScriptObject], a, b, v);
     return true;
 }
 

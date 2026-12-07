@@ -584,7 +584,7 @@ int32_t MagicSystem::play_3d_fx(const std::string& name, const std::vector<Vec3>
     // Viertes Argument: bei SJET 10 bis 60 (randomize_int in gno/boilarea), FHOLE 20: Dauer in Takten (vermutet);
     // bei RAIN 0, 3, 5 (Stärke, vermutet), DRIP 6 (Tropfen, vermutet), FIRE 0: ohne Ende.
     const bool timed = name == "SJET" || name == "FHOLE" || name == "FIREHOLE" || name == "FIREHOLEUP" ||
-                       name == "SPARK" || name == "FIRESPARK" || name == "ROCKFALL";
+                       name == "SPARK" || name == "FIRESPARK" || name == "ROCKFALL" || name == "BOLT";
     em.duration = timed ? (param > 0 ? param : 40) : -1;
     Effect fx;
     fx.handle = next_handle();

@@ -188,6 +188,27 @@ void sparks(Ctx& c) {
     });
 }
 
+// Blitz von points[0] nach points[1] (Exe 0x4d4860 "Lightning"): ein Stück je 100 Einheiten, 8 bis 25 Stück wie
+// dort (Länge / 1500 * 15), mit Licht am Ziel. Zacken und Farben sind eigene Wahl.
+void bolt(Ctx& c) {
+    const ParticleEmitter& e = c.e;
+    if (e.points.size() < 2 || (e.duration >= 0 && e.age >= e.duration)) return;
+    const Vec3 a = e.points[0], d = e.points[1] - a;
+    const int n = std::min(25, std::max(8, int(std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z) / 100.0f)));
+    Vec3 prev = a;
+    for (int k = 1; k <= n; ++k) {
+        Vec3 q = a + d * (float(k) / float(n));
+        if (k < n)  // in allen drei Achsen: je nach Raumkamera zeigt eine davon in die Tiefe
+            q = q + Vec3{(rnd(e.seed, uint32_t(k), uint32_t(e.age), 1) - 0.5f) * 90.0f,
+                         (rnd(e.seed, uint32_t(k), uint32_t(e.age), 2) - 0.5f) * 90.0f,
+                         (rnd(e.seed, uint32_t(k), uint32_t(e.age), 3) - 0.5f) * 90.0f};
+        c.lines.push_back({prev, q, 150, 180, 255, 1.0f});
+        c.lines.push_back({prev + Vec3{0, 4, 0}, q + Vec3{0, 4, 0}, 90, 90, 160, 1.0f});
+        prev = q;
+    }
+    c.sprite({"xplode", 13, 2, EffectBlend::Add, 6.0f}, int(e.age), e.points[1]);
+}
+
 void rockfall(Ctx& c) {
     const ParticleEmitter& e = c.e;
     if (e.points.empty()) return;
@@ -265,7 +286,7 @@ void door(Ctx& c) {
 
 bool known_particle_effect(const std::string& n) {
     static const char* const kKnown[] = {"RAIN", "SNOW",  "DRIP", "SJET", "FIRE", "FHOLE", "FIREHOLE", "FIREHOLEUP",
-                                         "SPARK", "FIRESPARK", "ROCKFALL", "WISP", "AREA", "DOOR", "TELE", "HEAL"};
+                                         "SPARK", "FIRESPARK", "ROCKFALL", "WISP", "AREA", "DOOR", "TELE", "HEAL", "BOLT"};
     for (const char* k : kKnown)
         if (n == k) return true;
     return false;
@@ -274,7 +295,7 @@ bool known_particle_effect(const std::string& n) {
 int64_t particle_tail_ticks(const std::string& n) {
     if (n == "RAIN" || n == "SNOW") return 40;
     if (n == "DRIP") return 36;
-    if (n == "AREA") return 0;
+    if (n == "AREA" || n == "BOLT") return 0;
     return 30;
 }
 
@@ -290,6 +311,7 @@ void build_particles(const ParticleEmitter& e, EffectSprites& sheets, const Room
     else if (n == "FHOLE" || n == "FIREHOLE" || n == "FIREHOLEUP") fire(c, 1.8f, 16);
     else if (n == "SPARK" || n == "FIRESPARK") sparks(c);
     else if (n == "ROCKFALL") rockfall(c);
+    else if (n == "BOLT") bolt(c);
     else if (n == "WISP") wisp(c);
     else if (n == "AREA") area(c);
     else if (n == "DOOR") door(c);
