@@ -82,6 +82,8 @@ public:
     int32_t add_item_to_char(int32_t char_ptr, int32_t item_type, int32_t is_equiped, int32_t is_dropped) override;
     int32_t create_item(int32_t item_type) override;
     int32_t fn_96(int32_t a0, int32_t a1) override;
+    int32_t fn_56(int32_t a0, int32_t a1) override;
+    int32_t fn_155(int32_t a0, int32_t a1, int32_t a2) override;
     int32_t char_remove_magic_and_weapons(int32_t char_ptr) override;
     int32_t put_item_in_position(int32_t position_ptr, int32_t item_id, int32_t flag1, int32_t flag2) override;
     int32_t get_char_item_if_equiped(int32_t char_ptr, int32_t item_type) override;

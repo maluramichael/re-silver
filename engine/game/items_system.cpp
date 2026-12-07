@@ -856,6 +856,11 @@ void ItemSystem::tick(GameSession& s) {
         last_room_changes_ = s.room_changes();
         room_ = s.room().name;
     }
+    for (ItemInstance& it : state_.items) {
+        if (it.move_ticks <= 0) continue;
+        it.pos = it.pos + (it.move_to - it.pos) * (1.0f / float(it.move_ticks));
+        --it.move_ticks;
+    }
     // Wer stirbt, lässt die Gegenstände mit Fallmerker sofort fallen (belegt: 0x47e490 -> 0x50ee10); ebenso, wer mit
     // ihnen aus dem Raum verschwindet (vermutet: remove_char).
     for (ItemInstance& it : state_.items) {
@@ -1022,6 +1027,23 @@ bool ItemSystem::item_call(GameSession& s, const GameApiImpl& api, uint32_t fn, 
     case 182: {  // fn_182(Figur, Gegenstand): der Figur abnehmen (gnolast, river, cld_rd_3; vermutet)
         if (ItemInstance* it = state_.find(arg(1)))
             if (it->place == ItemPlace::Hero || it->place == ItemPlace::Actor) consume_one(*it);
+        return true;
+    }
+    case 155: {  // move_item_to_pos(Gegenstand, Lage, Tempo je Takt als float), 0x4d1660 (haven/h_oracle: das Horn)
+        ItemInstance* it = state_.find(arg(0));
+        Vec3 to;
+        float speed = 0;
+        const int32_t bits = arg(2);
+        std::memcpy(&speed, &bits, sizeof(speed));
+        if (!it || speed <= 0 || !api.resolve_pos(arg(1), to)) return true;
+        const Vec3 d = to - it->pos;
+        it->move_to = to;
+        it->move_ticks = std::max(1, int(std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z) / speed));
+        return true;
+    }
+    case 56: {  // is_object_move_finished(Gegenstand, Zustand): 0 = steht, 1 = schwebt (0x49ced0)
+        const ItemInstance* it = state_.find(arg(0));
+        result = (it && it->move_ticks > 0 ? 1 : 0) == arg(1) ? 1 : 0;
         return true;
     }
     case 184:  // load_item(Nummer): Modell vorladen; die Darstellung lädt bei Bedarf

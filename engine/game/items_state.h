@@ -36,6 +36,9 @@ struct ItemInstance {
     int32_t actor = 0;        // Actor: Kennung der Figur
     std::string room;         // Ground, Actor: "gebiet/raum"
     Vec3 pos;                 // Ground
+    // 155: schwebt noch so viele Takte nach move_to (nicht im Spielstand: nur in Zwischenszenen)
+    Vec3 move_to;
+    int move_ticks = 0;
     bool equipped = false;    // Hero/Actor: ausgerüstet
     bool keep = false;        // Actor: fällt beim Tod nicht (Fallmerker fehlt, add_item_to_char drittes Argument Bit 0)
     int charge = 100;         // Ladung 0 bis 100 (magische Gegenstände, Spezial; Handbuch S. 11, 12)
