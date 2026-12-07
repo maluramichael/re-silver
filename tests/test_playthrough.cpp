@@ -47,7 +47,8 @@ namespace {
 
 // Abschnitte in Spielreihenfolge (Dateien in tests/playthrough/).
 const char* const kSections[] = {"01_verdante", "02_dorf", "03_haven", "04_gno", "05_bibliothek", "06_keller",
-                                 "07_sternwarte", "08_rain", "09_karte", "10_kanal", "11_tempel", "12_rattengott", "13_faehre", "14_winter"};
+                                 "07_sternwarte", "08_rain", "09_karte", "10_kanal", "11_tempel", "12_rattengott", "13_faehre", "14_winter",
+                                 "15_muehle"};
 
 std::string num(long long n) { return std::to_string(n); }
 
@@ -60,6 +61,7 @@ struct Player {
     GameSession& s;
     Autopilot ap;
     std::string error;                     // warum die letzte Handlung nicht ging
+    std::string out_dir;                   // Spielstände der Abschnitte
     bool help = false;                     // "heal on": unter einem Drittel heilen, wenn nichts zu essen da ist
     bool help_full = false;                // "heal full": jeden Schaden sofort heilen
     std::map<std::string, int> heals;      // Hilfe: Heilen je Raum
@@ -388,6 +390,7 @@ struct Player {
         const int n = std::atoi(a.c_str());
         auto max_or = [](const std::string& v, int d) { return v.empty() ? d : std::atoi(v.c_str()); };
         if (verb == "new") return new_game(), true;
+        if (verb == "load") return load(out_dir + "/" + a + ".sav");  // Zweig: beim Spielstand eines Abschnitts weiter
         if (verb == "free") return until_free(max_or(a, 20000));
         if (verb == "wait") {
             for (int i = 0; i < n; ++i) tick();
@@ -547,6 +550,7 @@ SILVER_TEST_DATA(playthrough) {
 
     const GameData data(game_dir);
     Player p(data);
+    p.out_dir = out;
     const std::string from = env("SILVER_PLAY_FROM"), to = env("SILVER_PLAY_TO");
     bool started = from.empty();
     std::string previous;
