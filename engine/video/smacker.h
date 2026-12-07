@@ -26,12 +26,12 @@ namespace silver {
 // von 361 Dateien sind pixelgleich mit ffmpeg 7.1.1 (einmaliger Abgleich, docs/module-video.md).
 
 struct SmackerHeader {
-    int version = 2;              // 2 ("SMK2") oder 4 ("SMK4")
+    int version = 2;  // 2 ("SMK2") oder 4 ("SMK4")
     uint32_t width = 0;
     uint32_t height = 0;
-    uint32_t frames = 0;          // ohne Ringbild
-    int32_t frame_rate = 0;       // > 0: ms je Bild, < 0: -1/100 ms je Bild, 0: 10 Bilder/s
-    uint32_t flags = 0;           // Bit 0 Ringbild, Bit 1 Y-verschränkt, Bit 2 Y-verdoppelt (laut Wiki)
+    uint32_t frames = 0;     // ohne Ringbild
+    int32_t frame_rate = 0;  // > 0: ms je Bild, < 0: -1/100 ms je Bild, 0: 10 Bilder/s
+    uint32_t flags = 0;      // Bit 0 Ringbild, Bit 1 Y-verschränkt, Bit 2 Y-verdoppelt (laut Wiki)
     uint32_t audio_size[7] = {};
     uint32_t trees_size = 0;
     uint32_t table_size[4] = {};  // MMap, MClr, Full, Type (Speicherbedarf der Bäume im Original)

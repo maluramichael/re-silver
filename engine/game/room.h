@@ -30,9 +30,9 @@ struct RoomZone {
 // Zeichnen (die Darstellung lädt sich ihr eigenes Archiv, weil sie den Hintergrund für Raumanimationen ändert).
 // Alles liegt hinter einem unique_ptr und wird nicht kopiert: RoomData zeigt in pak.unpacked.
 struct Room {
-    std::string name;    // "gebiet/raum" (Ordnernamen)
-    std::string zone;    // "gebiet"
-    int variant = 0;     // Raumvariante: 0 <raum>.pak, n rep<n>.pak (Raumfeld +4 beim Betreten, docs/module-handlung.md)
+    std::string name;  // "gebiet/raum" (Ordnernamen)
+    std::string zone;  // "gebiet"
+    int variant = 0;   // Raumvariante: 0 <raum>.pak, n rep<n>.pak (Raumfeld +4 beim Betreten, docs/module-handlung.md)
     std::string pak_path;  // geladenes Archiv
     std::vector<uint8_t> pak_file;
     RoomPak pak;
@@ -53,6 +53,7 @@ struct Room {
 
 // Lädt levels/<gebiet>/<raum>/ (PAK über GameData::room_variant_pak, Skript <raum>.sct falls vorhanden). Das Skript
 // ist für alle Varianten dasselbe (es gibt nur <raum>.sct). Wirft bei Fehlern.
-std::unique_ptr<Room> load_room(const GameData& data, const LevelTable& levels, const std::string& name, int variant = 0);
+std::unique_ptr<Room> load_room(const GameData& data, const LevelTable& levels, const std::string& name,
+                                int variant = 0);
 
 }  // namespace silver::game

@@ -18,7 +18,9 @@ using silver::test::check;
 
 namespace {
 
-ByteView view(const std::vector<uint8_t>& v) { return {v.data(), v.size()}; }
+ByteView view(const std::vector<uint8_t>& v) {
+    return {v.data(), v.size()};
+}
 
 std::string short_name(const std::string& path) {
     size_t a = path.find("levels");
@@ -165,16 +167,19 @@ SILVER_TEST_DATA(room_data_all) {
     const double z_rate = z_n ? double(z_hit) / z_n : 0, zm_rate = zm_n ? double(zm_hit) / zm_n : 0;
     std::printf("     Lagen %zu, Paare %zu, Räume mit Zusatzsätzen %zu, ohne Lagen %zu\n", layers, layer_pairs,
                 rooms_with_sets, rooms_without_layers);
-    std::printf("     Flächen %zu, davon Boden %zu (Hülle weicht bis %.1f ab); übrige: Hülle genau %zu, auf 1 genau %zu\n",
-                faces, floor_faces, floor_bbox_err, bbox_exact, bbox_near);
-    std::printf("     Bodenflächen nach |ny|: >0,999 %zu, >0,9 %zu, >0,7 %zu, >0,5 %zu, Rest %zu; Räume mit Eckenzahl = Index + 1: %zu\n",
-                floor_slope[0], floor_slope[1], floor_slope[2], floor_slope[3], floor_slope[4], count_exact);
-    std::printf("     Bodenecken: Tiefe passt %zu von %zu (%.2f), ungespiegelt %zu von %zu (%.2f)\n", z_hit, z_n, z_rate,
-                zm_hit, zm_n, zm_rate);
+    std::printf(
+        "     Flächen %zu, davon Boden %zu (Hülle weicht bis %.1f ab); übrige: Hülle genau %zu, auf 1 genau %zu\n",
+        faces, floor_faces, floor_bbox_err, bbox_exact, bbox_near);
+    std::printf(
+        "     Bodenflächen nach |ny|: >0,999 %zu, >0,9 %zu, >0,7 %zu, >0,5 %zu, Rest %zu; Räume mit Eckenzahl = Index "
+        "+ 1: %zu\n",
+        floor_slope[0], floor_slope[1], floor_slope[2], floor_slope[3], floor_slope[4], count_exact);
+    std::printf("     Bodenecken: Tiefe passt %zu von %zu (%.2f), ungespiegelt %zu von %zu (%.2f)\n", z_hit, z_n,
+                z_rate, zm_hit, zm_n, zm_rate);
     std::printf("     Farbwürfel: %zu von %zu Stichproben nächste Palettenfarbe\n", cube_best, cube_cells);
 
-    check(files.size() == 308 && bad == 0, "Raumdaten: alle " + std::to_string(files.size()) + " PAK lesbar (" +
-                                               std::to_string(bad) + " Fehler)");
+    check(files.size() == 308 && bad == 0,
+          "Raumdaten: alle " + std::to_string(files.size()) + " PAK lesbar (" + std::to_string(bad) + " Fehler)");
     check(tiles_match == ok, "Verdeckung: Kachelraster = Hintergrund / 32 aufgerundet");
     check(unknown256 == ok, "Verdeckung: viertes Kopffeld immer 256");
     check(nested == layer_pairs && layer_pairs > 1000000,
@@ -183,17 +188,21 @@ SILVER_TEST_DATA(room_data_all) {
     check(rooms_without_layers == 7, "Verdeckung: 7 Räume ohne Lagen (" + std::to_string(rooms_without_layers) + ")");
     // Eckenzahl bei 0x430: alle Indizes liegen darunter (Leser prüft), in 304 Räumen ist sie genau größter Index + 1,
     // in 4 Räumen bleiben Ecken am Ende unbenutzt.
-    check(count_exact == 304, "Geometrie: Eckenzahl = größter Eckindex + 1 in 304 Räumen (" + std::to_string(count_exact) + ")");
+    check(count_exact == 304,
+          "Geometrie: Eckenzahl = größter Eckindex + 1 in 304 Räumen (" + std::to_string(count_exact) + ")");
     check(bbox_near + 3 == faces - floor_faces && bbox_exact > (faces - floor_faces) * 99 / 100,
           "Geometrie: Hülle der Nicht-Bodenflächen passt bis auf 3 auf 1 genau zu ihren Ecken");
     // Bodenflächen: fast alle waagrecht, 4 steiler als 60 Grad (Rampen, Treppen, vermutet).
-    check(floor_slope[0] + floor_slope[1] + floor_slope[2] + floor_slope[3] == floor_faces - 4 && floor_slope[0] > floor_faces * 95 / 100,
+    check(floor_slope[0] + floor_slope[1] + floor_slope[2] + floor_slope[3] == floor_faces - 4 &&
+              floor_slope[0] > floor_faces * 95 / 100,
           "Geometrie: Bodenflächen (Flags-Low-Byte 1) zu 95 % waagrecht, nur 4 steiler als 60 Grad");
-    std::printf("     Gruppe (oberes u16 der Fläche) < Zahl D: %zu Räume, größte Gruppe + 1 = D: %zu\n", group_ok, group_exact);
+    std::printf("     Gruppe (oberes u16 der Fläche) < Zahl D: %zu Räume, größte Gruppe + 1 = D: %zu\n", group_ok,
+                group_exact);
     check(group_ok == ok, "Geometrie: Gruppe jeder Fläche kleiner als Zahl D bei 0x438");
     check(camera_rest_zero == ok, "Kamera: Felder 11 bis 27 immer 0");
     check(cube_best == cube_cells, "Farbwürfel: Eintrag = nächste Palettenfarbe der Zellmitte");
-    check(z_rate > 0.3 && z_rate > 2 * zm_rate, "Kamera: Bodenecken treffen die Tiefe der Verdeckung (gespiegelt besser)");
+    check(z_rate > 0.3 && z_rate > 2 * zm_rate,
+          "Kamera: Bodenecken treffen die Tiefe der Verdeckung (gespiegelt besser)");
 }
 
 // Ein Raum genauer: gno/boilarea (640x480).

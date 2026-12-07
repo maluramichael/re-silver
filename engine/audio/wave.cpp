@@ -7,13 +7,13 @@ namespace silver {
 namespace {
 
 // Schrittweiten und Indexänderungen der IMA-Empfehlung (1992), Tabellen dort abgedruckt.
-const int16_t kImaStep[89] = {
-    7,     8,     9,     10,    11,    12,    13,    14,    16,    17,    19,    21,    23,    25,    28,
-    31,    34,    37,    41,    45,    50,    55,    60,    66,    73,    80,    88,    97,    107,   118,
-    130,   143,   157,   173,   190,   209,   230,   253,   279,   307,   337,   371,   408,   449,   494,
-    544,   598,   658,   724,   796,   876,   963,   1060,  1166,  1282,  1411,  1552,  1707,  1878,  2066,
-    2272,  2499,  2749,  3024,  3327,  3660,  4026,  4428,  4871,  5358,  5894,  6484,  7132,  7845,  8630,
-    9493,  10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767};
+const int16_t kImaStep[89] = {7,     8,     9,     10,    11,    12,    13,    14,    16,    17,    19,   21,    23,
+                              25,    28,    31,    34,    37,    41,    45,    50,    55,    60,    66,   73,    80,
+                              88,    97,    107,   118,   130,   143,   157,   173,   190,   209,   230,  253,   279,
+                              307,   337,   371,   408,   449,   494,   544,   598,   658,   724,   796,  876,   963,
+                              1060,  1166,  1282,  1411,  1552,  1707,  1878,  2066,  2272,  2499,  2749, 3024,  3327,
+                              3660,  4026,  4428,  4871,  5358,  5894,  6484,  7132,  7845,  8630,  9493, 10442, 11487,
+                              12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767};
 const int8_t kImaIndex[8] = {-1, -1, -1, -1, 2, 4, 6, 8};
 
 struct ImaChannel {
@@ -50,7 +50,9 @@ void put_u16(std::vector<uint8_t>& out, uint16_t v) {
     out.push_back(uint8_t(v));
     out.push_back(uint8_t(v >> 8));
 }
-void put_tag(std::vector<uint8_t>& out, const char* tag) { out.insert(out.end(), tag, tag + 4); }
+void put_tag(std::vector<uint8_t>& out, const char* tag) {
+    out.insert(out.end(), tag, tag + 4);
+}
 
 }  // namespace
 
@@ -102,7 +104,8 @@ WaveInfo WaveInfo::parse(ByteView riff) {
     WaveFormat& f = w.format;
     if (f.channels < 1 || f.channels > 2)
         throw std::runtime_error("WAV: " + std::to_string(f.channels) + " Kanäle nicht unterstützt");
-    if (f.rate < 4000 || f.rate > 96000) throw std::runtime_error("WAV: unplausible Abtastrate " + std::to_string(f.rate));
+    if (f.rate < 4000 || f.rate > 96000)
+        throw std::runtime_error("WAV: unplausible Abtastrate " + std::to_string(f.rate));
 
     if (tag_value == uint16_t(WaveCodec::Pcm)) {
         f.codec = WaveCodec::Pcm;
@@ -203,7 +206,9 @@ size_t WaveDecoder::read(int16_t* out, size_t frames) {
     return done;
 }
 
-void WaveDecoder::seek(uint32_t frame) { pos_ = (std::min)(frame, info_.frames); }
+void WaveDecoder::seek(uint32_t frame) {
+    pos_ = (std::min)(frame, info_.frames);
+}
 
 std::shared_ptr<const SoundClip> decode_wave(ByteView riff) {
     WaveDecoder dec(WaveInfo::parse(riff));

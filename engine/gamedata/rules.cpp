@@ -18,10 +18,15 @@ float run_speed(const CharacterInfo& c) {
 
 int damage_slot(AttackKind k) {
     switch (k) {
-    case AttackKind::SwipeLeft: return 1;
-    case AttackKind::SwipeRight: return 2;
-    case AttackKind::Lunge: case AttackKind::Special: return 3;
-    default: return 0;  // Hieb, Rückhand, Hieb von oben
+        case AttackKind::SwipeLeft:
+            return 1;
+        case AttackKind::SwipeRight:
+            return 2;
+        case AttackKind::Lunge:
+        case AttackKind::Special:
+            return 3;
+        default:
+            return 0;  // Hieb, Rückhand, Hieb von oben
     }
 }
 
@@ -74,7 +79,9 @@ int shield_absorb(int& points, int damage) {
     return rest;
 }
 
-double magic_regen(const CharStats& s) { return kMagicRegenPerSecond + kMagicRegenPerWisdom * s.wisdom; }
+double magic_regen(const CharStats& s) {
+    return kMagicRegenPerSecond + kMagicRegenPerWisdom * s.wisdom;
+}
 
 int spell_cost(const SpellInfo& s, int level, bool area) {
     level = std::max(0, std::min(2, level));
@@ -86,7 +93,9 @@ int heal_amount(const ItemInfo& item) {
     return 0;
 }
 
-int xp_for_kill(const CharStats& e) { return kXpPerEnemyLevel * std::max(1, e.level); }
+int xp_for_kill(const CharStats& e) {
+    return kXpPerEnemyLevel * std::max(1, e.level);
+}
 
 int xp_for_level(int level) {
     if (level <= 1) return 0;
@@ -122,7 +131,8 @@ std::vector<std::string> describe(const GameDatabase& db) {
     char buf[512];
     const CharacterInfo* david = db.character("david");
     if (david) {
-        std::snprintf(buf, sizeof(buf), "David: gehen %.0f in %d Bildern = %.0f Einheiten/s, laufen %.0f in %d Bildern = %.0f/s",
+        std::snprintf(buf, sizeof(buf),
+                      "David: gehen %.0f in %d Bildern = %.0f Einheiten/s, laufen %.0f in %d Bildern = %.0f/s",
                       david->walk_distance, david->walk_frames, walk_speed(*david), david->run_distance,
                       david->run_frames, run_speed(*david));
         out.push_back(buf);
@@ -132,18 +142,21 @@ std::vector<std::string> describe(const GameDatabase& db) {
             std::snprintf(buf, sizeof(buf),
                           "Beispiel David (DEX %d, STR %d) mit %s gegen sgrunt (DEX %d, AC %d, HP %d): Treffer %d %%, "
                           "Ausfall %d bis %d Schaden vor Rüstung, %d nach Rüstung (Mitte)",
-                          david->stats.dexterity, david->stats.strength, sword->model_name.c_str(), grunt->stats.dexterity,
-                          grunt->stats.armour, grunt->stats.hp, hit_chance(david->stats, grunt->stats),
+                          david->stats.dexterity, david->stats.strength, sword->model_name.c_str(),
+                          grunt->stats.dexterity, grunt->stats.armour, grunt->stats.hp,
+                          hit_chance(david->stats, grunt->stats),
                           melee_damage(david->stats, sword, AttackKind::Lunge, 0.0),
                           melee_damage(david->stats, sword, AttackKind::Lunge, 0.99),
                           apply_armour(melee_damage(david->stats, sword, AttackKind::Lunge, 0.5), grunt->stats));
             out.push_back(buf);
         }
-        std::snprintf(buf, sizeof(buf), "David: Magie %d, Erholung %.2f Punkte/s", david->stats.magic, magic_regen(david->stats));
+        std::snprintf(buf, sizeof(buf), "David: Magie %d, Erholung %.2f Punkte/s", david->stats.magic,
+                      magic_regen(david->stats));
         out.push_back(buf);
     }
     for (const SpellInfo& s : db.spells) {
-        std::snprintf(buf, sizeof(buf), "Zauber %s: Kosten fern %d/%d/%d, Fläche %d/%d/%d, Schaden fern %d/%d/%d, Fläche %d/%d/%d",
+        std::snprintf(buf, sizeof(buf),
+                      "Zauber %s: Kosten fern %d/%d/%d, Fläche %d/%d/%d, Schaden fern %d/%d/%d, Fläche %d/%d/%d",
                       s.name.c_str(), s.cost_ranged[0], s.cost_ranged[1], s.cost_ranged[2], s.cost_area[0],
                       s.cost_area[1], s.cost_area[2], s.damage_ranged[0], s.damage_ranged[1], s.damage_ranged[2],
                       s.damage_area[0], s.damage_area[1], s.damage_area[2]);
@@ -159,5 +172,7 @@ std::vector<std::string> describe(const GameDatabase& db) {
 }  // namespace silver::rules
 
 namespace silver {
-std::vector<std::string> describe_rules(const GameDatabase& db) { return rules::describe(db); }
+std::vector<std::string> describe_rules(const GameDatabase& db) {
+    return rules::describe(db);
+}
 }  // namespace silver

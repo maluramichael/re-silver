@@ -11,8 +11,8 @@ namespace silver::game {
 
 namespace {
 const char* const kGamevars[] = {
-    "area_fire_fx_scripts", "area_earth_fx_scripts", "area_light_fx_scripts", "area_acid_fx_scripts",
-    "area_ice_fx_scripts",  "area_lightning_fx_scripts", "char_gen_fx_scripts", "misc_fx_scripts",
+    "area_fire_fx_scripts", "area_earth_fx_scripts",     "area_light_fx_scripts", "area_acid_fx_scripts",
+    "area_ice_fx_scripts",  "area_lightning_fx_scripts", "char_gen_fx_scripts",   "misc_fx_scripts",
 };
 constexpr int kMaxScriptWords = 2000;
 constexpr int kMaxScripts = 200;

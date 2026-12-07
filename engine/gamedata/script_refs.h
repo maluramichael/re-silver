@@ -12,8 +12,8 @@ namespace silver {
 // Zeichenkette im Datenabschnitt (Operand "0 7 d"). Alles andere (Variablen, Rechnungen, Aufrufe) ist Dynamic.
 struct ScriptArg {
     enum Kind { Dynamic, Int, String } kind = Dynamic;
-    int32_t value = 0;   // Int: Zahl; String: Datenwort
-    std::string text;    // String
+    int32_t value = 0;  // Int: Zahl; String: Datenwort
+    std::string text;   // String
 };
 
 struct ScriptCallRef {

@@ -47,11 +47,16 @@ struct Profile {
 
 Profile profile_for(int ai_level) {
     switch (ai_level) {
-    case 0: return {0.0, 4, -1};     // bezerk: ohne Pause, weicht nie
-    case 1: return {0.15, 8, -1};    // heroic
-    case 3: return {0.35, 14, 0.3};  // devious: wehrt oft ab
-    case 4: return {0.25, 20, 0.5};  // cowardly: flieht früh
-    default: return {0.1, 12, 0.2};  // grunt
+        case 0:
+            return {0.0, 4, -1};  // bezerk: ohne Pause, weicht nie
+        case 1:
+            return {0.15, 8, -1};  // heroic
+        case 3:
+            return {0.35, 14, 0.3};  // devious: wehrt oft ab
+        case 4:
+            return {0.25, 20, 0.5};  // cowardly: flieht früh
+        default:
+            return {0.1, 12, 0.2};  // grunt
     }
 }
 
@@ -90,8 +95,9 @@ void CombatSystem::approach(Fighter& f, Actor& a, const Actor& t, float keep) {
     // zu keinem Platz in Reichweite: dann rundum den Platz mit dem kürzesten Weg nehmen (eigene Regel, Karte 3502).
     const float limit = melee_reach(a.handle) + radius_of(fighter(t.handle));
     const int under = s_->room_ ? s_->room_->mesh.floor_at(t.position.x, t.position.z, t.position.y) : -1;
-    const bool floats = s_->room_ && (under < 0 || std::fabs(s_->room_->mesh.height_at(under, t.position.x, t.position.z) -
-                                                             t.position.y) > 100);
+    const bool floats =
+        s_->room_ &&
+        (under < 0 || std::fabs(s_->room_->mesh.height_at(under, t.position.x, t.position.z) - t.position.y) > 100);
     const bool walked = s_->walk_to(a, goal);
     if (floats && (!walked || a.path.empty() || dist_xz(a.path.back(), t.position) > limit)) {
         Vec3 best;
@@ -106,8 +112,10 @@ void CombatSystem::approach(Fighter& f, Actor& a, const Actor& t, float keep) {
                     dist_xz(way.points.back(), t.position) <= limit)
                     best = way.points.back(), length = way.length;
             }
-        if (length < std::numeric_limits<float>::max()) s_->walk_to(a, best);
-        else if (a.path.empty()) s_->walk_to(a, t.position);
+        if (length < std::numeric_limits<float>::max())
+            s_->walk_to(a, best);
+        else if (a.path.empty())
+            s_->walk_to(a, t.position);
     } else if (!walked) {
         s_->walk_to(a, t.position);
     }
@@ -209,8 +217,10 @@ void CombatSystem::think(Fighter& f, Actor& a) {
         // Abwehr: läuft gegen sie ein Angriff, der noch nicht getroffen hat.
         const Fighter* tf = fighter(tgt);
         if (tf && tf->phase == Phase::Attack && !tf->hit_done && roll() < p.defend) {
-            if (f.shield >= 0) raise_shield(f, a, 20);
-            else start_dodge(f, a, 13);
+            if (f.shield >= 0)
+                raise_shield(f, a, 20);
+            else
+                start_dodge(f, a, 13);
             return;
         }
         if (f.phase == Phase::Shield) return;
@@ -218,9 +228,12 @@ void CombatSystem::think(Fighter& f, Actor& a) {
         // Angriff wählen (eigene Regel): meist der schnelle Hieb, dazu Ausfall, Schwünge, Hieb nach hinten.
         const double r = roll();
         int32_t code = attack_code::kQuick;
-        if (r >= 0.5 && r < 0.65) code = attack_code::kLunge;
-        else if (r >= 0.65 && r < 0.8) code = attack_code::kSwipeRight;
-        else if (r >= 0.8) code = attack_code::kSwipeLeft;
+        if (r >= 0.5 && r < 0.65)
+            code = attack_code::kLunge;
+        else if (r >= 0.65 && r < 0.8)
+            code = attack_code::kSwipeRight;
+        else if (r >= 0.8)
+            code = attack_code::kSwipeLeft;
         if (start_attack(f, a, code, tgt, true, t->position)) f.cooldown_until = now + f.phase_frames + p.delay;
         return;
     }

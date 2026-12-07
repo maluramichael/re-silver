@@ -35,7 +35,9 @@ using silver::test::check;
 
 namespace {
 
-float dist_xz(const Vec3& a, const Vec3& b) { return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z)); }
+float dist_xz(const Vec3& a, const Vec3& b) {
+    return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z));
+}
 
 std::string fmt(const char* f, double a = 0, double b = 0, double c = 0) {
     char buf[300];
@@ -252,26 +254,30 @@ SILVER_TEST_DATA(combat_data) {
     const Actor* d = s.primary_actor();
     check(d && d->set && !d->set->provisional && d->set->info, "David kommt aus engine/gamedata (nicht vorläufig)");
     check(d && d->handle_id == 65536, "David: Figurnummer 65536 aus charstat.sct");
-    check(d && d->hp == 96 && d->hp_max == 96, fmt("David: HP %.0f von %.0f (david.sct 96)", d ? d->hp : 0, d ? d->hp_max : 0));
+    check(d && d->hp == 96 && d->hp_max == 96,
+          fmt("David: HP %.0f von %.0f (david.sct 96)", d ? d->hp : 0, d ? d->hp_max : 0));
     CombatSystem* cs = s.combat();
     check(cs != nullptr, "Session legt CombatSystem an");
     if (!cs || !d || !d->set || !d->set->info) return;  // oben schon als Fehler gemeldet
     const ItemInfo* w = cs->weapon_item(d->handle);
     check(w && w->id == 16, "David führt das Kurzschwert 16 (david.sct fn_84(script_object, 16))");
     check(w && w->reach == 160, fmt("Kurzschwert: Wort 15 = %.0f (Reichweite, vermutet)", w ? w->reach : 0));
-    check(std::fabs(cs->melee_reach(d->handle) - 230) < 1, fmt("David: Nahkampfreichweite %.0f", cs->melee_reach(d->handle)));
+    check(std::fabs(cs->melee_reach(d->handle) - 230) < 1,
+          fmt("David: Nahkampfreichweite %.0f", cs->melee_reach(d->handle)));
     const GameDatabase* db = cs->database();
     const CharacterInfo* sg = db ? db->character("sgrunt") : nullptr;
-    check(sg && sg->handle == 4128768, fmt("sgrunt: Kennung %.0f = 63 << 16 (davhouse wartet auf 4128768 und 4128771)",
-                                         sg ? sg->handle : 0));
+    check(sg && sg->handle == 4128768,
+          fmt("sgrunt: Kennung %.0f = 63 << 16 (davhouse wartet auf 4128768 und 4128771)", sg ? sg->handle : 0));
     check(cs->enemy_character(kGrunt) == "fsgrunt", "Gegnertyp 156 = fsgrunt (chartemp.sct)");
     check(cs->enemy_character(98) == "hgrandad.", "Gegnertyp 98 = hgrandad. (davhouse act1)");
     // Der Großvater aus davhouse act1 ist jetzt sichtbar und trägt seine Figurnummer.
     const Actor* g = nullptr;
     for (const auto& kv : s.actors())
         if (kv.second.enemy) g = &kv.second;
-    check(g && g->set && g->set->model == "chars/grandad/grandad.chr", "Großvater sichtbar (chars/grandad/grandad.chr)");
-    check(g && g->handle_id == 393216, fmt("Großvater: Figurnummer %.0f (charstat GRANDAD 393216)", g ? g->handle_id : 0));
+    check(g && g->set && g->set->model == "chars/grandad/grandad.chr",
+          "Großvater sichtbar (chars/grandad/grandad.chr)");
+    check(g && g->handle_id == 393216,
+          fmt("Großvater: Figurnummer %.0f (charstat GRANDAD 393216)", g ? g->handle_id : 0));
     check(cs->side(g ? g->handle : 0) == Side::Neutral, "Großvater ist zu Beginn kein Feind (Vorsilbe h, Punkt)");
     // Angriffsanimationen der Codes aus davhouse: David löst sie in seinem Ordner auf (AN2).
     const CharacterInfo* dc = d->set->info;
@@ -280,8 +286,8 @@ SILVER_TEST_DATA(combat_data) {
         for (const AnimEntry& e : dc->anims.attack)
             if (e.group == 2 && e.slot == slot && !e.file.empty()) {
                 ++found;
-                std::printf("     Gruppe 2 Platz %2d: %-10s %-26s Code %d, Treffer Bild %d bis %d\n", slot, e.name.c_str(),
-                            e.file.c_str(), e.attack.code, e.attack.hit_from, e.attack.hit_to);
+                std::printf("     Gruppe 2 Platz %2d: %-10s %-26s Code %d, Treffer Bild %d bis %d\n", slot,
+                            e.name.c_str(), e.file.c_str(), e.attack.code, e.attack.hit_from, e.attack.hit_to);
                 break;
             }
     check(found == 6, fmt("David: Schwertangriffe für alle 6 Übungscodes vorhanden (%.0f)", found));
@@ -301,16 +307,18 @@ SILVER_TEST_DATA(combat_reach) {
     a.run(40);
     const CharStats ds = a.cs->database()->character("david")->stats;
     const CharStats gs = a.cs->database()->character("sgrunt")->stats;
-    const int expect = rules::apply_armour(
-        rules::melee_damage(ds, a.cs->database()->item(16), rules::AttackKind::Quick, 0.5), gs);
+    const int expect =
+        rules::apply_armour(rules::melee_damage(ds, a.cs->database()->item(16), rules::AttackKind::Quick, 0.5), gs);
     g = a.s.actor(near);
-    check(g && hp0 - g->hp == expect, fmt("Treffer aus 180: Schaden %.0f, erwartet %.0f (Kurzschwert 7 + STR 46/10, Rüstung 6)",
-                                          g ? hp0 - g->hp : -1, expect));
+    check(g && hp0 - g->hp == expect,
+          fmt("Treffer aus 180: Schaden %.0f, erwartet %.0f (Kurzschwert 7 + STR 46/10, Rüstung 6)",
+              g ? hp0 - g->hp : -1, expect));
     check(a.count(CombatEvent::Hit, a.david().handle) == 1, "ein Treffer");
     const Fighter* gf = a.cs->fighter(near);
     check(gf && gf->hits_taken == 1, "Grunt zählt einen Treffer");
     check(a.s.vars().object_field(near, 4, 60) == 1, "character_combat_p+60 am Getroffenen gesetzt");
-    check(a.s.vars().object_field(a.david().handle, 4, 44) == attack_code::kQuick, "character_combat_p+44 = 28 (schneller Hieb)");
+    check(a.s.vars().object_field(a.david().handle, 4, 44) == attack_code::kQuick,
+          "character_combat_p+44 = 28 (schneller Hieb)");
 
     // Außer Reichweite: 600 Einheiten vor David, Hieb ins Leere.
     Arena b(data);
@@ -384,7 +392,8 @@ SILVER_TEST_DATA(combat_defense) {
         a.s.tick();
     }
     check(a.count(CombatEvent::Blocked) >= 1, "Schild hält den Hieb");
-    check(a.david().hp == hp0 && a.david().shield < sh0, fmt("keine Lebenspunkte verloren, Schild %.0f -> %.0f", sh0, a.david().shield));
+    check(a.david().hp == hp0 && a.david().shield < sh0,
+          fmt("keine Lebenspunkte verloren, Schild %.0f -> %.0f", sh0, a.david().shield));
 
     Arena b(data);
     b.cs->set_always_hit(true);
@@ -399,7 +408,8 @@ SILVER_TEST_DATA(combat_defense) {
         }
         b.s.tick();
     }
-    check(dodges > 0 && b.count(CombatEvent::Dodged) >= 1, fmt("Ausweichen: %.0f ausgewichene Hiebe", b.count(CombatEvent::Dodged)));
+    check(dodges > 0 && b.count(CombatEvent::Dodged) >= 1,
+          fmt("Ausweichen: %.0f ausgewichene Hiebe", b.count(CombatEvent::Dodged)));
 }
 
 // Gegner bemerkt David, nähert sich und greift an.
@@ -415,7 +425,8 @@ SILVER_TEST_DATA(combat_enemy_ai) {
         if (a.count(CombatEvent::Swing, g) > 0) first_swing = i;
     }
     const float d1 = dist_xz(a.s.actor(g)->position, a.david().position);
-    check(first_swing > 0, fmt("Grunt greift nach %.0f Takten an (Abstand vorher %.0f, dann %.0f)", first_swing, d0, d1));
+    check(first_swing > 0,
+          fmt("Grunt greift nach %.0f Takten an (Abstand vorher %.0f, dann %.0f)", first_swing, d0, d1));
     check(d1 < 400, "Grunt hat sich genähert");
     check(a.s.actor(g)->engaged == a.david().handle, "Grunt kämpft mit David");
     a.run(400);
@@ -500,7 +511,8 @@ SILVER_TEST_DATA(combat_input_classic) {
     for (int i = 0; i < 10; ++i) step(true, false, true, 320, 300);
     std::vector<Command::Action> v = actions();
     step(true, false, false, 320, 300);
-    check(!v.empty() && std::all_of(v.begin(), v.end(), [](Command::Action x) { return x == Command::Action::Shield; }) &&
+    check(!v.empty() &&
+              std::all_of(v.begin(), v.end(), [](Command::Action x) { return x == Command::Action::Shield; }) &&
               actions().empty(),
           fmt("Strg und rechte Taste gehalten: Schild (%.0f Befehle), loslassen: nichts weiter", v.size()));
     step(false, true, false, 320, 300);
@@ -557,7 +569,8 @@ SILVER_TEST_DATA(combat_input_modern) {
     a.s.room().projection.project(p0, px0, py0, d);
     a.s.room().projection.project(a.david().position, px1, py1, d);
     check(dist_xz(p0, a.david().position) > 100 && py1 < py0,
-          fmt("20 Takte W: David %.0f Einheiten weiter, im Bild %.0f Pixel nach oben", dist_xz(p0, a.david().position), py0 - py1));
+          fmt("20 Takte W: David %.0f Einheiten weiter, im Bild %.0f Pixel nach oben", dist_xz(p0, a.david().position),
+              py0 - py1));
     f.key_down['W'] = false;
     out.clear();
     const int32_t g = a.spawn(200);
@@ -567,7 +580,8 @@ SILVER_TEST_DATA(combat_input_modern) {
     in.update(f, a.s, out);
     check(in.target() == g, "Ziel automatisch: der Grunt im Blickkegel");
     bool slash = false;
-    for (const Command& c : out) slash |= c.kind == Command::Kind::Action && c.action == Command::Action::Slash && c.target_actor == g;
+    for (const Command& c : out)
+        slash |= c.kind == Command::Kind::Action && c.action == Command::Action::Slash && c.target_actor == g;
     check(slash, "J: schneller Hieb auf das Ziel");
     a.cs->set_always_hit(true);
     for (const Command& c : out) a.s.submit(c);
@@ -595,7 +609,7 @@ SILVER_TEST_DATA(combat_hit_frame) {
             std::vector<AnimSample> smp = sample_animation(an, m.nodes.size(), frame);
             if (!smp.empty()) smp[0].pos[0] = smp[0].pos[2] = smp[0].pos_first[0] = smp[0].pos_first[2] = 0;
             Pose p = model_anim_pose(m, smp);
-            const Mat4& w = p[39];  // Schwertknoten (docs/module-szene.md)
+            const Mat4& w = p[39];                                  // Schwertknoten (docs/module-szene.md)
             return std::sqrt(w.m[3] * w.m[3] + w.m[11] * w.m[11]);  // waagrechter Abstand von der Körperachse
         };
         const float r0 = reach(0), rh = reach(float(e.attack.hit_from));
@@ -603,7 +617,8 @@ SILVER_TEST_DATA(combat_hit_frame) {
         ++total;
         if (rh > r0) ++ok;
     }
-    check(total == 4 && ok == total, fmt("%.0f von %.0f Angriffen: Hand im Trefferbild weiter draußen als zu Beginn", ok, total));
+    check(total == 4 && ok == total,
+          fmt("%.0f von %.0f Angriffen: Hand im Trefferbild weiter draußen als zu Beginn", ok, total));
 }
 
 namespace {
@@ -660,13 +675,20 @@ void training_step(GameSession& s, TrainingDialogs& dlg, int& shield_ticks, int 
     if (!dlg.pending.empty()) {
         const std::string p = dlg.pending;
         Command::Action a = Command::Action::None;
-        if (p == "attack") a = Command::Action::Slash;
-        else if (p == "lunge") a = Command::Action::Lunge;
-        else if (p == "swipe_r") a = Command::Action::SwipeRight;
-        else if (p == "swipe_l") a = Command::Action::SwipeLeft;
-        else if (p == "turn") a = Command::Action::Backslash;
-        else if (p == "dodge") a = Command::Action::Dodge;
-        else if (p == "shield") shield_ticks = 20;
+        if (p == "attack")
+            a = Command::Action::Slash;
+        else if (p == "lunge")
+            a = Command::Action::Lunge;
+        else if (p == "swipe_r")
+            a = Command::Action::SwipeRight;
+        else if (p == "swipe_l")
+            a = Command::Action::SwipeLeft;
+        else if (p == "turn")
+            a = Command::Action::Backslash;
+        else if (p == "dodge")
+            a = Command::Action::Dodge;
+        else if (p == "shield")
+            shield_ticks = 20;
         if (a != Command::Action::None && cs->fighter(d->handle)->phase == Phase::Idle) {
             s.submit(Command::act(a, 0));
             dlg.pending.clear();
@@ -742,7 +764,9 @@ TrainingResult run_training(const GameData& data) {
     return r;
 }
 
-bool has(const std::vector<std::string>& v, const std::string& x) { return std::find(v.begin(), v.end(), lower(x)) != v.end(); }
+bool has(const std::vector<std::string>& v, const std::string& x) {
+    return std::find(v.begin(), v.end(), lower(x)) != v.end();
+}
 
 }  // namespace
 
@@ -763,10 +787,12 @@ SILVER_TEST_DATA(combat_training_davhouse) {
     check(has(r.dialogs, "D_DvdWel"), "Übung Ausweichen (Zustand 26) bestanden: D_DvdWel");
     check(has(r.dialogs, "S_DvdPra"), "Übungskampf beginnt: S_DvdPra");
     check(has(r.dialogs, "N_DvdJen") || has(r.dialogs, "S_DvdJen"),
-          fmt("Übungskampf nach 5 Treffern beendet (Großvater %.0f, David %.0f getroffen)", r.grandad_hits, r.david_hits));
+          fmt("Übungskampf nach 5 Treffern beendet (Großvater %.0f, David %.0f getroffen)", r.grandad_hits,
+              r.david_hits));
     check(has(r.dialogs, "grafug"), "Fuge erscheint (grafug)");
     check(!r.party_dead, "David überlebt");
-    check(r.deaths == 2, fmt("genau die zwei übrigen Grunts fallen (%.0f Tote; in Zwischenszenen greift David nicht an)", r.deaths));
+    check(r.deaths == 2,
+          fmt("genau die zwei übrigen Grunts fallen (%.0f Tote; in Zwischenszenen greift David nicht an)", r.deaths));
     check(r.room_state == 3, fmt("Skriptende: room_state 3 nach %.0f Takten", double(r.ticks)));
     check(r.exit0_open && r.exit1_blocked, "Ausgang 0 offen, Ausgang 1 weiter gesperrt (door_restriction_p {1, -1})");
     TrainingResult again = run_training(data);
@@ -831,7 +857,8 @@ SILVER_TEST_DATA(combat_dragade_descends) {
     check(!a.cs->fighter(h)->ai, "fn_1(x, 4) hält ihn");
     a.cs->script_call(2, release, 1, r);
     a.run(2);
-    check(a.s.actor(h)->position.y > ground + 1190, fmt("hoch oben (%.0f über dem Boden)", a.s.actor(h)->position.y - ground));
+    check(a.s.actor(h)->position.y > ground + 1190,
+          fmt("hoch oben (%.0f über dem Boden)", a.s.actor(h)->position.y - ground));
     std::vector<int32_t> states;
     int ticks = 2;
     for (; ticks < 3000 && a.cs->intro_running(); ++ticks) {

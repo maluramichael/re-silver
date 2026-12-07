@@ -6,7 +6,9 @@
 namespace silver {
 namespace {
 
-[[noreturn]] void fail(const std::string& what) { throw std::runtime_error("Laufdaten: " + what); }
+[[noreturn]] void fail(const std::string& what) {
+    throw std::runtime_error("Laufdaten: " + what);
+}
 
 Vec3 read_vec(ByteReader& r) {
     Vec3 v;

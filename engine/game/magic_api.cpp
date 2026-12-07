@@ -72,8 +72,10 @@ int32_t GameApiImpl::play_3d_fx(int32_t fx_name, int32_t p1, int32_t p2, int32_t
     }
     Vec3 v2;
     if (p2 && resolve_pos(p2, v2)) {
-        if (name == "SJET") dir = v2;
-        else points.push_back(v2);
+        if (name == "SJET")
+            dir = v2;
+        else
+            points.push_back(v2);
     }
     if (points.empty()) {
         log_line("play_3d_fx %s: keine Lage", name.c_str());

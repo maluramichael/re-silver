@@ -20,15 +20,15 @@ struct RoomGeometry;
 // Ohne Zustand: jedes Teilchen ist eine Funktion von (Saat, Nummer, Alter in Takten), so dass dieselbe Lage zum
 // selben Takt dasselbe Bild ergibt (Koop und Bildbelege reproduzierbar).
 struct ParticleEmitter {
-    std::string name;         // groß geschrieben wie im Skript, eigene: "AREA", "DOOR", "TELE", "HEAL"
-    std::vector<Vec3> points; // RAIN/SNOW: zwei Ecken eines Quaders; DRIP: Quellen; sonst Punkt 0
-    Vec3 dir;                 // SJET: Richtung (Skript: {0, 100, 0}, {-47, 89, 0}, ...)
-    int param = 0;            // viertes Argument von play_3d_fx; AREA: Kugel 0 bis 7; DOOR: Art 0 bis 3
-    float radius = 0;         // AREA: Halbmesser in Raumeinheiten
-    int intensity = 0;        // DOOR: Stärke (zweites Argument von 64)
+    std::string name;          // groß geschrieben wie im Skript, eigene: "AREA", "DOOR", "TELE", "HEAL"
+    std::vector<Vec3> points;  // RAIN/SNOW: zwei Ecken eines Quaders; DRIP: Quellen; sonst Punkt 0
+    Vec3 dir;                  // SJET: Richtung (Skript: {0, 100, 0}, {-47, 89, 0}, ...)
+    int param = 0;             // viertes Argument von play_3d_fx; AREA: Kugel 0 bis 7; DOOR: Art 0 bis 3
+    float radius = 0;          // AREA: Halbmesser in Raumeinheiten
+    int intensity = 0;         // DOOR: Stärke (zweites Argument von 64)
     uint32_t seed = 1;
-    int64_t age = 0;          // Takte seit Start (30 je Sekunde)
-    int64_t duration = -1;    // Takte, -1 ohne Ende; nach dem Ende entstehen keine neuen Teilchen
+    int64_t age = 0;        // Takte seit Start (30 je Sekunde)
+    int64_t duration = -1;  // Takte, -1 ohne Ende; nach dem Ende entstehen keine neuen Teilchen
 };
 
 // Effektnamen, für die es ein eigenes Teilchenbild gibt; andere zeigen ein allgemeines Funkeln.

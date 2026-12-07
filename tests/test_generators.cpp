@@ -6,8 +6,8 @@
 
 #include "assets/game_data.h"
 #include "check.h"
-#include "game/generators.h"
 #include "game/game_session.h"
+#include "game/generators.h"
 
 using namespace silver;
 using namespace silver::game;
@@ -22,7 +22,8 @@ std::string fmt(const char* f, double a = 0, double b = 0) {
 }  // namespace
 
 // rain/adesew02: der Raum startet mit run_enemy_generator (zwei Wellen zu vier Skaven an den Türen A, B, A, Pause
-// 50 bis 150 Takte, neue Welle bei weniger als 4 Gegnern). Die Gegner erscheinen über Zeit, nie mehr als acht auf einmal.
+// 50 bis 150 Takte, neue Welle bei weniger als 4 Gegnern). Die Gegner erscheinen über Zeit, nie mehr als acht auf
+// einmal.
 SILVER_TEST_DATA(generators_enemy_waves) {
     GameData data(game_dir);
     GameSession s(data);
@@ -45,7 +46,8 @@ SILVER_TEST_DATA(generators_enemy_waves) {
     check(s.generators().count() == 1, "ein Generator läuft");
 }
 
-// Spielstand mitten im Lauf: der Generator wird mit gespeichert (Version 8); nach dem Laden läuft der Raum gleich weiter.
+// Spielstand mitten im Lauf: der Generator wird mit gespeichert (Version 8); nach dem Laden läuft der Raum gleich
+// weiter.
 SILVER_TEST_DATA(generators_savegame_roundtrip) {
     GameData data(game_dir);
     GameSession a(data);
@@ -58,7 +60,8 @@ SILVER_TEST_DATA(generators_savegame_roundtrip) {
     b.generators().read_state(ByteView(blob.data(), blob.size()), true);
     std::vector<uint8_t> again;
     b.generators().write_state(again);
-    check(blob == again && !blob.empty(), fmt("Generatorzustand hin und zurück gleich (%.0f Byte)", double(blob.size())));
+    check(blob == again && !blob.empty(),
+          fmt("Generatorzustand hin und zurück gleich (%.0f Byte)", double(blob.size())));
     bool threw = false;
     try {
         b.generators().read_state(ByteView(blob.data(), blob.size() / 2), false);
@@ -79,6 +82,7 @@ SILVER_TEST_DATA(generators_wandering) {
     int enemies = 0;
     for (const auto& kv : s.actors())
         if (kv.second.enemy && !kv.second.dead) ++enemies;
-    check(s.generators().count() >= 1 && enemies >= 1, fmt("Wanderer aufgestellt: %.0f Gegner, %.0f Generatoren", enemies, double(s.generators().count())));
+    check(s.generators().count() >= 1 && enemies >= 1,
+          fmt("Wanderer aufgestellt: %.0f Gegner, %.0f Generatoren", enemies, double(s.generators().count())));
     check(!s.generators().finished(Generators::kBase + 16), "nicht fertig, solange Gegner leben");
 }

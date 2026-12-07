@@ -30,38 +30,38 @@ public:
     static constexpr uint32_t kGlobalCount = 102;  // b = 0 bis 101
 
     // Bekannte globale Nummern (b).
-    static constexpr uint32_t kCurrentLevel = 0;   // Zeiger auf den Gebietsnamen (vermutet: Argument wie "gno")
-    static constexpr uint32_t kCurrentScene = 1;   // Zeiger auf den Raumnamen
+    static constexpr uint32_t kCurrentLevel = 0;      // Zeiger auf den Gebietsnamen (vermutet: Argument wie "gno")
+    static constexpr uint32_t kCurrentScene = 1;      // Zeiger auf den Raumnamen
     static constexpr uint32_t kGlobalInventory = 18;  // global_inventory_p: Inhalt der nächsten angelegten Figur
     static constexpr uint32_t kClickedDoor = 31;
     static constexpr uint32_t kClickedCharacter = 32;
     static constexpr uint32_t kScriptObject = 37;  // Bezugsobjekt der Art-4-Variablen
     static constexpr uint32_t kControlChar = 68;
-    static constexpr uint32_t kSavedGames = 81;    // saved_games_count, Zähler der Spielstände (Exe 0x7f084c)
-    static constexpr uint32_t kScriptTime = 91;    // laut gamevar.c Zeit seit Betreten des Raums
+    static constexpr uint32_t kSavedGames = 81;  // saved_games_count, Zähler der Spielstände (Exe 0x7f084c)
+    static constexpr uint32_t kScriptTime = 91;  // laut gamevar.c Zeit seit Betreten des Raums
 
     // Bekannte Zeiger (a) und Felder (b) der Art 4.
     // Zeiger 2: Vorgabe zum Anlegen einer Figur, eine feste Struktur der Exe (0x829380, unabhängig von script_object):
     // +0 Anfangszustand, +16/+20/+24 Lage als 16.16, +28 Richtung. create_char füllt sie selbst, 161 liest sie.
     static constexpr uint32_t kCreatePreset = 2;
     static constexpr uint32_t kCharacterStats = 3;
-    static constexpr uint32_t kCharacterMisc = 6;  // Wort 0 einer Truhe: Schlüssel
-    static constexpr uint32_t kObject = 7;         // die Figur selbst (belegt an der Exe, 0x4cee50)
-    static constexpr uint32_t kObjectState = 20;   // object_p + 20: Zustand (Anfangszustand von create_char)
-    static constexpr uint32_t kObjectFlags = 24;   // object_p + 24: Merker, Bit 12 = Truhe verschlossen
-    static constexpr int32_t kStateDead = 27;      // object_p + 20 einer toten Figur (0x47e490)
-    static constexpr uint32_t kObjectMarks = 28;   // object_p + 28: zweite Merker
-    static constexpr uint32_t kObjectLook = 0x104;  // Figurnummer, deren Aussehen die Figur trägt (141), 0 eigenes
+    static constexpr uint32_t kCharacterMisc = 6;       // Wort 0 einer Truhe: Schlüssel
+    static constexpr uint32_t kObject = 7;              // die Figur selbst (belegt an der Exe, 0x4cee50)
+    static constexpr uint32_t kObjectState = 20;        // object_p + 20: Zustand (Anfangszustand von create_char)
+    static constexpr uint32_t kObjectFlags = 24;        // object_p + 24: Merker, Bit 12 = Truhe verschlossen
+    static constexpr int32_t kStateDead = 27;           // object_p + 20 einer toten Figur (0x47e490)
+    static constexpr uint32_t kObjectMarks = 28;        // object_p + 28: zweite Merker
+    static constexpr uint32_t kObjectLook = 0x104;      // Figurnummer, deren Aussehen die Figur trägt (141), 0 eigenes
     static constexpr int32_t kObjectHidden = 0x400000;  // Bit 22: unsichtbar (170, Exe 0x48f690)
     static constexpr uint32_t kLevelInfo = 8;
     static constexpr uint32_t kSceneInfo = 9;
-    static constexpr uint32_t kRoomState = 8;      // scene_info_p + 8
-    static constexpr uint32_t kRoomCleared = 44;   // scene_info_p + 44
+    static constexpr uint32_t kRoomState = 8;     // scene_info_p + 8
+    static constexpr uint32_t kRoomCleared = 44;  // scene_info_p + 44
     // scene_info_p + 12 + 4 * Ausgang: Türmerker (belegt, 0x500390 und 0x4aa560). Bit 0 = verschlossen.
     static constexpr uint32_t door_field(int exit) { return 12u + 4u * uint32_t(exit); }
     static constexpr int32_t kDoorLocked = 1;
-    static constexpr uint32_t kSmackObject = 11;   // smack_object_p: Raumanimation in script_object
-    static constexpr uint32_t kSmackFlags = 8;     // smack_object_p + 8: zweites Argument von play_2d_anim
+    static constexpr uint32_t kSmackObject = 11;  // smack_object_p: Raumanimation in script_object
+    static constexpr uint32_t kSmackFlags = 8;    // smack_object_p + 8: zweites Argument von play_2d_anim
 
     int32_t global(uint32_t b) const { return b < kGlobalCount ? globals_[b] : 0; }
     void set_global(uint32_t b, int32_t v) {
@@ -77,7 +77,8 @@ public:
 
     // Zugriff wie im Skript: Art 2 oder 4, Felder a und b. room ist "gebiet/raum", level "gebiet".
     // Gibt false zurück, wenn die Art unbekannt ist oder b außerhalb der globalen Tabelle liegt (Wert dann 0).
-    bool get(uint32_t kind, uint32_t a, uint32_t b, const std::string& room, const std::string& level, int32_t& out) const;
+    bool get(uint32_t kind, uint32_t a, uint32_t b, const std::string& room, const std::string& level,
+             int32_t& out) const;
     bool set(uint32_t kind, uint32_t a, uint32_t b, const std::string& room, const std::string& level, int32_t v);
 
     // Alle Raumfelder löschen (Neues Spiel).

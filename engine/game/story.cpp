@@ -113,7 +113,8 @@ std::vector<MapPlace> load_map_places(const GameData& data) {
     for (uint32_t w = 0; w + 9 <= f.data_words(); w += 9) {
         if (f.data_word(w) == -1) break;
         MapPlace p;
-        p.room = lower(f.data_string(uint32_t(f.data_word(w)))) + "/" + lower(f.data_string(uint32_t(f.data_word(w + 1))));
+        p.room =
+            lower(f.data_string(uint32_t(f.data_word(w)))) + "/" + lower(f.data_string(uint32_t(f.data_word(w + 1))));
         p.entry = f.data_word(w + 2);
         p.name_key = f.data_string(uint32_t(f.data_word(w + 3)));
         p.x = f.data_word(w + 5);
@@ -328,12 +329,18 @@ std::vector<bool> Story::visited_places() const {
 bool Story::travel(int place) {
     const std::vector<MapPlace>& places = map_places();
     const char* why = nullptr;
-    if (!map_) why = "keine Karte";
-    else if (place < 0 || size_t(place) >= places.size()) why = "kein Ort";
-    else if (!visited(places[size_t(place)].room)) why = "Ort nicht besucht";
-    else if (waiting() || has_change_ || !s_.pending_room_.empty()) why = "Raumwechsel oder Film steht an";
-    else if (s_.dialog().active()) why = "Dialog läuft";
-    else if (s_.input_system() == 2) why = "Zwischensequenz (Eingabesystem 2)";
+    if (!map_)
+        why = "keine Karte";
+    else if (place < 0 || size_t(place) >= places.size())
+        why = "kein Ort";
+    else if (!visited(places[size_t(place)].room))
+        why = "Ort nicht besucht";
+    else if (waiting() || has_change_ || !s_.pending_room_.empty())
+        why = "Raumwechsel oder Film steht an";
+    else if (s_.dialog().active())
+        why = "Dialog läuft";
+    else if (s_.input_system() == 2)
+        why = "Zwischensequenz (Eingabesystem 2)";
     if (why) {
         log_line("Takt %lld: Reise zu Ort %d abgelehnt: %s", (long long)s_.ticks(), place, why);
         return false;
@@ -357,7 +364,8 @@ std::vector<std::string> Story::take_kept_chars() {
 }
 
 void Story::leave_camp(int32_t camp) {
-    away_.erase(std::remove_if(away_.begin(), away_.end(), [camp](const Away& a) { return a.camp == camp; }), away_.end());
+    away_.erase(std::remove_if(away_.begin(), away_.end(), [camp](const Away& a) { return a.camp == camp; }),
+                away_.end());
 }
 
 bool Story::in_camp(int32_t camp) const {

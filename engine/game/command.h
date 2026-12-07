@@ -16,46 +16,58 @@ namespace silver::game {
 struct Command {
     enum class Kind : uint8_t {
         None,
-        MoveTo,       // primären Helden zu `target` schicken (Linksklick gehen, Doppelklick laufen: `run`)
-        MoveDir,      // primären Helden in Richtung `direction` (waagrecht, Raumkoordinaten) bewegen, solange der
-                      // Befehl je Takt wiederholt wird; Länge 0 = anhalten. Gleitet am Rand des Laufnetzes
-                      // (NavMesh::slide), keine Wegsuche. Für das moderne Schema (WASD relativ zur Kamera)
-        Stop,         // primären Helden anhalten
-        UseExit,      // primären Helden durch Ausgang `exit` schicken (Klick auf das Ausgangssymbol)
-        Action,       // Aktion `action` ohne Klickziel (Ziel: `target_actor`, sonst die Logik wählt den nächsten
-                      // Gegner im Blickkegel). Kampf ist noch Platzhalter (CombatSink, docs/module-spiel.md)
-        SelectHero,   // Held `hero` (0 bis 2) wählen; `add`: zur Auswahl hinzufügen statt allein wählen (Alt)
-        SelectAll,    // alle Helden wählen (Handbuch S. 6: Taste ')
-        CycleHero,    // nächsten gewählten Helden zum primären machen (Tab, Handbuch S. 6)
-        Talk,         // Figur `target_actor` ansprechen (Klick mit Mund-Zeiger, Handbuch S. 15): hingehen, Dialog
-        DialogNext,   // Dialog: Zeile weiterschalten (Klick oder Leertaste, Handbuch S. 15)
-        DialogAnswer, // Dialog: Ja/Nein auf eine Frage ('?'), `yes`
-        DialogHeroes, // Dialog: Gefährtenwahl ('+') bestätigen, `heroes` = gewählte Figuren ohne David
-        DialogClose,  // Dialog: Händler ('$') verlassen
-        SelectOrb,    // Magie (engine/game/magic.h): Kugel `orb` (0 bis 7) für den Helden `hero` (-1 = primär)
-                      // ausrüsten, `level` (0 bis 2, -1 = unverändert) wählen (Handbuch S. 13: F1 bis F3)
-        CastSpell,    // Magie: Zauber der ausgerüsteten Kugel wirken, `area` Flächenzauber um den Zaubernden,
-                      // sonst Fernzauber auf `target_actor` oder, ohne Ziel, auf den Punkt `target`
-        SetShots,     // F5 bis F8 (Handbuch S. 7): die gewählten Helden dürfen `shots` Schüsse selbst abgeben
-                      // (1, 3, 5, -1 unbegrenzt), solange der Spieler einen anderen Helden führt
+        MoveTo,        // primären Helden zu `target` schicken (Linksklick gehen, Doppelklick laufen: `run`)
+        MoveDir,       // primären Helden in Richtung `direction` (waagrecht, Raumkoordinaten) bewegen, solange der
+                       // Befehl je Takt wiederholt wird; Länge 0 = anhalten. Gleitet am Rand des Laufnetzes
+                       // (NavMesh::slide), keine Wegsuche. Für das moderne Schema (WASD relativ zur Kamera)
+        Stop,          // primären Helden anhalten
+        UseExit,       // primären Helden durch Ausgang `exit` schicken (Klick auf das Ausgangssymbol)
+        Action,        // Aktion `action` ohne Klickziel (Ziel: `target_actor`, sonst die Logik wählt den nächsten
+                       // Gegner im Blickkegel). Kampf ist noch Platzhalter (CombatSink, docs/module-spiel.md)
+        SelectHero,    // Held `hero` (0 bis 2) wählen; `add`: zur Auswahl hinzufügen statt allein wählen (Alt)
+        SelectAll,     // alle Helden wählen (Handbuch S. 6: Taste ')
+        CycleHero,     // nächsten gewählten Helden zum primären machen (Tab, Handbuch S. 6)
+        Talk,          // Figur `target_actor` ansprechen (Klick mit Mund-Zeiger, Handbuch S. 15): hingehen, Dialog
+        DialogNext,    // Dialog: Zeile weiterschalten (Klick oder Leertaste, Handbuch S. 15)
+        DialogAnswer,  // Dialog: Ja/Nein auf eine Frage ('?'), `yes`
+        DialogHeroes,  // Dialog: Gefährtenwahl ('+') bestätigen, `heroes` = gewählte Figuren ohne David
+        DialogClose,   // Dialog: Händler ('$') verlassen
+        SelectOrb,     // Magie (engine/game/magic.h): Kugel `orb` (0 bis 7) für den Helden `hero` (-1 = primär)
+                       // ausrüsten, `level` (0 bis 2, -1 = unverändert) wählen (Handbuch S. 13: F1 bis F3)
+        CastSpell,     // Magie: Zauber der ausgerüsteten Kugel wirken, `area` Flächenzauber um den Zaubernden,
+                       // sonst Fernzauber auf `target_actor` oder, ohne Ziel, auf den Punkt `target`
+        SetShots,      // F5 bis F8 (Handbuch S. 7): die gewählten Helden dürfen `shots` Schüsse selbst abgeben
+                       // (1, 3, 5, -1 unbegrenzt), solange der Spieler einen anderen Helden führt
     };
 
     // Aktionen nach Handbuch S. 6 und 7 (klassisch: Strg plus Maus; modern: eigene Tasten). Ranged: Fernwaffe
     // abfeuern (Handbuch S. 7 "Fire ranged weapon"). Shield gilt einen Takt und wird gehalten, solange der Befehl
     // je Takt wiederkommt (docs/module-kampf.md).
-    enum class Action : uint8_t { None, Slash, SwipeLeft, SwipeRight, Lunge, Backslash, Special, Dodge, Shield, Cast, Ranged };
+    enum class Action : uint8_t {
+        None,
+        Slash,
+        SwipeLeft,
+        SwipeRight,
+        Lunge,
+        Backslash,
+        Special,
+        Dodge,
+        Shield,
+        Cast,
+        Ranged
+    };
 
     Kind kind = Kind::None;
-    int player = 0;          // Spieler, der den Befehl gibt (Koop später; heute immer 0)
-    Vec3 target;             // MoveTo: Bodenpunkt in Raumkoordinaten
-    Vec3 direction;          // MoveDir: Richtung in der Bodenebene (x, z), Länge 0 bis 1 = Anteil der Geschwindigkeit
-    bool run = false;        // MoveTo, MoveDir, UseExit: laufen statt gehen
-    int exit = -1;           // UseExit: Ausgangsnummer im Raum (RoomExit::exit)
-    int hero = -1;           // SelectHero: Platz in der Gruppe
-    bool add = false;        // SelectHero: hinzufügen
+    int player = 0;    // Spieler, der den Befehl gibt (Koop später; heute immer 0)
+    Vec3 target;       // MoveTo: Bodenpunkt in Raumkoordinaten
+    Vec3 direction;    // MoveDir: Richtung in der Bodenebene (x, z), Länge 0 bis 1 = Anteil der Geschwindigkeit
+    bool run = false;  // MoveTo, MoveDir, UseExit: laufen statt gehen
+    int exit = -1;     // UseExit: Ausgangsnummer im Raum (RoomExit::exit)
+    int hero = -1;     // SelectHero: Platz in der Gruppe
+    bool add = false;  // SelectHero: hinzufügen
     Action action = Action::None;
-    int32_t target_actor = 0;  // Action: Kennung einer Figur, 0 = automatisch; Talk: angesprochene Figur
-    bool yes = false;          // DialogAnswer
+    int32_t target_actor = 0;     // Action: Kennung einer Figur, 0 = automatisch; Talk: angesprochene Figur
+    bool yes = false;             // DialogAnswer
     std::vector<int32_t> heroes;  // DialogHeroes
 
     static Command talk(int32_t actor) {
@@ -80,7 +92,7 @@ struct Command {
     int level = -1;          // SelectOrb: Stufe 0 bis 2
     int shots = 0;           // SetShots
     bool area = false;       // CastSpell: Flächenzauber
-    bool has_point = false;    // Action: `target` ist ein Bodenpunkt, zu dem sich der Held dreht (Klick ins Leere)
+    bool has_point = false;  // Action: `target` ist ein Bodenpunkt, zu dem sich der Held dreht (Klick ins Leere)
 
     static Command move_to(const Vec3& p, bool run) {
         Command c;

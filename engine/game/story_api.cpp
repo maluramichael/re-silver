@@ -5,8 +5,8 @@
 #include <array>
 
 #include "core/log.h"
-#include "game/char_history.h"
 #include "game/animation_set.h"
+#include "game/char_history.h"
 #include "game/game_api_impl.h"
 #include "game/game_session.h"
 #include "game/story.h"

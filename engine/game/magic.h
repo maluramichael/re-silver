@@ -17,7 +17,7 @@ namespace silver {
 struct GameDatabase;
 struct SpellInfo;
 struct CharStats;
-}
+}  // namespace silver
 
 namespace silver::game {
 
@@ -36,19 +36,19 @@ struct Actor;
 // Verlangsamung, Abklingzeit, Gegner-KI) ist eigene Regel; die Stellschrauben stehen hier oben.
 
 // ---- Stellschrauben (eigene Regeln) ----
-constexpr float kProjectileSpeed = 32.0f;      // Raumeinheiten je Takt (640/s)
-constexpr float kProjectileHitRadius = 70.0f;  // Treffer, wenn das Geschoss so nah an der Brust des Ziels ist
-constexpr int kProjectileMaxTicks = 120;       // danach verpufft es
-constexpr float kBoltSpeed = 25.0f;            // Feuerbälle des Dämons (belegt: Geschossarten 6 und 10)
-constexpr float kCastHeight = 150.0f;          // Hand des Zaubernden über dem Fußpunkt (David 231 hoch)
-constexpr float kChestHeight = 120.0f;         // Trefferpunkt über dem Fußpunkt
-constexpr float kAreaRadiusDefault = 400.0f;   // Flächenzauber, wenn damage.sct keinen Halbmesser liefert
-constexpr int kCastDelayTicks = 8;             // Geschoss verlässt die Hand nach so vielen Takten
-constexpr int kCastCooldownTicks = 14;         // frühestens danach der nächste Zauber desselben Helden
-constexpr int kLifeHeal[3] = {30, 80, 160};    // Lebenszauber: geheilte Punkte je Stufe
+constexpr float kProjectileSpeed = 32.0f;             // Raumeinheiten je Takt (640/s)
+constexpr float kProjectileHitRadius = 70.0f;         // Treffer, wenn das Geschoss so nah an der Brust des Ziels ist
+constexpr int kProjectileMaxTicks = 120;              // danach verpufft es
+constexpr float kBoltSpeed = 25.0f;                   // Feuerbälle des Dämons (belegt: Geschossarten 6 und 10)
+constexpr float kCastHeight = 150.0f;                 // Hand des Zaubernden über dem Fußpunkt (David 231 hoch)
+constexpr float kChestHeight = 120.0f;                // Trefferpunkt über dem Fußpunkt
+constexpr float kAreaRadiusDefault = 400.0f;          // Flächenzauber, wenn damage.sct keinen Halbmesser liefert
+constexpr int kCastDelayTicks = 8;                    // Geschoss verlässt die Hand nach so vielen Takten
+constexpr int kCastCooldownTicks = 14;                // frühestens danach der nächste Zauber desselben Helden
+constexpr int kLifeHeal[3] = {30, 80, 160};           // Lebenszauber: geheilte Punkte je Stufe
 constexpr float kTimeScale[3] = {0.5f, 0.4f, 0.25f};  // Zeitzauber: Geschwindigkeit des Ziels
 constexpr int kTimeTicks[3] = {100, 160, 240};        // Zeitzauber: Dauer in Takten
-constexpr int kEnemyCastInterval = 80;         // Gegner mit Kugel zaubern höchstens alle 4 s
+constexpr int kEnemyCastInterval = 80;                // Gegner mit Kugel zaubern höchstens alle 4 s
 constexpr float kEnemyCastRange = 900.0f;
 
 // Kugeln (Reihenfolge der item_table, belegt): 0 Feuer, 1 Eis, 2 Leben, 3 Blitz, 4 Erde, 5 Säure, 6 Zeit, 7 Licht.
@@ -71,40 +71,40 @@ struct Effect {
     enum class Kind : uint8_t { Sprite, Emitter, Script };
     int32_t handle = 0;
     Kind kind = Kind::Sprite;
-    SpriteLook look;             // Sprite
-    ParticleEmitter emitter;     // Emitter (age setzt die Darstellung aus now - start)
+    SpriteLook look;          // Sprite
+    ParticleEmitter emitter;  // Emitter (age setzt die Darstellung aus now - start)
     Vec3 pos;
-    int32_t follow = 0;          // Figur, an der der Effekt hängt (Lage = Figur + offset)
+    int32_t follow = 0;  // Figur, an der der Effekt hängt (Lage = Figur + offset)
     Vec3 offset;
     int64_t start = 0;
-    int64_t end = -1;            // erster Takt, an dem er weg ist; -1 ohne Ende
+    int64_t end = -1;  // erster Takt, an dem er weg ist; -1 ohne Ende
     bool loop = false;
     // Script: Effektskript aus fxscrdef.sct an einer Figur (apply_effect_on_char) oder ohne Figur (Raum).
     FxTable table = FxTable::Misc;
     int script = -1;
-    std::string source;          // Herkunft fürs Log ("play_3d_fx SJET", "Feuer Fläche")
+    std::string source;  // Herkunft fürs Log ("play_3d_fx SJET", "Feuer Fläche")
 };
 
 struct Projectile {
     int32_t handle = 0;
     int32_t caster = 0;
-    int32_t target = 0;          // 0: fliegt zum Punkt dest
+    int32_t target = 0;  // 0: fliegt zum Punkt dest
     int orb = 0, level = 0;
     Vec3 pos, dest;
     int64_t start = 0;
     SpriteLook look;
-    std::string model;           // Geschossmodell (extra.sct, chars/<name>/<name>.chr), leer = nur Bild
-    bool beam = false;           // Blitz: Strahl, trifft im nächsten Takt
-    int power = 0;               // > 0: Geschoss mit festem Grundschaden gegen Helden (Feuerdämon)
+    std::string model;  // Geschossmodell (extra.sct, chars/<name>/<name>.chr), leer = nur Bild
+    bool beam = false;  // Blitz: Strahl, trifft im nächsten Takt
+    int power = 0;      // > 0: Geschoss mit festem Grundschaden gegen Helden (Feuerdämon)
 };
 
 // Was ein Held an Magie trägt.
 struct HeroMagic {
-    int orb = -1;                // ausgerüstete Kugel, -1 keine
-    int level[kOrbCount] = {};   // gewählte Stufe je Kugel
-    float mp_fraction = 0;       // Erholung unter einem Punkt
-    int64_t ready_tick = 0;      // nächster Zauber frühestens dann
-    int last_orb = -1;           // "Select Last Magic" (Handbuch S. 14, Taste 8)
+    int orb = -1;               // ausgerüstete Kugel, -1 keine
+    int level[kOrbCount] = {};  // gewählte Stufe je Kugel
+    float mp_fraction = 0;      // Erholung unter einem Punkt
+    int64_t ready_tick = 0;     // nächster Zauber frühestens dann
+    int last_orb = -1;          // "Select Last Magic" (Handbuch S. 14, Taste 8)
 };
 
 // Ereignis für Tests und Log.
@@ -126,8 +126,8 @@ public:
     ~MagicSystem();
 
     // ---- Haken des Spielkerns ----
-    void reset();          // neues Spiel (nach GameVars::clear): Spielvariablen der Effektskripte setzen
-    void leave_room();     // Effekte und Geschosse des Raums weg
+    void reset();       // neues Spiel (nach GameVars::clear): Spielvariablen der Effektskripte setzen
+    void leave_room();  // Effekte und Geschosse des Raums weg
     void apply(const Command& c);
     void tick();
     uint64_t state_hash() const;
@@ -142,11 +142,11 @@ public:
     void give_orb(int orb, int uses = 0);
     bool has_orb(int orb) const { return owned_.count(orb) != 0; }
     int orb_uses(int orb) const;
-    int orb_max_level(int orb) const;            // 0 bis 2 nach rules::orb_level
-    bool equip(int32_t hero, int orb);           // false, wenn die Gruppe die Kugel nicht hat
+    int orb_max_level(int orb) const;   // 0 bis 2 nach rules::orb_level
+    bool equip(int32_t hero, int orb);  // false, wenn die Gruppe die Kugel nicht hat
     const HeroMagic* hero(int32_t handle) const;
-    int equipped(int32_t handle) const;          // -1 keine
-    int level(int32_t handle) const;             // Stufe der ausgerüsteten Kugel
+    int equipped(int32_t handle) const;  // -1 keine
+    int level(int32_t handle) const;     // Stufe der ausgerüsteten Kugel
 
     // Wirkt sofort (ohne Befehl): für Tests, Gegner und den Befehl CastSpell. Rückgabe false: keine Kugel, zu
     // wenig Magie, noch nicht bereit, Ziel fehlt.
@@ -175,12 +175,12 @@ public:
     // ---- Zustand für die Darstellung ----
     const std::vector<Effect>& effects() const { return effects_; }
     const std::vector<Projectile>& projectiles() const { return projectiles_; }
-    float light_factor() const;                  // 1 = normal; Effektskripte Befehl 7
-    int fade_level(int32_t actor) const;         // -1 keine, 0 bis 7 (Befehl 13)
+    float light_factor() const;           // 1 = normal; Effektskripte Befehl 7
+    int fade_level(int32_t actor) const;  // -1 keine, 0 bis 7 (Befehl 13)
     int64_t now() const;
     const std::vector<MagicEvent>& events() const { return events_; }
     void clear_events() { events_.clear(); }
-    bool enemy_ai = true;                        // Gegner mit Kugel zaubern (Tests schalten ab)
+    bool enemy_ai = true;  // Gegner mit Kugel zaubern (Tests schalten ab)
 
     // Prüfhilfe: Gegner an einer Lage anlegen (sichtbar, wenn es die Figur gibt), Werte aus seinem Figurenskript.
     int32_t spawn_enemy(const std::string& id, const Vec3& pos);
@@ -231,12 +231,12 @@ private:
     std::vector<Effect> effects_;
     std::vector<Projectile> projectiles_;
     std::vector<Pending> pending_;
-    std::map<int32_t, int64_t> dying_;           // Figur -> Takt, an dem sie den Raum verlässt
-    std::map<int32_t, int64_t> slowed_;          // Figur -> Ende der Verlangsamung
+    std::map<int32_t, int64_t> dying_;   // Figur -> Takt, an dem sie den Raum verlässt
+    std::map<int32_t, int64_t> slowed_;  // Figur -> Ende der Verlangsamung
     std::map<int32_t, int64_t> enemy_ready_;
     std::vector<MagicEvent> events_;
     std::map<std::string, int64_t> look_ticks_;
-    std::unique_ptr<EffectSprites> sprites_;     // Bilddaten für Längen der Animationen (bei Bedarf)
+    std::unique_ptr<EffectSprites> sprites_;  // Bilddaten für Längen der Animationen (bei Bedarf)
     uint64_t rng_ = 0x2545f4914f6cdd1dull;
     int32_t next_ = 1;
 };

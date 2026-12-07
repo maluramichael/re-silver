@@ -45,7 +45,9 @@ public:
     void set_content_size(int w, int h) { src_w_ = w, src_h_ = h; }
     WindowMode mode() const { return mode_; }
     // Welches Vollbild Alt+Enter aus dem Fenster wählt (randlos oder exklusiv).
-    void set_fullscreen_kind(WindowMode m) { fullscreen_kind_ = m == WindowMode::Exclusive ? m : WindowMode::Borderless; }
+    void set_fullscreen_kind(WindowMode m) {
+        fullscreen_kind_ = m == WindowMode::Exclusive ? m : WindowMode::Borderless;
+    }
     // true, wenn seit dem letzten Aufruf per Alt+Enter umgeschaltet wurde (zum Speichern der Einstellung).
     bool take_mode_changed();
     // integer: ganzzahlig vergrößern (sonst einpassen); blur: Ränder unscharf (sonst schwarz).
@@ -65,9 +67,9 @@ public:
     // werden vorgemerkt statt angewendet. Außerhalb davon zeigen sie den zuletzt angewendeten Stand.
     RECT planned_rect() const { return planned_rect_; }
     DWORD planned_style() const { return planned_style_; }
-    int exclusive_width() const { return exclusive_w_; }    // 0: kein passender Bildschirmmodus, randlos
+    int exclusive_width() const { return exclusive_w_; }  // 0: kein passender Bildschirmmodus, randlos
     int exclusive_height() const { return exclusive_h_; }
-    bool clip_rect(RECT& r) const;                          // false: Maus frei
+    bool clip_rect(RECT& r) const;  // false: Maus frei
 
     HWND handle() const { return hwnd_; }
     int width() const { return width_; }
@@ -108,13 +110,13 @@ private:
 
     WindowMode mode_ = WindowMode::Windowed;
     WindowMode fullscreen_kind_ = WindowMode::Borderless;
-    RECT windowed_rect_ = {};      // Fensterlage vor dem Vollbild
+    RECT windowed_rect_ = {};       // Fensterlage vor dem Vollbild
     bool display_changed_ = false;  // exklusiv: Bildschirmmodus ist umgestellt
     bool switching_ = false;
     bool mode_changed_ = false;
     bool integer_ = true;
     bool blur_ = true;
-    int src_w_ = 0, src_h_ = 0;    // zuletzt gezeigtes Bild
+    int src_w_ = 0, src_h_ = 0;  // zuletzt gezeigtes Bild
     std::vector<uint32_t> backdrop_;
 
     bool cursor_hidden_ = false;

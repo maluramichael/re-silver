@@ -55,7 +55,7 @@ struct RoomOcclusion {
     int tiles_x = 0;
     int tiles_y = 0;
     int tile_size = 32;
-    uint32_t header_unknown = 0;  // immer 256
+    uint32_t header_unknown = 0;       // immer 256
     std::vector<OcclusionTile> tiles;  // tiles_x * tiles_y, zeilenweise
     std::vector<OcclusionSet> sets;
 
@@ -95,7 +95,7 @@ struct RoomFace {
     uint32_t flags = 0;
     uint32_t unknown = 0;
     uint16_t vertex_count = 0;
-    uint16_t group = 0;    // oberes u16; größte Gruppe + 1 = Zahl D (belegt), Bedeutung offen
+    uint16_t group = 0;  // oberes u16; größte Gruppe + 1 = Zahl D (belegt), Bedeutung offen
 
     uint32_t first_index = 0;  // in RoomGeometry::indices
     bool is_floor() const { return (flags & 0xff) == 1; }
@@ -112,11 +112,11 @@ struct RoomGeometry {
     std::vector<Vec3> vertices;
     std::vector<uint16_t> indices;
     std::vector<RoomFace> faces;
-    ByteView header_rest;     // 0x02c bis 0x430
-    ByteView grid_data;       // Raster
-    ByteView triangle_data;   // Dreiecksliste (ohne Zähler)
+    ByteView header_rest;        // 0x02c bis 0x430
+    ByteView grid_data;          // Raster
+    ByteView triangle_data;      // Dreiecksliste (ohne Zähler)
     ByteView block_after_faces;  // n x 12 Byte (ohne Zähler)
-    ByteView tail;            // nach den Ecken
+    ByteView tail;               // nach den Ecken
 };
 
 RoomGeometry parse_room_geometry(ByteView section);

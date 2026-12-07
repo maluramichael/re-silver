@@ -72,45 +72,49 @@ bool GameDialogView::update(const ui::UiInput& in, const GameSession& g, std::ve
     const DialogRunner& d = g.dialog();
     if (!d.blocks_input()) return false;
     switch (d.phase()) {
-    case DialogPhase::Line:
-    case DialogPhase::Question: {
-        // Seiten einer gesprochenen Zeile nach Sprechzeit (Anteil der Seiten, nie über die letzte hinaus).
-        if (d.phase() == DialogPhase::Line && d.speech_ticks() > 0 && panel_.active() && panel_.page_count() > 1) {
-            const double frac = double(g.ticks() - d.line_start()) / double(d.speech_ticks());
-            size_t want = size_t(std::max(0.0, frac) * double(panel_.page_count()));
-            want = std::min(want, panel_.page_count() - 1);
-            for (int guard = 0; guard < 64 && panel_.page() < want; ++guard) panel_.advance();
-        }
-        const ui::DialogAction a = panel_.update(in);
-        if (a.kind == ui::DialogAction::Answer) out.push_back(Command::dialog_answer(a.yes));
-        else if (a.kind == ui::DialogAction::Finished || a.kind == ui::DialogAction::ChooseHeroes ||
-                 a.kind == ui::DialogAction::Trade)
-            out.push_back(Command::simple(Command::Kind::DialogNext));
-        else if (d.phase() == DialogPhase::Line && panel_.asking())
-            out.push_back(Command::simple(Command::Kind::DialogNext));  // '?': letzte Seite gelesen, Frage zeigen
-        return true;
-    }
-    case DialogPhase::ChooseHeroes: {
-        const std::vector<int32_t>& cand = d.hero_candidates();
-        if (in.left_pressed) {
-            for (size_t i = 0; i < cand.size(); ++i) {
-                if (!portrait_rect(i).contains(in.mouse_x, in.mouse_y)) continue;
-                auto it = std::find(picked_.begin(), picked_.end(), cand[i]);
-                if (it != picked_.end()) picked_.erase(it);
-                else if (picked_.size() < 2) picked_.push_back(cand[i]);  // David und höchstens zwei (Handbuch S. 15)
+        case DialogPhase::Line:
+        case DialogPhase::Question: {
+            // Seiten einer gesprochenen Zeile nach Sprechzeit (Anteil der Seiten, nie über die letzte hinaus).
+            if (d.phase() == DialogPhase::Line && d.speech_ticks() > 0 && panel_.active() && panel_.page_count() > 1) {
+                const double frac = double(g.ticks() - d.line_start()) / double(d.speech_ticks());
+                size_t want = size_t(std::max(0.0, frac) * double(panel_.page_count()));
+                want = std::min(want, panel_.page_count() - 1);
+                for (int guard = 0; guard < 64 && panel_.page() < want; ++guard) panel_.advance();
             }
+            const ui::DialogAction a = panel_.update(in);
+            if (a.kind == ui::DialogAction::Answer)
+                out.push_back(Command::dialog_answer(a.yes));
+            else if (a.kind == ui::DialogAction::Finished || a.kind == ui::DialogAction::ChooseHeroes ||
+                     a.kind == ui::DialogAction::Trade)
+                out.push_back(Command::simple(Command::Kind::DialogNext));
+            else if (d.phase() == DialogPhase::Line && panel_.asking())
+                out.push_back(Command::simple(Command::Kind::DialogNext));  // '?': letzte Seite gelesen, Frage zeigen
+            return true;
         }
-        if ((in.left_pressed && tick_rect().contains(in.mouse_x, in.mouse_y)) || in.key(ui::kKeyReturn))
-            out.push_back(Command::dialog_heroes(picked_));
-        return true;
-    }
-    case DialogPhase::Trade:
-        if ((in.left_pressed && (tick_rect().contains(in.mouse_x, in.mouse_y) || cross_rect().contains(in.mouse_x, in.mouse_y))) ||
-            in.key(ui::kKeyReturn) || in.key(ui::kKeyEscape) || in.key(ui::kKeySpace))
-            out.push_back(Command::simple(Command::Kind::DialogClose));
-        return true;
-    default:
-        return true;
+        case DialogPhase::ChooseHeroes: {
+            const std::vector<int32_t>& cand = d.hero_candidates();
+            if (in.left_pressed) {
+                for (size_t i = 0; i < cand.size(); ++i) {
+                    if (!portrait_rect(i).contains(in.mouse_x, in.mouse_y)) continue;
+                    auto it = std::find(picked_.begin(), picked_.end(), cand[i]);
+                    if (it != picked_.end())
+                        picked_.erase(it);
+                    else if (picked_.size() < 2)
+                        picked_.push_back(cand[i]);  // David und höchstens zwei (Handbuch S. 15)
+                }
+            }
+            if ((in.left_pressed && tick_rect().contains(in.mouse_x, in.mouse_y)) || in.key(ui::kKeyReturn))
+                out.push_back(Command::dialog_heroes(picked_));
+            return true;
+        }
+        case DialogPhase::Trade:
+            if ((in.left_pressed &&
+                 (tick_rect().contains(in.mouse_x, in.mouse_y) || cross_rect().contains(in.mouse_x, in.mouse_y))) ||
+                in.key(ui::kKeyReturn) || in.key(ui::kKeyEscape) || in.key(ui::kKeySpace))
+                out.push_back(Command::simple(Command::Kind::DialogClose));
+            return true;
+        default:
+            return true;
     }
 }
 
@@ -140,8 +144,10 @@ void GameDialogView::draw(Surface& s, const GameSession& g) const {
         const ui::Rect r = portrait_rect(i);
         const std::string code = code_of(g, cand[i]);
         const int frame = small_portrait(code);
-        if (frame >= 0 && ports.valid(frame)) ports.draw_at_corner(s, pal, frame, r.x + 11, r.y);
-        else ui::frame_rect(s, {r.x + 11, r.y, 22, 30}, pal.color(5), 1);
+        if (frame >= 0 && ports.valid(frame))
+            ports.draw_at_corner(s, pal, frame, r.x + 11, r.y);
+        else
+            ui::frame_rect(s, {r.x + 11, r.y, 22, 30}, pal.color(5), 1);
         const std::string name = d.codes().name_for(code);
         font.draw(s, text, r.x + r.w / 2 - font.text_width(name) / 2, r.y + 34, name);
         // Rotes Kreuz über nicht gewählten Helden (Handbuch S. 15: "the red cross will disappear").

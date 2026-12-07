@@ -22,9 +22,25 @@ namespace silver::ui {
 class MouseCursor {
 public:
     enum Kind : int {
-        Arrow = 0, ScrollUp = 1, ScrollDown = 2, ScrollLeft = 3, ScrollRight = 4,
-        Talk = 9, ExitBlocked = 10, Exit = 11, Attack = 12, Look = 13, Chest = 15, Take = 16, Grab = 17,
-        Forbidden = 21, Point = 22, Book = 23, Door = 24, AreaMagic = 33, RangedMagic = 34,
+        Arrow = 0,
+        ScrollUp = 1,
+        ScrollDown = 2,
+        ScrollLeft = 3,
+        ScrollRight = 4,
+        Talk = 9,
+        ExitBlocked = 10,
+        Exit = 11,
+        Attack = 12,
+        Look = 13,
+        Chest = 15,
+        Take = 16,
+        Grab = 17,
+        Forbidden = 21,
+        Point = 22,
+        Book = 23,
+        Door = 24,
+        AreaMagic = 33,
+        RangedMagic = 34,
         Animated = -1
     };
 

@@ -20,16 +20,19 @@ const FunctionInfo kFunctions[kFunctionCount] = {
     {3, "fn_3", 0, -1, false, S::Dateien, G::Sonstiges, ""},
     {4, "fn_4", 2, -1, false, S::Dateien, G::Figur, ""},
     {5, "fn_5", -1, -1, false, S::Unbekannt, G::Sonstiges, ""},
-    {6, "add_item_to_char", 4, 4, true, S::Katalog, G::Gegenstand, "(var char_ptr, int item_type, int is_equiped, int is_dropped)"},
+    {6, "add_item_to_char", 4, 4, true, S::Katalog, G::Gegenstand,
+     "(var char_ptr, int item_type, int is_equiped, int is_dropped)"},
     {7, "save_pos_to_room_memory", 4, 4, false, S::Katalog, G::Raum, "(int id, int x, int y, int z"},
     {8, "create_waypoint", 3, 3, false, S::Katalog, G::Figur, "(int x, int y, int z)"},
     {9, "fn_9", 1, -1, true, S::Dateien, G::Sonstiges, ""},
     {10, "fn_10", 1, -1, true, S::Dateien, G::Sonstiges, ""},
     {11, "fn_11", 0, -1, false, S::Dateien, G::Sonstiges, ""},
     {12, "fn_12", 4, -1, false, S::Dateien, G::Figur, ""},
-    {13, "char_play_attack_anim", 4, 4, false, S::Katalog, G::Kampf, "(var char_ptr, int attack, var pos_ptr, int unknown)"},
+    {13, "char_play_attack_anim", 4, 4, false, S::Katalog, G::Kampf,
+     "(var char_ptr, int attack, var pos_ptr, int unknown)"},
     {14, "remove_face", 1, 1, false, S::Katalog, G::Raum, "(var pos_ptr)"},
-    {15, "set_char_type", 2, 2, false, S::Katalog, G::Figur, "(var char_ptr, int char_type [hero, foe, neutral etc..])"},
+    {15, "set_char_type", 2, 2, false, S::Katalog, G::Figur,
+     "(var char_ptr, int char_type [hero, foe, neutral etc..])"},
     {16, "add_waypoint_to_char", 2, 2, false, S::Katalog, G::Figur, "(var char_ptr, int waypoint)"},
     {17, "fn_17", -1, -1, false, S::Unbekannt, G::Sonstiges, ""},
     {18, "fn_18", 1, -1, false, S::Dateien, G::Sonstiges, ""},
@@ -49,7 +52,8 @@ const FunctionInfo kFunctions[kFunctionCount] = {
     {32, "set_char_running", 1, 1, false, S::Katalog, G::Figur, "(var char_ptr)"},
     {33, "fn_33", 2, -1, false, S::Dateien, G::Figur, ""},
     {34, "set_char_walking", 1, 1, false, S::Katalog, G::Figur, "(var char_ptr)"},
-    {35, "char_approach_char_pos", 3, 2, false, S::Katalog, G::Figur, "(var src_char_ptr, var dest_char_ptr, int radius)"},
+    {35, "char_approach_char_pos", 3, 2, false, S::Katalog, G::Figur,
+     "(var src_char_ptr, var dest_char_ptr, int radius)"},
     {36, "fn_36", 3, -1, false, S::Dateien, G::Figur, ""},
     {37, "is_char_standing", 1, 1, true, S::Katalog, G::Figur, "(var char_ptr)"},
     {38, "fn_38", 0, -1, false, S::Dateien, G::Sonstiges, ""},
@@ -78,7 +82,8 @@ const FunctionInfo kFunctions[kFunctionCount] = {
     {61, "fn_61", 0, -1, false, S::Dateien, G::Sonstiges, ""},
     {62, "fn_62", 1, -1, false, S::Dateien, G::Figur, ""},
     {63, "clear_char_waypoints", 0, 0, false, S::Katalog, G::Figur, "()"},
-    {64, "set_door_particle_effect", 4, 4, true, S::Katalog, G::Raum, "(int door_num, int intensity, int type [0, 1, 2 or 3], int time_length[-1 for inf]"},
+    {64, "set_door_particle_effect", 4, 4, true, S::Katalog, G::Raum,
+     "(int door_num, int intensity, int type [0, 1, 2 or 3], int time_length[-1 for inf]"},
     {65, "fn_65", 2, -1, true, S::Dateien, G::Figur, ""},
     {66, "fn_66", 2, -1, true, S::Dateien, G::Figur, ""},
     {67, "kill_char", 1, 1, false, S::Katalog, G::Kampf, "(var char_ptr)"},
@@ -161,22 +166,28 @@ const FunctionInfo kFunctions[kFunctionCount] = {
     {144, "fn_144", 0, -1, false, S::Dateien, G::Sonstiges, ""},
     {145, "fn_145", -1, -1, false, S::Unbekannt, G::Sonstiges, ""},
     {146, "fn_146", 4, -1, true, S::Dateien, G::Figur, ""},
-    {147, "create_char", 4, 4, true, S::Katalog, G::Figur, "(var pos_ptr, string char_string_id, int face_direction_radius_counter_clockwise, int init_state)"},
+    {147, "create_char", 4, 4, true, S::Katalog, G::Figur,
+     "(var pos_ptr, string char_string_id, int face_direction_radius_counter_clockwise, int init_state)"},
     {148, "fn_148", 3, -1, false, S::Dateien, G::Figur, ""},
     {149, "fn_149", 3, -1, false, S::Dateien, G::Figur, ""},
-    {150, "create_enemy_through_door", 4, 4, true, S::Katalog, G::Kampf, "(int enemy_type, int id, int door, int face_direction_radius_counter_clockwise)"},
-    {151, "create_enemy", 4, 4, true, S::Katalog, G::Kampf, "(int enemy_type, int id, var position_ptr, int face_direction_radius_counter_clockwise)"},
+    {150, "create_enemy_through_door", 4, 4, true, S::Katalog, G::Kampf,
+     "(int enemy_type, int id, int door, int face_direction_radius_counter_clockwise)"},
+    {151, "create_enemy", 4, 4, true, S::Katalog, G::Kampf,
+     "(int enemy_type, int id, var position_ptr, int face_direction_radius_counter_clockwise)"},
     {152, "fn_152", 2, -1, false, S::Dateien, G::Figur, ""},
     {153, "fn_153", 2, -1, false, S::Dateien, G::Sonstiges, ""},
-    {154, "put_item_in_position", 4, 4, true, S::Katalog, G::Gegenstand, "(var position_ptr, int item_id, int flag1, int flag2)"},
+    {154, "put_item_in_position", 4, 4, true, S::Katalog, G::Gegenstand,
+     "(var position_ptr, int item_id, int flag1, int flag2)"},
     {155, "fn_155", 3, -1, false, S::Dateien, G::Figur, ""},
     {156, "fn_156", 2, -1, false, S::Dateien, G::Sonstiges, ""},
     {157, "fn_157", 4, -1, true, S::Dateien, G::Raum, ""},
     {158, "fn_158", 1, -1, false, S::Dateien, G::Sonstiges, ""},
     {159, "fn_159", 2, -1, false, S::Dateien, G::Ton, ""},
-    {160, "play_2d_anim", 4, 4, true, S::Katalog, G::Raum, "(var anim_name_ptr, int on_repeat, unknown but always 1, var play_flag_ptr or 0 to always play)"},
+    {160, "play_2d_anim", 4, 4, true, S::Katalog, G::Raum,
+     "(var anim_name_ptr, int on_repeat, unknown but always 1, var play_flag_ptr or 0 to always play)"},
     {161, "fn_161", 1, -1, false, S::Dateien, G::Figur, ""},
-    {162, "play_loaded_sound", 4, 4, true, S::Katalog, G::Ton, "(int sound_num, int mode[0 -> once -1 -> repeat], int sound_set, var pos_ptr or int 0)"},
+    {162, "play_loaded_sound", 4, 4, true, S::Katalog, G::Ton,
+     "(int sound_num, int mode[0 -> once -1 -> repeat], int sound_set, var pos_ptr or int 0)"},
     {163, "fn_163", 1, -1, false, S::Dateien, G::Figur, ""},
     {164, "run_enemy_generator", 2, 2, true, S::Katalog, G::Kampf, "(var runtime_script_ptr , int time_delay)"},
     {165, "run_wandering_generator", 2, 2, true, S::Katalog, G::Kampf, "(var runtime_script_ptr , int time_delay)"},
@@ -258,7 +269,8 @@ const FunctionInfo kFunctions[kFunctionCount] = {
     {241, "fn_241", 2, -1, false, S::Dateien, G::Figur, ""},
     {242, "fn_242", -1, -1, false, S::Unbekannt, G::Sonstiges, ""},
     {243, "fn_243", 1, -1, false, S::Dateien, G::Sonstiges, ""},
-    {244, "play_3d_fx", 4, 4, true, S::Katalog, G::Kampf, "(var fx_name, var pos_ptr1, var pos_ptr2 or int 0, int duration)"},
+    {244, "play_3d_fx", 4, 4, true, S::Katalog, G::Kampf,
+     "(var fx_name, var pos_ptr1, var pos_ptr2 or int 0, int duration)"},
     {245, "fn_245", 1, -1, false, S::Dateien, G::Figur, ""},
     {246, "apply_effect_on_char", 4, 4, true, S::Katalog, G::Kampf, "(var src_fx_ptr, int set, int num, var char_ptr)"},
     {247, "fn_247", 2, -1, false, S::Dateien, G::Gegenstand, ""},
@@ -283,7 +295,8 @@ const FunctionInfo kFunctions[kFunctionCount] = {
     {266, "set_char_lvl", 2, 2, false, S::Katalog, G::Figur, "(var char_ptr, int lvl)"},
     {267, "char_teleport_to_pos", 3, 3, false, S::Katalog, G::Figur, "(var char_ptr, var position_ptr, int unknown)"},
     {268, "fn_268", 2, -1, false, S::Dateien, G::Dialog, ""},
-    {269, "load_dialog_by_number", 3, 3, false, S::Katalog, G::Dialog, "(var dialog_name_ptr_1, var dialog_name_ptr_2, int dialog number)"},
+    {269, "load_dialog_by_number", 3, 3, false, S::Katalog, G::Dialog,
+     "(var dialog_name_ptr_1, var dialog_name_ptr_2, int dialog number)"},
     {270, "fn_270", 0, -1, false, S::Dateien, G::Sonstiges, ""},
     {271, "fn_271", 2, -1, false, S::Dateien, G::Figur, ""},
     {272, "fn_272", 1, -1, false, S::Dateien, G::Sonstiges, ""},
@@ -301,7 +314,8 @@ const FunctionInfo kFunctions[kFunctionCount] = {
     {284, "set_sound_volume", 2, 2, false, S::Katalog, G::Ton, "(var sound_ptr, int volume)"},
     {285, "fn_285", 0, -1, false, S::Dateien, G::Sonstiges, ""},
     {286, "remove_effect", 1, 1, false, S::Katalog, G::Kampf, "(var effect_ptr)"},
-    {287, "set_input_sys_2_if_pos_occupied", 2, 2, false, S::Katalog, G::Sonstiges, "(var position_ptr, int boolean_val)"},
+    {287, "set_input_sys_2_if_pos_occupied", 2, 2, false, S::Katalog, G::Sonstiges,
+     "(var position_ptr, int boolean_val)"},
     {288, "fn_288", 2, -1, false, S::Dateien, G::Figur, ""},
     {289, "fn_289", -1, -1, false, S::Unbekannt, G::Sonstiges, ""},
     {290, "fn_290", 1, -1, true, S::Dateien, G::Sonstiges, ""},
@@ -318,7 +332,8 @@ const FunctionInfo kFunctions[kFunctionCount] = {
     {301, "fn_301", 1, -1, false, S::Dateien, G::Figur, ""},
     {302, "open_save_screen", 1, 1, false, S::Katalog, G::Sonstiges, "(var unknown_int_ptr)"},
     {303, "fn_303", 1, -1, false, S::Dateien, G::Sonstiges, ""},
-    {304, "char_unfollow_char", 1, 2, false, S::Katalog, G::Figur, "(var char_ptr) - to unfollow david or (var char1_ptr, var char2_ptr)"},
+    {304, "char_unfollow_char", 1, 2, false, S::Katalog, G::Figur,
+     "(var char_ptr) - to unfollow david or (var char1_ptr, var char2_ptr)"},
     {305, "char_follow_char", 2, 2, false, S::Katalog, G::Figur, "(var char1_ptr, var char2_ptr)"},
     {306, "fn_306", 2, -1, false, S::Dateien, G::Figur, ""},
     {307, "fn_307", 1, -1, false, S::Dateien, G::Sonstiges, ""},
@@ -331,7 +346,9 @@ const FunctionInfo kFunctions[kFunctionCount] = {
 
 }  // namespace
 
-const FunctionInfo* function_info(uint32_t number) { return number < kFunctionCount ? &kFunctions[number] : nullptr; }
+const FunctionInfo* function_info(uint32_t number) {
+    return number < kFunctionCount ? &kFunctions[number] : nullptr;
+}
 
 const FunctionInfo* find_function(const std::string& name) {
     for (const FunctionInfo& f : kFunctions)
@@ -341,23 +358,34 @@ const FunctionInfo* find_function(const std::string& name) {
 
 const char* function_group_name(FunctionGroup g) {
     switch (g) {
-    case FunctionGroup::Figur: return "Figur";
-    case FunctionGroup::Raum: return "Raum";
-    case FunctionGroup::Gegenstand: return "Gegenstand";
-    case FunctionGroup::Kampf: return "Kampf";
-    case FunctionGroup::Ton: return "Ton";
-    case FunctionGroup::Kamera: return "Kamera";
-    case FunctionGroup::Dialog: return "Dialog";
-    case FunctionGroup::Sonstiges: return "Sonstiges";
+        case FunctionGroup::Figur:
+            return "Figur";
+        case FunctionGroup::Raum:
+            return "Raum";
+        case FunctionGroup::Gegenstand:
+            return "Gegenstand";
+        case FunctionGroup::Kampf:
+            return "Kampf";
+        case FunctionGroup::Ton:
+            return "Ton";
+        case FunctionGroup::Kamera:
+            return "Kamera";
+        case FunctionGroup::Dialog:
+            return "Dialog";
+        case FunctionGroup::Sonstiges:
+            return "Sonstiges";
     }
     return "?";
 }
 
 const char* function_source_name(FunctionSource s) {
     switch (s) {
-    case FunctionSource::Katalog: return "Katalog";
-    case FunctionSource::Dateien: return "Dateien";
-    case FunctionSource::Unbekannt: return "unbekannt";
+        case FunctionSource::Katalog:
+            return "Katalog";
+        case FunctionSource::Dateien:
+            return "Dateien";
+        case FunctionSource::Unbekannt:
+            return "unbekannt";
     }
     return "?";
 }

@@ -24,7 +24,9 @@ using silver::test::check;
 
 namespace {
 
-ByteView view(const std::vector<uint8_t>& v) { return {v.data(), v.size()}; }
+ByteView view(const std::vector<uint8_t>& v) {
+    return {v.data(), v.size()};
+}
 
 std::string fmt(const char* f, double a, double b = 0, double c = 0, double d = 0) {
     char buf[256];
@@ -99,8 +101,7 @@ SILVER_TEST(scene_projection_synthetic) {
     // Punkt (100, 50, 0): q.rechts = -100, Tiefe 1000, f = 640 -> x = 320 + 64 = 384, y = 240 - 32 = 208.
     float px = 0, py = 0, d = 0;
     const bool projected = scene.project({100, 50, 0}, px, py, d);
-    check(projected && std::fabs(px - 384) < 1e-3f && std::fabs(py - 208) < 1e-3f &&
-              std::fabs(d - 1000) < 1e-3f,
+    check(projected && std::fabs(px - 384) < 1e-3f && std::fabs(py - 208) < 1e-3f && std::fabs(d - 1000) < 1e-3f,
           fmt("künstliche Kamera: (100,50,0) -> Pixel %.2f,%.2f Tiefe %.0f (erwartet 384,208, 1000)", px, py, d));
     const Vec3 c = scene.world_to_camera().transform({100, 50, 0});
     check(std::fabs(c.z - 1000) < 1e-3f && std::fabs(320 + 640 * c.x / c.z - 384) < 1e-3f &&
@@ -108,8 +109,7 @@ SILVER_TEST(scene_projection_synthetic) {
           "Kameraraum des Rasterers ergibt dieselbe Abbildung");
     float rx = 0, ry = 0;
     const bool rastered = raster_centroid(scene, {100, 50, 0}, 0, 0, 5, rx, ry);
-    check(rastered && std::fabs(rx - 384) < 0.6f &&
-              std::fabs(ry - 208) < 0.6f,
+    check(rastered && std::fabs(rx - 384) < 0.6f && std::fabs(ry - 208) < 0.6f,
           fmt("Rasterer zeichnet den Punkt bei %.2f,%.2f (erwartet 384,208)", rx, ry));
     // Figurenraum -> Welt: Fußpunkt (10,20,30), Blick 90 Grad: +z der Figur zeigt nach +x der Welt, +x der Figur
     // (ihre linke Seite) wird gespiegelt nach +z.
@@ -154,7 +154,8 @@ SILVER_TEST_DATA(scene_projection_room) {
         }
     }
     check(n > 100 && same == n, fmt("gno/boilarea: %.0f Bodenecken im Bild, %.0f gleich über Kameraraum (größte "
-                                     "Abweichung %.4f Pixel)", double(n), double(same), worst));
+                                    "Abweichung %.4f Pixel)",
+                                    double(n), double(same), worst));
     check(raster_n > 0 && raster_ok == raster_n,
           fmt("Rasterer trifft %.0f von %.0f Stichproben auf 0,6 Pixel", double(raster_ok), double(raster_n)));
 
@@ -239,8 +240,9 @@ SILVER_TEST_DATA(scene_occlusion) {
     check(behind.figure_pixels > 200 && behind.hidden_pixels == behind.figure_pixels,
           fmt("hinter dem Kessel: %.0f von %.0f Figurenpixeln verdeckt", double(behind.hidden_pixels),
               double(behind.figure_pixels)));
-    check(free_st.figure_pixels > 200 && free_st.hidden_pixels * 20 < free_st.figure_pixels,
-          fmt("auf freiem Boden: %.0f von %.0f verdeckt", double(free_st.hidden_pixels), double(free_st.figure_pixels)));
+    check(
+        free_st.figure_pixels > 200 && free_st.hidden_pixels * 20 < free_st.figure_pixels,
+        fmt("auf freiem Boden: %.0f von %.0f verdeckt", double(free_st.hidden_pixels), double(free_st.figure_pixels)));
     check(no_occ.hidden_pixels == 0, "ohne Verdeckung wird nichts verdeckt");
 
     // #3363: verdante/davhouse vor der Haustür. Die Kachel hat Lagen bei 8942 ("Hintergrund näher") und erst wieder
@@ -299,8 +301,8 @@ SILVER_TEST_DATA(scene_floor) {
             hit += floor_height_at(r2.data.geometry, fc.x, fc.z, fc.y, fy) && std::fabs(fy - fc.y) < 2;
         }
         check(n > 0 && hit * 100 >= n * 95,
-              std::string(name) +
-                  fmt(": %.0f von %.0f Bodenflächen finden sich über ihren Schwerpunkt wieder", double(hit), double(n)));
+              std::string(name) + fmt(": %.0f von %.0f Bodenflächen finden sich über ihren Schwerpunkt wieder",
+                                      double(hit), double(n)));
     }
 }
 
@@ -310,10 +312,10 @@ SILVER_TEST_DATA(scene_shadow_sprite) {
     SpriteSheet sheet = parse_sprite_sheet(view(f));
     check(sheet.format == SpriteFormat::Plain && sheet.frames.size() == 1, "shadow.spr: ein rohes Bild");
     SpriteImage img = decode_sprite(sheet, 0);
-    check(img.image.width == 256 && img.image.height == 128 && sheet.frames[0].left == -127 &&
-              sheet.frames[0].top == -63,
-          fmt("shadow.spr: %.0f x %.0f, links %.0f, oben %.0f", img.image.width, img.image.height, sheet.frames[0].left,
-              sheet.frames[0].top));
+    check(
+        img.image.width == 256 && img.image.height == 128 && sheet.frames[0].left == -127 && sheet.frames[0].top == -63,
+        fmt("shadow.spr: %.0f x %.0f, links %.0f, oben %.0f", img.image.width, img.image.height, sheet.frames[0].left,
+            sheet.frames[0].top));
     int other = 0;
     for (uint8_t p : img.image.pixels) other += p != 0 && (p < 40 || p > 47);
     check(other == 0, "shadow.spr: nur Werte 0 und 40 bis 47");
@@ -382,9 +384,10 @@ SILVER_TEST_DATA(scene_rooms) {
             if (h > hmax) hmax = h, hmax_room = rooms[i];
             seen += st.figure_pixels > st.hidden_pixels;
             ok += st.polygons > 0;
-            std::printf("     %s: Fuß %.0f,%.0f Tiefe %.0f, David %.0f Pixel hoch, %zu Figurenpixel, %zu verdeckt, %zu "
-                        "Schatten\n",
-                        rooms[i].c_str(), fx, fy, fd, h, st.figure_pixels, st.hidden_pixels, st.shadow_pixels);
+            std::printf(
+                "     %s: Fuß %.0f,%.0f Tiefe %.0f, David %.0f Pixel hoch, %zu Figurenpixel, %zu verdeckt, %zu "
+                "Schatten\n",
+                rooms[i].c_str(), fx, fy, fd, h, st.figure_pixels, st.hidden_pixels, st.shadow_pixels);
         } catch (const std::exception& e) {
             std::printf("     %s: Ausnahme %s\n", rooms[i].c_str(), e.what());
         }

@@ -27,7 +27,7 @@ std::vector<std::string> item_name_lines(const std::string& name) {
 }
 
 const OrbInfo kOrbs[8] = {
-    {"fireorb", 8, "F_MAGIC"},  {"iceorb", 12, "I_MAGIC"},   {"earthorb", 9, "E_MAGIC"},  {"lifeorb", 10, "LF_MAGIC"},
+    {"fireorb", 8, "F_MAGIC"},  {"iceorb", 12, "I_MAGIC"},  {"earthorb", 9, "E_MAGIC"},   {"lifeorb", 10, "LF_MAGIC"},
     {"timeorb", 15, "T_MAGIC"}, {"acidorb", 13, "A_MAGIC"}, {"lningorb", 11, "LN_MAGIC"}, {"lightorb", 14, "LT_MAGIC"},
 };
 
@@ -36,7 +36,9 @@ constexpr int kPortraitX = 22;  // Mitte des ersten Porträts
 constexpr int kPortraitY = 22;
 constexpr int kPortraitStep = 34;
 
-double fraction(int v, int max) { return max > 0 ? std::clamp(double(v) / max, 0.0, 1.0) : 0.0; }
+double fraction(int v, int max) {
+    return max > 0 ? std::clamp(double(v) / max, 0.0, 1.0) : 0.0;
+}
 }  // namespace
 
 int health_bar_frame(double f) {
@@ -58,7 +60,9 @@ int magic_bar_frame(double f) {
 Hud::Hud(const UiAssets& assets) : assets_(assets) {}
 
 // c_ports.spr: 22x30, links -10, oben -14
-Rect Hud::portrait_rect(int i) const { return {kPortraitX + i * kPortraitStep - 10, kPortraitY - 14, 22, 30}; }
+Rect Hud::portrait_rect(int i) const {
+    return {kPortraitX + i * kPortraitStep - 10, kPortraitY - 14, 22, 30};
+}
 
 HudAction Hud::update(const UiInput& in, const PartyView& party) {
     HudAction a;

@@ -25,7 +25,9 @@ using silver::test::check;
 
 namespace {
 
-ByteView view(const std::vector<uint8_t>& v) { return {v.data(), v.size()}; }
+ByteView view(const std::vector<uint8_t>& v) {
+    return {v.data(), v.size()};
+}
 
 std::string lower(std::string s) {
     for (char& c : s) c = c == '\\' ? '/' : char(std::tolower(static_cast<unsigned char>(c)));
@@ -68,8 +70,8 @@ SILVER_TEST_DATA(smacker_all) {
                 if (decoded == 0) first = dec.image().pixels, first_pal = dec.palette();
                 ++decoded;
                 max_unused = std::max(max_unused, dec.last_unused_bits());
-                if (dec.last_unused_bits() >= 32) throw std::runtime_error("Bitstrom geht nicht auf: Bild " +
-                                                                           std::to_string(dec.current_frame()));
+                if (dec.last_unused_bits() >= 32)
+                    throw std::runtime_error("Bitstrom geht nicht auf: Bild " + std::to_string(dec.current_frame()));
             }
             if (decoded != dec.frame_count()) throw std::runtime_error("Bildzahl");
             frames += size_t(decoded);
@@ -90,7 +92,8 @@ SILVER_TEST_DATA(smacker_all) {
                 const double frac = double(same) / double(first.size());
                 ring_min = std::min(ring_min, frac);
                 if (same >= same_last) ++ring_closer;
-                if (same == first.size()) ++ring_equal;
+                if (same == first.size())
+                    ++ring_equal;
                 else if (frac < 0.9 && ++ring_diff_shown <= 5)
                     std::printf("     Ringbild ungleich Bild 0: %s (%.1f %% gleich)\n", f.c_str(), 100.0 * frac);
             }
@@ -99,10 +102,11 @@ SILVER_TEST_DATA(smacker_all) {
             if (++bad <= 12) std::printf("     %s: %s\n", f.c_str(), e.what());
         }
     }
-    std::printf("     %zu Dateien, %zu Bilder, %zu mit Ringbild, %zu Paletten, Blöcke Mono %llu Voll %llu Leer %llu "
-                "Füllung %llu, größter Bitrest %zu\n",
-                files.size(), frames, ring, palettes, (unsigned long long)blocks[0], (unsigned long long)blocks[1],
-                (unsigned long long)blocks[2], (unsigned long long)blocks[3], max_unused);
+    std::printf(
+        "     %zu Dateien, %zu Bilder, %zu mit Ringbild, %zu Paletten, Blöcke Mono %llu Voll %llu Leer %llu "
+        "Füllung %llu, größter Bitrest %zu\n",
+        files.size(), frames, ring, palettes, (unsigned long long)blocks[0], (unsigned long long)blocks[1],
+        (unsigned long long)blocks[2], (unsigned long long)blocks[3], max_unused);
     check(files.size() == 362, "smk: 362 Dateien (" + std::to_string(files.size()) + ")");
     check(bad == 0, "smk: alle Bilder aller Dateien dekodiert (" + std::to_string(bad) + " Fehler)");
     check(versions.size() == 1 && versions.count(2), "smk: nur SMK2");
@@ -129,9 +133,12 @@ SILVER_TEST_DATA(smacker_known) {
         bool ring;
     };
     const Known known[] = {
-        {"intro/silver2.smk", 640, 480, 100, 40.0, true},     {"intro/boat2.smk", 224, 224, 550, 41.66, false},
-        {"intro/boxrlo.smk", 656, 240, 129, 41.66, false},    {"intro/eroom3.smk", 656, 240, 150, 41.66, false},
-        {"intro/outroa.smk", 640, 224, 2039, 41.66, false},   {"intro/spindown.smk", 640, 224, 110, 41.66, false},
+        {"intro/silver2.smk", 640, 480, 100, 40.0, true},
+        {"intro/boat2.smk", 224, 224, 550, 41.66, false},
+        {"intro/boxrlo.smk", 656, 240, 129, 41.66, false},
+        {"intro/eroom3.smk", 656, 240, 150, 41.66, false},
+        {"intro/outroa.smk", 640, 224, 2039, 41.66, false},
+        {"intro/spindown.smk", 640, 224, 110, 41.66, false},
         {"levels/gno/boilarea/boilbelt.smk", 72, 148, 12, 41.66, true},
     };
     for (const Known& k : known) {
@@ -309,7 +316,8 @@ SILVER_TEST_DATA(room_anims) {
             match_sum += frac;
             ++match_n;
             if (best && frac > 0) ++match_best;
-            if (frac >= 0.5) ++match_good;
+            if (frac >= 0.5)
+                ++match_good;
             else if (++match_low <= 8)
                 std::printf("     wenig gleich: %s %s bei %d,%d: %.0f %%%s\n", room.c_str(), a.name.c_str(), a.x, a.y,
                             100 * frac, best ? "" : " (Nachbarlage besser)");
@@ -321,11 +329,12 @@ SILVER_TEST_DATA(room_anims) {
         used += kv.second;
         if (!kv.second && ++unused_shown <= 40) std::printf("     ohne Aufruf: %s\n", kv.first.c_str());
     }
-    std::printf("     %zu Raumskripte, %zu Aufrufe play_2d_anim, %zu mit SMK im Raumordner, %zu mit Lage, %zu im "
-                "Hintergrund, %zu mit Raumpalette, Pixel gleich im Mittel %.0f %%, %zu von %zu über 50 %%; "
-                "%zu mit bester Lage; %zu von %zu Raum-SMK benutzt\n",
-                scripts, calls, resolved, with_pos, inside, same_pal, match_n ? 100.0 * match_sum / match_n : 0.0,
-                match_good, match_n, match_best, used, smk_used.size());
+    std::printf(
+        "     %zu Raumskripte, %zu Aufrufe play_2d_anim, %zu mit SMK im Raumordner, %zu mit Lage, %zu im "
+        "Hintergrund, %zu mit Raumpalette, Pixel gleich im Mittel %.0f %%, %zu von %zu über 50 %%; "
+        "%zu mit bester Lage; %zu von %zu Raum-SMK benutzt\n",
+        scripts, calls, resolved, with_pos, inside, same_pal, match_n ? 100.0 * match_sum / match_n : 0.0, match_good,
+        match_n, match_best, used, smk_used.size());
     // Jeder Raumordner einmal (list_rooms seit der Navigation ohne Doppelte für rep1.pak usw.).
     check(calls == 325 && resolved == calls && with_pos == calls,
           "room_anims: 325 Aufrufe play_2d_anim, alle mit SMK im Raumordner und SMACKER_X/Y davor");
@@ -351,8 +360,7 @@ SILVER_TEST_DATA(room_anim_occlusion_sets) {
         std::map<std::string, int> rects;
         for (const OcclusionSet& s : occ.sets) {
             char buf[64];
-            std::snprintf(buf, sizeof buf, "%d,%d %dx%d", s.tile_x * 32, s.tile_y * 32, s.tiles_w * 32,
-                          s.tiles_h * 32);
+            std::snprintf(buf, sizeof buf, "%d,%d %dx%d", s.tile_x * 32, s.tile_y * 32, s.tiles_w * 32, s.tiles_h * 32);
             ++rects[buf];
         }
         std::printf("     %s: %zu Sätze:", room.c_str(), occ.sets.size());
@@ -401,9 +409,10 @@ SILVER_TEST_DATA(room_anim_occlusion_sets) {
         }
         ++rooms_with_sets;
     }
-    std::printf("     %d Räume mit Sätzen, Rechtecke: %d genau Kachelumriss einer Animation, %d enthalten eine, "
-                "%d berühren eine, %d ohne Bezug; Satzzahl = Bildzahl: %d\n",
-                rooms_with_sets, relations[3], relations[2], relations[1], relations[0], frame_count_matches);
+    std::printf(
+        "     %d Räume mit Sätzen, Rechtecke: %d genau Kachelumriss einer Animation, %d enthalten eine, "
+        "%d berühren eine, %d ohne Bezug; Satzzahl = Bildzahl: %d\n",
+        rooms_with_sets, relations[3], relations[2], relations[1], relations[0], frame_count_matches);
     check(rooms_with_sets == 12, "Zusatzsätze in 12 Räumen");
     check(relations[0] == 0, "jedes Rechteck der Zusatzsätze berührt eine Raumanimation an ihrer Skriptlage");
     check(relations[3] >= 9, "mindestens 9 Rechtecke sind genau der Kachelumriss einer Raumanimation");

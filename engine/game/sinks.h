@@ -23,7 +23,8 @@ public:
     virtual ~AudioSink() = default;
     // play_loaded_sound (162): Tonnummer `number` (ab 1) aus Satz `set`, `loop` bei Modus -1. `has_pos`/`pos`:
     // Ort im Raum, falls das Skript einen nennt (Bedeutung des vierten Arguments vermutet).
-    virtual void play_sound(int32_t /*handle*/, int32_t /*set*/, int32_t /*number*/, bool /*loop*/, bool /*has_pos*/, const Vec3& /*pos*/) {}
+    virtual void play_sound(int32_t /*handle*/, int32_t /*set*/, int32_t /*number*/, bool /*loop*/, bool /*has_pos*/,
+                            const Vec3& /*pos*/) {}
     // Ton nach Dateiname unter sound/ ("fireball", ohne Endung), für Zauber (engine/game/magic.h), deren Töne
     // nicht über sfxdefs.sct laufen (Zuordnung nach Dateinamen, vermutet).
     virtual void play_file(int32_t /*handle*/, const std::string& /*name*/, bool /*has_pos*/, const Vec3& /*pos*/) {}
@@ -142,9 +143,11 @@ public:
 class DialogSink {
 public:
     virtual ~DialogSink() = default;
-    virtual void dialog_started(const std::string& /*event*/, const std::string& /*trigger*/, const std::string& /*topic*/) {}
+    virtual void dialog_started(const std::string& /*event*/, const std::string& /*trigger*/,
+                                const std::string& /*topic*/) {}
     // Neue Zeile: Antwortname, Sprecher, Sprachdatei (leer ohne Sprache).
-    virtual void dialog_line(const std::string& /*reply*/, const std::string& /*speaker*/, const std::string& /*speech*/) {}
+    virtual void dialog_line(const std::string& /*reply*/, const std::string& /*speaker*/,
+                             const std::string& /*speech*/) {}
     virtual void dialog_break(int32_t /*number*/) {}
     virtual void dialog_ended(const std::string& /*event*/) {}
 };

@@ -2,9 +2,9 @@
 
 #include "game/char_history.h"
 #include "game/char_script.h"
-#include "game/generators.h"
 #include "game/combat.h"
 #include "game/dialog_runner.h"
+#include "game/generators.h"
 #include "game/magic.h"
 #include "game/story.h"
 
@@ -136,7 +136,9 @@ std::vector<uint8_t> SaveAccess::save(const GameSession& s) {
     Writer w;
     w.u32(kSessionStateVersion);
     w.str(s.room_->name);
-    w.i32(s.room_->variant);  // Version 6: das geladene Archiv (das Raumfeld +4 kann sich seit dem Betreten geändert haben)
+    w.i32(
+        s.room_
+            ->variant);  // Version 6: das geladene Archiv (das Raumfeld +4 kann sich seit dem Betreten geändert haben)
     w.i64(s.tick_);
     w.i32(s.scroll_x_), w.i32(s.scroll_y_);
     w.b(s.force_scroll_);
@@ -379,7 +381,8 @@ void SaveAccess::load(GameSession& s, ByteView state) {
     }
 
     const uint32_t globals_n = r.u32();
-    if (globals_n != GameVars::kGlobalCount) throw std::runtime_error("Spielstand: Zahl der Spielvariablen passt nicht");
+    if (globals_n != GameVars::kGlobalCount)
+        throw std::runtime_error("Spielstand: Zahl der Spielvariablen passt nicht");
     std::vector<int32_t> globals(globals_n);
     for (int32_t& g : globals) g = r.i32();
     std::map<GameVars::ObjectKey, int32_t> objects;
@@ -563,12 +566,16 @@ void SaveAccess::load(GameSession& s, ByteView state) {
     if (has_magic) s.magic_->read_state(magic_state, true);
     // Kampf: nach den Figuren (Fighter::info kommt aus ihnen). Ältere Stände: Kämpfer neu anlegen.
     if (s.combat_) {
-        if (has_combat && combat_state.size) s.combat_->read_state(combat_state, true);
-        else s.combat_->rebuild_from_actors();
+        if (has_combat && combat_state.size)
+            s.combat_->read_state(combat_state, true);
+        else
+            s.combat_->rebuild_from_actors();
     }
     s.charscripts_->restore(lists);
-    if (version >= 8) s.generators_->read_state(gens_state, true);
-    else s.generators_->clear();
+    if (version >= 8)
+        s.generators_->read_state(gens_state, true);
+    else
+        s.generators_->clear();
     if (has_story) {
         s.story_->read_state(story_state, true);
     } else {
@@ -581,9 +588,15 @@ void SaveAccess::load(GameSession& s, ByteView state) {
         s.sinks_.audio->play_sound(kv.first, kv.second.set, kv.second.number, true, kv.second.has_pos, kv.second.pos);
 }
 
-std::vector<uint8_t> save_session(const GameSession& s) { return SaveAccess::save(s); }
-void load_session(GameSession& s, ByteView state) { SaveAccess::load(s, state); }
-bool can_save(const GameSession& s) { return SaveAccess::can_save(s); }
+std::vector<uint8_t> save_session(const GameSession& s) {
+    return SaveAccess::save(s);
+}
+void load_session(GameSession& s, ByteView state) {
+    SaveAccess::load(s, state);
+}
+bool can_save(const GameSession& s) {
+    return SaveAccess::can_save(s);
+}
 
 SaveGame capture_save(const GameSession& s, const std::string& name) {
     SaveGame g;
@@ -652,7 +665,7 @@ std::vector<uint8_t> encode_save(const SaveGame& g) {
     w.raw(tag("RSAV"));
     w.u32(kSaveVersion);
     w.u32(4);
-    auto section = [&](const char (&t)[5], const std::vector<uint8_t>& body) {
+    auto section = [&](const char(&t)[5], const std::vector<uint8_t>& body) {
         w.raw(tag(t));
         w.u32(uint32_t(body.size()));
         w.bytes.insert(w.bytes.end(), body.begin(), body.end());
@@ -674,7 +687,8 @@ std::vector<uint8_t> encode_save(const SaveGame& g) {
     section("SESS", g.session);
     Writer items;
     items.count(g.items.size());
-    for (const SaveItem& it : g.items) items.i32(it.owner), items.i32(it.type), items.i32(it.count), items.i32(it.charge), items.u32(it.flags);
+    for (const SaveItem& it : g.items)
+        items.i32(it.owner), items.i32(it.type), items.i32(it.count), items.i32(it.charge), items.u32(it.flags);
     section("ITEM", items.bytes);
     w.u32(crc32({w.bytes.data(), w.bytes.size()}));
     return w.bytes;
@@ -684,7 +698,8 @@ SaveGame decode_save(ByteView file, bool info_only) {
     if (file.size < 16) throw std::runtime_error("Spielstand: Datei zu kurz");
     if (file.read<uint32_t>(0) != tag("RSAV")) throw std::runtime_error("Spielstand: keine Spielstandsdatei (Kennung)");
     const uint32_t stored = file.read<uint32_t>(file.size - 4);
-    if (crc32(file.sub(0, file.size - 4)) != stored) throw std::runtime_error("Spielstand: Prüfsumme falsch (Datei beschädigt)");
+    if (crc32(file.sub(0, file.size - 4)) != stored)
+        throw std::runtime_error("Spielstand: Prüfsumme falsch (Datei beschädigt)");
     Reader r = make_reader(file.sub(0, file.size - 4));
     r.u32();
     SaveGame g;
@@ -720,7 +735,8 @@ SaveGame decode_save(ByteView file, bool info_only) {
         } else if (t == tag("ITEM")) {
             if (info_only) continue;
             g.items.resize(b.count(20));
-            for (SaveItem& it : g.items) it.owner = b.i32(), it.type = b.i32(), it.count = b.i32(), it.charge = b.i32(), it.flags = b.u32();
+            for (SaveItem& it : g.items)
+                it.owner = b.i32(), it.type = b.i32(), it.count = b.i32(), it.charge = b.i32(), it.flags = b.u32();
         }
         // Unbekannte Abschnitte: übergehen.
     }
@@ -742,7 +758,8 @@ std::string format_save_time(int64_t saved_at) {
 std::string format_play_time(int64_t ticks) {
     const int64_t s = ticks / kTicksPerSecond;
     char buf[32];
-    std::snprintf(buf, sizeof(buf), "%lld:%02lld:%02lld", (long long)(s / 3600), (long long)(s / 60 % 60), (long long)(s % 60));
+    std::snprintf(buf, sizeof(buf), "%lld:%02lld:%02lld", (long long)(s / 3600), (long long)(s / 60 % 60),
+                  (long long)(s % 60));
     return buf;
 }
 
@@ -768,10 +785,13 @@ SaveGame read_save_file(const std::string& path) {
 
 SaveStore::SaveStore(std::string dir, int slots) : dir_(std::move(dir)), slots_(slots < 1 ? 1 : slots) {}
 
-std::string SaveStore::default_dir() { return path_join(exe_directory(), "saves"); }
+std::string SaveStore::default_dir() {
+    return path_join(exe_directory(), "saves");
+}
 
 void SaveStore::check_slot(int slot) const {
-    if (slot < 0 || slot >= slots_) throw std::runtime_error("Spielstand: Platz " + std::to_string(slot + 1) + " gibt es nicht");
+    if (slot < 0 || slot >= slots_)
+        throw std::runtime_error("Spielstand: Platz " + std::to_string(slot + 1) + " gibt es nicht");
 }
 
 std::string SaveStore::path(int slot) const {
@@ -781,7 +801,9 @@ std::string SaveStore::path(int slot) const {
     return path_join(dir_, name);
 }
 
-bool SaveStore::exists(int slot) const { return file_exists(path(slot)); }
+bool SaveStore::exists(int slot) const {
+    return file_exists(path(slot));
+}
 
 SaveStore::Entry SaveStore::entry(int slot) const {
     Entry e;
@@ -807,10 +829,16 @@ std::vector<SaveStore::Entry> SaveStore::list() const {
     return out;
 }
 
-void SaveStore::write(int slot, const SaveGame& g) { write_save_file(path(slot), g); }
+void SaveStore::write(int slot, const SaveGame& g) {
+    write_save_file(path(slot), g);
+}
 
-SaveGame SaveStore::read(int slot) const { return read_save_file(path(slot)); }
+SaveGame SaveStore::read(int slot) const {
+    return read_save_file(path(slot));
+}
 
-bool SaveStore::remove(int slot) { return std::remove(path(slot).c_str()) == 0; }
+bool SaveStore::remove(int slot) {
+    return std::remove(path(slot).c_str()) == 0;
+}
 
 }  // namespace silver::game

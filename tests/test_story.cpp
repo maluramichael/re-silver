@@ -17,19 +17,19 @@
 #include "assets/game_data.h"
 #include "assets/script.h"
 #include "check.h"
+#include "core/file.h"
+#include "game/animation_set.h"
 #include "game/autopilot.h"
 #include "game/char_script.h"
 #include "game/combat.h"
-#include "core/file.h"
-#include "game/animation_set.h"
 #include "game/dialog_runner.h"
 #include "game/game_session.h"
 #include "game/items_data.h"
 #include "game/items_system.h"
-#include "gamedata/game_database.h"
 #include "game/savegame.h"
 #include "game/shell_flow.h"
 #include "game/story.h"
+#include "gamedata/game_database.h"
 #include "script/game_vars.h"
 #include "script/vm.h"
 #include "world/exits.h"
@@ -40,8 +40,12 @@ using silver::test::check;
 
 namespace {
 
-std::string num(long long n) { return std::to_string(n); }
-std::string zone_of(const std::string& room) { return room.substr(0, room.find('/')); }
+std::string num(long long n) {
+    return std::to_string(n);
+}
+std::string zone_of(const std::string& room) {
+    return room.substr(0, room.find('/'));
+}
 
 uint32_t global_index(const char* name) {
     for (uint32_t b = 0; b < GameVars::kGlobalCount; ++b)
@@ -101,8 +105,9 @@ struct ScriptWalk {
         for (size_t i = 0; i < e.items.size(); ++i) {
             const ScriptExprItem& it = e.items[i];
             if (i + 2 < e.items.size() && it.kind == ScriptItemKind::Operand &&
-                it.operand.kind == ScriptOperandKind::GameVar && it.operand.value == 2 && it.operand.b == compare_global &&
-                e.items[i + 1].kind == ScriptItemKind::Compare && e.items[i + 2].kind == ScriptItemKind::Int)
+                it.operand.kind == ScriptOperandKind::GameVar && it.operand.value == 2 &&
+                it.operand.b == compare_global && e.items[i + 1].kind == ScriptItemKind::Compare &&
+                e.items[i + 2].kind == ScriptItemKind::Int)
                 compared.insert(e.items[i + 2].value);
             if (it.kind == ScriptItemKind::Operand) operand(it.operand);
             for (const ScriptExpr& r : it.rhs) expr(r);
@@ -167,15 +172,17 @@ SILVER_TEST_DATA(story_prologue) {
     GameData data(game_dir);
     GameSession s(data);
     s.new_game();
-    check(s.room().name == "verdante/dockside" && s.party().empty(), "neues Spiel: Vorspiel in verdante/dockside, noch ohne David");
+    check(s.room().name == "verdante/dockside" && s.party().empty(),
+          "neues Spiel: Vorspiel in verdante/dockside, noch ohne David");
     Driver d(s);
     const bool home = d.run(4000, [&] { return s.room().name == GameSession::kHomeRoom; });
     check(home, "Vorspiel endet per 230 in verdante/davhouse (" + d.path() + ", Takt " + num(s.ticks()) + ")");
     const Actor* david = s.primary_actor();
     check(david && lower_ascii(david->id) == "hdavid" && david->handle_id == 65536 && s.party().size() == 1,
           "davhouse act1 legt David an, er ist primärer Held");
-    check(s.vars().scene_field("verdante/davhouse", GameVars::kRoomState) == 1 && s.exit_blocked(0) && s.exit_blocked(1),
-          "davhouse Zustand 1 (act1), Ausgänge 0 und 1 gesperrt");
+    check(
+        s.vars().scene_field("verdante/davhouse", GameVars::kRoomState) == 1 && s.exit_blocked(0) && s.exit_blocked(1),
+        "davhouse Zustand 1 (act1), Ausgänge 0 und 1 gesperrt");
     check(s.vars().scene_field("verdante/dockside", GameVars::kRoomState) == 2 &&
               s.vars().scene_field("verdante/dockside", 4) == 1,
           "dockside on_exit: Zustand 2 und Variante rep1 für den nächsten Besuch");
@@ -197,7 +204,8 @@ SILVER_TEST_DATA(story_variants) {
             std::unique_ptr<Room> room = load_room(data, levels, r, n);
             const std::string want = "rep" + num(n) + ".pak";
             const std::string got = lower(room->pak_path);
-            if (room->variant == n && got.size() >= want.size() && got.compare(got.size() - want.size(), want.size(), want) == 0)
+            if (room->variant == n && got.size() >= want.size() &&
+                got.compare(got.size() - want.size(), want.size(), want) == 0)
                 ++ok;
         }
     }
@@ -246,8 +254,9 @@ SILVER_TEST_DATA(story_zones) {
         list += " " + r;
     }
     std::printf("     Räume mit global_zone_type:%s\n", list.c_str());
-    check(rooms >= 9 && ok == rooms, "Klickflächen: " + num(ok) + " von " + num(rooms) +
-                                         " Räumen mit global_zone_type-Vergleich haben eine Fläche (Low-Byte 4) dieser Art");
+    check(rooms >= 9 && ok == rooms,
+          "Klickflächen: " + num(ok) + " von " + num(rooms) +
+              " Räumen mit global_zone_type-Vergleich haben eine Fläche (Low-Byte 4) dieser Art");
     std::unique_ptr<Room> boil = load_room(data, levels, "gno/boilarea");
     check(boil->zones.empty(), "gno/boilarea (fragt global_zone_type nicht ab) hat keine Klickfläche");
 }
@@ -268,8 +277,10 @@ SILVER_TEST_DATA(story_reach) {
             std::unique_ptr<Room> room = load_room(data, levels, r, v);
             for (const RoomExit& e : room->exits) {
                 if (e.target.empty()) continue;
-                if (v == 0) main_targets.insert(e.target);
-                else if (!main_targets.count(e.target)) ++variant_edges;
+                if (v == 0)
+                    main_targets.insert(e.target);
+                else if (!main_targets.count(e.target))
+                    ++variant_edges;
                 edges[r].insert(e.target);
             }
             if (v != 0 || !room->has_script) continue;
@@ -300,8 +311,8 @@ SILVER_TEST_DATA(story_reach) {
         ++in_table;
         if (!seen.count(r)) ++lost, missing += " " + r;
     }
-    std::printf("     %zu Skript-Raumwechsel (230, 193), %zu Ausgänge nur in Varianten; unerreichbar:%s\n", script_edges,
-                variant_edges, missing.c_str());
+    std::printf("     %zu Skript-Raumwechsel (230, 193), %zu Ausgänge nur in Varianten; unerreichbar:%s\n",
+                script_edges, variant_edges, missing.c_str());
     check(lost == 2 && missing == " lmetalon/boarbod2 rain/cloud_rd",
           "Erreichbarkeit vom Vorspiel: " + num(in_table - lost) + " von " + num(in_table) +
               " Räumen aus levels.sct, unerreichbar nur" + missing);
@@ -378,13 +389,14 @@ SILVER_TEST_DATA(story_probes) {
         if (ok) reached.insert(p.zone);
         if (!ok && s.primary_actor()) {
             const Actor& h = *s.primary_actor();
-            std::printf("     Held: HP %d, tot %d, im Kampf %d, Ausgang %d, Weg %zu\n", int(h.hp), int(h.dead), int(h.engaged),
-                        h.pending_exit, h.path.size());
+            std::printf("     Held: HP %d, tot %d, im Kampf %d, Ausgang %d, Weg %zu\n", int(h.hp), int(h.dead),
+                        int(h.engaged), h.pending_exit, h.path.size());
         }
         check(ok, std::string(p.zone) + ": " + p.room + " Zustand " + num(p.state) + " (" + p.how + "): " + d.path() +
                       " nach " + num(s.ticks()) + " Takten" + (mv.empty() ? "" : ", Filme:" + mv));
         if (std::string(p.zone) == "haven")
-            check(d.movies.size() == 1 && d.movies[0] == "intro/boat2.smk", "gno/teleroom spielt BOAT2 vor dem Wechsel");
+            check(d.movies.size() == 1 && d.movies[0] == "intro/boat2.smk",
+                  "gno/teleroom spielt BOAT2 vor dem Wechsel");
     }
     check(reached.size() == 13, "alle 13 Gebiete über einen Probe-Übergang erreicht (" + num(reached.size()) + ")");
 }
@@ -447,7 +459,8 @@ SILVER_TEST_DATA(story_movies_end) {
     Driver d(s);
     d.auto_movies = false;
     d.run(600, [&] { return !s.story().movie().empty(); });
-    check(s.story().movie() == "intro/out2.avi" && sink.movies.size() == 1, "e_onship: Film intro/out2.avi über MovieSink");
+    check(s.story().movie() == "intro/out2.avi" && sink.movies.size() == 1,
+          "e_onship: Film intro/out2.avi über MovieSink");
     const uint32_t active = global_index("MovieActive");
     const int64_t t0 = s.ticks();
     const uint64_t h0 = s.state_hash();
@@ -469,7 +482,8 @@ SILVER_TEST_DATA(story_movies_end) {
     }
     std::sort(pcs.begin(), pcs.end());
     check(halted == 2 && pcs == std::vector<int32_t>{4, 5, 7} && s.vm().data_var(5) == 0,
-          "Listen: David und der zweite Gefährte am Ende, der erste wartet auf Wort 5 (Handschlag über die Wörter 5 bis 9)");
+          "Listen: David und der zweite Gefährte am Ende, der erste wartet auf Wort 5 (Handschlag über die Wörter 5 "
+          "bis 9)");
     check(d.movies.size() == 1 && d.movies[0] == "intro/outcomp.avi", "danach Film intro/outcomp.avi");
     check(s.story().ended() && sink.ended == 1, "end_game (38) meldet das Ende über MovieSink");
     const int64_t t1 = s.ticks();
@@ -489,7 +503,8 @@ SILVER_TEST_DATA(story_map) {
         Arrival a;
         if (r->exit(m.entry) && find_arrival(r->walk, m.entry, a)) ++ok;
     }
-    check(places.size() == 29 && ok == 29, "Karte: 29 Orte, Wort 2 ist bei allen ein Ausgang mit Türsatz (" + num(ok) + ")");
+    check(places.size() == 29 && ok == 29,
+          "Karte: 29 Orte, Wort 2 ist bei allen ein Ausgang mit Türsatz (" + num(ok) + ")");
     int turt = -1, camp = -1;
     for (size_t i = 0; i < places.size(); ++i) {
         if (places[i].room == "winter/turt") turt = int(i);
@@ -512,7 +527,8 @@ SILVER_TEST_DATA(story_map) {
     Arrival a;
     const Actor* p = s.primary_actor();
     const bool at_door = p && find_arrival(s.room().walk, places[size_t(turt)].entry, a) &&
-                         std::fabs(p->position.x - a.start.x) + std::fabs(p->position.z - a.start.z) < 100 && !p->path.empty();
+                         std::fabs(p->position.x - a.start.x) + std::fabs(p->position.z - a.start.z) < 100 &&
+                         !p->path.empty();
     check(at_door, "Ankunft am Ausgang " + num(places[size_t(turt)].entry) + " aus map.sct (Türsatz B, geht nach C)");
 }
 
@@ -596,7 +612,8 @@ SILVER_TEST_DATA(story_final_battles) {
     d.run(30000, [&] { return s.story().ended(); });
     check(s.story().ended(), "Abspann erreicht, zuletzt " + s.room().name + " nach " + num(d.n) + " Takten");
     const std::string way = d.path();
-    check(way.find("palace/s_throne > palace/nether > outro/e_throne") == 0 && way.find("outro/e_onship") != std::string::npos,
+    check(way.find("palace/s_throne > palace/nether > outro/e_throne") == 0 &&
+              way.find("outro/e_onship") != std::string::npos,
           "Weg: " + way);
     check(apocalypse_hp >= 0, "Apocalypse gekämpft, während der Spieler führt");
 }

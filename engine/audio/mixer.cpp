@@ -281,8 +281,10 @@ void Mixer::render(int16_t* out, size_t frames) {
         } catch (const std::exception&) {
             alive = false;  // kaputter Stream: Stimme verstummt, der Rest spielt weiter
         }
-        if (alive) ++i;
-        else voices_.erase(voices_.begin() + std::ptrdiff_t(i));
+        if (alive)
+            ++i;
+        else
+            voices_.erase(voices_.begin() + std::ptrdiff_t(i));
     }
     for (size_t i = 0; i < frames * 2; ++i) {
         const float s = std::floor(mix_[i] * master_ + 0.5f);

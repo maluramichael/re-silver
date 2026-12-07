@@ -23,7 +23,9 @@ using silver::test::check;
 
 namespace {
 
-ByteView view(const std::vector<uint8_t>& v) { return {v.data(), v.size()}; }
+ByteView view(const std::vector<uint8_t>& v) {
+    return {v.data(), v.size()};
+}
 
 float dist(const Vec3& a, const Vec3& b) {
     const float dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
@@ -137,7 +139,8 @@ SILVER_TEST_DATA(navigation_boilarea) {
     // Fläche 1638: 0x11000103, 1639: 0x00001003, 1640: 0x22010a03
     check(by_exit.count(1) && by_exit[1].target == "gno/boilintr" && by_exit[1].target_exit == 0 &&
               by_exit[1].record == 1,
-          "Ausgang 1 führt nach gno/boilintr, Ankunft dort Ausgang 0 (Skript: set_scene_overwrite_act(gno, boilintr, 1))");
+          "Ausgang 1 führt nach gno/boilintr, Ankunft dort Ausgang 0 (Skript: set_scene_overwrite_act(gno, boilintr, "
+          "1))");
     check(by_exit.count(0) && by_exit[0].target == "gno/screen1" && by_exit[2].target == "gno/goingdwn" &&
               by_exit[2].target_exit == 1,
           "Ausgang 0 nach gno/screen1, Ausgang 2 nach gno/goingdwn (Ausgang 1)");
@@ -150,7 +153,8 @@ SILVER_TEST_DATA(navigation_boilarea) {
     if (hit.hit) {
         float sx, sy, depth;
         proj.project(hit.point, sx, sy, depth);
-        check(std::fabs(sx - 120.5f) < 0.5f && std::fabs(sy - 250.5f) < 0.5f, "Trefferpunkt projiziert zurück auf den Pixel");
+        check(std::fabs(sx - 120.5f) < 0.5f && std::fabs(sy - 250.5f) < 0.5f,
+              "Trefferpunkt projiziert zurück auf den Pixel");
         check(std::fabs(mesh.height_at(hit.floor, hit.point.x, hit.point.z) - hit.point.y) < 0.5f,
               "Bodenhöhe am Treffer = Treffer-y");
     }
@@ -185,17 +189,20 @@ SILVER_TEST_DATA(navigation_script_points) {
             const int f = mesh.floor_at(p.x, p.z, p.y);
             if (f >= 0 && std::fabs(mesh.height_at(f, p.x, p.z) - p.y) < 30) ++on_floor;
             Vec3 g;
-            if (mesh.ground(p, g) && dist(g, p) < 100) ++near_floor;
+            if (mesh.ground(p, g) && dist(g, p) < 100)
+                ++near_floor;
             else if (points - near_floor <= 40)
                 std::printf("     %s: Ziel %.0f %.0f %.0f, nächster Boden %.0f entfernt\n", room.c_str(), p.x, p.y, p.z,
                             dist(g, p));
         }
     }
-    std::printf("     %zu feste Punkte in %zu Räumen: auf einem Boden (Höhe auf 30 genau) %zu, näher als 100 %zu\n", points,
-                rooms_with, on_floor, near_floor);
+    std::printf("     %zu feste Punkte in %zu Räumen: auf einem Boden (Höhe auf 30 genau) %zu, näher als 100 %zu\n",
+                points, rooms_with, on_floor, near_floor);
     check(points > 100 && on_floor * 100 >= points * 80,
           "char_walk_to/create_waypoint: mindestens 80 % der festen Ziele liegen auf einem Boden");
-    check(near_floor * 100 >= points * 85, "85 % der festen Ziele liegen höchstens 100 Einheiten neben einem Boden (Rest meist verdante/dockside: Wegpunkte 1000 bis 2100 über dem Boden, vermutet Flugwege)");
+    check(near_floor * 100 >= points * 85,
+          "85 % der festen Ziele liegen höchstens 100 Einheiten neben einem Boden (Rest meist verdante/dockside: "
+          "Wegpunkte 1000 bis 2100 über dem Boden, vermutet Flugwege)");
 }
 
 SILVER_TEST_DATA(navigation_all_rooms) {
@@ -372,7 +379,8 @@ SILVER_TEST_DATA(navigation_all_rooms) {
                         }
                     }
                     const bool ends = dist(path.points.front(), a) < 1 && dist(path.points.back(), b) < 1;
-                    if (bad == 0 && ends) ++path_valid;
+                    if (bad == 0 && ends)
+                        ++path_valid;
                     else if (path_bad_samples < 5)
                         std::printf("     Pfad %s/%s/%s: %zu Proben neben dem Korridor, Enden %s\n", zone.c_str(),
                                     room.c_str(), name.c_str(), bad, ends ? "ok" : "falsch");
@@ -430,13 +438,15 @@ SILVER_TEST_DATA(navigation_all_rooms) {
     for (const std::string& m : missing_targets) std::printf("     Ziel fehlt: %s\n", m.c_str());
 
     std::printf("     %zu PAK, Flächen %zu (Ebene passt %zu, n.v+d=0 %zu)\n", rooms, faces, plane_ok, plane_d_ok);
-    std::printf("     Übergänge %zu (auf beiden Böden %zu), Stufen %zu (Kanten auf den Böden %zu), Randkanten %zu "
-                "(Länge passt %zu)\n",
-                portals, portal_ok, steps, step_ok, boundaries, boundary_len_ok);
-    std::printf("     zusammenhängend %zu, Strahl Bildmitte %zu von %zu, Raster %zu von %zu (Rückprojektion falsch %zu)\n",
-                single_component, ray_center_hit, ray_rooms, ray_grid_hit, ray_grid, roundtrip_bad);
-    std::printf("     Klick auf sichtbare Bodenmitten: %zu von %zu treffen, Räume mit Treffer %zu\n", pick_ok, pick_tests,
-                pick_rooms);
+    std::printf(
+        "     Übergänge %zu (auf beiden Böden %zu), Stufen %zu (Kanten auf den Böden %zu), Randkanten %zu "
+        "(Länge passt %zu)\n",
+        portals, portal_ok, steps, step_ok, boundaries, boundary_len_ok);
+    std::printf(
+        "     zusammenhängend %zu, Strahl Bildmitte %zu von %zu, Raster %zu von %zu (Rückprojektion falsch %zu)\n",
+        single_component, ray_center_hit, ray_rooms, ray_grid_hit, ray_grid, roundtrip_bad);
+    std::printf("     Klick auf sichtbare Bodenmitten: %zu von %zu treffen, Räume mit Treffer %zu\n", pick_ok,
+                pick_tests, pick_rooms);
     std::printf("     Wege %zu, gefunden %zu, gültig %zu\n", path_tests, path_found, path_valid);
     std::printf("     Ausgänge %zu, Zielraum vorhanden %zu, Zielausgang vorhanden %zu, Gegenrichtung %zu von %zu\n",
                 exits, exit_room_ok, exit_door_ok, reciprocal, reciprocal_tested);
@@ -452,12 +462,15 @@ SILVER_TEST_DATA(navigation_all_rooms) {
     check(boundary_len_ok * 100 >= boundaries * 99, "Randkanten: Längenfeld = Kantenlänge (99 %)");
     check(record_unique == rooms, "Türsatz-Index der Türflächen je Raum eindeutig");
     // Die Bildmitte liegt oft auf Möbeln oder Wänden: Böden sind dort ausgespart (Bilder in docs/module-navigation.md).
-    check(ray_center_hit * 100 >= ray_rooms * 35, "Strahl durch die Bildmitte trifft in mindestens 35 % der Räume den Boden");
+    check(ray_center_hit * 100 >= ray_rooms * 35,
+          "Strahl durch die Bildmitte trifft in mindestens 35 % der Räume den Boden");
     check(pick_tests > 0 && pick_ok == pick_tests && pick_rooms == ray_rooms,
           "Strahl durch den Pixel jeder sichtbaren Bodenmitte trifft einen Boden (nicht dahinter), in allen Räumen");
     check(roundtrip_bad == 0, "Bodentreffer projizieren auf ihren Pixel zurück");
-    check(path_found == path_tests && path_valid == path_tests, "Wegsuche: verbundene Pfade in jedem Raum (weitestes Paar und bis zu 40 Zufallspaare)");
-    check(exits > 700 && missing_targets.size() <= 1, "Ausgänge zeigen auf existierende Räume (Ausnahme winter/turt -> inturt)");
+    check(path_found == path_tests && path_valid == path_tests,
+          "Wegsuche: verbundene Pfade in jedem Raum (weitestes Paar und bis zu 40 Zufallspaare)");
+    check(exits > 700 && missing_targets.size() <= 1,
+          "Ausgänge zeigen auf existierende Räume (Ausnahme winter/turt -> inturt)");
     check(exit_door_ok * 100 >= exit_room_ok * 95, "Zielausgang existiert im Zielraum (95 %)");
     check(reciprocal * 100 >= reciprocal_tested * 85, "Ausgänge führen meist zurück (85 %)");
     check(arrive_on_floor * 100 >= exit_door_ok * 95, "Ankunftspunkt liegt auf einem Boden des Zielraums (95 %)");

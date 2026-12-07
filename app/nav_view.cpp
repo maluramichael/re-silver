@@ -21,7 +21,9 @@
 namespace silver {
 namespace {
 
-uint32_t blend(uint32_t a, uint32_t b) { return ((a >> 1) & 0x7f7f7f) + ((b >> 1) & 0x7f7f7f); }
+uint32_t blend(uint32_t a, uint32_t b) {
+    return ((a >> 1) & 0x7f7f7f) + ((b >> 1) & 0x7f7f7f);
+}
 
 void put(Surface& s, int x, int y, uint32_t c) {
     if (x >= 0 && y >= 0 && x < s.width() && y < s.height()) s.pixels()[size_t(y) * s.width() + x] = c;
@@ -67,10 +69,12 @@ void fill(Surface& s, const std::vector<ScreenPt>& p, uint32_t color) {
         xs.clear();
         const float fy = y + 0.5f;
         for (size_t i = 0, j = p.size() - 1; i < p.size(); j = i++)
-            if ((p[i].y > fy) != (p[j].y > fy)) xs.push_back(p[i].x + (fy - p[i].y) * (p[j].x - p[i].x) / (p[j].y - p[i].y));
+            if ((p[i].y > fy) != (p[j].y > fy))
+                xs.push_back(p[i].x + (fy - p[i].y) * (p[j].x - p[i].x) / (p[j].y - p[i].y));
         std::sort(xs.begin(), xs.end());
         for (size_t k = 0; k + 1 < xs.size(); k += 2) {
-            const int a = std::max(0, int(std::ceil(xs[k] - 0.5f))), b = std::min(s.width() - 1, int(std::floor(xs[k + 1] - 0.5f)));
+            const int a = std::max(0, int(std::ceil(xs[k] - 0.5f))),
+                      b = std::min(s.width() - 1, int(std::floor(xs[k + 1] - 0.5f)));
             uint32_t* row = s.pixels() + size_t(y) * s.width();
             for (int x = a; x <= b; ++x) row[x] = blend(row[x], color);
         }
@@ -110,9 +114,9 @@ std::unique_ptr<NavRoom> load_room(const GameData& data, const LevelTable& level
     for (const RoomExit& e : r->exits) {
         float sx = 0, sy = 0, z = 0;
         r->proj.project(e.walk_to, sx, sy, z);
-        log_line("  Ausgang %d (Fläche %u, Türsatz %d) -> %s Ausgang %d, Laufziel %.0f %.0f %.0f (Bild %.0f, %.0f)", e.exit,
-                 e.face, e.record, e.target.empty() ? "?" : e.target.c_str(), e.target_exit, e.walk_to.x, e.walk_to.y,
-                 e.walk_to.z, sx, sy);
+        log_line("  Ausgang %d (Fläche %u, Türsatz %d) -> %s Ausgang %d, Laufziel %.0f %.0f %.0f (Bild %.0f, %.0f)",
+                 e.exit, e.face, e.record, e.target.empty() ? "?" : e.target.c_str(), e.target_exit, e.walk_to.x,
+                 e.walk_to.y, e.walk_to.z, sx, sy);
     }
     return r;
 }
@@ -170,7 +174,8 @@ public:
                 target_ = room_->exits[i].walk_to;
                 has_target_ = true;
                 plan();
-                log_line("Klick %d,%d auf Ausgang %d -> %s", sx, sy, room_->exits[i].exit, room_->exits[i].target.c_str());
+                log_line("Klick %d,%d auf Ausgang %d -> %s", sx, sy, room_->exits[i].exit,
+                         room_->exits[i].target.c_str());
                 return;
             }
         }
@@ -184,8 +189,8 @@ public:
         }
         target_ = hit.point;
         has_target_ = true;
-        log_line("Klick %d,%d (Hintergrund %d,%d): Boden %d bei %.1f %.1f %.1f, Bodenhöhe dort %.1f", sx, sy, sx + scroll_x_,
-                 sy + scroll_y_, hit.floor, hit.point.x, hit.point.y, hit.point.z,
+        log_line("Klick %d,%d (Hintergrund %d,%d): Boden %d bei %.1f %.1f %.1f, Bodenhöhe dort %.1f", sx, sy,
+                 sx + scroll_x_, sy + scroll_y_, hit.floor, hit.point.x, hit.point.y, hit.point.z,
                  room_->mesh.height_at(hit.floor, hit.point.x, hit.point.z));
         plan();
     }
@@ -271,7 +276,7 @@ public:
         s.blit(pak.background.image, pak.background.palette, -scroll_x_, -scroll_y_);
         const NavMesh& mesh = room_->mesh;
         if (show_walk_) {
-            static const uint32_t tints[6] = {rgb(40, 220, 60), rgb(40, 200, 200), rgb(160, 230, 40),
+            static const uint32_t tints[6] = {rgb(40, 220, 60),  rgb(40, 200, 200), rgb(160, 230, 40),
                                               rgb(40, 140, 230), rgb(200, 200, 40), rgb(230, 120, 200)};
             for (const NavFloor& f : mesh.floors()) {
                 std::vector<ScreenPt> p;
@@ -285,8 +290,10 @@ public:
                     line(s, p[j].x, p[j].y, p[i].x, p[i].y, rgb(20, 120, 20));
             }
             const RoomGeometry& g = room_->rd.geometry;
-            for (const WalkBoundary& b : room_->walk.boundaries) seg(s, g.vertices[b.v0], g.vertices[b.v1], rgb(220, 40, 40), 1);
-            for (const WalkPortal& p : room_->walk.portals) seg(s, g.vertices[p.v0], g.vertices[p.v1], rgb(120, 220, 255), 1);
+            for (const WalkBoundary& b : room_->walk.boundaries)
+                seg(s, g.vertices[b.v0], g.vertices[b.v1], rgb(220, 40, 40), 1);
+            for (const WalkPortal& p : room_->walk.portals)
+                seg(s, g.vertices[p.v0], g.vertices[p.v1], rgb(120, 220, 255), 1);
             for (size_t k = 0; k < mesh.links().size(); ++k)
                 for (const NavLink& l : mesh.links()[k])
                     if (l.step) seg(s, l.a, l.b, rgb(255, 150, 30), 2);
@@ -312,7 +319,8 @@ public:
             mark(s, arrival_.start, 4, rgb(60, 60, 255));
         }
         if (path_.found)
-            for (size_t i = 1; i < path_.points.size(); ++i) seg(s, path_.points[i - 1], path_.points[i], rgb(255, 255, 0), 3);
+            for (size_t i = 1; i < path_.points.size(); ++i)
+                seg(s, path_.points[i - 1], path_.points[i], rgb(255, 255, 0), 3);
         for (const Vec3& p : path_.points) mark(s, p, 2, rgb(255, 160, 0));
         if (has_start_) mark(s, start_, 5, rgb(255, 255, 255)), mark(s, start_, 3, rgb(0, 0, 0));
         if (has_target_) mark(s, target_, 5, rgb(255, 255, 0)), mark(s, target_, 3, rgb(255, 0, 0));

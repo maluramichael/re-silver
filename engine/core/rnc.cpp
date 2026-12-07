@@ -9,7 +9,9 @@ namespace {
 uint32_t be32(ByteView v, size_t at) {
     return (uint32_t(v[at]) << 24) | (uint32_t(v[at + 1]) << 16) | (uint32_t(v[at + 2]) << 8) | v[at + 3];
 }
-uint16_t be16(ByteView v, size_t at) { return uint16_t((v[at] << 8) | v[at + 1]); }
+uint16_t be16(ByteView v, size_t at) {
+    return uint16_t((v[at] << 8) | v[at + 1]);
+}
 
 // Bitstrom der Methode 1: Bits werden vom niederwertigen Ende aus 16-Bit-Wörtern (little-endian) gelesen.
 // Der Puffer hält immer mindestens 16 Bit; seine oberen 16 Bit sind das zuletzt geladene Wort ab word_pos_.
@@ -42,7 +44,8 @@ public:
     }
 
     void copy_literals(std::vector<uint8_t>& out, size_t n) {
-        if (word_pos_ > data_.size || n > data_.size - word_pos_) throw std::runtime_error("RNC: Literale hinter dem Ende");
+        if (word_pos_ > data_.size || n > data_.size - word_pos_)
+            throw std::runtime_error("RNC: Literale hinter dem Ende");
         out.insert(out.end(), data_.data + word_pos_, data_.data + word_pos_ + n);
         word_pos_ += n;
         count_ -= 16;
@@ -157,7 +160,8 @@ std::vector<uint8_t> rnc_unpack(ByteView data) {
     RncHeader h = read_rnc_header(data);
     if (h.method != 1) throw std::runtime_error("RNC: Methode " + std::to_string(h.method) + " nicht unterstützt");
     ByteView packed = data.sub(kRncHeaderSize, h.packed_size);
-    if (rnc_crc(packed.data, packed.size) != h.packed_crc) throw std::runtime_error("RNC: CRC der gepackten Daten falsch");
+    if (rnc_crc(packed.data, packed.size) != h.packed_crc)
+        throw std::runtime_error("RNC: CRC der gepackten Daten falsch");
 
     std::vector<uint8_t> out;
     out.reserve(h.unpacked_size);
@@ -188,7 +192,8 @@ std::vector<uint8_t> rnc_unpack(ByteView data) {
         }
     }
     if (out.size() != h.unpacked_size) throw std::runtime_error("RNC: Größe stimmt nicht");
-    if (rnc_crc(out.data(), out.size()) != h.unpacked_crc) throw std::runtime_error("RNC: CRC der entpackten Daten falsch");
+    if (rnc_crc(out.data(), out.size()) != h.unpacked_crc)
+        throw std::runtime_error("RNC: CRC der entpackten Daten falsch");
     return out;
 }
 

@@ -50,27 +50,36 @@ bool parse_bool(const std::string& v, bool& out) {
 
 const char* dialogue_name(Settings::Dialogue d) {
     switch (d) {
-    case Settings::Dialogue::Text: return "text";
-    case Settings::Dialogue::Speech: return "sprache";
-    case Settings::Dialogue::Both: return "beides";
+        case Settings::Dialogue::Text:
+            return "text";
+        case Settings::Dialogue::Speech:
+            return "sprache";
+        case Settings::Dialogue::Both:
+            return "beides";
     }
     return "beides";
 }
 
 const char* aspect_name(Settings::Aspect a) {
     switch (a) {
-    case Settings::Aspect::Classic4x3: return "4:3";
-    case Settings::Aspect::Wide16x9: return "16:9";
-    case Settings::Aspect::Wide16x10: return "16:10";
+        case Settings::Aspect::Classic4x3:
+            return "4:3";
+        case Settings::Aspect::Wide16x9:
+            return "16:9";
+        case Settings::Aspect::Wide16x10:
+            return "16:10";
     }
     return "4:3";
 }
 
 const char* filter_name(Settings::Filter f) {
     switch (f) {
-    case Settings::Filter::Pixel: return "pixel";
-    case Settings::Filter::Smooth: return "glatt";
-    case Settings::Filter::Edge: return "kanten";
+        case Settings::Filter::Pixel:
+            return "pixel";
+        case Settings::Filter::Smooth:
+            return "glatt";
+        case Settings::Filter::Edge:
+            return "kanten";
     }
     return "pixel";
 }
@@ -84,9 +93,8 @@ bool Settings::operator==(const Settings& o) const {
            speech_volume == o.speech_volume && skip_intro == o.skip_intro && save_anywhere == o.save_anywhere &&
            controls == o.controls && window_scale == o.window_scale && fullscreen == o.fullscreen &&
            fullscreen_exclusive == o.fullscreen_exclusive && integer_scaling == o.integer_scaling &&
-           blur_borders == o.blur_borders &&
-           output_width == o.output_width && output_height == o.output_height && aspect == o.aspect &&
-           filter == o.filter;
+           blur_borders == o.blur_borders && output_width == o.output_width && output_height == o.output_height &&
+           aspect == o.aspect && filter == o.filter;
 }
 
 Settings parse_settings(const std::string& text, std::vector<std::string>* warnings) {
@@ -119,61 +127,95 @@ Settings parse_settings(const std::string& text, std::vector<std::string>* warni
             ok = parse_bool(val, b);
             if (ok) field = b;
         };
-        if (key == "helligkeit") set_int(s.brightness, 0, 100);
-        else if (key == "menue_auto_schliessen") set_bool(s.menu_auto_close);
-        else if (key == "energieanzeige_immer") set_bool(s.energy_always);
-        else if (key == "waffenwechsel_automatisch") set_bool(s.auto_change_weapons);
+        if (key == "helligkeit")
+            set_int(s.brightness, 0, 100);
+        else if (key == "menue_auto_schliessen")
+            set_bool(s.menu_auto_close);
+        else if (key == "energieanzeige_immer")
+            set_bool(s.energy_always);
+        else if (key == "waffenwechsel_automatisch")
+            set_bool(s.auto_change_weapons);
         else if (key == "dialog") {
             const std::string l = lower(val);
-            if (l == "text") s.dialogue = Settings::Dialogue::Text;
-            else if (l == "sprache") s.dialogue = Settings::Dialogue::Speech;
-            else if (l == "beides") s.dialogue = Settings::Dialogue::Both;
-            else ok = false;
-        } else if (key == "linkshaender_maus") set_bool(s.left_hand_mouse);
-        else if (key == "lautstaerke_effekte") set_int(s.sfx_volume, 0, 100);
-        else if (key == "lautstaerke_musik") set_int(s.music_volume, 0, 100);
-        else if (key == "lautstaerke_sprache") set_int(s.speech_volume, 0, 100);
-        else if (key == "intro") {}  // alter Schlüssel (play_intro, umgekehrt): ignoriert, gilt skipintro
-        else if (key == "skipintro") set_bool(s.skip_intro);
-        else if (key == "speichern_ueberall") set_bool(s.save_anywhere);
+            if (l == "text")
+                s.dialogue = Settings::Dialogue::Text;
+            else if (l == "sprache")
+                s.dialogue = Settings::Dialogue::Speech;
+            else if (l == "beides")
+                s.dialogue = Settings::Dialogue::Both;
+            else
+                ok = false;
+        } else if (key == "linkshaender_maus")
+            set_bool(s.left_hand_mouse);
+        else if (key == "lautstaerke_effekte")
+            set_int(s.sfx_volume, 0, 100);
+        else if (key == "lautstaerke_musik")
+            set_int(s.music_volume, 0, 100);
+        else if (key == "lautstaerke_sprache")
+            set_int(s.speech_volume, 0, 100);
+        else if (key == "intro") {
+        }  // alter Schlüssel (play_intro, umgekehrt): ignoriert, gilt skipintro
+        else if (key == "skipintro")
+            set_bool(s.skip_intro);
+        else if (key == "speichern_ueberall")
+            set_bool(s.save_anywhere);
         else if (key == "steuerung") {
             const std::string l = lower(val);
-            if (l == "klassisch") s.controls = Settings::ControlScheme::Classic;
-            else if (l == "modern") s.controls = Settings::ControlScheme::Modern;
-            else ok = false;
-        } else if (key == "fenster_faktor") set_int(s.window_scale, 0, 8);
-        else if (key == "vollbild") set_bool(s.fullscreen);
-        else if (key == "vollbild_exklusiv") set_bool(s.fullscreen_exclusive);
+            if (l == "klassisch")
+                s.controls = Settings::ControlScheme::Classic;
+            else if (l == "modern")
+                s.controls = Settings::ControlScheme::Modern;
+            else
+                ok = false;
+        } else if (key == "fenster_faktor")
+            set_int(s.window_scale, 0, 8);
+        else if (key == "vollbild")
+            set_bool(s.fullscreen);
+        else if (key == "vollbild_exklusiv")
+            set_bool(s.fullscreen_exclusive);
         else if (key == "skalierung") {
             const std::string l = lower(val);
-            if (l == "ganzzahlig") s.integer_scaling = true;
-            else if (l == "einpassen") s.integer_scaling = false;
-            else ok = false;
+            if (l == "ganzzahlig")
+                s.integer_scaling = true;
+            else if (l == "einpassen")
+                s.integer_scaling = false;
+            else
+                ok = false;
         } else if (key == "raender") {
             const std::string l = lower(val);
-            if (l == "unscharf") s.blur_borders = true;
-            else if (l == "schwarz") s.blur_borders = false;
-            else ok = false;
-        }
-        else if (key == "aufloesung") {
+            if (l == "unscharf")
+                s.blur_borders = true;
+            else if (l == "schwarz")
+                s.blur_borders = false;
+            else
+                ok = false;
+        } else if (key == "aufloesung") {
             int w = 0, h = 0;
             const size_t x = val.find('x');
-            if (x != std::string::npos && parse_int(trim(val.substr(0, x)), w) && parse_int(trim(val.substr(x + 1)), h) &&
-                w >= 320 && h >= 240 && w <= 7680 && h <= 4320)
+            if (x != std::string::npos && parse_int(trim(val.substr(0, x)), w) &&
+                parse_int(trim(val.substr(x + 1)), h) && w >= 320 && h >= 240 && w <= 7680 && h <= 4320)
                 s.output_width = w, s.output_height = h;
             else
                 ok = false;
         } else if (key == "seitenverhaeltnis") {
-            if (val == "4:3") s.aspect = Settings::Aspect::Classic4x3;
-            else if (val == "16:9") s.aspect = Settings::Aspect::Wide16x9;
-            else if (val == "16:10") s.aspect = Settings::Aspect::Wide16x10;
-            else ok = false;
+            if (val == "4:3")
+                s.aspect = Settings::Aspect::Classic4x3;
+            else if (val == "16:9")
+                s.aspect = Settings::Aspect::Wide16x9;
+            else if (val == "16:10")
+                s.aspect = Settings::Aspect::Wide16x10;
+            else
+                ok = false;
         } else if (key == "filter") {
             const std::string l = lower(val);
-            if (l == "pixel") s.filter = Settings::Filter::Pixel;
-            else if (l == "glatt") s.filter = Settings::Filter::Smooth;
-            else if (l == "kanten") s.filter = Settings::Filter::Edge;
-            else ok = false;
+            if (l == "pixel")
+                s.filter = Settings::Filter::Pixel;
+            else if (l == "glatt")
+                s.filter = Settings::Filter::Smooth;
+            else if (l == "kanten")
+                s.filter = Settings::Filter::Edge;
+            else
+                ok = false;
         } else {
             warn("Zeile " + std::to_string(line_no) + ": unbekannter Schlüssel " + key);
             continue;
@@ -190,7 +232,8 @@ bool skip_startup_movies(const Settings& s, bool force_skip, bool force_play) {
 std::string format_settings(const Settings& s) {
     std::ostringstream o;
     auto yn = [](bool v) { return v ? "ja" : "nein"; };
-    o << "; silver.ini: Einstellungen von re-silver (docs/module-ablauf.md). Wird bei jeder Änderung neu geschrieben.\r\n";
+    o << "; silver.ini: Einstellungen von re-silver (docs/module-ablauf.md). Wird bei jeder Änderung neu "
+         "geschrieben.\r\n";
     o << "[optionen]\r\n";
     o << "helligkeit=" << s.brightness << "\r\n";
     o << "menue_auto_schliessen=" << yn(s.menu_auto_close) << "\r\n";
@@ -233,7 +276,9 @@ void save_settings(const std::string& path, const Settings& s) {
     write_file(path, std::vector<uint8_t>(t.begin(), t.end()));
 }
 
-std::string default_settings_path() { return path_join(exe_directory(), "silver.ini"); }
+std::string default_settings_path() {
+    return path_join(exe_directory(), "silver.ini");
+}
 
 ui::MenuSettings to_menu(const Settings& s) {
     ui::MenuSettings m;

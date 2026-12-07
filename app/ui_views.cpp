@@ -33,10 +33,10 @@ using namespace silver::ui;
 
 struct ViewOptions {
     std::string data;
-    std::string view;   // menu, demo, dialog, font, map
-    std::string arg;    // Dialog oder Schrift
-    std::string page;   // -menu-page / -ui-page
-    int steps = 0;      // -ui-steps
+    std::string view;  // menu, demo, dialog, font, map
+    std::string arg;   // Dialog oder Schrift
+    std::string page;  // -menu-page / -ui-page
+    int steps = 0;     // -ui-steps
     int scale = 1;
     double quit_after = 0;
     std::string shot;
@@ -52,21 +52,38 @@ ViewOptions parse_view_options() {
             if (i + 1 >= __argc) throw std::runtime_error("Wert fehlt nach " + a);
             return __argv[++i];
         };
-        if (a == "-data") o.data = next();
-        else if (a == "-menu") o.view = "menu";
-        else if (a == "-ui-demo") o.view = "demo";
-        else if (a == "-map") o.view = "map";
-        else if (a == "-dialog") { o.view = "dialog"; o.arg = next(); }
-        else if (a == "-font") { o.view = "font"; o.arg = next(); }
-        else if (a == "-menu-page" || a == "-ui-page") o.page = next();
-        else if (a == "-ui-steps") o.steps = std::atoi(next().c_str());
-        else if (a == "-scale") o.scale = std::atoi(next().c_str());
-        else if (a == "-quit") o.quit_after = std::atof(next().c_str());
-        else if (a == "-shot") o.shot = next();
-        else if (a == "-shot-at") o.shot_at = std::atof(next().c_str());
-        else if (a == "-mouse") std::sscanf(next().c_str(), "%d,%d", &o.mouse_x, &o.mouse_y);
-        else if (a == "-background") continue;  // wirkt über SILVER_BACKGROUND (app/main.cpp)
-        else throw std::runtime_error("unbekannte Option " + a);
+        if (a == "-data")
+            o.data = next();
+        else if (a == "-menu")
+            o.view = "menu";
+        else if (a == "-ui-demo")
+            o.view = "demo";
+        else if (a == "-map")
+            o.view = "map";
+        else if (a == "-dialog") {
+            o.view = "dialog";
+            o.arg = next();
+        } else if (a == "-font") {
+            o.view = "font";
+            o.arg = next();
+        } else if (a == "-menu-page" || a == "-ui-page")
+            o.page = next();
+        else if (a == "-ui-steps")
+            o.steps = std::atoi(next().c_str());
+        else if (a == "-scale")
+            o.scale = std::atoi(next().c_str());
+        else if (a == "-quit")
+            o.quit_after = std::atof(next().c_str());
+        else if (a == "-shot")
+            o.shot = next();
+        else if (a == "-shot-at")
+            o.shot_at = std::atof(next().c_str());
+        else if (a == "-mouse")
+            std::sscanf(next().c_str(), "%d,%d", &o.mouse_x, &o.mouse_y);
+        else if (a == "-background")
+            continue;  // wirkt über SILVER_BACKGROUND (app/main.cpp)
+        else
+            throw std::runtime_error("unbekannte Option " + a);
     }
     if (o.data.empty()) o.data = exe_directory();
     if (o.scale < 1) o.scale = 1;
@@ -118,7 +135,8 @@ bool load_room_background(const GameData& data, const std::string& room, RawImag
 
 void draw_background(Surface& s, const RawImage& bg) {
     s.clear(0);
-    if (bg.image.width > 0) s.blit(bg.image, bg.palette, (s.width() - bg.image.width) / 2, (s.height() - bg.image.height) / 2);
+    if (bg.image.width > 0)
+        s.blit(bg.image, bg.palette, (s.width() - bg.image.width) / 2, (s.height() - bg.image.height) / 2);
 }
 
 // Beispielgruppe für -ui-demo. Porträts nach Ansicht von c_ports.spr (2 blonder Held wie auf der Packung, 3
@@ -128,19 +146,39 @@ PartyView demo_party() {
     HeroView david;
     david.name = "David";
     david.portrait = 2;
-    david.hp = 46; david.hp_max = 50; david.mp = 21; david.mp_max = 30; david.shield = 30; david.shield_max = 40;
+    david.hp = 46;
+    david.hp_max = 50;
+    david.mp = 21;
+    david.mp_max = 30;
+    david.shield = 30;
+    david.shield_max = 40;
     david.primary = david.selected = true;
     david.orb = 0;
-    david.level = 4; david.strength = 18; david.dexterity = 14; david.ranged_skill = 9; david.constitution = 16;
-    david.wisdom = 11; david.armour = 6;
+    david.level = 4;
+    david.strength = 18;
+    david.dexterity = 14;
+    david.ranged_skill = 9;
+    david.constitution = 16;
+    david.wisdom = 11;
+    david.armour = 6;
     HeroView sek;
     sek.name = "Sekune";
     sek.portrait = 3;
-    sek.hp = 21; sek.hp_max = 45; sek.mp = 27; sek.mp_max = 30; sek.selected = true; sek.effect = 5;
+    sek.hp = 21;
+    sek.hp_max = 45;
+    sek.mp = 27;
+    sek.mp_max = 30;
+    sek.selected = true;
+    sek.effect = 5;
     HeroView jug;
     jug.name = "Jug";
     jug.portrait = 4;
-    jug.hp = 9; jug.hp_max = 60; jug.mp = 2; jug.mp_max = 20; jug.shield = 5; jug.shield_max = 30;
+    jug.hp = 9;
+    jug.hp_max = 60;
+    jug.mp = 2;
+    jug.mp_max = 20;
+    jug.shield = 5;
+    jug.shield_max = 30;
     p.heroes = {david, sek, jug};
     auto item = [](int id, const char* sheet, int frame, const char* key, int count = -1, bool eq = false) {
         ItemView v;
@@ -176,11 +214,12 @@ PartyView demo_party() {
     p.potions = {item(70, "p_pack", 8, "H_POTION", 2), item(71, "p_pack", 9, "M_POTION", 1)};
     p.keys = {item(80, "p_pack", 32, "GOLD_KEY"), item(81, "p_pack", 33, "SILV_KEY")};
     p.story = {item(90, "p_misc", 4, "T_BEAR")};
-    p.inventory = {item(1, "c_weapon", 16, "S_SWORD"), item(2, "c_weapon", 8, "B_SWORD"), item(3, "c_weapon", 11, "BAT_AXE"),
-                   item(9, "c_weapon", 12, "CATAPULT"), item(10, "c_weapon", 13, "SHORTBOW", 2),
-                   item(40, "c_shield", 1, "W_SHIELD"), item(41, "c_shield", 0, "S_SHIELD"),
-                   item(70, "c_potion", 7, "H_POTION", 2), item(71, "c_potion", 19, "M_POTION"),
-                   item(60, "c_food", 1, "APPLE", 3), item(61, "c_food", 2, "BREAD"), item(62, "c_food", 3, "CHEESE", 2),
+    p.inventory = {item(1, "c_weapon", 16, "S_SWORD"),      item(2, "c_weapon", 8, "B_SWORD"),
+                   item(3, "c_weapon", 11, "BAT_AXE"),      item(9, "c_weapon", 12, "CATAPULT"),
+                   item(10, "c_weapon", 13, "SHORTBOW", 2), item(40, "c_shield", 1, "W_SHIELD"),
+                   item(41, "c_shield", 0, "S_SHIELD"),     item(70, "c_potion", 7, "H_POTION", 2),
+                   item(71, "c_potion", 19, "M_POTION"),    item(60, "c_food", 1, "APPLE", 3),
+                   item(61, "c_food", 2, "BREAD"),          item(62, "c_food", 3, "CHEESE", 2),
                    item(31, "c_rings", 0, "R_O_SEE")};
     p.gold = 137;
     p.arrows = 24;
@@ -221,7 +260,10 @@ void draw_font_table(Surface& s, const UiAssets& a, const std::string& name) {
             f.sheet().draw_at_corner(s, pal, g, x + cw - 2 - fr.width, y + ch - 1 - fr.height);
         }
     }
-    const char* sample = "\xc4rger \xfc""ber \xd6l? Gr\xfc\xdf""e aus Jarrah: \xe4\xf6\xfc \xc4\xd6\xdc \xdf 0123456789";
+    const char* sample =
+        "\xc4rger \xfc"
+        "ber \xd6l? Gr\xfc\xdf"
+        "e aus Jarrah: \xe4\xf6\xfc \xc4\xd6\xdc \xdf 0123456789";
     const char* sample2 = "Hallo...? Ist hier jemand? W\xfcrde ich schon.";
     int y = 16 * ch + 6;
     f.draw(s, pal, 6, y, std::string(sample));
@@ -279,11 +321,16 @@ int run_ui_view() {
         slots[1] = {"Gno - " + assets.strings().get("LIB_ENT"), true};
         menu->set_save_slots(slots);
         const std::string& p = opt.page;
-        if (p == "load") menu->open(MainMenu::Page::Load);
-        else if (p == "options") menu->open(MainMenu::Page::Options);
-        else if (p == "prefs") menu->open(MainMenu::Page::Prefs);
-        else if (p == "sound") menu->open(MainMenu::Page::Sound);
-        else if (p == "quit") menu->open(MainMenu::Page::ConfirmQuit);
+        if (p == "load")
+            menu->open(MainMenu::Page::Load);
+        else if (p == "options")
+            menu->open(MainMenu::Page::Options);
+        else if (p == "prefs")
+            menu->open(MainMenu::Page::Prefs);
+        else if (p == "sound")
+            menu->open(MainMenu::Page::Sound);
+        else if (p == "quit")
+            menu->open(MainMenu::Page::ConfirmQuit);
     } else if (opt.view == "demo") {
         hud.reset(new Hud(assets));
         pie.reset(new PieMenu(assets));
@@ -353,7 +400,8 @@ int run_ui_view() {
             if (a.kind == MenuAction::NewGame) log_line("Menü: Neues Spiel");
             if (a.kind == MenuAction::Load) log_line("Menü: Laden Platz %d", a.slot);
             if (a.kind == MenuAction::SettingsChanged)
-                log_line("Menü: Einstellungen Helligkeit %d, Dialog %d", menu->settings().brightness, menu->settings().dialogue);
+                log_line("Menü: Einstellungen Helligkeit %d, Dialog %d", menu->settings().brightness,
+                         menu->settings().dialogue);
             if (on_main && in.key(kKeyEscape)) running = false;
             menu->draw(screen);
         } else if (hud) {
@@ -384,14 +432,16 @@ int run_ui_view() {
                     if (in.key(kKeyM)) set_demo_page("map");
                     if (in.key(kKeyEscape)) running = false;
                     for (int i = 0; i < int(party.heroes.size()); ++i)
-                        if (hud->portrait_rect(i).contains(in.mouse_x, in.mouse_y)) ss.cursor.set_kind(MouseCursor::Point);
+                        if (hud->portrait_rect(i).contains(in.mouse_x, in.mouse_y))
+                            ss.cursor.set_kind(MouseCursor::Point);
                     hud->draw(screen, party, t);
                 } else if (page == "inventar") {
                     hud->draw(screen, party, t);
                     InventoryAction a = inventory->update(in, party);
                     if (a.kind == InventoryAction::Close) set_demo_page("pie");
                     if (a.kind == InventoryAction::OpenMap) set_demo_page("map");
-                    if (a.kind == InventoryAction::CycleHero) party.current = (party.current + 1) % int(party.heroes.size());
+                    if (a.kind == InventoryAction::CycleHero)
+                        party.current = (party.current + 1) % int(party.heroes.size());
                     inventory->draw(screen, party);
                 } else {
                     hud->draw(screen, party, t);
@@ -419,8 +469,10 @@ int run_ui_view() {
         } else if (dialog) {
             DialogAction a = dialog->update(in);
             if (a.kind == DialogAction::Action) log_line("Dialog: Aktion %s", a.name.c_str());
-            if (a.kind == DialogAction::Answer) log_line("Dialog: Antwort %s %s", a.name.c_str(), a.yes ? "ja" : "nein");
-            if (a.kind == DialogAction::Finished || (!dialog->active() && in.left_pressed)) dialog->start(dialog_script);
+            if (a.kind == DialogAction::Answer)
+                log_line("Dialog: Antwort %s %s", a.name.c_str(), a.yes ? "ja" : "nein");
+            if (a.kind == DialogAction::Finished || (!dialog->active() && in.left_pressed))
+                dialog->start(dialog_script);
             draw_background(screen, background);
             dialog->draw(screen);
             ss.cursor.set_kind(MouseCursor::Talk);

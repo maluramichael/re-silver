@@ -26,8 +26,8 @@ namespace silver {
 // siehe docs/module-vm.md.
 class ScriptVm {
 public:
-    static constexpr int32_t kDataBase = 0x0da00000;     // Byteadresse von Datenwort 0 (frei gewählt)
-    static constexpr int32_t kFuncRefBase = 0x0f000000;  // Wert eines Funktionsverweises `0 8 f x`: Basis + f
+    static constexpr int32_t kDataBase = 0x0da00000;       // Byteadresse von Datenwort 0 (frei gewählt)
+    static constexpr int32_t kFuncRefBase = 0x0f000000;    // Wert eines Funktionsverweises `0 8 f x`: Basis + f
     static constexpr uint32_t kMaxWhileIterations = 1000;  // silver-sct: while bricht nach endlich vielen Läufen ab
     static constexpr uint32_t kMaxScriptDepth = 32;        // verschachtelte Skriptaufrufe
     static constexpr uint64_t kMaxSteps = 1000000;         // Anweisungen je Lauf, danach Abbruch (Schutz)
@@ -36,16 +36,16 @@ public:
 
     struct Stats {
         uint64_t runs = 0, statements = 0, calls = 0;
-        uint64_t while_limits = 0;   // while nach kMaxWhileIterations abgebrochen
-        uint64_t aborted = 0;        // Lauf nach kMaxSteps abgebrochen
-        uint64_t depth_limits = 0;   // Skriptaufruf über kMaxScriptDepth verworfen
-        uint64_t bad_script = 0;     // Skriptaufruf mit unbekannter Nummer
-        uint64_t bad_data = 0;       // Datenzugriff außerhalb des Abschnitts
-        uint64_t div_zero = 0;       // Division oder Rest durch 0 (Ergebnis 0)
-        uint64_t stray_break = 0;    // break außerhalb von while/switch
+        uint64_t while_limits = 0;     // while nach kMaxWhileIterations abgebrochen
+        uint64_t aborted = 0;          // Lauf nach kMaxSteps abgebrochen
+        uint64_t depth_limits = 0;     // Skriptaufruf über kMaxScriptDepth verworfen
+        uint64_t bad_script = 0;       // Skriptaufruf mit unbekannter Nummer
+        uint64_t bad_data = 0;         // Datenzugriff außerhalb des Abschnitts
+        uint64_t div_zero = 0;         // Division oder Rest durch 0 (Ergebnis 0)
+        uint64_t stray_break = 0;      // break außerhalb von while/switch
         uint64_t else_without_if = 0;  // else, vor dem im selben Block keine If-Anweisung lief
-        uint64_t bad_game_var = 0;   // unbekannte Spielvariable
-        uint64_t waits = 0;          // angehaltene Läufe
+        uint64_t bad_game_var = 0;     // unbekannte Spielvariable
+        uint64_t waits = 0;            // angehaltene Läufe
         std::map<uint32_t, uint64_t> calls_per_function;
         std::map<uint32_t, std::map<size_t, uint64_t>> argc_per_function;
     };
@@ -116,8 +116,8 @@ private:
         FrameKind kind = FrameKind::Block;
         const ScriptStmt* loop = nullptr;  // While: die Schleife
         uint32_t iterations = 0;
-        int32_t script = -1;               // Script: Nummer
-        int8_t last_if = -1;               // Ergebnis der letzten If-Anweisung in diesem Block (-1 keine)
+        int32_t script = -1;  // Script: Nummer
+        int8_t last_if = -1;  // Ergebnis der letzten If-Anweisung in diesem Block (-1 keine)
     };
 
     struct Thread {

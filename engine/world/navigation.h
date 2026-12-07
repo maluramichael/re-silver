@@ -14,13 +14,13 @@ namespace silver {
 
 // Ein Boden als Polygon in Weltkoordinaten (y oben) mit seiner Ebene n . p + d = 0.
 struct NavFloor {
-    uint32_t face = 0;           // Index in RoomGeometry::faces
-    Vec3 normal;                 // Ebenennormale aus den Laufdaten (zeigt bei Böden nach oben oder unten)
-    float d = 0;                 // RoomFace::plane_d
-    std::vector<Vec3> poly;      // Ecken in der Reihenfolge der Indexliste
+    uint32_t face = 0;       // Index in RoomGeometry::faces
+    Vec3 normal;             // Ebenennormale aus den Laufdaten (zeigt bei Böden nach oben oder unten)
+    float d = 0;             // RoomFace::plane_d
+    std::vector<Vec3> poly;  // Ecken in der Reihenfolge der Indexliste
     Vec3 centroid;
     float min_x = 0, max_x = 0, min_z = 0, max_z = 0;
-    int component = -1;          // zusammenhängendes Gebiet (über Übergänge und Stufen)
+    int component = -1;  // zusammenhängendes Gebiet (über Übergänge und Stufen)
 };
 
 // Verbindung von einem Boden zum nächsten über die Strecke a-b (bei Stufen der überlappende Teil der Randkante
@@ -33,7 +33,7 @@ struct NavLink {
 
 struct NavPath {
     bool found = false;
-    std::vector<Vec3> points;    // Start, Ecken, Ziel (auf dem Boden)
+    std::vector<Vec3> points;        // Start, Ecken, Ziel (auf dem Boden)
     std::vector<uint32_t> corridor;  // Bodennummern vom Start- zum Zielboden
     float length = 0;
 };
@@ -42,7 +42,7 @@ struct FloorHit {
     bool hit = false;
     int floor = -1;
     Vec3 point;
-    float distance = 0;          // Abstand vom Auge
+    float distance = 0;  // Abstand vom Auge
 };
 
 class NavMesh {

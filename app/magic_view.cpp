@@ -23,7 +23,9 @@ constexpr float kPi = 3.14159265f;
 MagicView::MagicView(const GameData& data) : data_(data), sprites_(data) {}
 MagicView::~MagicView() = default;
 
-bool MagicView::hidden(const GameSession& g, const Actor& a) const { return g.magic().fade_level(a.handle) >= 4; }
+bool MagicView::hidden(const GameSession& g, const Actor& a) const {
+    return g.magic().fade_level(a.handle) >= 4;
+}
 
 const Model* MagicView::model(const std::string& rel) {
     auto it = models_.find(rel);
@@ -71,7 +73,8 @@ EffectStats MagicView::draw(Surface& s, const RoomScene& scene, const GameSessio
         e.sheet = sh;
         if (l.anim >= 0) {
             if (size_t(l.anim) >= sh->sheet.anims.size()) return;
-            e.frame = sprite_anim_frame(sh->sheet.anims[size_t(l.anim)], sh->sheet.frames.size(), age * kAnimTicksPerLogicTick);
+            e.frame = sprite_anim_frame(sh->sheet.anims[size_t(l.anim)], sh->sheet.frames.size(),
+                                        age * kAnimTicksPerLogicTick);
         } else {
             e.frame = l.first + int(age % std::max(1, l.count));
         }
@@ -102,7 +105,9 @@ EffectStats MagicView::draw(Surface& s, const RoomScene& scene, const GameSessio
             for (int k = 1; k <= 4; ++k) {
                 const float t = float(k) / 4.0f;
                 Vec3 q = a + (p.dest - a) * t;
-                if (k < 4) q = q + Vec3{float(((age * 7 + k * 13) % 9) - 4) * 8.0f, float(((age * 5 + k * 11) % 7) - 3) * 8.0f, 0};
+                if (k < 4)
+                    q = q +
+                        Vec3{float(((age * 7 + k * 13) % 9) - 4) * 8.0f, float(((age * 5 + k * 11) % 7) - 3) * 8.0f, 0};
                 EffectLine l;
                 l.a = prev, l.b = q;
                 l.r = 150, l.g = 180, l.bl = 255;

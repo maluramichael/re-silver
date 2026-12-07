@@ -50,7 +50,8 @@ SILVER_TEST(launcher_command_line) {
     p.game_dir = L"C:\\GOG Games\\Silver";
     check(build_command_line(p) == L"-shell -data \"C:\\GOG Games\\Silver\"", "Spielordner in Anführungszeichen");
     p.game_dir = L"D:\\Spiele\\Silver\\";
-    check(build_command_line(p) == L"-shell -data \"D:\\Spiele\\Silver\\\\\"" && split(build_command_line(p))[2] == p.game_dir,
+    check(build_command_line(p) == L"-shell -data \"D:\\Spiele\\Silver\\\\\"" &&
+              split(build_command_line(p))[2] == p.game_dir,
           "Backslash am Ende verdoppelt, kommt unverändert an");
     p.game_dir = L"C:\\g";
     p.skip_intro = true;
@@ -70,8 +71,9 @@ SILVER_TEST(launcher_command_line) {
     p.dev[L"-quit"] = L"4";
     p.dev[L"-hero"] = L" hbeth  hjug ";
     p.extra = L"-scale 2";
-    check(build_command_line(p) == L"-game gno/boilarea -data \"C:\\g\" -mute -background -shot \"C:\\bild.bmp\" "
-                                   L"-shot-at 2.5 -quit 4 -hero hbeth -hero hjug -scale 2",
+    check(build_command_line(p) ==
+              L"-game gno/boilarea -data \"C:\\g\" -mute -background -shot \"C:\\bild.bmp\" "
+              L"-shot-at 2.5 -quit 4 -hero hbeth -hero hjug -scale 2",
           "Startraum: -game, Aufnahme, Zeitlimit, Listen je Wert, weitere Schalter");
     Prefs now;
     now.new_game = true;
@@ -142,10 +144,10 @@ SILVER_TEST(launcher_covers_engine) {
 
 // Einmal-Schalter (re-playbook Abschnitt 11): gelten für diesen Start, stehen nie in launcher.ini.
 SILVER_TEST(launcher_one_shot_switches) {
-    const std::set<std::wstring> expected = {L"-combat-bot", L"-autopilot", L"-background", L"-headless", L"-input",
-                                             L"-shot",       L"-shot-at",   L"-quit",       L"-shot-tick", L"-quit-tick",
-                                             L"-speed",      L"-load",      L"-snapshot",   L"-snapshot-tick",
-                                             L"-snapshot-dir"};
+    const std::set<std::wstring> expected = {L"-combat-bot", L"-autopilot",     L"-background",  L"-headless",
+                                             L"-input",      L"-shot",          L"-shot-at",     L"-quit",
+                                             L"-shot-tick",  L"-quit-tick",     L"-speed",       L"-load",
+                                             L"-snapshot",   L"-snapshot-tick", L"-snapshot-dir"};
     std::set<std::wstring> once;
     for (size_t i = 0; i < kDevSwitchCount; ++i)
         if (kDevSwitches[i].once) once.insert(kDevSwitches[i].sw);
@@ -173,8 +175,9 @@ SILVER_TEST(launcher_one_shot_switches) {
               old.dev[L"-mute"] == L"1" && old.extra == L"-scale 3",
           "alte Reste werden nicht gelesen, der Rest schon");
     write_ini(ini, old);
-    check(stored(L"shot") == L"?" && stored(L"quit") == L"?" && stored(L"background") == L"?" && stored(L"mute") == L"1",
-          "Speichern entfernt die alten Schlüssel");
+    check(
+        stored(L"shot") == L"?" && stored(L"quit") == L"?" && stored(L"background") == L"?" && stored(L"mute") == L"1",
+        "Speichern entfernt die alten Schlüssel");
 
     Prefs p;
     p.game_dir = L"C:\\g";

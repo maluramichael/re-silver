@@ -47,6 +47,8 @@ int apply_heal(GameSession& s, int32_t target, int amount) {
     return a->hp - before;
 }
 
-bool is_defeated(const GameSession& s, int32_t target) { return s.magic().defeated(target); }
+bool is_defeated(const GameSession& s, int32_t target) {
+    return s.magic().defeated(target);
+}
 
 }  // namespace silver::game

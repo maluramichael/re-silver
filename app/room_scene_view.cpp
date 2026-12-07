@@ -30,8 +30,10 @@ constexpr double kAnimFps = 30.0;
 std::vector<std::string> split(const std::string& s, char sep) {
     std::vector<std::string> out(1);
     for (char c : s) {
-        if (c == sep) out.emplace_back();
-        else out.back() += c;
+        if (c == sep)
+            out.emplace_back();
+        else
+            out.back() += c;
     }
     return out;
 }
@@ -123,8 +125,10 @@ RoomSceneView::RoomSceneView(const GameData& gd, const std::string& room, const 
             pos = {0, 0, 0};
         }
         float y = pos.y;
-        if (floor_height_at(st.data.geometry, pos.x, pos.z, center.y, y)) pos.y = y;
-        else log_line("Figur %s: keine Bodenfläche unter %.0f,%.0f, Höhe %.0f", f[0].c_str(), pos.x, pos.z, pos.y);
+        if (floor_height_at(st.data.geometry, pos.x, pos.z, center.y, y))
+            pos.y = y;
+        else
+            log_line("Figur %s: keine Bodenfläche unter %.0f,%.0f, Höhe %.0f", f[0].c_str(), pos.x, pos.z, pos.y);
         slot.actor.model = slot.model;
         slot.actor.position = pos;
         if (f.size() > 3 && !f[3].empty()) slot.actor.yaw_deg = float(std::atof(f[3].c_str()));
@@ -163,9 +167,10 @@ RoomSceneView::RoomSceneView(const GameData& gd, const std::string& room, const 
         float fx = 0, fy = 0, fd = 0, hx = 0, hy = 0, hd = 0;
         st.scene->project(p, fx, fy, fd);
         st.scene->project(p + Vec3{0, hi.y, 0}, hx, hy, hd);
-        log_line("Figur %s bei %.0f %.0f %.0f, Blick %.0f Grad: Höhe %.0f Einheiten = %.0f Pixel, Fuß bei Pixel %.0f,%.0f, "
-                 "Kameratiefe %.0f",
-                 s.chr.c_str(), p.x, p.y, p.z, s.actor.yaw_deg, hi.y - lo.y, fy - hy, fx, fy, fd);
+        log_line(
+            "Figur %s bei %.0f %.0f %.0f, Blick %.0f Grad: Höhe %.0f Einheiten = %.0f Pixel, Fuß bei Pixel %.0f,%.0f, "
+            "Kameratiefe %.0f",
+            s.chr.c_str(), p.x, p.y, p.z, s.actor.yaw_deg, hi.y - lo.y, fy - hy, fx, fy, fd);
     }
 }
 

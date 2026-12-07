@@ -12,7 +12,7 @@
 namespace silver {
 struct GameDatabase;
 struct ItemInfo;
-}
+}  // namespace silver
 
 namespace silver::game {
 
@@ -21,10 +21,10 @@ struct Actor;
 // Ein Angebot im Handelsfenster (Handbuch S. 16: Preis über dem Gegenstand, unten rechts die Zahl, die die Gruppe
 // schon hat).
 struct TradeOffer {
-    int item = -1;          // Gegenstandsnummer
-    int price = 0;          // Gold, aus item_table Wort 3 (vermutet, siehe ItemSystem::price)
-    int stock = 1;          // Menge beim Händler
-    int owned = 0;          // so viele trägt die Gruppe
+    int item = -1;  // Gegenstandsnummer
+    int price = 0;  // Gold, aus item_table Wort 3 (vermutet, siehe ItemSystem::price)
+    int stock = 1;  // Menge beim Händler
+    int owned = 0;  // so viele trägt die Gruppe
 };
 
 // Anfrage des Dialogs an das Handelsfenster ($ in den Antworten, docs/module-oberflaeche.md). Die Waren eines
@@ -34,7 +34,7 @@ struct TradeRequest {
     int32_t trader = 0;     // Kennung der Händlerfigur
     std::string trader_id;  // "NVILOWFAT"
     std::vector<TradeOffer> offers;
-    int gold = 0;           // Gold der Gruppe
+    int gold = 0;  // Gold der Gruppe
     bool valid() const { return trader != 0 && !offers.empty(); }
 };
 
@@ -48,10 +48,10 @@ public:
     // Figuren 0x00c00000).
     static constexpr int32_t kItemBase = 0x00b00000;
     // Besondere Gegenstandsnummern (weapons.sct, belegt über Namen und Texte).
-    static constexpr int kGold = 85;          // moneybag "GOLD"
-    static constexpr int kQuiver = 108;       // quiver "ARROWS"
-    static constexpr int kFireQuiver = 109;   // quiverb "FIRE_ARR"
-    static constexpr int kMagicOrb = 83;      // borb "MAGICORB": blaue Kugel, füllt Magie (Handbuch S. 13)
+    static constexpr int kGold = 85;         // moneybag "GOLD"
+    static constexpr int kQuiver = 108;      // quiver "ARROWS"
+    static constexpr int kFireQuiver = 109;  // quiverb "FIRE_ARR"
+    static constexpr int kMagicOrb = 83;     // borb "MAGICORB": blaue Kugel, füllt Magie (Handbuch S. 13)
     // Reichweite beim Aufheben (Einheiten in x/z, eigene Wahl: David ist 231 hoch, ein Schritt 228).
     static constexpr float kPickupReach = 110.0f;
     // Anzeige des aufgehobenen Gegenstands oben rechts (Takte, eigene Wahl; fn_249 nennt 100).
@@ -100,9 +100,9 @@ public:
     static std::string hero_key_of(const std::string& id);  // aus einer Kennung wie "HDAVID", "hsekune"
     // Platz, an dem ein Gegenstand ausgerüstet wird; Count = nicht ausrüstbar (Nahrung, Tränke, Schlüssel, Story).
     EquipSlot slot_of(int type) const;
-    bool two_handed(int type) const;                         // Wort 5 = 2 (vermutet, Handbuch S. 11)
+    bool two_handed(int type) const;  // Wort 5 = 2 (vermutet, Handbuch S. 11)
     std::vector<const ItemInstance*> hero_items(const std::string& hero) const;
-    std::vector<const ItemInstance*> party_items(const GameSession& s) const;   // alle Helden der Gruppe
+    std::vector<const ItemInstance*> party_items(const GameSession& s) const;  // alle Helden der Gruppe
     std::vector<const ItemInstance*> actor_items(int32_t actor) const;
     std::vector<const ItemInstance*> ground_items(const std::string& room) const;
     const ItemInstance* equipped(const std::string& hero, EquipSlot slot) const;
@@ -196,7 +196,7 @@ private:
     int32_t pending_uid_ = 0, pending_actor_ = 0, pending_chest_ = 0;
     int last_room_changes_ = -1;
     std::string room_;
-    std::map<int32_t, Vec3> actor_pos_;   // letzte Lage der Figuren mit Gegenständen
+    std::map<int32_t, Vec3> actor_pos_;  // letzte Lage der Figuren mit Gegenständen
     std::map<uint32_t, uint64_t> calls_;
 };
 

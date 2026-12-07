@@ -23,8 +23,7 @@ struct Actor;
 
 // Waffe an Knoten 39, Schild an Knoten 41 (docs/module-szene.md: vermutet), nur wenn das Skelett so viele Knoten hat.
 void combat_attachments(const game::GameSession& g, const game::Actor& a, size_t node_count,
-                        const std::function<const Model*(const std::string&)>& load,
-                        std::vector<SceneAttachment>& out);
+                        const std::function<const Model*(const std::string&)>& load, std::vector<SceneAttachment>& out);
 
 // Lebensbalken über Gegnern, die kämpfen oder verletzt sind (eigene Darstellung; das Original zeigt nur die Balken
 // der Helden unter den Porträts, Handbuch S. 8).

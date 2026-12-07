@@ -15,7 +15,9 @@ using silver::test::check;
 
 namespace {
 
-bool is(const ViewRect& r, int x, int y, int w, int h) { return r.x == x && r.y == y && r.w == w && r.h == h; }
+bool is(const ViewRect& r, int x, int y, int w, int h) {
+    return r.x == x && r.y == y && r.w == w && r.h == h;
+}
 
 std::string str(const ViewRect& r) {
     return std::to_string(r.x) + "," + std::to_string(r.y) + " " + std::to_string(r.w) + "x" + std::to_string(r.h);
@@ -29,9 +31,11 @@ SILVER_TEST(viewport_fit) {
     r = fit_view(640, 480, 1600, 900, true);
     check(is(r, 160, -30, 1280, 960), "1600x900: 1,875 aufgerundet auf 2x, 60 Zeilen beschnitten (" + str(r) + ")");
     r = fit_view(640, 480, 1366, 768, true);
-    check(is(r, 171, 0, 1024, 768), "1366x768: 2x stünde 25 % über, 1x wäre 37 % kleiner, also eingepasst (" + str(r) + ")");
+    check(is(r, 171, 0, 1024, 768),
+          "1366x768: 2x stünde 25 % über, 1x wäre 37 % kleiner, also eingepasst (" + str(r) + ")");
     r = fit_view(640, 480, 1280, 800, true);
-    check(is(r, 106, 0, 1067, 800), "1280x800: 2x stünde 20 % über, 1x wäre 40 % kleiner, also eingepasst (" + str(r) + ")");
+    check(is(r, 106, 0, 1067, 800),
+          "1280x800: 2x stünde 20 % über, 1x wäre 40 % kleiner, also eingepasst (" + str(r) + ")");
     r = fit_view(640, 480, 1920, 1200, true);
     check(is(r, 320, 120, 1280, 960), "1920x1200: 2,5 abgerundet auf 2x, nur 20 % kleiner (" + str(r) + ")");
     r = fit_view(640, 480, 3840, 2160, true);
@@ -83,8 +87,10 @@ SILVER_TEST(viewport_present) {
         const std::string mode = blur ? "unscharf" : "schwarz";
         check(at(400, 450) == rgb(200, 0, 0) && at(1200, 450) == rgb(0, 0, 200), mode + ": Bild 2x mittig");
         check(at(159, 450) != 0xff00ff && at(1441, 450) != 0xff00ff, mode + ": Ränder links und rechts gefüllt");
-        if (blur) check(at(20, 450) != 0 && ((at(20, 450) >> 16) & 0xff) < 200, "unscharf: Rand links dunkler Rotton");
-        else check(at(20, 450) == 0 && at(1580, 450) == 0, "schwarz: Ränder schwarz");
+        if (blur)
+            check(at(20, 450) != 0 && ((at(20, 450) >> 16) & 0xff) < 200, "unscharf: Rand links dunkler Rotton");
+        else
+            check(at(20, 450) == 0 && at(1580, 450) == 0, "schwarz: Ränder schwarz");
         // Bild beginnt bei x=160: Spalte 160 gehört schon zum Bild, 159 zum Rand.
         check(at(160, 450) == rgb(200, 0, 0), mode + ": Bildkante bei x=160");
         SelectObject(dc, old);

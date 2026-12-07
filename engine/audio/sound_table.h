@@ -12,9 +12,10 @@
 //   Satz         Zeiger auf Einträge, 0 am Ende; Tonnummer n ist Eintrag n - 1 (vermutet, siehe unten)
 //   Eintrag      Gruppen zu 6 Wörtern, -1 am Ende:
 //                  Bild, Zeiger auf den Namen, 0, Lautstärke?, Art?, 100
-//                oder -7, -n statt -1 (n = Zahl der Gruppen, vermutet: wiederholen); beginnt der Eintrag mit -3, n, 0, 0, 0, 0, folgen n Gruppen, von denen eine zufällig gewählt
-//                wird (vermutet nach dem Aufbau); sonst spielen alle Gruppen, jede bei ihrem Bild (Satz 0:
-//                Schritte "thud" bei Bild 35 und 44 einer Animation, vermutet).
+//                oder -7, -n statt -1 (n = Zahl der Gruppen, vermutet: wiederholen); beginnt der Eintrag mit -3, n, 0,
+//                0, 0, 0, folgen n Gruppen, von denen eine zufällig gewählt wird (vermutet nach dem Aufbau); sonst
+//                spielen alle Gruppen, jede bei ihrem Bild (Satz 0: Schritte "thud" bei Bild 35 und 44 einer Animation,
+//                vermutet).
 //
 // Musik: Funktion 200 (play_bgm) nennt einen Namen, die Datei ist sound/<name>.wav (belegt: alle Namen in allen
 // Skripten finden ihre Datei). Sprache: der Name einer Antwort im Dialog (ENG) ohne vorangestellte '?', '+', '$'
@@ -29,18 +30,18 @@ class GameData;
 struct ScriptFile;
 
 struct SoundVariant {
-    std::string name;      // Dateiname ohne Endung, wie in der Datei geschrieben ("Dooropn2", "BLANK")
-    int32_t frame = 0;     // Wort 0: Bild einer Animation (vermutet), in den Sätzen ab 1 fast immer 0; -2 offen
-    int32_t field2 = 0;    // Wort 2: immer 0 (belegt)
-    int32_t volume = 0;    // Wort 3: 10 bis 220 (vermutet Lautstärke)
-    int32_t mode = 0;      // Wort 4: 0, 1, 2, 4 (offen)
-    int32_t field5 = 0;    // Wort 5: immer 100 (belegt; vermutet Tonhöhe oder Lautstärke in Prozent)
+    std::string name;    // Dateiname ohne Endung, wie in der Datei geschrieben ("Dooropn2", "BLANK")
+    int32_t frame = 0;   // Wort 0: Bild einer Animation (vermutet), in den Sätzen ab 1 fast immer 0; -2 offen
+    int32_t field2 = 0;  // Wort 2: immer 0 (belegt)
+    int32_t volume = 0;  // Wort 3: 10 bis 220 (vermutet Lautstärke)
+    int32_t mode = 0;    // Wort 4: 0, 1, 2, 4 (offen)
+    int32_t field5 = 0;  // Wort 5: immer 100 (belegt; vermutet Tonhöhe oder Lautstärke in Prozent)
 };
 
 struct SoundEntry {
     bool random = false;  // Kopf -3: eine Gruppe zufällig
     std::vector<SoundVariant> variants;
-    int32_t repeat = 0;   // Ende -7, -n statt -1: n (gleich der Gruppenzahl), vermutet Wiederholung
+    int32_t repeat = 0;  // Ende -7, -n statt -1: n (gleich der Gruppenzahl), vermutet Wiederholung
 };
 
 struct SoundSet {
@@ -54,13 +55,13 @@ struct SoundOverride {
 };
 
 struct SoundTable {
-    std::vector<SoundSet> sets;                         // Index = Satznummer aus load_sound_set
+    std::vector<SoundSet> sets;  // Index = Satznummer aus load_sound_set
     // Zweite Liste (Spielvariable override_sound_event_list in silver-sct): je Eintrag Paare aus Ereignis und
     // Ton, 0 am Ende. Vermutet: eine Liste je Figur, die ihre eigenen Schritte, Treffer und Tode bringt; welche
     // Figur welche Liste nimmt, ist offen.
     std::vector<std::vector<SoundOverride>> overrides;
-    int32_t general_events = 0;                         // Zahlwert (max_general_char_sound_events in silver-sct)
-    uint32_t set_list_var = 0;            // Nummern der Spielvariablen, auf die Skript 0 die Listen legt
+    int32_t general_events = 0;  // Zahlwert (max_general_char_sound_events in silver-sct)
+    uint32_t set_list_var = 0;   // Nummern der Spielvariablen, auf die Skript 0 die Listen legt
     uint32_t override_list_var = 0;
     uint32_t general_events_var = 0;
 
@@ -74,8 +75,8 @@ SoundTable parse_sound_table(const ScriptFile& sfxdefs);
 SoundTable load_sound_table(const GameData& data);
 
 // Pfade relativ zu <spiel>/silver, klein geschrieben, mit '/'.
-std::string sound_file(const std::string& name);                            // "sound/<name>.wav"
-std::string music_file(const std::string& bgm_name);                        // "sound/<name>.wav"
+std::string sound_file(const std::string& name);      // "sound/<name>.wav"
+std::string music_file(const std::string& bgm_name);  // "sound/<name>.wav"
 // Zweiter Teil eines Musikstücks: endet der Name auf 1, derselbe Name mit 2 ("rainpt1" → "sound/rainpt2.wav"),
 // sonst leer. Ob die Datei da ist, prüft der Aufrufer. Vermutet (docs/module-ton.md): die Skripte nennen nur den
 // ersten Teil, der zweite ist lang und trägt teils eine Schleife im smpl-Block.

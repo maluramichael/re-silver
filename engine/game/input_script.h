@@ -28,21 +28,42 @@ class GameSession;
 // Koordinaten in Pixeln der Ausgabe (640 x 480).
 enum class InputKind : uint8_t {
     // Maus und Tasten (InputPlayer)
-    Press, Release, RightPress, RightRelease, Move, Key, Hold, HoldRelease, Ctrl, Shift, Type,
+    Press,
+    Release,
+    RightPress,
+    RightRelease,
+    Move,
+    Key,
+    Hold,
+    HoldRelease,
+    Ctrl,
+    Shift,
+    Type,
     // Eingriffe in die Session (apply_input_event)
-    Goto, Var, Map, Orb, Exit, Walk, ClickZone,
+    Goto,
+    Var,
+    Map,
+    Orb,
+    Exit,
+    Walk,
+    ClickZone,
     // Ansicht
-    Shot, Snapshot, Die, End, Chronicler, Quit,
+    Shot,
+    Snapshot,
+    Die,
+    End,
+    Chronicler,
+    Quit,
 };
 
 struct InputEvent {
     int64_t tick = 0;
     InputKind kind = InputKind::Move;
-    int x = 0, y = 0;     // Maus; Goto: x = Zustand; Var: Wort, Wert; Orb: Kugel, Stufe; Exit: Nummer (-1: Name)
-    int key = 0;          // Taste; Ctrl/Shift: 0 oder 1
-    bool ctrl = false;    // ctrlclick: Strg in diesem Takt gehalten
-    std::string text;     // Type, Datei, Raum, Ausgangsziel
-    Vec3 point;           // Walk
+    int x = 0, y = 0;   // Maus; Goto: x = Zustand; Var: Wort, Wert; Orb: Kugel, Stufe; Exit: Nummer (-1: Name)
+    int key = 0;        // Taste; Ctrl/Shift: 0 oder 1
+    bool ctrl = false;  // ctrlclick: Strg in diesem Takt gehalten
+    std::string text;   // Type, Datei, Raum, Ausgangsziel
+    Vec3 point;         // Walk
 };
 
 // Wirft std::runtime_error mit dem fehlerhaften Befehl.

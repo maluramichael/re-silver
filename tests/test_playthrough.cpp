@@ -46,12 +46,14 @@ using silver::test::check;
 namespace {
 
 // Abschnitte in Spielreihenfolge (Dateien in tests/playthrough/).
-const char* const kSections[] = {"01_verdante", "02_dorf", "03_haven", "04_gno", "05_bibliothek", "06_keller",
-                                 "07_sternwarte", "08_rain", "09_karte", "10_kanal", "11_tempel", "12_rattengott", "13_faehre", "14_winter",
-                                 "15_othias", "16_ventil",
-                                 "17_spires"};
+const char* const kSections[] = {"01_verdante", "02_dorf",       "03_haven",  "04_gno",    "05_bibliothek",
+                                 "06_keller",   "07_sternwarte", "08_rain",   "09_karte",  "10_kanal",
+                                 "11_tempel",   "12_rattengott", "13_faehre", "14_winter", "15_othias",
+                                 "16_ventil",   "17_spires"};
 
-std::string num(long long n) { return std::to_string(n); }
+std::string num(long long n) {
+    return std::to_string(n);
+}
 
 struct Player {
     const GameData& data;
@@ -61,19 +63,22 @@ struct Player {
     std::unique_ptr<GameSession> session;
     GameSession& s;
     Autopilot ap;
-    std::string error;                     // warum die letzte Handlung nicht ging
-    std::string out_dir;                   // Spielstände der Abschnitte
-    bool help = false;                     // "heal on": unter einem Drittel heilen, wenn nichts zu essen da ist
-    bool help_full = false;                // "heal full": jeden Schaden sofort heilen
-    std::map<std::string, int> heals;      // Hilfe: Heilen je Raum
-    std::vector<std::string> kills;        // Hilfe: entfernte Figuren
-    std::string lesson;                    // Übung aus einer Systemzeile ("lunge")
+    std::string error;                 // warum die letzte Handlung nicht ging
+    std::string out_dir;               // Spielstände der Abschnitte
+    bool help = false;                 // "heal on": unter einem Drittel heilen, wenn nichts zu essen da ist
+    bool help_full = false;            // "heal full": jeden Schaden sofort heilen
+    std::map<std::string, int> heals;  // Hilfe: Heilen je Raum
+    std::vector<std::string> kills;    // Hilfe: entfernte Figuren
+    std::string lesson;                // Übung aus einer Systemzeile ("lunge")
     std::string last_room;
     std::map<uint32_t, uint64_t> unhandled_at_entry;
 
     explicit Player(const GameData& d)
-        : data(d), db(load_game_database(d)), items(db, load_items_data(d)),
-          session(new GameSession(d, make_sinks())), s(*session) {}
+        : data(d),
+          db(load_game_database(d)),
+          items(db, load_items_data(d)),
+          session(new GameSession(d, make_sinks())),
+          s(*session) {}
 
     GameSession::Sinks make_sinks() {
         sinks.items = &items;
@@ -97,7 +102,7 @@ struct Player {
         ap.step(s);
         if (!lesson.empty() && !d.active() && s.input_system() == 1 && ap.n % 45 == 0) {
             static const std::map<std::string, Command::Action> kLessons = {
-                {"attack", Command::Action::Slash},      {"lunge", Command::Action::Lunge},
+                {"attack", Command::Action::Slash},       {"lunge", Command::Action::Lunge},
                 {"swipe_r", Command::Action::SwipeRight}, {"swiper", Command::Action::SwipeRight},
                 {"swipe_l", Command::Action::SwipeLeft},  {"swipel", Command::Action::SwipeLeft},
                 {"turn", Command::Action::Backslash},     {"dodge", Command::Action::Dodge}};
@@ -318,8 +323,10 @@ struct Player {
                 },
                 600);
             if (dead()) return false;
-            if (ok) ++taken;
-            else failed.insert(uid), std::printf("     Gegenstand %d nicht erreichbar\n", items.state().find(uid)->type);
+            if (ok)
+                ++taken;
+            else
+                failed.insert(uid), std::printf("     Gegenstand %d nicht erreichbar\n", items.state().find(uid)->type);
         }
         return type < 0 || taken > 0 || fail("Gegenstand " + num(type) + " liegt hier nicht");
     }
@@ -373,8 +380,7 @@ struct Player {
         if (!until_free()) return false;
         const std::vector<MapPlace>& places = s.story().map_places();
         for (size_t i = 0; i < places.size(); ++i)
-            if (places[i].room == room)
-                return s.travel(int(i)) || fail("Reise nach " + room + " abgelehnt");
+            if (places[i].room == room) return s.travel(int(i)) || fail("Reise nach " + room + " abgelehnt");
         return fail("kein Kartenort " + room);
     }
 
@@ -435,7 +441,8 @@ struct Player {
         if (verb == "buy") {
             const int32_t trader = items.trader_near(s, 100000);
             const Actor* p = s.primary_actor();
-            return (trader && p && items.buy(s, trader, n, ItemSystem::hero_key(*p))) || fail("Kauf " + a + " ging nicht");
+            return (trader && p && items.buy(s, trader, n, ItemSystem::hero_key(*p))) ||
+                   fail("Kauf " + a + " ging nicht");
         }
         if (verb == "fight") return fight(max_or(a, 20000));
         if (verb == "attack") {  // Klick mit Strg auf eine Figur, bis sie tot oder weg ist
@@ -494,11 +501,13 @@ struct Player {
         for (const auto& kv : s.actors()) {
             const Actor& a = kv.second;
             const std::string walking =  // Ziel hilft, wenn eine Figur am falschen Ort stehen bleibt
-                a.path.empty() ? "" : " läuft nach " + num((long long)a.path.back().x) + " " + num((long long)a.path.back().z);
-            std::printf("       %s %s%s%s bei %.0f %.0f %.0f, HP %d/%d%s%s%s\n", a.hero ? "Held" : "Figur", a.id.c_str(),
-                        a.enemy ? " (Gegner)" : "", s.hidden(kv.first) ? " (unsichtbar)" : "", a.position.x, a.position.y,
-                        a.position.z, int(a.hp), int(a.hp_max), a.dead ? " tot" : "", walking.c_str(),
-                        !a.hero && s.can_talk(kv.first) ? " ansprechbar" : "");
+                a.path.empty()
+                    ? ""
+                    : " läuft nach " + num((long long)a.path.back().x) + " " + num((long long)a.path.back().z);
+            std::printf("       %s %s%s%s bei %.0f %.0f %.0f, HP %d/%d%s%s%s\n", a.hero ? "Held" : "Figur",
+                        a.id.c_str(), a.enemy ? " (Gegner)" : "", s.hidden(kv.first) ? " (unsichtbar)" : "",
+                        a.position.x, a.position.y, a.position.z, int(a.hp), int(a.hp_max), a.dead ? " tot" : "",
+                        walking.c_str(), !a.hero && s.can_talk(kv.first) ? " ansprechbar" : "");
             const Fighter* f = s.combat() ? s.combat()->fighter(kv.first) : nullptr;
             if (f && a.hero)
                 std::printf("         Waffe %d, Schild %d, Fernwaffe %d, Kampfphase %d\n", f->weapon, f->shield,
@@ -509,7 +518,9 @@ struct Player {
         }
         for (const RoomExit& e : s.room().exits)
             std::printf("       Ausgang %d nach %s%s bei %.0f %.0f %.0f\n", e.exit, e.target.c_str(),
-                        items.exit_locked(s, e.exit) ? " (Schloss)" : s.exit_blocked(e.exit) ? " (gesperrt)" : "",
+                        items.exit_locked(s, e.exit) ? " (Schloss)"
+                        : s.exit_blocked(e.exit)     ? " (gesperrt)"
+                                                     : "",
                         e.walk_to.x, e.walk_to.y, e.walk_to.z);
         for (const RoomAnim& r : s.room_anims())
             std::printf("       Animation %s: %d Bilder je %.1f ms%s%s\n", r.name.c_str(), r.frames, r.frame_ms,
@@ -517,10 +528,12 @@ struct Player {
         for (const RoomZone& z : s.room().zones)
             std::printf("       Klickfläche %d bei %.0f %.0f %.0f\n", z.type, z.center.x, z.center.y, z.center.z);
         for (const ItemInstance* it : items.ground_items(s.room().name))
-            std::printf("       am Boden: %d %s\n", it->type, items.info(it->type) ? items.info(it->type)->model_name.c_str() : "?");
+            std::printf("       am Boden: %d %s\n", it->type,
+                        items.info(it->type) ? items.info(it->type)->model_name.c_str() : "?");
         std::printf("       Gold %d, Rucksack:", items.state().gold);
         for (const ItemInstance* it : items.party_items(s))
-            std::printf(" %d%s%s", it->type, it->equipped ? "*" : "", it->count > 1 ? ("x" + num(it->count)).c_str() : "");
+            std::printf(" %d%s%s", it->type, it->equipped ? "*" : "",
+                        it->count > 1 ? ("x" + num(it->count)).c_str() : "");
         std::printf("\n       Weltkarte:");
         for (const MapPlace& m : s.story().map_places()) std::printf(" %s", m.room.c_str());
         std::printf("\n       Skriptfunktionen ohne Umsetzung seit Betreten:");

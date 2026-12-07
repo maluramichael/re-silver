@@ -23,7 +23,9 @@ constexpr float kShadowBias = 64.0f;
 // Boden sollen nicht im eigenen Boden versinken (eigene Wahl).
 constexpr float kGapTolerance = 48.0f;
 
-float vdot(Vec3 a, Vec3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+float vdot(Vec3 a, Vec3 b) {
+    return a.x * b.x + a.y * b.y + a.z * b.z;
+}
 
 uint32_t room_color(const ColorCube& cube, const uint32_t* palette, uint32_t c, float k) {
     const int r = int(float((c >> 16) & 0xff) * k), g = int(float((c >> 8) & 0xff) * k), b = int(float(c & 0xff) * k);
@@ -171,8 +173,10 @@ void RoomScene::draw_shadow(Surface& s, int scroll_x, int scroll_y, const SceneA
         if (!project(c, px, py, d)) return;
         x0 = std::min(x0, px), x1 = std::max(x1, px), y0 = std::min(y0, py), y1 = std::max(y1, py);
     }
-    const int ix0 = std::max(0, int(std::floor(x0)) - scroll_x), ix1 = std::min(s.width() - 1, int(std::ceil(x1)) - scroll_x);
-    const int iy0 = std::max(0, int(std::floor(y0)) - scroll_y), iy1 = std::min(s.height() - 1, int(std::ceil(y1)) - scroll_y);
+    const int ix0 = std::max(0, int(std::floor(x0)) - scroll_x),
+              ix1 = std::min(s.width() - 1, int(std::ceil(x1)) - scroll_x);
+    const int iy0 = std::max(0, int(std::floor(y0)) - scroll_y),
+              iy1 = std::min(s.height() - 1, int(std::ceil(y1)) - scroll_y);
     const float f = proj_.focal_px;
     uint32_t* px = s.pixels();
     for (int y = iy0; y <= iy1; ++y)
@@ -185,8 +189,10 @@ void RoomScene::draw_shadow(Surface& s, int scroll_x, int scroll_y, const SceneA
             const float t = (floor_y - proj_.eye.y) / dir.y;  // = Kameratiefe, da dir . Blick = 1
             if (t <= kNear) continue;
             const Vec3 hit = proj_.eye + dir * t;
-            const int u = int(std::floor((hit.x - a.position.x) / diameter * float(shadow_.size) + shadow_.size * 0.5f));
-            const int v = int(std::floor((hit.z - a.position.z) / diameter * float(shadow_.size) + shadow_.size * 0.5f));
+            const int u =
+                int(std::floor((hit.x - a.position.x) / diameter * float(shadow_.size) + shadow_.size * 0.5f));
+            const int v =
+                int(std::floor((hit.z - a.position.z) / diameter * float(shadow_.size) + shadow_.size * 0.5f));
             if (u < 0 || v < 0 || u >= shadow_.size || v >= shadow_.size) continue;
             const int level = shadow_.level[size_t(v) * shadow_.size + u];
             if (!level) continue;
@@ -257,8 +263,10 @@ float floor_area(const RoomGeometry& g, const RoomFace& f, Vec3* centroid) {
     }
     a *= 0.5;
     if (centroid && n > 0) {
-        if (std::fabs(a) > 1e-6) *centroid = {float(cx / (6 * a)), float(sy / n), float(cz / (6 * a))};
-        else *centroid = g.vertices[g.indices[f.first_index]];
+        if (std::fabs(a) > 1e-6)
+            *centroid = {float(cx / (6 * a)), float(sy / n), float(cz / (6 * a))};
+        else
+            *centroid = g.vertices[g.indices[f.first_index]];
     }
     return float(std::fabs(a));
 }

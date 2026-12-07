@@ -35,9 +35,9 @@ constexpr uint32_t kSaveVersion = 1;
 // Version 11 (06.12.2026): Truhen in verlassenen Räumen (game/char_history.h). Ältere bleiben lesbar.
 // Version 12 (06.12.2026): Werte der Gefährten, die die Gruppe verlassen haben. Ältere bleiben lesbar.
 // Version 13 (06.12.2026): Kamerafahrt (287, 288); Kampfzustand 2 (zweites Leben). Ältere bleiben lesbar.
-// Version 14 (07.12.2026): je Raumanimation der Takt des letzten Bildwechsels (Zeichenreihenfolge). Ältere bleiben lesbar.
-// Version 15 (07.12.2026): Befehlslisten in den Zuständen der Exe, Kampfzustand 5 (Modul 13 aus). Ältere lesbar.
-// Version 16 (07.12.2026): Feuerdämon (Kampfzustand 6) und seine Geschosse (Magie 2). Ältere bleiben lesbar.
+// Version 14 (07.12.2026): je Raumanimation der Takt des letzten Bildwechsels (Zeichenreihenfolge). Ältere bleiben
+// lesbar. Version 15 (07.12.2026): Befehlslisten in den Zuständen der Exe, Kampfzustand 5 (Modul 13 aus). Ältere
+// lesbar. Version 16 (07.12.2026): Feuerdämon (Kampfzustand 6) und seine Geschosse (Magie 2). Ältere bleiben lesbar.
 constexpr uint32_t kSessionStateVersion = 16;  // 7: Befehlslisten der Figuren (game/char_script.h)
 
 // Plätze: das Handbuch (S. 4) nennt keine Zahl, sagt aber "To scroll through the saved game slots, use the up and
@@ -63,10 +63,10 @@ struct SaveItem {
 };
 
 struct SaveInfo {
-    std::string name;         // vom Spieler eingegeben
-    int64_t saved_at = 0;     // Sekunden seit 1970 (std::time)
-    std::string room;         // "gebiet/raum"
-    int64_t ticks = 0;        // Logiktakte seit Spielbeginn (Spielzeit = ticks / kTicksPerSecond)
+    std::string name;                 // vom Spieler eingegeben
+    int64_t saved_at = 0;             // Sekunden seit 1970 (std::time)
+    std::string room;                 // "gebiet/raum"
+    int64_t ticks = 0;                // Logiktakte seit Spielbeginn (Spielzeit = ticks / kTicksPerSecond)
     uint32_t version = kSaveVersion;  // beim Lesen: Formatversion der Datei
 };
 

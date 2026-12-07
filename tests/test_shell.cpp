@@ -26,11 +26,21 @@ std::string requests_text(const std::vector<ShellFlow::Request>& r) {
     for (const ShellFlow::Request& q : r) {
         if (!s.empty()) s += ",";
         switch (q.kind) {
-        case Kind::PlayMovie: s += "film:" + q.movie; break;
-        case Kind::NewGame: s += "neu"; break;
-        case Kind::LoadGame: s += "laden:" + std::to_string(q.slot); break;
-        case Kind::EndGame: s += "ende"; break;
-        case Kind::Quit: s += "beenden"; break;
+            case Kind::PlayMovie:
+                s += "film:" + q.movie;
+                break;
+            case Kind::NewGame:
+                s += "neu";
+                break;
+            case Kind::LoadGame:
+                s += "laden:" + std::to_string(q.slot);
+                break;
+            case Kind::EndGame:
+                s += "ende";
+                break;
+            case Kind::Quit:
+                s += "beenden";
+                break;
         }
     }
     return s;
@@ -215,13 +225,15 @@ SILVER_TEST_DATA(shell_pages) {
     ui::SaveLoadPage p(assets);
     p.set_default_name("Davids Haus");
     p.open(ui::SaveLoadPage::Mode::Save, slots);
-    check(p.selected() == 0 && p.editing() && p.name() == "Davids Haus", "Speichern: erster freier Platz, Name vorgeschlagen");
+    check(p.selected() == 0 && p.editing() && p.name() == "Davids Haus",
+          "Speichern: erster freier Platz, Name vorgeschlagen");
     p.update(ui::UiInput(), " 2");
     p.update(key(ui::kKeyBack));
     p.update(ui::UiInput(), "!");
     check(p.name() == "Davids Haus !", "Name tippen und Rücktaste: " + p.name());
     ui::SavePageAction a = p.update(key(ui::kKeyReturn));
-    check(a.kind == ui::SavePageAction::Save && a.slot == 0 && a.name == "Davids Haus !", "Eingabe speichert auf Platz 1");
+    check(a.kind == ui::SavePageAction::Save && a.slot == 0 && a.name == "Davids Haus !",
+          "Eingabe speichert auf Platz 1");
     p.update(key(ui::kKeyDown));
     check(p.selected() == 1 && p.name() == "Alt", "Pfeil abwärts: belegter Platz, Name übernommen");
     a = p.update(key(ui::kKeyReturn));

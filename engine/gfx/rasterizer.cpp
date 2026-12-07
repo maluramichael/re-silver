@@ -41,14 +41,18 @@ void Rasterizer::set_projection(float focal, float center_x, float center_y, flo
     near_ = near_z > 0 ? near_z : 0.01f;
 }
 
-void Rasterizer::clear_depth() { std::fill(depth_.begin(), depth_.end(), 0.0f); }
+void Rasterizer::clear_depth() {
+    std::fill(depth_.begin(), depth_.end(), 0.0f);
+}
 
 void Rasterizer::draw_textured(const RasterVertex* v, int n, const RasterTexture& tex) {
     if (tex.width <= 0 || tex.height <= 0 || !tex.pixels || !tex.palette) return;
     polygon(v, n, &tex, 0);
 }
 
-void Rasterizer::draw_flat(const RasterVertex* v, int n, uint32_t color) { polygon(v, n, nullptr, color); }
+void Rasterizer::draw_flat(const RasterVertex* v, int n, uint32_t color) {
+    polygon(v, n, nullptr, color);
+}
 
 void Rasterizer::polygon(const RasterVertex* v, int n, const RasterTexture* tex, uint32_t color) {
     if (n < 3) return;

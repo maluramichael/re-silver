@@ -38,8 +38,8 @@ public:
         // GameSession::finish_movie() (docs/module-handlung.md).
         enum class Kind { PlayMovie, NewGame, LoadGame, EndGame, Quit, GameMovieDone };
         Kind kind;
-        int slot = -1;         // LoadGame
-        std::string movie;     // PlayMovie
+        int slot = -1;      // LoadGame
+        std::string movie;  // PlayMovie
     };
 
     // Filme beim Start (relativ zu silver/), mit und ohne Intro (Einstellung skip_intro, ohne: mit Intro).
@@ -57,23 +57,23 @@ public:
     std::vector<Request> take_requests();
 
     // ---- Ereignisse ----
-    void start(bool with_intro);       // Programmstart
-    void movie_finished();             // Film zu Ende oder übersprungen
-    void escape();                     // Esc (oder rechte Taste in Menüs): eine Ebene zurück
-    void new_game();                   // MainMenu: START
-    void open_load();                  // MainMenu/GameMenu/GameOver: LOAD
-    void open_options();               // MainMenu/GameMenu: OPTIONS
-    void open_save();                  // GameMenu: SAVE (nur wenn save_allowed)
-    void open_chronicler_save();       // Playing: der Chronist bietet Speichern an (Handbuch S. 4), zurück ins Spiel
-    void load(int slot);               // Laden-Seite: Stand gewählt
-    void load_failed();                // Laden ging schief: zurück auf die Laden-Seite (Meldung zeigt die Ansicht)
-    void saved();                      // Speichern fertig
-    void back();                       // Seite verlassen (wie escape, aber nie ins Spiel aus dem Spielmenü)
-    void resume();                     // GameMenu: CONTINUE
-    void main_menu();                  // GameMenu/GameOver: MAIN
-    void quit();                       // QUIT bestätigt
-    void party_defeated();             // Playing: alle Helden tot
-    void game_completed();             // Playing: Spielende erreicht (end_game, 38): Abspann, dann Hauptmenü
+    void start(bool with_intro);  // Programmstart
+    void movie_finished();        // Film zu Ende oder übersprungen
+    void escape();                // Esc (oder rechte Taste in Menüs): eine Ebene zurück
+    void new_game();              // MainMenu: START
+    void open_load();             // MainMenu/GameMenu/GameOver: LOAD
+    void open_options();          // MainMenu/GameMenu: OPTIONS
+    void open_save();             // GameMenu: SAVE (nur wenn save_allowed)
+    void open_chronicler_save();  // Playing: der Chronist bietet Speichern an (Handbuch S. 4), zurück ins Spiel
+    void load(int slot);          // Laden-Seite: Stand gewählt
+    void load_failed();           // Laden ging schief: zurück auf die Laden-Seite (Meldung zeigt die Ansicht)
+    void saved();                 // Speichern fertig
+    void back();                  // Seite verlassen (wie escape, aber nie ins Spiel aus dem Spielmenü)
+    void resume();                // GameMenu: CONTINUE
+    void main_menu();             // GameMenu/GameOver: MAIN
+    void quit();                  // QUIT bestätigt
+    void party_defeated();        // Playing: alle Helden tot
+    void game_completed();        // Playing: Spielende erreicht (end_game, 38): Abspann, dann Hauptmenü
     // Playing: ein Raumskript spielt einen Film (203, 204, MovieSink). Zustand Movie, danach zurück ins Spiel mit
     // dem Auftrag GameMovieDone; Esc oder Klick überspringt wie bei den anderen Filmen.
     void play_game_movie(const std::string& movie);
@@ -92,7 +92,7 @@ private:
     State after_movies_ = State::MainMenu;
     bool in_game_ = false;
     bool save_from_chronicler_ = false;
-    bool game_movie_ = false;  // der laufende Film kommt aus einem Raumskript
+    bool game_movie_ = false;              // der laufende Film kommt aus einem Raumskript
     State load_return_ = State::MainMenu;  // wohin "zurück" von der Laden-Seite führt
     bool save_allowed_ = true;
     std::vector<Request> requests_;

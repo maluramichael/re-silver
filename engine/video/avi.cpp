@@ -65,20 +65,21 @@ void walk_movi(ByteView file, size_t pos, size_t end, AviFile& avi) {
             walk_movi(file, pos + 12, pos + 8 + size, avi);  // 'rec ' fasst Blöcke zusammen
         } else {
             int s = stream_of(id);
-            if (s >= 0 && size_t(s) < avi.streams.size()) avi.streams[size_t(s)].chunks.push_back({uint32_t(pos + 8), size});
+            if (s >= 0 && size_t(s) < avi.streams.size())
+                avi.streams[size_t(s)].chunks.push_back({uint32_t(pos + 8), size});
         }
         pos += 8 + size + (size & 1);  // RIFF: Blöcke auf gerade Länge aufgefüllt
     }
 }
 
 // IMA-Tabellen (IMA "Recommended Practices for Enhancing Digital Audio Compatibility in Multimedia Systems", 1992).
-const int16_t kImaStep[89] = {
-    7,     8,     9,     10,    11,    12,    13,    14,    16,    17,    19,    21,    23,    25,    28,
-    31,    34,    37,    41,    45,    50,    55,    60,    66,    73,    80,    88,    97,    107,   118,
-    130,   143,   157,   173,   190,   209,   230,   253,   279,   307,   337,   371,   408,   449,   494,
-    544,   598,   658,   724,   796,   876,   963,   1060,  1166,  1282,  1411,  1552,  1707,  1878,  2066,
-    2272,  2499,  2749,  3024,  3327,  3660,  4026,  4428,  4871,  5358,  5894,  6484,  7132,  7845,  8630,
-    9493,  10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767};
+const int16_t kImaStep[89] = {7,     8,     9,     10,    11,    12,    13,    14,    16,    17,    19,   21,    23,
+                              25,    28,    31,    34,    37,    41,    45,    50,    55,    60,    66,   73,    80,
+                              88,    97,    107,   118,   130,   143,   157,   173,   190,   209,   230,  253,   279,
+                              307,   337,   371,   408,   449,   494,   544,   598,   658,   724,   796,  876,   963,
+                              1060,  1166,  1282,  1411,  1552,  1707,  1878,  2066,  2272,  2499,  2749, 3024,  3327,
+                              3660,  4026,  4428,  4871,  5358,  5894,  6484,  7132,  7845,  8630,  9493, 10442, 11487,
+                              12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767};
 const int8_t kImaIndex[8] = {-1, -1, -1, -1, 2, 4, 6, 8};
 
 struct ImaChannel {
@@ -138,8 +139,10 @@ AviFile parse_avi(ByteView file) {
                         std::string tid = fourcc(sub, q);
                         uint32_t tsize = sub.read<uint32_t>(q + 4);
                         ByteView t = sub.sub(q + 8, tsize);
-                        if (tid == "strh") parse_strh(t, s);
-                        else if (tid == "strf") parse_strf(t, s);
+                        if (tid == "strh")
+                            parse_strh(t, s);
+                        else if (tid == "strf")
+                            parse_strf(t, s);
                         q += 8 + tsize + (tsize & 1);
                     }
                     avi.streams.push_back(std::move(s));

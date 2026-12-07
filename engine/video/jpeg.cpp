@@ -65,7 +65,9 @@ inline void idct_1d(const int32_t* in, int step, int32_t* out) {
     }
 }
 
-inline uint8_t clamp8(int32_t v) { return uint8_t(v < 0 ? 0 : (v > 255 ? 255 : v)); }
+inline uint8_t clamp8(int32_t v) {
+    return uint8_t(v < 0 ? 0 : (v > 255 ? 255 : v));
+}
 
 // YCbCr -> RGB nach JFIF 1.02: R = Y + 1,402 (Cr-128), G = Y - 0,34414 (Cb-128) - 0,71414 (Cr-128),
 // B = Y + 1,772 (Cb-128). Volle Spanne 0..255 (yuvj420p beim Wandeln).
@@ -85,14 +87,20 @@ const ColorTables kColor;
 
 int shift_of(int ratio) {
     switch (ratio) {
-        case 1: return 0;
-        case 2: return 1;
-        case 4: return 2;
-        default: throw std::runtime_error("JPEG: Abtastverhältnis " + std::to_string(ratio) + " nicht unterstützt");
+        case 1:
+            return 0;
+        case 2:
+            return 1;
+        case 4:
+            return 2;
+        default:
+            throw std::runtime_error("JPEG: Abtastverhältnis " + std::to_string(ratio) + " nicht unterstützt");
     }
 }
 
-uint16_t be16(ByteView d, size_t at) { return uint16_t(d[at] << 8 | d[at + 1]); }
+uint16_t be16(ByteView d, size_t at) {
+    return uint16_t(d[at] << 8 | d[at + 1]);
+}
 
 }  // namespace
 
@@ -282,7 +290,8 @@ void JpegDecoder::idct_store(const int32_t* coef, uint8_t* out, int stride) {
     for (int c = 0; c < 8; ++c) {
         const int32_t* in = coef + c;
         if (!(in[8] | in[16] | in[24] | in[32] | in[40] | in[48] | in[56])) {
-            const int32_t v = (in[0] * kIdct.k[0][0] + (1 << (kConstBits - kPass1Bits - 1))) >> (kConstBits - kPass1Bits);
+            const int32_t v =
+                (in[0] * kIdct.k[0][0] + (1 << (kConstBits - kPass1Bits - 1))) >> (kConstBits - kPass1Bits);
             for (int r = 0; r < 8; ++r) tmp[r * 8 + c] = v;
             continue;
         }
@@ -418,18 +427,26 @@ void JpegDecoder::decode(ByteView data, std::vector<uint32_t>& out) {
         while (p < data.size && data[p] == 0xFF) ++p;
         if (p >= data.size) break;
         const uint8_t m = data[p++];
-        if (m == 0xD9) break;                              // EOI
-        if (m >= 0xD0 && m <= 0xD7) continue;              // verirrtes RSTn
-        if (m == 0x01) continue;                           // TEM
+        if (m == 0xD9) break;                  // EOI
+        if (m >= 0xD0 && m <= 0xD7) continue;  // verirrtes RSTn
+        if (m == 0x01) continue;               // TEM
         const size_t len = be16(data, p);
         if (len < 2 || p + len > data.size) throw std::runtime_error("JPEG: Segment über das Bildende");
         ByteView seg = data.sub(p + 2, len - 2);
         switch (m) {
             case 0xC0:
-            case 0xC1: read_sof(seg); break;
-            case 0xC4: read_dht(seg); break;
-            case 0xDB: read_dqt(seg); break;
-            case 0xDD: restart_interval_ = be16(seg, 0); break;
+            case 0xC1:
+                read_sof(seg);
+                break;
+            case 0xC4:
+                read_dht(seg);
+                break;
+            case 0xDB:
+                read_dqt(seg);
+                break;
+            case 0xDD:
+                restart_interval_ = be16(seg, 0);
+                break;
             case 0xDA:
                 p = read_sos(data, p + 2, len - 2);
                 scanned = true;

@@ -26,19 +26,19 @@
 #include "assets/room_pak.h"
 #include "assets/sprite_sheet.h"
 #include "audio_preview.h"
-#include "game_shell.h"
 #include "core/file.h"
 #include "core/log.h"
+#include "game_shell.h"
 #include "gamedata_view.h"
 #include "gfx/surface.h"
 #include "model_view.h"
-#include "platform/window.h"
 #include "nav_view.h"
+#include "platform/window.h"
 #include "room_overlay.h"
-#include "script_trace.h"
-#include "video_view.h"
 #include "room_scene_view.h"
+#include "script_trace.h"
 #include "ui_views.h"
+#include "video_view.h"
 
 using namespace silver;
 
@@ -81,40 +81,69 @@ Options parse_options() {
             if (i + 1 >= argc) throw std::runtime_error("Wert fehlt nach " + a);
             return argv[++i];
         };
-        if (a == "-data") o.data = next();
-        else if (a == "-room") o.room = next();
-        else if (a == "-raw") o.raw = next();
-        else if (a == "-sprite") o.sprite = next();
-        else if (a == "-model") o.model = next();
-        else if (a == "-anim") o.anim = next();
-        else if (a == "-model-yaw") o.model_yaw = std::atof(next().c_str());
-        else if (a == "-scale") o.scale = std::atoi(next().c_str());
-        else if (a == "-quit") o.quit_after = std::atof(next().c_str());
-        else if (a == "-shot") o.shot = next();
-        else if (a == "-shot-at") o.shot_at = std::atof(next().c_str());
-        else if (a == "-overlay") o.overlay = true;
-        else if (a == "-sound") o.sound = next();
-        else if (a == "-music") o.music = next();
-        else if (a == "-video") o.video = next();
-        else if (a == "-video-dir") o.video_dir = next();
-        else if (a == "-video-start") o.video_start = std::atof(next().c_str());
-        else if (a == "-loop") o.loop = true;
-        else if (a == "-no-room") o.no_room = true;
-        else if (a == "-actor") o.actors.push_back(next());
-        else if (a == "-nav") o.nav_on = true;
-        else if (a == "-nav-path") o.nav.click = std::sscanf(next().c_str(), "%d,%d", &o.nav.click_x, &o.nav.click_y) == 2;
-        else if (a == "-nav-exit") o.nav.exit = std::atoi(next().c_str());
-        else if (a == "-scroll") std::sscanf(next().c_str(), "%d,%d", &o.scroll_x, &o.scroll_y);
-        else if (a == "-script-trace") o.script_trace = next();
-        else if (a == "-background") continue;  // wirkt über SILVER_BACKGROUND (app/main.cpp)
-        else throw std::runtime_error("unbekannte Option " + a);
+        if (a == "-data")
+            o.data = next();
+        else if (a == "-room")
+            o.room = next();
+        else if (a == "-raw")
+            o.raw = next();
+        else if (a == "-sprite")
+            o.sprite = next();
+        else if (a == "-model")
+            o.model = next();
+        else if (a == "-anim")
+            o.anim = next();
+        else if (a == "-model-yaw")
+            o.model_yaw = std::atof(next().c_str());
+        else if (a == "-scale")
+            o.scale = std::atoi(next().c_str());
+        else if (a == "-quit")
+            o.quit_after = std::atof(next().c_str());
+        else if (a == "-shot")
+            o.shot = next();
+        else if (a == "-shot-at")
+            o.shot_at = std::atof(next().c_str());
+        else if (a == "-overlay")
+            o.overlay = true;
+        else if (a == "-sound")
+            o.sound = next();
+        else if (a == "-music")
+            o.music = next();
+        else if (a == "-video")
+            o.video = next();
+        else if (a == "-video-dir")
+            o.video_dir = next();
+        else if (a == "-video-start")
+            o.video_start = std::atof(next().c_str());
+        else if (a == "-loop")
+            o.loop = true;
+        else if (a == "-no-room")
+            o.no_room = true;
+        else if (a == "-actor")
+            o.actors.push_back(next());
+        else if (a == "-nav")
+            o.nav_on = true;
+        else if (a == "-nav-path")
+            o.nav.click = std::sscanf(next().c_str(), "%d,%d", &o.nav.click_x, &o.nav.click_y) == 2;
+        else if (a == "-nav-exit")
+            o.nav.exit = std::atoi(next().c_str());
+        else if (a == "-scroll")
+            std::sscanf(next().c_str(), "%d,%d", &o.scroll_x, &o.scroll_y);
+        else if (a == "-script-trace")
+            o.script_trace = next();
+        else if (a == "-background")
+            continue;  // wirkt über SILVER_BACKGROUND (app/main.cpp)
+        else
+            throw std::runtime_error("unbekannte Option " + a);
     }
     if (o.data.empty()) o.data = exe_directory();
     if (o.scale < 1) o.scale = 1;
     return o;
 }
 
-ByteView view(const std::vector<uint8_t>& v) { return {v.data(), v.size()}; }
+ByteView view(const std::vector<uint8_t>& v) {
+    return {v.data(), v.size()};
+}
 
 // Alle Bilder eines Spriteblatts im Raster, mit der Oberflächenpalette fixed.pal.
 void draw_sprites(Surface& s, const GameData& data, const std::string& rel) {
@@ -142,10 +171,11 @@ int run() {
     // (platform/window.h). Von Hand: -background oder SILVER_BACKGROUND=1.
     for (int i = 1; i < __argc; ++i) {
         const std::string a = __argv[i];
-        if (a == "-shot" || a == "-quit" || a == "-quit-tick" || a == "-headless" || a == "-input" || a == "-background")
+        if (a == "-shot" || a == "-quit" || a == "-quit-tick" || a == "-headless" || a == "-input" ||
+            a == "-background")
             _putenv("SILVER_BACKGROUND=1");
     }
-    if (game_requested()) return run_game();  // -shell, -game, ohne Ansicht (app/game_shell.h)
+    if (game_requested()) return run_game();        // -shell, -game, ohne Ansicht (app/game_shell.h)
     if (ui_view_requested()) return run_ui_view();  // -menu, -ui-demo, -dialog, -font, -map (app/ui_views.h)
     if (gamedata_view_requested()) return run_gamedata_view();  // -gamedata (app/gamedata_view.h)
     Options opt = parse_options();
@@ -239,7 +269,8 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
         return run();
     } catch (const std::exception& e) {
         log_line("Fehler: %s", e.what());
-        // Mit -quit, -quit-tick oder -headless läuft die Exe unbeaufsichtigt (Bildbelege, XP-Testrechner): kein Dialog, der den Lauf aufhält.
+        // Mit -quit, -quit-tick oder -headless läuft die Exe unbeaufsichtigt (Bildbelege, XP-Testrechner): kein Dialog,
+        // der den Lauf aufhält.
         bool unattended = false;
         for (int i = 1; i < __argc; ++i) {
             const std::string a = __argv[i];

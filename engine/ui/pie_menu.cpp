@@ -14,7 +14,9 @@ constexpr double kPi = 3.14159265358979323846;
 constexpr int kMinRadius = 84;
 constexpr int kCenterDead = 28;  // innerhalb dieses Abstands ist die Mitte gemeint
 
-int radius_for(int n) { return std::max(kMinRadius, int(n * 50 / (2 * kPi))); }
+int radius_for(int n) {
+    return std::max(kMinRadius, int(n * 50 / (2 * kPi)));
+}
 
 }  // namespace
 
@@ -64,28 +66,44 @@ int PieMenu::slot_at(int n, int mx, int my) {
 
 Icon PieMenu::category_icon(PieCategory c) {
     switch (c) {
-    case PieCategory::HandWeapons: return {"p_main", 17};
-    case PieCategory::Ranged: return {"p_main", 2};
-    case PieCategory::MagicOrbs: return {"p_main", 1};
-    case PieCategory::MagicItems: return {"p_main", 3};
-    case PieCategory::Shields: return {"p_main", 5};
-    case PieCategory::Specials: return {"p_main", 7};
-    case PieCategory::Food: return {"p_pack", 1};
-    case PieCategory::Backpack: return {"p_main", 4};
+        case PieCategory::HandWeapons:
+            return {"p_main", 17};
+        case PieCategory::Ranged:
+            return {"p_main", 2};
+        case PieCategory::MagicOrbs:
+            return {"p_main", 1};
+        case PieCategory::MagicItems:
+            return {"p_main", 3};
+        case PieCategory::Shields:
+            return {"p_main", 5};
+        case PieCategory::Specials:
+            return {"p_main", 7};
+        case PieCategory::Food:
+            return {"p_pack", 1};
+        case PieCategory::Backpack:
+            return {"p_main", 4};
     }
     return {};
 }
 
 const char* PieMenu::category_key(PieCategory c) {
     switch (c) {
-    case PieCategory::HandWeapons: return "SWORDS";
-    case PieCategory::Ranged: return "RANGED";
-    case PieCategory::MagicOrbs: return "INV_ORBS";
-    case PieCategory::MagicItems: return "MAGICAL";
-    case PieCategory::Shields: return "SHIELDS";
-    case PieCategory::Specials: return "SPECIALS";
-    case PieCategory::Food: return "FOOD";
-    case PieCategory::Backpack: return "BACKPACK";
+        case PieCategory::HandWeapons:
+            return "SWORDS";
+        case PieCategory::Ranged:
+            return "RANGED";
+        case PieCategory::MagicOrbs:
+            return "INV_ORBS";
+        case PieCategory::MagicItems:
+            return "MAGICAL";
+        case PieCategory::Shields:
+            return "SHIELDS";
+        case PieCategory::Specials:
+            return "SPECIALS";
+        case PieCategory::Food:
+            return "FOOD";
+        case PieCategory::Backpack:
+            return "BACKPACK";
     }
     return "";
 }
@@ -219,8 +237,10 @@ void PieMenu::draw(Surface& s, const PartyView& party, double seconds) const {
     }
     // Name des Feldes unter der Maus, sonst des Untermenüs
     std::string label;
-    if (highlight_ >= 0 && !sl[size_t(highlight_)].key.empty()) label = assets_.strings().get(sl[size_t(highlight_)].key);
-    else if (level_ != Level::Root) label = assets_.strings().get(category_key(category_));
+    if (highlight_ >= 0 && !sl[size_t(highlight_)].key.empty())
+        label = assets_.strings().get(sl[size_t(highlight_)].key);
+    else if (level_ != Level::Root)
+        label = assets_.strings().get(category_key(category_));
     if (!label.empty()) {
         const int ly = kCenterY + radius_for(n) + 30;
         sys.draw(s, assets_.text_palette(TextColor::Grey), kCenterX - sys.text_width(label) / 2, ly, label);

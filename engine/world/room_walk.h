@@ -24,10 +24,10 @@ namespace silver {
 // liegt in 14.733 von 14.734 Fällen auf einer Kante beider Böden, die Länge stimmt in 14.705.
 struct WalkPortal {
     uint32_t v0 = 0, v1 = 0;
-    Vec3 normal;              // waagrecht, Bedeutung der Richtung offen
+    Vec3 normal;  // waagrecht, Bedeutung der Richtung offen
     uint32_t floor_a = 0, floor_b = 0;
-    uint32_t length = 0;      // Kantenlänge, ganzzahlig
-    uint32_t flag = 0;        // 0 oder 1 (303-mal), offen
+    uint32_t length = 0;  // Kantenlänge, ganzzahlig
+    uint32_t flag = 0;    // 0 oder 1 (303-mal), offen
 };
 
 // Randkante eines Bodens: Wand oder Absatz. Belegt: Zahl R = Kanten, die nur zu einem Boden gehören (202 von
@@ -37,7 +37,7 @@ struct WalkBoundary {
     Vec3 normal;
     Vec3 tangent;
     uint32_t length = 0;
-    uint32_t kind = 0;        // meist 1, auch 0, 2, 3 (offen)
+    uint32_t kind = 0;  // meist 1, auch 0, 2, 3 (offen)
 };
 
 // Stufe: Verbindung zweier Böden über je eine Randkante (Treppenstufen, Absätze). Belegt: Randkante edge_a liegt
@@ -47,8 +47,8 @@ struct WalkStep {
     uint32_t floor_a = 0, floor_b = 0;
     uint32_t edge_a = 0, edge_b = 0;  // Index in RoomWalkData::boundaries
     Vec3 normal_a, normal_b;
-    uint32_t unknown = 0;             // immer 0 gesehen
-    uint32_t kind = 0;                // meist 2, auch 0 und 3 (offen)
+    uint32_t unknown = 0;  // immer 0 gesehen
+    uint32_t kind = 0;     // meist 2, auch 0 und 3 (offen)
 };
 
 // Türsatz (128 Byte): u32 Art (1 = Ausgang mit Türfläche, 0 = ohne; Plätze ohne Fläche sind oft 0), dann 31 x f32.
@@ -57,11 +57,11 @@ struct WalkStep {
 struct DoorRecord {
     uint32_t kind = 0;
     float raw[31] = {};
-    Vec3 point_a() const { return {raw[0], raw[1], raw[2]}; }     // nahe der Schwelle
-    Vec3 point_b() const { return {raw[3], raw[4], raw[5]}; }     // meist jenseits der Schwelle (außen)
-    Vec3 point_c() const { return {raw[9], raw[10], raw[11]}; }   // meist diesseits (im Raum)
-    Vec3 center() const { return {raw[15], raw[16], raw[17]}; }   // Mitte der Schwelle
-    Vec3 normal() const { return {raw[18], raw[19], raw[20]}; }   // waagrecht, Länge 1, Richtung uneinheitlich
+    Vec3 point_a() const { return {raw[0], raw[1], raw[2]}; }    // nahe der Schwelle
+    Vec3 point_b() const { return {raw[3], raw[4], raw[5]}; }    // meist jenseits der Schwelle (außen)
+    Vec3 point_c() const { return {raw[9], raw[10], raw[11]}; }  // meist diesseits (im Raum)
+    Vec3 center() const { return {raw[15], raw[16], raw[17]}; }  // Mitte der Schwelle
+    Vec3 normal() const { return {raw[18], raw[19], raw[20]}; }  // waagrecht, Länge 1, Richtung uneinheitlich
     Vec3 edge0() const { return {raw[22], raw[23], raw[24]}; }
     Vec3 edge1() const { return {raw[25], raw[26], raw[27]}; }
     bool empty() const { return center().x == 0 && center().y == 0 && center().z == 0; }
@@ -73,12 +73,12 @@ struct DoorRecord {
 //   Index des Türsatzes (in allen 308 Räumen eindeutig, in 286 genau 0 bis K-1).
 // Gegenprobe: Ausgang A.n führt nach B.m und B.m zurück nach A.n in 631 von 698 Fällen.
 struct DoorFace {
-    uint32_t face = 0;       // Index in RoomGeometry::faces
+    uint32_t face = 0;  // Index in RoomGeometry::faces
     uint8_t target_zone = 0;
     uint8_t target_room = 0;
     uint8_t target_exit = 0;
-    uint8_t exit = 0;        // eigene Ausgangsnummer (Argument von char_exit_door, vermutet nach silver-sct)
-    uint8_t record = 0;      // Index in RoomWalkData::doors
+    uint8_t exit = 0;    // eigene Ausgangsnummer (Argument von char_exit_door, vermutet nach silver-sct)
+    uint8_t record = 0;  // Index in RoomWalkData::doors
 };
 
 struct RoomWalkData {
@@ -87,8 +87,8 @@ struct RoomWalkData {
     std::vector<WalkPortal> portals;
     std::vector<WalkBoundary> boundaries;
     std::vector<WalkStep> steps;
-    uint32_t first_door_face = 0;       // Wort bei 0x2c (in 292 Räumen die erste Türfläche)
-    std::vector<DoorRecord> doors;      // höchstens 8
+    uint32_t first_door_face = 0;   // Wort bei 0x2c (in 292 Räumen die erste Türfläche)
+    std::vector<DoorRecord> doors;  // höchstens 8
     std::vector<DoorFace> door_faces;
 };
 

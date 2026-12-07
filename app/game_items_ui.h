@@ -22,7 +22,7 @@ namespace game {
 class GameSession;
 struct Actor;
 struct InputFrame;
-}
+}  // namespace game
 
 // Gegenstände im Fenster des Spiels (docs/module-gegenstaende.md): Kreismenü (ui::PieMenu, rechte Taste, Handbuch
 // S. 10), Inventarfenster (ui::InventoryWindow, Rucksack > Inventar, Handbuch S. 12) mit Benutzen per Klick und
@@ -78,16 +78,16 @@ private:
     ui::InventoryWindow inventory_;
     ui::Hud hud_;  // nur für die Lage der Porträts (Abgeben per Ziehen)
     bool pie_open_ = false, inventory_open_ = false;
-    int current_ = 0;            // Held im Kreismenü/Inventar (Platz in der Gruppe)
-    int drag_index_ = -1;        // Inventar: gedrückte Zelle
+    int current_ = 0;      // Held im Kreismenü/Inventar (Platz in der Gruppe)
+    int drag_index_ = -1;  // Inventar: gedrückte Zelle
     int32_t drag_uid_ = 0;
     int drag_x_ = 0, drag_y_ = 0;
     bool dragging_ = false;
     int drag_mx_ = 0, drag_my_ = 0;
     game::TradeRequest trade_;
-    std::vector<int> cart_;      // Handel: angeklickte Waren (Gegenstandsnummern), erst mit dem Haken gekauft
+    std::vector<int> cart_;  // Handel: angeklickte Waren (Gegenstandsnummern), erst mit dem Haken gekauft
     int cursor_ = -1;
-    int hover_key_ = -1;         // Schlüssel der verschlossenen Tür unter der Maus
+    int hover_key_ = -1;  // Schlüssel der verschlossenen Tür unter der Maus
     int last_room_changes_ = -1;
     std::map<std::string, std::unique_ptr<ModelFile>> models_;
     std::unique_ptr<Animation> spin_;

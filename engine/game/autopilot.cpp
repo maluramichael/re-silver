@@ -13,22 +13,25 @@ void Autopilot::step(GameSession& s) {
         s.finish_movie();
     }
     const DialogRunner& d = s.dialog();
-    if (d.serial() != serial_) serial_ = d.serial(), same_ = 0;
-    else ++same_;
+    if (d.serial() != serial_)
+        serial_ = d.serial(), same_ = 0;
+    else
+        ++same_;
     switch (d.phase()) {
-    case DialogPhase::Line:
-        if (same_ > 40) s.submit(Command::simple(Command::Kind::DialogNext)), same_ = 0;
-        break;
-    case DialogPhase::Question:
-        if (same_ > 5) s.submit(Command::dialog_answer(yes)), same_ = 0;
-        break;
-    case DialogPhase::ChooseHeroes:
-        if (same_ > 5) s.submit(Command::dialog_heroes(d.hero_candidates())), same_ = 0;
-        break;
-    case DialogPhase::Trade:
-        if (same_ > 5) s.submit(Command::simple(Command::Kind::DialogClose)), same_ = 0;
-        break;
-    default: break;
+        case DialogPhase::Line:
+            if (same_ > 40) s.submit(Command::simple(Command::Kind::DialogNext)), same_ = 0;
+            break;
+        case DialogPhase::Question:
+            if (same_ > 5) s.submit(Command::dialog_answer(yes)), same_ = 0;
+            break;
+        case DialogPhase::ChooseHeroes:
+            if (same_ > 5) s.submit(Command::dialog_heroes(d.hero_candidates())), same_ = 0;
+            break;
+        case DialogPhase::Trade:
+            if (same_ > 5) s.submit(Command::simple(Command::Kind::DialogClose)), same_ = 0;
+            break;
+        default:
+            break;
     }
     ++n;
     if (zones && n % 100 == 50 && !d.active() && s.has_room())

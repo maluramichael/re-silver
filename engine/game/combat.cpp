@@ -39,14 +39,22 @@ float wrap180(float d) {
 // Platz in der Angriffstabelle zu einem Angriffscode (gen_anim.sct, belegt: Wort 0 der Sätze auf diesen Plätzen).
 int slot_for_code(int32_t code) {
     switch (code) {
-    case attack_code::kQuick: return 0;
-    case attack_code::kLunge: return 10;
-    case attack_code::kSwipeLeft: return 12;
-    case attack_code::kSwipeRight: return 14;
-    case attack_code::kTurnA: return 16;
-    case attack_code::kTurnC: return 17;
-    case attack_code::kUp: return 18;
-    default: break;
+        case attack_code::kQuick:
+            return 0;
+        case attack_code::kLunge:
+            return 10;
+        case attack_code::kSwipeLeft:
+            return 12;
+        case attack_code::kSwipeRight:
+            return 14;
+        case attack_code::kTurnA:
+            return 16;
+        case attack_code::kTurnC:
+            return 17;
+        case attack_code::kUp:
+            return 18;
+        default:
+            break;
     }
     if ((code >> 16) == 3) return code & 0xffff;  // Spezialangriffe (3 << 16) | Platz 20 bis 27
     if (code >= 0 && code < 28) return code;      // Platznummer (6 bis 9)
@@ -55,12 +63,19 @@ int slot_for_code(int32_t code) {
 
 rules::AttackKind kind_for_code(int32_t code) {
     switch (code) {
-    case attack_code::kLunge: return rules::AttackKind::Lunge;
-    case attack_code::kSwipeLeft: return rules::AttackKind::SwipeLeft;
-    case attack_code::kSwipeRight: return rules::AttackKind::SwipeRight;
-    case attack_code::kTurnA: case attack_code::kTurnC: return rules::AttackKind::Back;
-    case attack_code::kUp: return rules::AttackKind::Overhead;
-    default: break;
+        case attack_code::kLunge:
+            return rules::AttackKind::Lunge;
+        case attack_code::kSwipeLeft:
+            return rules::AttackKind::SwipeLeft;
+        case attack_code::kSwipeRight:
+            return rules::AttackKind::SwipeRight;
+        case attack_code::kTurnA:
+        case attack_code::kTurnC:
+            return rules::AttackKind::Back;
+        case attack_code::kUp:
+            return rules::AttackKind::Overhead;
+        default:
+            break;
     }
     if ((code >> 16) == 3) return rules::AttackKind::Special;
     return rules::AttackKind::Quick;
@@ -72,15 +87,28 @@ rules::AttackKind kind_for_code(int32_t code) {
 void geometry_for_code(int32_t code, float& arc_min, float& arc_max, float& reach_mult) {
     reach_mult = 1.0f;
     switch (code) {
-    case attack_code::kLunge: arc_min = -30, arc_max = 30, reach_mult = 1.35f; break;  // Stoß, Schritt nach vorn
-    case attack_code::kSwipeLeft: arc_min = -30, arc_max = 110; break;
-    case attack_code::kSwipeRight: arc_min = -110, arc_max = 30; break;
-    case attack_code::kTurnA: case attack_code::kTurnC: arc_min = 100, arc_max = -100; break;
-    case attack_code::kUp: arc_min = -45, arc_max = 45; break;
-    default:
-        if ((code >> 16) == 3) arc_min = -180, arc_max = 180, reach_mult = 1.2f;  // Spezial: rundum
-        else arc_min = -50, arc_max = 50;                                         // schneller Hieb
-        break;
+        case attack_code::kLunge:
+            arc_min = -30, arc_max = 30, reach_mult = 1.35f;
+            break;  // Stoß, Schritt nach vorn
+        case attack_code::kSwipeLeft:
+            arc_min = -30, arc_max = 110;
+            break;
+        case attack_code::kSwipeRight:
+            arc_min = -110, arc_max = 30;
+            break;
+        case attack_code::kTurnA:
+        case attack_code::kTurnC:
+            arc_min = 100, arc_max = -100;
+            break;
+        case attack_code::kUp:
+            arc_min = -45, arc_max = 45;
+            break;
+        default:
+            if ((code >> 16) == 3)
+                arc_min = -180, arc_max = 180, reach_mult = 1.2f;  // Spezial: rundum
+            else
+                arc_min = -50, arc_max = 50;  // schneller Hieb
+            break;
     }
 }
 
@@ -116,8 +144,12 @@ const Fighter* CombatSystem::fighter(int32_t handle) const {
     return it == fighters_.end() ? nullptr : &it->second;
 }
 
-Actor* CombatSystem::actor(int32_t handle) { return s_ ? s_->find(handle) : nullptr; }
-const Actor* CombatSystem::actor(int32_t handle) const { return s_ ? s_->actor(handle) : nullptr; }
+Actor* CombatSystem::actor(int32_t handle) {
+    return s_ ? s_->find(handle) : nullptr;
+}
+const Actor* CombatSystem::actor(int32_t handle) const {
+    return s_ ? s_->actor(handle) : nullptr;
+}
 
 double CombatSystem::roll() {
     rng_ = rng_ * 1664525u + 1013904223u;
@@ -199,13 +231,20 @@ void CombatSystem::equip(int32_t handle, int item) {
     const ItemInfo* it = db_ ? db_->item(item) : nullptr;
     if (!f || !a || !it) return;
     switch (it->kind) {
-    case ItemKind::HandWeapon: case ItemKind::MagicWeapon: f->weapon = item; break;
-    case ItemKind::Shield:
-        f->shield = item;
-        a->shield = a->shield_max = std::max(1, it->value_a);
-        break;
-    case ItemKind::Launcher: case ItemKind::Thrown: f->ranged = item; break;
-    default: break;
+        case ItemKind::HandWeapon:
+        case ItemKind::MagicWeapon:
+            f->weapon = item;
+            break;
+        case ItemKind::Shield:
+            f->shield = item;
+            a->shield = a->shield_max = std::max(1, it->value_a);
+            break;
+        case ItemKind::Launcher:
+        case ItemKind::Thrown:
+            f->ranged = item;
+            break;
+        default:
+            break;
     }
 }
 
@@ -257,9 +296,11 @@ void CombatSystem::init_fighter(Fighter& f, Actor& a) {
     // Werte als Objektfelder (Versätze wie CharStats). Heldenwerte überleben Raumwechsel in den Spielvariablen.
     if (stat(a, 28) == 0 && stat(a, 8) == 0) {
         CharStats s;
-        if (f.info && f.info->has_stats) s = f.info->stats;
-        else s.level = 1, s.strength = 20, s.dexterity = 20, s.ranged = 20, s.wisdom = 10, s.constitution = 20,
-             s.hp = std::max(10, a.hp), s.magic = a.mp, s.armour = 5;
+        if (f.info && f.info->has_stats)
+            s = f.info->stats;
+        else
+            s.level = 1, s.strength = 20, s.dexterity = 20, s.ranged = 20, s.wisdom = 10, s.constitution = 20,
+            s.hp = std::max(10, a.hp), s.magic = a.mp, s.armour = 5;
         set_stat(a, 4, s.level);
         set_stat(a, 8, s.strength);
         set_stat(a, 12, s.dexterity);
@@ -274,7 +315,8 @@ void CombatSystem::init_fighter(Fighter& f, Actor& a) {
     a.hp = std::max(0, stat(a, 28));
     a.hp_max = std::max(1, a.hp);
     f.hp_seen = a.hp;
-    // Magie: Actor::mp/mp_max führt MagicSystem (Kosten, Erholung); hier nur der Anfangswert, wenn die Figur keinen hat.
+    // Magie: Actor::mp/mp_max führt MagicSystem (Kosten, Erholung); hier nur der Anfangswert, wenn die Figur keinen
+    // hat.
     if (a.mp_max <= 0 && stat(a, 32) > 0) a.mp = a.mp_max = stat(a, 32);
     // Ausrüstung: Gegner aus chartemp.sct (ausgerüstete Gegenstände), sonst die Grundwaffe des Figurenskripts.
     if (f.enemy_type >= 0 && db_) {
@@ -469,7 +511,9 @@ bool CombatSystem::in_reach(const Fighter& f, const Actor& a, const Actor& t, fl
     return in_arc(rel, arc_min, arc_max);
 }
 
-void CombatSystem::face(Actor& a, const Vec3& p) { a.yaw = yaw_to(a.position, p, a.yaw); }
+void CombatSystem::face(Actor& a, const Vec3& p) {
+    a.yaw = yaw_to(a.position, p, a.yaw);
+}
 
 bool CombatSystem::same_level(const Actor& a, const Actor& t) {
     return std::fabs(t.position.y - a.position.y) <= kHeightTolerance;
@@ -539,23 +583,31 @@ int32_t CombatSystem::code_for_action(const Fighter& f, const Actor& a, int acti
                                       const Vec3& point) const {
     (void)f;
     switch (Command::Action(action)) {
-    case Command::Action::Slash: return attack_code::kQuick;
-    case Command::Action::Lunge: return attack_code::kLunge;
-    case Command::Action::SwipeLeft: return attack_code::kSwipeLeft;
-    case Command::Action::SwipeRight: return attack_code::kSwipeRight;
-    case Command::Action::Backslash: {
-        // Drehung zur Seite des Ziels: a gegen den Uhrzeigersinn (links), c im Uhrzeigersinn (vermutet nach den
-        // Namen wie Stan90a/Stan90c, docs/module-spieldaten.md).
-        Vec3 p;
-        bool has = false;
-        if (const Actor* t = target ? actor(target) : nullptr) p = t->position, has = true;
-        else if (has_point) p = point, has = true;
-        const float rel = has ? wrap180(yaw_to(a.position, p, a.yaw) - a.yaw) : -1.0f;
-        return rel > 0 ? attack_code::kTurnA : attack_code::kTurnC;
-    }
-    case Command::Action::Special:  // braucht einen ausgerüsteten, aufgeladenen Spezialangriff (Gegenstände-Baustein)
-        return s_->sinks_.items ? s_->sinks_.items->special_code(*s_, a) : 0;
-    default: return 0;
+        case Command::Action::Slash:
+            return attack_code::kQuick;
+        case Command::Action::Lunge:
+            return attack_code::kLunge;
+        case Command::Action::SwipeLeft:
+            return attack_code::kSwipeLeft;
+        case Command::Action::SwipeRight:
+            return attack_code::kSwipeRight;
+        case Command::Action::Backslash: {
+            // Drehung zur Seite des Ziels: a gegen den Uhrzeigersinn (links), c im Uhrzeigersinn (vermutet nach den
+            // Namen wie Stan90a/Stan90c, docs/module-spieldaten.md).
+            Vec3 p;
+            bool has = false;
+            if (const Actor* t = target ? actor(target) : nullptr)
+                p = t->position, has = true;
+            else if (has_point)
+                p = point, has = true;
+            const float rel = has ? wrap180(yaw_to(a.position, p, a.yaw) - a.yaw) : -1.0f;
+            return rel > 0 ? attack_code::kTurnA : attack_code::kTurnC;
+        }
+        case Command::Action::Special:  // braucht einen ausgerüsteten, aufgeladenen Spezialangriff
+                                        // (Gegenstände-Baustein)
+            return s_->sinks_.items ? s_->sinks_.items->special_code(*s_, a) : 0;
+        default:
+            return 0;
     }
 }
 
@@ -569,8 +621,10 @@ bool CombatSystem::start_attack(Fighter& f, Actor& a, int32_t code, int32_t targ
     }
     const AnimInfo* info = s_->chars_.anim_file(e->file);
     if (!info) return false;
-    if (const Actor* t = target ? actor(target) : nullptr) face(a, t->position);
-    else if (has_point) face(a, point);
+    if (const Actor* t = target ? actor(target) : nullptr)
+        face(a, t->position);
+    else if (has_point)
+        face(a, point);
     play_combat_anim(f, a, info->path, info->frames, Phase::Attack, false);
     f.code = code;
     f.kind = kind_for_code(code);
@@ -666,13 +720,20 @@ void CombatSystem::attack_at(int32_t attacker, int32_t target, int action, const
     if (!f || !a || a->dead) return;
     const bool has_point = !(point.x == 0 && point.y == 0 && point.z == 0);
     switch (Command::Action(action)) {
-    case Command::Action::Dodge: start_dodge(*f, *a, 13); return;
-    case Command::Action::Shield:
-        if (f->shield >= 0) raise_shield(*f, *a, kShieldHoldTicks);
-        return;
-    case Command::Action::Ranged: start_ranged(*f, *a, target); return;
-    case Command::Action::Cast: case Command::Action::None: return;  // Zauber: Magie-Baustein
-    default: break;
+        case Command::Action::Dodge:
+            start_dodge(*f, *a, 13);
+            return;
+        case Command::Action::Shield:
+            if (f->shield >= 0) raise_shield(*f, *a, kShieldHoldTicks);
+            return;
+        case Command::Action::Ranged:
+            start_ranged(*f, *a, target);
+            return;
+        case Command::Action::Cast:
+        case Command::Action::None:
+            return;  // Zauber: Magie-Baustein
+        default:
+            break;
     }
     if (f->phase != Phase::Idle && f->phase != Phase::Shield) return;  // noch im Angriff oder getroffen
     if (target && (!actor(target) || actor(target)->dead || target == attacker)) target = 0;
@@ -762,8 +823,7 @@ void CombatSystem::apply_hit(Fighter& att, Actor& aa, Fighter& v, Actor& va, int
     book_damage(v, va, aa.handle, rules::apply_armour(damage, stats(va)), code, true);
 }
 
-DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, int amount, int32_t code,
-                                       bool animate) {
+DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, int amount, int32_t code, bool animate) {
     DamageResult r;
     if (va.dead || va.gone || va.handle == boss_.handle || demon_untouchable(va.handle)) return r;
     r.valid = true;
@@ -783,8 +843,8 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
     if (att) ++att->hits_dealt;
     ++v.hits_taken;
     event(CombatEvent::Hit, source, va.handle, code, r.dealt);
-    log_line("Takt %lld: %s trifft %s (Code %d, %d Schaden, noch %d)", (long long)s_->tick_,
-             aa ? aa->id.c_str() : "?", va.id.c_str(), code, r.dealt, hp);
+    log_line("Takt %lld: %s trifft %s (Code %d, %d Schaden, noch %d)", (long long)s_->tick_, aa ? aa->id.c_str() : "?",
+             va.id.c_str(), code, r.dealt, hp);
     sound_hit(v, va);
     v.alarmed = true;
     // Eigene Regel: ein angehaltener Feind (freeze_enemy, fn_1) wacht auf, wenn er getroffen wird; ausgenommen der
@@ -802,9 +862,12 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
     // (gen_anim.sct, Aktion vermutet nach den Namen). Ohne Angreifer von vorn.
     const float from = aa ? wrap180(yaw_to(va.position, aa->position, va.yaw) - va.yaw) : 0.0f;
     int slot = 21;
-    if (std::fabs(from) > 135) slot = 65;
-    else if (from > 45) slot = 66;
-    else if (from < -45) slot = 67;
+    if (std::fabs(from) > 135)
+        slot = 65;
+    else if (from > 45)
+        slot = 66;
+    else if (from < -45)
+        slot = 67;
     const AnimEntry* e = move_entry(v, slot);
     if (!e) e = move_entry(v, 21);
     if (!e) e = move_entry(v, 64);
@@ -851,8 +914,10 @@ void CombatSystem::kill(Fighter& f, Actor& a) {
     if (!e) e = move_entry(f, 85);
     if (!e) e = move_entry(f, 23);
     const AnimInfo* info = e && a.set ? s_->chars_.anim_file(e->file) : nullptr;
-    if (info) play_combat_anim(f, a, info->path, info->frames, Phase::Dying, true);
-    else f.phase = Phase::Dead, f.dead_at = s_->tick_, f.phase_start = s_->tick_, f.phase_frames = 1;
+    if (info)
+        play_combat_anim(f, a, info->path, info->frames, Phase::Dying, true);
+    else
+        f.phase = Phase::Dead, f.dead_at = s_->tick_, f.phase_start = s_->tick_, f.phase_frames = 1;
     sound_death(f, a);
     event(CombatEvent::Death, 0, a.handle, 0, 0);
     log_line("Takt %lld: %s stirbt", (long long)s_->tick_, a.id.c_str());
@@ -886,8 +951,10 @@ void CombatSystem::effect(uint32_t function, const int32_t* args, size_t argc) {
     if (function == 67 && argc >= 1) {  // kill_char
         Fighter* f = get(args[0]);
         Actor* a = actor(args[0]);
-        if (f && a) kill(*f, *a);
-        else if (a && !a->hero) a->gone = true;
+        if (f && a)
+            kill(*f, *a);
+        else if (a && !a->hero)
+            a->gone = true;
     }
 }
 
@@ -926,36 +993,38 @@ void CombatSystem::tick() {
         if (f.phase != Phase::Idle && f.phase != Phase::Shield && !a->one_shot && elapsed < f.phase_frames)
             f.phase = Phase::Idle;
         switch (f.phase) {
-        case Phase::Attack:
-        case Phase::Ranged:
-            if (!f.hit_done && elapsed >= f.hit_frame) resolve_hit(f, *a);
-            if (a->dead) break;
-            if (elapsed >= f.phase_frames) {
-                f.phase = Phase::Idle;
-                // Hiebe mit Drehung um 180 Grad (rslc180a/c) enden mit dem Rücken zur alten Richtung (eigene Wahl
-                // nach den Namen; die Darstellung dreht Knoten 0 nicht mit, docs/module-kampf.md).
-                if (f.code == attack_code::kTurnA || f.code == attack_code::kTurnC) a->yaw = wrap180(a->yaw + 180);
-            }
-            break;
-        case Phase::Dodge:
-        case Phase::Hit:
-            if (elapsed >= f.phase_frames) f.phase = Phase::Idle;
-            break;
-        case Phase::Shield:
-            if (now > f.shield_until) {
-                f.phase = Phase::Idle;
-                const AnimEntry* e = move_entry(f, 108);  // shlddown
-                if (const AnimInfo* info = e ? s_->chars_.anim_file(e->file) : nullptr) {
-                    s_->set_anim(*a, info->path, info->frames, true);
-                } else {
-                    a->one_shot = false;
-                    a->hold = false;
+            case Phase::Attack:
+            case Phase::Ranged:
+                if (!f.hit_done && elapsed >= f.hit_frame) resolve_hit(f, *a);
+                if (a->dead) break;
+                if (elapsed >= f.phase_frames) {
+                    f.phase = Phase::Idle;
+                    // Hiebe mit Drehung um 180 Grad (rslc180a/c) enden mit dem Rücken zur alten Richtung (eigene Wahl
+                    // nach den Namen; die Darstellung dreht Knoten 0 nicht mit, docs/module-kampf.md).
+                    if (f.code == attack_code::kTurnA || f.code == attack_code::kTurnC) a->yaw = wrap180(a->yaw + 180);
                 }
-            }
-            break;
-        default: break;
+                break;
+            case Phase::Dodge:
+            case Phase::Hit:
+                if (elapsed >= f.phase_frames) f.phase = Phase::Idle;
+                break;
+            case Phase::Shield:
+                if (now > f.shield_until) {
+                    f.phase = Phase::Idle;
+                    const AnimEntry* e = move_entry(f, 108);  // shlddown
+                    if (const AnimInfo* info = e ? s_->chars_.anim_file(e->file) : nullptr) {
+                        s_->set_anim(*a, info->path, info->frames, true);
+                    } else {
+                        a->one_shot = false;
+                        a->hold = false;
+                    }
+                }
+                break;
+            default:
+                break;
         }
-        if (is_primary(a->handle)) update_player(f, *a);
+        if (is_primary(a->handle))
+            update_player(f, *a);
         else if (s_->enemies_paused() && !f.forced) {
             // Zwischenszene und Dialog: auch die Gefährten kämpfen nicht (Exe 0x45fe60, 0x456e60) und geben die Figur
             // frei, damit Befehlslisten laufen.
@@ -1011,142 +1080,156 @@ bool CombatSystem::script_call(uint32_t function, const int32_t* args, size_t ar
     Fighter* f = nullptr;
     Actor* a = nullptr;
     switch (function) {
-    case 101:  // get_char_state_value(Figur, Feld): nur der KI-Zustand der Endgegner (combat_boss.cpp)
-        return fa(f, a) && argc >= 2 && args[1] == 2 && boss_state(*f, *a, result);
-    case 13: {  // char_play_attack_anim(Figur, Angriffscode, Lage, ?): Vorführen (davhouse) oder echter Hieb
-        if (!fa(f, a) || argc < 3) return true;
-        Vec3 p;
-        const bool has = s_->api_->resolve_pos(args[2], p);
-        start_attack(*f, *a, args[1], 0, has, p);
-        return true;
-    }
-    case 226:  // fn_226(Figur, Angriffscode, Länge): Hieb in Blickrichtung (0x4a17a0), Opcode 12 der Befehlslisten
-        if (fa(f, a) && argc >= 2) start_attack(*f, *a, args[1], 0, false, Vec3());
-        return true;
-    case 234:  // fn_234(Figur): sie stirbt (0x4ca130: Lebenspunkte 0, Todesroutine), rain/temple erlöst so nmuscles
-        if (fa(f, a) && !a->dead) {
-            set_hp(*a, 0);
-            kill(*f, *a);
+        case 101:  // get_char_state_value(Figur, Feld): nur der KI-Zustand der Endgegner (combat_boss.cpp)
+            return fa(f, a) && argc >= 2 && args[1] == 2 && boss_state(*f, *a, result);
+        case 13: {  // char_play_attack_anim(Figur, Angriffscode, Lage, ?): Vorführen (davhouse) oder echter Hieb
+            if (!fa(f, a) || argc < 3) return true;
+            Vec3 p;
+            const bool has = s_->api_->resolve_pos(args[2], p);
+            start_attack(*f, *a, args[1], 0, has, p);
+            return true;
         }
-        return true;
-    case 15:  // set_char_type(Figur, Typ)
-        if (fa(f, a) && argc >= 2) f->type = args[1];
-        return true;
-    case 19:  // fn_19 (silver-sct func_13): ausweichen (davhouse: der Großvater zeigt es vor dem Hinweis "dodge")
-        if (fa(f, a)) start_dodge(*f, *a, 13);
-        return true;
-    case 47:  // fn_47 (func_2f): Schild heben (davhouse act1 Vorführung, vivinsid an David), 1,5 s
-        if (fa(f, a)) raise_shield(*f, *a, 30);
-        return true;
-    case 55:  // fn_55 (func_37)(Figur, Zustand): 3 Angriff, 6 tot, 24 Schild, 26 Ausweichen (belegt), 13 normal (vermutet)
-        if (fa(f, a) && argc >= 2) {
-            const int32_t st = args[1];
-            const bool atk = f->phase == Phase::Attack || f->phase == Phase::Ranged;
-            if (st == combat_state::kAttack) result = atk ? 1 : 0;
-            else if (st == combat_state::kShield) result = f->phase == Phase::Shield ? 1 : 0;
-            else if (st == combat_state::kDodge) result = f->phase == Phase::Dodge ? 1 : 0;
-            else if (st == combat_state::kDead) result = a->dead ? 1 : 0;
-            else if (st == combat_state::kNormal) result = !a->dead && f->phase == Phase::Idle ? 1 : 0;
+        case 226:  // fn_226(Figur, Angriffscode, Länge): Hieb in Blickrichtung (0x4a17a0), Opcode 12 der Befehlslisten
+            if (fa(f, a) && argc >= 2) start_attack(*f, *a, args[1], 0, false, Vec3());
+            return true;
+        case 234:  // fn_234(Figur): sie stirbt (0x4ca130: Lebenspunkte 0, Todesroutine), rain/temple erlöst so nmuscles
+            if (fa(f, a) && !a->dead) {
+                set_hp(*a, 0);
+                kill(*f, *a);
+            }
+            return true;
+        case 15:  // set_char_type(Figur, Typ)
+            if (fa(f, a) && argc >= 2) f->type = args[1];
+            return true;
+        case 19:  // fn_19 (silver-sct func_13): ausweichen (davhouse: der Großvater zeigt es vor dem Hinweis "dodge")
+            if (fa(f, a)) start_dodge(*f, *a, 13);
+            return true;
+        case 47:  // fn_47 (func_2f): Schild heben (davhouse act1 Vorführung, vivinsid an David), 1,5 s
+            if (fa(f, a)) raise_shield(*f, *a, 30);
+            return true;
+        case 55:  // fn_55 (func_37)(Figur, Zustand): 3 Angriff, 6 tot, 24 Schild, 26 Ausweichen (belegt), 13 normal
+                  // (vermutet)
+            if (fa(f, a) && argc >= 2) {
+                const int32_t st = args[1];
+                const bool atk = f->phase == Phase::Attack || f->phase == Phase::Ranged;
+                if (st == combat_state::kAttack)
+                    result = atk ? 1 : 0;
+                else if (st == combat_state::kShield)
+                    result = f->phase == Phase::Shield ? 1 : 0;
+                else if (st == combat_state::kDodge)
+                    result = f->phase == Phase::Dodge ? 1 : 0;
+                else if (st == combat_state::kDead)
+                    result = a->dead ? 1 : 0;
+                else if (st == combat_state::kNormal)
+                    result = !a->dead && f->phase == Phase::Idle ? 1 : 0;
+            }
+            return true;
+        case 92:  // fn_92 (func_5c)(Figur): Handlung beendet (keine Einmal-Animation, kein Kampfzug), vermutet
+            if (argc >= 1) {
+                const Actor* x = actor(args[0]);
+                const Fighter* y = fighter(args[0]);
+                result = !x || (!x->one_shot && (!y || y->phase == Phase::Idle || y->phase == Phase::Dead)) ? 1 : 0;
+            }
+            return true;
+        case 214:  // fn_214 (func_d6)(Figur): Angriff beenden (davhouse: Ende des Übungskampfs, vor char_walk_to)
+            if (fa(f, a)) {
+                f->forced = f->target = 0;
+                f->pending_action = 0;
+                a->engaged = 0;
+            }
+            return true;
+        case 1:  // fn_1(Figur, -1): nach create_enemy, Figur hält still bis fn_2 (davhouse: Großvater, Fuge, Grunts)
+            // Das Argument ist eine Maske der Module; 4 ist die KI der Endgegner (spires/window).
+            if (fa(f, a) && argc >= 2)
+                set_modules(*f, *a, uint32_t(args[1]) | ((args[1] & 4) && boss_kind(*f) ? 1u : 0u), false);
+            return true;
+        case 2:  // fn_2(Figur): KI an, die Figur greift an (davhouse: die zwei übrigen Grunts nach Fuges Abgang)
+            if (fa(f, a)) set_modules(*f, *a, (1u << 13) | 1u, true);
+            return true;
+        // 70(Figur, Modul) und 71(Figur, Maske) schalten aus, 79(Figur, Modul) und 80(Figur, Maske) an (Exe 0x451260,
+        // 0x4512d0, 0x451390, 0x4513d0). rain/tavpass nimmt den Raufbolden so Modul 0, bis ihre Liste es mit 24
+        // einschaltet.
+        case 70:
+        case 71:
+        case 79:
+        case 80:
+            if (fa(f, a) && argc >= 2) {
+                const bool single = function == 70 || function == 79;
+                if (single && (args[1] < 0 || args[1] > 13)) return true;
+                set_modules(*f, *a, single ? 1u << args[1] : uint32_t(args[1]), function >= 79);
+            }
+            return true;
+        case 41:  // fn_41(Figur): Sprung (Exe 0x47eab0, Animation 34), mosslink und boneyrd2 über Befehlslisten
+            if (fa(f, a))
+                if (const AnimEntry* e = move_entry(*f, 34))
+                    if (const AnimInfo* info = s_->chars_.anim_file(e->file))
+                        s_->set_anim(*a, info->path, info->frames, true);
+            return true;
+        // 201 und 218 (Exe 0x451df0, 0x452020): alle Gegner (Liste der Vorsilbe f) anhalten und wieder loslassen; die
+        // Exe schaltet dazu ihre Verhaltensmodule ab und merkt sich, welche liefen. havenadd rettet so David vor dem
+        // Tod, während der Großvater spricht. Neu angelegte Gegner sind nicht angehalten.
+        case 201:
+        case 218:
+            for (auto& kv : fighters_) {
+                Actor* x = actor(kv.first);
+                if (!x || !x->prefix('f')) continue;
+                kv.second.halted = function == 201;
+                if (function != 201) continue;
+                x->path.clear();
+                x->path_index = 0;
+                if (kv.second.phase == Phase::Attack || kv.second.phase == Phase::Ranged) kv.second.phase = Phase::Idle;
+            }
+            return true;
+        // 83(Figur, Art) gibt der Figur ihr Verhalten (0x4515c0, Tabelle 0x6b6e50). Art 2 ist der Feuerdämon
+        // (combat_demon.cpp), 301 (0x458990) lässt ihn auftauchen; Art 6 ist fangus (combat_boss.cpp). Die anderen
+        // Arten (Hunde, Gefährten) bleiben bei der eigenen KI.
+        case 83:
+            if (!fa(f, a) || argc < 2 || (args[1] != 2 && args[1] != 6)) return false;
+            if (args[1] == 2)
+                demon_bind(*a);
+            else
+                angus_start(*f, *a);
+            return true;
+        case 301:
+            if (argc >= 1) demon_appear(args[0]);
+            return true;
+        case 133:
+            sweep_ = kSweepIdle;
+            sweep_wait_ = kSweepTicks;
+            return true;
+        case 72:  // freeze_enemy(Figur): alle Module aus (Exe 0x451350; aftastep: Leutnants warten auf das Skript)
+            if (fa(f, a)) set_modules(*f, *a, ~0u, false);
+            return true;
+        case 81:  // set_char_template(Figur, Gegnertyp): swamp7 weckt so die angehaltenen Sumpfwesen (vermutet: neu
+            if (fa(f, a)) f->ai = true, f->alarmed = true;  // aus der Vorlage, KI an)
+            return true;
+        case 174:  // get_char_item_if_equiped(Figur, Gegenstand): Platzhalter bis zum Gegenstände-Baustein
+            if (fa(f, a) && argc >= 2)
+                result = f->weapon == args[1] || f->shield == args[1] || f->ranged == args[1] ? 1 : 0;
+            return true;
+        case 266: {  // set_char_lvl(Figur, Stufe), belegt an der Exe (0x48bea0): Werte aus den Grundwerten, Leben und
+                     // Magie voll
+            if (!fa(f, a) || argc < 2) return true;
+            const CharStats base = f->info && f->info->has_stats ? f->info->stats : stats(*a);
+            const CharStats s = rules::stats_at_level(base, args[1],
+                                                      a->hero || a->prefix('h')          ? 0.42f
+                                                      : a->prefix('f') || a->prefix('n') ? 0.352f
+                                                                                         : 0.0f);
+            set_stat(*a, 4, s.level);
+            set_stat(*a, 8, s.strength);
+            set_stat(*a, 12, s.dexterity);
+            set_stat(*a, 16, s.ranged);
+            set_stat(*a, 20, s.wisdom);
+            set_stat(*a, 24, s.constitution);
+            set_stat(*a, 32, s.magic);
+            set_stat(*a, 44, s.armour);
+            a->hp_max = std::max(1, s.hp);
+            if (!a->dead) set_hp(*a, a->hp_max);
+            a->mp = a->mp_max = s.magic;
+            return true;
         }
-        return true;
-    case 92:  // fn_92 (func_5c)(Figur): Handlung beendet (keine Einmal-Animation, kein Kampfzug), vermutet
-        if (argc >= 1) {
-            const Actor* x = actor(args[0]);
-            const Fighter* y = fighter(args[0]);
-            result = !x || (!x->one_shot && (!y || y->phase == Phase::Idle || y->phase == Phase::Dead)) ? 1 : 0;
-        }
-        return true;
-    case 214:  // fn_214 (func_d6)(Figur): Angriff beenden (davhouse: Ende des Übungskampfs, vor char_walk_to)
-        if (fa(f, a)) {
-            f->forced = f->target = 0;
-            f->pending_action = 0;
-            a->engaged = 0;
-        }
-        return true;
-    case 1:  // fn_1(Figur, -1): nach create_enemy, Figur hält still bis fn_2 (davhouse: Großvater, Fuge, Grunts)
-        // Das Argument ist eine Maske der Module; 4 ist die KI der Endgegner (spires/window).
-        if (fa(f, a) && argc >= 2)
-            set_modules(*f, *a, uint32_t(args[1]) | ((args[1] & 4) && boss_kind(*f) ? 1u : 0u), false);
-        return true;
-    case 2:  // fn_2(Figur): KI an, die Figur greift an (davhouse: die zwei übrigen Grunts nach Fuges Abgang)
-        if (fa(f, a)) set_modules(*f, *a, (1u << 13) | 1u, true);
-        return true;
-    // 70(Figur, Modul) und 71(Figur, Maske) schalten aus, 79(Figur, Modul) und 80(Figur, Maske) an (Exe 0x451260,
-    // 0x4512d0, 0x451390, 0x4513d0). rain/tavpass nimmt den Raufbolden so Modul 0, bis ihre Liste es mit 24 einschaltet.
-    case 70:
-    case 71:
-    case 79:
-    case 80:
-        if (fa(f, a) && argc >= 2) {
-            const bool single = function == 70 || function == 79;
-            if (single && (args[1] < 0 || args[1] > 13)) return true;
-            set_modules(*f, *a, single ? 1u << args[1] : uint32_t(args[1]), function >= 79);
-        }
-        return true;
-    case 41:  // fn_41(Figur): Sprung (Exe 0x47eab0, Animation 34), mosslink und boneyrd2 über Befehlslisten
-        if (fa(f, a))
-            if (const AnimEntry* e = move_entry(*f, 34))
-                if (const AnimInfo* info = s_->chars_.anim_file(e->file)) s_->set_anim(*a, info->path, info->frames, true);
-        return true;
-    // 201 und 218 (Exe 0x451df0, 0x452020): alle Gegner (Liste der Vorsilbe f) anhalten und wieder loslassen; die Exe
-    // schaltet dazu ihre Verhaltensmodule ab und merkt sich, welche liefen. havenadd rettet so David vor dem Tod,
-    // während der Großvater spricht. Neu angelegte Gegner sind nicht angehalten.
-    case 201:
-    case 218:
-        for (auto& kv : fighters_) {
-            Actor* x = actor(kv.first);
-            if (!x || !x->prefix('f')) continue;
-            kv.second.halted = function == 201;
-            if (function != 201) continue;
-            x->path.clear();
-            x->path_index = 0;
-            if (kv.second.phase == Phase::Attack || kv.second.phase == Phase::Ranged) kv.second.phase = Phase::Idle;
-        }
-        return true;
-    // 83(Figur, Art) gibt der Figur ihr Verhalten (0x4515c0, Tabelle 0x6b6e50). Art 2 ist der Feuerdämon
-    // (combat_demon.cpp), 301 (0x458990) lässt ihn auftauchen; Art 6 ist fangus (combat_boss.cpp). Die anderen Arten
-    // (Hunde, Gefährten) bleiben bei der eigenen KI.
-    case 83:
-        if (!fa(f, a) || argc < 2 || (args[1] != 2 && args[1] != 6)) return false;
-        if (args[1] == 2) demon_bind(*a);
-        else angus_start(*f, *a);
-        return true;
-    case 301:
-        if (argc >= 1) demon_appear(args[0]);
-        return true;
-    case 133:
-        sweep_ = kSweepIdle;
-        sweep_wait_ = kSweepTicks;
-        return true;
-    case 72:  // freeze_enemy(Figur): alle Module aus (Exe 0x451350; aftastep: Leutnants warten auf das Skript)
-        if (fa(f, a)) set_modules(*f, *a, ~0u, false);
-        return true;
-    case 81:  // set_char_template(Figur, Gegnertyp): swamp7 weckt so die angehaltenen Sumpfwesen (vermutet: neu
-        if (fa(f, a)) f->ai = true, f->alarmed = true;  // aus der Vorlage, KI an)
-        return true;
-    case 174:  // get_char_item_if_equiped(Figur, Gegenstand): Platzhalter bis zum Gegenstände-Baustein
-        if (fa(f, a) && argc >= 2)
-            result = f->weapon == args[1] || f->shield == args[1] || f->ranged == args[1] ? 1 : 0;
-        return true;
-    case 266: {  // set_char_lvl(Figur, Stufe), belegt an der Exe (0x48bea0): Werte aus den Grundwerten, Leben und Magie voll
-        if (!fa(f, a) || argc < 2) return true;
-        const CharStats base = f->info && f->info->has_stats ? f->info->stats : stats(*a);
-        const CharStats s = rules::stats_at_level(base, args[1], a->hero || a->prefix('h') ? 0.42f
-                                                                : a->prefix('f') || a->prefix('n') ? 0.352f : 0.0f);
-        set_stat(*a, 4, s.level);
-        set_stat(*a, 8, s.strength);
-        set_stat(*a, 12, s.dexterity);
-        set_stat(*a, 16, s.ranged);
-        set_stat(*a, 20, s.wisdom);
-        set_stat(*a, 24, s.constitution);
-        set_stat(*a, 32, s.magic);
-        set_stat(*a, 44, s.armour);
-        a->hp_max = std::max(1, s.hp);
-        if (!a->dead) set_hp(*a, a->hp_max);
-        a->mp = a->mp_max = s.magic;
-        return true;
-    }
-    default: return false;
+        default:
+            return false;
     }
 }
 

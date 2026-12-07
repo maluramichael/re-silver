@@ -2,10 +2,10 @@
 #include <string>
 #include <vector>
 
+#include "ui/sprite_anim.h"
 #include "ui/ui_assets.h"
 #include "ui/ui_input.h"
 #include "ui/ui_state.h"
-#include "ui/sprite_anim.h"
 
 namespace silver {
 class Surface;

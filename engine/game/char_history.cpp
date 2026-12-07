@@ -12,8 +12,10 @@ void CharHistory::leave(const std::string& room) {
         if (a.hero || a.dead || a.gone || !a.prefix('b')) continue;
         kept.push_back({a.handle, a.handle_id, a.id, a.position, a.yaw});
     }
-    if (kept.empty()) rooms_.erase(room);
-    else rooms_[room] = std::move(kept);
+    if (kept.empty())
+        rooms_.erase(room);
+    else
+        rooms_[room] = std::move(kept);
 }
 
 void CharHistory::enter(const std::string& room) {
@@ -68,7 +70,8 @@ void CharHistory::restore_hero(Actor& a) {
     a.mp_max = h.mp_max;
     // Die Kugel nur, wenn sie inzwischen niemand in der Gruppe trägt.
     bool taken = false;
-    for (const PartyMember& m : s_.party_) taken = taken || (m.handle != a.handle && s_.magic_->equipped(m.handle) == h.orb);
+    for (const PartyMember& m : s_.party_)
+        taken = taken || (m.handle != a.handle && s_.magic_->equipped(m.handle) == h.orb);
     if (h.orb >= 0 && !taken) s_.magic_->equip(a.handle, h.orb);
     h.handle = a.handle;
 }

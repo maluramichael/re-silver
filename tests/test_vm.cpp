@@ -39,14 +39,30 @@ ScriptExprItem Op(ScriptItemKind k, int32_t op) {
     it.value = op;
     return it;
 }
-ScriptExprItem Add() { return Op(ScriptItemKind::Arith, 1); }
-ScriptExprItem Sub() { return Op(ScriptItemKind::Arith, 2); }
-ScriptExprItem Mul() { return Op(ScriptItemKind::Arith, 3); }
-ScriptExprItem Div() { return Op(ScriptItemKind::Arith, 4); }
-ScriptExprItem Mod() { return Op(ScriptItemKind::Arith, 5); }
-ScriptExprItem Eq() { return Op(ScriptItemKind::Compare, 2); }
-ScriptExprItem Lt() { return Op(ScriptItemKind::Compare, 4); }
-ScriptExprItem Gt() { return Op(ScriptItemKind::Compare, 5); }
+ScriptExprItem Add() {
+    return Op(ScriptItemKind::Arith, 1);
+}
+ScriptExprItem Sub() {
+    return Op(ScriptItemKind::Arith, 2);
+}
+ScriptExprItem Mul() {
+    return Op(ScriptItemKind::Arith, 3);
+}
+ScriptExprItem Div() {
+    return Op(ScriptItemKind::Arith, 4);
+}
+ScriptExprItem Mod() {
+    return Op(ScriptItemKind::Arith, 5);
+}
+ScriptExprItem Eq() {
+    return Op(ScriptItemKind::Compare, 2);
+}
+ScriptExprItem Lt() {
+    return Op(ScriptItemKind::Compare, 4);
+}
+ScriptExprItem Gt() {
+    return Op(ScriptItemKind::Compare, 5);
+}
 
 ScriptExpr E(std::vector<ScriptExprItem> items) {
     ScriptExpr e;
@@ -65,7 +81,9 @@ ScriptOperand Opd(ScriptOperandKind k, uint32_t v) {
     o.value = v;
     return o;
 }
-ScriptOperand VarO(uint32_t d) { return Opd(ScriptOperandKind::Var, d); }
+ScriptOperand VarO(uint32_t d) {
+    return Opd(ScriptOperandKind::Var, d);
+}
 ScriptOperand IdxO(uint32_t d, ScriptExpr i) {
     ScriptOperand o = Opd(ScriptOperandKind::Index, d);
     o.args.push_back(std::move(i));
@@ -90,8 +108,12 @@ ScriptExprItem Val(ScriptOperand o, bool negated = false) {
     it.operand.negated = negated;
     return it;
 }
-ScriptExprItem V(uint32_t d) { return Val(VarO(d)); }
-ScriptExprItem Addr(uint32_t d) { return Val(Opd(ScriptOperandKind::AddrOf, d)); }
+ScriptExprItem V(uint32_t d) {
+    return Val(VarO(d));
+}
+ScriptExprItem Addr(uint32_t d) {
+    return Val(Opd(ScriptOperandKind::AddrOf, d));
+}
 
 ScriptStmt St(ScriptStmtKind k) {
     ScriptStmt s;
@@ -105,16 +127,24 @@ ScriptStmt Assign(ScriptOperand target, ScriptAssignOp op, ScriptExpr e = Script
     s.expr = std::move(e);
     return s;
 }
-ScriptStmt Set(uint32_t d, ScriptExpr e) { return Assign(VarO(d), ScriptAssignOp::Set, std::move(e)); }
-ScriptStmt Inc(uint32_t d) { return Assign(VarO(d), ScriptAssignOp::Increment); }
+ScriptStmt Set(uint32_t d, ScriptExpr e) {
+    return Assign(VarO(d), ScriptAssignOp::Set, std::move(e));
+}
+ScriptStmt Inc(uint32_t d) {
+    return Assign(VarO(d), ScriptAssignOp::Increment);
+}
 ScriptStmt Body(ScriptStmtKind k, ScriptExpr e, std::vector<ScriptStmt> body) {
     ScriptStmt s = St(k);
     s.expr = std::move(e);
     s.body = std::move(body);
     return s;
 }
-ScriptStmt If(ScriptExpr e, std::vector<ScriptStmt> body) { return Body(ScriptStmtKind::If, std::move(e), std::move(body)); }
-ScriptStmt Else(std::vector<ScriptStmt> body) { return Body(ScriptStmtKind::Else, ScriptExpr(), std::move(body)); }
+ScriptStmt If(ScriptExpr e, std::vector<ScriptStmt> body) {
+    return Body(ScriptStmtKind::If, std::move(e), std::move(body));
+}
+ScriptStmt Else(std::vector<ScriptStmt> body) {
+    return Body(ScriptStmtKind::Else, ScriptExpr(), std::move(body));
+}
 ScriptStmt While(ScriptExpr e, std::vector<ScriptStmt> body) {
     return Body(ScriptStmtKind::While, std::move(e), std::move(body));
 }
@@ -170,9 +200,13 @@ public:
     }
 };
 
-std::string num(uint64_t v) { return std::to_string(v); }
+std::string num(uint64_t v) {
+    return std::to_string(v);
+}
 
-ByteView view(const std::vector<uint8_t>& v) { return {v.data(), v.size()}; }
+ByteView view(const std::vector<uint8_t>& v) {
+    return {v.data(), v.size()};
+}
 
 // "levels/gno/boilarea/boilarea.sct" -> Raum "gno/boilarea", Gebiet "gno"; "chars/albert/albert.sct" ->
 // "chars/albert", "chars"; "levels/map.sct" -> "map", "levels".
@@ -201,27 +235,27 @@ SILVER_TEST(vm_expressions) {
     std::memcpy(&words[5], "gno", 4);
     words[30] = 2;
     std::vector<ScriptStmt> s0;
-    s0.push_back(Set(10, E({I(2), Add(), I(3), Mul(), I(4)})));                  // Lesereihenfolge: 20
-    s0.push_back(Set(11, E({I(7), Div(), V(1)})));                               // durch 0: 0
-    s0.push_back(Set(12, E({I(1), Add(), I(1), Eq(), I(2)})));                   // 1
+    s0.push_back(Set(10, E({I(2), Add(), I(3), Mul(), I(4)})));                   // Lesereihenfolge: 20
+    s0.push_back(Set(11, E({I(7), Div(), V(1)})));                                // durch 0: 0
+    s0.push_back(Set(12, E({I(1), Add(), I(1), Eq(), I(2)})));                    // 1
     s0.push_back(Set(13, E({V(1), Logic(0, E({Val(CallO(1, {E({I(4)})}))}))})));  // 0 && f(): f nicht gerufen
     s0.push_back(Set(14, E({V(0), Logic(1, E({Val(CallO(1, {E({I(5)})}))}))})));  // 10 || f(): 1, f nicht
-    s0.push_back(Set(15, E({Val(VarO(1), true)})));                              // !0 = 1
-    s0.push_back(Set(16, E({Val(IdxO(2, E({I(1)})))})));                         // 6
-    s0.push_back(Set(17, E({Addr(5), Sub(), Addr(2)})));                         // Bytes: 12
-    s0.push_back(Set(18, E({I(-7), Mod(), I(3)})));                              // -1
-    s0.push_back(Set(19, E({Val(CallO(1, {E({I(21)})})), Gt(), I(41)})));        // 42 > 41: 1
+    s0.push_back(Set(15, E({Val(VarO(1), true)})));                               // !0 = 1
+    s0.push_back(Set(16, E({Val(IdxO(2, E({I(1)})))})));                          // 6
+    s0.push_back(Set(17, E({Addr(5), Sub(), Addr(2)})));                          // Bytes: 12
+    s0.push_back(Set(18, E({I(-7), Mod(), I(3)})));                               // -1
+    s0.push_back(Set(19, E({Val(CallO(1, {E({I(21)})})), Gt(), I(41)})));         // 42 > 41: 1
     s0.push_back(Set(20, E({I(5)})));
-    s0.push_back(Assign(VarO(20), ScriptAssignOp::Add, E({I(3)})));       // 8
-    s0.push_back(Assign(VarO(20), ScriptAssignOp::Subtract, E({I(1)})));  // 7
-    s0.push_back(Assign(VarO(20), ScriptAssignOp::Or, E({I(8)})));        // 15
-    s0.push_back(Assign(VarO(20), ScriptAssignOp::And, E({I(6)})));       // 6
-    s0.push_back(Inc(20));                                                // 7
-    s0.push_back(Assign(VarO(20), ScriptAssignOp::Decrement));            // 6
+    s0.push_back(Assign(VarO(20), ScriptAssignOp::Add, E({I(3)})));             // 8
+    s0.push_back(Assign(VarO(20), ScriptAssignOp::Subtract, E({I(1)})));        // 7
+    s0.push_back(Assign(VarO(20), ScriptAssignOp::Or, E({I(8)})));              // 15
+    s0.push_back(Assign(VarO(20), ScriptAssignOp::And, E({I(6)})));             // 6
+    s0.push_back(Inc(20));                                                      // 7
+    s0.push_back(Assign(VarO(20), ScriptAssignOp::Decrement));                  // 6
     s0.push_back(Assign(IdxO(2, E({I(2)})), ScriptAssignOp::Set, E({I(70)})));  // Wort 4 = 70
     s0.push_back(Assign(GvO(2, 0, 50), ScriptAssignOp::Set, E({I(9)})));
-    s0.push_back(Set(21, E({Val(GvO(2, 0, 50)), Add(), I(1)})));                // 10
-    s0.push_back(Set(22, E({Val(IdxO(0, E({I(1000)})))})));                     // außerhalb: 0
+    s0.push_back(Set(21, E({Val(GvO(2, 0, 50)), Add(), I(1)})));  // 10
+    s0.push_back(Set(22, E({Val(IdxO(0, E({I(1000)})))})));       // außerhalb: 0
     s0.push_back(CallS(2, {E({Addr(5)})}));
     s0.push_back(Set(23, E({I(2147483647), Add(), I(1)})));  // Überlauf
     ScriptFile f = make_file({s0}, words, {30});
@@ -261,24 +295,24 @@ SILVER_TEST(vm_control) {
     std::vector<int32_t> words(40, 0);
     std::vector<ScriptStmt> s0;
     s0.push_back(If(E({I(0)}), {Set(10, E({I(1)}))}));
-    s0.push_back(Else({Set(10, E({I(2)}))}));                              // 2
+    s0.push_back(Else({Set(10, E({I(2)}))}));  // 2
     s0.push_back(If(E({I(1)}), {Set(11, E({I(1)}))}));
     s0.push_back(CallS(3, {}));
-    s0.push_back(Else({Set(11, E({I(5)}))}));                              // Else nach Aufruf: gehört zum If, bleibt 1
-    s0.push_back(While(E({V(12), Lt(), I(5)}), {Inc(12)}));                // 5
+    s0.push_back(Else({Set(11, E({I(5)}))}));                // Else nach Aufruf: gehört zum If, bleibt 1
+    s0.push_back(While(E({V(12), Lt(), I(5)}), {Inc(12)}));  // 5
     s0.push_back(While(E({I(1)}), {Inc(13), If(E({V(13), Eq(), I(3)}), {St(ScriptStmtKind::Break)})}));  // 3
     // switch (5): case 5 ohne break fällt in case 6 durch; case 7 nicht.
     s0.push_back(Switch(E({V(12)}), {{5, 0}, {6, 1}, {7, 3}}, -1,
                         {Set(14, E({I(50)})), Set(15, E({I(60)})), St(ScriptStmtKind::Break), Set(16, E({I(70)}))}));
     s0.push_back(Switch(E({I(99)}), {{1, 0}}, 1, {Set(17, E({I(2)})), Set(17, E({I(1)}))}));  // Sonst: 1
-    s0.push_back(Run(3));                                                  // 18 = 1, return
-    s0.push_back(While(E({I(1)}), {Inc(19)}));                             // Grenze
-    s0.push_back(Run(4));                                                  // Rekursion bis zur Tiefengrenze
+    s0.push_back(Run(3));                                                                     // 18 = 1, return
+    s0.push_back(While(E({I(1)}), {Inc(19)}));                                                // Grenze
+    s0.push_back(Run(4));  // Rekursion bis zur Tiefengrenze
     s0.push_back(While(E({V(21), Lt(), I(3)}),
                        {Inc(21), Switch(E({V(21)}), {{2, 0}}, -1, {Set(22, E({I(1)})), St(ScriptStmtKind::Break)})}));
-    s0.push_back(Run(9));                                                  // unbekanntes Skript
+    s0.push_back(Run(9));  // unbekanntes Skript
     s0.push_back(St(ScriptStmtKind::Return));
-    s0.push_back(Set(23, E({I(1)})));                                      // nicht erreicht
+    s0.push_back(Set(23, E({I(1)})));  // nicht erreicht
     std::vector<ScriptStmt> s3 = {Set(18, E({I(1)})), St(ScriptStmtKind::Return), Set(18, E({I(2)}))};
     std::vector<ScriptStmt> s4 = {Inc(20), Run(4)};
     ScriptFile f = make_file({s0, {}, {}, s3, s4}, words);
@@ -288,7 +322,8 @@ SILVER_TEST(vm_control) {
     vm.load(f, "test/raum", "test");
     check(vm.enter() == ScriptVm::Status::Done, "vm: Kontrollfluss läuft durch");
     check(vm.data_var(10) == 2, "vm: if/else");
-    check(vm.data_var(11) == 1 && vm.stats().else_without_if == 0, "vm: Else nach Zwischenanweisung gehört zum If davor");
+    check(vm.data_var(11) == 1 && vm.stats().else_without_if == 0,
+          "vm: Else nach Zwischenanweisung gehört zum If davor");
     check(vm.data_var(12) == 5, "vm: while zählt bis 5");
     check(vm.data_var(13) == 3, "vm: break verlässt while");
     check(vm.data_var(14) == 50 && vm.data_var(15) == 60 && vm.data_var(16) == 0,
@@ -371,10 +406,10 @@ SILVER_TEST_DATA(vm_function_table) {
         if (fi->source != FunctionSource::Katalog) ok_names = ok_names && fi->name == "fn_" + std::to_string(n);
     }
     check(ok_names && function_info(kFunctionCount) == nullptr, "Funktionstabelle: 313 Einträge, Namen eindeutig");
-    check(named == 94 && unknown == 32, "Funktionstabelle: 94 benannt (Katalog), 32 nie aufgerufen (" + num(named) +
-                                            ", " + num(unknown) + ")");
-    check(find_function("char_walk_to") && find_function("char_walk_to")->number == 24 &&
-              find_function("fn_80") && find_function("fn_80")->number == 80,
+    check(named == 94 && unknown == 32,
+          "Funktionstabelle: 94 benannt (Katalog), 32 nie aufgerufen (" + num(named) + ", " + num(unknown) + ")");
+    check(find_function("char_walk_to") && find_function("char_walk_to")->number == 24 && find_function("fn_80") &&
+              find_function("fn_80")->number == 80,
           "Funktionstabelle: Suche nach Namen");
 
     GameData data(game_dir);
@@ -455,8 +490,8 @@ SILVER_TEST_DATA(vm_function_table) {
     // Katalog (silver-sct functions.md, Spalte N.o Arguments) weicht ab bei 35 char_approach_char_pos (Katalog 2, die
     // Parameterliste dort nennt aber 3), 79 set_char_init_state (1 statt 2) und 304 char_unfollow_char (2 statt 1).
     check(catalog_diff == std::set<uint32_t>{35, 79, 304},
-          "Funktionen: Katalog-Argumentzahl weicht nur bei 35, 79, 304 von den Dateien ab (" + num(catalog_diff.size()) +
-              ")");
+          "Funktionen: Katalog-Argumentzahl weicht nur bei 35, 79, 304 von den Dateien ab (" +
+              num(catalog_diff.size()) + ")");
     // Warten: keine while-Bedingung ruft eine Funktion (Schleifen laufen über Figurenlisten, Zähler, Datenfelder);
     // is_char_standing (37) steht nur in Bedingungen, nie als Anweisung. Die Skripte warten also über Zustände,
     // die Skript 1 in jedem Takt prüft, nicht durch blockierende Aufrufe.
@@ -481,8 +516,9 @@ SILVER_TEST_DATA(vm_boilarea) {
     // on_load: func_124(); load_sound_set(64); play_loaded_sound(1, -1, 64, 0); load_sound_set(39); dann
     // is_room_cleared = 0, room_state = 0: case 0, nichts weiter.
     const auto& log = api.log();
-    bool ok = log.size() == 4 && log[0].function == 292 && log[1].function == 189 && log[1].args == std::vector<int32_t>{64} &&
-              log[2].function == 162 && log[2].args == std::vector<int32_t>{1, -1, 64, 0} && log[3].function == 189 &&
+    bool ok = log.size() == 4 && log[0].function == 292 && log[1].function == 189 &&
+              log[1].args == std::vector<int32_t>{64} && log[2].function == 162 &&
+              log[2].args == std::vector<int32_t>{1, -1, 64, 0} && log[3].function == 189 &&
               log[3].args == std::vector<int32_t>{39};
     check(ok, "boilarea: on_load ruft 292, 189(64), 162(1, -1, 64, 0), 189(39) (" + num(log.size()) + " Aufrufe)");
     // Raumzustand 4: if(!func_c0(101, "gno", "boilintr")) put_item_in_position(&VAR_1, 57, 0, 0)
@@ -502,10 +538,12 @@ SILVER_TEST_DATA(vm_boilarea) {
     vm.enter();
     ok = api.log().size() == 6 && api.log()[4].function == 192 && api.log()[5].function == 154 && a1 == "gno" &&
          a2 == "boilintr" && pos_x == -1810 && api.log()[5].args[1] == 57;
-    check(ok, "boilarea: Zustand 4 fragt func_c0(101, \"gno\", \"boilintr\") und legt Gegenstand 57 bei VAR_1 "
-              "(-1810, ...) ab");
+    check(ok,
+          "boilarea: Zustand 4 fragt func_c0(101, \"gno\", \"boilintr\") und legt Gegenstand 57 bei VAR_1 "
+          "(-1810, ...) ab");
     vm.leave();
-    check(vars.scene_field("gno/boilarea", GameVars::kRoomState) == 5, "boilarea: on_exit zählt room_state von 4 auf 5");
+    check(vars.scene_field("gno/boilarea", GameVars::kRoomState) == 5,
+          "boilarea: on_exit zählt room_state von 4 auf 5");
 }
 
 // albert.sct (silver-sct out/albert.tsct): on_load setzt Werte der Figur in script_object, Skript 1 setzt
@@ -577,7 +615,8 @@ SILVER_TEST_DATA(vm_all_scripts) {
         }
     }
     double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-    check(files.size() == 461 && bad == 0, "vm: alle " + num(files.size()) + " Dateien ohne Ausnahme (" + num(bad) + ")");
+    check(files.size() == 461 && bad == 0,
+          "vm: alle " + num(files.size()) + " Dateien ohne Ausnahme (" + num(bad) + ")");
     check(total.aborted == 0, "vm: kein Lauf über " + num(ScriptVm::kMaxSteps) + " Anweisungen (Endlosschleife)");
     check(total.depth_limits == 0 && total.bad_script == 0, "vm: Skriptaufrufe alle gültig, keine Rekursion");
     check(total.bad_game_var == 0 && total.stray_break == 0, "vm: Spielvariablen bekannt, kein break außerhalb");

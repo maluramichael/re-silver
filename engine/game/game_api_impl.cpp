@@ -9,11 +9,11 @@
 #include "core/log.h"
 #include "game/camp.h"
 #include "game/char_history.h"
-#include "game/dialog_runner.h"
-#include "game/combat.h"
 #include "game/char_script.h"
-#include "game/generators.h"
+#include "game/combat.h"
+#include "game/dialog_runner.h"
 #include "game/game_session.h"
+#include "game/generators.h"
 #include "game/magic.h"
 #include "script/vm.h"
 #include "video/room_anim.h"
@@ -34,7 +34,9 @@ float yaw_to(const Vec3& from, const Vec3& to, float fallback) {
     return std::atan2(dx, dz) * 180.0f / 3.14159265358979f;
 }
 
-int32_t round_i(float v) { return int32_t(std::lround(v)); }
+int32_t round_i(float v) {
+    return int32_t(std::lround(v));
+}
 
 }  // namespace
 
@@ -44,16 +46,22 @@ void GameApiImpl::reset() {
     next_room_anim_ = 1;
 }
 
-Actor* GameApiImpl::actor(int32_t char_ptr) const { return s_.find(char_ptr); }
+Actor* GameApiImpl::actor(int32_t char_ptr) const {
+    return s_.find(char_ptr);
+}
 
-void GameApiImpl::handled(uint32_t function) { ++s_.handled_[function]; }
+void GameApiImpl::handled(uint32_t function) {
+    ++s_.handled_[function];
+}
 
 int32_t GameApiImpl::placeholder(uint32_t function, const int32_t* args, size_t argc) {
     ++s_.placeholder_[function];
     return NullApi::unhandled(function, args, argc);
 }
 
-std::string GameApiImpl::str(int32_t ptr) const { return vm().read_string(ptr); }
+std::string GameApiImpl::str(int32_t ptr) const {
+    return vm().read_string(ptr);
+}
 
 bool GameApiImpl::resolve_pos(int32_t ptr, Vec3& out) const {
     if (ptr >= kPosBase && ptr < kPosBase + 0x01000000) {
@@ -88,9 +96,7 @@ int32_t GameApiImpl::create_char(int32_t pos_ptr, int32_t char_string_id, int32_
 // gekürzt; die Datei hat 16.16-Werte (Truhe 1411 21 4459).
 int32_t GameApiImpl::fn_161(int32_t name_ptr) {
     handled(161);
-    const auto preset = [this](uint32_t offset) {
-        return s_.vars_.object_field(0, GameVars::kCreatePreset, offset);
-    };
+    const auto preset = [this](uint32_t offset) { return s_.vars_.object_field(0, GameVars::kCreatePreset, offset); };
     const Vec3 pos{float(preset(16)) / 65536, float(preset(20)) / 65536, float(preset(24)) / 65536};
     return spawn_char(str(name_ptr), pos, true, preset(28), preset(0));
 }
@@ -118,7 +124,8 @@ int32_t GameApiImpl::spawn_char(std::string id, Vec3 pos, bool has_pos, int32_t 
         // Figurnummer: eine Ziffer am Ende zählt dazu (belegt, 0x4ca1e0): die Skripte fragen "btreasure9" als
         // 0x170009 ab.
         if (a->set && a->set->char_handle > 0 && id.back() >= '0' && id.back() <= '9') a->handle_id += id.back() - '0';
-        if (lower_ascii(id)[0] == 'b') s_.vars_.set_object_field(a->handle, GameVars::kObject, GameVars::kObjectState, init_state);
+        if (lower_ascii(id)[0] == 'b')
+            s_.vars_.set_object_field(a->handle, GameVars::kObject, GameVars::kObjectState, init_state);
         if (is_david && !s_.david_) {
             // Neues Spiel nach dem Vorspiel (verdante/dockside ohne David, game/story.h): davhouse act1 legt David an,
             // er wird David und primärer Held.
@@ -359,14 +366,17 @@ int32_t GameApiImpl::fn_170(int32_t char_ptr) {
 int32_t GameApiImpl::fn_141(int32_t char_ptr, int32_t handle_kind) {
     handled(141);
     const Actor* a = actor(char_ptr);
-    if (a) s_.vars_.set_object_field(char_ptr, GameVars::kObject, GameVars::kObjectLook,
-                                    handle_kind == a->handle_id ? 0 : handle_kind);
+    if (a)
+        s_.vars_.set_object_field(char_ptr, GameVars::kObject, GameVars::kObjectLook,
+                                  handle_kind == a->handle_id ? 0 : handle_kind);
     return 0;
 }
 
 // 142 (Exe 0x4f39a0 "remove_item_from_char_pie" über das ganze Inventar der Gruppe): alles weg, palace/s_throne gibt
 // David danach Schwert und Schild von Nemesis-David.
-int32_t GameApiImpl::fn_142() { return item(142, nullptr, 0); }
+int32_t GameApiImpl::fn_142() {
+    return item(142, nullptr, 0);
+}
 
 // 207 (Exe 0x4a14d0): für jeden Gegner (Vorsilbe f) Prüfung(Gegner, Wert), bei wahr Handlung(Gegner, Lage); beides
 // sind Verweise auf Skriptfunktionen. Das Spiel nutzt nur haven/havenadd mit 169 (Exe 0x49f900: x kleiner Wert) und
@@ -657,7 +667,9 @@ int32_t GameApiImpl::add_item_to_char(int32_t char_ptr, int32_t item_type, int32
     return item(6, a, 4);
 }
 
-int32_t GameApiImpl::create_item(int32_t item_type) { return item(48, &item_type, 1); }
+int32_t GameApiImpl::create_item(int32_t item_type) {
+    return item(48, &item_type, 1);
+}
 
 int32_t GameApiImpl::fn_20(int32_t a0, int32_t a1) {
     const int32_t a[] = {a0, a1};
@@ -684,7 +696,9 @@ int32_t GameApiImpl::fn_96(int32_t a0, int32_t a1) {
     return item(96, a, 2);
 }
 
-int32_t GameApiImpl::char_remove_magic_and_weapons(int32_t char_ptr) { return item(97, &char_ptr, 1); }
+int32_t GameApiImpl::char_remove_magic_and_weapons(int32_t char_ptr) {
+    return item(97, &char_ptr, 1);
+}
 
 int32_t GameApiImpl::put_item_in_position(int32_t position_ptr, int32_t item_id, int32_t flag1, int32_t flag2) {
     const int32_t a[] = {position_ptr, item_id, flag1, flag2};
@@ -696,21 +710,27 @@ int32_t GameApiImpl::get_char_item_if_equiped(int32_t char_ptr, int32_t item_typ
     return item(174, a, 2);
 }
 
-int32_t GameApiImpl::fn_175(int32_t a0) { return item(175, &a0, 1); }
+int32_t GameApiImpl::fn_175(int32_t a0) {
+    return item(175, &a0, 1);
+}
 
 int32_t GameApiImpl::get_char_item_if_exists(int32_t char_ptr, int32_t item_type) {
     const int32_t a[] = {char_ptr, item_type};
     return item(176, a, 2);
 }
 
-int32_t GameApiImpl::remove_item_from_pie(int32_t item_ptr) { return item(181, &item_ptr, 1); }
+int32_t GameApiImpl::remove_item_from_pie(int32_t item_ptr) {
+    return item(181, &item_ptr, 1);
+}
 
 int32_t GameApiImpl::fn_182(int32_t a0, int32_t a1) {
     const int32_t a[] = {a0, a1};
     return item(182, a, 2);
 }
 
-int32_t GameApiImpl::load_item(int32_t item_type) { return item(184, &item_type, 1); }
+int32_t GameApiImpl::load_item(int32_t item_type) {
+    return item(184, &item_type, 1);
+}
 
 int32_t GameApiImpl::fn_202(int32_t a0, int32_t a1, int32_t a2) {
     const int32_t a[] = {a0, a1, a2};
@@ -760,7 +780,9 @@ int32_t GameApiImpl::fn_291(int32_t a0) {
 }
 
 // 134 get_party_gold und 272 set_party_gold: das Gold der Gruppe liegt im ItemSystem (dockside, tavern01, rayalley).
-int32_t GameApiImpl::fn_134() { return item(134, nullptr, 0); }
+int32_t GameApiImpl::fn_134() {
+    return item(134, nullptr, 0);
+}
 
 int32_t GameApiImpl::fn_272(int32_t a0) {
     const int32_t a[] = {a0};
@@ -1143,8 +1165,10 @@ int32_t GameApiImpl::get_input_sys() {
 int32_t GameApiImpl::set_input_system(int32_t type) {
     handled(273);
     // Während eines Dialogs bleibt es bei 4; der Wert gilt danach (docs/module-dialoge.md, eigene Wahl).
-    if (s_.dialog_->blocks_input()) s_.dialog_->set_saved_input(type);
-    else s_.input_system_ = type;
+    if (s_.dialog_->blocks_input())
+        s_.dialog_->set_saved_input(type);
+    else
+        s_.input_system_ = type;
     return 0;
 }
 

@@ -73,7 +73,8 @@ DialogCodes load_dialog_codes(const GameData& data) {
     vm.load(file, "chars", "chars");
     vm.enter();
     static const uint32_t var = global_index("tricode_names_pp");
-    if (var >= GameVars::kGlobalCount) throw std::runtime_error("charstat.sct: Spielvariable tricode_names_pp unbekannt");
+    if (var >= GameVars::kGlobalCount)
+        throw std::runtime_error("charstat.sct: Spielvariable tricode_names_pp unbekannt");
     const int32_t list = vars.global(var);
     if (!vm.is_data_address(list)) throw std::runtime_error("charstat.sct: tricode_names_pp nicht gesetzt");
     DialogCodes out;

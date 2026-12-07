@@ -58,8 +58,10 @@ void camera_ground_axes(const GameSession& s, Vec3& right, Vec3& forward) {
     float rl = std::sqrt(p.right.x * p.right.x + p.right.z * p.right.z);
     float fl = std::sqrt(p.forward.x * p.forward.x + p.forward.z * p.forward.z);
     if (rl > 0.001f) right = {p.right.x / rl, 0, p.right.z / rl};
-    if (fl > 0.001f) forward = {p.forward.x / fl, 0, p.forward.z / fl};
-    else forward = {-right.z, 0, right.x};  // Blick senkrecht nach unten: Tiefe quer zu rechts
+    if (fl > 0.001f)
+        forward = {p.forward.x / fl, 0, p.forward.z / fl};
+    else
+        forward = {-right.z, 0, right.x};  // Blick senkrecht nach unten: Tiefe quer zu rechts
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -111,10 +113,13 @@ bool ClassicInput::update_combat(const InputFrame& in, const GameSession& s, std
     if (l_active_) {
         const int dx = u.mouse_x - l_x_, dy = u.mouse_y - l_y_;
         if (!l_done_ && (std::abs(dx) >= kSwipePixels || std::abs(dy) >= kSwipePixels)) {
-            // Handbuch S. 6, 7: Maus nach links/rechts Schwung, nach vorn (Bildschirm oben) Ausfall, nach hinten Rückhand.
+            // Handbuch S. 6, 7: Maus nach links/rechts Schwung, nach vorn (Bildschirm oben) Ausfall, nach hinten
+            // Rückhand.
             Command::Action a;
-            if (std::abs(dx) >= std::abs(dy)) a = dx < 0 ? Command::Action::SwipeLeft : Command::Action::SwipeRight;
-            else a = dy < 0 ? Command::Action::Lunge : Command::Action::Backslash;
+            if (std::abs(dx) >= std::abs(dy))
+                a = dx < 0 ? Command::Action::SwipeLeft : Command::Action::SwipeRight;
+            else
+                a = dy < 0 ? Command::Action::Lunge : Command::Action::Backslash;
             emit(a, l_target_);
             l_done_ = true;
         }

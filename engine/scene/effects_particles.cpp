@@ -14,7 +14,8 @@ constexpr float kPi = 3.14159265f;
 
 // Zufall ohne Zustand: Wert in [0, 1) aus Saat und drei Zahlen (Mischfunktion nach Art von splitmix).
 float rnd(uint32_t seed, uint32_t a, uint32_t b, uint32_t c) {
-    uint64_t x = (uint64_t(seed) << 32) ^ (uint64_t(a) * 0x9e3779b97f4a7c15ull) ^ (uint64_t(b) << 20) ^ (uint64_t(c) << 8);
+    uint64_t x =
+        (uint64_t(seed) << 32) ^ (uint64_t(a) * 0x9e3779b97f4a7c15ull) ^ (uint64_t(b) << 20) ^ (uint64_t(c) << 8);
     x ^= x >> 30;
     x *= 0xbf58476d1ce4e5b9ull;
     x ^= x >> 27;
@@ -25,7 +26,7 @@ float rnd(uint32_t seed, uint32_t a, uint32_t b, uint32_t c) {
 
 struct Look {
     const char* sheet;
-    int first, count;   // Bilder first .. first + count - 1
+    int first, count;  // Bilder first .. first + count - 1
     EffectBlend blend;
     float scale;
 };
@@ -240,7 +241,8 @@ void wisp(Ctx& c) {
     const Vec3 o = e.points[0];
     const Look l{"twinkle", 48, 8, EffectBlend::Add, 7.5f};
     const float t = float(e.age);
-    const Vec3 p = o + Vec3{120.0f * std::sin(t * 0.05f), 80.0f + 30.0f * std::sin(t * 0.13f), 120.0f * std::cos(t * 0.07f)};
+    const Vec3 p =
+        o + Vec3{120.0f * std::sin(t * 0.05f), 80.0f + 30.0f * std::sin(t * 0.13f), 120.0f * std::cos(t * 0.07f)};
     c.sprite(l, int(t / 3), p);
 }
 
@@ -260,7 +262,7 @@ void area(Ctx& c) {
         const float ang = 2 * kPi * float(i) / float(n) + t * 0.04f;
         float y = 40.0f;
         if (orb == 4) y += 120.0f * std::fabs(std::sin(t * 0.35f + float(i)));  // Erde: Brocken springen
-        if (orb == 2) y += t * 6.0f;                                              // Leben: steigt auf
+        if (orb == 2) y += t * 6.0f;                                            // Leben: steigt auf
         const Vec3 p = o + Vec3{std::cos(ang) * r, y, std::sin(ang) * r};
         c.sprite(l, int(t / 2) + i, p, 1.0f, fade);
         if (orb == 3 && (int(t) + i) % 5 == 0) {
@@ -285,8 +287,9 @@ void door(Ctx& c) {
 }  // namespace
 
 bool known_particle_effect(const std::string& n) {
-    static const char* const kKnown[] = {"RAIN", "SNOW",  "DRIP", "SJET", "FIRE", "FHOLE", "FIREHOLE", "FIREHOLEUP",
-                                         "SPARK", "FIRESPARK", "ROCKFALL", "WISP", "AREA", "DOOR", "TELE", "HEAL", "BOLT"};
+    static const char* const kKnown[] = {"RAIN",     "SNOW",       "DRIP",  "SJET",      "FIRE",     "FHOLE",
+                                         "FIREHOLE", "FIREHOLEUP", "SPARK", "FIRESPARK", "ROCKFALL", "WISP",
+                                         "AREA",     "DOOR",       "TELE",  "HEAL",      "BOLT"};
     for (const char* k : kKnown)
         if (n == k) return true;
     return false;
@@ -303,21 +306,36 @@ void build_particles(const ParticleEmitter& e, EffectSprites& sheets, const Room
                      std::vector<EffectSprite>& sprites, std::vector<EffectLine>& lines) {
     Ctx c{e, sheets, geo, sprites, lines};
     const std::string& n = e.name;
-    if (n == "RAIN") rain(c, false);
-    else if (n == "SNOW") rain(c, true);
-    else if (n == "DRIP") drip(c);
-    else if (n == "SJET") steam_jet(c);
-    else if (n == "FIRE") fire(c, 1.0f, 10);
-    else if (n == "FHOLE" || n == "FIREHOLE" || n == "FIREHOLEUP") fire(c, 1.8f, 16);
-    else if (n == "SPARK" || n == "FIRESPARK") sparks(c);
-    else if (n == "ROCKFALL") rockfall(c);
-    else if (n == "BOLT") bolt(c);
-    else if (n == "WISP") wisp(c);
-    else if (n == "AREA") area(c);
-    else if (n == "DOOR") door(c);
-    else if (n == "TELE") glow_column(c, {"twinkle", 16, 8, EffectBlend::Add, 7.5f}, 24, 70.0f, 9.0f, 26.0f);
-    else if (n == "HEAL") glow_column(c, {"twinkle", 8, 8, EffectBlend::Add, 6.2f}, 14, 60.0f, 7.0f, 24.0f);
-    else glow_column(c, {"twinkle", 80, 8, EffectBlend::Add, 6.2f}, 10, 80.0f, 4.0f, 30.0f);
+    if (n == "RAIN")
+        rain(c, false);
+    else if (n == "SNOW")
+        rain(c, true);
+    else if (n == "DRIP")
+        drip(c);
+    else if (n == "SJET")
+        steam_jet(c);
+    else if (n == "FIRE")
+        fire(c, 1.0f, 10);
+    else if (n == "FHOLE" || n == "FIREHOLE" || n == "FIREHOLEUP")
+        fire(c, 1.8f, 16);
+    else if (n == "SPARK" || n == "FIRESPARK")
+        sparks(c);
+    else if (n == "ROCKFALL")
+        rockfall(c);
+    else if (n == "BOLT")
+        bolt(c);
+    else if (n == "WISP")
+        wisp(c);
+    else if (n == "AREA")
+        area(c);
+    else if (n == "DOOR")
+        door(c);
+    else if (n == "TELE")
+        glow_column(c, {"twinkle", 16, 8, EffectBlend::Add, 7.5f}, 24, 70.0f, 9.0f, 26.0f);
+    else if (n == "HEAL")
+        glow_column(c, {"twinkle", 8, 8, EffectBlend::Add, 6.2f}, 14, 60.0f, 7.0f, 24.0f);
+    else
+        glow_column(c, {"twinkle", 80, 8, EffectBlend::Add, 6.2f}, 10, 80.0f, 4.0f, 30.0f);
 }
 
 }  // namespace silver

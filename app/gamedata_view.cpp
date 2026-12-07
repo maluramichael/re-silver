@@ -46,18 +46,28 @@ Options parse() {
             if (i + 1 >= __argc) throw std::runtime_error("Wert fehlt nach " + a);
             return __argv[++i];
         };
-        if (a == "-data") o.data = next();
+        if (a == "-data")
+            o.data = next();
         else if (a == "-gamedata") {
             if (i + 1 < __argc && __argv[i + 1][0] != '-') o.what = next();
-        } else if (a == "-gamedata-anim-s") o.anim_seconds = std::atof(next().c_str());
-        else if (a == "-gamedata-sheet") o.sheet = true;
-        else if (a == "-gamedata-page") o.sheet_page = std::max(0, std::atoi(next().c_str()));
-        else if (a == "-scale") o.scale = std::max(1, std::atoi(next().c_str()));
-        else if (a == "-quit") o.quit_after = std::atof(next().c_str());
-        else if (a == "-shot") o.shot = next();
-        else if (a == "-shot-at") o.shot_at = std::atof(next().c_str());
-        else if (a == "-background") continue;  // wirkt über SILVER_BACKGROUND (app/main.cpp)
-        else throw std::runtime_error("unbekannte Option " + a);
+        } else if (a == "-gamedata-anim-s")
+            o.anim_seconds = std::atof(next().c_str());
+        else if (a == "-gamedata-sheet")
+            o.sheet = true;
+        else if (a == "-gamedata-page")
+            o.sheet_page = std::max(0, std::atoi(next().c_str()));
+        else if (a == "-scale")
+            o.scale = std::max(1, std::atoi(next().c_str()));
+        else if (a == "-quit")
+            o.quit_after = std::atof(next().c_str());
+        else if (a == "-shot")
+            o.shot = next();
+        else if (a == "-shot-at")
+            o.shot_at = std::atof(next().c_str());
+        else if (a == "-background")
+            continue;  // wirkt über SILVER_BACKGROUND (app/main.cpp)
+        else
+            throw std::runtime_error("unbekannte Option " + a);
     }
     if (o.data.empty()) o.data = exe_directory();
     if (o.anim_seconds < 0.1) o.anim_seconds = 0.1;
@@ -99,7 +109,9 @@ std::string join_ints(const int32_t* v, size_t n) {
     return s;
 }
 
-std::string join_ints(const std::vector<int32_t>& v) { return join_ints(v.data(), v.size()); }
+std::string join_ints(const std::vector<int32_t>& v) {
+    return join_ints(v.data(), v.size());
+}
 
 const char* table_name(AnimTable t) {
     return t == AnimTable::Move ? "Bew." : t == AnimTable::Attack ? "Angr." : "Skript";
@@ -107,22 +119,24 @@ const char* table_name(AnimTable t) {
 
 void log_character(const CharacterInfo& c, bool details) {
     log_line("Figur %s: Modell %s, Skript %s%s%s", c.name.c_str(), c.model.empty() ? "-" : c.model.c_str(),
-             c.script.empty() ? "-" : c.script.c_str(), c.script_error.empty() ? "" : ", Fehler: ",
-             c.script_error.c_str());
+             c.script.empty() ? "-" : c.script.c_str(),
+             c.script_error.empty() ? "" : ", Fehler: ", c.script_error.c_str());
     if (!c.model.empty())
-        log_line("  Maße: %d Knoten, Höhe %.0f, Breite %.0f, Tiefe %.0f (Fuß bei y %.0f); gehen %.0f in %d Bildern, "
-                 "laufen %.0f in %d Bildern",
-                 c.node_count, c.height, c.width, c.depth, c.min_y, c.walk_distance, c.walk_frames, c.run_distance,
-                 c.run_frames);
+        log_line(
+            "  Maße: %d Knoten, Höhe %.0f, Breite %.0f, Tiefe %.0f (Fuß bei y %.0f); gehen %.0f in %d Bildern, "
+            "laufen %.0f in %d Bildern",
+            c.node_count, c.height, c.width, c.depth, c.min_y, c.walk_distance, c.walk_frames, c.run_distance,
+            c.run_frames);
     if (c.handle >= 0)
         log_line("  charstat: %s, Kennung %d, Anzeigename %s, Held %s", c.handle_name.c_str(), c.handle,
                  c.display_name.empty() ? "-" : c.display_name.c_str(), c.hero ? "ja" : "nein");
     if (c.has_stats) {
         const CharStats& s = c.stats;
-        log_line("  Werte: LEVEL %d STRENGTH %d DEXTERITY %d RANGED %d WISDOM %d CONSTITUTION %d HP %d MAGIC %d "
-                 "ARMOUR_CLASS %d (+48: %d, +52: %d)",
-                 s.level, s.strength, s.dexterity, s.ranged, s.wisdom, s.constitution, s.hp, s.magic, s.armour,
-                 s.walk_cycle, s.field_52);
+        log_line(
+            "  Werte: LEVEL %d STRENGTH %d DEXTERITY %d RANGED %d WISDOM %d CONSTITUTION %d HP %d MAGIC %d "
+            "ARMOUR_CLASS %d (+48: %d, +52: %d)",
+            s.level, s.strength, s.dexterity, s.ranged, s.wisdom, s.constitution, s.hp, s.magic, s.armour, s.walk_cycle,
+            s.field_52);
     }
     if (!c.inventory.empty() || c.selected_weapon != -1) {
         std::string inv;
@@ -133,26 +147,28 @@ void log_character(const CharacterInfo& c, bool details) {
     for (const ObjectField& f : c.fields) log_line("  Feld %s = %d", f.label.c_str(), f.value);
     auto entry = [&](const AnimEntry& e) {
         std::string extra;
-        if (e.table == AnimTable::Attack) extra = " [" + join_ints(e.attack.raw, 1) + " " + join_ints(e.attack.raw + 2, 8) + "]";
+        if (e.table == AnimTable::Attack)
+            extra = " [" + join_ints(e.attack.raw, 1) + " " + join_ints(e.attack.raw + 2, 8) + "]";
         log_line("  %-6s %3d %-18s %-12s %-34s %s%s", table_name(e.table), e.slot, anim_action_name(e.action),
                  e.name.c_str(), e.file.empty() ? "(keine Datei)" : e.file.c_str(), e.source.c_str(), extra.c_str());
     };
     for (const AnimEntry& e : c.anims.move)
-        if (!e.name.empty() && (e.action != AnimAction::None || e.source.find("gen_anim") == std::string::npos)) entry(e);
+        if (!e.name.empty() && (e.action != AnimAction::None || e.source.find("gen_anim") == std::string::npos))
+            entry(e);
     for (const AnimEntry& e : c.anims.attack) entry(e);
     for (const AnimEntry& e : c.anims.script) entry(e);
 }
 
 void log_items(const GameDatabase& db) {
     for (const ItemInfo& it : db.items) {
-        log_line("Gegenstand %3d %-14s %-9s %-9s \"%s\" Modell %s Symbol %s %d (Wert %d) Kat %d.%d Art %d",
-                 it.id, item_kind_name(it.kind), it.model_name.c_str(), it.key.c_str(), cp1252_to_utf8(it.text).c_str(),
+        log_line("Gegenstand %3d %-14s %-9s %-9s \"%s\" Modell %s Symbol %s %d (Wert %d) Kat %d.%d Art %d", it.id,
+                 item_kind_name(it.kind), it.model_name.c_str(), it.key.c_str(), cp1252_to_utf8(it.text).c_str(),
                  it.model.empty() ? "-" : it.model.c_str(), it.icon.sheet.empty() ? "-" : it.icon.sheet.c_str(),
                  it.icon.frame, it.icon_value, it.category, it.sub_index, it.type);
         std::string proj;
         for (const std::string& p : it.projectiles) proj += p + " ";
-        log_line("    Hände %d Knoten %d/%d Reichweite %d Wert20 %d Wert21 %d Schaden %s Geschosse %s",
-                 it.hands, it.hand_node, it.second_node, it.reach, it.value_a, it.value_b,
+        log_line("    Hände %d Knoten %d/%d Reichweite %d Wert20 %d Wert21 %d Schaden %s Geschosse %s", it.hands,
+                 it.hand_node, it.second_node, it.reach, it.value_a, it.value_b,
                  it.has_damage ? join_ints(it.damage, 4).c_str() : "-", proj.c_str());
     }
     for (size_t i = 0; i < db.damage_table.size(); ++i)
@@ -167,13 +183,14 @@ void log_spells(const GameDatabase& db) {
         std::string proj, snd;
         for (const std::string& p : s.projectiles) proj += p + " ";
         for (const std::string& p : s.sounds) snd += p.substr(6) + " ";
-        log_line("Zauber %d %-9s %-9s \"%s\" Element %u, Kosten fern %d/%d/%d, Fläche %d/%d/%d, Schaden fern "
-                 "%d/%d/%d, Fläche %d/%d/%d, Stufenwerte %s | %s | %s, Faktor %.2f/%.2f/%.2f",
-                 s.orb, s.name.c_str(), s.key.c_str(), cp1252_to_utf8(s.text).c_str(), s.element, s.cost_ranged[0],
-                 s.cost_ranged[1], s.cost_ranged[2], s.cost_area[0], s.cost_area[1], s.cost_area[2], s.damage_ranged[0],
-                 s.damage_ranged[1], s.damage_ranged[2], s.damage_area[0], s.damage_area[1], s.damage_area[2],
-                 join_ints(s.level_params[0], 3).c_str(), join_ints(s.level_params[1], 3).c_str(),
-                 join_ints(s.level_params[2], 3).c_str(), s.level_factor[0], s.level_factor[1], s.level_factor[2]);
+        log_line(
+            "Zauber %d %-9s %-9s \"%s\" Element %u, Kosten fern %d/%d/%d, Fläche %d/%d/%d, Schaden fern "
+            "%d/%d/%d, Fläche %d/%d/%d, Stufenwerte %s | %s | %s, Faktor %.2f/%.2f/%.2f",
+            s.orb, s.name.c_str(), s.key.c_str(), cp1252_to_utf8(s.text).c_str(), s.element, s.cost_ranged[0],
+            s.cost_ranged[1], s.cost_ranged[2], s.cost_area[0], s.cost_area[1], s.cost_area[2], s.damage_ranged[0],
+            s.damage_ranged[1], s.damage_ranged[2], s.damage_area[0], s.damage_area[1], s.damage_area[2],
+            join_ints(s.level_params[0], 3).c_str(), join_ints(s.level_params[1], 3).c_str(),
+            join_ints(s.level_params[2], 3).c_str(), s.level_factor[0], s.level_factor[1], s.level_factor[2]);
         log_line("    Kugel %s, Symbol p_main %d, Geschosse %s, Töne %s", s.orb_sprite.c_str(), s.icon_frame,
                  proj.c_str(), snd.c_str());
     }
@@ -191,14 +208,16 @@ void log_enemies(const GameDatabase& db) {
 }
 
 void log_overview(const GameDatabase& db, const std::string& what) {
-    log_line("Spieldaten: %zu Figurenordner, %zu Gegenstände, %zu Zauber, %zu Gegnertypen, %zu Bewegungsplätze, "
-             "%zu Angriffsgruppen",
-             db.characters.size(), db.items.size(), db.spells.size(), db.enemies.size(), db.move_slot_names.size(),
-             db.attack_groups.size());
-    log_line("Raumskripte: %d Dateien, %d Gegenstandsaufrufe (%d nicht fest), %zu Gegenstandsnummern, %zu "
-             "Gegnernummern, %zu Figurennamen, %zu Animationsnamen",
-             db.refs.files, db.refs.item_calls, db.refs.item_calls_dynamic, db.refs.items.size(), db.refs.enemies.size(),
-             db.refs.chars.size(), db.refs.anims.size());
+    log_line(
+        "Spieldaten: %zu Figurenordner, %zu Gegenstände, %zu Zauber, %zu Gegnertypen, %zu Bewegungsplätze, "
+        "%zu Angriffsgruppen",
+        db.characters.size(), db.items.size(), db.spells.size(), db.enemies.size(), db.move_slot_names.size(),
+        db.attack_groups.size());
+    log_line(
+        "Raumskripte: %d Dateien, %d Gegenstandsaufrufe (%d nicht fest), %zu Gegenstandsnummern, %zu "
+        "Gegnernummern, %zu Figurennamen, %zu Animationsnamen",
+        db.refs.files, db.refs.item_calls, db.refs.item_calls_dynamic, db.refs.items.size(), db.refs.enemies.size(),
+        db.refs.chars.size(), db.refs.anims.size());
     std::string lv;
     for (const auto& l : db.refs.levels) lv += std::to_string(l.first) + "x" + std::to_string(l.second) + " ";
     std::string rooms;
@@ -207,7 +226,8 @@ void log_overview(const GameDatabase& db, const std::string& what) {
     for (const std::string& w : db.warnings) log_line("Warnung: %s", w.c_str());
     if (what == "all" || what == "figur") {
         for (size_t i = 0; i < db.move_slot_names.size(); ++i)
-            log_line("gen_anim Platz %3zu %-12s %s", i, db.move_slot_names[i].c_str(), anim_action_name(move_slot_action(int(i))));
+            log_line("gen_anim Platz %3zu %-12s %s", i, db.move_slot_names[i].c_str(),
+                     anim_action_name(move_slot_action(int(i))));
         for (size_t g = 0; g < db.attack_groups.size(); ++g)
             for (size_t s = 0; s < db.attack_groups[g].size(); ++s) {
                 const AttackAnim& a = db.attack_groups[g][s];
@@ -302,7 +322,8 @@ void draw_item_sheet(Surface& s, const GameDatabase& db, const ui::UiAssets& ass
     for (const ItemInfo& it : db.items) {
         int x = (n % cols) * w, y = (n / cols) * h;
         ++n;
-        if (!it.icon.sheet.empty()) assets.sprites(it.icon.sheet).draw(s, assets.palette(), it.icon.frame, x + w / 2, y + 22);
+        if (!it.icon.sheet.empty())
+            assets.sprites(it.icon.sheet).draw(s, assets.palette(), it.icon.frame, x + w / 2, y + 22);
         std::string name = std::to_string(it.id) + " " + (it.text.empty() ? it.model_name : it.text);
         while (name.size() > 3 && f.text_width(name) > w - 2) name.pop_back();
         f.draw(s, assets.palette(), x + 1, y + 42, name);

@@ -49,8 +49,8 @@ constexpr int32_t kTurnC = 17;       // rslc180c
 // Zustand für fn_55 (silver-sct func_37): Vergleich mit dem Feld +0x14 der Figur (Exe 0x49ced0, belegt).
 namespace combat_state {
 constexpr int32_t kAttack = 3;
-constexpr int32_t kDead = 6;      // belegt: nur die Todesabläufe der Exe setzen 6 (0x47f600, 0x48cee0, 0x512140)
-constexpr int32_t kNormal = 13;   // vermutet: Anfangszustand von create_char (13 bei fast allen Figuren)
+constexpr int32_t kDead = 6;     // belegt: nur die Todesabläufe der Exe setzen 6 (0x47f600, 0x48cee0, 0x512140)
+constexpr int32_t kNormal = 13;  // vermutet: Anfangszustand von create_char (13 bei fast allen Figuren)
 constexpr int32_t kShield = 24;
 constexpr int32_t kDodge = 26;
 }  // namespace combat_state
@@ -72,15 +72,15 @@ struct Fighter {
     int32_t handle = 0;
     const CharacterInfo* info = nullptr;
     int enemy_type = -1;
-    char prefix = 0;              // Vorsilbe des Gegnertyps ("fsgrunt" -> f)
-    int ai_level = 2;             // EnemyType::ai_level (bezerk 0, heroic 1, grunt 2, devious 3, cowardly 4)
-    int32_t type = 0;             // set_char_type, 0 = nicht gesetzt
-    bool ai = true;               // eigenes Verhalten (Gegner, Gefährten); fn_1(x, -1) und freeze_enemy halten an
-    bool alarmed = false;         // hat einen Gegner bemerkt oder wurde freigelassen (fn_2): sucht im ganzen Raum
-    bool halted = false;          // 201: ein Skript hat alle Gegner angehalten, bis 218
-    bool list_off = false;        // Verhaltensmodul 13 aus: die Befehlsliste (game/char_script.h) ruht
-    int32_t forced = 0;           // char_attack: Ziel, bis fn_214
-    int32_t target = 0;           // aktuelles Ziel der KI
+    char prefix = 0;        // Vorsilbe des Gegnertyps ("fsgrunt" -> f)
+    int ai_level = 2;       // EnemyType::ai_level (bezerk 0, heroic 1, grunt 2, devious 3, cowardly 4)
+    int32_t type = 0;       // set_char_type, 0 = nicht gesetzt
+    bool ai = true;         // eigenes Verhalten (Gegner, Gefährten); fn_1(x, -1) und freeze_enemy halten an
+    bool alarmed = false;   // hat einen Gegner bemerkt oder wurde freigelassen (fn_2): sucht im ganzen Raum
+    bool halted = false;    // 201: ein Skript hat alle Gegner angehalten, bis 218
+    bool list_off = false;  // Verhaltensmodul 13 aus: die Befehlsliste (game/char_script.h) ruht
+    int32_t forced = 0;     // char_attack: Ziel, bis fn_214
+    int32_t target = 0;     // aktuelles Ziel der KI
     int weapon = -1, shield = -1, ranged = -1;  // Gegenstandsnummern (weapons.sct), -1 keiner
     // Lebenspunkte stehen in Actor::hp/hp_max (eine Quelle für Kampf, Magie, Gegenstände, HUD) und gespiegelt im
     // Objektfeld character_stats_p + 28 für die Skripte. hp_seen ist der Wert, den die Engine zuletzt dorthin
@@ -88,23 +88,23 @@ struct Fighter {
     int32_t hp_seen = -1;
     Phase phase = Phase::Idle;
     int64_t phase_start = 0;
-    int phase_frames = 0;         // Länge der Kampfanimation in Takten
-    int32_t code = 0;             // Angriffscode des laufenden Angriffs
+    int phase_frames = 0;  // Länge der Kampfanimation in Takten
+    int32_t code = 0;      // Angriffscode des laufenden Angriffs
     rules::AttackKind kind = rules::AttackKind::Quick;
-    int hit_frame = 0;            // Bild des Treffers (Wort 5 des Angriffssatzes)
+    int hit_frame = 0;  // Bild des Treffers (Wort 5 des Angriffssatzes)
     bool hit_done = false;
-    float reach = 0;              // Reichweite des laufenden Angriffs (Mitte Angreifer bis Rand des Ziels)
+    float reach = 0;                    // Reichweite des laufenden Angriffs (Mitte Angreifer bis Rand des Ziels)
     float arc_min = -50, arc_max = 50;  // Winkelbereich relativ zur Blickrichtung, + = links (+x bei Blick +z)
-    int32_t victim = 0;           // gezieltes Opfer (Fernkampf)
-    int64_t shield_until = 0;     // Schild gehalten bis zu diesem Takt
+    int32_t victim = 0;                 // gezieltes Opfer (Fernkampf)
+    int64_t shield_until = 0;           // Schild gehalten bis zu diesem Takt
     int64_t next_think = 0, cooldown_until = 0, repath_at = 0, retreat_until = 0;
     int64_t dead_at = 0;
-    int32_t pending_action = 0;   // Spieler: Angriff nach dem Annähern (Command::Action), 0 keiner
+    int32_t pending_action = 0;  // Spieler: Angriff nach dem Annähern (Command::Action), 0 keiner
     int32_t pending_target = 0;
     int64_t pending_until = 0;
     int hits_taken = 0, hits_dealt = 0;
-    bool second_life = false;     // apocalypse hat sein zweites Leben verbraucht (combat_boss.cpp)
-    int auto_shots = -1;          // Gefährte: Schüsse, die er selbst abgeben darf (F5 bis F8, Handbuch S. 7), -1 unbegrenzt
+    bool second_life = false;  // apocalypse hat sein zweites Leben verbraucht (combat_boss.cpp)
+    int auto_shots = -1;  // Gefährte: Schüsse, die er selbst abgeben darf (F5 bis F8, Handbuch S. 7), -1 unbegrenzt
 };
 
 // Ereignis für Protokoll, Tests und Darstellung.
@@ -120,18 +120,18 @@ struct CombatEvent {
 class CombatSystem : public CombatSink {
 public:
     // ---- Stellschrauben (eigene Regeln, begründet in docs/module-kampf.md) ----
-    static constexpr float kArmReach = 70;          // Mitte bis Hand (David ist 143 breit)
-    static constexpr float kUnarmedReach = 30;      // Faust über die Hand hinaus
+    static constexpr float kArmReach = 70;             // Mitte bis Hand (David ist 143 breit)
+    static constexpr float kUnarmedReach = 30;         // Faust über die Hand hinaus
     static constexpr float kDefaultWeaponReach = 120;  // Waffe ohne Wort 15
-    static constexpr float kHeightTolerance = 200;  // Höhenunterschied, bis zu dem Nahkampf trifft
-    static constexpr float kPerceive = 1200;        // Gegner bemerken einen Helden in diesem Abstand
-    static constexpr float kCompanionPerceive = 900;  // Gefährten greifen Feinde in diesem Abstand an
-    static constexpr int kThinkTicks = 4;           // KI entscheidet alle 4 Takte (0,2 s)
-    static constexpr int kCorpseTicks = 40;         // Tote Gegner bleiben 2 s nach der Todesanimation liegen
-    static constexpr int kShieldHoldTicks = 3;      // Schild fällt, wenn der Befehl so lange ausbleibt
-    static constexpr int kApproachTicks = 120;      // Spieler-Angriff mit Annähern verfällt nach 6 s
-    static constexpr float kAutoTargetCone = 60;    // automatisches Ziel: ±60 Grad vor dem Helden
-    static constexpr float kRangedReach = 2500;     // Fernkampf
+    static constexpr float kHeightTolerance = 200;     // Höhenunterschied, bis zu dem Nahkampf trifft
+    static constexpr float kPerceive = 1200;           // Gegner bemerken einen Helden in diesem Abstand
+    static constexpr float kCompanionPerceive = 900;   // Gefährten greifen Feinde in diesem Abstand an
+    static constexpr int kThinkTicks = 4;              // KI entscheidet alle 4 Takte (0,2 s)
+    static constexpr int kCorpseTicks = 40;            // Tote Gegner bleiben 2 s nach der Todesanimation liegen
+    static constexpr int kShieldHoldTicks = 3;         // Schild fällt, wenn der Befehl so lange ausbleibt
+    static constexpr int kApproachTicks = 120;         // Spieler-Angriff mit Annähern verfällt nach 6 s
+    static constexpr float kAutoTargetCone = 60;       // automatisches Ziel: ±60 Grad vor dem Helden
+    static constexpr float kRangedReach = 2500;        // Fernkampf
     // 133 (belegt an der Exe, kein eigener Wert): Abstand der Tode, Auslauf ohne Gegner, Zustand "steht".
     static constexpr int kSweepTicks = 10, kSweepIdle = 600, kStandingState = 13;
 
@@ -158,11 +158,11 @@ public:
     char list_of(int32_t handle) const;
     // Trifft ein Hieb von a auch b (0x47fc70, 0x484490)? Gegner treffen Helden und Neutrale, alle anderen Gegner.
     bool strikes(int32_t a, int32_t b) const;
-    int32_t enemies_alive() const;   // Liste 'f': get_num_of_enemies (0x506700), Auslöser der Generatoren (0x4c8060)
+    int32_t enemies_alive() const;  // Liste 'f': get_num_of_enemies (0x506700), Auslöser der Generatoren (0x4c8060)
     bool party_dead() const { return party_dead_; }
     // Nächster Gegner von `from` innerhalb `max_dist`, im Kegel ±cone_deg um die Blickrichtung (0 = ohne Kegel).
-    // active_only: nur Gegner, die selbst handeln (KI an, char_attack oder bemerkt); angehaltene (fn_1, freeze_enemy) zählen
-    // dann nicht, damit Gefährten keine Zwischenszene stören.
+    // active_only: nur Gegner, die selbst handeln (KI an, char_attack oder bemerkt); angehaltene (fn_1, freeze_enemy)
+    // zählen dann nicht, damit Gefährten keine Zwischenszene stören.
     int32_t nearest_hostile(int32_t from, float max_dist, float cone_deg, bool active_only = false) const;
     // Reichweite eines Nahkampfangriffs mit der Waffe der Figur (ohne Rand des Ziels).
     float melee_reach(int32_t handle) const;
@@ -241,7 +241,8 @@ private:
     bool in_reach(const Fighter& f, const Actor& a, const Actor& t, float reach, float arc_min, float arc_max) const;
     void face(Actor& a, const Vec3& p);
     static bool same_level(const Actor& a, const Actor& t);  // nah genug in der Höhe für einen Nahkampftreffer
-    // Feuerdämon (engine/game/combat_demon.cpp): 83(x, 2), 301 und sein Takt. Bis er aufgetaucht ist, trifft ihn nichts.
+    // Feuerdämon (engine/game/combat_demon.cpp): 83(x, 2), 301 und sein Takt. Bis er aufgetaucht ist, trifft ihn
+    // nichts.
     void demon_bind(Actor& a);
     void demon_appear(int32_t handle);
     void demon_tick();
@@ -271,18 +272,18 @@ private:
     void sound_death(const Fighter& f, const Actor& a);
     void play(const std::string& name, const Actor& a);
 
-    int stat(const Actor& a, uint32_t offset) const;   // character_stats_p + offset
+    int stat(const Actor& a, uint32_t offset) const;  // character_stats_p + offset
     void set_stat(const Actor& a, uint32_t offset, int v);
     CharStats stats(const Actor& a) const;
-    double roll();                                     // [0, 1), eigener Generator
-    int default_weapon(const CharacterInfo& c);        // fn_84 im Figurenskript (Grundwaffe), -1 keine
+    double roll();                               // [0, 1), eigener Generator
+    int default_weapon(const CharacterInfo& c);  // fn_84 im Figurenskript (Grundwaffe), -1 keine
     bool is_primary(int32_t handle) const;
     void event(CombatEvent::Kind k, int32_t attacker, int32_t target, int32_t code, int damage);
 
     GameSession* s_ = nullptr;
     const GameDatabase* db_ = nullptr;
     std::map<int32_t, Fighter> fighters_;
-    std::map<std::string, int> default_weapons_;   // Ordner -> fn_84-Gegenstand (Zwischenspeicher)
+    std::map<std::string, int> default_weapons_;  // Ordner -> fn_84-Gegenstand (Zwischenspeicher)
     std::vector<CombatEvent> events_;
     uint32_t rng_ = 0x51a7e5u;
     bool party_dead_ = false;

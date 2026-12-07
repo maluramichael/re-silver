@@ -28,9 +28,19 @@ struct UiInput {
 
 // Virtual-Key-Codes, die die Oberfläche braucht (Werte wie in winuser.h).
 enum Key : int {
-    kKeyBack = 0x08, kKeyTab = 0x09, kKeyReturn = 0x0d, kKeyEscape = 0x1b, kKeySpace = 0x20,
-    kKeyPrior = 0x21, kKeyNext = 0x22, kKeyLeft = 0x25, kKeyUp = 0x26, kKeyRight = 0x27, kKeyDown = 0x28,
-    kKeyDelete = 0x2e, kKeyM = 0x4d
+    kKeyBack = 0x08,
+    kKeyTab = 0x09,
+    kKeyReturn = 0x0d,
+    kKeyEscape = 0x1b,
+    kKeySpace = 0x20,
+    kKeyPrior = 0x21,
+    kKeyNext = 0x22,
+    kKeyLeft = 0x25,
+    kKeyUp = 0x26,
+    kKeyRight = 0x27,
+    kKeyDown = 0x28,
+    kKeyDelete = 0x2e,
+    kKeyM = 0x4d
 };
 
 }  // namespace silver::ui

@@ -55,33 +55,67 @@ constexpr int kAnimRoar = 57;  // angus
 using S = BossStep;
 
 const S kApocalypseEntry[] = {
-    {S::Look, 1}, {S::Anim, kAnimTakeOff},
-    {S::Fly, 0, {60, 1912, 7017}}, {S::Fly, 0, {-672, 1141, 2400}}, {S::Fly, 0, {-2571, 556, -1440}},
-    {S::Fly, 0, {-3072, 472, -2697}}, {S::Fly, 0, {-3438, 376, -3930}}, {S::Fly, 0, {-2868, 358, -4668}},
-    {S::Fly, 0, {-1947, 300, -4392}}, {S::Fly, 0, {-1587, 444, -3609}},
-    {S::Anim, kAnimLand}, {S::Look, 0}, {S::Resume}, {S::Talked}, {S::Input, 1},
-    {S::Look, 1}, {S::Anim, kAnimTakeOff},
-    {S::Fly, 0, {-786, 423, -2532}}, {S::Fly, 0, {-303, -414, -762}}, {S::Fly, 0, {-36, 579, 1392}},
-    {S::Fly, 0, {180, 1470, 3177}}, {S::Fly, 0, {282, 2184, 5379}}, {S::Fly, 0, {-402, 843, 3144}},
+    {S::Look, 1},
+    {S::Anim, kAnimTakeOff},
+    {S::Fly, 0, {60, 1912, 7017}},
+    {S::Fly, 0, {-672, 1141, 2400}},
+    {S::Fly, 0, {-2571, 556, -1440}},
+    {S::Fly, 0, {-3072, 472, -2697}},
+    {S::Fly, 0, {-3438, 376, -3930}},
+    {S::Fly, 0, {-2868, 358, -4668}},
+    {S::Fly, 0, {-1947, 300, -4392}},
+    {S::Fly, 0, {-1587, 444, -3609}},
+    {S::Anim, kAnimLand},
+    {S::Look, 0},
+    {S::Resume},
+    {S::Talked},
+    {S::Input, 1},
+    {S::Look, 1},
+    {S::Anim, kAnimTakeOff},
+    {S::Fly, 0, {-786, 423, -2532}},
+    {S::Fly, 0, {-303, -414, -762}},
+    {S::Fly, 0, {-36, 579, 1392}},
+    {S::Fly, 0, {180, 1470, 3177}},
+    {S::Fly, 0, {282, 2184, 5379}},
+    {S::Fly, 0, {-402, 843, 3144}},
     {S::Fly, 0, {126, 90, 1741}},
-    {S::Anim, kAnimLand}, {S::Look, 0}, {S::End},
+    {S::Anim, kAnimLand},
+    {S::Look, 0},
+    {S::End},
 };
 
 const S kApocalypseSecondLife[] = {
-    {S::Wait, 2},  {S::Anim, kAnimDie}, {S::Look, 1}, {S::Anim, kAnimTakeOff}, {S::Fly, 0, {101, 100, 113}},
+    {S::Wait, 2},
+    {S::Anim, kAnimDie},
+    {S::Look, 1},
+    {S::Anim, kAnimTakeOff},
+    {S::Fly, 0, {101, 100, 113}},
     {S::Wait, 90},
     // Das Original bleibt jetzt in der Luft und schießt; ohne Luftangriffe landet er am Platz seines ersten Auftritts.
-    {S::Fly, 0, {126, 90, 1741}}, {S::Anim, kAnimLand}, {S::Look, 0}, {S::End},
+    {S::Fly, 0, {126, 90, 1741}},
+    {S::Anim, kAnimLand},
+    {S::Look, 0},
+    {S::End},
 };
 
 const S kDragadeEntry[] = {
-    {S::Rise, 1200},          {S::State, 1}, {S::Sink, 600},
-    {S::State, 2},            {S::Anim, kAnimLand},
-    {S::State, 6},            {S::Talked},   {S::Input, 2},
-    {S::State, 3},            {S::Anim, kAnimFire},
-    {S::State, 4},            {S::Anim, kAnimTakeOff},
-    {S::State, 7},            {S::Breath, kAnimAirFire},
-    {S::State, 8},            {S::Input, 1}, {S::End},
+    {S::Rise, 1200},
+    {S::State, 1},
+    {S::Sink, 600},
+    {S::State, 2},
+    {S::Anim, kAnimLand},
+    {S::State, 6},
+    {S::Talked},
+    {S::Input, 2},
+    {S::State, 3},
+    {S::Anim, kAnimFire},
+    {S::State, 4},
+    {S::Anim, kAnimTakeOff},
+    {S::State, 7},
+    {S::Breath, kAnimAirFire},
+    {S::State, 8},
+    {S::Input, 1},
+    {S::End},
 };
 
 const S kAngusEntry[] = {
@@ -196,56 +230,74 @@ void CombatSystem::boss_tick() {
         const int64_t elapsed = s_->tick_ - boss_.since;
         bool done = true;
         switch (st.op) {
-        case S::State: boss_.state = st.a; break;
-        case S::Anim:
-        case S::Breath:
-            if (first) done = !play(st.a);
-            else done = !a->one_shot;
-            if (st.op == S::Breath && !first && (done || a->frame >= std::min(32.0f, float(a->anim_frames) - 1))) {
-                for (const auto& kv : s_->actors_)
-                    if (kv.second.handle_id == kFjag && !kv.second.dead) {
-                        DamageInfo d;
-                        d.source = a->handle;
-                        d.amount = 100000;
-                        take_damage(kv.first, d);
-                    }
+            case S::State:
+                boss_.state = st.a;
+                break;
+            case S::Anim:
+            case S::Breath:
+                if (first)
+                    done = !play(st.a);
+                else
+                    done = !a->one_shot;
+                if (st.op == S::Breath && !first && (done || a->frame >= std::min(32.0f, float(a->anim_frames) - 1))) {
+                    for (const auto& kv : s_->actors_)
+                        if (kv.second.handle_id == kFjag && !kv.second.dead) {
+                            DamageInfo d;
+                            d.source = a->handle;
+                            d.amount = 100000;
+                            take_damage(kv.first, d);
+                        }
+                }
+                break;
+            case S::Look: {
+                const AnimInfo* fly = st.a && a->set ? s_->chars_.anim(a->set->folder, "apocfly") : nullptr;
+                if (fly)
+                    a->stand_anim = fly->path, a->stand_frames = fly->frames;
+                else if (a->set)
+                    a->stand_anim = a->set->stand, a->stand_frames = a->set->stand_frames;
+                break;
             }
-            break;
-        case S::Look: {
-            const AnimInfo* fly = st.a && a->set ? s_->chars_.anim(a->set->folder, "apocfly") : nullptr;
-            if (fly) a->stand_anim = fly->path, a->stand_frames = fly->frames;
-            else if (a->set) a->stand_anim = a->set->stand, a->stand_frames = a->set->stand_frames;
-            break;
-        }
-        case S::Fly: {
-            const Vec3 d = st.p - a->position;
-            const float len = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
-            if (len > 0.5f) face(*a, st.p);
-            done = len <= kFlySpeed;
-            a->position = done ? st.p : a->position + d * (kFlySpeed / len);
-            // Ein Schritt je Takt, auch beim Ankommen.
-            if (done) {
-                ++boss_.step, boss_.since = -1;
+            case S::Fly: {
+                const Vec3 d = st.p - a->position;
+                const float len = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+                if (len > 0.5f) face(*a, st.p);
+                done = len <= kFlySpeed;
+                a->position = done ? st.p : a->position + d * (kFlySpeed / len);
+                // Ein Schritt je Takt, auch beim Ankommen.
+                if (done) {
+                    ++boss_.step, boss_.since = -1;
+                    return;
+                }
+                break;
+            }
+            case S::Rise:
+                a->position.y += float(st.a);
+                break;
+            case S::Sink:
+                if (!first) a->position.y -= 2;
+                done = elapsed >= st.a;
+                break;
+            case S::Wait:
+                done = elapsed >= st.a;
+                break;
+            case S::Walked:
+                done = !a->moving();
+                break;
+            case S::Resume:
+                s_->dialog_->resume();
+                break;
+            case S::Talked:
+                done = !s_->dialog_->active();
+                break;
+            case S::Input:
+                s_->input_system_ = st.a;
+                break;
+            case S::End:
+                f->ai = true;
+                f->alarmed = true;
+                log_line("Takt %lld: Auftritt des Endgegners vorbei", (long long)s_->tick_);
+                boss_ = {};
                 return;
-            }
-            break;
-        }
-        case S::Rise: a->position.y += float(st.a); break;
-        case S::Sink:
-            if (!first) a->position.y -= 2;
-            done = elapsed >= st.a;
-            break;
-        case S::Wait: done = elapsed >= st.a; break;
-        case S::Walked: done = !a->moving(); break;
-        case S::Resume: s_->dialog_->resume(); break;
-        case S::Talked: done = !s_->dialog_->active(); break;
-        case S::Input: s_->input_system_ = st.a; break;
-        case S::End:
-            f->ai = true;
-            f->alarmed = true;
-            log_line("Takt %lld: Auftritt des Endgegners vorbei", (long long)s_->tick_);
-            boss_ = {};
-            return;
         }
         if (!done) return;
         ++boss_.step;

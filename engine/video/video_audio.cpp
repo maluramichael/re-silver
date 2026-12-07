@@ -64,6 +64,8 @@ double VideoAudio::played_seconds() const {
     return feed_ ? double(feed_->frames_played()) / feed_->rate() : 0.0;
 }
 
-uint32_t VideoAudio::underruns() const { return feed_ ? feed_->underruns() : 0; }
+uint32_t VideoAudio::underruns() const {
+    return feed_ ? feed_->underruns() : 0;
+}
 
 }  // namespace silver

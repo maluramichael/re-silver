@@ -15,6 +15,8 @@ void MouseCursor::update(double seconds) {
     if (kind_ == Animated) anim_.set_time(seconds);
 }
 
-void MouseCursor::draw(Surface& s, const Palette& pal, int x, int y) const { mouse_.draw(s, pal, frame(), x, y); }
+void MouseCursor::draw(Surface& s, const Palette& pal, int x, int y) const {
+    mouse_.draw(s, pal, frame(), x, y);
+}
 
 }  // namespace silver::ui

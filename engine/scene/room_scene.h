@@ -51,16 +51,16 @@ struct ShadowBlob {
 ShadowBlob make_shadow_blob(const IndexedImage& shadow_sprite, int index = 0);
 
 struct SceneOptions {
-    bool occlusion = true;   // Verdeckung durch die Lagen aus Abschnitt 3
-    bool shadows = true;     // Schattenflecken auf dem Boden
+    bool occlusion = true;         // Verdeckung durch die Lagen aus Abschnitt 3
+    bool shadows = true;           // Schattenflecken auf dem Boden
     float shadow_strength = 0.5f;  // Abdunklung in der Mitte (vermutet, siehe docs/module-szene.md)
 };
 
 struct SceneStats {
     size_t polygons = 0;
-    size_t figure_pixels = 0;   // vom Rasterer geschriebene Figurenpixel im Ausschnitt (vor der Verdeckung)
-    size_t hidden_pixels = 0;   // davon vom Hintergrund verdeckt
-    size_t shadow_pixels = 0;   // abgedunkelte Hintergrundpixel
+    size_t figure_pixels = 0;  // vom Rasterer geschriebene Figurenpixel im Ausschnitt (vor der Verdeckung)
+    size_t hidden_pixels = 0;  // davon vom Hintergrund verdeckt
+    size_t shadow_pixels = 0;  // abgedunkelte Hintergrundpixel
 };
 
 class RoomScene {
@@ -106,8 +106,7 @@ public:
                     const SceneOptions& opt = SceneOptions()) const;
 
 private:
-    void draw_shadow(Surface& s, int scroll_x, int scroll_y, const SceneActor& a, float strength,
-                     SceneStats& st) const;
+    void draw_shadow(Surface& s, int scroll_x, int scroll_y, const SceneActor& a, float strength, SceneStats& st) const;
 
     const RoomPak& pak_;
     const RoomData& data_;

@@ -18,7 +18,7 @@ namespace silver {
 //   5  Kamera (112 Byte)                          assets/room_data.h
 //   6  Farbwürfel 64x64x64                        assets/room_data.h
 struct RoomPak {
-    std::vector<uint8_t> unpacked;     // entpackter Inhalt, die Abschnitte zeigen hinein
+    std::vector<uint8_t> unpacked;  // entpackter Inhalt, die Abschnitte zeigen hinein
     std::vector<ByteView> sections;
     RawImage background;
 };

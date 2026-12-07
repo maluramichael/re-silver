@@ -18,17 +18,17 @@ class GameSession;
 enum class DamageKind : uint8_t { Melee, Ranged, Magic, Script };
 
 struct DamageInfo {
-    int32_t source = 0;      // Kennung der Figur, die trifft (0 = keine, etwa ein Raumeffekt)
-    int amount = 0;          // Punkte, schon nach Rüstung und Schild
-    uint32_t element = 0;    // Bitmaske wie Gegenstandswort 4: 1 Feuer, 2 Eis, 4 Leben, 8 Blitz, 16 Erde, 32 Säure,
-                             // 64 Zeit, 128 Licht (docs/module-spieldaten.md)
+    int32_t source = 0;    // Kennung der Figur, die trifft (0 = keine, etwa ein Raumeffekt)
+    int amount = 0;        // Punkte, schon nach Rüstung und Schild
+    uint32_t element = 0;  // Bitmaske wie Gegenstandswort 4: 1 Feuer, 2 Eis, 4 Leben, 8 Blitz, 16 Erde, 32 Säure,
+                           // 64 Zeit, 128 Licht (docs/module-spieldaten.md)
     DamageKind kind = DamageKind::Magic;
 };
 
 struct DamageResult {
-    bool valid = false;      // Ziel gefunden und noch nicht besiegt
-    int dealt = 0;           // abgezogene Punkte
-    bool killed = false;     // Lebenspunkte jetzt 0
+    bool valid = false;   // Ziel gefunden und noch nicht besiegt
+    int dealt = 0;        // abgezogene Punkte
+    bool killed = false;  // Lebenspunkte jetzt 0
 };
 
 // Zieht amount von den Lebenspunkten ab (nicht unter 0). Figuren ohne Werte (hp_max 0, etwa unsichtbare Gegner)

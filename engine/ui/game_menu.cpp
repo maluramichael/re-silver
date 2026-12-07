@@ -21,7 +21,9 @@ void draw_centered(Surface& s, const Font& f, const Palette& p, int y, const std
 // ---------------------------------------------------------------------------------------------------------
 // Spielmenü
 
-GameMenu::GameMenu(const UiAssets& assets) : assets_(assets) { build(); }
+GameMenu::GameMenu(const UiAssets& assets) : assets_(assets) {
+    build();
+}
 
 void GameMenu::open(Mode m, bool can_save) {
     mode_ = m;
@@ -45,7 +47,11 @@ void GameMenu::build() {
         }
     };
     if (mode_ == Mode::Pause) {
-        column(120, {{kContinue, "CONTINUE"}, {kSave, "SAVE"}, {kLoad, "LOAD"}, {kOptions, "OPTIONS"}, {kMain, "MAIN"},
+        column(120, {{kContinue, "CONTINUE"},
+                     {kSave, "SAVE"},
+                     {kLoad, "LOAD"},
+                     {kOptions, "OPTIONS"},
+                     {kMain, "MAIN"},
                      {kQuit, "QUIT"}});
         buttons_[1].set_enabled(can_save_);
     } else {
@@ -75,16 +81,25 @@ GameMenuAction GameMenu::update(const UiInput& in) {
     for (Button& b : buttons_)
         if (b.enabled() && b.update(in)) fired = b.id();
     switch (fired) {
-    case kContinue: act.kind = GameMenuAction::Resume; break;
-    case kSave: act.kind = GameMenuAction::Save; break;
-    case kLoad: act.kind = GameMenuAction::Load; break;
-    case kOptions: act.kind = GameMenuAction::Options; break;
-    case kMain:
-    case kQuit:
-        confirm_ = fired == kMain ? GameMenuAction::MainMenu : GameMenuAction::Quit;
-        build();
-        break;
-    default: break;
+        case kContinue:
+            act.kind = GameMenuAction::Resume;
+            break;
+        case kSave:
+            act.kind = GameMenuAction::Save;
+            break;
+        case kLoad:
+            act.kind = GameMenuAction::Load;
+            break;
+        case kOptions:
+            act.kind = GameMenuAction::Options;
+            break;
+        case kMain:
+        case kQuit:
+            confirm_ = fired == kMain ? GameMenuAction::MainMenu : GameMenuAction::Quit;
+            build();
+            break;
+        default:
+            break;
     }
     return act;
 }
@@ -110,7 +125,9 @@ void GameMenu::draw(Surface& s) const {
 // ---------------------------------------------------------------------------------------------------------
 // Speichern und Laden
 
-SaveLoadPage::SaveLoadPage(const UiAssets& assets) : assets_(assets) { build(); }
+SaveLoadPage::SaveLoadPage(const UiAssets& assets) : assets_(assets) {
+    build();
+}
 
 void SaveLoadPage::open(Mode m, std::vector<SaveSlotView> slots, int sel) {
     mode_ = m;
@@ -142,7 +159,10 @@ void SaveLoadPage::build() {
         char num[8];
         std::snprintf(num, sizeof(num), "%02d  ", int(i + 1));
         const SaveSlotView& v = slots_[i];
-        items.push_back(std::string(num) + (!v.used ? t.get("EMPTY") : v.broken ? std::string("(besch\xE4" "digt)") : v.name));
+        items.push_back(std::string(num) + (!v.used    ? t.get("EMPTY")
+                                            : v.broken ? std::string("(besch\xE4"
+                                                                     "digt)")
+                                                       : v.name));
     }
     const int sel = list_.selected();
     list_ = ListBox(1, Rect{40, 92, 330, 13 * 22}, 22);
@@ -170,7 +190,8 @@ SavePageAction SaveLoadPage::confirm_action() {
     SavePageAction a;
     const int sel = list_.selected();
     if (sel < 0 || sel >= int(slots_.size())) return a;
-    if (name_.empty()) name_ = default_name_.empty() ? std::string("Spielstand ") + std::to_string(sel + 1) : default_name_;
+    if (name_.empty())
+        name_ = default_name_.empty() ? std::string("Spielstand ") + std::to_string(sel + 1) : default_name_;
     if (slots_[size_t(sel)].used) {
         confirm_ = Confirm::Replace;
         return a;
@@ -275,7 +296,10 @@ void SaveLoadPage::draw(Surface& s) const {
             y += sys.line_height() + 6;
         };
         if (v->broken) {
-            line("Datei besch\xE4" "digt", assets_.text_palette(TextColor::Red));
+            line(
+                "Datei besch\xE4"
+                "digt",
+                assets_.text_palette(TextColor::Red));
         } else {
             line(v->name, hot);
             line(v->place, normal);

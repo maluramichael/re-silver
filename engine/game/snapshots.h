@@ -24,7 +24,7 @@ public:
 private:
     std::string dir_;
     std::vector<std::string> pending_;
-    int rooms_ = -1;       // room_changes des zuletzt gesehenen Raums
+    int rooms_ = -1;  // room_changes des zuletzt gesehenen Raums
     bool room_due_ = false;
 };
 

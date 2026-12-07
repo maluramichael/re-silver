@@ -15,8 +15,8 @@
 #include <vector>
 
 #include "game_check.h"
-#include "self_delete.h"
 #include "resource.h"
+#include "self_delete.h"
 
 #ifndef RESILVER_VERSION
 #define RESILVER_VERSION "dev"
@@ -58,9 +58,15 @@ std::wstring folder(int csidl) {
     return buf;
 }
 
-std::wstring install_dir() { return folder(CSIDL_LOCAL_APPDATA) + L"\\Programs\\re-silver"; }
-std::wstring start_menu_dir() { return folder(CSIDL_PROGRAMS) + L"\\re-silver"; }
-std::wstring desktop_link() { return folder(CSIDL_DESKTOPDIRECTORY) + L"\\" + kLinkName; }
+std::wstring install_dir() {
+    return folder(CSIDL_LOCAL_APPDATA) + L"\\Programs\\re-silver";
+}
+std::wstring start_menu_dir() {
+    return folder(CSIDL_PROGRAMS) + L"\\re-silver";
+}
+std::wstring desktop_link() {
+    return folder(CSIDL_DESKTOPDIRECTORY) + L"\\" + kLinkName;
+}
 
 std::wstring self_path() {
     wchar_t buf[MAX_PATH] = {};
@@ -68,7 +74,9 @@ std::wstring self_path() {
     return buf;
 }
 
-bool exists(const std::wstring& p) { return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES; }
+bool exists(const std::wstring& p) {
+    return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES;
+}
 
 // Ordner für -data "<ordner>": ein Backslash vor dem schließenden Anführungszeichen würde es maskieren.
 std::wstring data_arg(std::wstring dir) {
@@ -224,16 +232,16 @@ bool uninstall(std::wstring& err) {
 std::wstring status_text(const GameCheck& c, const std::wstring& dir) {
     if (dir.empty()) return L"Choose the folder where Silver is installed.";
     switch (c.state) {
-    case GameState::Missing:
-        return L"No Silver installation in this folder (" + c.missing +
-               L" is missing). Choose the folder that contains silver.exe and the silver subfolder.";
-    case GameState::Known:
-        return L"Found Silver (" + c.version + L"). Ready to install.";
-    case GameState::Unknown:
-        return L"Silver found, but this version is unknown. re-silver is only tested with the German GOG release "
-               L"1.23 and may not work with it. If you try it, please report these values:\r\nsilver.exe " +
-               widen(c.exe_sha256.empty() ? "missing or not readable" :c.exe_sha256.c_str()) + L"\r\nglobal.eng " +
-               widen(c.text_sha256.c_str());
+        case GameState::Missing:
+            return L"No Silver installation in this folder (" + c.missing +
+                   L" is missing). Choose the folder that contains silver.exe and the silver subfolder.";
+        case GameState::Known:
+            return L"Found Silver (" + c.version + L"). Ready to install.";
+        case GameState::Unknown:
+            return L"Silver found, but this version is unknown. re-silver is only tested with the German GOG release "
+                   L"1.23 and may not work with it. If you try it, please report these values:\r\nsilver.exe " +
+                   widen(c.exe_sha256.empty() ? "missing or not readable" : c.exe_sha256.c_str()) + L"\r\nglobal.eng " +
+                   widen(c.text_sha256.c_str());
     }
     return L"";
 }
@@ -284,8 +292,10 @@ void on_install(HWND dlg) {
     }
     refresh(dlg);
     if (MessageBoxW(dlg,
-                    (L"re-silver " + widen(RESILVER_VERSION) + L" is installed. Start it from the Start menu (re-silver)"
-                     L" or the desktop shortcut.\n\nStart re-silver now?").c_str(),
+                    (L"re-silver " + widen(RESILVER_VERSION) +
+                     L" is installed. Start it from the Start menu (re-silver)"
+                     L" or the desktop shortcut.\n\nStart re-silver now?")
+                        .c_str(),
                     L"re-silver Setup", MB_YESNO | MB_ICONINFORMATION) == IDYES) {
         ShellExecuteW(dlg, nullptr, (install_dir() + L"\\" + kLauncherName).c_str(), nullptr, install_dir().c_str(),
                       SW_SHOWNORMAL);
@@ -296,7 +306,8 @@ void on_install(HWND dlg) {
 void on_uninstall(HWND dlg) {
     if (MessageBoxW(dlg,
                     (L"Remove re-silver? Your save games in " + install_dir() +
-                     L"\\saves are kept.\n\nSilver itself is not touched.").c_str(),
+                     L"\\saves are kept.\n\nSilver itself is not touched.")
+                        .c_str(),
                     L"re-silver Setup", MB_YESNO | MB_ICONQUESTION) != IDYES)
         return;
     std::wstring err;
@@ -310,40 +321,42 @@ void on_uninstall(HWND dlg) {
 
 INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
     switch (msg) {
-    case WM_INITDIALOG: {
-        SendMessageW(dlg, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1))));
-        SetWindowTextW(dlg, (L"re-silver " + widen(RESILVER_VERSION) + L" Setup").c_str());
-        std::wstring game = reg_get(L"SilverDir");
-        if (game.empty()) game = find_gog_dir();
-        SetDlgItemTextW(dlg, IDC_GAME, game.c_str());
-        SetDlgItemTextW(dlg, IDC_TARGET, (L"re-silver will be installed for you only, to " + install_dir()).c_str());
-        CheckDlgButton(dlg, IDC_DESKTOP, BST_CHECKED);
-        refresh(dlg);
-        return TRUE;
-    }
-    case WM_COMMAND:
-        switch (LOWORD(wp)) {
-        case IDC_GAME:
-            if (HIWORD(wp) == EN_CHANGE) refresh(dlg);
+        case WM_INITDIALOG: {
+            SendMessageW(dlg, WM_SETICON, ICON_BIG,
+                         reinterpret_cast<LPARAM>(LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1))));
+            SetWindowTextW(dlg, (L"re-silver " + widen(RESILVER_VERSION) + L" Setup").c_str());
+            std::wstring game = reg_get(L"SilverDir");
+            if (game.empty()) game = find_gog_dir();
+            SetDlgItemTextW(dlg, IDC_GAME, game.c_str());
+            SetDlgItemTextW(dlg, IDC_TARGET,
+                            (L"re-silver will be installed for you only, to " + install_dir()).c_str());
+            CheckDlgButton(dlg, IDC_DESKTOP, BST_CHECKED);
+            refresh(dlg);
             return TRUE;
-        case IDC_BROWSE:
-            browse(dlg);
-            return TRUE;
-        case IDOK:
-            on_install(dlg);
-            return TRUE;
-        case IDC_UNINSTALL:
-            on_uninstall(dlg);
-            return TRUE;
-        case IDCANCEL:
-            EndDialog(dlg, 0);
-            return TRUE;
+        }
+        case WM_COMMAND:
+            switch (LOWORD(wp)) {
+                case IDC_GAME:
+                    if (HIWORD(wp) == EN_CHANGE) refresh(dlg);
+                    return TRUE;
+                case IDC_BROWSE:
+                    browse(dlg);
+                    return TRUE;
+                case IDOK:
+                    on_install(dlg);
+                    return TRUE;
+                case IDC_UNINSTALL:
+                    on_uninstall(dlg);
+                    return TRUE;
+                case IDCANCEL:
+                    EndDialog(dlg, 0);
+                    return TRUE;
+                default:
+                    break;
+            }
+            break;
         default:
             break;
-        }
-        break;
-    default:
-        break;
     }
     return FALSE;
 }
@@ -369,11 +382,16 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
     bool desktop = false, force = false, remove = false;
     for (int i = 1; i < argc; ++i) {
         const std::wstring a = argv[i];
-        if (lstrcmpiW(a.c_str(), L"/S") == 0) g_quiet = true;
-        else if (lstrcmpiW(a.c_str(), L"/uninstall") == 0) remove = true;
-        else if (lstrcmpiW(a.c_str(), L"/desktop") == 0) desktop = true;
-        else if (lstrcmpiW(a.c_str(), L"/force") == 0) force = true;
-        else if (lstrcmpiW(a.c_str(), L"/game") == 0 && i + 1 < argc) game = trimmed(argv[++i]);
+        if (lstrcmpiW(a.c_str(), L"/S") == 0)
+            g_quiet = true;
+        else if (lstrcmpiW(a.c_str(), L"/uninstall") == 0)
+            remove = true;
+        else if (lstrcmpiW(a.c_str(), L"/desktop") == 0)
+            desktop = true;
+        else if (lstrcmpiW(a.c_str(), L"/force") == 0)
+            force = true;
+        else if (lstrcmpiW(a.c_str(), L"/game") == 0 && i + 1 < argc)
+            game = trimmed(argv[++i]);
     }
     LocalFree(static_cast<HLOCAL>(argv));
     note(L"re-silver-setup " + widen(RESILVER_VERSION) + L" gestartet");

@@ -42,7 +42,8 @@ struct ModelView::State {
         if (!has_anim) return model_rest_pose(model);
         std::vector<AnimSample> samples = sample_animation(anim, model.nodes.size(), at);
         // Knoten 0 trägt die Fortbewegung (walk.anm: z steigt um 228). Für die Ansicht bleibt die Figur am Platz.
-        if (!samples.empty()) samples[0].pos[0] = samples[0].pos[2] = samples[0].pos_first[0] = samples[0].pos_first[2] = 0;
+        if (!samples.empty())
+            samples[0].pos[0] = samples[0].pos[2] = samples[0].pos_first[0] = samples[0].pos_first[2] = 0;
         return model_anim_pose(model, samples);
     }
 };

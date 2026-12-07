@@ -27,9 +27,9 @@ Pose model_anim_pose(const Model& model, const std::vector<AnimSample>& samples)
 
 struct ModelDrawStats {
     size_t polygons = 0;
-    size_t textured = 0;   // Flags ohne 0x08: Texturkoordinaten 16.16 plus Materialversatz
-    size_t ramp = 0;       // Flag 0x08, alle Farbindizes in der Materialspalte der Textur gefunden
-    size_t flat = 0;       // Flag 0x08, Farbindex nicht in der Spalte: einfarbig
+    size_t textured = 0;  // Flags ohne 0x08: Texturkoordinaten 16.16 plus Materialversatz
+    size_t ramp = 0;      // Flag 0x08, alle Farbindizes in der Materialspalte der Textur gefunden
+    size_t flat = 0;      // Flag 0x08, Farbindex nicht in der Spalte: einfarbig
 };
 
 // Hüllbox aller Netzecken in der gegebenen Lage (Figurenraum).

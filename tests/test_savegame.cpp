@@ -82,7 +82,8 @@ void roundtrip(const GameData& data, const std::string& what, const Starter& sta
     check(b.ticks() == save_at && b.room().name == room_at_save,
           what + ": nach dem Laden Takt " + std::to_string(b.ticks()) + " in " + b.room().name);
     const std::vector<uint8_t> again = save_session(b);
-    check(again == state, what + ": Laden und wieder Speichern ergibt dieselben Bytes (" + std::to_string(state.size()) + ")");
+    check(again == state,
+          what + ": Laden und wieder Speichern ergibt dieselben Bytes (" + std::to_string(state.size()) + ")");
     for (int64_t t = save_at; t < total; ++t) {
         commands(b, t);
         b.tick();
@@ -90,24 +91,29 @@ void roundtrip(const GameData& data, const std::string& what, const Starter& sta
     check(a.state_hash() == b.state_hash(), what + ": gleicher Zustand am Ende (" + a.room().name + ", " +
                                                 std::to_string(a.room_changes()) + " Raumwechsel)");
     if (can_save(a) && can_save(b))
-        check(save_session(a) == save_session(b), what + ": gesamter Zustand gleich (Figuren, Spielvariablen, Skriptdaten)");
+        check(save_session(a) == save_session(b),
+              what + ": gesamter Zustand gleich (Figuren, Spielvariablen, Skriptdaten)");
 }
 
-std::string temp_dir(const std::string& name) { return path_join(exe_directory(), name); }
+std::string temp_dir(const std::string& name) {
+    return path_join(exe_directory(), name);
+}
 
 }  // namespace
 
 // Neues Spiel (davhouse mit Skript 0 und 1, David, Großvater, Musik) und gno/boilarea mit Raumwechsel.
 SILVER_TEST_DATA(savegame_exact) {
     GameData data(game_dir);
-    roundtrip(data, "neues Spiel, Stand bei Takt 100", [](GameSession& s) { s.start_in(GameSession::kHomeRoom); }, 100, 400);
+    roundtrip(
+        data, "neues Spiel, Stand bei Takt 100", [](GameSession& s) { s.start_in(GameSession::kHomeRoom); }, 100, 400);
     roundtrip(data, "boilarea, Stand vor dem Ausgang", [](GameSession& s) { s.start_in("gno/boilarea"); }, 90, 500);
-    roundtrip(data, "boilarea, Stand nach dem Raumwechsel",
-              [](GameSession& s) {
-                  s.start_in("gno/boilarea");
-                  s.add_hero("hsekune");
-              },
-              200, 520);
+    roundtrip(
+        data, "boilarea, Stand nach dem Raumwechsel",
+        [](GameSession& s) {
+            s.start_in("gno/boilarea");
+            s.add_hero("hsekune");
+        },
+        200, 520);
     roundtrip(data, "Stand bei Takt 0", [](GameSession& s) { s.start_in("verdante/burntedg"); }, 0, 200);
 }
 
@@ -124,14 +130,16 @@ SILVER_TEST_DATA(savegame_contents) {
     b.new_game();
     load_session(b, {st.data(), st.size()});
     check(b.vars().scene_field("gno/boilarea", GameVars::kRoomState) == 7, "Raumzustand eines anderen Raums kommt mit");
-    check(b.vars().scene_field("verdante/davhouse", GameVars::kRoomState) == s.vars().scene_field("verdante/davhouse", GameVars::kRoomState),
+    check(b.vars().scene_field("verdante/davhouse", GameVars::kRoomState) ==
+              s.vars().scene_field("verdante/davhouse", GameVars::kRoomState),
           "Raumzustand davhouse kommt mit");
     check(b.vars().global(GameVars::kClickedDoor) == 3, "globale Spielvariable kommt mit");
     check(b.actors().size() == s.actors().size() && b.party().size() == s.party().size(), "Figuren und Gruppe");
     check(b.music() == s.music(), "Musik: " + b.music());
     check(b.vm().loaded() && b.vm().data_words() == s.vm().data_words(), "Datenvariablen des Raumskripts");
     bool same_data = true;
-    for (uint32_t i = 0; i < s.vm().data_words(); ++i) same_data = same_data && s.vm().data_var(i) == b.vm().data_var(i);
+    for (uint32_t i = 0; i < s.vm().data_words(); ++i)
+        same_data = same_data && s.vm().data_var(i) == b.vm().data_var(i);
     check(same_data, "Datenvariablen gleich");
     std::printf("     Zustand %zu Byte, %zu Figuren, %zu Raumfelder\n", st.size(), s.actors().size(),
                 s.vars().scene_fields().size());
@@ -254,7 +262,8 @@ SILVER_TEST_DATA(savegame_store) {
     g.preview = make_preview(img.data(), 640, 480);
     store.write(2, g);
     const SaveStore::Entry e = store.entry(2);
-    check(e.used && !e.broken && e.info.name == "Erster Stand" && e.info.room == "verdante/davhouse" && e.info.ticks == 30,
+    check(e.used && !e.broken && e.info.name == "Erster Stand" && e.info.room == "verdante/davhouse" &&
+              e.info.ticks == 30,
           "Platz 3 belegt: " + e.info.name + ", " + e.info.room + ", " + format_save_time(e.info.saved_at) + ", " +
               format_play_time(e.info.ticks));
     check(e.preview.width == 160 && e.preview.pixels[0] == 0x336699, "Vorschaubild aus der Liste");
@@ -289,7 +298,8 @@ SILVER_TEST_DATA(savegame_chronicler) {
     auto talk = [&s, h]() {
         s.submit(Command::talk(h));
         for (int i = 0; i < 4000; ++i) {
-            if (s.dialog().phase() == DialogPhase::Line && i % 4 == 0) s.submit(Command::simple(Command::Kind::DialogNext));
+            if (s.dialog().phase() == DialogPhase::Line && i % 4 == 0)
+                s.submit(Command::simple(Command::Kind::DialogNext));
             s.tick();
             if (s.story().take_save_request()) return true;
         }
@@ -368,14 +378,18 @@ SILVER_TEST(settings_ini) {
     check(!skip_startup_movies(def, false, true), "-playintro: Filme wie im Original");
     Settings orig = def;
     orig.skip_intro = false;
-    check(!skip_startup_movies(orig, false, false) && skip_startup_movies(orig, true, false), "ini aus: Filme laufen, -skipintro überspringt");
+    check(!skip_startup_movies(orig, false, false) && skip_startup_movies(orig, true, false),
+          "ini aus: Filme laufen, -skipintro überspringt");
     check(!skip_startup_movies(orig, true, true), "-playintro schlägt -skipintro");
-    check(!parse_settings(format_settings(orig)).skip_intro && parse_settings(format_settings(def)).skip_intro, "skipintro in silver.ini gespeichert");
+    check(!parse_settings(format_settings(orig)).skip_intro && parse_settings(format_settings(def)).skip_intro,
+          "skipintro in silver.ini gespeichert");
     std::vector<std::string> ow;
-    check(parse_settings("[ablauf]\nintro=ja\n", &ow).skip_intro && ow.empty(), "alter Schlüssel intro= stört nicht und meldet nichts");
+    check(parse_settings("[ablauf]\nintro=ja\n", &ow).skip_intro && ow.empty(),
+          "alter Schlüssel intro= stört nicht und meldet nichts");
 
     w.clear();
-    const Settings g = parse_settings("[x]\nhelligkeit=250\nlautstaerke_musik=abc\nunbekannt=1\nkaputt\n; kommentar\n", &w);
+    const Settings g =
+        parse_settings("[x]\nhelligkeit=250\nlautstaerke_musik=abc\nunbekannt=1\nkaputt\n; kommentar\n", &w);
     check(g.brightness == 100 && g.music_volume == 100 && w.size() == 3,
           "geklemmt, unlesbar und unbekannt gemeldet (" + std::to_string(w.size()) + " Meldungen)");
 
@@ -463,7 +477,8 @@ SILVER_TEST_DATA(savegame_combat_midfight) {
         if (!d || d->dead) return;
         const Fighter* f = cs->fighter(d->handle);
         const int32_t foe = cs->nearest_hostile(d->handle, 3000, 0);
-        if (foe && f && f->phase == Phase::Idle && s.ticks() % 4 == 0) s.submit(Command::act(Command::Action::Slash, foe));
+        if (foe && f && f->phase == Phase::Idle && s.ticks() % 4 == 0)
+            s.submit(Command::act(Command::Action::Slash, foe));
     };
     auto midfight = [](const GameSession& s) {
         bool swing = false, hurt = false;
@@ -507,7 +522,8 @@ SILVER_TEST_DATA(savegame_combat_midfight) {
     int alive_a = 0, hp_a = 0, alive_b = 0, hp_b = 0;
     summary(a, alive_a, hp_a);
     summary(b, alive_b, hp_b);
-    std::printf("     nach 600 Takten: lebende Gegner %d / %d, Lebenspunkte gesamt %d / %d\n", alive_a, alive_b, hp_a, hp_b);
+    std::printf("     nach 600 Takten: lebende Gegner %d / %d, Lebenspunkte gesamt %d / %d\n", alive_a, alive_b, hp_a,
+                hp_b);
     check(same == n, fmt("600 Takte nach dem Laden in jedem Takt gleicher Zustand (%.0f von %.0f)", same, n));
     check(alive_a < 2 && alive_a == alive_b && hp_a == hp_b, "gleicher Ausgang: Gegner gefallen, gleiche Lebenspunkte");
     const Fighter* fa = a.combat()->fighter(a.primary_actor()->handle);

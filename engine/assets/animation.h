@@ -29,7 +29,7 @@ struct AnimVecKey {
 struct AnimRotKey {
     uint32_t frame = 0;
     float axis[3] = {};
-    int32_t delta_angle = 0;  // 1/256 Grad, Drehung um axis seit dem vorigen Schlüssel
+    int32_t delta_angle = 0;    // 1/256 Grad, Drehung um axis seit dem vorigen Schlüssel
     float q[4] = {0, 0, 0, 1};  // x, y, z, w
 };
 
@@ -51,7 +51,7 @@ struct Animation {
     std::vector<AnimVecTrack> positions;
     std::vector<AnimRotTrack> rotations;
     std::vector<AnimVecTrack> scales;
-    bool other_layout = false;   // chars/pig/*.anm: Aufbau unbekannt, keine Spuren gelesen
+    bool other_layout = false;     // chars/pig/*.anm: Aufbau unbekannt, keine Spuren gelesen
     size_t tracks_with_byte3 = 0;  // Spuren mit Byte 3 ungleich 0 (nur knockdwn.anm)
     size_t dropped_keys = 0;       // verworfene Schlüssel (NaN, kein Einheitsquaternion)
 };
@@ -62,8 +62,8 @@ Animation parse_animation(ByteView file);
 // den Schlüsseln; vor dem ersten und nach dem letzten Schlüssel gilt der jeweilige Randwert.
 struct AnimSample {
     bool has_pos = false, has_rot = false, has_scale = false;
-    float pos[3] = {};        // Lage wie in der Datei
-    float pos_first[3] = {};  // Lage im ersten Schlüssel der Spur
+    float pos[3] = {};            // Lage wie in der Datei
+    float pos_first[3] = {};      // Lage im ersten Schlüssel der Spur
     float rot[4] = {0, 0, 0, 1};  // in den Achsen der Engine (y oben), umgerechnet aus der Datei, siehe .cpp
     float scale[3] = {1, 1, 1};   // wie in der Datei (98 % gleichmäßig; Achsen bei ungleichmäßiger Größe offen)
 };

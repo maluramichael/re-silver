@@ -16,32 +16,33 @@ namespace silver::game {
 // schreibt sie bei jeder Änderung nach <exe>/silver.ini. Eine Schwierigkeitsstufe hat das Original nicht (belegt:
 // weder Handbuch S. 5 noch die 313 Menütexte in global.eng nennen eine).
 struct Settings {
-    enum class Dialogue : int { Text = 0, Speech = 1, Both = 2 };      // COM_TEXT, COM_SPE, COM_D&S
-    enum class ControlScheme : int { Classic = 0, Modern = 1 };        // Meilenstein 9 (vorbereitet)
+    enum class Dialogue : int { Text = 0, Speech = 1, Both = 2 };             // COM_TEXT, COM_SPE, COM_D&S
+    enum class ControlScheme : int { Classic = 0, Modern = 1 };               // Meilenstein 9 (vorbereitet)
     enum class Aspect : int { Classic4x3 = 0, Wide16x9 = 1, Wide16x10 = 2 };  // Meilenstein 9 (vorbereitet)
-    enum class Filter : int { Pixel = 0, Smooth = 1, Edge = 2 };       // Hochskalieren des Hintergrunds (vorbereitet)
+    enum class Filter : int { Pixel = 0, Smooth = 1, Edge = 2 };  // Hochskalieren des Hintergrunds (vorbereitet)
 
     // Original (Handbuch S. 5)
-    int brightness = 50;              // BRIGHT 0..100, 50 = unverändert (eigene Wahl)
-    bool menu_auto_close = false;     // MENU_SET
-    bool energy_always = true;        // ENERGY: Immer / Kampf
-    bool auto_change_weapons = true;  // AUTO_RAN
-    Dialogue dialogue = Dialogue::Both;  // DIALOGUE: Untertitel = Text oder beides
-    bool left_hand_mouse = false;     // LFTMOUSE: Maustasten getauscht
+    int brightness = 50;                                            // BRIGHT 0..100, 50 = unverändert (eigene Wahl)
+    bool menu_auto_close = false;                                   // MENU_SET
+    bool energy_always = true;                                      // ENERGY: Immer / Kampf
+    bool auto_change_weapons = true;                                // AUTO_RAN
+    Dialogue dialogue = Dialogue::Both;                             // DIALOGUE: Untertitel = Text oder beides
+    bool left_hand_mouse = false;                                   // LFTMOUSE: Maustasten getauscht
     int sfx_volume = 100, music_volume = 100, speech_volume = 100;  // 0..100, ganz links = aus (Handbuch S. 5)
 
     // Eigene Zusätze
-    bool skip_intro = true;           // Firmenlogo und Intro (info.avi, intro.avi) beim Start überspringen, Vorgabe an; aus = wie im Original. Esc oder Klick überspringt einen laufenden Film immer
-    bool save_anywhere = true;        // Speichern im Spielmenü (Original: nur beim Chronisten, Handbuch S. 4)
+    bool skip_intro = true;     // Firmenlogo und Intro (info.avi, intro.avi) beim Start überspringen, Vorgabe an; aus =
+                                // wie im Original. Esc oder Klick überspringt einen laufenden Film immer
+    bool save_anywhere = true;  // Speichern im Spielmenü (Original: nur beim Chronisten, Handbuch S. 4)
     ControlScheme controls = ControlScheme::Classic;
-    int window_scale = 0;             // Fenster = Ausgabe x Faktor, 0 = größter, der auf die Arbeitsfläche passt
-    bool fullscreen = false;          // Vollbild beim Start, Alt+Enter schaltet um und speichert (docs/module-anzeige.md)
-    bool fullscreen_exclusive = false;  // Vollbild mit Wechsel des Bildschirmmodus statt randlos
-    bool integer_scaling = true;      // ganzzahlig vergrößern (gfx/viewport.h), sonst einpassen
-    bool blur_borders = true;         // Ränder unscharf, sonst schwarz
+    int window_scale = 0;     // Fenster = Ausgabe x Faktor, 0 = größter, der auf die Arbeitsfläche passt
+    bool fullscreen = false;  // Vollbild beim Start, Alt+Enter schaltet um und speichert (docs/module-anzeige.md)
+    bool fullscreen_exclusive = false;            // Vollbild mit Wechsel des Bildschirmmodus statt randlos
+    bool integer_scaling = true;                  // ganzzahlig vergrößern (gfx/viewport.h), sonst einpassen
+    bool blur_borders = true;                     // Ränder unscharf, sonst schwarz
     int output_width = 640, output_height = 480;  // vorbereitet (Breitbild, 4K)
-    Aspect aspect = Aspect::Classic4x3;            // vorbereitet
-    Filter filter = Filter::Pixel;                 // vorbereitet
+    Aspect aspect = Aspect::Classic4x3;           // vorbereitet
+    Filter filter = Filter::Pixel;                // vorbereitet
 
     bool subtitles() const { return dialogue != Dialogue::Speech; }
     bool speech() const { return dialogue != Dialogue::Text; }
@@ -54,7 +55,8 @@ struct Settings {
 Settings parse_settings(const std::string& text, std::vector<std::string>* warnings = nullptr);
 std::string format_settings(const Settings& s);
 // Startfilme (Firmenlogo, Intro) überspringen? -playintro (Filme wie im Original) schlägt -skipintro, beide schlagen
-// silver.ini (skipintro, Vorgabe ja). Esc oder Klick überspringt einen laufenden Film unabhängig davon (app/game_shell.cpp).
+// silver.ini (skipintro, Vorgabe ja). Esc oder Klick überspringt einen laufenden Film unabhängig davon
+// (app/game_shell.cpp).
 bool skip_startup_movies(const Settings& s, bool force_skip, bool force_play);
 // Fehlt die Datei, gelten die Vorgaben.
 Settings load_settings(const std::string& path, std::vector<std::string>* warnings = nullptr);

@@ -23,7 +23,9 @@ using silver::test::check;
 
 namespace {
 
-float dist_xz(const Vec3& a, const Vec3& b) { return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z)); }
+float dist_xz(const Vec3& a, const Vec3& b) {
+    return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z));
+}
 
 std::string fmt(const char* f, double a = 0, double b = 0, double c = 0) {
     char buf[256];
@@ -75,8 +77,10 @@ SILVER_TEST_DATA(game_create_from_preset) {
     const Actor* chest = find_id(s, "btreasure");
     check(tyronis && chest, "Tyronis und Truhe angelegt");
     if (!tyronis || !chest) return;
-    check(dist_xz(tyronis->position, {1544, 21, 4232}) < 5, fmt("Tyronis bei %.0f %.0f", tyronis->position.x, tyronis->position.z));
-    check(dist_xz(chest->position, {1411, 21, 4459}) < 5, fmt("Truhe bei %.0f %.0f", chest->position.x, chest->position.z));
+    check(dist_xz(tyronis->position, {1544, 21, 4232}) < 5,
+          fmt("Tyronis bei %.0f %.0f", tyronis->position.x, tyronis->position.z));
+    check(dist_xz(chest->position, {1411, 21, 4459}) < 5,
+          fmt("Truhe bei %.0f %.0f", chest->position.x, chest->position.z));
     check(s.unhandled_counts().count(161) == 0, "161 umgesetzt");
 }
 
@@ -130,13 +134,15 @@ SILVER_TEST_DATA(game_characters) {
     check(gen.count(2) && gen.at(2) == "walk", "gen_anim.sct Ereignis 2 = Walk");
     check(gen.count(8) && gen.at(8) == "run", "gen_anim.sct Ereignis 8 = Run");
     std::printf("     allgemeine Tabelle: %zu Einträge\n", gen.size());
-    const char* ids[][2] = {{"HDAVID", "david"}, {"nimp", "imp"}, {"NJANITOR", "janitor"}, {"htyronis.", "tyronis"},
-                            {"nrebel1", "rebel"}, {"nrebel!", "rebel"}, {"btreasure9", "treasure"}};
+    const char* ids[][2] = {{"HDAVID", "david"},       {"nimp", "imp"},      {"NJANITOR", "janitor"},
+                            {"htyronis.", "tyronis"},  {"nrebel1", "rebel"}, {"nrebel!", "rebel"},
+                            {"btreasure9", "treasure"}};
     for (auto& p : ids) check(lib.folder_for(p[0]) == p[1], std::string("Ordner zu ") + p[0] + " = " + p[1]);
     const game::AnimationSet& d = lib.get("HDAVID");
     check(d.model == "chars/david/david.chr", "David: Modell");
     check(d.hp == 96 && d.mp == 37, fmt("David: HP %.0f, MAGIC %.0f aus david.sct", d.hp, d.mp));
-    check(std::fabs(d.walk_speed - 7.6f) < 0.2f, fmt("David: Gehen %.2f Einheiten je Takt (walk.anm 228 in 30)", d.walk_speed));
+    check(std::fabs(d.walk_speed - 7.6f) < 0.2f,
+          fmt("David: Gehen %.2f Einheiten je Takt (walk.anm 228 in 30)", d.walk_speed));
     check(d.run_speed > d.walk_speed, fmt("David: Laufen %.2f je Takt", d.run_speed));
     const game::AnimationSet& imp = lib.get("nimp");
     check(imp.overrides.count(0) && imp.overrides.at(0) == "impish", "imp.sct ersetzt Ereignis 0 durch impish");
@@ -218,10 +224,12 @@ SILVER_TEST_DATA(game_walk) {
         }
         if (d->state == ActorState::Standing && ticks > 2) break;
     }
-    check(dist_xz(d->position, target) < 2, fmt("Ziel erreicht nach %.0f Takten (Abstand %.1f)", ticks, dist_xz(d->position, target)));
+    check(dist_xz(d->position, target) < 2,
+          fmt("Ziel erreicht nach %.0f Takten (Abstand %.1f)", ticks, dist_xz(d->position, target)));
     check(off_floor == 0, fmt("%.0f Schritte neben dem Boden", off_floor));
     const float expect = best / 7.6f;
-    check(ticks > expect * 0.8f && ticks < expect * 1.3f + 5, fmt("Dauer passt zur Gehgeschwindigkeit (erwartet %.0f)", expect));
+    check(ticks > expect * 0.8f && ticks < expect * 1.3f + 5,
+          fmt("Dauer passt zur Gehgeschwindigkeit (erwartet %.0f)", expect));
     // Laufen ist schneller.
     GameSession r(data);
     r.start_in("gno/boilarea", -1, 2);
@@ -335,7 +343,8 @@ SILVER_TEST_DATA(game_random_rooms) {
         }
     }
     check(ok == 30, fmt("%.0f von 30 Räumen je 100 Takte ohne Ausnahme", ok));
-    std::printf("     %d Figuren angelegt, %llu Aufrufe ohne eigene Umsetzung\n", created, (unsigned long long)unhandled);
+    std::printf("     %d Figuren angelegt, %llu Aufrufe ohne eigene Umsetzung\n", created,
+                (unsigned long long)unhandled);
 }
 
 // Tür-Szene in gno/boilarea (Skript 8): 138 löst sie aus, zwei Imps kommen herein, laufen als Gruppe zu einer Lage
@@ -358,7 +367,8 @@ SILVER_TEST_DATA(game_group_walk) {
             }
     }
     check(locked >= 0 && freed > locked, fmt("Szene gesperrt ab Takt %.0f, frei ab Takt %.0f", locked, freed));
-    check(first_seen.size() == 2 && imp_walk > 500, fmt("%.0f Imps, weitester Weg %.0f", double(first_seen.size()), imp_walk));
+    check(first_seen.size() == 2 && imp_walk > 500,
+          fmt("%.0f Imps, weitester Weg %.0f", double(first_seen.size()), imp_walk));
     s.tick();
     check(find_id(s, "nimp") == nullptr, "Imps wieder entfernt");
     auto calls = s.vm().stats().calls_per_function;

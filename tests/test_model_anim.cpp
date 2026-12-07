@@ -24,7 +24,9 @@ using silver::test::check;
 
 namespace {
 
-ByteView view(const std::vector<uint8_t>& v) { return {v.data(), v.size()}; }
+ByteView view(const std::vector<uint8_t>& v) {
+    return {v.data(), v.size()};
+}
 
 std::string rel(const GameData& data, const std::string& path) {
     std::string base = data.path("chars/");
@@ -57,7 +59,8 @@ SILVER_TEST(rasterizer_synthetic) {
     r.set_projection(100, 16, 16, 1);
     RasterVertex quad[4] = {{-1, -1, 10}, {1, -1, 10}, {1, 1, 10}, {-1, 1, 10}};
     r.draw_flat(quad, 4, 0xff0000);
-    check(r.pixels_written() == 400, "Fächer-Quadrat: 400 Bildpunkte geschrieben (" + std::to_string(r.pixels_written()) + ")");
+    check(r.pixels_written() == 400,
+          "Fächer-Quadrat: 400 Bildpunkte geschrieben (" + std::to_string(r.pixels_written()) + ")");
     check(count_color(s, 0xff0000) == 400, "Fächer-Quadrat: 400 rote Bildpunkte");
     check(s.pixels()[6 * 32 + 6] == 0xff0000 && s.pixels()[25 * 32 + 25] == 0xff0000 && s.pixels()[5 * 32 + 6] == 0 &&
               s.pixels()[26 * 32 + 26] == 0,
@@ -136,7 +139,8 @@ SILVER_TEST_DATA(figure_palette) {
         RoomPak pak = parse_room_pak(view(file));
         const uint8_t* p = pak.background.palette.rgb;
         for (int i = 0; i < 256; ++i)
-            if (p[3 * i] != fixed[3 * i] || p[3 * i + 1] != fixed[3 * i + 1] || p[3 * i + 2] != fixed[3 * i + 2]) same[i] = false;
+            if (p[3 * i] != fixed[3 * i] || p[3 * i + 1] != fixed[3 * i + 1] || p[3 * i + 2] != fixed[3 * i + 2])
+                same[i] = false;
         ++rooms;
     }
     int first_diff = -1;
@@ -145,7 +149,8 @@ SILVER_TEST_DATA(figure_palette) {
     bool tail = true;
     for (int i = 120; i < 255; ++i) tail = tail && !same[i];
     check(rooms == 308 && first_diff == 120 && !same[0] && same[255] && tail,
-          "Indizes 1..119 und 255 in allen " + std::to_string(rooms) + " Raumpaletten gleich fixed.pal, 0 und 120..254 nicht");
+          "Indizes 1..119 und 255 in allen " + std::to_string(rooms) +
+              " Raumpaletten gleich fixed.pal, 0 und 120..254 nicht");
 
     size_t color_max = 0, tex_total = 0, tex_in = 0;
     for (const std::string& f : data.find("chr")) {
@@ -195,9 +200,12 @@ SILVER_TEST_DATA(model_face_coords) {
                 }
                 bool c = true;
                 for (int k = 0; k < 3; ++k)
-                    c = c && std::fabs((lo[k] + hi[k]) * 0.5f - mesh.origin[k]) < 0.01f + 1e-4f * std::fabs(mesh.origin[k]);
-                // NaN im Ursprung (und in Ecken) nur in Netzen der Dateien mit Zusatz (item, bipen, mouse, r_david ...).
-                bool nan = !(std::isfinite(mesh.origin[0]) && std::isfinite(mesh.origin[1]) && std::isfinite(mesh.origin[2]));
+                    c = c &&
+                        std::fabs((lo[k] + hi[k]) * 0.5f - mesh.origin[k]) < 0.01f + 1e-4f * std::fabs(mesh.origin[k]);
+                // NaN im Ursprung (und in Ecken) nur in Netzen der Dateien mit Zusatz (item, bipen, mouse, r_david
+                // ...).
+                bool nan =
+                    !(std::isfinite(mesh.origin[0]) && std::isfinite(mesh.origin[1]) && std::isfinite(mesh.origin[2]));
                 if (nan) {
                     ++origin_nan;
                     nan_with_extra += mesh.extra.empty() ? 0 : 1;
@@ -236,11 +244,11 @@ SILVER_TEST_DATA(model_face_coords) {
           "Texturecken (Flag 0x02) mit 16.16-Koordinaten plus Materialversatz alle in der Textur (" +
               std::to_string(tex_inside) + "/" + std::to_string(tex_outside) + ")");
     check(ramp_found * 100 >= (ramp_found + ramp_missing) * 97, "Farbindizes zu über 97 % in der Materialspalte");
-    check(matrix_plausible == 0, "Netzmatrix nie eine Lagematrix (" + std::to_string(matrix_zero) +
-                                     " nur Nullen, die übrigen Speicherreste)");
+    check(matrix_plausible == 0,
+          "Netzmatrix nie eine Lagematrix (" + std::to_string(matrix_zero) + " nur Nullen, die übrigen Speicherreste)");
     check(origin_other == 0, "Netzursprung = Mitte der Hüllbox (" + std::to_string(origin_center) + " ja, " +
-                                 std::to_string(origin_other) + " nein, " + std::to_string(origin_nan) + " NaN, davon " +
-                                 std::to_string(nan_with_extra) + " in Netzen mit Zusatz)");
+                                 std::to_string(origin_other) + " nein, " + std::to_string(origin_nan) +
+                                 " NaN, davon " + std::to_string(nan_with_extra) + " in Netzen mit Zusatz)");
     std::printf("     Netze ohne Knoten (bei Modellen mit Skelett): %zu\n", meshes_without_node);
 }
 
@@ -267,8 +275,8 @@ SILVER_TEST_DATA(model_david_rest_pose) {
     flip.m[10] = -1;
     Mat4 cam = Mat4::translation({0, 0, 600}) * flip * Mat4::translation({0, -115, 0});
     ModelDrawStats st = draw_model(r, m, pose, cam, pal32);
-    std::printf("     %zu Flächen: %zu Textur, %zu Farbleiter, %zu einfarbig; %zu Bildpunkte\n", st.polygons, st.textured,
-                st.ramp, st.flat, r.pixels_written());
+    std::printf("     %zu Flächen: %zu Textur, %zu Farbleiter, %zu einfarbig; %zu Bildpunkte\n", st.polygons,
+                st.textured, st.ramp, st.flat, r.pixels_written());
     check(st.polygons == 176 && st.textured == 36 && st.flat == 0,
           "david.chr: 176 Flächen, 36 mit Textur, alle Farbflächen über die Farbleiter");
     check(r.pixels_written() > 3000, "David bedeckt Bildpunkte");
@@ -352,11 +360,11 @@ SILVER_TEST_DATA(animations) {
         }
     }
     for (const auto& k : kinds) std::printf("     Kopffeld 0 = %u: %zu Dateien\n", k.first, k.second);
-    std::printf("     Drehschlüssel %zu, davon nach dem ersten mit Winkel: Delta passt %zu, passt nicht %zu\n", rot_keys,
-                delta_match, delta_other);
+    std::printf("     Drehschlüssel %zu, davon nach dem ersten mit Winkel: Delta passt %zu, passt nicht %zu\n",
+                rot_keys, delta_match, delta_other);
     std::printf("     verworfene Schlüssel (NaN, kein Einheitsquaternion): %zu\n", dropped);
-    std::printf("     mit CHR im Ordner: %zu, Kopf-Knotenzahl gleich CHR: %zu, Knoten jenseits des CHR: %zu\n", with_chr,
-                same_nodes, node_beyond_chr);
+    std::printf("     mit CHR im Ordner: %zu, Kopf-Knotenzahl gleich CHR: %zu, Knoten jenseits des CHR: %zu\n",
+                with_chr, same_nodes, node_beyond_chr);
     check(files.size() == 1591 + 14, "1.591 ANM und 14 AN2 (" + std::to_string(files.size()) + ")");
     check(bad == 0, "alle ANM/AN2 lesbar (" + std::to_string(bad) + " Fehler)");
     check(other_files == std::set<std::string>{"pig/runf.anm", "pig/sitdown.anm", "pig/standup.anm", "pig/walkf.anm"},
@@ -371,8 +379,8 @@ SILVER_TEST_DATA(animations) {
     // stdstill.anm von David: 46 Knoten wie david.chr, Atmen über Größenspuren an Knoten 2 und 3.
     std::vector<uint8_t> sf = read_file(data.path("chars/david/stdstill.anm"));
     Animation s = parse_animation(view(sf));
-    check(s.last_frame == 29 && s.loop == 1 && s.node_count == 46 && s.positions.size() == 44 && s.rotations.size() == 46 &&
-              s.scales.size() == 6,
+    check(s.last_frame == 29 && s.loop == 1 && s.node_count == 46 && s.positions.size() == 44 &&
+              s.rotations.size() == 46 && s.scales.size() == 6,
           "stdstill.anm: Bild 0..29, Schleife, 44 Lage-, 46 Dreh-, 6 Größenspuren");
     std::vector<AnimSample> smp = sample_animation(s, 46, 14);
     check(smp[2].has_scale && std::fabs(smp[2].scale[0] - 1.1f) < 1e-3f && std::fabs(smp[3].scale[0] - 0.9f) < 1e-3f,

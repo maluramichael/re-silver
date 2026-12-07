@@ -3,8 +3,8 @@
 #include <stdexcept>
 
 #include "assets/game_data.h"
-#include "gamedata/data_script.h"
 #include "game/animation_set.h"
+#include "gamedata/data_script.h"
 
 namespace silver::game {
 

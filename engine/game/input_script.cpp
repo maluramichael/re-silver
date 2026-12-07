@@ -21,9 +21,9 @@ int key_code(const std::string& k) {
     static const struct {
         const char* name;
         int code;
-    } kNames[] = {{"esc", ui::kKeyEscape},   {"return", ui::kKeyReturn}, {"space", ui::kKeySpace}, {"tab", ui::kKeyTab},
-                  {"back", ui::kKeyBack},    {"del", ui::kKeyDelete},    {"up", ui::kKeyUp},       {"down", ui::kKeyDown},
-                  {"pgup", ui::kKeyPrior},   {"pgdn", ui::kKeyNext},     {"quote", 0xde}};
+    } kNames[] = {{"esc", ui::kKeyEscape}, {"return", ui::kKeyReturn}, {"space", ui::kKeySpace}, {"tab", ui::kKeyTab},
+                  {"back", ui::kKeyBack},  {"del", ui::kKeyDelete},    {"up", ui::kKeyUp},       {"down", ui::kKeyDown},
+                  {"pgup", ui::kKeyPrior}, {"pgdn", ui::kKeyNext},     {"quote", 0xde}};
     for (const auto& n : kNames)
         if (k == n.name) return n.code;
     if (k.size() >= 2 && (k[0] == 'f' || k[0] == 'F') && std::isdigit(static_cast<unsigned char>(k[1])))
@@ -158,26 +158,46 @@ void InputPlayer::step(int64_t tick, InputFrame& in, std::string& typed, std::ve
     while (next_ < events_.size() && events_[next_].tick <= tick) {
         const InputEvent& e = events_[next_++];
         switch (e.kind) {
-        case InputKind::Press:
-            mouse_x_ = e.x, mouse_y_ = e.y, left_ = true;
-            ctrl_once = ctrl_once || e.ctrl;
-            break;
-        case InputKind::Release: left_ = false; break;
-        case InputKind::RightPress: mouse_x_ = e.x, mouse_y_ = e.y, right_ = true; break;
-        case InputKind::RightRelease: right_ = false; break;
-        case InputKind::Move: mouse_x_ = e.x, mouse_y_ = e.y; break;
-        case InputKind::Key:
-            in.ui.key_pressed[e.key & 0xff] = true;
-            // Buchstaben, Ziffern und Leertaste gelten auch als getippt (Namen der Spielstände).
-            if ((e.key >= 'A' && e.key <= 'Z') || (e.key >= '0' && e.key <= '9') || e.key == ui::kKeySpace)
-                typed += e.key >= 'A' && e.key <= 'Z' ? char(e.key - 'A' + 'a') : char(e.key);
-            break;
-        case InputKind::Hold: keys_[e.key & 0xff] = true, in.ui.key_pressed[e.key & 0xff] = true; break;
-        case InputKind::HoldRelease: keys_[e.key & 0xff] = false; break;
-        case InputKind::Ctrl: ctrl_ = e.key != 0; break;
-        case InputKind::Shift: shift_ = e.key != 0; break;
-        case InputKind::Type: typed += e.text; break;
-        default: rest.push_back(e); break;
+            case InputKind::Press:
+                mouse_x_ = e.x, mouse_y_ = e.y, left_ = true;
+                ctrl_once = ctrl_once || e.ctrl;
+                break;
+            case InputKind::Release:
+                left_ = false;
+                break;
+            case InputKind::RightPress:
+                mouse_x_ = e.x, mouse_y_ = e.y, right_ = true;
+                break;
+            case InputKind::RightRelease:
+                right_ = false;
+                break;
+            case InputKind::Move:
+                mouse_x_ = e.x, mouse_y_ = e.y;
+                break;
+            case InputKind::Key:
+                in.ui.key_pressed[e.key & 0xff] = true;
+                // Buchstaben, Ziffern und Leertaste gelten auch als getippt (Namen der Spielstände).
+                if ((e.key >= 'A' && e.key <= 'Z') || (e.key >= '0' && e.key <= '9') || e.key == ui::kKeySpace)
+                    typed += e.key >= 'A' && e.key <= 'Z' ? char(e.key - 'A' + 'a') : char(e.key);
+                break;
+            case InputKind::Hold:
+                keys_[e.key & 0xff] = true, in.ui.key_pressed[e.key & 0xff] = true;
+                break;
+            case InputKind::HoldRelease:
+                keys_[e.key & 0xff] = false;
+                break;
+            case InputKind::Ctrl:
+                ctrl_ = e.key != 0;
+                break;
+            case InputKind::Shift:
+                shift_ = e.key != 0;
+                break;
+            case InputKind::Type:
+                typed += e.text;
+                break;
+            default:
+                rest.push_back(e);
+                break;
         }
     }
     in.ui.mouse_x = mouse_x_, in.ui.mouse_y = mouse_y_;
@@ -190,35 +210,46 @@ void InputPlayer::step(int64_t tick, InputFrame& in, std::string& typed, std::ve
 
 bool apply_input_event(GameSession& s, const InputEvent& e, InputFrame& in) {
     switch (e.kind) {
-    case InputKind::Goto: s.debug_goto(e.text, e.x); return true;
-    case InputKind::Var: s.debug_set_script_var(uint32_t(e.x), e.y); return true;
-    case InputKind::Map: s.story().give_map(); return true;
-    case InputKind::Orb: s.submit(Command::select_orb(e.x, e.y)); return true;
-    case InputKind::Walk: s.submit(Command::move_to(e.point, true)); return true;
-    case InputKind::Exit: {
-        // Wie ein Klick auf das Ausgangssymbol: Nummer oder erster Ausgang mit diesem Ziel.
-        int n = e.x;
-        if (s.has_room())
-            for (const RoomExit& x : s.room().exits)
-                if (n < 0 && !e.text.empty() && x.target.compare(0, e.text.size(), e.text) == 0) n = x.exit;
-        if (n >= 0) s.submit(Command::use_exit(n, true));
-        return true;
-    }
-    case InputKind::ClickZone: {
-        // Linksklick auf die Bildmitte der Klickfläche dieser Art (game/room.h RoomZone).
-        if (!s.has_room()) return true;
-        for (const RoomZone& z : s.room().zones) {
-            float x = 0, y = 0, d = 0;
-            if (z.type != e.x || !s.room().projection.project(z.center, x, y, d)) continue;
-            in.ui.mouse_x = int(x) - s.scroll_x(), in.ui.mouse_y = int(y) - s.scroll_y();
-            in.ui.left_pressed = in.ui.left_down = true;
-            log_line("Takt %lld: Klick auf Klickfläche %d bei %d,%d", (long long)s.ticks(), z.type, in.ui.mouse_x,
-                     in.ui.mouse_y);
-            break;
+        case InputKind::Goto:
+            s.debug_goto(e.text, e.x);
+            return true;
+        case InputKind::Var:
+            s.debug_set_script_var(uint32_t(e.x), e.y);
+            return true;
+        case InputKind::Map:
+            s.story().give_map();
+            return true;
+        case InputKind::Orb:
+            s.submit(Command::select_orb(e.x, e.y));
+            return true;
+        case InputKind::Walk:
+            s.submit(Command::move_to(e.point, true));
+            return true;
+        case InputKind::Exit: {
+            // Wie ein Klick auf das Ausgangssymbol: Nummer oder erster Ausgang mit diesem Ziel.
+            int n = e.x;
+            if (s.has_room())
+                for (const RoomExit& x : s.room().exits)
+                    if (n < 0 && !e.text.empty() && x.target.compare(0, e.text.size(), e.text) == 0) n = x.exit;
+            if (n >= 0) s.submit(Command::use_exit(n, true));
+            return true;
         }
-        return true;
-    }
-    default: return false;
+        case InputKind::ClickZone: {
+            // Linksklick auf die Bildmitte der Klickfläche dieser Art (game/room.h RoomZone).
+            if (!s.has_room()) return true;
+            for (const RoomZone& z : s.room().zones) {
+                float x = 0, y = 0, d = 0;
+                if (z.type != e.x || !s.room().projection.project(z.center, x, y, d)) continue;
+                in.ui.mouse_x = int(x) - s.scroll_x(), in.ui.mouse_y = int(y) - s.scroll_y();
+                in.ui.left_pressed = in.ui.left_down = true;
+                log_line("Takt %lld: Klick auf Klickfläche %d bei %d,%d", (long long)s.ticks(), z.type, in.ui.mouse_x,
+                         in.ui.mouse_y);
+                break;
+            }
+            return true;
+        }
+        default:
+            return false;
     }
 }
 

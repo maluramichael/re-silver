@@ -28,7 +28,9 @@ using silver::test::check;
 
 namespace {
 
-ByteView view(const std::vector<uint8_t>& v) { return {v.data(), v.size()}; }
+ByteView view(const std::vector<uint8_t>& v) {
+    return {v.data(), v.size()};
+}
 
 std::string rel_of(const GameData& data, const std::string& full) {
     std::string base = data.path("");
@@ -95,10 +97,14 @@ SILVER_TEST_DATA(audio_wav_all) {
             ++chunk_orders[order];
             (f.codec == WaveCodec::Pcm ? pcm : ima)++;
             if (f.codec == WaveCodec::ImaAdpcm) {
-                if (!info.has_fact) ++no_fact;
-                else if (info.fact_frames < info.block_frames) ++fact_less;
-                else if (info.fact_frames == info.block_frames) ++fact_equal;
-                else ++fact_more;
+                if (!info.has_fact)
+                    ++no_fact;
+                else if (info.fact_frames < info.block_frames)
+                    ++fact_less;
+                else if (info.fact_frames == info.block_frames)
+                    ++fact_equal;
+                else
+                    ++fact_more;
             }
             if (std::find(info.chunks.begin(), info.chunks.end(), "smpl") != info.chunks.end()) ++smpl;
             if (!info.loops.empty()) ++with_loops;
@@ -131,9 +137,12 @@ SILVER_TEST_DATA(audio_wav_all) {
                 s.seek(mid);
                 int16_t one[2] = {};
                 if (s.read(one, 1) == 1)
-                    for (uint16_t c = 0; c < s.channels(); ++c) same = same && one[c] == pcm_buf[size_t(mid) * s.channels() + c];
-                if (same) ++stream_ok;
-                else check(false, rel + ": stückweises Lesen weicht ab");
+                    for (uint16_t c = 0; c < s.channels(); ++c)
+                        same = same && one[c] == pcm_buf[size_t(mid) * s.channels() + c];
+                if (same)
+                    ++stream_ok;
+                else
+                    check(false, rel + ": stückweises Lesen weicht ab");
             }
         } catch (const std::exception& e) {
             check(false, rel + ": " + e.what());
@@ -143,10 +152,13 @@ SILVER_TEST_DATA(audio_wav_all) {
     for (const auto& kv : chunk_orders) std::printf("     %5zu  Blöcke %s\n", kv.second, kv.first.c_str());
     std::printf("     zusammen %.0f s, davon Stereo 44100 Hz %.0f s; längste %s %.1f s\n", total, music_total,
                 longest_name.c_str(), longest);
-    std::printf("     IMA: fact kleiner als die Blöcke %zu, gleich %zu, größer %zu, ohne fact %zu; smpl %zu, mit Schleife %zu\n",
-                fact_less, fact_equal, fact_more, no_fact, smpl, with_loops);
+    std::printf(
+        "     IMA: fact kleiner als die Blöcke %zu, gleich %zu, größer %zu, ohne fact %zu; smpl %zu, mit Schleife "
+        "%zu\n",
+        fact_less, fact_equal, fact_more, no_fact, smpl, with_loops);
     check(files.size() == 3231, fmt("3.231 WAV gefunden (%zu)", files.size()));
-    check(in_sound == 1032 && in_levels == 2199, fmt("1.032 unter sound/, 2.199 in Raumordnern (%zu, %zu)", in_sound, in_levels));
+    check(in_sound == 1032 && in_levels == 2199,
+          fmt("1.032 unter sound/, 2.199 in Raumordnern (%zu, %zu)", in_sound, in_levels));
     check(ok == files.size(), fmt("alle WAV dekodierbar (%zu von %zu)", ok, files.size()));
     check(ima == 3186 && pcm == 45, fmt("3.186 IMA-ADPCM, 45 PCM (%zu, %zu)", ima, pcm));
     check(formats.size() == 8, fmt("8 Formate (%zu)", formats.size()));
@@ -203,7 +215,8 @@ SILVER_TEST(audio_mixer) {
         const std::vector<int16_t> held = render(m, 1);
         m.set_hold(false);
         const std::vector<int16_t> on = render(m, 2);
-        check(held[0] == 10 && on[0] == 1020 && on[2] == 2000, "angehalten: nur Musik, danach Effekt vom Anfang weiter");
+        check(held[0] == 10 && on[0] == 1020 && on[2] == 2000,
+              "angehalten: nur Musik, danach Effekt vom Anfang weiter");
     }
     {
         Mixer m(44100);
@@ -326,7 +339,8 @@ SILVER_TEST_DATA(audio_stream_vs_clip) {
             a.render(out_a.data() + at * 2, n);
             b.render(out_b.data() + at * 2, n);
         }
-        check(out_a == out_b, fmt("%s: Stream gleich Clip über %zu Punkte%s", rel, frames, loop ? " mit Schleife" : ""));
+        check(out_a == out_b,
+              fmt("%s: Stream gleich Clip über %zu Punkte%s", rel, frames, loop ? " mit Schleife" : ""));
     }
     // Musik streamt aus der eingeblendeten Datei.
     auto file = std::make_shared<const MappedFile>(data.path("sound/verdante.wav"));
@@ -364,8 +378,10 @@ SILVER_TEST_DATA(audio_sound_table) {
             ++variants;
             if (v.name.empty()) {
                 // Steuergruppe mit leerem Namen; belegt nur mit Bild -5.
-                if (v.frame == -5) ++control_groups;
-                else ++empty_other;
+                if (v.frame == -5)
+                    ++control_groups;
+                else
+                    ++empty_other;
             } else {
                 names.insert(sound_file(v.name));
             }
@@ -398,11 +414,15 @@ SILVER_TEST_DATA(audio_sound_table) {
     };
     std::string miss_list;
     for (const std::string& n : missing_names) miss_list += " " + n;
-    std::printf("     %zu Sätze, Satz 0 mit %zu Einträgen, Ersetzungslisten %zu mit %zu Paaren, Zahl %d, Spielvariablen %u %u %u\n",
-                table.sets.size(), table.sets[0].entries.size(), table.overrides.size(), override_pairs,
-                table.general_events, table.set_list_var, table.general_events_var, table.override_list_var);
-    std::printf("     zusammen %zu Einträge (%zu zufällig, %zu mit -7, davon %zu über alle Gruppen), %zu Gruppen, %zu Dateien\n",
-                entries, random, repeats, repeat_all, variants, names.size());
+    std::printf(
+        "     %zu Sätze, Satz 0 mit %zu Einträgen, Ersetzungslisten %zu mit %zu Paaren, Zahl %d, Spielvariablen %u %u "
+        "%u\n",
+        table.sets.size(), table.sets[0].entries.size(), table.overrides.size(), override_pairs, table.general_events,
+        table.set_list_var, table.general_events_var, table.override_list_var);
+    std::printf(
+        "     zusammen %zu Einträge (%zu zufällig, %zu mit -7, davon %zu über alle Gruppen), %zu Gruppen, %zu "
+        "Dateien\n",
+        entries, random, repeats, repeat_all, variants, names.size());
     std::printf("     Bild negativ:%s\n     Wort 2:%s\n     Wort 3:%s\n     Wort 4:%s\n     Wort 5:%s\n",
                 list_of(frames_neg).c_str(), list_of(field2).c_str(), list_of(volumes).c_str(), list_of(modes).c_str(),
                 list_of(field5).c_str());
@@ -418,7 +438,8 @@ SILVER_TEST_DATA(audio_sound_table) {
           fmt("Bild -2 bei 12 Gruppen, -5 nur bei 5 Steuergruppen ohne Namen (%zu, %zu)", control_groups, empty_other));
     check(table.sets[0].entries.size() == 251 && table.general_events == 252,
           fmt("Satz 0 mit 251 Einträgen, Zahl 252 (%zu)", table.sets[0].entries.size()));
-    check(override_bad == 0, fmt("Ersetzungen nennen Ereignisse unter %d (%zu außerhalb)", table.general_events, override_bad));
+    check(override_bad == 0,
+          fmt("Ersetzungen nennen Ereignisse unter %d (%zu außerhalb)", table.general_events, override_bad));
     check(missing == 0, fmt("alle %zu Tonnamen finden sound/<name>.wav (%zu fehlen)", names.size(), missing));
 
     // Alle Skripte: load_sound_set (189), play_loaded_sound (162), play_bgm (200) mit festen Werten.
@@ -523,7 +544,8 @@ SILVER_TEST_DATA(audio_sound_table) {
     check(bad_set == 0, fmt("alle festen Satznummern liegen in der Tabelle (%zu außerhalb)", bad_set));
     check(bad_number == 0, fmt("alle festen Tonnummern (ab 1) liegen im Satz (%zu außerhalb)", bad_number));
     check(bgm_calls > 100 && bgm.size() == 27 && bgm_missing == "sound/havenpt1.wav ",
-          fmt("27 Musiknamen finden sound/<name>.wav, nur havenpt1 nicht (Schreibfehler im Original, %zu Namen, fehlen: %s)",
+          fmt("27 Musiknamen finden sound/<name>.wav, nur havenpt1 nicht (Schreibfehler im Original, %zu Namen, "
+              "fehlen: %s)",
               bgm.size(), bgm_missing.c_str()));
     check(two_part == 10, fmt("10 Musiknamen haben einen zweiten Teil ...2 (%zu)", two_part));
     check(music_loop_file("RAINPT1") == "sound/rainpt2.wav" && music_loop_file("verdante").empty(), "music_loop_file");
@@ -540,6 +562,8 @@ SILVER_TEST_DATA(audio_sound_table) {
             if (file_exists(data.path(speech_file(room, r.name)))) ++spoken;
         }
     }
-    check(speech_file("gno/entrance", "?PROOBV7") == "levels/gno/entrance/proobv7.wav", "speech_file ohne Vorzeichen, klein");
-    check(replies == 2483 && spoken == 2031, fmt("2.031 von 2.483 Antworten haben Sprache im Raumordner (%zu von %zu)", spoken, replies));
+    check(speech_file("gno/entrance", "?PROOBV7") == "levels/gno/entrance/proobv7.wav",
+          "speech_file ohne Vorzeichen, klein");
+    check(replies == 2483 && spoken == 2031,
+          fmt("2.031 von 2.483 Antworten haben Sprache im Raumordner (%zu von %zu)", spoken, replies));
 }

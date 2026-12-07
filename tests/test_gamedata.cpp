@@ -33,7 +33,9 @@ const GameDatabase& database(const std::string& game_dir) {
     return *db;
 }
 
-std::string str(int v) { return std::to_string(v); }
+std::string str(int v) {
+    return std::to_string(v);
+}
 
 // Höchstens n Beispiele für eine Fehlermeldung.
 struct Examples {
@@ -90,7 +92,8 @@ SILVER_TEST_DATA(gamedata_anim_tables) {
     const GameDatabase& db = database(game_dir);
     check(db.move_slot_names.size() == 165, "gen_anim: 165 Bewegungsplätze");
     check(db.move_slot_names.size() > 84 && db.move_slot_names[0] == "UStand" && db.move_slot_names[2] == "Walk" &&
-              db.move_slot_names[8] == "Run" && db.move_slot_names[38] == "DieTwist" && db.move_slot_names[106] == "shldup",
+              db.move_slot_names[8] == "Run" && db.move_slot_names[38] == "DieTwist" &&
+              db.move_slot_names[106] == "shldup",
           "gen_anim: Platz 0 UStand, 2 Walk, 8 Run, 38 DieTwist, 106 shldup");
     check(db.attack_groups.size() == 5 && db.attack_groups[0].size() == 28, "gen_anim: 5 Angriffsgruppen zu 28");
     int attacks = 0;
@@ -117,8 +120,10 @@ SILVER_TEST_DATA(gamedata_anim_tables) {
             for (const AnimEntry& e : *list) {
                 if (e.name.empty()) continue;
                 ++entries;
-                if (e.file.empty()) missing.add(c.name + ":" + e.name + "@" + str(e.slot));
-                else files.insert(e.file);
+                if (e.file.empty())
+                    missing.add(c.name + ":" + e.name + "@" + str(e.slot));
+                else
+                    files.insert(e.file);
             }
     for (const std::string& f : files) {
         try {
@@ -175,10 +180,11 @@ SILVER_TEST_DATA(gamedata_walk_speed) {
     const CharacterInfo* david = db.character("david");
     check(david && david->walk_frames == rules::kWalkCycleFrames &&
               std::fabs(david->walk_distance - rules::kWalkCycleDistance) < 0.5f,
-          "walk.anm: 228 in 30 Bildern, gemessen " + (david ? str(int(david->walk_distance)) + " in " +
-                                                          str(david->walk_frames) : std::string("-")));
+          "walk.anm: 228 in 30 Bildern, gemessen " +
+              (david ? str(int(david->walk_distance)) + " in " + str(david->walk_frames) : std::string("-")));
     check(david && david->run_distance > david->walk_distance, "laufen legt je Zyklus mehr Weg zurück als gehen");
-    check(david && std::fabs(rules::walk_speed(*david) - 228.0f) < 1.0f, "Gehgeschwindigkeit 228 Einheiten/s bei 30 Bildern/s (Original-Takt, ein Körper je Sekunde)");
+    check(david && std::fabs(rules::walk_speed(*david) - 228.0f) < 1.0f,
+          "Gehgeschwindigkeit 228 Einheiten/s bei 30 Bildern/s (Original-Takt, ein Körper je Sekunde)");
 }
 
 SILVER_TEST_DATA(gamedata_items) {
@@ -186,14 +192,15 @@ SILVER_TEST_DATA(gamedata_items) {
     GameData data(game_dir);
     check(db.items.size() == 122, "item_table: 122 Gegenstände, gelesen " + str(int(db.items.size())));
     // Reihenfolge wie silver-sct items.md: 0 Feuer, 16 Kurzschwert, 32 Heiltrank, 48 Holzschild, 56 Goldschlüssel.
-    check(db.item(0) && db.item(0)->key == "F_MAGIC" && db.item(16) && db.item(16)->key == "S_SWORD" &&
-              db.item(32) && db.item(32)->key == "H_POTION" && db.item(48) && db.item(48)->key == "W_SHIELD" &&
-              db.item(56) && db.item(56)->key == "GOLD_KEY",
+    check(db.item(0) && db.item(0)->key == "F_MAGIC" && db.item(16) && db.item(16)->key == "S_SWORD" && db.item(32) &&
+              db.item(32)->key == "H_POTION" && db.item(48) && db.item(48)->key == "W_SHIELD" && db.item(56) &&
+              db.item(56)->key == "GOLD_KEY",
           "Gegenstände 0, 16, 32, 48, 56: F_MAGIC, S_SWORD, H_POTION, W_SHIELD, GOLD_KEY");
     check(db.item(16) && db.item(16)->text == "Kurzschwert" && db.item(16)->has_damage && db.item(16)->damage[0] == 7 &&
               db.item(16)->damage[3] == 10 && db.item(16)->reach == 160,
           "Kurzschwert: Text aus global.eng, Schaden 7 5 5 10, Reichweite 160");
-    check(db.item(55) && db.item(55)->value_a == 10000 && db.item(48)->value_a == 40, "Schildstärke Holz 40, Diamant 10000");
+    check(db.item(55) && db.item(55)->value_a == 10000 && db.item(48)->value_a == 40,
+          "Schildstärke Holz 40, Diamant 10000");
 
     // Alle Gegenstandsnummern aus den Raumskripten (feste Argumente) liegen in der Tabelle.
     Examples outside;
@@ -246,7 +253,8 @@ SILVER_TEST_DATA(gamedata_spells) {
     check(ok, "Kugeln in der Reihenfolge F, I, LF, LN, E, A, T, LT mit Element 1 << n");
     const SpellInfo* fire = db.spell(0);
     check(fire && fire->cost_ranged[0] == 6 && fire->cost_ranged[2] == 100 && fire->cost_area[0] == 18 &&
-              fire->damage_ranged[0] == 24 && fire->damage_ranged[2] == 110 && fire->damage_area[2] == 30 && std::fabs(fire->level_factor[2] - 1.5f) < 1e-6f,
+              fire->damage_ranged[0] == 24 && fire->damage_ranged[2] == 110 && fire->damage_area[2] == 30 &&
+              std::fabs(fire->level_factor[2] - 1.5f) < 1e-6f,
           "Feuer: Kosten 6..100 / 18..200, Schaden fern 24..110, Fläche ..30, Faktor 1,5");
     GameData data(game_dir);
     bool files = true;
@@ -260,7 +268,8 @@ SILVER_TEST_DATA(gamedata_enemies) {
     const GameDatabase& db = database(game_dir);
     check(db.enemies.size() == 216, "chartemp: 216 Gegnertypen, gelesen " + str(int(db.enemies.size())));
     check(db.enemy(8) && db.enemy(8)->template_name == "fsgrunt" && db.enemy(8)->long_name == "grunt" &&
-              db.enemy(9)->long_name == "devious_grunt" && db.enemy(8)->items.size() == 1 && db.enemy(8)->items[0].item == 17,
+              db.enemy(9)->long_name == "devious_grunt" && db.enemy(8)->items.size() == 1 &&
+              db.enemy(8)->items[0].item == 17,
           "Gegner 8 fsgrunt/grunt mit Schwert 17, 9 devious_grunt");
     check(db.enemy(14)->items.size() == 2 && db.enemy(14)->items[1].item == 48, "Hauptmann: Schwert und Holzschild");
     check(db.enemy(8)->ai_level == 2 && db.enemy(9)->ai_level == 3 && db.enemy(10)->ai_level == 1 &&
@@ -290,6 +299,7 @@ SILVER_TEST(gamedata_rules) {
     check(rules::melee_damage(a, &sword, rules::AttackKind::Lunge, 0.5) == 14 &&
               rules::melee_damage(a, nullptr, rules::AttackKind::Quick, 0.5) == 7,
           "Ausfall mit Kurzschwert 14, Faust 7 (Mitte der Streuung)");
-    check(rules::orb_level(0) == 0 && rules::orb_level(20) == 1 && rules::orb_level(60) == 2, "Kugelstufen nach Einsätzen");
+    check(rules::orb_level(0) == 0 && rules::orb_level(20) == 1 && rules::orb_level(60) == 2,
+          "Kugelstufen nach Einsätzen");
     check(rules::xp_for_level(1) == 0 && rules::xp_for_level(2) == 200, "Erfahrung je Stufe");
 }

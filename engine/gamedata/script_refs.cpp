@@ -67,6 +67,8 @@ void visit_script_calls(const ScriptFile& file, const std::function<void(const S
         if (s.parent < 0) w.stmts(s.body);
 }
 
-std::string lower_name(const std::string& s) { return lower(s); }
+std::string lower_name(const std::string& s) {
+    return lower(s);
+}
 
 }  // namespace silver

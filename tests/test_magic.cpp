@@ -86,7 +86,8 @@ SILVER_TEST_DATA(magic_fx_scripts) {
     std::map<int, int> ops;
     for (size_t k = 0; k < size_t(FxTable::Count); ++k) {
         const std::vector<FxScript>& v = t.tables[k];
-        check(v.size() == expect[k], std::string(fx_table_gamevar(FxTable(k))) + fmt(": %.0f Skripte", double(v.size())));
+        check(v.size() == expect[k],
+              std::string(fx_table_gamevar(FxTable(k))) + fmt(": %.0f Skripte", double(v.size())));
         for (const FxScript& s : v) {
             ++total;
             if (s.terminated) ++terminated;
@@ -95,13 +96,16 @@ SILVER_TEST_DATA(magic_fx_scripts) {
                 ++ops[s.commands[i].op];
                 if (i && s.commands[i].time < s.commands[i - 1].time) mono = false;
             }
-            if (mono) ++monotone;
-            else std::printf("     Takte nicht steigend: %s %zu\n", fx_table_gamevar(FxTable(k)), size_t(&s - &v[0]));
+            if (mono)
+                ++monotone;
+            else
+                std::printf("     Takte nicht steigend: %s %zu\n", fx_table_gamevar(FxTable(k)), size_t(&s - &v[0]));
             if (k < 6 && s.element != element[k])
                 check(false, std::string(fx_table_gamevar(FxTable(k))) + ": Element passt nicht zur Liste");
         }
     }
-    check(total == 104 && terminated == total, fmt("%.0f Skripte, %.0f enden mit -1 -1 -1", double(total), double(terminated)));
+    check(total == 104 && terminated == total,
+          fmt("%.0f Skripte, %.0f enden mit -1 -1 -1", double(total), double(terminated)));
     check(monotone == total, fmt("Takte steigen in %.0f von %.0f Skripten nie ab", double(monotone), double(total)));
     std::string opl;
     for (const auto& kv : ops) opl += " " + std::to_string(kv.first) + ":" + std::to_string(kv.second);
@@ -131,7 +135,8 @@ SILVER_TEST_DATA(magic_fx_scripts) {
     check(la && fx_state_at(*la, 21).light == 7 && fx_state_at(*la, 100).light == 1 && la->length() == 101,
           "Lichtfläche 0: Licht 1 bis 7 und zurück in 100 Takten");
     const FxScript* fade = t.get(FxTable::CharGen, 8);
-    check(fade && fx_state_at(*fade, 0).fade == 0 && fx_state_at(*fade, 84).fade == 7, "char_gen 8: Ausblenden 0 bis 7 in 84 Takten");
+    check(fade && fx_state_at(*fade, 0).fade == 0 && fx_state_at(*fade, 84).fade == 7,
+          "char_gen 8: Ausblenden 0 bis 7 in 84 Takten");
     const FxScript* storm = t.get(FxTable::Misc, 6);
     int maxl = 0;
     for (int k = 0; storm && k < storm->length(); ++k) maxl = std::max(maxl, fx_state_at(*storm, k).light);
@@ -142,9 +147,9 @@ SILVER_TEST_DATA(magic_fx_scripts) {
 SILVER_TEST_DATA(magic_assets) {
     GameData data(game_dir);
     EffectSprites sp(data);
-    const char* sheets[] = {"direct",   "xplode",  "twinkle",  "equipfx",  "alphaspr", "star",    "glass",
-                            "critical", "orbs",    "misc",     "fireorb",  "iceorb",   "lifeorb", "lningorb",
-                            "earthorb", "acidorb", "timeorb",  "lightorb"};
+    const char* sheets[] = {"direct",  "xplode",   "twinkle",  "equipfx", "alphaspr", "star",
+                            "glass",   "critical", "orbs",     "misc",    "fireorb",  "iceorb",
+                            "lifeorb", "lningorb", "earthorb", "acidorb", "timeorb",  "lightorb"};
     size_t frames = 0, programs = 0, halting = 0, looping = 0;
     for (const char* n : sheets) {
         const EffectSheet* s = sp.sheet(n);
@@ -157,7 +162,8 @@ SILVER_TEST_DATA(magic_assets) {
         }
     }
     check(programs == halting + looping && programs > 0,
-          fmt("%.0f Bilder, %.0f Programme: %.0f halten, %.0f Schleifen", double(frames), double(programs), double(halting), double(looping)));
+          fmt("%.0f Bilder, %.0f Programme: %.0f halten, %.0f Schleifen", double(frames), double(programs),
+              double(halting), double(looping)));
     // alphaspr: Pixel sind Stufen 0 bis 15.
     if (const EffectSheet* a = sp.sheet("alphaspr")) {
         size_t opaque = 0, low = 0;
@@ -166,14 +172,17 @@ SILVER_TEST_DATA(magic_assets) {
             for (size_t i = 0; i < im.opaque.size(); ++i)
                 if (im.opaque[i]) {
                     ++opaque;
-                    if (im.image.pixels[i] < 16) ++low;
-                    else ++high[im.image.pixels[i]];
+                    if (im.image.pixels[i] < 16)
+                        ++low;
+                    else
+                        ++high[im.image.pixels[i]];
                 }
         std::string hl;
         for (const auto& kv : high) hl += " " + std::to_string(kv.first) + ":" + std::to_string(kv.second);
         std::printf("     alphaspr: Werte ab 16:%s\n", hl.c_str());
         check(opaque > 0 && high.size() <= 1 && low + (high.empty() ? 0 : high.begin()->second) == opaque,
-              fmt("alphaspr: %.0f von %.0f deckenden Pixeln sind Stufen 0 bis 15, dazu ein Sonderwert", double(low), double(opaque)));
+              fmt("alphaspr: %.0f von %.0f deckenden Pixeln sind Stufen 0 bis 15, dazu ein Sonderwert", double(low),
+                  double(opaque)));
     }
     const std::vector<AlphaMap>& maps = sp.alpha_maps();
     check(maps.size() == 8, fmt("alphamap.sct: %.0f Tabellen", double(maps.size())));
@@ -197,9 +206,10 @@ SILVER_TEST_DATA(magic_assets) {
         }
     check(models >= 8 && ok == models, fmt("Geschossmodelle: %.0f von %.0f lesbar", double(ok), double(models)));
     // Töne der Zauber (Namen in magic.cpp).
-    const char* wavs[] = {"fireball", "fireexp", "firarea1", "iblaunch", "iceplode", "icea1", "lifeheal", "liferes",
-                          "lcast", "lstrike1", "thunstrk", "earth1", "earthh1", "eartha1", "acidl1", "acidhit1",
-                          "acida2", "time1", "slow", "time2a", "lightbeam", "lighthit", "lightpt1"};
+    const char* wavs[] = {"fireball", "fireexp", "firarea1",  "iblaunch", "iceplode", "icea1",
+                          "lifeheal", "liferes", "lcast",     "lstrike1", "thunstrk", "earth1",
+                          "earthh1",  "eartha1", "acidl1",    "acidhit1", "acida2",   "time1",
+                          "slow",     "time2a",  "lightbeam", "lighthit", "lightpt1"};
     int w = 0;
     for (const char* n : wavs) w += exists(data, sound_file(n));
     check(w == int(std::size(wavs)), fmt("Zaubertöne: %.0f von %.0f Dateien", w, double(std::size(wavs))));
@@ -207,7 +217,8 @@ SILVER_TEST_DATA(magic_assets) {
     GameSession s(data);
     s.start_in("gno/boilarea", 0);
     std::string radii;
-    for (int o = 0; o < kOrbCount; ++o) radii += " " + std::string(orb_name(o)) + " " + std::to_string(int(s.magic().area_radius(o, 0)));
+    for (int o = 0; o < kOrbCount; ++o)
+        radii += " " + std::string(orb_name(o)) + " " + std::to_string(int(s.magic().area_radius(o, 0)));
     std::printf("     Halbmesser Fläche Stufe 1:%s\n", radii.c_str());
 }
 
@@ -219,8 +230,9 @@ SILVER_TEST_DATA(magic_cost) {
     setup(s, 0);
     MagicSystem& m = s.magic();
     const int32_t d = s.primary_actor()->handle;
-    check(m.cost(0, 0, false) == 6 && m.cost(0, 0, true) == 18 && m.cost(0, 2, true) == 200 && m.cost(7, 0, true) == 250,
-          "Kosten Feuer 6/18, Stufe 3 Fläche 200, Licht Fläche 250");
+    check(
+        m.cost(0, 0, false) == 6 && m.cost(0, 0, true) == 18 && m.cost(0, 2, true) == 200 && m.cost(7, 0, true) == 250,
+        "Kosten Feuer 6/18, Stufe 3 Fläche 200, Licht Fläche 250");
     const int mp0 = s.actor(d)->mp;
     check(mp0 == 37, fmt("David: Magie %.0f", mp0));
     check(m.cast(d, true, 0, Vec3()), "Flächenzauber gewirkt");
@@ -296,7 +308,8 @@ SILVER_TEST_DATA(magic_area_hits_many) {
     for (int i = 0; i <= kCastDelayTicks + 1; ++i) s.tick();
     int hurt = 0;
     for (int32_t h : in) hurt += s.actor(h) && s.actor(h)->hp < hp[h];
-    check(hurt == 3 && count(m, MagicEvent::Kind::AreaHit) == 3, fmt("%.0f von 3 Gegnern im Halbmesser getroffen", hurt));
+    check(hurt == 3 && count(m, MagicEvent::Kind::AreaHit) == 3,
+          fmt("%.0f von 3 Gegnern im Halbmesser getroffen", hurt));
     check(s.actor(out)->hp == hp[out], "Gegner außerhalb unversehrt");
     check(s.actor(d)->hp == hp[d], "Zaubernder unversehrt");
     bool area = false, script = false;
@@ -333,7 +346,8 @@ SILVER_TEST_DATA(magic_heal) {
     s.actor_mut(d)->mp = 200, s.actor_mut(d)->mp_max = 200;
     check(m.cast(d, false, 0, Vec3()), "Lebenszauber auf sich");
     for (int i = 0; i < 20; ++i) s.tick();
-    check(s.actor(d)->hp == hp0 + kLifeHeal[0], fmt("geheilt auf %.0f (erwartet %.0f)", s.actor(d)->hp, hp0 + kLifeHeal[0]));
+    check(s.actor(d)->hp == hp0 + kLifeHeal[0],
+          fmt("geheilt auf %.0f (erwartet %.0f)", s.actor(d)->hp, hp0 + kLifeHeal[0]));
     for (int i = 0; i < kCastCooldownTicks; ++i) s.tick();
     const int sek0 = s.actor(sek)->hp;
     check(m.cast(d, true, 0, Vec3()), "Lebensfläche");
@@ -354,7 +368,8 @@ SILVER_TEST_DATA(magic_time) {
     check(m.cast(d, false, e, Vec3()), "Zeitzauber auf den Grunt");
     int t = 0;
     for (; t < 60 && s.actor(e)->time_scale == 1.0f; ++t) s.tick();
-    check(s.actor(e)->time_scale == kTimeScale[0], fmt("verlangsamt auf %.2f nach %.0f Takten", s.actor(e)->time_scale, t));
+    check(s.actor(e)->time_scale == kTimeScale[0],
+          fmt("verlangsamt auf %.2f nach %.0f Takten", s.actor(e)->time_scale, t));
     for (int i = 0; i < kTimeTicks[0] + 2; ++i) s.tick();
     check(s.actor(e)->time_scale == 1.0f, "Verlangsamung abgelaufen");
 }
@@ -372,7 +387,8 @@ SILVER_TEST_DATA(magic_effect_anim_ends) {
     check(m.look_ticks(l) == 11, fmt("xplode 0: %.0f Logiktakte", double(m.look_ticks(l))));
     std::set<int> seen;
     for (int t = 0; t < 11; ++t) seen.insert(m.look_frame(l, t));
-    check(seen.size() == 8 && *seen.begin() == 0 && *seen.rbegin() == 7, fmt("Bilder 0 bis 7 gezeigt (%.0f verschiedene)", double(seen.size())));
+    check(seen.size() == 8 && *seen.begin() == 0 && *seen.rbegin() == 7,
+          fmt("Bilder 0 bis 7 gezeigt (%.0f verschiedene)", double(seen.size())));
     const int32_t h = m.add_sprite(l, beside(s, 0, 0));
     int alive = 0;
     for (int t = 0; t < 30; ++t) {
@@ -425,11 +441,13 @@ SILVER_TEST_DATA(magic_script_effects) {
             s.tick();
         }
         std::printf("     %s: Effekte %zu, Licht bis %.2f, Effekt-Aufrufe 244:%llu 246:%llu 64:%llu 232:%llu\n", room,
-                    s.magic().effects().size(), light, (unsigned long long)(s.handled_counts().count(244) ? s.handled_counts().at(244) : 0),
+                    s.magic().effects().size(), light,
+                    (unsigned long long)(s.handled_counts().count(244) ? s.handled_counts().at(244) : 0),
                     (unsigned long long)(s.handled_counts().count(246) ? s.handled_counts().at(246) : 0),
                     (unsigned long long)(s.handled_counts().count(64) ? s.handled_counts().at(64) : 0),
                     (unsigned long long)(s.handled_counts().count(232) ? s.handled_counts().at(232) : 0));
-        if (std::string(room) == "gno/boilarea") check(drip_points == 6, fmt("boilarea: DRIP mit %.0f Quellen", double(drip_points)));
+        if (std::string(room) == "gno/boilarea")
+            check(drip_points == 6, fmt("boilarea: DRIP mit %.0f Quellen", double(drip_points)));
         if (std::string(room) == "rain/aftsroad") {
             check(rain_points == 2, fmt("aftsroad: RAIN mit %.0f Ecken", double(rain_points)));
             // Skript 12: nach scene_counter 600 und 400 bis 600 Takten apply_effect_on_char(misc_fx_scripts, 6):
@@ -459,7 +477,8 @@ SILVER_TEST_DATA(magic_script_effects) {
     Surface img(640, 480);
     scene.draw(img, 0, 0, {});
     const EffectStats st = draw_effects(img, scene, 0, 0, sprites, lines, &sp.alpha_maps(), sp.palette());
-    check(lines.size() >= 180 && st.pixels > 500, fmt("Regen: %.0f Striche, %.0f Pixel, %.0f verdeckt", double(lines.size()), double(st.pixels), double(st.hidden)));
+    check(lines.size() >= 180 && st.pixels > 500, fmt("Regen: %.0f Striche, %.0f Pixel, %.0f verdeckt",
+                                                      double(lines.size()), double(st.pixels), double(st.hidden)));
     // Dieselbe Lage zum selben Takt ergibt dieselben Teilchen.
     std::vector<EffectSprite> s2;
     std::vector<EffectLine> l2;
@@ -493,8 +512,10 @@ SILVER_TEST_DATA(magic_draw_occlusion) {
     const EffectStats free_st = draw_effects(img, scene, 0, 0, {e}, {}, nullptr, sp.palette());
     e.pos = {-740, -420, 775};
     const EffectStats hid = draw_effects(img, scene, 0, 0, {e}, {}, nullptr, sp.palette());
-    check(free_st.pixels > 50 && free_st.hidden == 0, fmt("frei: %.0f Pixel, %.0f verdeckt", double(free_st.pixels), double(free_st.hidden)));
-    check(hid.hidden > hid.pixels, fmt("hinter dem Kessel: %.0f verdeckt, %.0f sichtbar", double(hid.hidden), double(hid.pixels)));
+    check(free_st.pixels > 50 && free_st.hidden == 0,
+          fmt("frei: %.0f Pixel, %.0f verdeckt", double(free_st.pixels), double(free_st.hidden)));
+    check(hid.hidden > hid.pixels,
+          fmt("hinter dem Kessel: %.0f verdeckt, %.0f sichtbar", double(hid.hidden), double(hid.pixels)));
     // Licht hellt auf.
     Surface a(640, 480), b(640, 480);
     scene.draw(a, 0, 0, {});
@@ -527,7 +548,8 @@ SILVER_TEST_DATA(magic_enemy_cast) {
     int t = 0;
     for (; t < 200 && !count(m, MagicEvent::Kind::Hit, d); ++t) s.tick();
     bool cast = false;
-    for (const MagicEvent& ev : m.events()) cast = cast || (ev.kind == MagicEvent::Kind::Cast && ev.actor == e && ev.orb == 5);
+    for (const MagicEvent& ev : m.events())
+        cast = cast || (ev.kind == MagicEvent::Kind::Cast && ev.actor == e && ev.orb == 5);
     check(cast, "Säure-Flayer wirkt Säure");
     check(count(m, MagicEvent::Kind::Hit, d) > 0 && s.actor(d)->hp < s.actor(d)->hp_max,
           fmt("David getroffen nach %.0f Takten, Leben %.0f", t, s.actor(d)->hp));
@@ -556,7 +578,8 @@ SILVER_TEST_DATA(magic_input) {
           "Strg plus Klick auf den Gegner: Fernzauber, Hand rot");
     out.clear();
     in.ui.mouse_x = int(hx) - s.scroll_x(), in.ui.mouse_y = int(hy) - s.scroll_y();
-    check(mi.update(in, s, out) && out.size() == 1 && out[0].area && mi.cursor() == 33, "auf den Helden: Fläche, Hand grün");
+    check(mi.update(in, s, out) && out.size() == 1 && out[0].area && mi.cursor() == 33,
+          "auf den Helden: Fläche, Hand grün");
     out.clear();
     m.equip(d->handle, -1);
     check(!mi.update(in, s, out) && out.empty(), "ohne Kugel: Klick bleibt beim Kampf");
@@ -576,7 +599,8 @@ SILVER_TEST_DATA(magic_input) {
     // Befehlsweg: CastSpell über die Session.
     s.submit(out[0]);
     for (int i = 0; i < 20; ++i) s.tick();
-    check(count(m, MagicEvent::Kind::Cast) == 1 && count(m, MagicEvent::Kind::Hit, e) == 1, "Blitz über Befehl gewirkt und getroffen");
+    check(count(m, MagicEvent::Kind::Cast) == 1 && count(m, MagicEvent::Kind::Hit, e) == 1,
+          "Blitz über Befehl gewirkt und getroffen");
 }
 
 // Determinismus: zwei Läufe mit denselben Zaubern ergeben denselben Zustand.

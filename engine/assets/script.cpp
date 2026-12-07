@@ -20,7 +20,9 @@ constexpr int kMaxDepth = 256;
 constexpr uint8_t kLinkCode = 0x40;
 constexpr uint8_t kLinkData = 0xc0;
 
-[[noreturn]] void fail(const std::string& what) { throw std::runtime_error("SCT: " + what); }
+[[noreturn]] void fail(const std::string& what) {
+    throw std::runtime_error("SCT: " + what);
+}
 
 [[noreturn]] void fail_at(const std::string& what, uint32_t word) {
     char buf[32];
@@ -79,32 +81,32 @@ private:
         for (ScriptExprItem& it : e.items) {
             uint32_t a = word(q);
             switch (a) {
-            case 0:
-                it.kind = ScriptItemKind::Operand;
-                q = operand(q, it.operand, depth + 1);
-                break;
-            case 2:
-                it.kind = ScriptItemKind::Int;
-                it.value = int32_t(word(q + 1));
-                q += 2;
-                break;
-            case 3:
-            case 4:
-                it.kind = ScriptItemKind(a);
-                it.value = int32_t(word(q + 1));
-                if (it.value < (a == 3 ? 1 : 0) || it.value > (a == 3 ? 7 : 5))
-                    fail_at("unbekannter Operator " + std::to_string(a) + "/" + std::to_string(it.value), q);
-                q += 2;
-                break;
-            case 6:
-                it.kind = ScriptItemKind::Logic;
-                it.value = int32_t(word(q + 1));
-                if (it.value > 1) fail_at("unbekannter logischer Operator " + std::to_string(it.value), q);
-                it.rhs.resize(1);
-                q = expr(q + 2, it.rhs[0], depth + 1);
-                break;
-            default:
-                fail_at("unbekanntes Ausdrucksglied " + hex(a), q);
+                case 0:
+                    it.kind = ScriptItemKind::Operand;
+                    q = operand(q, it.operand, depth + 1);
+                    break;
+                case 2:
+                    it.kind = ScriptItemKind::Int;
+                    it.value = int32_t(word(q + 1));
+                    q += 2;
+                    break;
+                case 3:
+                case 4:
+                    it.kind = ScriptItemKind(a);
+                    it.value = int32_t(word(q + 1));
+                    if (it.value < (a == 3 ? 1 : 0) || it.value > (a == 3 ? 7 : 5))
+                        fail_at("unbekannter Operator " + std::to_string(a) + "/" + std::to_string(it.value), q);
+                    q += 2;
+                    break;
+                case 6:
+                    it.kind = ScriptItemKind::Logic;
+                    it.value = int32_t(word(q + 1));
+                    if (it.value > 1) fail_at("unbekannter logischer Operator " + std::to_string(it.value), q);
+                    it.rhs.resize(1);
+                    q = expr(q + 2, it.rhs[0], depth + 1);
+                    break;
+                default:
+                    fail_at("unbekanntes Ausdrucksglied " + hex(a), q);
             }
         }
         return q;
@@ -117,44 +119,44 @@ private:
         o.negated = (t & kNegate) != 0;
         uint32_t k = t & ~kNegate;
         switch (k) {
-        case 2:
-        case 4:
-            o.kind = ScriptOperandKind::GameVar;
-            o.value = k;
-            o.a = word(p + 2);
-            o.b = word(p + 3);
-            o.size = word(p + 4);
-            if (o.size != 4) fail_at("Spielvariable mit Größe " + std::to_string(o.size), p);
-            return p + 5;
-        case 3: {
-            o.kind = ScriptOperandKind::Call;
-            o.value = word(p + 2);
-            uint32_t argc = word(p + 3);
-            if (argc > 64) fail_at("Argumentzahl " + std::to_string(argc) + " unplausibel", p);
-            uint32_t q = p + 4;
-            o.args.resize(argc);
-            for (ScriptExpr& e : o.args) q = expr(q, e, depth + 1);
-            return q;
-        }
-        case 5:
-            o.kind = ScriptOperandKind::Index;
-            o.value = word(p + 2);
-            note_data_index(p + 2);
-            o.args.resize(1);
-            return expr(p + 3, o.args[0], depth + 1);
-        case 6:
-        case 7:
-            o.kind = ScriptOperandKind(k);
-            o.value = word(p + 2);
-            note_data_index(p + 2);
-            return p + 3;
-        case 8:
-            o.kind = ScriptOperandKind::FuncRef;
-            o.value = word(p + 2);
-            o.a = word(p + 3);
-            return p + 4;
-        default:
-            fail_at("unbekannte Operandenart " + hex(t), p);
+            case 2:
+            case 4:
+                o.kind = ScriptOperandKind::GameVar;
+                o.value = k;
+                o.a = word(p + 2);
+                o.b = word(p + 3);
+                o.size = word(p + 4);
+                if (o.size != 4) fail_at("Spielvariable mit Größe " + std::to_string(o.size), p);
+                return p + 5;
+            case 3: {
+                o.kind = ScriptOperandKind::Call;
+                o.value = word(p + 2);
+                uint32_t argc = word(p + 3);
+                if (argc > 64) fail_at("Argumentzahl " + std::to_string(argc) + " unplausibel", p);
+                uint32_t q = p + 4;
+                o.args.resize(argc);
+                for (ScriptExpr& e : o.args) q = expr(q, e, depth + 1);
+                return q;
+            }
+            case 5:
+                o.kind = ScriptOperandKind::Index;
+                o.value = word(p + 2);
+                note_data_index(p + 2);
+                o.args.resize(1);
+                return expr(p + 3, o.args[0], depth + 1);
+            case 6:
+            case 7:
+                o.kind = ScriptOperandKind(k);
+                o.value = word(p + 2);
+                note_data_index(p + 2);
+                return p + 3;
+            case 8:
+                o.kind = ScriptOperandKind::FuncRef;
+                o.value = word(p + 2);
+                o.a = word(p + 3);
+                return p + 4;
+            default:
+                fail_at("unbekannte Operandenart " + hex(t), p);
         }
     }
 
@@ -168,26 +170,26 @@ private:
         if (a == 1) {
             uint32_t b = word(p + 1);
             switch (b) {
-            case 0:
-                s.kind = ScriptStmtKind::If;
-                return block(expr(p + 2, s.expr, depth + 1), s.body, depth + 1);
-            case 1:
-                s.kind = ScriptStmtKind::Else;
-                return block(p + 2, s.body, depth + 1);
-            case 2:
-                s.kind = ScriptStmtKind::Return;
-                return p + 2;
-            case 7:
-                s.kind = ScriptStmtKind::While;
-                return block(expr(p + 2, s.expr, depth + 1), s.body, depth + 1);
-            case 8:
-                s.kind = ScriptStmtKind::Break;
-                return p + 2;
-            case 9:
-                s.kind = ScriptStmtKind::Switch;
-                return switch_stmt(p, s, depth);
-            default:
-                fail_at("unbekannte Steueranweisung 1/" + std::to_string(b), p);
+                case 0:
+                    s.kind = ScriptStmtKind::If;
+                    return block(expr(p + 2, s.expr, depth + 1), s.body, depth + 1);
+                case 1:
+                    s.kind = ScriptStmtKind::Else;
+                    return block(p + 2, s.body, depth + 1);
+                case 2:
+                    s.kind = ScriptStmtKind::Return;
+                    return p + 2;
+                case 7:
+                    s.kind = ScriptStmtKind::While;
+                    return block(expr(p + 2, s.expr, depth + 1), s.body, depth + 1);
+                case 8:
+                    s.kind = ScriptStmtKind::Break;
+                    return p + 2;
+                case 9:
+                    s.kind = ScriptStmtKind::Switch;
+                    return switch_stmt(p, s, depth);
+                default:
+                    fail_at("unbekannte Steueranweisung 1/" + std::to_string(b), p);
             }
         }
         if (a != 0) fail_at("unbekannte Anweisung " + hex(a), p);
@@ -330,7 +332,8 @@ ScriptFile parse_script(ByteView file) {
     // Die nicht verschachtelten Skripte müssen den Code lückenlos füllen.
     std::vector<uint32_t> order(h.script_count);
     for (uint32_t i = 0; i < h.script_count; ++i) order[i] = i;
-    std::sort(order.begin(), order.end(), [&](uint32_t x, uint32_t y) { return f.scripts[x].word < f.scripts[y].word; });
+    std::sort(order.begin(), order.end(),
+              [&](uint32_t x, uint32_t y) { return f.scripts[x].word < f.scripts[y].word; });
     uint32_t pos = 0;
     int32_t outer = -1;
     for (uint32_t i : order) {

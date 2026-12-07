@@ -26,9 +26,9 @@ SILVER_TEST_DATA(autopilot_new_game) {
         piloted.tick();
         if (piloted.dialog().serial() != serial) serial = piloted.dialog().serial(), ++lines;
     }
-    check(piloted.room().name == GameSession::kHomeRoom,
-          "Vorspiel durchgeklickt bis davhouse (" + std::to_string(piloted.ticks()) + " Takte, " +
-              std::to_string(lines) + " Dialogschritte)");
+    check(piloted.room().name == GameSession::kHomeRoom, "Vorspiel durchgeklickt bis davhouse (" +
+                                                             std::to_string(piloted.ticks()) + " Takte, " +
+                                                             std::to_string(lines) + " Dialogschritte)");
     for (int64_t i = 0; i < piloted.ticks(); ++i) plain.tick();
     check(plain.room().name == "verdante/dockside" && plain.dialog().active(),
           "ohne Autopilot wartet das Vorspiel auf einen Klick");

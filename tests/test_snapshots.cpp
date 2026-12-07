@@ -54,7 +54,8 @@ SILVER_TEST_DATA(snapshot_write_load_and_rooms) {
             snaps.request(late);
             waited = true;
         }
-        if (s.dialog().phase() == DialogPhase::Line && i % 20 == 0) s.submit(Command::simple(Command::Kind::DialogNext));
+        if (s.dialog().phase() == DialogPhase::Line && i % 20 == 0)
+            s.submit(Command::simple(Command::Kind::DialogNext));
         if (s.dialog().phase() == DialogPhase::Question && i % 20 == 0) s.submit(Command::dialog_answer(true));
         snaps.step(s);
         if (s.dialog().active() && file_exists(late)) break;

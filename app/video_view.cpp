@@ -19,7 +19,8 @@ namespace {
 
 std::string lower(std::string s) {
     for (char& c : s) c = char(std::tolower(static_cast<unsigned char>(c)));
-    for (char& c : s) if (c == '\\') c = '/';
+    for (char& c : s)
+        if (c == '\\') c = '/';
     return s;
 }
 

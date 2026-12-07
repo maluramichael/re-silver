@@ -42,7 +42,9 @@ bool same_rect(const RECT& a, const RECT& b) {
 }
 }  // namespace
 
-bool background_mode() { return re::background_mode("SILVER_BACKGROUND"); }
+bool background_mode() {
+    return re::background_mode("SILVER_BACKGROUND");
+}
 
 Window::Window(const std::string& title, int client_width, int client_height) {
     enable_dpi_awareness_once();
@@ -183,8 +185,10 @@ void Window::set_mode(WindowMode m) {
     release_mouse();
     if (IsIconic(hwnd_) && !dry) ShowWindow(hwnd_, SW_RESTORE);
     if (mode_ == WindowMode::Windowed) {
-        if (dry) windowed_rect_ = planned_rect_;
-        else GetWindowRect(hwnd_, &windowed_rect_);
+        if (dry)
+            windowed_rect_ = planned_rect_;
+        else
+            GetWindowRect(hwnd_, &windowed_rect_);
     }
     restore_display();
     mode_ = m;
@@ -310,102 +314,101 @@ LRESULT CALLBACK Window::window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) 
 
 LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
-    case WM_CLOSE:
-        closed_ = true;
-        return 0;
-    case WM_SIZE:
-        if (wp == SIZE_MINIMIZED) release_mouse(), armed_ = false;
-        if (LOWORD(lp) > 0 && HIWORD(lp) > 0) {
-            width_ = LOWORD(lp);
-            height_ = HIWORD(lp);
-        }
-        // Aus der Taskleiste zurückgeholt (WM_ACTIVATE kam noch minimiert): Bildschirmmodus wieder umstellen.
-        if (wp != SIZE_MINIMIZED && mode_ == WindowMode::Exclusive && !display_changed_ && !switching_ &&
-            !background_mode() &&
-            GetForegroundWindow() == hwnd_)
-            enter_exclusive();
-        return 0;
-    case WM_ACTIVATE:
-        active_ = LOWORD(wp) != WA_INACTIVE;
-        if (LOWORD(wp) == WA_INACTIVE) {
-            // Alt-Tab: Maus frei, exklusives Vollbild gibt den Desktopmodus zurück und geht in die Taskleiste.
+        case WM_CLOSE:
+            closed_ = true;
+            return 0;
+        case WM_SIZE:
+            if (wp == SIZE_MINIMIZED) release_mouse(), armed_ = false;
+            if (LOWORD(lp) > 0 && HIWORD(lp) > 0) {
+                width_ = LOWORD(lp);
+                height_ = HIWORD(lp);
+            }
+            // Aus der Taskleiste zurückgeholt (WM_ACTIVATE kam noch minimiert): Bildschirmmodus wieder umstellen.
+            if (wp != SIZE_MINIMIZED && mode_ == WindowMode::Exclusive && !display_changed_ && !switching_ &&
+                !background_mode() && GetForegroundWindow() == hwnd_)
+                enter_exclusive();
+            return 0;
+        case WM_ACTIVATE:
+            active_ = LOWORD(wp) != WA_INACTIVE;
+            if (LOWORD(wp) == WA_INACTIVE) {
+                // Alt-Tab: Maus frei, exklusives Vollbild gibt den Desktopmodus zurück und geht in die Taskleiste.
+                release_mouse();
+                armed_ = false;
+                if (mode_ == WindowMode::Exclusive && !switching_ && !background_mode()) {
+                    restore_display();
+                    ShowWindow(hwnd_, SW_MINIMIZE);
+                }
+            } else if (!HIWORD(wp) || background_mode()) {
+                armed_ = mode_ != WindowMode::Windowed;
+                if (mode_ == WindowMode::Exclusive && !display_changed_ && !switching_ && !background_mode())
+                    enter_exclusive();
+            }
+            if (background_mode()) return 0;  // kein SetFocus über DefWindowProc
+            break;
+        case WM_ENTERSIZEMOVE:
+            release_mouse();
+            armed_ = false;  // nach dem Ziehen erst wieder mit Klick ins Bild
+            break;
+        case WM_SETCURSOR:
+            if (cursor_hidden_ && LOWORD(lp) == HTCLIENT) {
+                SetCursor(nullptr);
+                return TRUE;
+            }
+            break;
+        case WM_SYSKEYDOWN:
+            // Alt+Enter (Bit 29: Alt gedrückt, Bit 30: Wiederholung). Nicht an DefWindowProc (Menümodus) und nicht in
+            // keys_, sonst sähe das Spiel zugleich Eingabe.
+            if (wp == VK_RETURN && (lp & (1 << 29))) {
+                if (!(lp & (1 << 30))) {
+                    set_mode(mode_ == WindowMode::Windowed ? fullscreen_kind_ : WindowMode::Windowed);
+                    mode_changed_ = true;
+                }
+                return 0;
+            }
+            keys_[wp & 0xff] = true;
+            break;
+        case WM_SYSCHAR:
+            if (wp == VK_RETURN) return 0;  // kein Warnton bei Alt+Enter
+            break;
+        case WM_KEYDOWN:
+            keys_[wp & 0xff] = true;
+            if (wp == VK_ESCAPE && escape_closes_) closed_ = true;
+            break;
+        case WM_KEYUP:
+        case WM_SYSKEYUP:
+            keys_[wp & 0xff] = false;
+            break;
+        case WM_KILLFOCUS:
+            for (bool& k : keys_) k = false;
+            mouse_left_ = mouse_right_ = false;
             release_mouse();
             armed_ = false;
-            if (mode_ == WindowMode::Exclusive && !switching_ && !background_mode()) {
-                restore_display();
-                ShowWindow(hwnd_, SW_MINIMIZE);
-            }
-        } else if (!HIWORD(wp) || background_mode()) {
-            armed_ = mode_ != WindowMode::Windowed;
-            if (mode_ == WindowMode::Exclusive && !display_changed_ && !switching_ && !background_mode())
-                enter_exclusive();
-        }
-        if (background_mode()) return 0;  // kein SetFocus über DefWindowProc
-        break;
-    case WM_ENTERSIZEMOVE:
-        release_mouse();
-        armed_ = false;  // nach dem Ziehen erst wieder mit Klick ins Bild
-        break;
-    case WM_SETCURSOR:
-        if (cursor_hidden_ && LOWORD(lp) == HTCLIENT) {
-            SetCursor(nullptr);
-            return TRUE;
-        }
-        break;
-    case WM_SYSKEYDOWN:
-        // Alt+Enter (Bit 29: Alt gedrückt, Bit 30: Wiederholung). Nicht an DefWindowProc (Menümodus) und nicht in
-        // keys_, sonst sähe das Spiel zugleich Eingabe.
-        if (wp == VK_RETURN && (lp & (1 << 29))) {
-            if (!(lp & (1 << 30))) {
-                set_mode(mode_ == WindowMode::Windowed ? fullscreen_kind_ : WindowMode::Windowed);
-                mode_changed_ = true;
-            }
+            break;
+        case WM_MOUSEMOVE:
+            mouse_x_ = GET_X_LPARAM(lp);
+            mouse_y_ = GET_Y_LPARAM(lp);
+            mouse_seen_ = true;
             return 0;
-        }
-        keys_[wp & 0xff] = true;
-        break;
-    case WM_SYSCHAR:
-        if (wp == VK_RETURN) return 0;  // kein Warnton bei Alt+Enter
-        break;
-    case WM_KEYDOWN:
-        keys_[wp & 0xff] = true;
-        if (wp == VK_ESCAPE && escape_closes_) closed_ = true;
-        break;
-    case WM_KEYUP:
-    case WM_SYSKEYUP:
-        keys_[wp & 0xff] = false;
-        break;
-    case WM_KILLFOCUS:
-        for (bool& k : keys_) k = false;
-        mouse_left_ = mouse_right_ = false;
-        release_mouse();
-        armed_ = false;
-        break;
-    case WM_MOUSEMOVE:
-        mouse_x_ = GET_X_LPARAM(lp);
-        mouse_y_ = GET_Y_LPARAM(lp);
-        mouse_seen_ = true;
-        return 0;
-    case WM_LBUTTONDOWN:
-        mouse_left_ = true;
-        armed_ = true;  // Fenstermodus: erst ein Klick ins Bild fängt die Maus (Titelleiste bleibt greifbar)
-        SetCapture(hwnd_);
-        return 0;
-    case WM_LBUTTONUP:
-        mouse_left_ = false;
-        ReleaseCapture();
-        return 0;
-    case WM_RBUTTONDOWN:
-        mouse_right_ = true;
-        armed_ = true;
-        return 0;
-    case WM_RBUTTONUP:
-        mouse_right_ = false;
-        return 0;
-    case WM_ERASEBKGND:
-        return 1;
-    default:
-        break;
+        case WM_LBUTTONDOWN:
+            mouse_left_ = true;
+            armed_ = true;  // Fenstermodus: erst ein Klick ins Bild fängt die Maus (Titelleiste bleibt greifbar)
+            SetCapture(hwnd_);
+            return 0;
+        case WM_LBUTTONUP:
+            mouse_left_ = false;
+            ReleaseCapture();
+            return 0;
+        case WM_RBUTTONDOWN:
+            mouse_right_ = true;
+            armed_ = true;
+            return 0;
+        case WM_RBUTTONUP:
+            mouse_right_ = false;
+            return 0;
+        case WM_ERASEBKGND:
+            return 1;
+        default:
+            break;
     }
     return DefWindowProcA(hwnd_, msg, wp, lp);
 }

@@ -59,25 +59,59 @@ const Covered kOtherSwitches[] = {
     {"-playintro", "Reiter Game: Haken aus (silver.ini)"},
     {"-no-intro", "alter Name von -skipintro"},
     // Betrachter zum Prüfen einzelner Dateien (app/main.cpp, ui_views, gamedata_view): kein Spielstart.
-    {"-room", "Betrachter"}, {"-raw", "Betrachter"}, {"-sprite", "Betrachter"}, {"-model", "Betrachter"},
-    {"-anim", "Betrachter"}, {"-model-yaw", "Betrachter"}, {"-overlay", "Betrachter"}, {"-sound", "Betrachter"},
-    {"-music", "Betrachter"}, {"-video", "Betrachter"}, {"-video-dir", "Betrachter"}, {"-video-start", "Betrachter"},
-    {"-loop", "Betrachter"}, {"-no-room", "Betrachter"}, {"-actor", "Betrachter"}, {"-nav", "Betrachter"},
-    {"-nav-path", "Betrachter"}, {"-nav-exit", "Betrachter"}, {"-scroll", "Betrachter"},
-    {"-script-trace", "Betrachter"}, {"-menu", "Betrachter"}, {"-ui-demo", "Betrachter"}, {"-map", "Betrachter"},
-    {"-dialog", "Betrachter"}, {"-font", "Betrachter"}, {"-menu-page", "Betrachter"}, {"-ui-page", "Betrachter"},
-    {"-ui-steps", "Betrachter"}, {"-mouse", "Betrachter"}, {"-gamedata", "Betrachter"},
-    {"-gamedata-anim-s", "Betrachter"}, {"-gamedata-sheet", "Betrachter"}, {"-gamedata-page", "Betrachter"},
+    {"-room", "Betrachter"},
+    {"-raw", "Betrachter"},
+    {"-sprite", "Betrachter"},
+    {"-model", "Betrachter"},
+    {"-anim", "Betrachter"},
+    {"-model-yaw", "Betrachter"},
+    {"-overlay", "Betrachter"},
+    {"-sound", "Betrachter"},
+    {"-music", "Betrachter"},
+    {"-video", "Betrachter"},
+    {"-video-dir", "Betrachter"},
+    {"-video-start", "Betrachter"},
+    {"-loop", "Betrachter"},
+    {"-no-room", "Betrachter"},
+    {"-actor", "Betrachter"},
+    {"-nav", "Betrachter"},
+    {"-nav-path", "Betrachter"},
+    {"-nav-exit", "Betrachter"},
+    {"-scroll", "Betrachter"},
+    {"-script-trace", "Betrachter"},
+    {"-menu", "Betrachter"},
+    {"-ui-demo", "Betrachter"},
+    {"-map", "Betrachter"},
+    {"-dialog", "Betrachter"},
+    {"-font", "Betrachter"},
+    {"-menu-page", "Betrachter"},
+    {"-ui-page", "Betrachter"},
+    {"-ui-steps", "Betrachter"},
+    {"-mouse", "Betrachter"},
+    {"-gamedata", "Betrachter"},
+    {"-gamedata-anim-s", "Betrachter"},
+    {"-gamedata-sheet", "Betrachter"},
+    {"-gamedata-page", "Betrachter"},
 };
 
 // ini-Schlüssel und das Feld von Settings, das launcher.cpp dafür schreibt; nullptr: Ausnahme.
 const Covered kIniKeys[] = {
-    {"helligkeit", "brightness"}, {"menue_auto_schliessen", "menu_auto_close"},
-    {"energieanzeige_immer", "energy_always"}, {"waffenwechsel_automatisch", "auto_change_weapons"},
-    {"dialog", "dialogue"}, {"linkshaender_maus", "left_hand_mouse"}, {"lautstaerke_effekte", "sfx_volume"},
-    {"lautstaerke_musik", "music_volume"}, {"lautstaerke_sprache", "speech_volume"}, {"skipintro", "skip_intro"},
-    {"speichern_ueberall", "save_anywhere"}, {"steuerung", "controls"}, {"fenster_faktor", "window_scale"},
-    {"vollbild", "fullscreen"}, {"vollbild_exklusiv", "fullscreen_exclusive"}, {"skalierung", "integer_scaling"},
+    {"helligkeit", "brightness"},
+    {"menue_auto_schliessen", "menu_auto_close"},
+    {"energieanzeige_immer", "energy_always"},
+    {"waffenwechsel_automatisch", "auto_change_weapons"},
+    {"dialog", "dialogue"},
+    {"linkshaender_maus", "left_hand_mouse"},
+    {"lautstaerke_effekte", "sfx_volume"},
+    {"lautstaerke_musik", "music_volume"},
+    {"lautstaerke_sprache", "speech_volume"},
+    {"skipintro", "skip_intro"},
+    {"speichern_ueberall", "save_anywhere"},
+    {"steuerung", "controls"},
+    {"fenster_faktor", "window_scale"},
+    {"vollbild", "fullscreen"},
+    {"vollbild_exklusiv", "fullscreen_exclusive"},
+    {"skalierung", "integer_scaling"},
     {"raender", "blur_borders"},
     {"intro", nullptr},              // alter Schlüssel, wird ignoriert
     {"aufloesung", nullptr},         // in der Engine nur vorbereitet, ohne Wirkung
@@ -150,8 +184,10 @@ std::wstring build_command_line(const Prefs& p) {
     a += room ? L"-game " + p.room : p.new_game ? L"-game" : L"-shell";
     if (!p.game_dir.empty()) a += L" -data " + quoted(p.game_dir);
     if (!room && !p.new_game) {
-        if (p.play_intro) a += L" -playintro";
-        else if (p.skip_intro) a += L" -skipintro";
+        if (p.play_intro)
+            a += L" -playintro";
+        else if (p.skip_intro)
+            a += L" -skipintro";
     }
     for (size_t i = 0; i < kDevSwitchCount; ++i) {
         const DevSwitch& s = kDevSwitches[i];

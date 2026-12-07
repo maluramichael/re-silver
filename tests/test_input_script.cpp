@@ -56,14 +56,15 @@ SILVER_TEST(input_script_timing) {
               h[2].in.ui.left_pressed && !h[3].in.ctrl,
           "hold/release dauern 0 Takte, ctrlclick hält Strg nur beim Drücken");
     const std::vector<Tick> ty = play("type, Anfang;key,esc;key,f5", 3);
-    check(ty[0].typed == " Anfang" && ty[1].in.ui.key(ui::kKeyEscape) && ty[2].in.ui.key(0x74), "type, Tasten esc und f5");
+    check(ty[0].typed == " Anfang" && ty[1].in.ui.key(ui::kKeyEscape) && ty[2].in.ui.key(0x74),
+          "type, Tasten esc und f5");
 }
 
 SILVER_TEST(input_script_events_and_file) {
     const std::vector<InputEvent> e =
         parse_input_script("goto,gno/boilarea,2;var,5,-1;map;orb,3;exit,rain;exit,2;walk,1,2,3;snapshot,s.sav");
-    check(e.size() == 8 && e[0].text == "gno/boilarea" && e[0].x == 2 && e[1].x == 5 && e[1].y == -1 &&
-              e[3].y == -1 && e[4].x == -1 && e[4].text == "rain" && e[5].x == 2 && e[6].point.z == 3 &&
+    check(e.size() == 8 && e[0].text == "gno/boilarea" && e[0].x == 2 && e[1].x == 5 && e[1].y == -1 && e[3].y == -1 &&
+              e[4].x == -1 && e[4].text == "rain" && e[5].x == 2 && e[6].point.z == 3 &&
               e[7].kind == InputKind::Snapshot && e[7].tick == 7,
           "Werkzeuge: ein Takt je Befehl, Werte gelesen");
     bool threw = false;

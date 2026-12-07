@@ -18,8 +18,8 @@ namespace silver::ui {
 //   0 Gebiet (Zeiger auf Zeichenkette), 1 Raum, 2 Zahl 0 bis 3, 3 Name (Schlüssel in global.eng), 4 immer 0,
 //   5 x, 6 y, 7 und 8 immer 0.
 // x/y sind Pixel im Kartenbild levels/jarrah.raw (960x720): belegt, weil alle 29 Orte im Bild auf der Insel
-// ihres Gebiets liegen (Bildbeleg ui-karte-alle-orte.png) und alle in 960x720 fallen (Test). Wort 2 ist offen (vermutet:
-// Eintrittspunkt im Raum oder Lage der Beschriftung).
+// ihres Gebiets liegen (Bildbeleg ui-karte-alle-orte.png) und alle in 960x720 fallen (Test). Wort 2 ist offen
+// (vermutet: Eintrittspunkt im Raum oder Lage der Beschriftung).
 struct MapLocation {
     std::string area, room, name_key;
     int entry = 0;

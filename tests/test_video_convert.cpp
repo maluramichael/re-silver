@@ -164,11 +164,19 @@ struct TestJpeg {
     }
 };
 
-ByteView view(const std::vector<uint8_t>& v) { return {v.data(), v.size()}; }
+ByteView view(const std::vector<uint8_t>& v) {
+    return {v.data(), v.size()};
+}
 
-uint8_t px_r(uint32_t p) { return uint8_t(p >> 16); }
-uint8_t px_g(uint32_t p) { return uint8_t(p >> 8); }
-uint8_t px_b(uint32_t p) { return uint8_t(p); }
+uint8_t px_r(uint32_t p) {
+    return uint8_t(p >> 16);
+}
+uint8_t px_g(uint32_t p) {
+    return uint8_t(p >> 8);
+}
+uint8_t px_b(uint32_t p) {
+    return uint8_t(p);
+}
 
 }  // namespace
 
@@ -181,7 +189,7 @@ SILVER_TEST(video_convert_jpeg_gray) {
         if (variant) zz[1] = -20, zz[2] = 7, zz[5] = 3;
         std::vector<uint8_t> j{0xFF, 0xD8};
         segment(j, 0xE0, {'J', 'F', 'I', 'F', 0, 1, 2, 0, 0, 1, 0, 1, 0, 0});  // APP0 wird übersprungen
-        segment(j, 0xFE, {'t', 'e', 's', 't'});                               // COM ebenso
+        segment(j, 0xFE, {'t', 'e', 's', 't'});                                // COM ebenso
         std::vector<uint8_t> dqt{0x00};
         dqt.insert(dqt.end(), 64, 2);
         segment(j, 0xDB, dqt);
@@ -268,7 +276,9 @@ SILVER_TEST(video_convert_jpeg_color) {
             const double B = rb[(py / 2) * 8 + lx / 2] - 128, R = rr[(py / 2) * 8 + lx / 2] - 128;
             const double er = Y + 1.402 * R, eg = Y - 0.344136 * B - 0.714136 * R, eb = Y + 1.772 * B;
             const uint32_t p = out[size_t(py) * 32 + size_t(px)];
-            auto dev = [](double e, int v) { return std::abs(int(std::floor(std::min(255.0, std::max(0.0, e)) + 0.5)) - v); };
+            auto dev = [](double e, int v) {
+                return std::abs(int(std::floor(std::min(255.0, std::max(0.0, e)) + 0.5)) - v);
+            };
             worst = std::max({worst, dev(er, px_r(p)), dev(eg, px_g(p)), dev(eb, px_b(p))});
             if (px >= 16 && p != out[size_t(py) * 32 + size_t(px - 16)]) same_mcu = false;
         }
@@ -390,7 +400,8 @@ SILVER_TEST(video_convert_files) {
             const AviStream& ca = m.avi().streams[size_t(m.audio_stream())];
             const AviStream& oa = orig.streams[1];
             const auto ch = audio_hash(conv_file.view(), ca), oh = audio_hash(orig_file.view(), oa);
-            std::snprintf(buf, sizeof buf, "%s: Ton IMA ADPCM %u Hz, %llu Abtastpunkte, gleich dem Original (%zu statt %zu Blöcke)",
+            std::snprintf(buf, sizeof buf,
+                          "%s: Ton IMA ADPCM %u Hz, %llu Abtastpunkte, gleich dem Original (%zu statt %zu Blöcke)",
                           f.name, ca.sample_rate, (unsigned long long)ch.first, ca.chunks.size(), oa.chunks.size());
             check(ca.wave_format == 0x11 && ca.sample_rate == oa.sample_rate && ch == oh, buf);
         } catch (const std::exception& e) {
@@ -410,13 +421,34 @@ struct Reference {
     uint8_t mean[8][3];  // Felder zeilenweise
 };
 const Reference kReference[] = {
-    {"intro", 75, {{42, 48, 38}, {58, 57, 34}, {20, 18, 14}, {21, 21, 15}, {40, 49, 43}, {42, 51, 42}, {19, 18, 16}, {18, 17, 12}}},
-    {"intro", 2500, {{6, 15, 20}, {7, 15, 20}, {7, 15, 20}, {6, 15, 20}, {10, 19, 24}, {10, 20, 25}, {10, 20, 25}, {9, 19, 24}}},
-    {"intro", 5454, {{66, 59, 45}, {61, 54, 42}, {31, 24, 17}, {21, 21, 17}, {52, 46, 22}, {54, 49, 25}, {56, 52, 27}, {36, 36, 23}}},
-    {"intro", 10800, {{88, 1, 1}, {39, 17, 25}, {52, 3, 4}, {94, 1, 1}, {58, 1, 1}, {19, 17, 25}, {39, 0, 1}, {60, 1, 1}}},
-    {"info", 92, {{248, 248, 248}, {205, 205, 205}, {223, 223, 223}, {253, 253, 253}, {253, 253, 253}, {251, 251, 251}, {250, 250, 250}, {253, 253, 253}}},
-    {"out2", 716, {{19, 32, 34}, {16, 21, 22}, {7, 6, 5}, {6, 5, 3}, {10, 14, 15}, {13, 19, 21}, {13, 17, 19}, {7, 6, 4}}},
-    {"outcomp", 441, {{44, 47, 28}, {50, 58, 41}, {52, 63, 44}, {35, 39, 20}, {29, 32, 14}, {31, 38, 20}, {27, 33, 16}, {28, 32, 14}}},
+    {"intro",
+     75,
+     {{42, 48, 38}, {58, 57, 34}, {20, 18, 14}, {21, 21, 15}, {40, 49, 43}, {42, 51, 42}, {19, 18, 16}, {18, 17, 12}}},
+    {"intro",
+     2500,
+     {{6, 15, 20}, {7, 15, 20}, {7, 15, 20}, {6, 15, 20}, {10, 19, 24}, {10, 20, 25}, {10, 20, 25}, {9, 19, 24}}},
+    {"intro",
+     5454,
+     {{66, 59, 45}, {61, 54, 42}, {31, 24, 17}, {21, 21, 17}, {52, 46, 22}, {54, 49, 25}, {56, 52, 27}, {36, 36, 23}}},
+    {"intro",
+     10800,
+     {{88, 1, 1}, {39, 17, 25}, {52, 3, 4}, {94, 1, 1}, {58, 1, 1}, {19, 17, 25}, {39, 0, 1}, {60, 1, 1}}},
+    {"info",
+     92,
+     {{248, 248, 248},
+      {205, 205, 205},
+      {223, 223, 223},
+      {253, 253, 253},
+      {253, 253, 253},
+      {251, 251, 251},
+      {250, 250, 250},
+      {253, 253, 253}}},
+    {"out2",
+     716,
+     {{19, 32, 34}, {16, 21, 22}, {7, 6, 5}, {6, 5, 3}, {10, 14, 15}, {13, 19, 21}, {13, 17, 19}, {7, 6, 4}}},
+    {"outcomp",
+     441,
+     {{44, 47, 28}, {50, 58, 41}, {52, 63, 44}, {35, 39, 20}, {29, 32, 14}, {31, 38, 20}, {27, 33, 16}, {28, 32, 14}}},
 };
 
 }  // namespace

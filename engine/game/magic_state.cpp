@@ -57,7 +57,8 @@ public:
     }
     size_t count(size_t min_bytes) {
         const uint32_t n = u32();
-        if (n > r_.remaining() / (min_bytes ? min_bytes : 1)) throw std::runtime_error("Magie im Spielstand: Anzahl unplausibel");
+        if (n > r_.remaining() / (min_bytes ? min_bytes : 1))
+            throw std::runtime_error("Magie im Spielstand: Anzahl unplausibel");
         return n;
     }
     size_t remaining() const { return r_.remaining(); }

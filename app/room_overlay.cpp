@@ -14,7 +14,9 @@
 namespace silver {
 namespace {
 
-uint32_t blend(uint32_t a, uint32_t b) { return ((a >> 1) & 0x7f7f7f) + ((b >> 1) & 0x7f7f7f); }
+uint32_t blend(uint32_t a, uint32_t b) {
+    return ((a >> 1) & 0x7f7f7f) + ((b >> 1) & 0x7f7f7f);
+}
 
 // Liang-Barsky: schneidet die Strecke auf [0, w) x [0, h). false, wenn nichts übrig bleibt.
 bool clip(float& x0, float& y0, float& x1, float& y1, float w, float h) {
@@ -28,8 +30,10 @@ bool clip(float& x0, float& y0, float& x1, float& y1, float w, float h) {
             continue;
         }
         const float t = q[i] / p[i];
-        if (p[i] < 0) t0 = std::max(t0, t);
-        else t1 = std::min(t1, t);
+        if (p[i] < 0)
+            t0 = std::max(t0, t);
+        else
+            t1 = std::min(t1, t);
         if (t0 > t1) return false;
     }
     const float ax = x0 + t0 * dx, ay = y0 + t0 * dy;

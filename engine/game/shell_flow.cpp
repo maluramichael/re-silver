@@ -59,21 +59,38 @@ void ShellFlow::movie_finished() {
 
 void ShellFlow::escape() {
     switch (state_) {
-    case State::Movie: movie_finished(); break;
-    case State::Playing: go(State::GameMenu); break;
-    case State::GameMenu: go(State::Playing); break;
-    default: back(); break;
+        case State::Movie:
+            movie_finished();
+            break;
+        case State::Playing:
+            go(State::GameMenu);
+            break;
+        case State::GameMenu:
+            go(State::Playing);
+            break;
+        default:
+            back();
+            break;
     }
 }
 
 void ShellFlow::back() {
     switch (state_) {
-    case State::MainLoad:
-    case State::MainOptions: go(State::MainMenu); break;
-    case State::GameSave: go(save_from_chronicler_ ? State::Playing : State::GameMenu); break;
-    case State::GameLoad: go(load_return_); break;
-    case State::GameOptions: go(State::GameMenu); break;
-    default: break;
+        case State::MainLoad:
+        case State::MainOptions:
+            go(State::MainMenu);
+            break;
+        case State::GameSave:
+            go(save_from_chronicler_ ? State::Playing : State::GameMenu);
+            break;
+        case State::GameLoad:
+            go(load_return_);
+            break;
+        case State::GameOptions:
+            go(State::GameMenu);
+            break;
+        default:
+            break;
     }
 }
 
@@ -86,22 +103,25 @@ void ShellFlow::new_game() {
 
 void ShellFlow::open_load() {
     switch (state_) {
-    case State::MainMenu:
-        load_return_ = State::MainMenu;
-        go(State::MainLoad);
-        break;
-    case State::GameMenu:
-    case State::GameOver:
-        load_return_ = state_;
-        go(State::GameLoad);
-        break;
-    default: break;
+        case State::MainMenu:
+            load_return_ = State::MainMenu;
+            go(State::MainLoad);
+            break;
+        case State::GameMenu:
+        case State::GameOver:
+            load_return_ = state_;
+            go(State::GameLoad);
+            break;
+        default:
+            break;
     }
 }
 
 void ShellFlow::open_options() {
-    if (state_ == State::MainMenu) go(State::MainOptions);
-    else if (state_ == State::GameMenu) go(State::GameOptions);
+    if (state_ == State::MainMenu)
+        go(State::MainOptions);
+    else if (state_ == State::GameMenu)
+        go(State::GameOptions);
 }
 
 void ShellFlow::open_save() {
@@ -180,17 +200,28 @@ void ShellFlow::game_completed() {
 
 const char* state_name(ShellFlow::State s) {
     switch (s) {
-    case ShellFlow::State::Movie: return "Film";
-    case ShellFlow::State::MainMenu: return "Hauptmenü";
-    case ShellFlow::State::MainLoad: return "Laden (Hauptmenü)";
-    case ShellFlow::State::MainOptions: return "Optionen (Hauptmenü)";
-    case ShellFlow::State::Playing: return "Spiel";
-    case ShellFlow::State::GameMenu: return "Spielmenü";
-    case ShellFlow::State::GameSave: return "Speichern";
-    case ShellFlow::State::GameLoad: return "Laden (Spiel)";
-    case ShellFlow::State::GameOptions: return "Optionen (Spiel)";
-    case ShellFlow::State::GameOver: return "Gruppe besiegt";
-    case ShellFlow::State::Quit: return "Ende";
+        case ShellFlow::State::Movie:
+            return "Film";
+        case ShellFlow::State::MainMenu:
+            return "Hauptmenü";
+        case ShellFlow::State::MainLoad:
+            return "Laden (Hauptmenü)";
+        case ShellFlow::State::MainOptions:
+            return "Optionen (Hauptmenü)";
+        case ShellFlow::State::Playing:
+            return "Spiel";
+        case ShellFlow::State::GameMenu:
+            return "Spielmenü";
+        case ShellFlow::State::GameSave:
+            return "Speichern";
+        case ShellFlow::State::GameLoad:
+            return "Laden (Spiel)";
+        case ShellFlow::State::GameOptions:
+            return "Optionen (Spiel)";
+        case ShellFlow::State::GameOver:
+            return "Gruppe besiegt";
+        case ShellFlow::State::Quit:
+            return "Ende";
     }
     return "?";
 }

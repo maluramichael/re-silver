@@ -11,7 +11,9 @@ constexpr int kGridX = 260, kGridY = 96, kCell = 40, kCols = 8, kRows = 6;
 
 InventoryWindow::InventoryWindow(const UiAssets& assets) : assets_(assets) {}
 
-Rect InventoryWindow::cell(int i) const { return {kGridX + (i % kCols) * kCell, kGridY + (i / kCols) * kCell, kCell, kCell}; }
+Rect InventoryWindow::cell(int i) const {
+    return {kGridX + (i % kCols) * kCell, kGridY + (i / kCols) * kCell, kCell, kCell};
+}
 
 int InventoryWindow::item_at(int x, int y, size_t count) const {
     if (x < kGridX || y < kGridY) return -1;
@@ -78,7 +80,8 @@ void InventoryWindow::draw(Surface& s, const PartyView& party) const {
     // rechts: Raster der Gegenstände
     for (int i = 0; i < kCols * kRows; ++i) {
         Rect c = cell(i);
-        shade_rect(s, Rect{c.x + 1, c.y + 1, c.w - 2, c.h - 2}, i == hover_ ? 0x806030 : 0x000000, i == hover_ ? 90 : 70);
+        shade_rect(s, Rect{c.x + 1, c.y + 1, c.w - 2, c.h - 2}, i == hover_ ? 0x806030 : 0x000000,
+                   i == hover_ ? 90 : 70);
         if (size_t(i) >= party.inventory.size()) continue;
         const ItemView& it = party.inventory[size_t(i)];
         if (it.icon.valid()) assets_.sprites(it.icon.sheet).draw(s, pal, it.icon.frame, c.x + c.w / 2, c.y + c.h / 2);

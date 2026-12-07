@@ -9,7 +9,7 @@ namespace silver {
 class GameData;
 struct CharacterInfo;
 struct GameDatabase;
-}
+}  // namespace silver
 
 namespace silver::game {
 
@@ -33,29 +33,29 @@ namespace silver::game {
 // Gehen, Laufen, Werte und Figurnummer von dort (provisional = false, info zeigt auf den Datenbankeintrag); die
 // Heuristik oben bleibt der Rückfall für Kennungen ohne Datenbankeintrag.
 struct AnimationSet {
-    bool provisional = true;   // true: nur Heuristik, false: aus engine/gamedata
+    bool provisional = true;                      // true: nur Heuristik, false: aus engine/gamedata
     const silver::CharacterInfo* info = nullptr;  // Datenbankeintrag, nullptr ohne
-    int32_t char_handle = 0;   // Figurnummer aus charstat.sct (David 65536), 0 ohne Eintrag
-    std::string id;            // Kennung wie im Skript
-    std::string folder;        // chars/<folder>/, leer wenn nicht gefunden
-    std::string model;         // Pfad unter silver/, leer = unsichtbar (Gegenstände, unbekannte Figuren)
+    int32_t char_handle = 0;                      // Figurnummer aus charstat.sct (David 65536), 0 ohne Eintrag
+    std::string id;                               // Kennung wie im Skript
+    std::string folder;                           // chars/<folder>/, leer wenn nicht gefunden
+    std::string model;             // Pfad unter silver/, leer = unsichtbar (Gegenstände, unbekannte Figuren)
     std::string stand, walk, run;  // Pfade unter silver/, leer wenn nicht gefunden
     uint32_t stand_frames = 1, walk_frames = 1, run_frames = 1;  // letzte Bildnummer + 1
     // false: die Stehanimation hat in der Datei kein Schleifenkennzeichen (Kopf Wort 2, AnimInfo::loop). Dann bleibt
     // die Figur auf Bild 0 stehen, statt sie zu wiederholen (Truhe: Stehen = flipopen, die Deckelklappe, #3383).
     bool stand_loop = true;
-    float walk_speed = 7.6f;   // Raumeinheiten je Takt
+    float walk_speed = 7.6f;  // Raumeinheiten je Takt
     float run_speed = 15.0f;
-    int32_t hp = 0, mp = 0;    // aus dem Figurenskript, 0 wenn keins
+    int32_t hp = 0, mp = 0;                // aus dem Figurenskript, 0 wenn keins
     std::map<int, std::string> overrides;  // Ereignis -> Animationsname (Figurenskript)
 };
 
 // Kopfdaten einer ANM/AN2 für die Logik (ohne Spuren).
 struct AnimInfo {
     std::string path;
-    uint32_t frames = 1;       // letzte Bildnummer + 1
+    uint32_t frames = 1;  // letzte Bildnummer + 1
     bool loop = false;
-    float root_motion = 0;     // waagrechte Strecke von Knoten 0 je Bild (0 ohne Lagespur)
+    float root_motion = 0;  // waagrechte Strecke von Knoten 0 je Bild (0 ohne Lagespur)
 };
 
 // Lädt und merkt sich Figuren, Animationsköpfe und die allgemeine Tabelle. Ohne Fenster, deterministisch.

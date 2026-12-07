@@ -17,7 +17,7 @@
 namespace silver {
 class GameData;
 class ScriptVm;
-}
+}  // namespace silver
 
 namespace silver::game {
 
@@ -28,9 +28,9 @@ class MagicSystem;
 class CharScripts;
 class Generators;
 class CombatSystem;
-class Camp;   // game/camp.h
+class Camp;         // game/camp.h
 class CharHistory;  // game/char_history.h
-class Story;  // game/story.h: Raumwechsel aus Skripten, Karte, Filme, Spielende
+class Story;        // game/story.h: Raumwechsel aus Skripten, Karte, Filme, Spielende
 struct SceneChange;
 
 // Feste Taktrate der Logik (Begründung docs/module-spiel.md): ein Takt = ein Bild der Figurenanimationen =
@@ -45,39 +45,39 @@ enum class ActorState : uint8_t { Standing, Walking, Running, Action };
 
 // Eine Figur im Raum. Logik allein: Lage, Weg, Zustand, Animationsname und -bild; das Zeichnen liest das.
 struct Actor {
-    int32_t handle = 0;       // Kennung für die Skripte (nie 0)
-    int32_t handle_id = 0;    // Figurnummer der Skripte (David 65536, get_char_handle), sonst eigene Nummer
-    std::string id;           // Kennung wie in create_char ("HDAVID", "nimp")
+    int32_t handle = 0;                 // Kennung für die Skripte (nie 0)
+    int32_t handle_id = 0;              // Figurnummer der Skripte (David 65536, get_char_handle), sonst eigene Nummer
+    std::string id;                     // Kennung wie in create_char ("HDAVID", "nimp")
     const AnimationSet* set = nullptr;  // vorläufig (animation_set.h)
     bool hero = false;
     bool enemy = false;
-    bool gone = false;        // hat den Raum verlassen (char_exit_door), wird nach dem Takt entfernt
-    std::string stand_anim;   // Pfad unter silver/, leer = keiner
+    bool gone = false;       // hat den Raum verlassen (char_exit_door), wird nach dem Takt entfernt
+    std::string stand_anim;  // Pfad unter silver/, leer = keiner
     uint32_t stand_frames = 1;
-    std::string anim;         // laufende Animation (Pfad), leer = Ruhelage
+    std::string anim;  // laufende Animation (Pfad), leer = Ruhelage
     uint32_t anim_frames = 1;
-    float frame = 0;          // Bild der laufenden Animation
-    bool one_shot = false;    // play_char_anim: einmal, danach Stehen
+    float frame = 0;        // Bild der laufenden Animation
+    bool one_shot = false;  // play_char_anim: einmal, danach Stehen
 
     Vec3 position;
-    float yaw = 0;            // Grad, 0 = Blick nach +z, 90 = nach +x (Konvention der Szene)
-    std::vector<Vec3> path;   // Wegpunkte (Bodenpunkte), path_index = nächster
+    float yaw = 0;           // Grad, 0 = Blick nach +z, 90 = nach +x (Konvention der Szene)
+    std::vector<Vec3> path;  // Wegpunkte (Bodenpunkte), path_index = nächster
     size_t path_index = 0;
-    bool fly = false;         // gerade Linie ohne Laufnetz (fly_to_pos)
-    bool running = false;     // set_char_running / set_char_walking, Klick: Doppelklick
+    bool fly = false;      // gerade Linie ohne Laufnetz (fly_to_pos)
+    bool running = false;  // set_char_running / set_char_walking, Klick: Doppelklick
     ActorState state = ActorState::Standing;
-    int pending_exit = -1;    // läuft zu diesem Ausgang und geht hindurch
-    int32_t follow = 0;       // Kennung der Figur, der sie folgt (char_follow_char), 0 keine
+    int pending_exit = -1;       // läuft zu diesem Ausgang und geht hindurch
+    int32_t follow = 0;          // Kennung der Figur, der sie folgt (char_follow_char), 0 keine
     std::vector<int> waypoints;  // Indizes in die Wegpunktliste des Raums (add_waypoint_to_char)
     size_t waypoint_index = 0;
-    Vec3 move_dir;            // MoveDir dieses Takts
+    Vec3 move_dir;  // MoveDir dieses Takts
     bool move_dir_active = false;
 
     // Lebenspunkte: eine Quelle für Kampf, Magie, Gegenstände und HUD (Schaden und Heilung über game/damage.h bzw.
     // CombatSystem, gespiegelt im Objektfeld character_stats_p + 28). Magie: geführt von MagicSystem.
     int32_t hp = 0, hp_max = 0, mp = 0, mp_max = 0;
-    float time_scale = 1.0f;  // Zeitzauber (game/magic.h): Anteil von Geschwindigkeit und Animationstempo
-    int32_t shield = 0, shield_max = 0;              // Schildstärke (CombatSystem), 0 = kein Schild
+    float time_scale = 1.0f;             // Zeitzauber (game/magic.h): Anteil von Geschwindigkeit und Animationstempo
+    int32_t shield = 0, shield_max = 0;  // Schildstärke (CombatSystem), 0 = kein Schild
 
     // Kampf (engine/game/combat.h): hold = Einmal-Animation bleibt auf ihrem letzten Bild stehen (Tod), dead =
     // tot (zählt nicht mehr als im Raum), engaged = Kennung des Gegners, mit dem die Figur kämpft (Gefährten folgen
@@ -98,12 +98,12 @@ struct Actor {
 // Raumanimation (play_2d_anim, Funktion 160) an SMACKER_X/Y in Hintergrundpixeln (docs/module-video.md).
 struct RoomAnim {
     int32_t handle = 0;
-    std::string name;         // wie im Skript
-    std::string path;         // levels/<gebiet>/<raum>/<name>.smk
+    std::string name;  // wie im Skript
+    std::string path;  // levels/<gebiet>/<raum>/<name>.smk
     int x = 0, y = 0;
-    bool loop = false;        // zweites Argument ungleich 0 (vermutet "on_repeat")
+    bool loop = false;  // zweites Argument ungleich 0 (vermutet "on_repeat")
     int64_t start_tick = 0;
-    int frames = 0;           // aus dem SMK-Kopf
+    int frames = 0;  // aus dem SMK-Kopf
     double frame_ms = 100;
     // Viertes Argument von 160: Satz im Datenabschnitt, Wort 0 steuert (vermutet, gno/teleroom "teleseat": das Skript
     // setzt es auf 1 und wartet auf -1): 0 = wartet auf dem ersten Bild, 1 = spielt, die Logik schreibt -1, wenn eine
@@ -302,8 +302,8 @@ private:
     CombatSink null_combat_;
     ItemSink null_items_;
     DialogSink null_dialog_;
-    std::unique_ptr<CombatSink> own_combat_;   // CombatSystem, wenn kein Sink übergeben wurde
-    CombatSystem* combat_ = nullptr;           // own_combat_ oder ein übergebenes CombatSystem
+    std::unique_ptr<CombatSink> own_combat_;  // CombatSystem, wenn kein Sink übergeben wurde
+    CombatSystem* combat_ = nullptr;          // own_combat_ oder ein übergebenes CombatSystem
     MovieSink null_movie_;
     LevelTable levels_;
     CharacterLibrary chars_;
@@ -311,8 +311,8 @@ private:
     std::unique_ptr<GameApiImpl> api_;
     std::unique_ptr<DialogRunner> dialog_;
     std::unique_ptr<MagicSystem> magic_;
-std::unique_ptr<Generators> generators_;  // Gegnergeneratoren (164, 165, game/generators.h)
-std::unique_ptr<CharScripts> charscripts_;  // Befehlslisten der Figuren (263, 277, game/char_script.h)
+    std::unique_ptr<Generators> generators_;    // Gegnergeneratoren (164, 165, game/generators.h)
+    std::unique_ptr<CharScripts> charscripts_;  // Befehlslisten der Figuren (263, 277, game/char_script.h)
     std::unique_ptr<Story> story_;
     std::unique_ptr<Camp> camp_;
     std::unique_ptr<CharHistory> history_;

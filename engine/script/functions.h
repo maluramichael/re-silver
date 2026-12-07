@@ -21,13 +21,13 @@ enum class FunctionSource {
 
 struct FunctionInfo {
     uint16_t number;
-    const char* name;      // Katalogname oder fn_<nr>
-    int8_t args;           // Argumentzahl in allen Aufrufen der 461 Dateien (belegt), -1 wenn nie aufgerufen
-    int8_t catalog_args;   // Argumentzahl laut Katalog, -1 ohne Angabe
-    bool returns;          // Rückgabewert wird in mindestens einem Aufruf benutzt (belegt)
+    const char* name;     // Katalogname oder fn_<nr>
+    int8_t args;          // Argumentzahl in allen Aufrufen der 461 Dateien (belegt), -1 wenn nie aufgerufen
+    int8_t catalog_args;  // Argumentzahl laut Katalog, -1 ohne Angabe
+    bool returns;         // Rückgabewert wird in mindestens einem Aufruf benutzt (belegt)
     FunctionSource source;
-    FunctionGroup group;   // bei unbenannten vermutet
-    const char* params;    // Parametertext laut Katalog (leer ohne Angabe)
+    FunctionGroup group;  // bei unbenannten vermutet
+    const char* params;   // Parametertext laut Katalog (leer ohne Angabe)
 };
 
 // nullptr für Nummern ab kFunctionCount.

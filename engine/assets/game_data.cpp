@@ -37,7 +37,9 @@ void walk(const std::string& dir, const std::string& ext, std::vector<std::strin
 
 GameData::GameData(std::string root) : root_(std::move(root)) {}
 
-std::string GameData::path(const std::string& rel) const { return path_join(path_join(root_, "silver"), rel); }
+std::string GameData::path(const std::string& rel) const {
+    return path_join(path_join(root_, "silver"), rel);
+}
 
 std::string GameData::room_pak(const std::string& room) const {
     size_t slash = room.find_last_of("/\\");
@@ -71,7 +73,9 @@ std::vector<std::string> GameData::room_paks(const std::string& room) const {
     return out;
 }
 
-std::string GameData::fixed_palette() const { return path_join(root_, "fixed.pal"); }
+std::string GameData::fixed_palette() const {
+    return path_join(root_, "fixed.pal");
+}
 
 std::vector<std::string> GameData::find(const std::string& extension) const {
     std::vector<std::string> out;
@@ -85,7 +89,8 @@ std::vector<std::string> list_rooms(const GameData& data) {
     const std::string base = lower(data.path("levels/"));
     for (const std::string& p : data.find("pak")) {
         std::string rel = lower(p).substr(base.size());
-        for (char& c : rel) if (c == '\\') c = '/';
+        for (char& c : rel)
+            if (c == '\\') c = '/';
         // gebiet/raum/raum.pak → gebiet/raum; mehrere PAK je Ordner (rep1.pak, rep2.pak) ergeben einen Raum.
         size_t last = rel.find_last_of('/');
         if (last != std::string::npos) rooms.push_back(rel.substr(0, last));

@@ -146,11 +146,13 @@ EffectStats draw_effects(Surface& s, const RoomScene& scene, int scroll_x, int s
         if (k <= 0.01f) continue;
         const float x0 = it.x - float(scroll_x) + float(fr.left) * k, y0 = it.y - float(scroll_y) + float(fr.top) * k;
         const int ix0 = std::max(0, int(std::floor(x0))), iy0 = std::max(0, int(std::floor(y0)));
-        const int ix1 = std::min(W - 1, int(std::ceil(x0 + float(w) * k))), iy1 = std::min(H - 1, int(std::ceil(y0 + float(h) * k)));
+        const int ix1 = std::min(W - 1, int(std::ceil(x0 + float(w) * k))),
+                  iy1 = std::min(H - 1, int(std::ceil(y0 + float(h) * k)));
         if (ix0 > ix1 || iy0 > iy1) continue;
-        const AlphaMap* am = (e.blend == EffectBlend::AlphaMap && maps && e.alpha_map >= 0 && size_t(e.alpha_map) < maps->size())
-                                 ? &(*maps)[size_t(e.alpha_map)]
-                                 : nullptr;
+        const AlphaMap* am =
+            (e.blend == EffectBlend::AlphaMap && maps && e.alpha_map >= 0 && size_t(e.alpha_map) < maps->size())
+                ? &(*maps)[size_t(e.alpha_map)]
+                : nullptr;
         const float inten = std::max(0.0f, std::min(1.0f, e.intensity));
         ++st.sprites;
         for (int y = iy0; y <= iy1; ++y) {

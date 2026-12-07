@@ -15,12 +15,12 @@ namespace silver::ui {
 // Einstellungen des Optionsmenüs (Handbuch S. 5, Beschriftungen aus global.eng). Die Spiellogik liest sie nach
 // MenuAction::SettingsChanged; Speichern ist ihre Sache ("Einstellungen werden automatisch gespeichert").
 struct MenuSettings {
-    int brightness = 50;              // BRIGHT, Schieber 0 bis 100
-    bool menu_auto_close = false;     // MENU_SET
-    bool energy_always = true;        // ENERGY: ALWAYS oder BATTLES
-    bool auto_change_weapons = true;  // AUTO_RAN
-    int dialogue = 2;                 // DIALOGUE: 0 COM_TEXT, 1 COM_SPE, 2 COM_D&S
-    bool left_hand_mouse = false;     // LFTMOUSE
+    int brightness = 50;                                            // BRIGHT, Schieber 0 bis 100
+    bool menu_auto_close = false;                                   // MENU_SET
+    bool energy_always = true;                                      // ENERGY: ALWAYS oder BATTLES
+    bool auto_change_weapons = true;                                // AUTO_RAN
+    int dialogue = 2;                                               // DIALOGUE: 0 COM_TEXT, 1 COM_SPE, 2 COM_D&S
+    bool left_hand_mouse = false;                                   // LFTMOUSE
     int sfx_volume = 100, music_volume = 100, speech_volume = 100;  // SFX_VOL, MUS_VOL, SPEC_VOL; ganz links = aus
 };
 

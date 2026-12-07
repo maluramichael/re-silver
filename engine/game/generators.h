@@ -13,7 +13,8 @@ struct Actor;
 // Gegnergeneratoren (Karte 3293): run_enemy_generator (164) und run_wandering_generator (165) mit den Abfragen
 // is_generator_finished (9), is_wandering_generator_finished (10), is_generator_active (290) und
 // is_wandering_generator_active (291). Aufbau der Skripte und Ablauf an der Original-Exe belegt (GOG 1.23: Einleser
-// 0x4c7760 und 0x4c7b70, Zustandsautomaten 0x4c8060 und 0x4c85d0, Abfragen 0x4c67d0 bis 0x4c9440; docs/module-kampf.md).
+// 0x4c7760 und 0x4c7b70, Zustandsautomaten 0x4c8060 und 0x4c85d0, Abfragen 0x4c67d0 bis 0x4c9440;
+// docs/module-kampf.md).
 //
 // Ein Generator liest sein Datenfeld einmal beim Aufruf (Wörter bis -1) und läuft dann je Takt als Zustandsautomat,
 // beginnend nach der Verzögerung. Feindgenerator: Wellen von Gegnern an Türen, Lagen oder im Ring um einen Helden, mit
@@ -26,8 +27,8 @@ public:
 
     int32_t run_enemy(int32_t script, int32_t delay);
     int32_t run_wandering(int32_t script, int32_t delay);
-    bool finished(int32_t handle) const;         // 9 (Feind) und 10 (Wanderer)
-    bool active(int32_t handle) const;           // 290 (Feind) und 291 (Wanderer)
+    bool finished(int32_t handle) const;  // 9 (Feind) und 10 (Wanderer)
+    bool active(int32_t handle) const;    // 290 (Feind) und 291 (Wanderer)
     void tick();
     void clear() { gens_.clear(), next_ = 1; }
     int count() const { return int(gens_.size()); }
@@ -44,23 +45,23 @@ private:
         int state = 0;
         int64_t start_tick = 0;
         // gelesenes Skript
-        int where = -1;                 // Op 0: 0 Türen, 1 Lagen, 2 Ring (-1 keine Angabe)
+        int where = -1;  // Op 0: 0 Türen, 1 Lagen, 2 Ring (-1 keine Angabe)
         std::vector<int> doors;
         std::vector<Vec3> points;
         int ring_min = 0, ring_max = 0;
-        int order = 0;                  // Op 8: 0 fest, 1 der Reihe nach, 2 zufällig
-        int waves = 1;                  // Op 1
-        std::vector<int> types;         // Op 1 (Feind) oder Op 12 (Wanderer)
-        int per_wave = 0;               // Op 2, 0 = Länge der Typliste
-        int start_mode = 0;             // Op 3
-        int target_kind = 0;            // Op 4: 0 Held, 1 Tür, 2 Ziellagen
+        int order = 0;           // Op 8: 0 fest, 1 der Reihe nach, 2 zufällig
+        int waves = 1;           // Op 1
+        std::vector<int> types;  // Op 1 (Feind) oder Op 12 (Wanderer)
+        int per_wave = 0;        // Op 2, 0 = Länge der Typliste
+        int start_mode = 0;      // Op 3
+        int target_kind = 0;     // Op 4: 0 Held, 1 Tür, 2 Ziellagen
         std::vector<Vec3> target_points;
-        int target_pick = 0;            // Op 9
-        int pause_kind = 0, pause_a = 0, pause_b = 0;  // Op 5
+        int target_pick = 0;                              // Op 9
+        int pause_kind = 0, pause_a = 0, pause_b = 0;     // Op 5
         int trigger = 0, trigger_n = 0, trigger_var = 0;  // Op 7
-        int percent = 100;              // Wanderer Op 18
-        int count_kind = -1, count_a = 0, count_b = 0;  // Wanderer Op 14
-        std::vector<std::vector<int>> conditions;       // Wanderer Op 17: {Art, Werte...}
+        int percent = 100;                                // Wanderer Op 18
+        int count_kind = -1, count_a = 0, count_b = 0;    // Wanderer Op 14
+        std::vector<std::vector<int>> conditions;         // Wanderer Op 17: {Art, Werte...}
         // Ablauf
         int wave = 0, rest = 0, slot = 0, pause = 0, cursor = 0, target_cursor = 0;
         uint32_t rng = 1;

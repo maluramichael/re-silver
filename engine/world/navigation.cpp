@@ -2,21 +2,33 @@
 
 #include <algorithm>
 #include <array>
-#include <cstddef>
-#include <map>
 #include <cmath>
+#include <cstddef>
 #include <limits>
+#include <map>
 #include <queue>
 
 namespace silver {
 namespace {
 
-Vec3 add(const Vec3& a, const Vec3& b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
-Vec3 sub(const Vec3& a, const Vec3& b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
-Vec3 mul(const Vec3& a, float s) { return {a.x * s, a.y * s, a.z * s}; }
-float dot(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-float len(const Vec3& a) { return std::sqrt(dot(a, a)); }
-Vec3 lerp(const Vec3& a, const Vec3& b, float t) { return add(a, mul(sub(b, a), t)); }
+Vec3 add(const Vec3& a, const Vec3& b) {
+    return {a.x + b.x, a.y + b.y, a.z + b.z};
+}
+Vec3 sub(const Vec3& a, const Vec3& b) {
+    return {a.x - b.x, a.y - b.y, a.z - b.z};
+}
+Vec3 mul(const Vec3& a, float s) {
+    return {a.x * s, a.y * s, a.z * s};
+}
+float dot(const Vec3& a, const Vec3& b) {
+    return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+float len(const Vec3& a) {
+    return std::sqrt(dot(a, a));
+}
+Vec3 lerp(const Vec3& a, const Vec3& b, float t) {
+    return add(a, mul(sub(b, a), t));
+}
 Vec3 normalize(const Vec3& a) {
     const float l = len(a);
     return l > 0 ? mul(a, 1.0f / l) : a;
@@ -26,10 +38,18 @@ Vec3 normalize(const Vec3& a) {
 struct P2 {
     float x = 0, z = 0;
 };
-P2 xz(const Vec3& v) { return {v.x, v.z}; }
-P2 sub2(P2 a, P2 b) { return {a.x - b.x, a.z - b.z}; }
-float cross2(P2 a, P2 b) { return a.x * b.z - a.z * b.x; }
-bool near2(P2 a, P2 b) { return std::fabs(a.x - b.x) < 1e-3f && std::fabs(a.z - b.z) < 1e-3f; }
+P2 xz(const Vec3& v) {
+    return {v.x, v.z};
+}
+P2 sub2(P2 a, P2 b) {
+    return {a.x - b.x, a.z - b.z};
+}
+float cross2(P2 a, P2 b) {
+    return a.x * b.z - a.z * b.x;
+}
+bool near2(P2 a, P2 b) {
+    return std::fabs(a.x - b.x) < 1e-3f && std::fabs(a.z - b.z) < 1e-3f;
+}
 
 // Abstand von p zur Strecke a-b in der Draufsicht, Fußpunkt-Parameter in t.
 float seg_dist2(P2 p, P2 a, P2 b, float& t) {
@@ -449,8 +469,10 @@ NavPath NavMesh::find_path(const Vec3& from_raw, const Vec3& to_raw) const {
         const P2 m{(a.x + b.x) * 0.5f, (a.z + b.z) * 0.5f};
         P2 dir = sub2(m, centroid(cells[i]));
         if (dir.x * dir.x + dir.z * dir.z < 1e-6f) dir = sub2(centroid(cells[i + 1]), m);
-        if (cross2(dir, sub2(a, m)) > 0) left[i + 1] = a, right[i + 1] = b;
-        else left[i + 1] = b, right[i + 1] = a;
+        if (cross2(dir, sub2(a, m)) > 0)
+            left[i + 1] = a, right[i + 1] = b;
+        else
+            left[i + 1] = b, right[i + 1] = a;
     }
 
     std::vector<std::pair<P2, size_t>> corners;  // Punkt und Kantennummer (0 = Start)
@@ -496,11 +518,14 @@ NavPath NavMesh::find_path(const Vec3& from_raw, const Vec3& to_raw) const {
         const size_t k = corners[c].second;
         const P2 p = corners[c].first;
         Vec3 v{p.x, 0, p.z};
-        if (k == 0) v = from;
-        else if (k == np - 1) v = to;
+        if (k == 0)
+            v = from;
+        else if (k == np - 1)
+            v = to;
         else {
             // Ecke auf der Kante zwischen den Dreiecken k-1 und k: bei Stufen der höhere Boden.
-            v.y = std::max(height_at(int(tris_[cells[k - 1]].floor), p.x, p.z), height_at(int(tris_[cells[k]].floor), p.x, p.z));
+            v.y = std::max(height_at(int(tris_[cells[k - 1]].floor), p.x, p.z),
+                           height_at(int(tris_[cells[k]].floor), p.x, p.z));
         }
         if (!path.points.empty() && len(sub(v, path.points.back())) < 1e-3f) continue;
         path.points.push_back(v);

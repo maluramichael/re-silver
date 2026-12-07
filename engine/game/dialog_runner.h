@@ -59,16 +59,16 @@ public:
     void enter_room(const std::string& room);
 
     // ---- Skriptseite ----
-    bool start(const std::string& event, const std::string& trigger);                   // 75
-    int32_t load_next(const std::string& event, const std::string& trigger);            // 110
+    bool start(const std::string& event, const std::string& trigger);                      // 75
+    int32_t load_next(const std::string& event, const std::string& trigger);               // 110
     void load_by_number(const std::string& event, const std::string& trigger, int32_t n);  // 269
-    void resume();                                                                      // 223
-    void abort();                                                                       // 210
-    void set_room_trigger(const std::string& trigger);                                  // 264
-    void set_char_trigger(int32_t actor, const std::string& trigger);                   // 268, leer = Raum
-    int32_t break_number() const { return break_; }                                     // 109
-    int32_t answer() const { return answer_; }                                          // 74
-    void clear_answer() { answer_ = -1; }                                               // 219
+    void resume();                                                                         // 223
+    void abort();                                                                          // 210
+    void set_room_trigger(const std::string& trigger);                                     // 264
+    void set_char_trigger(int32_t actor, const std::string& trigger);                      // 268, leer = Raum
+    int32_t break_number() const { return break_; }                                        // 109
+    int32_t answer() const { return answer_; }                                             // 74
+    void clear_answer() { answer_ = -1; }                                                  // 219
     // set_input_system (273) während eines laufenden Dialogs: gilt erst nach dem Dialog.
     void set_saved_input(int32_t v) { saved_input_ = v; }
 
@@ -78,7 +78,7 @@ public:
     bool can_talk(int32_t actor) const;
     void talk(int32_t actor);  // Command::Talk: hingehen, dann sprechen
     void cancel_talk() { pending_talk_ = 0; }
-    void next();               // Command::DialogNext: Zeile überspringen
+    void next();  // Command::DialogNext: Zeile überspringen
     void answer_question(bool yes);
     void choose_heroes(const std::vector<int32_t>& heroes);
     void close_trade();
@@ -94,7 +94,7 @@ public:
     bool blocks_input() const { return phase_ != DialogPhase::None && phase_ != DialogPhase::Break; }
     const ui::DialogScript& script() const { return script_; }
     size_t step() const { return step_; }
-    const ui::DialogStep* line() const;     // aktuelle Antwort, sonst nullptr
+    const ui::DialogStep* line() const;  // aktuelle Antwort, sonst nullptr
     const std::string& speech_path() const { return speech_path_; }
     int32_t speech_ticks() const { return speech_ticks_; }
     int64_t line_start() const { return line_start_; }
@@ -134,14 +134,14 @@ private:
     GameSession& s_;
     DialogCodes codes_;
     Source room_, global_;
-    std::map<std::string, int32_t> topics_;          // "EREIGNIS:AUSLÖSER" -> Thema
-    std::map<int32_t, std::string> char_triggers_;   // Figur -> Auslöser (268)
-    std::string room_trigger_ = "NULL";               // 264
+    std::map<std::string, int32_t> topics_;         // "EREIGNIS:AUSLÖSER" -> Thema
+    std::map<int32_t, std::string> char_triggers_;  // Figur -> Auslöser (268)
+    std::string room_trigger_ = "NULL";             // 264
     std::map<std::string, int32_t> durations_;
 
     DialogPhase phase_ = DialogPhase::None;
     ui::DialogScript script_;
-    std::string folder_;          // Ordner der ENG des laufenden Dialogs (Sprachdateien)
+    std::string folder_;  // Ordner der ENG des laufenden Dialogs (Sprachdateien)
     size_t step_ = 0;
     int32_t break_ = 0;
     int32_t answer_ = -1;

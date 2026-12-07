@@ -65,57 +65,58 @@ SpriteImage decode_sprite(const SpriteSheet& sheet, size_t index) {
     ByteReader r(f.data);
 
     switch (sheet.format) {
-    case SpriteFormat::Rle: {
-        if (r.u16() != f.width || r.u16() != f.height) throw std::runtime_error("SPR: Bildmaße im Lauflängenteil weichen ab");
-        for (int y = 0; y < f.height; ++y) {
-            size_t row_bytes = r.u16();
-            size_t x = 0;
-            const size_t row = size_t(y) * f.width;
-            while (row_bytes > 0) {
-                int8_t n = int8_t(r.u8());
-                --row_bytes;
-                size_t len = n < 0 ? size_t(-n) : size_t(n);
-                if (x + len > size_t(f.width)) throw std::runtime_error("SPR: Lauf über den Zeilenrand");
-                if (n >= 0) {
-                    if (len > row_bytes) throw std::runtime_error("SPR: Zeile kürzer als ihr Lauf");
-                    for (size_t i = 0; i < len; ++i) {
-                        out.image.pixels[row + x + i] = r.u8();
-                        out.opaque[row + x + i] = 1;
+        case SpriteFormat::Rle: {
+            if (r.u16() != f.width || r.u16() != f.height)
+                throw std::runtime_error("SPR: Bildmaße im Lauflängenteil weichen ab");
+            for (int y = 0; y < f.height; ++y) {
+                size_t row_bytes = r.u16();
+                size_t x = 0;
+                const size_t row = size_t(y) * f.width;
+                while (row_bytes > 0) {
+                    int8_t n = int8_t(r.u8());
+                    --row_bytes;
+                    size_t len = n < 0 ? size_t(-n) : size_t(n);
+                    if (x + len > size_t(f.width)) throw std::runtime_error("SPR: Lauf über den Zeilenrand");
+                    if (n >= 0) {
+                        if (len > row_bytes) throw std::runtime_error("SPR: Zeile kürzer als ihr Lauf");
+                        for (size_t i = 0; i < len; ++i) {
+                            out.image.pixels[row + x + i] = r.u8();
+                            out.opaque[row + x + i] = 1;
+                        }
+                        row_bytes -= len;
                     }
-                    row_bytes -= len;
+                    x += len;
                 }
-                x += len;
             }
+            break;
         }
-        break;
-    }
-    case SpriteFormat::Masked: {
-        size_t mask_size = r.u16();
-        for (int y = 0; y < f.height; ++y) {
-            size_t runs = r.u16();
-            size_t x = 0;
-            const size_t row = size_t(y) * f.width;
-            for (size_t k = 0; k < runs; ++k) {
-                int8_t n = int8_t(r.u8());
-                size_t len = n < 0 ? size_t(-n) : size_t(n);
-                if (x + len > size_t(f.width)) throw std::runtime_error("SPR: Maskenlauf über den Zeilenrand");
-                if (n >= 0)
-                    for (size_t i = 0; i < len; ++i) out.opaque[row + x + i] = 1;
-                x += len;
+        case SpriteFormat::Masked: {
+            size_t mask_size = r.u16();
+            for (int y = 0; y < f.height; ++y) {
+                size_t runs = r.u16();
+                size_t x = 0;
+                const size_t row = size_t(y) * f.width;
+                for (size_t k = 0; k < runs; ++k) {
+                    int8_t n = int8_t(r.u8());
+                    size_t len = n < 0 ? size_t(-n) : size_t(n);
+                    if (x + len > size_t(f.width)) throw std::runtime_error("SPR: Maskenlauf über den Zeilenrand");
+                    if (n >= 0)
+                        for (size_t i = 0; i < len; ++i) out.opaque[row + x + i] = 1;
+                    x += len;
+                }
             }
+            if (r.pos() != mask_size) throw std::runtime_error("SPR: Maskengröße passt nicht");
+            for (size_t i = 0; i < count; ++i) out.image.pixels[i] = r.u8();
+            out.trailer = f.data.from(r.pos());
+            r.skip(r.remaining());
+            break;
         }
-        if (r.pos() != mask_size) throw std::runtime_error("SPR: Maskengröße passt nicht");
-        for (size_t i = 0; i < count; ++i) out.image.pixels[i] = r.u8();
-        out.trailer = f.data.from(r.pos());
-        r.skip(r.remaining());
-        break;
-    }
-    case SpriteFormat::Plain:
-        for (size_t i = 0; i < count; ++i) {
-            out.image.pixels[i] = r.u8();
-            out.opaque[i] = 1;
-        }
-        break;
+        case SpriteFormat::Plain:
+            for (size_t i = 0; i < count; ++i) {
+                out.image.pixels[i] = r.u8();
+                out.opaque[i] = 1;
+            }
+            break;
     }
     if (r.remaining() != 0) throw std::runtime_error("SPR: Bild " + std::to_string(index) + " hat Restbytes");
     return out;

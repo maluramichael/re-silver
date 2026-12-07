@@ -28,11 +28,11 @@ const char* const kOrbNames[kOrbCount] = {"Feuer", "Eis", "Leben", "Blitz", "Erd
 struct OrbVisual {
     SpriteLook missile;
     SpriteLook impact;
-    SpriteLook hand;          // Leuchten an der Hand beim Zaubern (equipfx)
+    SpriteLook hand;  // Leuchten an der Hand beim Zaubern (equipfx)
     const char* cast_sound;
     const char* hit_sound;
     const char* area_sound;
-    int area_table;           // FxTable oder -1
+    int area_table;  // FxTable oder -1
     int area_script;
 };
 
@@ -125,14 +125,20 @@ constexpr int64_t kAnimTicksPerLogicTick = 3;
 
 }  // namespace
 
-const char* orb_name(int orb) { return orb >= 0 && orb < kOrbCount ? kOrbNames[orb] : "?"; }
+const char* orb_name(int orb) {
+    return orb >= 0 && orb < kOrbCount ? kOrbNames[orb] : "?";
+}
 
 MagicSystem::MagicSystem(GameSession& s) : s_(s) {}
 MagicSystem::~MagicSystem() = default;
 
-const GameDatabase& MagicSystem::db() const { return database(s_.data()); }
+const GameDatabase& MagicSystem::db() const {
+    return database(s_.data());
+}
 
-const SpellInfo* MagicSystem::spell(int orb) const { return db().spell(orb); }
+const SpellInfo* MagicSystem::spell(int orb) const {
+    return db().spell(orb);
+}
 
 const CharStats* MagicSystem::stats(const Actor& a) const {
     if (!a.set || a.set->folder.empty()) return nullptr;
@@ -140,7 +146,9 @@ const CharStats* MagicSystem::stats(const Actor& a) const {
     return c && c->has_stats ? &c->stats : nullptr;
 }
 
-int64_t MagicSystem::now() const { return s_.ticks(); }
+int64_t MagicSystem::now() const {
+    return s_.ticks();
+}
 
 double MagicSystem::roll() {
     rng_ ^= rng_ << 13;
@@ -149,7 +157,9 @@ double MagicSystem::roll() {
     return double(rng_ >> 11) / double(1ull << 53);
 }
 
-HeroMagic& MagicSystem::magic_of(int32_t handle) { return heroes_[handle]; }
+HeroMagic& MagicSystem::magic_of(int32_t handle) {
+    return heroes_[handle];
+}
 
 const HeroMagic* MagicSystem::hero(int32_t handle) const {
     auto it = heroes_.find(handle);
@@ -215,7 +225,9 @@ int MagicSystem::orb_uses(int orb) const {
     return it == uses_.end() ? 0 : it->second;
 }
 
-int MagicSystem::orb_max_level(int orb) const { return rules::orb_level(orb_uses(orb)); }
+int MagicSystem::orb_max_level(int orb) const {
+    return rules::orb_level(orb_uses(orb));
+}
 
 bool MagicSystem::equip(int32_t hero, int orb) {
     if (orb >= 0 && !has_orb(orb)) return false;
@@ -285,7 +297,8 @@ void MagicSystem::play_cast_anim(Actor& a, bool area) {
     const int event = area ? 131 : 96;
     std::string name;
     auto o = a.set->overrides.find(event);
-    if (o != a.set->overrides.end()) name = o->second;
+    if (o != a.set->overrides.end())
+        name = o->second;
     else {
         const std::map<int, std::string>& gen = s_.chars_.general_table();
         auto g = gen.find(event);
@@ -316,8 +329,10 @@ bool MagicSystem::cast(int32_t caster, bool area, int32_t target, const Vec3& po
     HeroMagic& h = magic_of(caster);
     if (now() < h.ready_tick) return false;
     if (!area && !target && std::fabs(point.x) + std::fabs(point.y) + std::fabs(point.z) < 0.001f) {
-        if (orb == 2) target = caster;  // Leben ohne Ziel: auf sich selbst
-        else return false;
+        if (orb == 2)
+            target = caster;  // Leben ohne Ziel: auf sich selbst
+        else
+            return false;
     }
     if (target && !s_.actor(target)) return false;
     const int c = cost(orb, lvl, area);
@@ -509,15 +524,20 @@ void MagicSystem::hit(const Projectile& p, const Vec3& at) {
         return;
     }
     std::vector<int32_t> targets;
-    if (p.target) targets.push_back(p.target);
+    if (p.target)
+        targets.push_back(p.target);
     else
         for (const auto& kv : s_.actors_)
-            if (kv.first != p.caster && !kv.second.gone && dist(kv.second.position + Vec3{0, kChestHeight, 0}, at) <= kProjectileHitRadius * 1.5f)
+            if (kv.first != p.caster && !kv.second.gone &&
+                dist(kv.second.position + Vec3{0, kChestHeight, 0}, at) <= kProjectileHitRadius * 1.5f)
                 targets.push_back(kv.first);
     for (int32_t t : targets) {
-        if (p.orb == 2) heal(p.caster, t, kLifeHeal[std::max(0, std::min(2, p.level))]);
-        else if (p.orb == 6) slow(t, p.level);
-        else damage(p.caster, t, p.orb, p.level, false);
+        if (p.orb == 2)
+            heal(p.caster, t, kLifeHeal[std::max(0, std::min(2, p.level))]);
+        else if (p.orb == 6)
+            slow(t, p.level);
+        else
+            damage(p.caster, t, p.orb, p.level, false);
     }
 }
 
@@ -556,13 +576,17 @@ void MagicSystem::area_effect(int32_t caster, int orb, int level, const Vec3& ce
         }
     }
     for (int32_t h : hits) {
-        if (orb == 2) heal(caster, h, kLifeHeal[std::max(0, std::min(2, level))]);
-        else if (orb == 6) slow(h, level);
-        else damage(caster, h, orb, level, true);
+        if (orb == 2)
+            heal(caster, h, kLifeHeal[std::max(0, std::min(2, level))]);
+        else if (orb == 6)
+            slow(h, level);
+        else
+            damage(caster, h, orb, level, true);
     }
 }
 
-int32_t MagicSystem::add_sprite(const SpriteLook& l, const Vec3& pos, int32_t follow, bool loop, const std::string& source) {
+int32_t MagicSystem::add_sprite(const SpriteLook& l, const Vec3& pos, int32_t follow, bool loop,
+                                const std::string& source) {
     Effect fx;
     fx.handle = next_handle();
     fx.kind = Effect::Kind::Sprite;
@@ -627,7 +651,8 @@ int32_t MagicSystem::play_3d_fx(const std::string& name, const std::vector<Vec3>
     fx.source = "play_3d_fx " + name;
     effects_.push_back(fx);
     if (name != "SJET")  // gno/boilarea ruft SJET alle paar Sekunden
-        log_line("Takt %lld: play_3d_fx %s, %d Lagen, Zahl %d", (long long)now(), name.c_str(), int(points.size()), param);
+        log_line("Takt %lld: play_3d_fx %s, %d Lagen, Zahl %d", (long long)now(), name.c_str(), int(points.size()),
+                 param);
     return fx.handle;
 }
 
@@ -811,7 +836,8 @@ void MagicSystem::note_defeat(int32_t handle, bool animate) {
     if (a->set && !a->set->folder.empty()) {
         std::string name;
         auto o = a->set->overrides.find(38);  // Platz 38 "DieTwist" (Tod, docs/module-spieldaten.md)
-        if (o != a->set->overrides.end()) name = o->second;
+        if (o != a->set->overrides.end())
+            name = o->second;
         else {
             auto g = s_.chars_.general_table().find(38);
             if (g != s_.chars_.general_table().end()) name = g->second;
@@ -821,7 +847,7 @@ void MagicSystem::note_defeat(int32_t handle, bool animate) {
             a->path_index = 0;
             a->waypoints.clear();
             s_.set_anim(*a, info->path, info->frames, true);
-            a->stand_anim = info->path;          // nach dem Ende liegen bleiben
+            a->stand_anim = info->path;  // nach dem Ende liegen bleiben
             a->stand_frames = info->frames;
             len = int64_t(info->frames) + 60;  // danach noch 3 s liegen (eigene Wahl)
         }
@@ -855,8 +881,10 @@ void MagicSystem::tick() {
     // Zauber verlassen die Hand.
     std::vector<Pending> due;
     for (auto it = pending_.begin(); it != pending_.end();) {
-        if (t >= it->fire) due.push_back(*it), it = pending_.erase(it);
-        else ++it;
+        if (t >= it->fire)
+            due.push_back(*it), it = pending_.erase(it);
+        else
+            ++it;
     }
     for (const Pending& p : due) release(p);
 
@@ -867,8 +895,10 @@ void MagicSystem::tick() {
         bool alive = false;
         if (p.target) {
             const Vec3 d = actor_point(p.target, kChestHeight, alive);
-            if (alive && !defeated(p.target)) p.dest = d;
-            else if (p.target != p.caster) p.target = 0;  // Ziel weg: fliegt zum letzten Punkt
+            if (alive && !defeated(p.target))
+                p.dest = d;
+            else if (p.target != p.caster)
+                p.target = 0;  // Ziel weg: fliegt zum letzten Punkt
         }
         if (p.beam) {
             if (t - p.start == 1) hits.push_back({p, p.dest});
@@ -912,8 +942,10 @@ void MagicSystem::tick() {
     }
     for (auto it = effects_.begin(); it != effects_.end();) {
         const bool follow_gone = it->follow && (!s_.actor(it->follow) || s_.actor(it->follow)->gone);
-        if ((it->end >= 0 && t + 1 >= it->end) || follow_gone) it = effects_.erase(it);
-        else ++it;
+        if ((it->end >= 0 && t + 1 >= it->end) || follow_gone)
+            it = effects_.erase(it);
+        else
+            ++it;
     }
 
     // Besiegte Gegner verlassen nach der Todesanimation den Raum.
@@ -924,7 +956,8 @@ void MagicSystem::tick() {
             continue;
         }
         // Todesanimation am letzten Bild anhalten (sonst liefe sie als Standanimation wieder von vorn).
-        if (a->one_shot && a->frame + 1.0f >= float(a->anim_frames)) a->time_scale = 0, a->frame = float(a->anim_frames) - 1;
+        if (a->one_shot && a->frame + 1.0f >= float(a->anim_frames))
+            a->time_scale = 0, a->frame = float(a->anim_frames) - 1;
         if (t >= it->second) a->gone = true;
         ++it;
     }

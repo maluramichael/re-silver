@@ -30,7 +30,9 @@ void GameAudio::set_speed(int speed) {
     for (const auto& kv : loops_) start_entry(kv.first, kv.second.set, kv.second.number, true);
 }
 
-void GameAudio::set_running(bool running) { out_.set_hold(!running); }
+void GameAudio::set_running(bool running) {
+    out_.set_hold(!running);
+}
 
 void GameAudio::start(int32_t handle, const std::string& path, const SoundParams& p) {
     if (muted_) return;
@@ -74,8 +76,10 @@ void GameAudio::set_volume(int32_t handle, int32_t volume) {
 void GameAudio::play_music(const std::string& name) {
     music_ = name;
     if (muted_) return;
-    if (name.empty()) out_.stop_music();
-    else out_.play_music(name);
+    if (name.empty())
+        out_.stop_music();
+    else
+        out_.play_music(name);
 }
 
 void GameAudio::play_speech(int32_t handle, const std::string& path) {

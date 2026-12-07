@@ -45,15 +45,15 @@ LevelTable load_level_table(const GameData& data);  // levels/levels.sct
 // Ausgang eines Raums: eine Türfläche (Flag-Low-Byte 3) mit Ziel und zugehörigem Türsatz (world/room_walk.h).
 // Mehrere Türflächen können dieselbe Ausgangsnummer tragen (breite Ausgänge, z. B. haven/h_campbt).
 struct RoomExit {
-    int exit = 0;                 // Ausgangsnummer im Raum (Byte 3 untere 4 Bit)
-    int record = 0;               // Türsatz (Byte 3 obere 4 Bit), -1 wenn außerhalb der gespeicherten Sätze
-    uint32_t face = 0;            // Türfläche
+    int exit = 0;       // Ausgangsnummer im Raum (Byte 3 untere 4 Bit)
+    int record = 0;     // Türsatz (Byte 3 obere 4 Bit), -1 wenn außerhalb der gespeicherten Sätze
+    uint32_t face = 0;  // Türfläche
     int target_zone = 0, target_room = 0, target_exit = 0;
-    std::string target;           // "gebiet/raum", leer, wenn der Zielraum nicht in levels.sct steht
-    std::vector<Vec3> polygon;    // Türfläche in Weltkoordinaten
-    Vec3 center;                  // Mitte der Türfläche
-    Vec3 walk_to;                 // Punkt zum Hinlaufen: Mitte der Schwelle aus dem Türsatz (sonst Flächenmitte)
-    Vec3 beyond;                  // Punkt B des Türsatzes jenseits der Schwelle, Ziel von 43 (sonst walk_to)
+    std::string target;         // "gebiet/raum", leer, wenn der Zielraum nicht in levels.sct steht
+    std::vector<Vec3> polygon;  // Türfläche in Weltkoordinaten
+    Vec3 center;                // Mitte der Türfläche
+    Vec3 walk_to;               // Punkt zum Hinlaufen: Mitte der Schwelle aus dem Türsatz (sonst Flächenmitte)
+    Vec3 beyond;                // Punkt B des Türsatzes jenseits der Schwelle, Ziel von 43 (sonst walk_to)
 };
 
 std::vector<RoomExit> room_exits(const RoomGeometry& g, const RoomWalkData& w, const LevelTable& levels);
@@ -65,7 +65,7 @@ std::vector<RoomExit> room_exits(const RoomGeometry& g, const RoomWalkData& w, c
 struct Arrival {
     Vec3 start;
     Vec3 arrive;
-    Vec3 facing;                  // Blickrichtung beim Ankommen: waagrecht von start nach arrive
+    Vec3 facing;  // Blickrichtung beim Ankommen: waagrecht von start nach arrive
     int record = -1;
 };
 bool find_arrival(const RoomWalkData& w, int exit_number, Arrival& out);

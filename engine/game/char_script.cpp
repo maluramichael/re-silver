@@ -18,22 +18,36 @@ namespace {
 constexpr float kPi = 3.14159265358979f;
 
 // Anzahl der Operanden je Opcode, 0 bis 38 (Tabelle der Exe bei 0x6b8a00).
-const int kArgc[39] = {3, 1, 3, 2, 1, 1, 2, 0, 0, 1, 3, 2, 1, 3, 0, 0, 2, 3, 1, 0, 0, 1, 1, 0, 1, 1, 2, 0, 3, 1, 1, 3, 2, 4, 2, 0, 0, 1, 1};
+const int kArgc[39] = {3, 1, 3, 2, 1, 1, 2, 0, 0, 1, 3, 2, 1, 3, 0, 0, 2, 3, 1, 0,
+                       0, 1, 1, 0, 1, 1, 2, 0, 3, 1, 1, 3, 2, 4, 2, 0, 0, 1, 1};
 
 // Zustände des Interpreters (Nummern der Exe, 0x467ea0).
 enum State {
-    kInit = 0, kStart = 1, kPoll = 2,
+    kInit = 0,
+    kStart = 1,
+    kPoll = 2,
     // Gespräch (Opcode 9): der Angesprochene geht hin (4, 6) und wartet (3), der andere dreht sich (5, 9); dann macht
     // einer eine Geste (7, 10, 11), der andere antwortet (8, 12, 13, 14), 15 entscheidet über die nächste Runde.
-    kAnswer = 3, kInvited = 4, kWaiting = 5, kComing = 6, kSpeak = 7, kListen = 8, kTurning = 9, kSpeakWait = 10,
-    kSpeakAnim = 11, kListenWait = 12, kListenAnim = 13, kListened = 14, kSpoke = 15,
+    kAnswer = 3,
+    kInvited = 4,
+    kWaiting = 5,
+    kComing = 6,
+    kSpeak = 7,
+    kListen = 8,
+    kTurning = 9,
+    kSpeakWait = 10,
+    kSpeakAnim = 11,
+    kListenWait = 12,
+    kListenAnim = 13,
+    kListened = 14,
+    kSpoke = 15,
 };
 
 // Gesten der Gespräche (Zeichenketten der Exe bei 0x6b89a8 und 0x6b8958).
-const char* const kSpeakGestures[10] = {"gstqustn", "bravado", "fistshak", "angry", "talk15",
-                                        "talk15b", "talk15c", "talk15d", "talk15e", "ahem"};
-const char* const kReplyGestures[10] = {"no", "yes", "confused", "madlaugh", "emph_no",
-                                        "head_nod", "bigsigh", "what", "calmdown", "head_sad"};
+const char* const kSpeakGestures[10] = {"gstqustn", "bravado", "fistshak", "angry",   "talk15",
+                                        "talk15b",  "talk15c", "talk15d",  "talk15e", "ahem"};
+const char* const kReplyGestures[10] = {"no",       "yes",     "confused", "madlaugh", "emph_no",
+                                        "head_nod", "bigsigh", "what",     "calmdown", "head_sad"};
 
 float yaw_to(const Vec3& from, const Vec3& to, float fallback) {
     const float dx = to.x - from.x, dz = to.z - from.z;
@@ -48,9 +62,13 @@ float dist_xz(const Vec3& a, const Vec3& b) {
 
 }  // namespace
 
-int CharScripts::argc_of(int op) { return op >= 0 && op <= 38 ? kArgc[op] : -1; }
+int CharScripts::argc_of(int op) {
+    return op >= 0 && op <= 38 ? kArgc[op] : -1;
+}
 
-int CharScripts::read(const Entry& r, int idx) const { return s_.vm_->read_word(r.base, idx); }
+int CharScripts::read(const Entry& r, int idx) const {
+    return s_.vm_->read_word(r.base, idx);
+}
 
 void CharScripts::start(int32_t actor, int32_t list_address, bool restart) {
     if (!s_.vm_->is_data_address(list_address)) {
@@ -112,22 +130,26 @@ void CharScripts::tick() {
         if (r.bad || a->dead || a->engaged || (f && f->list_off)) continue;
         if (s_.dialog().active() && s_.dialog().partner() == r.actor) continue;
         switch (r.state) {
-        case kInit:
-            r.base = r.head, r.pc = 0, r.index = -1, r.partner = 0;
-            r.state = kStart;
-            break;
-        case kStart:
-            if (start_op(r, *a) && r.state == kStart) r.state = kPoll;
-            break;
-        case kPoll:
-            if (poll_op(r, *a)) r.state = kStart;
-            break;
-        default: talk(r, *a); break;
+            case kInit:
+                r.base = r.head, r.pc = 0, r.index = -1, r.partner = 0;
+                r.state = kStart;
+                break;
+            case kStart:
+                if (start_op(r, *a) && r.state == kStart) r.state = kPoll;
+                break;
+            case kPoll:
+                if (poll_op(r, *a)) r.state = kStart;
+                break;
+            default:
+                talk(r, *a);
+                break;
         }
     }
 }
 
-void CharScripts::advance(Entry& r) const { r.pc += std::max(0, argc_of(read(r, r.pc))) + 1; }
+void CharScripts::advance(Entry& r) const {
+    r.pc += std::max(0, argc_of(read(r, r.pc))) + 1;
+}
 
 bool CharScripts::idle(const Actor& a) const {
     const Fighter* f = s_.combat() ? s_.combat()->fighter(a.handle) : nullptr;
@@ -180,130 +202,188 @@ bool CharScripts::start_op(Entry& r, Actor& a) {
     const Fighter* f = s_.combat() ? s_.combat()->fighter(r.actor) : nullptr;
 
     switch (op) {
-    // Ohne Weg bleibt die Anweisung stehen, die Exe versucht es weiter (0x467a40).
-    case 0: return walk(r, a, point(0), false);
-    case 10: return walk(r, a, point(0), true);
-    case 29: {
-        const Actor* t = s_.find(var(0));
-        return t ? walk(r, a, t->position, false) : skip();
-    }
-    case 13: case 17: case 31: {  // Punkt aus dem Feld
-        const int n = std::max(1, arg(0));
-        r.index = arg(2) == 0 ? roll(r, 0, n) : (r.index + 1) % n;
-        if (!s_.vm_->is_data_address(arg(1))) return skip();
-        const int32_t at = arg(1) + r.index * 12;
-        if (op == 31) {
-            call(29, {r.actor, at});
+        // Ohne Weg bleibt die Anweisung stehen, die Exe versucht es weiter (0x467a40).
+        case 0:
+            return walk(r, a, point(0), false);
+        case 10:
+            return walk(r, a, point(0), true);
+        case 29: {
+            const Actor* t = s_.find(var(0));
+            return t ? walk(r, a, t->position, false) : skip();
+        }
+        case 13:
+        case 17:
+        case 31: {  // Punkt aus dem Feld
+            const int n = std::max(1, arg(0));
+            r.index = arg(2) == 0 ? roll(r, 0, n) : (r.index + 1) % n;
+            if (!s_.vm_->is_data_address(arg(1))) return skip();
+            const int32_t at = arg(1) + r.index * 12;
+            if (op == 31) {
+                call(29, {r.actor, at});
+                return true;
+            }
+            const Vec3 p{float(s_.vm_->read_word(at, 0)), float(s_.vm_->read_word(at, 1)),
+                         float(s_.vm_->read_word(at, 2))};
+            return walk(r, a, p, op == 13);
+        }
+        case 1: {
+            if (const Actor* t = s_.find(var(0))) a.yaw = yaw_to(a.position, t->position, a.yaw);
             return true;
         }
-        const Vec3 p{float(s_.vm_->read_word(at, 0)), float(s_.vm_->read_word(at, 1)), float(s_.vm_->read_word(at, 2))};
-        return walk(r, a, p, op == 13);
-    }
-    case 1: {
-        if (const Actor* t = s_.find(var(0))) a.yaw = yaw_to(a.position, t->position, a.yaw);
-        return true;
-    }
-    case 2:
-        a.yaw = yaw_to(a.position, point(0), a.yaw);
-        return true;
-    case 3: return play(a, s_.vm_->read_string(arg(0))) || skip();
-    case 5: r.count = arg(0); return true;
-    case 11: r.count = roll(r, arg(0), arg(1) + 1); return true;
-    case 28:
-        if (!idle(a)) return false;
-        r.count = std::max(1, arg(1));
-        return play(a, s_.vm_->read_string(arg(0))) || skip();
-    case 9: {
-        r.rounds = roll(r, 3, 9);
-        const auto it = runs_.find(var(0));
-        const Actor* t = s_.find(var(0));
-        if (t && !t->dead && it != runs_.end() && it->first != r.actor) {
-            it->second.state = kInvited;
-            it->second.partner = r.actor;
-            r.partner = it->first;
-            r.state = kWaiting;
-            advance(r);
+        case 2:
+            a.yaw = yaw_to(a.position, point(0), a.yaw);
+            return true;
+        case 3:
+            return play(a, s_.vm_->read_string(arg(0))) || skip();
+        case 5:
+            r.count = arg(0);
+            return true;
+        case 11:
+            r.count = roll(r, arg(0), arg(1) + 1);
+            return true;
+        case 28:
+            if (!idle(a)) return false;
+            r.count = std::max(1, arg(1));
+            return play(a, s_.vm_->read_string(arg(0))) || skip();
+        case 9: {
+            r.rounds = roll(r, 3, 9);
+            const auto it = runs_.find(var(0));
+            const Actor* t = s_.find(var(0));
+            if (t && !t->dead && it != runs_.end() && it->first != r.actor) {
+                it->second.state = kInvited;
+                it->second.partner = r.actor;
+                r.partner = it->first;
+                r.state = kWaiting;
+                advance(r);
+            }
+            return true;
         }
-        return true;
-    }
-    case 12: call(226, {r.actor, arg(0), 10000}); return true;
-    case 14: a.running = false; return true;
-    case 15: a.running = true; return true;
-    case 16:
-        if (s_.vm_->is_data_address(arg(0))) s_.vm_->write_word(arg(0), 0, arg(1));
-        return true;
-    case 18: call(30, {r.actor, var(0)}); return true;
-    case 19: case 20: {
-        const int32_t marks = s_.vars_.object_field(r.actor, GameVars::kObject, GameVars::kObjectMarks);
-        s_.vars_.set_object_field(r.actor, GameVars::kObject, GameVars::kObjectMarks,
-                                  op == 19 ? marks | GameVars::kObjectHidden : marks & ~GameVars::kObjectHidden);
-        return true;
-    }
-    case 21: call(229, {r.actor, var(0)}); return true;
-    case 22: call(253, {r.actor, var(0)}); return true;
-    case 23: case 36:
-        if (!f || !f->target) return false;  // wartet auf ein Ziel
-        call(op == 23 ? 30 : 28, {r.actor, f->target});
-        return true;
-    case 24: call(80, {r.actor, arg(0)}); return true;
-    case 25: call(71, {r.actor, arg(0)}); return true;
-    case 26: call(260, {r.actor, arg(0), arg(1)}); return true;
-    case 27: call(41, {r.actor}); return true;
-    case 30: call(81, {r.actor, arg(0)}); return true;
-    case 32: call(75, {arg(0), arg(1)}); return true;
-    case 33: call(236, {arg(0), arg(1), arg(2), arg(3)}); return true;
-    case 34: call(149, {r.actor, arg(0), arg(1)}); return true;
-    case 35:
-        if (!a.hero) a.gone = true;
-        return true;
-    case 37: call(202, {r.actor, var(0), 0}); return true;
-    case 38: call(20, {r.actor, arg(0)}); return true;
-    default: return true;  // 4, 6, 7, 8: nur die Abfrage
+        case 12:
+            call(226, {r.actor, arg(0), 10000});
+            return true;
+        case 14:
+            a.running = false;
+            return true;
+        case 15:
+            a.running = true;
+            return true;
+        case 16:
+            if (s_.vm_->is_data_address(arg(0))) s_.vm_->write_word(arg(0), 0, arg(1));
+            return true;
+        case 18:
+            call(30, {r.actor, var(0)});
+            return true;
+        case 19:
+        case 20: {
+            const int32_t marks = s_.vars_.object_field(r.actor, GameVars::kObject, GameVars::kObjectMarks);
+            s_.vars_.set_object_field(r.actor, GameVars::kObject, GameVars::kObjectMarks,
+                                      op == 19 ? marks | GameVars::kObjectHidden : marks & ~GameVars::kObjectHidden);
+            return true;
+        }
+        case 21:
+            call(229, {r.actor, var(0)});
+            return true;
+        case 22:
+            call(253, {r.actor, var(0)});
+            return true;
+        case 23:
+        case 36:
+            if (!f || !f->target) return false;  // wartet auf ein Ziel
+            call(op == 23 ? 30 : 28, {r.actor, f->target});
+            return true;
+        case 24:
+            call(80, {r.actor, arg(0)});
+            return true;
+        case 25:
+            call(71, {r.actor, arg(0)});
+            return true;
+        case 26:
+            call(260, {r.actor, arg(0), arg(1)});
+            return true;
+        case 27:
+            call(41, {r.actor});
+            return true;
+        case 30:
+            call(81, {r.actor, arg(0)});
+            return true;
+        case 32:
+            call(75, {arg(0), arg(1)});
+            return true;
+        case 33:
+            call(236, {arg(0), arg(1), arg(2), arg(3)});
+            return true;
+        case 34:
+            call(149, {r.actor, arg(0), arg(1)});
+            return true;
+        case 35:
+            if (!a.hero) a.gone = true;
+            return true;
+        case 37:
+            call(202, {r.actor, var(0), 0});
+            return true;
+        case 38:
+            call(20, {r.actor, arg(0)});
+            return true;
+        default:
+            return true;  // 4, 6, 7, 8: nur die Abfrage
     }
 }
 
 bool CharScripts::poll_op(Entry& r, Actor& a) {
     auto arg = [&](int i) { return read(r, r.pc + 1 + i); };
     switch (read(r, r.pc)) {
-    case 0: case 17: case 29:
-        // Angekommen: weiter. Steht die Figur woanders (Kampf, Teleport), beginnt der Weg neu (0x467a40).
-        if (a.moving()) return false;
-        if (dist_xz(a.position, r.goal) <= 40.0f) advance(r);
-        return true;
-    case 10: case 13:
-        if (a.moving()) return false;
-        break;
-    case 1: case 2: case 12: case 18: case 23: case 27: case 31: case 36:
-        if (!idle(a)) return false;
-        break;
-    case 3:
-        if (a.one_shot) return false;
-        break;
-    case 4:
-        if (!s_.vm_->is_data_address(arg(0)) || s_.vm_->read_word(arg(0), 0) == 0) return false;
-        break;
-    case 5: case 11:
-        if (--r.count > 0) return false;
-        break;
-    case 6: {  // Sprung zur Anweisung Nummer arg(0)
-        int w = 0;
-        for (int n = 0; n < arg(0) && n < 100000; ++n) {
-            const int ar = argc_of(read(r, w));
-            if (ar < 0) break;
-            w += ar + 1;
+        case 0:
+        case 17:
+        case 29:
+            // Angekommen: weiter. Steht die Figur woanders (Kampf, Teleport), beginnt der Weg neu (0x467a40).
+            if (a.moving()) return false;
+            if (dist_xz(a.position, r.goal) <= 40.0f) advance(r);
+            return true;
+        case 10:
+        case 13:
+            if (a.moving()) return false;
+            break;
+        case 1:
+        case 2:
+        case 12:
+        case 18:
+        case 23:
+        case 27:
+        case 31:
+        case 36:
+            if (!idle(a)) return false;
+            break;
+        case 3:
+            if (a.one_shot) return false;
+            break;
+        case 4:
+            if (!s_.vm_->is_data_address(arg(0)) || s_.vm_->read_word(arg(0), 0) == 0) return false;
+            break;
+        case 5:
+        case 11:
+            if (--r.count > 0) return false;
+            break;
+        case 6: {  // Sprung zur Anweisung Nummer arg(0)
+            int w = 0;
+            for (int n = 0; n < arg(0) && n < 100000; ++n) {
+                const int ar = argc_of(read(r, w));
+                if (ar < 0) break;
+                w += ar + 1;
+            }
+            r.pc = w;
+            return true;
         }
-        r.pc = w;
-        return true;
-    }
-    case 7:
-        r.base = r.head, r.pc = 0;
-        return true;
-    case 8: return false;
-    case 28:
-        if (a.one_shot) return false;
-        if (--r.count > 0 && play(a, s_.vm_->read_string(arg(0)))) return false;
-        break;
-    default: break;
+        case 7:
+            r.base = r.head, r.pc = 0;
+            return true;
+        case 8:
+            return false;
+        case 28:
+            if (a.one_shot) return false;
+            if (--r.count > 0 && play(a, s_.vm_->read_string(arg(0)))) return false;
+            break;
+        default:
+            break;
     }
     advance(r);
     return true;
@@ -323,55 +403,60 @@ void CharScripts::talk(Entry& r, Actor& a) {
         r.state = next;
     };
     switch (r.state) {
-    case kInvited: {  // der Angesprochene geht hin (Abstand vermutet, die Exe rechnet mit den Figurenradien)
-        const float d = dist_xz(a.position, t->position);
-        if (d > 200.0f) walk(r, a, a.position + (t->position - a.position) * ((d - 150.0f) / d), false);
-        r.state = kComing;
-        break;
-    }
-    case kComing:
-        if (!a.moving()) r.state = kAnswer;
-        break;
-    case kWaiting:
-        if (other.state != kAnswer) break;
-        a.yaw = yaw_to(a.position, t->position, a.yaw);
-        t->yaw = yaw_to(t->position, a.position, t->yaw);
-        r.state = kTurning;
-        break;
-    case kTurning:
-        if (idle(a)) r.state = kSpeak;
-        break;
-    case kAnswer:
-        if (idle(a) && other.state == kSpeak) r.state = kListen;
-        break;
-    case kSpeak:
-        r.count = roll(r, 50, 101);
-        r.state = kSpeakWait;
-        break;
-    case kSpeakWait: gesture(kSpeakGestures, kSpeakAnim); break;
-    case kSpeakAnim:
-        if (!a.one_shot) r.state = kSpoke;
-        break;
-    case kListen:
-        if (other.state != kSpeakAnim) break;
-        r.count = roll(r, 40, 81);
-        r.state = kListenWait;
-        break;
-    case kListenWait: gesture(kReplyGestures, kListenAnim); break;
-    case kListenAnim:
-        if (!a.one_shot) r.state = kListened;
-        break;
-    case kSpoke:
-        if (--r.rounds >= 1) {  // beide machen mit ihrer Liste weiter
-            r.state = kStart;
-            other.state = kStart;
-        } else if (other.state == kListened) {
-            const bool swap = roll(r, 0, 101) >= 51;
-            r.state = swap ? kSpeak : kListen;
-            other.state = swap ? kListen : kSpeak;
+        case kInvited: {  // der Angesprochene geht hin (Abstand vermutet, die Exe rechnet mit den Figurenradien)
+            const float d = dist_xz(a.position, t->position);
+            if (d > 200.0f) walk(r, a, a.position + (t->position - a.position) * ((d - 150.0f) / d), false);
+            r.state = kComing;
+            break;
         }
-        break;
-    default: break;  // kListened: der Sprecher entscheidet
+        case kComing:
+            if (!a.moving()) r.state = kAnswer;
+            break;
+        case kWaiting:
+            if (other.state != kAnswer) break;
+            a.yaw = yaw_to(a.position, t->position, a.yaw);
+            t->yaw = yaw_to(t->position, a.position, t->yaw);
+            r.state = kTurning;
+            break;
+        case kTurning:
+            if (idle(a)) r.state = kSpeak;
+            break;
+        case kAnswer:
+            if (idle(a) && other.state == kSpeak) r.state = kListen;
+            break;
+        case kSpeak:
+            r.count = roll(r, 50, 101);
+            r.state = kSpeakWait;
+            break;
+        case kSpeakWait:
+            gesture(kSpeakGestures, kSpeakAnim);
+            break;
+        case kSpeakAnim:
+            if (!a.one_shot) r.state = kSpoke;
+            break;
+        case kListen:
+            if (other.state != kSpeakAnim) break;
+            r.count = roll(r, 40, 81);
+            r.state = kListenWait;
+            break;
+        case kListenWait:
+            gesture(kReplyGestures, kListenAnim);
+            break;
+        case kListenAnim:
+            if (!a.one_shot) r.state = kListened;
+            break;
+        case kSpoke:
+            if (--r.rounds >= 1) {  // beide machen mit ihrer Liste weiter
+                r.state = kStart;
+                other.state = kStart;
+            } else if (other.state == kListened) {
+                const bool swap = roll(r, 0, 101) >= 51;
+                r.state = swap ? kSpeak : kListen;
+                other.state = swap ? kListen : kSpeak;
+            }
+            break;
+        default:
+            break;  // kListened: der Sprecher entscheidet
     }
 }
 

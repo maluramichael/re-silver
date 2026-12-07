@@ -43,8 +43,7 @@ SILVER_TEST_DATA(charscript_lists) {
                 ++ops[op];
                 if (survey) {
                     std::printf(" %d", op);
-                    for (int i = 0; i < argc; ++i)
-                        std::printf("%c%d", i ? ',' : '(', sf.data_word(w + 1 + i));
+                    for (int i = 0; i < argc; ++i) std::printf("%c%d", i ? ',' : '(', sf.data_word(w + 1 + i));
                     if (argc) std::printf(")");
                 }
                 if (op == 8) {

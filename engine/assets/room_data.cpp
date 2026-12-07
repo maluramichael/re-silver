@@ -9,9 +9,13 @@
 namespace silver {
 namespace {
 
-[[noreturn]] void fail(const std::string& what) { throw std::runtime_error(what); }
+[[noreturn]] void fail(const std::string& what) {
+    throw std::runtime_error(what);
+}
 
-size_t align4(size_t p) { return (p + 3) & ~size_t(3); }
+size_t align4(size_t p) {
+    return (p + 3) & ~size_t(3);
+}
 
 // Eine Maske ab ihrem x/y: u16 x, u16 y, 32 Zeilen zu s8-Läufen. Gibt das Ende der Läufe zurück.
 size_t read_layer_mask(ByteView s, size_t pos, int expect_x, int expect_y, OcclusionLayer& layer) {
@@ -25,7 +29,8 @@ size_t read_layer_mask(ByteView s, size_t pos, int expect_x, int expect_y, Occlu
         int filled = 0;
         uint32_t bits = 0;
         while (filled < 32) {
-            // NOLINTNEXTLINE(bugprone-signed-char-misuse): die Lauflänge ist vorzeichenbehaftet (negativ: durchsichtig).
+            // NOLINTNEXTLINE(bugprone-signed-char-misuse): die Lauflänge ist vorzeichenbehaftet (negativ:
+            // durchsichtig).
             const int run = static_cast<int8_t>(r.u8());
             if (run == 0) fail("Verdeckung: Lauf der Länge 0");
             const int n = run < 0 ? -run : run;
@@ -243,8 +248,12 @@ RoomCamera parse_room_camera(ByteView s) {
 }
 
 namespace {
-Vec3 sub(const Vec3& a, const Vec3& b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
-float dot(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+Vec3 sub(const Vec3& a, const Vec3& b) {
+    return {a.x - b.x, a.y - b.y, a.z - b.z};
+}
+float dot(const Vec3& a, const Vec3& b) {
+    return a.x * b.x + a.y * b.y + a.z * b.z;
+}
 Vec3 cross(const Vec3& a, const Vec3& b) {
     return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
 }

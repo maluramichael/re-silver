@@ -9,7 +9,9 @@
 namespace silver {
 namespace {
 
-int32_t wrap(int64_t v) { return int32_t(uint32_t(uint64_t(v))); }
+int32_t wrap(int64_t v) {
+    return int32_t(uint32_t(uint64_t(v)));
+}
 
 }  // namespace
 
@@ -123,75 +125,75 @@ ScriptVm::Status ScriptVm::execute(Thread& t, bool allow_wait) {
             t.frames.push_back(g);
         };
         switch (s.kind) {
-        case ScriptStmtKind::Block:
-            ++f.pc;
-            push(FrameKind::Block, 0, nullptr);
-            break;
-        case ScriptStmtKind::If: {
-            bool c = eval(s.expr) != 0;
-            Frame& g = t.frames.back();
-            g.last_if = c ? 1 : 0;
-            ++g.pc;
-            if (c) push(FrameKind::If, 0, nullptr);
-            break;
-        }
-        case ScriptStmtKind::Else: {
-            // Else gehört zur letzten If-Anweisung im selben Block, auch wenn dazwischen noch etwas steht
-            // (la_conec.sct, steproom.sct; vermutet).
-            bool run_else = f.last_if == 0;
-            if (f.last_if < 0) ++stats_.else_without_if;
-            f.last_if = -1;
-            ++f.pc;
-            if (run_else) push(FrameKind::If, 0, nullptr);
-            break;
-        }
-        case ScriptStmtKind::Return:
-            do_return(t);
-            break;
-        case ScriptStmtKind::While: {
-            bool c = eval(s.expr) != 0;
-            ++t.frames.back().pc;
-            if (c) push(FrameKind::While, 0, &s);
-            break;
-        }
-        case ScriptStmtKind::Break:
-            do_break(t);
-            break;
-        case ScriptStmtKind::Switch: {
-            int32_t v = eval(s.expr);
-            ++t.frames.back().pc;
-            int32_t target = -1;
-            for (const ScriptCase& c : s.cases)
-                if (c.value == v) {
-                    target = int32_t(c.stmt);
-                    break;
-                }
-            if (target < 0) target = s.default_stmt;
-            if (target >= 0) push(FrameKind::Switch, size_t(target), nullptr);
-            break;
-        }
-        case ScriptStmtKind::RunScript:
-            ++f.pc;
-            push_script(t, s.script);
-            break;
-        case ScriptStmtKind::Call: {
-            wait_requested_ = false;
-            calling_script_ = current_script(t);
-            call(s.target);
-            bool wait = wait_requested_;
-            wait_requested_ = false;
-            if (wait && allow_wait) {
-                ++stats_.waits;
-                return Status::Waiting;  // pc bleibt: der Aufruf wird im nächsten Takt wiederholt
+            case ScriptStmtKind::Block:
+                ++f.pc;
+                push(FrameKind::Block, 0, nullptr);
+                break;
+            case ScriptStmtKind::If: {
+                bool c = eval(s.expr) != 0;
+                Frame& g = t.frames.back();
+                g.last_if = c ? 1 : 0;
+                ++g.pc;
+                if (c) push(FrameKind::If, 0, nullptr);
+                break;
             }
-            ++t.frames.back().pc;
-            break;
-        }
-        case ScriptStmtKind::Assign:
-            calling_script_ = current_script(t);
-            assign(s);
-            ++t.frames.back().pc;
-            break;
+            case ScriptStmtKind::Else: {
+                // Else gehört zur letzten If-Anweisung im selben Block, auch wenn dazwischen noch etwas steht
+                // (la_conec.sct, steproom.sct; vermutet).
+                bool run_else = f.last_if == 0;
+                if (f.last_if < 0) ++stats_.else_without_if;
+                f.last_if = -1;
+                ++f.pc;
+                if (run_else) push(FrameKind::If, 0, nullptr);
+                break;
+            }
+            case ScriptStmtKind::Return:
+                do_return(t);
+                break;
+            case ScriptStmtKind::While: {
+                bool c = eval(s.expr) != 0;
+                ++t.frames.back().pc;
+                if (c) push(FrameKind::While, 0, &s);
+                break;
+            }
+            case ScriptStmtKind::Break:
+                do_break(t);
+                break;
+            case ScriptStmtKind::Switch: {
+                int32_t v = eval(s.expr);
+                ++t.frames.back().pc;
+                int32_t target = -1;
+                for (const ScriptCase& c : s.cases)
+                    if (c.value == v) {
+                        target = int32_t(c.stmt);
+                        break;
+                    }
+                if (target < 0) target = s.default_stmt;
+                if (target >= 0) push(FrameKind::Switch, size_t(target), nullptr);
+                break;
+            }
+            case ScriptStmtKind::RunScript:
+                ++f.pc;
+                push_script(t, s.script);
+                break;
+            case ScriptStmtKind::Call: {
+                wait_requested_ = false;
+                calling_script_ = current_script(t);
+                call(s.target);
+                bool wait = wait_requested_;
+                wait_requested_ = false;
+                if (wait && allow_wait) {
+                    ++stats_.waits;
+                    return Status::Waiting;  // pc bleibt: der Aufruf wird im nächsten Takt wiederholt
+                }
+                ++t.frames.back().pc;
+                break;
+            }
+            case ScriptStmtKind::Assign:
+                calling_script_ = current_script(t);
+                assign(s);
+                ++t.frames.back().pc;
+                break;
         }
     }
     return Status::Done;
@@ -248,25 +250,27 @@ int32_t ScriptVm::eval(const ScriptExpr& e) {
     for (const ScriptExprItem& it : e.items) {
         int32_t v;
         switch (it.kind) {
-        case ScriptItemKind::Arith:
-        case ScriptItemKind::Compare:
-            op = &it;
-            continue;
-        case ScriptItemKind::Logic: {
-            bool l = acc != 0;
-            if (it.value == 0) acc = (l && eval(it.rhs[0]) != 0) ? 1 : 0;
-            else acc = (l || eval(it.rhs[0]) != 0) ? 1 : 0;
-            have = true;
-            op = nullptr;
-            continue;
-        }
-        case ScriptItemKind::Int:
-            v = it.value;
-            break;
-        case ScriptItemKind::Operand:
-        default:
-            v = operand(it.operand);
-            break;
+            case ScriptItemKind::Arith:
+            case ScriptItemKind::Compare:
+                op = &it;
+                continue;
+            case ScriptItemKind::Logic: {
+                bool l = acc != 0;
+                if (it.value == 0)
+                    acc = (l && eval(it.rhs[0]) != 0) ? 1 : 0;
+                else
+                    acc = (l || eval(it.rhs[0]) != 0) ? 1 : 0;
+                have = true;
+                op = nullptr;
+                continue;
+            }
+            case ScriptItemKind::Int:
+                v = it.value;
+                break;
+            case ScriptItemKind::Operand:
+            default:
+                v = operand(it.operand);
+                break;
         }
         if (!have || !op) {
             acc = v;
@@ -275,34 +279,58 @@ int32_t ScriptVm::eval(const ScriptExpr& e) {
         }
         if (op->kind == ScriptItemKind::Arith) {
             switch (op->value) {
-            case 1: acc = wrap(int64_t(acc) + v); break;
-            case 2: acc = wrap(int64_t(acc) - v); break;
-            case 3: acc = wrap(int64_t(acc) * v); break;
-            case 4:
-            case 5:
-                if (v == 0) {
-                    ++stats_.div_zero;
-                    acc = 0;
-                } else if (acc == INT_MIN && v == -1) {
-                    acc = op->value == 4 ? INT_MIN : 0;
-                } else {
-                    acc = op->value == 4 ? acc / v : acc % v;
-                }
-                break;
-            case 6: acc = acc | v; break;
-            case 7: acc = acc & v; break;
-            default: break;
+                case 1:
+                    acc = wrap(int64_t(acc) + v);
+                    break;
+                case 2:
+                    acc = wrap(int64_t(acc) - v);
+                    break;
+                case 3:
+                    acc = wrap(int64_t(acc) * v);
+                    break;
+                case 4:
+                case 5:
+                    if (v == 0) {
+                        ++stats_.div_zero;
+                        acc = 0;
+                    } else if (acc == INT_MIN && v == -1) {
+                        acc = op->value == 4 ? INT_MIN : 0;
+                    } else {
+                        acc = op->value == 4 ? acc / v : acc % v;
+                    }
+                    break;
+                case 6:
+                    acc = acc | v;
+                    break;
+                case 7:
+                    acc = acc & v;
+                    break;
+                default:
+                    break;
             }
         } else {
             bool r = false;
             switch (op->value) {
-            case 0: r = acc <= v; break;
-            case 1: r = acc >= v; break;
-            case 2: r = acc == v; break;
-            case 3: r = acc != v; break;
-            case 4: r = acc < v; break;
-            case 5: r = acc > v; break;
-            default: break;
+                case 0:
+                    r = acc <= v;
+                    break;
+                case 1:
+                    r = acc >= v;
+                    break;
+                case 2:
+                    r = acc == v;
+                    break;
+                case 3:
+                    r = acc != v;
+                    break;
+                case 4:
+                    r = acc < v;
+                    break;
+                case 5:
+                    r = acc > v;
+                    break;
+                default:
+                    break;
             }
             acc = r ? 1 : 0;
         }
@@ -323,26 +351,26 @@ bool ScriptVm::data_index(int64_t word, uint32_t& out) const {
 int32_t ScriptVm::operand(const ScriptOperand& o) {
     int32_t v = 0;
     switch (o.kind) {
-    case ScriptOperandKind::GameVar:
-        if (!vars_.get(o.value, o.a, o.b, room_, level_, v)) ++stats_.bad_game_var;
-        break;
-    case ScriptOperandKind::Call:
-        v = call(o);
-        break;
-    case ScriptOperandKind::Index: {
-        uint32_t w;
-        if (data_index(int64_t(o.value) + eval(o.args[0]), w)) v = data_[w];
-        break;
-    }
-    case ScriptOperandKind::Var:
-        v = data_var(o.value);
-        break;
-    case ScriptOperandKind::AddrOf:
-        v = data_address(o.value);
-        break;
-    case ScriptOperandKind::FuncRef:
-        v = kFuncRefBase + int32_t(o.value);
-        break;
+        case ScriptOperandKind::GameVar:
+            if (!vars_.get(o.value, o.a, o.b, room_, level_, v)) ++stats_.bad_game_var;
+            break;
+        case ScriptOperandKind::Call:
+            v = call(o);
+            break;
+        case ScriptOperandKind::Index: {
+            uint32_t w;
+            if (data_index(int64_t(o.value) + eval(o.args[0]), w)) v = data_[w];
+            break;
+        }
+        case ScriptOperandKind::Var:
+            v = data_var(o.value);
+            break;
+        case ScriptOperandKind::AddrOf:
+            v = data_address(o.value);
+            break;
+        case ScriptOperandKind::FuncRef:
+            v = kFuncRefBase + int32_t(o.value);
+            break;
     }
     if (o.negated) v = v == 0 ? 1 : 0;
     return v;
@@ -368,8 +396,10 @@ void ScriptVm::assign(const ScriptStmt& s) {
     // Ziel bestimmen (Feldindex vor dem Wert, Lesereihenfolge).
     uint32_t word = 0;
     bool ok = true;
-    if (t.kind == ScriptOperandKind::Var) ok = data_index(t.value, word);
-    else if (t.kind == ScriptOperandKind::Index) ok = data_index(int64_t(t.value) + eval(t.args[0]), word);
+    if (t.kind == ScriptOperandKind::Var)
+        ok = data_index(t.value, word);
+    else if (t.kind == ScriptOperandKind::Index)
+        ok = data_index(int64_t(t.value) + eval(t.args[0]), word);
     int32_t old = 0;
     if (ok) {
         if (t.kind == ScriptOperandKind::GameVar) {
@@ -381,13 +411,27 @@ void ScriptVm::assign(const ScriptStmt& s) {
     int32_t v = s.assign >= ScriptAssignOp::Set ? eval(s.expr) : 0;
     int32_t nv = 0;
     switch (s.assign) {
-    case ScriptAssignOp::Increment: nv = wrap(int64_t(old) + 1); break;
-    case ScriptAssignOp::Decrement: nv = wrap(int64_t(old) - 1); break;
-    case ScriptAssignOp::Set: nv = v; break;
-    case ScriptAssignOp::Add: nv = wrap(int64_t(old) + v); break;
-    case ScriptAssignOp::Subtract: nv = wrap(int64_t(old) - v); break;
-    case ScriptAssignOp::Or: nv = old | v; break;
-    case ScriptAssignOp::And: nv = old & v; break;
+        case ScriptAssignOp::Increment:
+            nv = wrap(int64_t(old) + 1);
+            break;
+        case ScriptAssignOp::Decrement:
+            nv = wrap(int64_t(old) - 1);
+            break;
+        case ScriptAssignOp::Set:
+            nv = v;
+            break;
+        case ScriptAssignOp::Add:
+            nv = wrap(int64_t(old) + v);
+            break;
+        case ScriptAssignOp::Subtract:
+            nv = wrap(int64_t(old) - v);
+            break;
+        case ScriptAssignOp::Or:
+            nv = old | v;
+            break;
+        case ScriptAssignOp::And:
+            nv = old & v;
+            break;
     }
     if (!ok) return;
     if (t.kind == ScriptOperandKind::GameVar) {

@@ -116,12 +116,12 @@ GameSession::Sinks with(GameAudio& a) {
 
 // Künstliches mouse.spr: 4 leere Bilder, eine Animation 0 1 2 3 in Schleife, Verzögerung 12 (assets/sprite_sheet.h).
 std::vector<uint8_t> four_frame_cursor() {
-    const int32_t words[] = {0, 0, 0, 4, 0, 1, 0,                    // Kopf: Größe - 4, ..., 4 Bilder, 1 Animation
-                             0, 1, 1, 0, 0, 0, 1, 1, 0, 0,           // je Bild: Datengröße, Breite, Höhe, links, oben
-                             0, 1, 1, 0, 0, 0, 1, 1, 0, 0,           //
-                             0,                                      // je Animation ein unbekanntes Wort
-                             4, 12, 6, 0, 0, 0, 1, 2, 3, -1, 5,      // Bildzahl, Verzögerung, Indexzahl, ?, ?, Programm
-                             0, 0, 0, 0};                            // Bilddaten, alle leer
+    const int32_t words[] = {0, 0,  0, 4, 0, 1, 0,               // Kopf: Größe - 4, ..., 4 Bilder, 1 Animation
+                             0, 1,  1, 0, 0, 0, 1, 1, 0, 0,      // je Bild: Datengröße, Breite, Höhe, links, oben
+                             0, 1,  1, 0, 0, 0, 1, 1, 0, 0,      //
+                             0,                                  // je Animation ein unbekanntes Wort
+                             4, 12, 6, 0, 0, 0, 1, 2, 3, -1, 5,  // Bildzahl, Verzögerung, Indexzahl, ?, ?, Programm
+                             0, 0,  0, 0};                       // Bilddaten, alle leer
     std::vector<uint8_t> out;
     for (int32_t w : words)
         for (int shift = 0; shift < 32; shift += 8) out.push_back(uint8_t(uint32_t(w) >> shift));
@@ -142,7 +142,8 @@ SILVER_TEST(timeline_ticks) {
         for (int i = 0; i < n; ++i) t.step();
         due += n;
     }
-    check(due == 30 && t.tick() == 30 && std::fabs(t.seconds() - 1.0) < 1e-9, "30 Takte je Sekunde, unabhängig vom Bild");
+    check(due == 30 && t.tick() == 30 && std::fabs(t.seconds() - 1.0) < 1e-9,
+          "30 Takte je Sekunde, unabhängig vom Bild");
     check(t.due(2.0) == 10, "nach einer Pause höchstens 10 Takte nachholen");
     t.due(0.02);
     t.jump(t.tick());
@@ -195,7 +196,8 @@ SILVER_TEST_DATA(timeline_load_and_room_change) {
         s.start_in("gno/boilarea");
         for (int i = 0; i < 60; ++i) step(s, out);
         room_sound = out.lasting();
-        check(!room_sound.empty(), "gno/boilarea: Musik oder Raumgeräusche laufen (" + std::to_string(room_sound.size()) + ")");
+        check(!room_sound.empty(),
+              "gno/boilarea: Musik oder Raumgeräusche laufen (" + std::to_string(room_sound.size()) + ")");
         check(can_save(s), "Speichern möglich");
         state = save_session(s);
         s.debug_goto("verdante/davhouse");

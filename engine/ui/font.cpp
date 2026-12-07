@@ -61,20 +61,22 @@ Font Font::for_sheet(SpriteSet sheet) {
 int Font::glyph(uint8_t c, int variant) const {
     int g = -1;
     switch (charset_) {
-    case Charset::Direct:
-        g = c;
-        break;
-    case Charset::Sysfont2: {
-        const char* p = c ? std::strchr(kSysfont2Chars, char(c)) : nullptr;
-        g = p ? int(p - kSysfont2Chars) : -1;
-        break;
-    }
-    case Charset::Digits: {
-        const int v = std::clamp(variant, 0, 5);
-        if (c >= '0' && c <= '9') g = 11 + 11 * v + (c - '0');
-        else if (c == '+') g = 21 + 11 * v;
-        break;
-    }
+        case Charset::Direct:
+            g = c;
+            break;
+        case Charset::Sysfont2: {
+            const char* p = c ? std::strchr(kSysfont2Chars, char(c)) : nullptr;
+            g = p ? int(p - kSysfont2Chars) : -1;
+            break;
+        }
+        case Charset::Digits: {
+            const int v = std::clamp(variant, 0, 5);
+            if (c >= '0' && c <= '9')
+                g = 11 + 11 * v + (c - '0');
+            else if (c == '+')
+                g = 21 + 11 * v;
+            break;
+        }
     }
     if (g < 0 || sheet_.placeholder(g)) return -1;
     // Das Leerzeichen in font.spr ist ein 11x1-Bild ohne sichtbare Punkte: als Bild vorhanden.
@@ -187,9 +189,9 @@ struct Ramp {
 };
 // Rampen in fixed.pal (eigene Deutung der Palette, Bildbeleg ui-palette-fixed.png): jeweils dunkel nach hell.
 const Ramp kRamps[] = {
-    {TextColor::Grey, "GREY", 2, 15},       {TextColor::Red, "RED", 16, 28},
-    {TextColor::Brown, "BROWN", 37, 49},    {TextColor::Green, "GREEN", 61, 73},
-    {TextColor::Blue1, "BLUE1", 74, 86},    {TextColor::Blue2, "BLUE2", 87, 96},
+    {TextColor::Grey, "GREY", 2, 15},         {TextColor::Red, "RED", 16, 28},
+    {TextColor::Brown, "BROWN", 37, 49},      {TextColor::Green, "GREEN", 61, 73},
+    {TextColor::Blue1, "BLUE1", 74, 86},      {TextColor::Blue2, "BLUE2", 87, 96},
     {TextColor::Purple1, "PURPLE1", 97, 109}, {TextColor::Purple2, "PURPLE2", 110, 119},
 };
 }  // namespace

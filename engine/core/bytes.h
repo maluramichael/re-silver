@@ -21,8 +21,7 @@ struct ByteView {
     uint8_t operator[](size_t i) const { return read<uint8_t>(i); }
 
     ByteView sub(size_t offset, size_t count) const {
-        if (offset > size || count > size - offset)
-            throw std::out_of_range("ByteView::sub außerhalb des Bereichs");
+        if (offset > size || count > size - offset) throw std::out_of_range("ByteView::sub außerhalb des Bereichs");
         return {data + offset, count};
     }
     ByteView from(size_t offset) const { return sub(offset, offset <= size ? size - offset : 0); }

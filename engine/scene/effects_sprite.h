@@ -41,9 +41,9 @@ struct EffectSheet {
 };
 
 struct AlphaMapEntry {
-    int alpha = 0;            // 0 bis 16
+    int alpha = 0;  // 0 bis 16
     uint8_t r = 0, g = 0, b = 0;
-    int mode = 0;             // 0, 1, 3 gesehen
+    int mode = 0;  // 0, 1, 3 gesehen
 };
 struct AlphaMap {
     AlphaMapEntry entry[16];
@@ -84,7 +84,7 @@ struct EffectSprite {
     float scale = 2.0f;
     EffectBlend blend = EffectBlend::Mask;
     int alpha_map = -1;
-    float intensity = 1.0f;   // Add und AlphaMap: Stärke 0 bis 1
+    float intensity = 1.0f;  // Add und AlphaMap: Stärke 0 bis 1
 };
 
 // Ein Strich im Raum (Regen, Tropfen, Blitzstrahl), additiv, 1 Pixel breit.
@@ -95,9 +95,9 @@ struct EffectLine {
 };
 
 struct EffectStats {
-    size_t sprites = 0;       // gezeichnete Billboards
-    size_t pixels = 0;        // geschriebene Pixel
-    size_t hidden = 0;        // vom Hintergrund verdeckte Pixel
+    size_t sprites = 0;  // gezeichnete Billboards
+    size_t pixels = 0;   // geschriebene Pixel
+    size_t hidden = 0;   // vom Hintergrund verdeckte Pixel
 };
 
 // Zeichnet die Effekte von fern nach nah über das fertige Szenenbild (RoomScene::draw). Figuren verdecken Effekte

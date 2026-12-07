@@ -2,8 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdlib>
 #include <cstdio>
+#include <cstdlib>
 #include <limits>
 
 #include "game/game_session.h"
@@ -14,33 +14,50 @@ namespace silver::game {
 std::string describe(const Command& c) {
     char buf[160];
     switch (c.kind) {
-    case Command::Kind::MoveTo:
-        std::snprintf(buf, sizeof(buf), "%s zu %.0f %.0f %.0f", c.run ? "laufe" : "gehe", c.target.x, c.target.y,
-                      c.target.z);
-        break;
-    case Command::Kind::MoveDir:
-        std::snprintf(buf, sizeof(buf), "Richtung %.2f %.2f%s", c.direction.x, c.direction.z, c.run ? " laufend" : "");
-        break;
-    case Command::Kind::Stop: std::snprintf(buf, sizeof(buf), "halt"); break;
-    case Command::Kind::UseExit:
-        std::snprintf(buf, sizeof(buf), "Ausgang %d%s", c.exit, c.run ? " laufend" : "");
-        break;
-    case Command::Kind::Action:
-        std::snprintf(buf, sizeof(buf), "Aktion %d Ziel %d", int(c.action), int(c.target_actor));
-        break;
-    case Command::Kind::SelectHero:
-        std::snprintf(buf, sizeof(buf), "Held %d%s", c.hero + 1, c.add ? " dazu" : "");
-        break;
-    case Command::Kind::SelectAll: std::snprintf(buf, sizeof(buf), "alle Helden"); break;
-    case Command::Kind::CycleHero: std::snprintf(buf, sizeof(buf), "nächster Held"); break;
-    case Command::Kind::Talk: std::snprintf(buf, sizeof(buf), "ansprechen %d", int(c.target_actor)); break;
-    case Command::Kind::DialogNext: std::snprintf(buf, sizeof(buf), "Dialog weiter"); break;
-    case Command::Kind::DialogAnswer: std::snprintf(buf, sizeof(buf), "Dialog %s", c.yes ? "ja" : "nein"); break;
-    case Command::Kind::DialogHeroes:
-        std::snprintf(buf, sizeof(buf), "Gefährten %zu", c.heroes.size());
-        break;
-    case Command::Kind::DialogClose: std::snprintf(buf, sizeof(buf), "Händler verlassen"); break;
-    default: std::snprintf(buf, sizeof(buf), "nichts"); break;
+        case Command::Kind::MoveTo:
+            std::snprintf(buf, sizeof(buf), "%s zu %.0f %.0f %.0f", c.run ? "laufe" : "gehe", c.target.x, c.target.y,
+                          c.target.z);
+            break;
+        case Command::Kind::MoveDir:
+            std::snprintf(buf, sizeof(buf), "Richtung %.2f %.2f%s", c.direction.x, c.direction.z,
+                          c.run ? " laufend" : "");
+            break;
+        case Command::Kind::Stop:
+            std::snprintf(buf, sizeof(buf), "halt");
+            break;
+        case Command::Kind::UseExit:
+            std::snprintf(buf, sizeof(buf), "Ausgang %d%s", c.exit, c.run ? " laufend" : "");
+            break;
+        case Command::Kind::Action:
+            std::snprintf(buf, sizeof(buf), "Aktion %d Ziel %d", int(c.action), int(c.target_actor));
+            break;
+        case Command::Kind::SelectHero:
+            std::snprintf(buf, sizeof(buf), "Held %d%s", c.hero + 1, c.add ? " dazu" : "");
+            break;
+        case Command::Kind::SelectAll:
+            std::snprintf(buf, sizeof(buf), "alle Helden");
+            break;
+        case Command::Kind::CycleHero:
+            std::snprintf(buf, sizeof(buf), "nächster Held");
+            break;
+        case Command::Kind::Talk:
+            std::snprintf(buf, sizeof(buf), "ansprechen %d", int(c.target_actor));
+            break;
+        case Command::Kind::DialogNext:
+            std::snprintf(buf, sizeof(buf), "Dialog weiter");
+            break;
+        case Command::Kind::DialogAnswer:
+            std::snprintf(buf, sizeof(buf), "Dialog %s", c.yes ? "ja" : "nein");
+            break;
+        case Command::Kind::DialogHeroes:
+            std::snprintf(buf, sizeof(buf), "Gefährten %zu", c.heroes.size());
+            break;
+        case Command::Kind::DialogClose:
+            std::snprintf(buf, sizeof(buf), "Händler verlassen");
+            break;
+        default:
+            std::snprintf(buf, sizeof(buf), "nichts");
+            break;
     }
     return buf;
 }
@@ -157,14 +174,18 @@ void ClassicInput::update(const InputFrame& in, const GameSession& s, std::vecto
 
     if (update_combat(in, s, out)) return;  // Strg/Umschalt plus Maus: Kampf (engine/game/combat_input.cpp)
     if (!u.left_pressed) return;
-    const bool dbl = u.time - last_click_ <= kDoubleClickSeconds && std::abs(u.mouse_x - last_x_) <= kDoubleClickPixels &&
+    const bool dbl = u.time - last_click_ <= kDoubleClickSeconds &&
+                     std::abs(u.mouse_x - last_x_) <= kDoubleClickPixels &&
                      std::abs(u.mouse_y - last_y_) <= kDoubleClickPixels;
     last_click_ = dbl ? -10 : u.time;
     last_x_ = u.mouse_x;
     last_y_ = u.mouse_y;
-    if (hover_.kind == Hover::Kind::Talk) out.push_back(Command::talk(hover_.actor));
-    else if (hover_.kind == Hover::Kind::Exit) out.push_back(Command::use_exit(hover_.exit, dbl));
-    else if (hover_.kind == Hover::Kind::Floor) out.push_back(Command::move_to(hit.point, dbl));
+    if (hover_.kind == Hover::Kind::Talk)
+        out.push_back(Command::talk(hover_.actor));
+    else if (hover_.kind == Hover::Kind::Exit)
+        out.push_back(Command::use_exit(hover_.exit, dbl));
+    else if (hover_.kind == Hover::Kind::Floor)
+        out.push_back(Command::move_to(hit.point, dbl));
 }
 
 }  // namespace silver::game

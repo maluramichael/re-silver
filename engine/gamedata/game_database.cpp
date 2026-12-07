@@ -7,13 +7,13 @@
 #include <cmath>
 #include <cstdio>
 #include <exception>
-#include <memory>
 #include <map>
+#include <memory>
 #include <set>
 
+#include "assets/animation.h"
 #include "assets/dialog.h"
 #include "assets/game_data.h"
-#include "assets/animation.h"
 #include "assets/model.h"
 #include "core/file.h"
 #include "gamedata/data_script.h"
@@ -107,8 +107,10 @@ void load_anim_tables(const GameData& data, GameDatabase& db) {
     for (int g = 0; g < kAttackGroups; ++g)
         for (int s = 0; s < kAttackSlots; ++s) {
             int32_t p = ds.word(attack, g * kAttackSlots + s);
-            if (ds.is_address(p)) db.attack_groups[size_t(g)][size_t(s)] = read_attack(ds, p);
-            else if (p != 0) db.warnings.push_back("gen_anim: Angriffstabelle mit Zahl statt Zeiger");
+            if (ds.is_address(p))
+                db.attack_groups[size_t(g)][size_t(s)] = read_attack(ds, p);
+            else if (p != 0)
+                db.warnings.push_back("gen_anim: Angriffstabelle mit Zahl statt Zeiger");
         }
 }
 

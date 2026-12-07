@@ -49,7 +49,9 @@ Slider::Slider(int id, int center_x, int center_y, int max_value, int value)
     set_value(value);
 }
 
-void Slider::set_value(int v) { value_ = std::clamp(v, 0, max_); }
+void Slider::set_value(int v) {
+    value_ = std::clamp(v, 0, max_);
+}
 
 int Slider::value_at(int x) const {
     const int x0 = rect_.x + 4, x1 = rect_.right() - 5;  // Griff bleibt innerhalb des Rahmens
@@ -124,8 +126,8 @@ void ListBox::draw(Surface& s, const Font& font, const Palette& normal, const Pa
         if (i >= int(items_.size())) break;
         Rect row{rect_.x, rect_.y + r * row_h_, rect_.w, row_h_};
         if (i == selected_) shade_rect(s, row, 0xffffff, 40);
-        font.draw(s, (i == selected_ || i == hover_) ? hot : normal, row.x + 4, row.y + (row_h_ - font.line_height()) / 2,
-                  items_[size_t(i)]);
+        font.draw(s, (i == selected_ || i == hover_) ? hot : normal, row.x + 4,
+                  row.y + (row_h_ - font.line_height()) / 2, items_[size_t(i)]);
     }
 }
 

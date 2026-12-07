@@ -1,7 +1,7 @@
 #include "game_view.h"
+#include "game_combat.h"
 #include "game_dialog.h"
 #include "game_items_ui.h"
-#include "game_combat.h"
 #include "game_story.h"
 
 #include <algorithm>
@@ -23,24 +23,24 @@
 #include "core/file.h"
 #include "core/log.h"
 #include "game/autopilot.h"
+#include "game/combat.h"
 #include "game/dialog_runner.h"
 #include "game/game_audio.h"
-#include "game/combat.h"
 #include "game/game_session.h"
 #include "game/input.h"
 #include "game/items_system.h"
-#include "game/savegame.h"
-#include "gamedata/game_database.h"
 #include "game/magic.h"
 #include "game/magic_input.h"
+#include "game/savegame.h"
 #include "game/story.h"
+#include "gamedata/game_database.h"
 #include "gfx/surface.h"
+#include "magic_view.h"
 #include "scene/room_scene.h"
 #include "ui/cursor.h"
 #include "ui/hud.h"
 #include "ui/ui_assets.h"
 #include "video/smacker.h"
-#include "magic_view.h"
 
 namespace silver {
 
@@ -103,10 +103,11 @@ public:
                 sa.pose = model_rest_pose(*m);
             }
             // Helden: Waffe und Schild aus dem Rucksack (Gegenstände); andere Figuren: Ausrüstung des Kampfes.
-            if (items && a.hero) items->decorate(g, a, sa);
+            if (items && a.hero)
+                items->decorate(g, a, sa);
             else
-                combat_attachments(g, a, m->nodes.size(), [this](const std::string& rel) { return model(rel); },
-                                   sa.attachments);
+                combat_attachments(
+                    g, a, m->nodes.size(), [this](const std::string& rel) { return model(rel); }, sa.attachments);
             list.push_back(std::move(sa));
         }
         if (items) items->add_ground(g, list);  // Gegenstände am Boden
@@ -156,7 +157,8 @@ private:
             // Farben der SMK über den Farbwürfel auf die Raumpalette (308 von 325 haben ohnehin die Raumpalette).
             uint8_t map[256];
             const Palette& pal = p.dec->palette();
-            for (int i = 0; i < 256; ++i) map[i] = rd_->colors.lookup(pal.rgb[i * 3], pal.rgb[i * 3 + 1], pal.rgb[i * 3 + 2]);
+            for (int i = 0; i < 256; ++i)
+                map[i] = rd_->colors.lookup(pal.rgb[i * 3], pal.rgb[i * 3 + 1], pal.rgb[i * 3 + 2]);
             const IndexedImage& img = p.dec->image();
             for (int y = 0; y < img.height; ++y) {
                 const int by = r.y + y;
@@ -253,8 +255,8 @@ void log_room(const GameSession& g) {
     for (const RoomZone& z : g.room().zones) {
         float x = 0, y = 0, d = 0;
         g.room().projection.project(z.center, x, y, d);
-        log_line("  Klickfläche Art %d bei %.0f %.0f %.0f, Mitte im Bild %d,%d", z.type, z.center.x, z.center.y, z.center.z,
-                 int(x) - g.scroll_x(), int(y) - g.scroll_y());
+        log_line("  Klickfläche Art %d bei %.0f %.0f %.0f, Mitte im Bild %d,%d", z.type, z.center.x, z.center.y,
+                 z.center.z, int(x) - g.scroll_x(), int(y) - g.scroll_y());
     }
     for (const auto& kv : g.actors()) {
         const Actor& a = kv.second;
@@ -272,7 +274,8 @@ void log_counts(const char* title, const std::map<uint32_t, uint64_t>& m) {
     for (const auto& kv : m) v.push_back({kv.second, kv.first});
     std::sort(v.rbegin(), v.rend());
     std::string line;
-    for (size_t i = 0; i < v.size() && i < 25; ++i) line += " " + std::to_string(v[i].second) + ":" + std::to_string(v[i].first);
+    for (size_t i = 0; i < v.size() && i < 25; ++i)
+        line += " " + std::to_string(v[i].second) + ":" + std::to_string(v[i].first);
     log_line("%s (%zu Funktionen):%s", title, m.size(), line.c_str());
 }
 
@@ -287,10 +290,18 @@ constexpr int64_t kGameOverDelayTicks = 40;  // Todesanimation des letzten Helde
 
 struct GameView::Impl {
     Impl(const GameData& d, SoundOutput* sound)
-        : data(d), db(load_game_database(d)), items(db, load_items_data(d)),
-          audio(sound ? new GameAudio(*sound, d) : nullptr), session(d, sinks_for(audio.get(), &items, &bot)),
-          assets(d), hud(assets), cursor(assets.sprites("mouse")), renderer(new GameRenderer(d)), dialog_view(assets),
-          items_ui(d, assets, items), map_overlay(assets) {
+        : data(d),
+          db(load_game_database(d)),
+          items(db, load_items_data(d)),
+          audio(sound ? new GameAudio(*sound, d) : nullptr),
+          session(d, sinks_for(audio.get(), &items, &bot)),
+          assets(d),
+          hud(assets),
+          cursor(assets.sprites("mouse")),
+          renderer(new GameRenderer(d)),
+          dialog_view(assets),
+          items_ui(d, assets, items),
+          map_overlay(assets) {
         for (const std::string& w : items.data().warnings) log_line("Gegenstände: %s", w.c_str());
         Viewport view;
         view.width = 640, view.height = 480;
@@ -310,7 +321,8 @@ struct GameView::Impl {
     }
     void make_input() {
         input.reset(modern ? static_cast<InputScheme*>(new ModernInput) : new ClassicInput);
-        magic_input.reset(new MagicInput(modern || magic_modern ? MagicInput::Scheme::Modern : MagicInput::Scheme::Classic));
+        magic_input.reset(
+            new MagicInput(modern || magic_modern ? MagicInput::Scheme::Modern : MagicInput::Scheme::Classic));
     }
     ui::PartyView party(bool energy_always) const {
         ui::PartyView v = party_view(session);
@@ -346,7 +358,9 @@ struct GameView::Impl {
 GameView::GameView(const GameData& data, SoundOutput* sound) : impl_(new Impl(data, sound)) {}
 GameView::~GameView() = default;
 
-GameSession& GameView::session() { return impl_->session; }
+GameSession& GameView::session() {
+    return impl_->session;
+}
 
 void GameView::start(const GameStart& start) {
     GameSession& g = impl_->session;
@@ -404,9 +418,13 @@ void GameView::set_modern_controls(bool modern, bool magic_modern) {
     log_line("Steuerung: %s", modern ? "modern" : "klassisch");
 }
 
-void GameView::set_combat_bot(bool on) { impl_->bot_on = on; }
+void GameView::set_combat_bot(bool on) {
+    impl_->bot_on = on;
+}
 
-void GameView::set_autopilot(bool on) { impl_->autopilot_on = on; }
+void GameView::set_autopilot(bool on) {
+    impl_->autopilot_on = on;
+}
 
 void GameView::set_speed(int speed) {
     if (impl_->audio) impl_->audio->set_speed(speed);
@@ -429,8 +447,9 @@ void GameView::update(const InputFrame& frame, int ticks) {
     if (m.autopilot_on) g.story().take_map_request();  // die Karte hielte den Lauf an
     if (m.map_overlay.update(in, g)) return;
     story_click_zones(in, g);
-    // Reihenfolge: Dialog zuerst (docs/module-dialoge.md), dann Gegenstände (Kreismenü, Inventar, Handel verbrauchen die
-    // Eingabe; Klick auf Gegenstände im Raum), dann Porträts (Handbuch S. 6: Klick auf einen Helden), dann die Welt.
+    // Reihenfolge: Dialog zuerst (docs/module-dialoge.md), dann Gegenstände (Kreismenü, Inventar, Handel verbrauchen
+    // die Eingabe; Klick auf Gegenstände im Raum), dann Porträts (Handbuch S. 6: Klick auf einen Helden), dann die
+    // Welt.
     std::vector<Command> cmds;
     if (g.has_room() && !m.dialog_view.update(in.ui, g, cmds)) {
         const bool items_took = m.items_ui.update(in, g);
@@ -486,11 +505,11 @@ void GameView::draw(Surface& s, const InputFrame& in, bool overlay) {
     m.items_ui.draw(s, g, pv, in.ui.time);
     m.dialog_view.draw(s, g);
     const Hover hv = g.dialog().blocks_input() ? Hover() : m.input->hover();
-    m.cursor.set_kind(hv.kind == Hover::Kind::Talk ? ui::MouseCursor::Talk
-                      : hv.kind == Hover::Kind::Enemy ? ui::MouseCursor::Attack
-                      : hv.kind == Hover::Kind::Exit ? ui::MouseCursor::Exit
+    m.cursor.set_kind(hv.kind == Hover::Kind::Talk          ? ui::MouseCursor::Talk
+                      : hv.kind == Hover::Kind::Enemy       ? ui::MouseCursor::Attack
+                      : hv.kind == Hover::Kind::Exit        ? ui::MouseCursor::Exit
                       : hv.kind == Hover::Kind::ExitBlocked ? ui::MouseCursor::ExitBlocked
-                                                           : ui::MouseCursor::Arrow);
+                                                            : ui::MouseCursor::Arrow);
     if (m.magic_input->cursor() >= 0) m.cursor.set_kind(m.magic_input->cursor());
     if (m.items_ui.cursor_kind() >= 0) m.cursor.set_kind(m.items_ui.cursor_kind());
     m.items_ui.draw_cursor(s, in.ui.mouse_x, in.ui.mouse_y);

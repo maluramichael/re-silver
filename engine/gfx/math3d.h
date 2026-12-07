@@ -12,7 +12,9 @@ struct Quat {
     float x = 0, y = 0, z = 0, w = 1;
 };
 
-inline float dot(Quat a, Quat b) { return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w; }
+inline float dot(Quat a, Quat b) {
+    return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
+}
 
 inline Quat normalized(Quat q) {
     float n = std::sqrt(dot(q, q));

@@ -25,7 +25,7 @@ class GameSession;
 class MagicInput {
 public:
     enum class Scheme : uint8_t { Classic, Modern };
-    static constexpr float kPickRadiusPx = 28.0f;   // Abstand Maus zur Figurmitte im Bild (eigene Wahl)
+    static constexpr float kPickRadiusPx = 28.0f;  // Abstand Maus zur Figurmitte im Bild (eigene Wahl)
 
     explicit MagicInput(Scheme s = Scheme::Classic) : scheme_(s) {}
     void set_scheme(Scheme s) { scheme_ = s; }

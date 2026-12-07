@@ -14,8 +14,8 @@ namespace silver::launcher {
 struct DevSwitch {
     enum Kind { Flag, Value, List };  // List: Werte durch Leerzeichen getrennt, je Wert einmal der Schalter
     enum Tab { Developer, Start };
-    const wchar_t* sw;     // "-state"
-    const wchar_t* key;    // Schlüssel in launcher.ini
+    const wchar_t* sw;   // "-state"
+    const wchar_t* key;  // Schlüssel in launcher.ini
     Kind kind;
     Tab tab;
     const wchar_t* label;  // Beschriftung (ohne den Schalternamen)
@@ -26,20 +26,21 @@ extern const DevSwitch kDevSwitches[];
 extern const size_t kDevSwitchCount;
 
 struct Prefs {
-    std::wstring game_dir;   // -data
-    std::wstring room;       // Startraum "gebiet/raum": -game statt des Spielablaufs (-shell)
-    bool new_game = false;   // -game ohne Raum: sofort ein neues Spiel
-    bool skip_intro = false; // -skipintro
-    bool play_intro = false; // -playintro
+    std::wstring game_dir;                     // -data
+    std::wstring room;                         // Startraum "gebiet/raum": -game statt des Spielablaufs (-shell)
+    bool new_game = false;                     // -game ohne Raum: sofort ein neues Spiel
+    bool skip_intro = false;                   // -skipintro
+    bool play_intro = false;                   // -playintro
     std::map<std::wstring, std::wstring> dev;  // Wert je Schalter aus kDevSwitches, Flag: "1"
-    std::wstring extra;      // weitere Schalter, unverändert angehängt
+    std::wstring extra;                        // weitere Schalter, unverändert angehängt
 };
 
 // Argumente für re-silver.exe (ohne den Exe-Namen). Werte mit Leerzeichen, Backslash oder Anführungszeichen stehen in
 // Anführungszeichen, maskiert nach den Regeln von CommandLineToArgvW.
 std::wstring build_command_line(const Prefs& p);
 
-// Zeile "gebiet/raum" prüfen (nur Buchstaben, Ziffern, Unterstrich, genau ein Schrägstrich): kein Schalter-Einschleusen.
+// Zeile "gebiet/raum" prüfen (nur Buchstaben, Ziffern, Unterstrich, genau ein Schrägstrich): kein
+// Schalter-Einschleusen.
 bool valid_room(const std::wstring& room);
 
 // ---- launcher.ini, Abschnitt [launcher] ----

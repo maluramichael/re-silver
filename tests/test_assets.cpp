@@ -20,7 +20,9 @@ using silver::test::check;
 
 namespace {
 
-ByteView view(const std::vector<uint8_t>& v) { return {v.data(), v.size()}; }
+ByteView view(const std::vector<uint8_t>& v) {
+    return {v.data(), v.size()};
+}
 
 // Läuft über alle Dateien einer Endung und zählt Fehler; die ersten Fehler werden mit Datei ausgegeben.
 template <typename Fn>
@@ -102,7 +104,8 @@ SILVER_TEST_DATA(sprite_sheets) {
     // Fehler in den Originaldaten: bigguns.spr (2 Bilder, Animationen zeigen auf Bild 2 und 3) und spinall.spr
     // (Animation mit 74 Bildern bei 30 vorhandenen, silvie kürzt sie auf 30). Die Engine muss das abfangen.
     check(out_of_range == std::set<std::string>{"bigguns.spr", "spinall.spr"},
-          "Animationen außerhalb der Bilder nur in bigguns.spr und spinall.spr (" + std::to_string(out_of_range.size()) + ")");
+          "Animationen außerhalb der Bilder nur in bigguns.spr und spinall.spr (" +
+              std::to_string(out_of_range.size()) + ")");
     for (const auto& f : formats) std::printf("     Art %d: %d Dateien\n", f.first, f.second);
 }
 

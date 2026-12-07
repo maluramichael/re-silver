@@ -49,7 +49,9 @@ struct RecordAudio : AudioSink {
 
 struct RecordDialog : DialogSink {
     std::vector<std::string> log;
-    void dialog_started(const std::string& e, const std::string& t, const std::string&) override { log.push_back("start " + e + ":" + t); }
+    void dialog_started(const std::string& e, const std::string& t, const std::string&) override {
+        log.push_back("start " + e + ":" + t);
+    }
     void dialog_line(const std::string& r, const std::string&, const std::string&) override { log.push_back(r); }
     void dialog_break(int32_t n) override { log.push_back("BREAK" + std::to_string(n)); }
     void dialog_ended(const std::string& e) override { log.push_back("ende " + e); }
@@ -114,7 +116,8 @@ void visit_stmt(const ScriptStmt& s, const ScriptFile& f, const std::string& roo
     for (const ScriptStmt& b : s.body) visit_stmt(b, f, room, out);
 }
 
-std::vector<CallSite> dialog_calls(const GameData& data, const std::vector<std::string>& rooms, std::map<std::string, Dialog>& engs) {
+std::vector<CallSite> dialog_calls(const GameData& data, const std::vector<std::string>& rooms,
+                                   std::map<std::string, Dialog>& engs) {
     std::vector<CallSite> out;
     for (const std::string& room : rooms) {
         const std::string leaf = room.substr(room.find_last_of('/') + 1);
@@ -155,10 +158,11 @@ SILVER_TEST_DATA(dialog_codes) {
     const DialogCodes c = load_dialog_codes(data);
     std::printf("     %zu Kürzel in charstat.sct\n", c.entries.size());
     check(c.entries.size() >= 120, fmt("charstat.sct: %.0f Kürzel (Paare Kürzel, Name)", double(c.entries.size())));
-    const char* pairs[][2] = {{"DAVID", "DVD"}, {"MAYOR", "MAY"}, {"JANITOR", "JAN"}, {"CHRONICL", "CHR"}, {"SEKUNE", "SEK"},
-                              {"VIVIENNE", "VIV"}, {"JUG", "JUG"}, {"CAGEN", "CAG"}, {"CHIARO", "CHI"}, {"GRANDAD", "GRA"},
-                              {"OLDVILL", "VOM"}, {"BOATMAN", "BOM"}};
-    for (auto& p : pairs) check(c.code_for(p[0]) == p[1], std::string(p[0]) + " -> " + p[1] + " (ist " + c.code_for(p[0]) + ")");
+    const char* pairs[][2] = {{"DAVID", "DVD"},  {"MAYOR", "MAY"},    {"JANITOR", "JAN"}, {"CHRONICL", "CHR"},
+                              {"SEKUNE", "SEK"}, {"VIVIENNE", "VIV"}, {"JUG", "JUG"},     {"CAGEN", "CAG"},
+                              {"CHIARO", "CHI"}, {"GRANDAD", "GRA"},  {"OLDVILL", "VOM"}, {"BOATMAN", "BOM"}};
+    for (auto& p : pairs)
+        check(c.code_for(p[0]) == p[1], std::string(p[0]) + " -> " + p[1] + " (ist " + c.code_for(p[0]) + ")");
     check(dialog_name_for("NMAYOR", "") == "MAYOR" && dialog_name_for("nrebel1", "") == "REBEL" &&
               dialog_name_for("HDAVID", "david") == "DAVID",
           "Dialogname aus der create_char-Kennung");
@@ -178,7 +182,8 @@ SILVER_TEST_DATA(dialog_script_events) {
 
     std::map<uint32_t, int> per_fn;
     for (const CallSite& c : calls) ++per_fn[c.function];
-    std::printf("     Aufrufe: 75 %d, 110 %d, 269 %d, 264 %d, 268 %d\n", per_fn[75], per_fn[110], per_fn[269], per_fn[264], per_fn[268]);
+    std::printf("     Aufrufe: 75 %d, 110 %d, 269 %d, 264 %d, 268 %d\n", per_fn[75], per_fn[110], per_fn[269],
+                per_fn[264], per_fn[268]);
 
     std::set<std::pair<std::string, std::string>> found, missing, nonliteral;  // (raum, EREIGNIS:AUSLÖSER)
     for (const CallSite& c : calls) {
@@ -196,9 +201,12 @@ SILVER_TEST_DATA(dialog_script_events) {
     std::printf("     verschiedene Ereignisse aus Skripten: %zu gefunden, %zu fehlen, %zu mit Variable als Auslöser\n",
                 found.size(), missing.size(), nonliteral.size());
     for (const auto& m : missing) std::printf("       fehlt: %s %s\n", m.first.c_str(), m.second.c_str());
-    check(found.size() >= 580, fmt("%.0f Ereignisse aus start_dialog/load_*_dialog stehen in der ENG", double(found.size())));
-    check(missing.size() == 22, fmt("%.0f fehlen in den ENG: Chronist (xxxCHR) in gnosnake, screen1, h_campbt, barrlink, "
-                                    "S_DVDCAG/CHI/JUG in gorge", double(missing.size())));
+    check(found.size() >= 580,
+          fmt("%.0f Ereignisse aus start_dialog/load_*_dialog stehen in der ENG", double(found.size())));
+    check(missing.size() == 22,
+          fmt("%.0f fehlen in den ENG: Chronist (xxxCHR) in gnosnake, screen1, h_campbt, barrlink, "
+              "S_DVDCAG/CHI/JUG in gorge",
+              double(missing.size())));
 
     // Jedes gefundene Ereignis mit dem DialogRunner starten (ENG des Raums ohne den Raum selbst zu laden).
     GameSession s(data);
@@ -220,7 +228,8 @@ SILVER_TEST_DATA(dialog_script_events) {
     }
     for (const std::string& f : failed) std::printf("       nicht startbar: %s\n", f.c_str());
     check(failed.empty() && started == found.size(),
-          fmt("alle %.0f gefundenen Ereignisse lassen sich starten (%.0f mit Schritten)", double(found.size()), double(with_lines)));
+          fmt("alle %.0f gefundenen Ereignisse lassen sich starten (%.0f mit Schritten)", double(found.size()),
+              double(with_lines)));
 
     // Klickdialoge: Ereignisse, die kein Skript nennt, aus zwei Kürzeln.
     const DialogCodes& codes = d.codes();
@@ -259,16 +268,20 @@ SILVER_TEST_DATA(dialog_script_events) {
         bool ok = false;
         if (it != engs.end())
             for (const DialogEvent& e : it->second.events) ok = ok || upper(e.trigger) == t;
-        if (ok) ++trig_room;
-        else if (!all_triggers.count(t)) ++trig_none;
-        else elsewhere.insert(c.room + " " + t), ++trig_else;
+        if (ok)
+            ++trig_room;
+        else if (!all_triggers.count(t))
+            ++trig_none;
+        else
+            elsewhere.insert(c.room + " " + t), ++trig_else;
     }
     std::string list;
     for (const std::string& e : elsewhere) list += " " + e;
     std::printf("     Auslöser aus 264/268: %d, davon %d in der Raum-ENG, %d in keiner ENG, sonst:%s\n", trig_total,
                 trig_room, trig_none, list.c_str());
     check(trig_else <= 12 && trig_room + trig_none >= 110,
-          fmt("Auslöser aus 264/268: %.0f in der Raum-ENG, %.0f in keiner ENG (sperren das Gespräch)", trig_room, trig_none));
+          fmt("Auslöser aus 264/268: %.0f in der Raum-ENG, %.0f in keiner ENG (sperren das Gespräch)", trig_room,
+              trig_none));
 }
 
 // gno/boilintr act1: Skript 6 startet nach 100 Takten S_DvdJan (Hauswart), BREAK1 hält an, der Hauswart spielt
@@ -289,7 +302,8 @@ SILVER_TEST_DATA(dialog_boilintr) {
     check(d.script().event == "S_DVDJAN" && d.script().topic == "DVDJAN", "Ereignis S_DVDJAN, Thema DVDJAN");
     check(s.input_system() == 4, "Eingabesystem 4 während des Dialogs");
     check(d.line() && d.line()->name == "DVDANYTH" && d.line()->speaker == "DAVID", "erste Zeile DVDANYTH (David)");
-    check(!audio.speech.empty() && audio.speech[0] == "levels/gno/boilintr/dvdanyth.wav", "Sprachdatei dvdanyth.wav angefordert");
+    check(!audio.speech.empty() && audio.speech[0] == "levels/gno/boilintr/dvdanyth.wav",
+          "Sprachdatei dvdanyth.wav angefordert");
     check(d.speech_ticks() > 20, fmt("Sprechdauer aus dem WAV-Kopf: %.0f Takte", d.speech_ticks()));
 
     // Spieler kann während des Dialogs nicht gehen.
@@ -308,8 +322,19 @@ SILVER_TEST_DATA(dialog_boilintr) {
     check(t2 >= 0, fmt("Skript ruft resume_conversation nach %.0f Takten (jangive fertig)", t2));
     const int t3 = run_until(s, 6000, [&] { return !d.active(); });
     check(t3 > 0 && s.input_system() == 2, "Dialog endet, Eingabesystem wieder 2");
-    const std::vector<std::string> want = {"start S_DVDJAN:NULL", "DVDANYTH", "JANNOB", "DVDGONE", "JANTHAN", "DVDBOI",
-                                           "JANBOI", "DVDJAN", "JANTHIS", "BREAK1", "DVDTHAN", "JANTHAK", "ende S_DVDJAN"};
+    const std::vector<std::string> want = {"start S_DVDJAN:NULL",
+                                           "DVDANYTH",
+                                           "JANNOB",
+                                           "DVDGONE",
+                                           "JANTHAN",
+                                           "DVDBOI",
+                                           "JANBOI",
+                                           "DVDJAN",
+                                           "JANTHIS",
+                                           "BREAK1",
+                                           "DVDTHAN",
+                                           "JANTHAK",
+                                           "ende S_DVDJAN"};
     std::string got;
     for (const std::string& l : rec.log) got += l + " ";
     std::printf("     Ablauf: %s\n", got.c_str());
@@ -327,7 +352,8 @@ SILVER_TEST_DATA(dialog_boilintr) {
     run_until(s2, 400, [&] { return s2.dialog().active(); });
     int clicks = 0;
     for (int i = 0; i < 2000 && !(s2.dialog().phase() == DialogPhase::None && clicks > 0); ++i) {
-        if (s2.dialog().phase() == DialogPhase::Line && i % 3 == 0) s2.submit(Command::simple(Command::Kind::DialogNext)), ++clicks;
+        if (s2.dialog().phase() == DialogPhase::Line && i % 3 == 0)
+            s2.submit(Command::simple(Command::Kind::DialogNext)), ++clicks;
         s2.tick();
     }
     check(rec2.log == want, fmt("mit %.0f Klicks dieselbe Folge", clicks));
@@ -347,7 +373,8 @@ SILVER_TEST_DATA(dialog_click_mayor) {
     if (!mayor) return;
     const int32_t m = mayor->handle;
     std::string trig;
-    check(s.dialog().talk_event(m, &trig) == "DVDMAY" && trig == "NULL", "Klick auf den Bürgermeister: Ereignis DVDMAY:NULL");
+    check(s.dialog().talk_event(m, &trig) == "DVDMAY" && trig == "NULL",
+          "Klick auf den Bürgermeister: Ereignis DVDMAY:NULL");
     check(s.can_talk(m), "can_talk(Bürgermeister)");
     s.submit(Command::talk(m));
     const int t0 = run_until(s, 2000, [&] { return s.dialog().active(); });
@@ -361,7 +388,8 @@ SILVER_TEST_DATA(dialog_click_mayor) {
     check(s.vars().global(global("clicked_character")) == m || s.vars().global(global("clicked_character")) == 0,
           "clicked_character = Bürgermeister (das Skript setzt es selbst zurück)");
     const Actor* d = s.primary_actor();
-    const float yaw = std::atan2(mayor->position.x - d->position.x, mayor->position.z - d->position.z) * 180.0f / 3.14159265f;
+    const float yaw =
+        std::atan2(mayor->position.x - d->position.x, mayor->position.z - d->position.z) * 180.0f / 3.14159265f;
     float diff = std::fabs(std::fmod(d->yaw - yaw + 540.0f, 360.0f) - 180.0f);
     check(diff < 2.0f, fmt("David schaut den Bürgermeister an (Abweichung %.1f Grad)", diff));
     // Klicken bis zum Ende (das Skript ruft an BREAK1 resume_conversation, sobald es den Klick gesehen hat).
@@ -393,14 +421,16 @@ SILVER_TEST_DATA(dialog_chronicler) {
     if (!chr) return;
     const int32_t h = chr->handle;
     std::string trig;
-    check(s.dialog().talk_event(h, &trig) == "DVDCHR" && trig == "NULL", "Klick auf den Chronisten: Ereignis DVDCHR:NULL");
+    check(s.dialog().talk_event(h, &trig) == "DVDCHR" && trig == "NULL",
+          "Klick auf den Chronisten: Ereignis DVDCHR:NULL");
     std::vector<std::string> lines;
     for (int talk = 0; talk < 3; ++talk) {
         rec.log.clear();
         s.submit(Command::talk(h));
         check(run_until(s, 2000, [&] { return s.dialog().active(); }) >= 0, fmt("Gespräch %.0f beginnt", talk + 1));
         for (int i = 0; i < 3000 && s.dialog().active(); ++i) {
-            if (s.dialog().phase() == DialogPhase::Line && i % 4 == 0) s.submit(Command::simple(Command::Kind::DialogNext));
+            if (s.dialog().phase() == DialogPhase::Line && i % 4 == 0)
+                s.submit(Command::simple(Command::Kind::DialogNext));
             s.tick();
         }
         for (const std::string& l : rec.log)
@@ -492,7 +522,8 @@ SILVER_TEST_DATA(dialog_question) {
         check(s.dialog().answer() == -1, "Funktion 74 vor der Antwort: -1");
         s.submit(Command::dialog_answer(yes != 0));
         s.tick();
-        check(s.dialog().answer() == yes || s.dialog().answer() == -1, fmt("Antwort %.0f an Funktion 74 (219 setzt zurück)", yes));
+        check(s.dialog().answer() == yes || s.dialog().answer() == -1,
+              fmt("Antwort %.0f an Funktion 74 (219 setzt zurück)", yes));
         auto started_o = [&] {
             for (const std::string& l : rec.log)
                 if (l.find("start O_") == 0) return true;
@@ -517,14 +548,16 @@ SILVER_TEST_DATA(dialog_input) {
     float x = 0, y = 0, dd = 0;
     s.room().projection.project(mayor->position + Vec3{0, 100, 0}, x, y, dd);
     const int sx = int(x) - s.scroll_x(), sy = int(y) - s.scroll_y();
-    check(talk_actor_at(s, int(x), int(y)) == mayor->handle, fmt("Figur unter der Maus bei %.0f,%.0f = Bürgermeister", sx, sy));
+    check(talk_actor_at(s, int(x), int(y)) == mayor->handle,
+          fmt("Figur unter der Maus bei %.0f,%.0f = Bürgermeister", sx, sy));
     ClassicInput in;
     InputFrame f;
     f.ui.mouse_x = sx, f.ui.mouse_y = sy, f.ui.left_pressed = f.ui.left_down = true, f.ui.time = 1;
     std::vector<Command> out;
     in.update(f, s, out);
     check(in.hover().kind == Hover::Kind::Talk, "Mauszeiger: Sprechen (Mund)");
-    check(out.size() == 1 && out[0].kind == Command::Kind::Talk && out[0].target_actor == mayor->handle, "Klick: Command::Talk");
+    check(out.size() == 1 && out[0].kind == Command::Kind::Talk && out[0].target_actor == mayor->handle,
+          "Klick: Command::Talk");
 }
 
 // Gefährtenwahl ('+', verdante/vivhouse S_VIVJOI) und Händler ('$', haven/h_orout B_SELECT:ALL) im Ablauf der Logik.
@@ -546,14 +579,18 @@ SILVER_TEST_DATA(dialog_choose_and_trade) {
           fmt("Sekune steht zur Wahl (%.0f Helden im Raum)", double(cand.size())));
     s.submit(Command::dialog_heroes({}));  // alle abwählen
     s.tick();
-    check(s.party().size() == 1 && s.actor(sek) && !s.actor(sek)->hero, "abgewählt: Gruppe nur David, Sekune bleibt im Raum");
+    check(s.party().size() == 1 && s.actor(sek) && !s.actor(sek)->hero,
+          "abgewählt: Gruppe nur David, Sekune bleibt im Raum");
     check(d.start("S_VIVJOI", "NULL"), "S_VIVJOI noch einmal");
     for (int i = 0; i < 50 && d.active(); ++i) {
-        if (d.phase() == DialogPhase::ChooseHeroes) s.submit(Command::dialog_heroes({sek}));
-        else s.submit(Command::simple(Command::Kind::DialogNext));
+        if (d.phase() == DialogPhase::ChooseHeroes)
+            s.submit(Command::dialog_heroes({sek}));
+        else
+            s.submit(Command::simple(Command::Kind::DialogNext));
         s.tick();
     }
-    check(!d.active() && s.party().size() == 2 && s.actor(sek)->hero, "gewählt: Sekune wieder in der Gruppe, Dialog zu Ende");
+    check(!d.active() && s.party().size() == 2 && s.actor(sek)->hero,
+          "gewählt: Sekune wieder in der Gruppe, Dialog zu Ende");
 
     d.enter_room("haven/h_orout");
     check(d.start("B_SELECT", "ALL"), "h_orout B_SELECT:ALL startet");
@@ -561,7 +598,8 @@ SILVER_TEST_DATA(dialog_choose_and_trade) {
         s.submit(Command::simple(Command::Kind::DialogNext));
         s.tick();
     }
-    check(d.phase() == DialogPhase::Trade && d.line() && d.line()->prompt == '$', "nach $BUZPOT2: Händler (Platzhalter)");
+    check(d.phase() == DialogPhase::Trade && d.line() && d.line()->prompt == '$',
+          "nach $BUZPOT2: Händler (Platzhalter)");
     s.submit(Command::simple(Command::Kind::DialogClose));
     s.tick();
     check(!d.active() && s.input_system() != 4, "Händler verlassen: Dialog zu Ende, Eingabe frei");

@@ -37,7 +37,9 @@ WorldMap::WorldMap(const UiAssets& assets) : assets_(assets) {
     set_scroll((map_.image.width - kView) / 2, (map_.image.height - kViewH) / 2);
 }
 
-void WorldMap::set_visited(std::vector<bool> visited) { visited_ = std::move(visited); }
+void WorldMap::set_visited(std::vector<bool> visited) {
+    visited_ = std::move(visited);
+}
 
 void WorldMap::set_scroll(int x, int y) {
     sx_ = std::clamp(x, 0, std::max(0, map_.image.width - kView));

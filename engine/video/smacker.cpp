@@ -181,9 +181,12 @@ SmackerHeader parse_smacker_header(ByteView file) {
     ByteReader r(file);
     std::string sig = r.chars(4);
     SmackerHeader h;
-    if (sig == "SMK2") h.version = 2;
-    else if (sig == "SMK4") h.version = 4;
-    else throw std::runtime_error("Smacker: Kennung fehlt");
+    if (sig == "SMK2")
+        h.version = 2;
+    else if (sig == "SMK4")
+        h.version = 4;
+    else
+        throw std::runtime_error("Smacker: Kennung fehlt");
     h.width = r.u32();
     h.height = r.u32();
     h.frames = r.u32();
@@ -202,8 +205,7 @@ SmackerHeader parse_smacker_header(ByteView file) {
 
 SmackerDecoder::SmackerDecoder(ByteView file) : file_(file) {
     header_ = parse_smacker_header(file);
-    if (header_.width % 4 || header_.height % 4)
-        throw std::runtime_error("Smacker: Bildmaße nicht durch 4 teilbar");
+    if (header_.width % 4 || header_.height % 4) throw std::runtime_error("Smacker: Bildmaße nicht durch 4 teilbar");
     for (int i = 0; i < 7; ++i) {
         uint32_t r = header_.audio_rate[i];
         SmackerAudioTrack& t = audio_[i];
@@ -413,31 +415,31 @@ void SmackerDecoder::decode_video(ByteView data) {
         for (; run > 0 && blk < blocks; --run, ++blk) {
             uint8_t* out = pix + size_t(blk / bw) * 4 * stride + size_t(blk % bw) * 4;
             switch (kind) {
-            case 0: {
-                uint32_t colors = trees_[1]->get(br);
-                uint32_t map = trees_[0]->get(br);
-                uint8_t hi = uint8_t(colors >> 8), lo = uint8_t(colors);
-                for (int y = 0; y < 4; ++y, out += stride, map >>= 4)
-                    for (int x = 0; x < 4; ++x) out[x] = (map >> x) & 1 ? hi : lo;
-                break;
-            }
-            case 1:
-                for (int y = 0; y < 4; ++y, out += stride) {
-                    uint32_t p = trees_[2]->get(br);
-                    out[2] = uint8_t(p);
-                    out[3] = uint8_t(p >> 8);
-                    p = trees_[2]->get(br);
-                    out[0] = uint8_t(p);
-                    out[1] = uint8_t(p >> 8);
+                case 0: {
+                    uint32_t colors = trees_[1]->get(br);
+                    uint32_t map = trees_[0]->get(br);
+                    uint8_t hi = uint8_t(colors >> 8), lo = uint8_t(colors);
+                    for (int y = 0; y < 4; ++y, out += stride, map >>= 4)
+                        for (int x = 0; x < 4; ++x) out[x] = (map >> x) & 1 ? hi : lo;
+                    break;
                 }
-                break;
-            case 2:
-                break;
-            default: {
-                uint8_t c = uint8_t(type >> 8);
-                for (int y = 0; y < 4; ++y, out += stride) std::memset(out, c, 4);
-                break;
-            }
+                case 1:
+                    for (int y = 0; y < 4; ++y, out += stride) {
+                        uint32_t p = trees_[2]->get(br);
+                        out[2] = uint8_t(p);
+                        out[3] = uint8_t(p >> 8);
+                        p = trees_[2]->get(br);
+                        out[0] = uint8_t(p);
+                        out[1] = uint8_t(p >> 8);
+                    }
+                    break;
+                case 2:
+                    break;
+                default: {
+                    uint8_t c = uint8_t(type >> 8);
+                    for (int y = 0; y < 4; ++y, out += stride) std::memset(out, c, 4);
+                    break;
+                }
             }
             ++block_stats_[kind];
         }

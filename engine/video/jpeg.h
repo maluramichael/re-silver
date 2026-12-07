@@ -35,9 +35,9 @@ public:
 private:
     struct Huffman {
         bool defined = false;
-        uint8_t lut_len[512] = {};   // schnelle Suche über 9 Bit: Codelänge (0 = länger)
+        uint8_t lut_len[512] = {};  // schnelle Suche über 9 Bit: Codelänge (0 = länger)
         uint8_t lut_sym[512] = {};
-        int32_t maxcode[18] = {};    // T.81 F.2.2.3: größter Code je Länge (-1: keiner)
+        int32_t maxcode[18] = {};  // T.81 F.2.2.3: größter Code je Länge (-1: keiner)
         int32_t valptr[17] = {};
         int32_t mincode[17] = {};
         uint8_t values[256] = {};
@@ -64,7 +64,7 @@ private:
     int decode(const Huffman& h);
     void restart(ByteView data);
 
-    uint16_t quant_[4][64] = {};     // in Zickzack-Folge wie im Segment
+    uint16_t quant_[4][64] = {};  // in Zickzack-Folge wie im Segment
     bool quant_defined_[4] = {};
     Huffman dc_[4], ac_[4];
     std::vector<Component> comps_;
@@ -77,7 +77,7 @@ private:
     size_t src_size_ = 0, pos_ = 0;
     uint32_t acc_ = 0;
     int acc_bits_ = 0;
-    bool marker_ = false;            // Marker erreicht: weitere Bits sind 0
+    bool marker_ = false;  // Marker erreicht: weitere Bits sind 0
 };
 
 }  // namespace silver

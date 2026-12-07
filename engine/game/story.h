@@ -40,14 +40,14 @@ int zone_at(const GameSession& s, int bg_x, int bg_y);
 // Raumwechsel, den ein Skript (230, 193), die Karte oder das Entwicklerwerkzeug anstößt. Ausgeführt am Ende des
 // Takts (Skript) oder sofort zwischen zwei Takten (Karte, Werkzeug).
 struct SceneChange {
-    std::string room;         // "gebiet/raum"
-    bool has_pos = false;     // 230: feste Lage (x, y, z aus dem Datenabschnitt des Skripts)
+    std::string room;      // "gebiet/raum"
+    bool has_pos = false;  // 230: feste Lage (x, y, z aus dem Datenabschnitt des Skripts)
     Vec3 pos;
-    int arrival = -1;         // Ankunft wie durch diesen Ausgang des Zielraums (Türsatz B nach C), -1 keine
-    int entry_door = -1;      // Rückgabe von get_entry_door (111) im Zielraum; -1 = Ankunft ohne Tür
-    bool set_state = false;   // 230: room_state des Zielraums setzen (nach on_exit des alten Raums, vermutet)
+    int arrival = -1;        // Ankunft wie durch diesen Ausgang des Zielraums (Türsatz B nach C), -1 keine
+    int entry_door = -1;     // Rückgabe von get_entry_door (111) im Zielraum; -1 = Ankunft ohne Tür
+    bool set_state = false;  // 230: room_state des Zielraums setzen (nach on_exit des alten Raums, vermutet)
     int32_t state = 0;
-    std::string why;          // für das Protokoll
+    std::string why;  // für das Protokoll
 };
 
 class Story {
@@ -69,15 +69,15 @@ public:
     void perform(const SceneChange& c);
 
     // ---- Skriptfunktionen ----
-    int32_t entry_door() const { return entry_door_; }                       // 111
-    void change_scene(const SceneChange& c);                                 // 230
+    int32_t entry_door() const { return entry_door_; }                        // 111
+    void change_scene(const SceneChange& c);                                  // 230
     void send_char(int32_t actor, const std::string& room, int32_t arrival);  // 193
-    void set_door_flags(const std::string& room, int exit, int32_t flags);   // 113
+    void set_door_flags(const std::string& room, int exit, int32_t flags);    // 113
     int32_t door_flags(const std::string& room, int exit) const;
-    void play_movie(const std::string& rel);                                 // 203, 204
-    void end_game();                                                         // 38
-    void show_map();                                                         // 11
-    void open_save_screen() { save_request_ = true; }                        // 302
+    void play_movie(const std::string& rel);           // 203, 204
+    void end_game();                                   // 38
+    void show_map();                                   // 11
+    void open_save_screen() { save_request_ = true; }  // 302
     // Gefährten außerhalb der Gruppe, eine Liste wie die Figurengeschichte der Exe (0x4cc9e0, 0x4cbc90). camp 0 =
     // zurückgestellt (51 vor remove_char, palace/s_throne; 221 holt sie wieder, outro/e_throne; 68 vergisst sie),
     // sonst Figurnummer: wartet im Rebellenlager (game/camp.h). Gemerkt wird die Kennung (Werte und Gegenstände:

@@ -30,12 +30,15 @@ TrackHead read_track_head(ByteView file, size_t at, uint8_t expected_kind) {
     t.keys = file[at + 2];
     t.unknown = file[at + 3];
     if (t.kind != expected_kind)
-        throw std::runtime_error("ANM: Spurart " + std::to_string(t.kind) + " in Liste " + std::to_string(expected_kind));
+        throw std::runtime_error("ANM: Spurart " + std::to_string(t.kind) + " in Liste " +
+                                 std::to_string(expected_kind));
     t.data = at + 4;
     return t;
 }
 
-float lerp(float a, float b, float t) { return a + (b - a) * t; }
+float lerp(float a, float b, float t) {
+    return a + (b - a) * t;
+}
 
 void slerp(const float* a, const float* b0, float t, float* out) {
     float b[4] = {b0[0], b0[1], b0[2], b0[3]};
@@ -127,7 +130,8 @@ Animation parse_animation(ByteView file) {
                     for (float& f : key.axis) f = r.read<float>();
                     key.delta_angle = r.i32();
                     for (float& f : key.q) f = r.read<float>();
-                    float n = std::sqrt(key.q[0] * key.q[0] + key.q[1] * key.q[1] + key.q[2] * key.q[2] + key.q[3] * key.q[3]);
+                    float n = std::sqrt(key.q[0] * key.q[0] + key.q[1] * key.q[1] + key.q[2] * key.q[2] +
+                                        key.q[3] * key.q[3]);
                     if (!finite(key.q, 4) || std::fabs(n - 1) > 0.01f) {
                         ++a.dropped_keys;
                         continue;
@@ -188,7 +192,8 @@ std::vector<AnimSample> sample_animation(const Animation& anim, size_t node_coun
         // Die Quaternionen stehen in den Achsen von 3D Studio (z oben, Figur schaut nach -y; so liegen die
         // Quellnetze in chars/anims/shapes/*.as) und als Gegendrehung. Die Lagen in ANM und CHR stehen schon in
         // den Achsen der Engine (y oben, Figur schaut nach +z): (x, y, z) -> (x, z, -y). Gedreht wird also mit
-        // dem Kehrwert von (x, z, -y, w) = (-x, -z, y, w). Belegt am Bild (Lauf, Gehen, Stehen, docs/module-figuren.md).
+        // dem Kehrwert von (x, z, -y, w) = (-x, -z, y, w). Belegt am Bild (Lauf, Gehen, Stehen,
+        // docs/module-figuren.md).
         s.rot[0] = -q[0];
         s.rot[1] = -q[2];
         s.rot[2] = q[1];

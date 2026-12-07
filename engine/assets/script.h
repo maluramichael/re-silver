@@ -40,10 +40,10 @@ struct ScriptExpr;
 struct ScriptOperand {
     ScriptOperandKind kind = ScriptOperandKind::Var;
     bool negated = false;
-    uint32_t value = 0;      // Var, AddrOf, Index: Datenwort; Call, FuncRef: Funktionsnummer; GameVar: Art (2, 4)
-    uint32_t a = 0;          // GameVar: erstes Feld; FuncRef: zweiter Wert (offen)
-    uint32_t b = 0;          // GameVar: zweites Feld
-    uint32_t size = 0;       // GameVar: Bytezahl (immer 4)
+    uint32_t value = 0;            // Var, AddrOf, Index: Datenwort; Call, FuncRef: Funktionsnummer; GameVar: Art (2, 4)
+    uint32_t a = 0;                // GameVar: erstes Feld; FuncRef: zweiter Wert (offen)
+    uint32_t b = 0;                // GameVar: zweites Feld
+    uint32_t size = 0;             // GameVar: Bytezahl (immer 4)
     std::vector<ScriptExpr> args;  // Call: Argumente; Index: genau ein Ausdruck
 };
 
@@ -93,23 +93,23 @@ struct ScriptCase {
 
 struct ScriptStmt {
     ScriptStmtKind kind = ScriptStmtKind::Block;
-    uint32_t word = 0;                 // Lage im Code (Wort ab Codebeginn)
-    ScriptOperand target;              // Call: der Aufruf; Assign: das Ziel
+    uint32_t word = 0;     // Lage im Code (Wort ab Codebeginn)
+    ScriptOperand target;  // Call: der Aufruf; Assign: das Ziel
     ScriptAssignOp assign = ScriptAssignOp::Set;
-    uint32_t script = 0;               // RunScript: Skriptnummer
-    ScriptExpr expr;                   // If, While, Switch: Bedingung; Assign ab Set: Wert
-    std::vector<ScriptStmt> body;      // Block, If, Else, While, Switch
-    std::vector<ScriptCase> cases;     // Switch
-    int32_t default_stmt = -1;         // Switch: Anweisung des Sonst-Falls, -1 ohne
+    uint32_t script = 0;            // RunScript: Skriptnummer
+    ScriptExpr expr;                // If, While, Switch: Bedingung; Assign ab Set: Wert
+    std::vector<ScriptStmt> body;   // Block, If, Else, While, Switch
+    std::vector<ScriptCase> cases;  // Switch
+    int32_t default_stmt = -1;      // Switch: Anweisung des Sonst-Falls, -1 ohne
 };
 
 // Skript = Codeblock, dessen Beginn in der Skripttabelle steht. Laut silver-sct ist Skript 0 der Einstieg beim
 // Laden, 1 läuft in jedem Takt, 2 beim Verlassen des Raums (vermutet, nicht geprüft).
 struct Script {
-    uint32_t word = 0;   // Beginn im Code
-    uint32_t words = 0;  // Länge einschließlich Blockkopf
-    int32_t parent = -1; // Skript, in dessen Block dieser Block liegt, sonst -1 (nur lmetalon/black_in: 8 Skripte
-                         // stecken im Block von Skript 2, vermutet ein Fehler beim Übersetzen der Originalquelle)
+    uint32_t word = 0;    // Beginn im Code
+    uint32_t words = 0;   // Länge einschließlich Blockkopf
+    int32_t parent = -1;  // Skript, in dessen Block dieser Block liegt, sonst -1 (nur lmetalon/black_in: 8 Skripte
+                          // stecken im Block von Skript 2, vermutet ein Fehler beim Übersetzen der Originalquelle)
     std::vector<ScriptStmt> body;
 };
 
@@ -128,10 +128,10 @@ struct ScriptHeader {
 
 struct ScriptFile {
     ScriptHeader header;
-    std::vector<Script> scripts;         // Reihenfolge der Skripttabelle (Index = Skriptnummer)
-    std::vector<uint8_t> data;           // Datenabschnitt roh; Typen stehen nicht in der Datei (offen)
-    std::vector<uint32_t> code_links;    // Verweise 0x40: Codewörter mit Datenindex, sortiert
-    std::vector<uint32_t> data_links;    // Verweise 0xc0: Datenwörter mit Datenindex, sortiert
+    std::vector<Script> scripts;       // Reihenfolge der Skripttabelle (Index = Skriptnummer)
+    std::vector<uint8_t> data;         // Datenabschnitt roh; Typen stehen nicht in der Datei (offen)
+    std::vector<uint32_t> code_links;  // Verweise 0x40: Codewörter mit Datenindex, sortiert
+    std::vector<uint32_t> data_links;  // Verweise 0xc0: Datenwörter mit Datenindex, sortiert
 
     uint32_t data_words() const { return uint32_t(data.size() / 4); }
     int32_t data_word(uint32_t word) const;

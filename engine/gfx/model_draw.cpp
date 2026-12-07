@@ -170,8 +170,10 @@ ModelDrawStats draw_model(Rasterizer& r, const Model& model, const Pose& pose, c
                     poly[k].v = float((uint32_t(fv.v) << 16) | uint16_t(fv.unknown1)) / 65536.0f + float(off_v);
                 }
                 ++stats.textured;
-                if (has_tex) r.draw_textured(poly.data(), int(n), rt);
-                else r.draw_flat(poly.data(), int(n), palette[1]);
+                if (has_tex)
+                    r.draw_textured(poly.data(), int(n), rt);
+                else
+                    r.draw_flat(poly.data(), int(n), palette[1]);
             }
         }
     }

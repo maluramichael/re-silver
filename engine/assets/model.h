@@ -43,7 +43,7 @@ struct ModelFace {
 
 struct ModelMesh {
     uint32_t index = 0;
-    uint32_t id = 0;  // aus der Datei; manche Dateien tragen falsche Kennungen (silvie), siehe resolved_id
+    uint32_t id = 0;           // aus der Datei; manche Dateien tragen falsche Kennungen (silvie), siehe resolved_id
     uint32_t resolved_id = 0;  // erste Netzkennung + Position
     uint32_t unknown0 = 0;
     int32_t unknown1 = 0;

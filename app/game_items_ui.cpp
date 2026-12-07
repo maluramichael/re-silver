@@ -37,7 +37,8 @@ const ui::Rect kTradeYes{kTradeFrame.x + kTradeFrame.w - 110, kTradeFrame.y + kT
 const ui::Rect kTradeNo{kTradeFrame.x + kTradeFrame.w - 62, kTradeFrame.y + kTradeFrame.h - 46, 36, 32};
 
 ui::Rect trade_cell(int i) {
-    return {kTradeX + (i % kTradeCols) * kTradeCell, kTradeY + (i / kTradeCols) * (kTradeCell + 8), kTradeCell, kTradeCell};
+    return {kTradeX + (i % kTradeCols) * kTradeCell, kTradeY + (i / kTradeCols) * (kTradeCell + 8), kTradeCell,
+            kTradeCell};
 }
 
 // Bildpunkt eines Raumpunkts im Ausgabebild (Ausgabe = Sicht, 640 x 480, wie app/game_view.cpp).
@@ -65,7 +66,9 @@ GameItemsUi::GameItemsUi(const GameData& data, const ui::UiAssets& assets, ItemS
 
 GameItemsUi::~GameItemsUi() = default;
 
-bool GameItemsUi::is_option(const std::string& a) { return a == "-item" || a == "-equip" || a == "-gold" || a == "-drop"; }
+bool GameItemsUi::is_option(const std::string& a) {
+    return a == "-item" || a == "-equip" || a == "-gold" || a == "-drop";
+}
 
 void GameItemsUi::apply_options(const std::vector<std::string>& args, GameSession& g) {
     const Actor* p = g.primary_actor();
@@ -73,9 +76,12 @@ void GameItemsUi::apply_options(const std::vector<std::string>& args, GameSessio
     const std::string hero = ItemSystem::hero_key(*p);
     for (size_t i = 0; i + 1 < args.size(); i += 2) {
         const int v = std::atoi(args[i + 1].c_str());
-        if (args[i] == "-item") items_.give(hero, v);
-        else if (args[i] == "-equip") items_.give(hero, v, 1, true);
-        else if (args[i] == "-gold") items_.give(hero, ItemSystem::kGold, v);
+        if (args[i] == "-item")
+            items_.give(hero, v);
+        else if (args[i] == "-equip")
+            items_.give(hero, v, 1, true);
+        else if (args[i] == "-gold")
+            items_.give(hero, ItemSystem::kGold, v);
         else if (args[i] == "-drop") {
             // Bodenpunkt in 250 Einheiten Abstand (erster mit Boden in ähnlicher Höhe, Reihenfolge fest).
             Vec3 spot = p->position;
@@ -119,7 +125,8 @@ void GameItemsUi::log_room(const GameSession& g) {
         float d = 0;
         screen_of(g, it->pos, x, y, d);
         log_line("  Gegenstand %d %s am Boden bei %.0f %.0f %.0f, im Bild %d,%d", it->type,
-                 items_.info(it->type) ? items_.info(it->type)->key.c_str() : "?", it->pos.x, it->pos.y, it->pos.z, x, y);
+                 items_.info(it->type) ? items_.info(it->type)->key.c_str() : "?", it->pos.x, it->pos.y, it->pos.z, x,
+                 y);
     }
     for (const auto& kv : g.actors()) {
         const std::vector<const ItemInstance*> v = items_.actor_items(kv.first);
@@ -168,28 +175,28 @@ bool GameItemsUi::update_pie(const InputFrame& in, GameSession& g) {
     fill_item_view(g, items_, current_hero(g), pv);
     const ui::PieAction a = pie_.update(in.ui, pv);
     switch (a.kind) {
-    case ui::PieAction::Close:
-        pie_open_ = false;
-        break;
-    case ui::PieAction::CycleHero:
-        current_ = current_hero(g) + 1;
-        break;
-    case ui::PieAction::OpenInventory:
-        pie_open_ = false;
-        inventory_open_ = true;
-        break;
-    case ui::PieAction::Use: {
-        const int32_t h = hero_handle(g, current_hero(g));
-        const ItemInstance* it = items_.state().find(a.item_id);
-        const int type = it ? it->type : -1;
-        const bool ok = items_.use(g, h, a.item_id);
-        const Actor* who = g.actor(h);
-        log_line("Kreismenü: %s benutzt %s: %s", who ? who->id.c_str() : "?", item_name(type).c_str(),
-                 ok ? "ja" : "nichts geschieht");
-        break;
-    }
-    default:
-        break;
+        case ui::PieAction::Close:
+            pie_open_ = false;
+            break;
+        case ui::PieAction::CycleHero:
+            current_ = current_hero(g) + 1;
+            break;
+        case ui::PieAction::OpenInventory:
+            pie_open_ = false;
+            inventory_open_ = true;
+            break;
+        case ui::PieAction::Use: {
+            const int32_t h = hero_handle(g, current_hero(g));
+            const ItemInstance* it = items_.state().find(a.item_id);
+            const int type = it ? it->type : -1;
+            const bool ok = items_.use(g, h, a.item_id);
+            const Actor* who = g.actor(h);
+            log_line("Kreismenü: %s benutzt %s: %s", who ? who->id.c_str() : "?", item_name(type).c_str(),
+                     ok ? "ja" : "nichts geschieht");
+            break;
+        }
+        default:
+            break;
     }
     return true;
 }
@@ -288,12 +295,14 @@ bool GameItemsUi::update_world(InputFrame& in, GameSession& g) {
     // Schnelltasten (Handbuch S. 14): 7 letzte Waffe, 8 letzte Magie, 9 letzte Fernwaffe in die Hand.
     if (const Actor* p = g.primary_actor()) {
         const std::string hero = ItemSystem::hero_key(*p);
-        const std::pair<int, EquipSlot> keys[] = {{'7', EquipSlot::Weapon}, {'8', EquipSlot::Orb}, {'9', EquipSlot::Ranged}};
+        const std::pair<int, EquipSlot> keys[] = {
+            {'7', EquipSlot::Weapon}, {'8', EquipSlot::Orb}, {'9', EquipSlot::Ranged}};
         for (const auto& k : keys)
             if (u.key(k.first) && items_.equipped(hero, k.second)) items_.state().active[hero] = int(k.second);
     }
     bool over_portrait = false;
-    for (int i = 0; i < int(g.party().size()); ++i) over_portrait = over_portrait || hud_.portrait_rect(i).contains(u.mouse_x, u.mouse_y);
+    for (int i = 0; i < int(g.party().size()); ++i)
+        over_portrait = over_portrait || hud_.portrait_rect(i).contains(u.mouse_x, u.mouse_y);
     if (u.right_pressed && !in.ctrl && !over_portrait) {  // Handbuch S. 10: rechte Taste öffnet das Kreismenü
         pie_.open();
         pie_open_ = true;
@@ -309,7 +318,8 @@ bool GameItemsUi::update_world(InputFrame& in, GameSession& g) {
     for (const ItemInstance* it : items_.ground_items(g.room().name)) {
         float px = 0, py = 0, depth = 0;
         if (!g.room().projection.project(it->pos + Vec3{0, 20, 0}, px, py, depth)) continue;
-        if (std::fabs(px - mx) <= 24 && std::fabs(py - my) <= 24 && depth < best_depth) best = it->uid, best_depth = depth;
+        if (std::fabs(px - mx) <= 24 && std::fabs(py - my) <= 24 && depth < best_depth)
+            best = it->uid, best_depth = depth;
     }
     int32_t chest = 0;
     if (!best) {
@@ -334,7 +344,7 @@ bool GameItemsUi::update_world(InputFrame& in, GameSession& g) {
         return false;
     }
     if (chest) {
-        cursor_ = ui::MouseCursor::Take;  // Handbuch S. 9: auch über Truhen die Hand
+        cursor_ = ui::MouseCursor::Take;          // Handbuch S. 9: auch über Truhen die Hand
         hover_key_ = items_.chest_key(g, chest);  // verschlossen: Schlüsselsymbol wie an Türen
         if (u.left_pressed && !in.ctrl && p) {
             if (items_.request_loot(g, p->handle, chest)) {
@@ -350,7 +360,8 @@ bool GameItemsUi::update_world(InputFrame& in, GameSession& g) {
     if (e >= 0 && items_.exit_locked(g, e)) {
         const DoorKey* k = items_.lock_of(g, e);
         hover_key_ = k ? k->item : -1;
-        if (u.left_pressed && !in.ctrl && items_.try_unlock(g, e)) log_line("Takt %lld: Tür %d aufgeschlossen", (long long)g.ticks(), e);
+        if (u.left_pressed && !in.ctrl && items_.try_unlock(g, e))
+            log_line("Takt %lld: Tür %d aufgeschlossen", (long long)g.ticks(), e);
     }
     if (u.left_pressed && !in.ctrl) items_.cancel_pickup();  // anderer Klick: Aufheben vergessen
     return false;
@@ -490,7 +501,8 @@ void GameItemsUi::draw_trade(Surface& s, const GameSession& g) const {
     }
     const int by = kTradeFrame.bottom() - 40;
     assets_.sprites("c_items").draw(s, pal, 2, kTradeFrame.x + 30, by + 10);
-    sys.draw(s, grey, kTradeFrame.x + 52, by, assets_.strings().get("GOLD") + "  " + std::to_string(items_.state().gold - spent));
+    sys.draw(s, grey, kTradeFrame.x + 52, by,
+             assets_.strings().get("GOLD") + "  " + std::to_string(items_.state().gold - spent));
     big.draw_glyph(s, pal, 4, kTradeYes.x + kTradeYes.w / 2, kTradeYes.y + kTradeYes.h / 2);  // Haken: kaufen
     big.draw_glyph(s, pal, 3, kTradeNo.x + kTradeNo.w / 2, kTradeNo.y + kTradeNo.h / 2);      // Kreuz: gehen
 }
@@ -498,7 +510,8 @@ void GameItemsUi::draw_trade(Surface& s, const GameSession& g) const {
 void GameItemsUi::draw_cursor(Surface& s, int mx, int my) const {
     if (hover_key_ < 0) return;
     const ItemInfo* i = items_.info(hover_key_);
-    if (i && !i->icon.sheet.empty()) assets_.sprites(i->icon.sheet).draw(s, assets_.palette(), i->icon.frame, mx + 18, my + 18);
+    if (i && !i->icon.sheet.empty())
+        assets_.sprites(i->icon.sheet).draw(s, assets_.palette(), i->icon.frame, mx + 18, my + 18);
 }
 
 }  // namespace silver

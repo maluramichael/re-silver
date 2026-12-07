@@ -19,12 +19,20 @@ ui::Icon icon_of(const ItemInfo* i) {
 
 const char* ammo_kind_of(int type) {
     switch (type) {
-    case 8: case 10: case 11: return "Arrows";   // Schleuder und Bögen: Pfeile (Schleuder vermutet)
-    case 14: return "Fire";                     // Feuerbogen
-    case 9: return "Knives";
-    case 12: return "Axes";
-    case 13: return "Bombs";
-    default: return nullptr;
+        case 8:
+        case 10:
+        case 11:
+            return "Arrows";  // Schleuder und Bögen: Pfeile (Schleuder vermutet)
+        case 14:
+            return "Fire";  // Feuerbogen
+        case 9:
+            return "Knives";
+        case 12:
+            return "Axes";
+        case 13:
+            return "Bombs";
+        default:
+            return nullptr;
     }
 }
 
@@ -36,13 +44,20 @@ int pie_category_of(const ItemSystem& items, int type) {
     if (type == ItemSystem::kGold || type == ItemSystem::kQuiver || type == ItemSystem::kFireQuiver) return -1;
     if (i->kind == ItemKind::Story) return int(ui::PieCategory::Backpack);  // auch wenn in die Hand nehmbar
     switch (items.slot_of(type)) {
-    case EquipSlot::Weapon: return int(ui::PieCategory::HandWeapons);
-    case EquipSlot::Ranged: return i->kind == ItemKind::Vial ? int(ui::PieCategory::Backpack) : int(ui::PieCategory::Ranged);
-    case EquipSlot::Orb: return int(ui::PieCategory::MagicOrbs);
-    case EquipSlot::Magic: return int(ui::PieCategory::MagicItems);
-    case EquipSlot::Shield: return int(ui::PieCategory::Shields);
-    case EquipSlot::Special: return int(ui::PieCategory::Specials);
-    default: break;
+        case EquipSlot::Weapon:
+            return int(ui::PieCategory::HandWeapons);
+        case EquipSlot::Ranged:
+            return i->kind == ItemKind::Vial ? int(ui::PieCategory::Backpack) : int(ui::PieCategory::Ranged);
+        case EquipSlot::Orb:
+            return int(ui::PieCategory::MagicOrbs);
+        case EquipSlot::Magic:
+            return int(ui::PieCategory::MagicItems);
+        case EquipSlot::Shield:
+            return int(ui::PieCategory::Shields);
+        case EquipSlot::Special:
+            return int(ui::PieCategory::Specials);
+        default:
+            break;
     }
     if (i->kind == ItemKind::Food) return int(ui::PieCategory::Food);
     return int(ui::PieCategory::Backpack);
@@ -92,11 +107,13 @@ void fill_item_view(const GameSession& s, const ItemSystem& items, int current, 
         v.icon = icon_of(i);
         v.name_key = i->key;
         v.count = g.count > 1 || i->kind == ItemKind::Food || i->kind == ItemKind::Potion || i->kind == ItemKind::Vial
-                      ? g.count : -1;
+                      ? g.count
+                      : -1;
         v.equipped = g.equipped;
         const EquipSlot slot = items.slot_of(type);
         if (slot == EquipSlot::Orb) v.level = std::max(1, g.rep->level);
-        if (slot == EquipSlot::Magic || slot == EquipSlot::Special) v.charge = std::max(0, std::min(100, g.rep->charge));
+        if (slot == EquipSlot::Magic || slot == EquipSlot::Special)
+            v.charge = std::max(0, std::min(100, g.rep->charge));
         if (slot == EquipSlot::Shield && i->value_a > 0) {
             const int str = g.rep->strength < 0 ? i->value_a : g.rep->strength;
             v.charge = std::max(0, std::min(100, str * 100 / i->value_a));
@@ -109,9 +126,12 @@ void fill_item_view(const GameSession& s, const ItemSystem& items, int current, 
         const int cat = pie_category_of(items, type);
         if (cat < 0) continue;
         if (cat == int(ui::PieCategory::Backpack)) {
-            if (i->kind == ItemKind::Potion || i->kind == ItemKind::Vial) out.potions.push_back(v);
-            else if (i->kind == ItemKind::Key && i->category == -3) out.keys.push_back(v);
-            else out.story.push_back(v);
+            if (i->kind == ItemKind::Potion || i->kind == ItemKind::Vial)
+                out.potions.push_back(v);
+            else if (i->kind == ItemKind::Key && i->category == -3)
+                out.keys.push_back(v);
+            else
+                out.story.push_back(v);
         } else {
             out.items[size_t(cat)].push_back(v);
         }

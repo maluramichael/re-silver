@@ -13,7 +13,8 @@
 namespace silver::game {
 namespace {
 
-// 2: zweites Leben, 3: angehaltene Gegner (201), 4: Feuerdämon bleibt am Platz, 5: Liste aus, 6: Feuerdämon kämpft, 133 läuft
+// 2: zweites Leben, 3: angehaltene Gegner (201), 4: Feuerdämon bleibt am Platz, 5: Liste aus, 6: Feuerdämon kämpft, 133
+// läuft
 constexpr uint32_t kCombatStateVersion = 6;
 
 class Out {
@@ -105,7 +106,8 @@ void CombatSystem::write_state(std::vector<uint8_t>& out) const {
 void CombatSystem::read_state(ByteView view, bool apply) {
     In in(view);
     const uint32_t version = in.u32();
-    if (version < 1 || version > kCombatStateVersion) throw std::runtime_error("Kampf im Spielstand: unbekannte Fassung");
+    if (version < 1 || version > kCombatStateVersion)
+        throw std::runtime_error("Kampf im Spielstand: unbekannte Fassung");
     const uint32_t rng = in.u32();
     const bool party_dead = in.b();
     std::map<int32_t, Fighter> fighters;

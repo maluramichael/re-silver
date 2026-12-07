@@ -37,7 +37,7 @@ public:
     explicit UiAssets(const GameData& data);
 
     const GameData& data() const { return data_; }
-    const Palette& palette() const { return fixed_; }      // fixed.pal: Farben aller SPR
+    const Palette& palette() const { return fixed_; }  // fixed.pal: Farben aller SPR
     const Palette& options_palette() const { return options_; }
     // sprites/<name>.spr, beim ersten Zugriff geladen.
     const SpriteSet& sprites(const std::string& name) const;

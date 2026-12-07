@@ -19,8 +19,8 @@ namespace silver::game {
 // jemand aus der Gruppe den Gegenstand und Merker Bit 0, schließt der Klick auf (der Held geht dazu nach x, y, z; die
 // Engine schließt sofort auf). Merker 0 (Zauberhorn, rain/wiztower): das Raumskript schließt auf. Test items_tables.
 struct DoorKey {
-    std::string zone, room;   // "gno", "screen3"
-    int exit = -1;            // Ausgangsnummer im Raum (RoomExit::exit)
+    std::string zone, room;  // "gno", "screen3"
+    int exit = -1;           // Ausgangsnummer im Raum (RoomExit::exit)
     int item = -1;
     Vec3 pos;
     int flag = 0;
@@ -31,7 +31,7 @@ struct DoorKey {
 // Belegt: Money 1000000, Arrows 105 (15 je Fund), Knives 50 (10), Axes 40 (10), Bombs 30 (5), Fire 100 (10).
 // Vermutet: Höchstwerte der Munition der Gruppe und Menge je aufgehobenem Köcher oder Stapel.
 struct AmmoKind {
-    std::string name;   // ohne Leerzeichen am Ende ("Arrows")
+    std::string name;  // ohne Leerzeichen am Ende ("Arrows")
     int max = 0;
     int a = 0;
     int per_pickup = 0;

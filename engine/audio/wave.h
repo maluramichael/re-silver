@@ -38,9 +38,9 @@ struct WaveLoop {
 // Sicht auf eine WAV-Datei (keine Kopie der Daten).
 struct WaveInfo {
     WaveFormat format;
-    ByteView data;                    // Inhalt des data-Blocks
-    uint32_t frames = 0;              // Abtastpunkte je Kanal, die gespielt werden
-    uint32_t block_frames = 0;        // so viele ergeben die Blöcke des data-Blocks
+    ByteView data;              // Inhalt des data-Blocks
+    uint32_t frames = 0;        // Abtastpunkte je Kanal, die gespielt werden
+    uint32_t block_frames = 0;  // so viele ergeben die Blöcke des data-Blocks
     bool has_fact = false;
     uint32_t fact_frames = 0;         // Wert des fact-Blocks
     std::vector<std::string> chunks;  // Blocknamen in Dateireihenfolge, z. B. "fmt ", "fact", "data", "LIST"

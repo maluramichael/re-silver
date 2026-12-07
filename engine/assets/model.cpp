@@ -13,7 +13,9 @@ std::string hex(uint32_t v) {
     return buf;
 }
 
-float read_f32(ByteReader& r) { return r.read<float>(); }
+float read_f32(ByteReader& r) {
+    return r.read<float>();
+}
 
 // Liest den Kopf eines Abschnitts, prüft die Kennung und gibt die Endposition zurück.
 size_t open_chunk(ByteReader& r, uint32_t expected) {

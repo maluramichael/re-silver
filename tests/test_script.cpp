@@ -17,17 +17,21 @@ using silver::test::check;
 
 namespace {
 
-ByteView view(const std::vector<uint8_t>& v) { return {v.data(), v.size()}; }
+ByteView view(const std::vector<uint8_t>& v) {
+    return {v.data(), v.size()};
+}
 
-std::string file_name(const std::string& path) { return path.substr(path.find_last_of("\\/") + 1); }
+std::string file_name(const std::string& path) {
+    return path.substr(path.find_last_of("\\/") + 1);
+}
 
 // Zählt Bausteine über alle Skripte (verschachtelte Skripte von black_in nur einmal, über ihren Elternblock).
 struct Counts {
-    size_t stmts = 0, calls = 0, run_script = 0, ifs = 0, elses = 0, whiles = 0, switches = 0, cases = 0,
-           defaults = 0, breaks = 0, returns = 0, increments = 0, decrements = 0, assigns = 0, game_vars = 0,
-           func_refs = 0, logic = 0, blocks = 0;
-    size_t dangling_elses = 0;  // Else, vor dem keine If-Anweisung steht
-    size_t max_cases = 0;       // größte Fallzahl eines Switch
+    size_t stmts = 0, calls = 0, run_script = 0, ifs = 0, elses = 0, whiles = 0, switches = 0, cases = 0, defaults = 0,
+           breaks = 0, returns = 0, increments = 0, decrements = 0, assigns = 0, game_vars = 0, func_refs = 0,
+           logic = 0, blocks = 0;
+    size_t dangling_elses = 0;                  // Else, vor dem keine If-Anweisung steht
+    size_t max_cases = 0;                       // größte Fallzahl eines Switch
     std::map<uint32_t, size_t> game_var_kinds;  // Art 2 mit a != 0 zählt als 1002
     std::map<uint32_t, size_t> functions;       // Aufrufe je Funktionsnummer
 
@@ -55,28 +59,44 @@ struct Counts {
             const ScriptStmt& s = body[i];
             ++stmts;
             switch (s.kind) {
-            case ScriptStmtKind::Block: ++blocks; break;
-            case ScriptStmtKind::If: ++ifs; break;
-            case ScriptStmtKind::Else:
-                ++elses;
-                if (i == 0 || body[i - 1].kind != ScriptStmtKind::If) ++dangling_elses;
-                break;
-            case ScriptStmtKind::While: ++whiles; break;
-            case ScriptStmtKind::Switch:
-                ++switches;
-                cases += s.cases.size();
-                if (s.cases.size() > max_cases) max_cases = s.cases.size();
-                defaults += s.default_stmt >= 0 ? 1 : 0;
-                break;
-            case ScriptStmtKind::Break: ++breaks; break;
-            case ScriptStmtKind::Return: ++returns; break;
-            case ScriptStmtKind::RunScript: ++run_script; break;
-            case ScriptStmtKind::Call: break;
-            case ScriptStmtKind::Assign:
-                if (s.assign == ScriptAssignOp::Increment) ++increments;
-                else if (s.assign == ScriptAssignOp::Decrement) ++decrements;
-                else ++assigns;
-                break;
+                case ScriptStmtKind::Block:
+                    ++blocks;
+                    break;
+                case ScriptStmtKind::If:
+                    ++ifs;
+                    break;
+                case ScriptStmtKind::Else:
+                    ++elses;
+                    if (i == 0 || body[i - 1].kind != ScriptStmtKind::If) ++dangling_elses;
+                    break;
+                case ScriptStmtKind::While:
+                    ++whiles;
+                    break;
+                case ScriptStmtKind::Switch:
+                    ++switches;
+                    cases += s.cases.size();
+                    if (s.cases.size() > max_cases) max_cases = s.cases.size();
+                    defaults += s.default_stmt >= 0 ? 1 : 0;
+                    break;
+                case ScriptStmtKind::Break:
+                    ++breaks;
+                    break;
+                case ScriptStmtKind::Return:
+                    ++returns;
+                    break;
+                case ScriptStmtKind::RunScript:
+                    ++run_script;
+                    break;
+                case ScriptStmtKind::Call:
+                    break;
+                case ScriptStmtKind::Assign:
+                    if (s.assign == ScriptAssignOp::Increment)
+                        ++increments;
+                    else if (s.assign == ScriptAssignOp::Decrement)
+                        ++decrements;
+                    else
+                        ++assigns;
+                    break;
             }
             if (s.kind == ScriptStmtKind::Call || s.kind == ScriptStmtKind::Assign) operand(s.target);
             expr(s.expr);
@@ -89,7 +109,9 @@ struct Counts {
     }
 };
 
-ScriptFile load(const GameData& data, const char* rel) { return parse_script(view(read_file(data.path(rel)))); }
+ScriptFile load(const GameData& data, const char* rel) {
+    return parse_script(view(read_file(data.path(rel))));
+}
 
 }  // namespace
 
@@ -108,7 +130,8 @@ SILVER_TEST_DATA(script_files) {
             size_t base = f.header.has_checksum ? 4 : 0;
             if (base + f.header.end_offset != bytes.size()) throw std::runtime_error("Ende trifft die Datei nicht");
             if (f.data.size() != f.header.data_size) throw std::runtime_error("Datengröße");
-            if (f.code_links.size() + f.data_links.size() != f.header.link_count) throw std::runtime_error("Verweiszahl");
+            if (f.code_links.size() + f.data_links.size() != f.header.link_count)
+                throw std::runtime_error("Verweiszahl");
             if (!f.header.has_checksum) without_checksum.insert(file_name(path));
             for (const Script& s : f.scripts)
                 if (s.parent >= 0) with_nested.insert(file_name(path));
@@ -124,8 +147,8 @@ SILVER_TEST_DATA(script_files) {
     }
     check(files.size() == 461, "sct: " + std::to_string(files.size()) + " Dateien gefunden (erwartet 461)");
     check(bad == 0, "sct: alle lesbar (" + std::to_string(bad) + " Fehler)");
-    check(without_checksum == std::set<std::string>{"swampy.sct"}, "ohne Prüfsummenwort nur swampy.sct (" +
-                                                                       std::to_string(without_checksum.size()) + ")");
+    check(without_checksum == std::set<std::string>{"swampy.sct"},
+          "ohne Prüfsummenwort nur swampy.sct (" + std::to_string(without_checksum.size()) + ")");
     check(with_nested == std::set<std::string>{"black_in.sct"},
           "verschachtelte Skripte nur in black_in.sct (" + std::to_string(with_nested.size()) + ")");
     check(total.blocks == 8, "Blöcke als Anweisung: " + std::to_string(total.blocks) + " (die 8 Skripte in black_in)");
@@ -135,16 +158,19 @@ SILVER_TEST_DATA(script_files) {
           "Else ohne If davor nur in la_conec.sct und steproom.sct (" + std::to_string(total.dangling_elses) + ")");
     check(total.func_refs == 2, "Funktionsverweise 0 8: " + std::to_string(total.func_refs) + " (havenadd.sct)");
     std::printf("     %zu Skripte, %zu Verweise, %zu Anweisungen\n", scripts, links, total.stmts);
-    for (const auto& c : script_counts) std::printf("     %zu%s Skripte: %zu Dateien\n", c.first, c.first == 3 ? "+" : "", c.second);
-    std::printf("     Aufrufe %zu, Skriptaufrufe %zu, if %zu, else %zu, while %zu, switch %zu (Fälle %zu, Sonst %zu),"
-                " break %zu, return %zu\n",
-                total.calls, total.run_script, total.ifs, total.elses, total.whiles, total.switches, total.cases,
-                total.defaults, total.breaks, total.returns);
+    for (const auto& c : script_counts)
+        std::printf("     %zu%s Skripte: %zu Dateien\n", c.first, c.first == 3 ? "+" : "", c.second);
+    std::printf(
+        "     Aufrufe %zu, Skriptaufrufe %zu, if %zu, else %zu, while %zu, switch %zu (Fälle %zu, Sonst %zu),"
+        " break %zu, return %zu\n",
+        total.calls, total.run_script, total.ifs, total.elses, total.whiles, total.switches, total.cases,
+        total.defaults, total.breaks, total.returns);
     std::printf("     Zuweisungen %zu, ++ %zu, -- %zu, logisch %zu, Spielvariablen %zu\n", total.assigns,
                 total.increments, total.decrements, total.logic, total.game_vars);
     for (const auto& k : total.game_var_kinds) std::printf("     Spielvariable Art %u: %zu\n", k.first, k.second);
     check(total.game_var_kinds.count(1002) == 0, "Spielvariablen der Art 2 haben immer a = 0");
-    check(total.max_cases == 63, "größter Switch hat 63 Fälle, die Tabellen 64 Plätze (" + std::to_string(total.max_cases) + ")");
+    check(total.max_cases == 63,
+          "größter Switch hat 63 Fälle, die Tabellen 64 Plätze (" + std::to_string(total.max_cases) + ")");
     std::printf("     %zu verschiedene Funktionen, höchste Nummer %u; Aufrufe von 24: %zu, 151: %zu, 160: %zu\n",
                 total.functions.size(), total.functions.empty() ? 0u : total.functions.rbegin()->first,
                 total.functions[24], total.functions[151], total.functions[160]);
@@ -171,21 +197,25 @@ SILVER_TEST_DATA(script_boilarea) {
     check(c.calls == 80 + 2, "boilarea: 82 Funktionsaufrufe (" + std::to_string(c.calls) + ")");
     check(c.run_script == 20, "boilarea: 20 Skriptaufrufe (" + std::to_string(c.run_script) + ")");
     check(c.switches == 6 && c.cases == 24 + 3 && c.defaults == 1,
-          "boilarea: 6 switch, 27 Fälle, 1 Sonst (" + std::to_string(c.switches) + ", " + std::to_string(c.cases) + ", " +
-              std::to_string(c.defaults) + ")");
-    check(c.ifs == 35 && c.elses == 1, "boilarea: 35 if, 1 else (" + std::to_string(c.ifs) + ", " + std::to_string(c.elses) + ")");
-    check(c.breaks == 25 + 2 && c.increments == 24 && c.whiles == 0,
-          "boilarea: 27 break, 24 ++, kein while (" + std::to_string(c.breaks) + ", " + std::to_string(c.increments) + ")");
+          "boilarea: 6 switch, 27 Fälle, 1 Sonst (" + std::to_string(c.switches) + ", " + std::to_string(c.cases) +
+              ", " + std::to_string(c.defaults) + ")");
+    check(c.ifs == 35 && c.elses == 1,
+          "boilarea: 35 if, 1 else (" + std::to_string(c.ifs) + ", " + std::to_string(c.elses) + ")");
+    check(c.breaks == 25 + 2 && c.increments == 24 && c.whiles == 0, "boilarea: 27 break, 24 ++, kein while (" +
+                                                                         std::to_string(c.breaks) + ", " +
+                                                                         std::to_string(c.increments) + ")");
 
     // on_load: "if(gamevar is_room_cleared) { execute SCRIPT_18 } else { switch(gamevar room_state) {case 1 ...} }"
     const std::vector<ScriptStmt>& load_body = f.scripts[0].body;
-    bool ok = load_body.size() == 6 && load_body[4].kind == ScriptStmtKind::If && load_body[5].kind == ScriptStmtKind::Else;
+    bool ok =
+        load_body.size() == 6 && load_body[4].kind == ScriptStmtKind::If && load_body[5].kind == ScriptStmtKind::Else;
     if (ok) {
         const ScriptStmt& sw = load_body[5].body.at(0);
         ok = load_body[4].body.at(0).kind == ScriptStmtKind::RunScript && load_body[4].body[0].script == 18 &&
              sw.kind == ScriptStmtKind::Switch && sw.cases.size() == 5 && sw.cases[0].value == 1 &&
-             sw.cases[4].value == 0 && sw.default_stmt == -1 && sw.body.at(sw.cases[0].stmt).kind == ScriptStmtKind::RunScript &&
-             sw.body[sw.cases[0].stmt].script == 10 && sw.body.at(sw.cases[3].stmt).kind == ScriptStmtKind::If;
+             sw.cases[4].value == 0 && sw.default_stmt == -1 &&
+             sw.body.at(sw.cases[0].stmt).kind == ScriptStmtKind::RunScript && sw.body[sw.cases[0].stmt].script == 10 &&
+             sw.body.at(sw.cases[3].stmt).kind == ScriptStmtKind::If;
     }
     check(ok, "boilarea: Aufbau von on_load wie in boilarea.tsct");
     // SCRIPT_17: switch(gamevar room_state) { case 1: case 2: Aufruf 0xa0; break; case 3: Aufruf 0xa0; break; }
@@ -222,7 +252,8 @@ SILVER_TEST_DATA(script_albert) {
     check(f.data_links == std::vector<uint32_t>{0, 6, 12, 18, 34} && f.code_links == std::vector<uint32_t>{0x93},
           "albert: Verweise 0xc0 auf Datenwort 0, 6, 12, 18, 34 und 0x40 auf Codewort 0x93");
     check(f.data_string(uint32_t(f.data_word(0))) == "cough" && f.data_string(uint32_t(f.data_word(6))) == "taichi" &&
-              f.data_string(uint32_t(f.data_word(12))) == "scratch2" && f.data_string(uint32_t(f.data_word(18))) == "oldvbob",
+              f.data_string(uint32_t(f.data_word(12))) == "scratch2" &&
+              f.data_string(uint32_t(f.data_word(18))) == "oldvbob",
           "albert: Datenzeiger führen auf cough, taichi, scratch2, oldvbob");
 }
 
@@ -232,8 +263,9 @@ SILVER_TEST_DATA(script_map) {
     ScriptFile f = load(data, "levels/map.sct");
     check(f.scripts.size() == 1, "map: 1 Skript");
     auto str = [&](uint32_t w) { return f.data_string(uint32_t(f.data_word(w))); };
-    check(str(0) == "haven" && str(1) == "h_campbt" && str(3) == "REB_CAMP" && str(9) == "haven" && str(10) == "h_orout",
-          "map: erste Kartenorte haven/h_campbt REB_CAMP, haven/h_orout");
+    check(
+        str(0) == "haven" && str(1) == "h_campbt" && str(3) == "REB_CAMP" && str(9) == "haven" && str(10) == "h_orout",
+        "map: erste Kartenorte haven/h_campbt REB_CAMP, haven/h_orout");
     size_t records = 0;
     while (records * 9 < f.data_words() && f.data_word(uint32_t(records * 9)) != -1) ++records;
     check(records == 29, "map: 29 Kartenorte bis zur -1 (" + std::to_string(records) + ")");
@@ -255,7 +287,7 @@ SILVER_TEST_DATA(script_errors) {
     std::vector<uint8_t> flipped = bytes;
     flipped[0x40] ^= 1;
     std::vector<uint8_t> bad_op = bytes;
-    bad_op[0x2c] = 0x55;  // erstes Wort der ersten Anweisung
+    bad_op[0x2c] = 0x55;                           // erstes Wort der ersten Anweisung
     uint32_t sum = script_checksum(view(bad_op));  // Prüfsumme nachziehen, damit der Befehl selbst scheitert
     std::memcpy(bad_op.data(), &sum, 4);
     check(fails(cut) && fails(flipped) && fails(bad_op) && fails({}), "kaputte SCT werfen runtime_error");

@@ -25,9 +25,9 @@
 #include "game/items_view.h"
 #include "game/savegame.h"
 #include "game/story.h"
-#include "ui/hud.h"
 #include "gamedata/game_database.h"
 #include "script/game_vars.h"
+#include "ui/hud.h"
 
 using namespace silver;
 using namespace silver::game;
@@ -100,7 +100,9 @@ uint32_t global_var(const char* name) {
     return GameVars::kGlobalCount;
 }
 
-float dist_xz(const Vec3& a, const Vec3& b) { return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z)); }
+float dist_xz(const Vec3& a, const Vec3& b) {
+    return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z));
+}
 
 }  // namespace
 
@@ -114,7 +116,9 @@ SILVER_TEST_DATA(items_show_received) {
     ui::PartyView view;
     fill_item_view(w.s, w.items, 0, view);
     check(view.picked_up.valid() && !view.picked_up_name.empty(), "Anzeige hat Bild und Name");
-    const std::vector<std::string> lines = ui::item_name_lines("Gro\xdf""es F\xfcll-Horn der Zeit");
+    const std::vector<std::string> lines = ui::item_name_lines(
+        "Gro\xdf"
+        "es F\xfcll-Horn der Zeit");
     check(lines == std::vector<std::string>({std::string("GRO\xdf") + "ES", "F\xdcLL-", "HORN", "DER", "ZEIT"}),
           "ein Wort je Zeile, groß in Windows-1252, ß bleibt");
 }
@@ -160,7 +164,8 @@ SILVER_TEST_DATA(items_script_gives) {
     w.api.add_item_to_char(d, ItemSystem::kGold, 0x00320201, 0);  // 50 Gold wie barabott, adesew11
     check(w.items.state().gold == 50, fmt("Gold aus dem hohen Halbwort: %.0f (erwartet 50)", w.items.state().gold));
     const int32_t sc = w.api.add_item_to_char(d, 24, 1, 0);  // h_camptp: Spezial "Netz des Todes", nur Rucksack
-    check(sc != 0 && w.api.get_char_item_if_equiped(d, 24) == 0, "add_item_to_char(David, 24, 1, 0): nicht ausgerüstet");
+    check(sc != 0 && w.api.get_char_item_if_equiped(d, 24) == 0,
+          "add_item_to_char(David, 24, 1, 0): nicht ausgerüstet");
     const int32_t sw = w.api.add_item_to_char(d, 16, 0, 1);  // viertes Argument rüstet aus (0x48cba0)
     check(w.api.get_char_item_if_equiped(d, 16) == sw, "add_item_to_char(David, 16, 0, 1): ausgerüstet");
     w.api.remove_item_from_pie(key);
@@ -283,8 +288,7 @@ SILVER_TEST_DATA(items_ground_pickup) {
     w.s.submit(Command::move_to(spot, false));
     int t = 0;
     for (; t < 400 && w.items.pending_pickup(); ++t) w.s.tick();
-    check(!w.items.pending_pickup() && w.items.party_has(w.s, 40),
-          fmt("Apfel nach %.0f Takten aufgehoben", t));
+    check(!w.items.pending_pickup() && w.items.party_has(w.s, 40), fmt("Apfel nach %.0f Takten aufgehoben", t));
     check(dist_xz(w.david().position, spot) <= ItemSystem::kPickupReach + 1, "David stand dabei am Apfel");
     check(w.items.state().picked_up == 40, "aufgehobener Gegenstand oben rechts (Handbuch S. 9)");
     check(w.api.fn_175(40) == 0, "fn_175(40): Apfel liegt nicht mehr");
@@ -331,8 +335,9 @@ SILVER_TEST_DATA(items_chest_stays_closed_until_opened) {
     check(c->frame >= c->anim_frames - 1, fmt("offen: Deckel auf dem letzten Bild (%.0f)", c->frame));
 }
 
-// Verschlossene Truhe: spires/entrance Zustand 1 setzt object_p+24 Bit 12 und den Schlüssel 64 (SCRIPT_5). Ohne Schlüssel
-// bleibt sie zu, mit Schlüssel klappt sie auf (Zustand 11, 12, 15) und wirft Amulett 80 und Gold auf den Boden.
+// Verschlossene Truhe: spires/entrance Zustand 1 setzt object_p+24 Bit 12 und den Schlüssel 64 (SCRIPT_5). Ohne
+// Schlüssel bleibt sie zu, mit Schlüssel klappt sie auf (Zustand 11, 12, 15) und wirft Amulett 80 und Gold auf den
+// Boden.
 SILVER_TEST_DATA(items_locked_chest) {
     World w(game_dir);
     w.s.start_in("spires/entrance", -1, 1);
@@ -390,7 +395,8 @@ SILVER_TEST_DATA(items_chest_survives_room_change) {
     load_session(l.s, {save.data(), save.size()});
     l.s.debug_goto("verdante/davinner");
     for (int i = 0; i < 20; ++i) l.s.tick();
-    check(chests(l.s) == std::vector<int32_t>{h}, fmt("zurück: dieselbe Truhe, keine zweite (%.0f)", double(chests(l.s).size())));
+    check(chests(l.s) == std::vector<int32_t>{h},
+          fmt("zurück: dieselbe Truhe, keine zweite (%.0f)", double(chests(l.s).size())));
     check(l.items.actor_items(h).size() == content && l.items.chest_closed(l.s, h), "zu und mit Inhalt");
     check(l.items.loot(l.s, l.david_handle(), h), "öffnen");
     l.s.tick();
@@ -426,7 +432,8 @@ SILVER_TEST_DATA(items_no_second_chest_on_revisit) {
                 if (w.s.room().name != name) continue;
                 ++rooms;
                 check(boxes() == first, name + fmt(": %.0f Truhen, nach dem Zurückkommen %.0f", first, boxes()));
-            } catch (const std::exception&) {  // NOLINT(bugprone-empty-catch): nicht ladbare Räume zählen nicht, die Mindestzahl prüft unten
+            } catch (const std::exception&) {  // NOLINT(bugprone-empty-catch): nicht ladbare Räume zählen nicht, die
+                                               // Mindestzahl prüft unten
             }
         }
     check(rooms >= 20, fmt("Räume mit Truhen geprüft: %.0f", double(rooms)));
@@ -484,7 +491,8 @@ SILVER_TEST_DATA(items_companion_keeps_stats) {
     check(a && a->handle != h && a->hero, "221: neu angelegt und in der Gruppe");
     if (!a) return;
     check(level(w.s, *a) == 8, fmt("Stufe 8 (%.0f)", level(w.s, *a)));
-    check(a->hp == 17 && a->hp_max == hp_max, fmt("17 von %.0f Lebenspunkten (%.0f von %.0f)", hp_max, a->hp, a->hp_max));
+    check(a->hp == 17 && a->hp_max == hp_max,
+          fmt("17 von %.0f Lebenspunkten (%.0f von %.0f)", hp_max, a->hp, a->hp_max));
     check(w.items.equipped("sekune", EquipSlot::Weapon) != nullptr, "Waffe noch ausgerüstet");
 
     w.s.camp().chosen({}, {a->handle});  // abgewählt, 258: ins Lager
@@ -557,7 +565,8 @@ SILVER_TEST_DATA(items_story_at_doors_and_scenery) {
         w.s.story().click_zone(18);
         bool went = false;
         for (int i = 0; i < 3000 && !went; ++i) {
-            if (w.s.dialog().phase() == DialogPhase::Line && i % 40 == 0) w.s.submit(Command::simple(Command::Kind::DialogNext));
+            if (w.s.dialog().phase() == DialogPhase::Line && i % 40 == 0)
+                w.s.submit(Command::simple(Command::Kind::DialogNext));
             w.s.tick();
             went = w.s.room().name == "palace/s_throne";
         }
@@ -587,8 +596,9 @@ SILVER_TEST_DATA(items_story_at_doors_and_scenery) {
     check(!w.items.exit_locked(w.s, 0), "Variante 1: das Raumskript hat aufgeschlossen");
 }
 
-// Karte 3295: Überfahrt nach Deadgate. dockside Zustand 5: der Kapitän wartet; wer ihn anspricht und 300 Gold hat, fährt
-// mit Ja nach deadgate/shipdock (Gold 300 weniger); ohne Gold sagt er es und bleibt (SCRIPT_20, silver-sct dockside).
+// Karte 3295: Überfahrt nach Deadgate. dockside Zustand 5: der Kapitän wartet; wer ihn anspricht und 300 Gold hat,
+// fährt mit Ja nach deadgate/shipdock (Gold 300 weniger); ohne Gold sagt er es und bleibt (SCRIPT_20, silver-sct
+// dockside).
 SILVER_TEST_DATA(items_ferry_to_deadgate) {
     for (int gold : {0, 300}) {
         World w(game_dir);
@@ -604,8 +614,10 @@ SILVER_TEST_DATA(items_ferry_to_deadgate) {
         int answered = 0;
         for (int i = 0; i < 4000 && !went; ++i) {
             const DialogRunner& d = w.s.dialog();
-            if (d.phase() == DialogPhase::Question && answered < 1) w.s.submit(Command::dialog_answer(true)), ++answered;
-            else if (d.phase() == DialogPhase::Line && i % 40 == 0) w.s.submit(Command::simple(Command::Kind::DialogNext));
+            if (d.phase() == DialogPhase::Question && answered < 1)
+                w.s.submit(Command::dialog_answer(true)), ++answered;
+            else if (d.phase() == DialogPhase::Line && i % 40 == 0)
+                w.s.submit(Command::simple(Command::Kind::DialogNext));
             w.s.tick();
             went = w.s.room().name == "deadgate/shipdock";
         }
@@ -628,7 +640,6 @@ SILVER_TEST_DATA(items_stand_without_loop) {
         check(lib.get(n).stand_loop, std::string(n) + ": Stehen läuft als Schleife");
 }
 
-
 // Schlüssel öffnet Ausgang (door_key.sct): gno/screen3 Ausgang 1 braucht den Silberschlüssel.
 SILVER_TEST_DATA(items_key_opens_exit) {
     // Ohne Schlüssel: Ausgang 1 bleibt zu.
@@ -649,7 +660,7 @@ SILVER_TEST_DATA(items_key_opens_exit) {
     const RoomExit* e = w.s.room().exit(1);
     check(e && !e->target.empty(), "gno/screen3 hat Ausgang 1 mit Ziel");
     if (!e) return;
-    const std::string target = e->target;  // e gehört zum Raum und ist nach dem Wechsel ungültig
+    const std::string target = e->target;      // e gehört zum Raum und ist nach dem Wechsel ungültig
     for (int t = 0; t < 120; ++t) w.s.tick();  // Szene mit dem Wächter (Dialog gilt ohne Oberfläche als beendet)
     check(w.items.exit_locked(w.s, 1), "vor dem Klick verschlossen");
     check(w.items.try_unlock(w.s, 1), "mit Silberschlüssel: aufgeschlossen");
@@ -670,9 +681,11 @@ SILVER_TEST_DATA(items_unequip_fn253) {
     World w(game_dir);
     w.s.start_in("gno/boilarea");
     const int32_t uid = w.items.give("david", 16, 1, true);
-    check(w.items.state().find(uid)->equipped && w.api.get_char_item_if_equiped(w.david_handle(), 16) != 0, "Kurzschwert ausgerüstet");
+    check(w.items.state().find(uid)->equipped && w.api.get_char_item_if_equiped(w.david_handle(), 16) != 0,
+          "Kurzschwert ausgerüstet");
     w.api.fn_253(w.david_handle(), uid);
-    check(!w.items.state().find(uid)->equipped && w.api.get_char_item_if_equiped(w.david_handle(), 16) == 0, "fn_253: abgelegt");
+    check(!w.items.state().find(uid)->equipped && w.api.get_char_item_if_equiped(w.david_handle(), 16) == 0,
+          "fn_253: abgelegt");
     check(w.items.state().find(uid)->place == ItemPlace::Hero, "bleibt im Rucksack");
 }
 
@@ -701,9 +714,10 @@ SILVER_TEST_DATA(items_all_script_numbers) {
     check(bad.empty(), "alle Nummern in item_table" + (bad.empty() ? std::string() : ":" + bad));
     check(made == int(nums.size()), fmt("%.0f von %.0f Nummern erzeugbar", made, double(nums.size())));
     check(with_model == models, fmt("%.0f Modelle genannt, %.0f vorhanden", models, with_model));
-    std::printf("     %zu Nummern (Skripte %zu, dazu Gegner), %d im Kreismenü\n", nums.size(), sh.db->refs.items.size(), in_pie);
-    check(sh.db->refs.items.size() == 102, fmt("102 feste Nummern in den Raumskripten (gefunden %.0f)",
-                                               double(sh.db->refs.items.size())));
+    std::printf("     %zu Nummern (Skripte %zu, dazu Gegner), %d im Kreismenü\n", nums.size(), sh.db->refs.items.size(),
+                in_pie);
+    check(sh.db->refs.items.size() == 102,
+          fmt("102 feste Nummern in den Raumskripten (gefunden %.0f)", double(sh.db->refs.items.size())));
 }
 
 // Viele Räume mit ItemSystem: keine Ausnahme, Skriptaufrufe der Gruppe Gegenstand bedient; welche Räume Gegenstände
@@ -737,7 +751,8 @@ SILVER_TEST_DATA(items_rooms) {
     check(placeholders == 0, fmt("Gegenstandsfunktionen nie als Platzhalter (%.0f)", double(placeholders)));
     std::printf("     Räume mit Gegenständen am Boden: %d (%s), mit Gegenständen bei Figuren: %d\n", ground_rooms,
                 sample.c_str(), actor_rooms);
-    for (const auto& kv : w.items.calls()) std::printf("     Funktion %u: %llu Aufrufe\n", kv.first, (unsigned long long)kv.second);
+    for (const auto& kv : w.items.calls())
+        std::printf("     Funktion %u: %llu Aufrufe\n", kv.first, (unsigned long long)kv.second);
 }
 
 // Figur mit Gegenständen verschwindet im Raum: sie fallen zu Boden (Beute); Händler: Angebot, Kauf.
@@ -761,7 +776,8 @@ SILVER_TEST_DATA(items_actors_trade) {
         if (o.item == 40) apple = o.price;
         if (o.item == 43) cheese = o.price;
     }
-    check(r.valid() && apple >= 0 && cheese >= 0, fmt("Händler bietet Apfel und Käse an (%.0f Waren)", double(r.offers.size())));
+    check(r.valid() && apple >= 0 && cheese >= 0,
+          fmt("Händler bietet Apfel und Käse an (%.0f Waren)", double(r.offers.size())));
     check(apple == 5 && cheese == 20, "Preise aus Wort 3: Apfel 5, Käse 20");
     check(!w.items.buy(w.s, h, 40, "david"), "ohne Gold kein Kauf");
     w.api.add_item_to_char(w.david_handle(), ItemSystem::kGold, 0x00190201, 0);  // 25 Gold
@@ -801,7 +817,8 @@ SILVER_TEST_DATA(items_view) {
     const auto& food = v.items[size_t(ui::PieCategory::Food)];
     check(food.size() == 1 && food[0].count == 3, "Nahrung: Apfel x3");
     check(v.items[size_t(ui::PieCategory::Shields)].size() == 1, "Schilde: Holzschild");
-    check(v.items[size_t(ui::PieCategory::MagicOrbs)].size() == 1 && v.items[size_t(ui::PieCategory::MagicOrbs)][0].level == 1,
+    check(v.items[size_t(ui::PieCategory::MagicOrbs)].size() == 1 &&
+              v.items[size_t(ui::PieCategory::MagicOrbs)][0].level == 1,
           "Kugeln: Feuerkugel Stufe 1");
     check(v.potions.size() == 1 && v.keys.size() == 1, "Rucksack: ein Trank, ein Schlüssel");
     check(v.gold == 120, "Gold 120");
@@ -836,7 +853,8 @@ SILVER_TEST_DATA(items_state_roundtrip) {
     World w2(game_dir);
     w2.s.start_in("gno/screen3");
     w2.items.set_state(back);
-    check(w2.items.in_hand("david") && w2.items.in_hand("david")->type == 16, "geladener Zustand: Kurzschwert in der Hand");
+    check(w2.items.in_hand("david") && w2.items.in_hand("david")->type == 16,
+          "geladener Zustand: Kurzschwert in der Hand");
     check(!w2.s.exit_blocked(1) || !w2.items.exit_locked(w2.s, 1), "geladener Zustand: Tür offen");
     bool threw = false;
     try {
@@ -859,8 +877,9 @@ SILVER_TEST_DATA(items_combat_equipment) {
     const CombatSystem* cs = w.s.combat();
     const int32_t d = w.david_handle();
     const float fist = cs->melee_reach(d);
-    check(cs->fighter(d)->weapon == -1 && cs->fighter(d)->shield == -1 && w.david().shield_max == 0,
-          fmt("Rucksack ohne Ausrüstung: keine Waffe im Kampf (Reichweite %.0f, Grundwaffe aus fn_84 gilt nicht)", fist));
+    check(
+        cs->fighter(d)->weapon == -1 && cs->fighter(d)->shield == -1 && w.david().shield_max == 0,
+        fmt("Rucksack ohne Ausrüstung: keine Waffe im Kampf (Reichweite %.0f, Grundwaffe aus fn_84 gilt nicht)", fist));
     int32_t sword = 0, shield = 0;
     for (const ItemInstance* it : w.items.hero_items("david")) {
         if (it->type == 16) sword = it->uid;
@@ -884,7 +903,6 @@ SILVER_TEST_DATA(items_combat_equipment) {
     check(cs->fighter(d)->weapon == -1, "Schwert abgelegt: wieder ohne Waffe");
 }
 
-
 namespace {
 // Gegner in Blickrichtung des Helden, hält still (fn_1(x, -1)); Arena wie in test_combat.cpp.
 int32_t spawn_still_enemy(World& w, float dist) {
@@ -899,13 +917,15 @@ int32_t spawn_still_enemy(World& w, float dist) {
 }
 }  // namespace
 
-// Karte 3294: ein Schuss kostet Munition der Gruppe, bei leerem Köcher wechselt der Held die Fernwaffe, der Schuss fällt aus.
+// Karte 3294: ein Schuss kostet Munition der Gruppe, bei leerem Köcher wechselt der Held die Fernwaffe, der Schuss
+// fällt aus.
 SILVER_TEST_DATA(items_ranged_ammo) {
     World w(game_dir);
     w.sword_and_shield();
     w.s.start_in("gno/boilarea", 0);
     w.s.tick();
-    check(std::string(ItemSystem::ammo_kind_of(10)) == "Arrows" && std::string(ItemSystem::ammo_kind_of(14)) == "Fire" &&
+    check(std::string(ItemSystem::ammo_kind_of(10)) == "Arrows" &&
+              std::string(ItemSystem::ammo_kind_of(14)) == "Fire" &&
               std::string(ItemSystem::ammo_kind_of(9)) == "Knives" && *ItemSystem::ammo_kind_of(8) == 0,
           "Munitionsart je Waffe (Bogen Pfeile, Feuerbogen Feuer, Messer, Schleuder unbegrenzt)");
     const int32_t g = spawn_still_enemy(w, 700);
@@ -922,7 +942,8 @@ SILVER_TEST_DATA(items_ranged_ammo) {
         for (size_t k = before; k < cs->events().size(); ++k)
             if (cs->events()[k].kind == CombatEvent::Swing && cs->events()[k].attacker == w.david_handle()) ++swings;
     }
-    check(swings == 2 && w.items.ammo("Arrows") == 0, fmt("zwei Pfeile, zwei Schüsse (%.0f Schüsse, %.0f Pfeile übrig)", swings, w.items.ammo("Arrows")));
+    check(swings == 2 && w.items.ammo("Arrows") == 0,
+          fmt("zwei Pfeile, zwei Schüsse (%.0f Schüsse, %.0f Pfeile übrig)", swings, w.items.ammo("Arrows")));
     (void)bow;
 }
 
@@ -1005,6 +1026,5 @@ SILVER_TEST_DATA(items_enemy_orbs) {
     hero->mp_max = 100;
     hero->mp = 5;
     const bool taken = w.items.pick_up(w.s, hero->handle, ground[0]->uid);
-    check(taken && hero->mp > 5,
-          fmt("aufgehoben: Magie %.0f", double(hero->mp)));
+    check(taken && hero->mp > 5, fmt("aufgehoben: Magie %.0f", double(hero->mp)));
 }

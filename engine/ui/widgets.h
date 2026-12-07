@@ -34,7 +34,10 @@ public:
     bool enabled() const { return enabled_; }
     void set_enabled(bool e) { enabled_ = e; }
     // Optional: Bild als Trefferfläche (pixelgenau), Anker in der Mitte des Rechtecks.
-    void set_sprite(const SpriteSet* set, int frame) { sprite_ = set; frame_ = frame; }
+    void set_sprite(const SpriteSet* set, int frame) {
+        sprite_ = set;
+        frame_ = frame;
+    }
 
     bool hit(int x, int y) const;
     // Verarbeitet die Eingabe; true, wenn der Knopf in diesem Takt ausgelöst wurde.

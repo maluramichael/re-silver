@@ -48,8 +48,8 @@ private:
 
 class Mixer {
 public:
-    // 44100 Hz: Abtastrate der meisten WAVs (2.185 von 3.231, darunter alle Musik und 2.108 der 2.199 Raum-WAV), die übrigen
-    // (22050, 11025 Hz) werden linear hochgerechnet.
+    // 44100 Hz: Abtastrate der meisten WAVs (2.185 von 3.231, darunter alle Musik und 2.108 der 2.199 Raum-WAV), die
+    // übrigen (22050, 11025 Hz) werden linear hochgerechnet.
     static constexpr uint32_t kDefaultRate = 44100;
     // Höchstzahl gleichzeitiger Töne; wird sie erreicht, weicht der älteste Effekt ohne Schleife.
     static constexpr size_t kMaxVoices = 48;
@@ -99,14 +99,14 @@ private:
         std::shared_ptr<PcmFeed> feed;     // nachgeschobener Ton (Film)
         bool next_loop = false;
         uint16_t channels = 1;
-        uint64_t frames = 0;           // Länge in Eingabe-Abtastpunkten
-        int16_t first[2] = {};         // erster Abtastpunkt (Nachbar am Schleifenende)
-        std::vector<int16_t> buffer;   // Stream: dekodiertes Fenster
+        uint64_t frames = 0;          // Länge in Eingabe-Abtastpunkten
+        int16_t first[2] = {};        // erster Abtastpunkt (Nachbar am Schleifenende)
+        std::vector<int16_t> buffer;  // Stream: dekodiertes Fenster
         const int16_t* window = nullptr;
-        uint64_t window_first = 0;     // erster Abtastpunkt im Fenster
-        size_t window_count = 0;       // Abtastpunkte im Fenster
-        uint64_t pos = 0;              // Leseposition in Eingabe-Abtastpunkten, Festkomma 32.32
-        uint64_t step = 0;             // Vorschub je Ausgabe-Zeitpunkt, Festkomma 32.32
+        uint64_t window_first = 0;  // erster Abtastpunkt im Fenster
+        size_t window_count = 0;    // Abtastpunkte im Fenster
+        uint64_t pos = 0;           // Leseposition in Eingabe-Abtastpunkten, Festkomma 32.32
+        uint64_t step = 0;          // Vorschub je Ausgabe-Zeitpunkt, Festkomma 32.32
         float volume = 1, pan = 0;
         bool loop = false;
     };

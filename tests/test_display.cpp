@@ -22,12 +22,18 @@ using silver::test::check;
 
 namespace {
 
-void background_on() { _putenv("SILVER_BACKGROUND=1"); }
+void background_on() {
+    _putenv("SILVER_BACKGROUND=1");
+}
 
 // Faktor wie im Handbuch: Bildbreite durch Quellbreite (gebrochen, wenn weder auf- noch abrunden passt).
-double scale_for(int src_w, int src_h, int w, int h) { return double(fit_view(src_w, src_h, w, h, true).w) / src_w; }
+double scale_for(int src_w, int src_h, int w, int h) {
+    return double(fit_view(src_w, src_h, w, h, true).w) / src_w;
+}
 
-bool close_to(double a, double b) { return a - b < 0.002 && b - a < 0.002; }
+bool close_to(double a, double b) {
+    return a - b < 0.002 && b - a < 0.002;
+}
 
 RECT monitor_of(HWND h) {
     MONITORINFO mi = {};
@@ -69,16 +75,18 @@ SILVER_TEST(display_scale_table) {
         double s640, s1024;
     };
     const Case cases[] = {
-        {800, 600, 1, 0.78125},    {1280, 720, 1.5, 0.9375},  {1366, 768, 1.6, 1},    {1600, 900, 2, 1},
-        {1920, 1080, 2, 1.40625},  {2000, 855, 1.78125, 1},   {2560, 1080, 2, 1.40625}, {2560, 1440, 3, 2},
-        {3440, 1440, 3, 2},        {3840, 2160, 4, 3},
+        {800, 600, 1, 0.78125},   {1280, 720, 1.5, 0.9375}, {1366, 768, 1.6, 1},      {1600, 900, 2, 1},
+        {1920, 1080, 2, 1.40625}, {2000, 855, 1.78125, 1},  {2560, 1080, 2, 1.40625}, {2560, 1440, 3, 2},
+        {3440, 1440, 3, 2},       {3840, 2160, 4, 3},
     };
     for (const Case& c : cases) {
         const double a = scale_for(640, 480, c.w, c.h), b = scale_for(1024, 768, c.w, c.h);
         const std::string n = std::to_string(c.w) + "x" + std::to_string(c.h);
-        check(close_to(a, c.s640), n + ": 640x480 Faktor " + std::to_string(a) + ", erwartet " + std::to_string(c.s640));
+        check(close_to(a, c.s640),
+              n + ": 640x480 Faktor " + std::to_string(a) + ", erwartet " + std::to_string(c.s640));
         // Gebrochene Faktoren runden auf ganze Pixel: 1,40625 x 1024 = 1440.
-        check(close_to(b, c.s1024), n + ": 1024x768 Faktor " + std::to_string(b) + ", erwartet " + std::to_string(c.s1024));
+        check(close_to(b, c.s1024),
+              n + ": 1024x768 Faktor " + std::to_string(b) + ", erwartet " + std::to_string(c.s1024));
     }
 }
 
@@ -94,7 +102,8 @@ SILVER_TEST(display_mouse_roundtrip) {
     int x = 0, y = 0;
     t.w.mouse_in(640, 480, x, y);
     check(x == 100 && y == 50, "randlos " + std::to_string(t.w.width()) + "x" + std::to_string(t.w.height()) +
-                                   ": Maus trifft (100, 50), ist (" + std::to_string(x) + ", " + std::to_string(y) + ")");
+                                   ": Maus trifft (100, 50), ist (" + std::to_string(x) + ", " + std::to_string(y) +
+                                   ")");
     t.send(WM_MOUSEMOVE, 0, MAKELPARAM(0, 0));
     t.w.mouse_in(640, 480, x, y);
     check(x == 0 && y == 0, "Rand außerhalb des Bildes: auf (0, 0) geklemmt");
@@ -110,14 +119,17 @@ SILVER_TEST(display_window_modes) {
     const RECT mon = monitor_of(t.w.handle());
 
     t.w.set_mode(WindowMode::Borderless);
-    check((t.w.planned_style() & WS_POPUP) && !(t.w.planned_style() & WS_CAPTION), "randlos: WS_POPUP ohne Titelleiste");
+    check((t.w.planned_style() & WS_POPUP) && !(t.w.planned_style() & WS_CAPTION),
+          "randlos: WS_POPUP ohne Titelleiste");
     check(same(t.w.planned_rect(), mon), "randlos: deckt den Monitor (" + str(t.w.planned_rect()) + ")");
-    check(t.w.width() == mon.right - mon.left && t.w.height() == mon.bottom - mon.top, "randlos: Zeichenfläche = Monitor");
+    check(t.w.width() == mon.right - mon.left && t.w.height() == mon.bottom - mon.top,
+          "randlos: Zeichenfläche = Monitor");
 
     t.w.set_mode(WindowMode::Windowed);
     check((t.w.planned_style() & WS_CAPTION) != 0, "Fenster: mit Titelleiste");
-    check(t.w.width() == 640 && t.w.height() == 480,
-          "Fenster: alte Zeichenfläche 640x480 (" + std::to_string(t.w.width()) + "x" + std::to_string(t.w.height()) + ")");
+    check(t.w.width() == 640 && t.w.height() == 480, "Fenster: alte Zeichenfläche 640x480 (" +
+                                                         std::to_string(t.w.width()) + "x" +
+                                                         std::to_string(t.w.height()) + ")");
 
     t.w.set_mode(WindowMode::Exclusive);
     const int ew = t.w.exclusive_width(), eh = t.w.exclusive_height();
@@ -245,7 +257,8 @@ SILVER_TEST(display_borders) {
             check(at(20, 360) != 0 && ((at(20, 360) >> 16) & 0xff) < 192 && (at(20, 360) & 0xffff) == 0,
                   "unscharf: Rand rot getönt und dunkler als der Inhalt");
         else
-            check(at(20, 360) == 0 && at(159, 360) == 0 && at(1120, 360) == 0, "schwarz: Rand bis zur Bildkante schwarz");
+            check(at(20, 360) == 0 && at(159, 360) == 0 && at(1120, 360) == 0,
+                  "schwarz: Rand bis zur Bildkante schwarz");
         SelectObject(dc, old);
         DeleteObject(bmp);
         DeleteDC(dc);

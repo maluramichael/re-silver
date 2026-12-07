@@ -2,8 +2,9 @@
 // Gebietsnamen als Argumente, Raumwechsel aus Skripten (Funktion 230), PAK-Varianten (Funktion 280 und Raumfeld +4),
 // Filme (203), Zielzustände von 230 und 278, is_room_cleared über 279, Weltkarte (levels/map.sct) und Erreichbarkeit
 // aller Gebiete über Ausgänge, Skript-Raumwechsel (230, 193) und Ausgänge der PAK-Varianten rep<n>.pak.
-// Nur Zählungen und Ausgabe, keine Spiellogik. Deutung und Belege: docs/module-funktionen.md, Tabelle docs/funktionen.tsv.
-// Mit SILVER_SURVEY=1 schreibt der Test zusätzlich je Funktion die Argumentarten und alle Raumwechsel aus.
+// Nur Zählungen und Ausgabe, keine Spiellogik. Deutung und Belege: docs/module-funktionen.md, Tabelle
+// docs/funktionen.tsv. Mit SILVER_SURVEY=1 schreibt der Test zusätzlich je Funktion die Argumentarten und alle
+// Raumwechsel aus.
 #include <array>
 #include <cctype>
 #include <cmath>
@@ -33,8 +34,12 @@ using silver::test::check;
 
 namespace {
 
-ByteView view(const std::vector<uint8_t>& v) { return {v.data(), v.size()}; }
-std::string num(size_t n) { return std::to_string(n); }
+ByteView view(const std::vector<uint8_t>& v) {
+    return {v.data(), v.size()};
+}
+std::string num(size_t n) {
+    return std::to_string(n);
+}
 
 std::string lower(std::string s) {
     for (char& c : s) c = char(std::tolower(static_cast<unsigned char>(c)));
@@ -44,16 +49,16 @@ std::string lower(std::string s) {
 // Argument eines Aufrufs, grob nach Art.
 struct Arg {
     enum Kind { Int, Str, Addr, Var, GameVar, Call, Expr } kind = Expr;
-    int32_t value = 0;      // Int: Zahl; Call: Funktion; GameVar: b
-    uint32_t word = 0;      // Str, Addr: Datenwort
-    std::string text;       // Str: Zeichenkette
+    int32_t value = 0;  // Int: Zahl; Call: Funktion; GameVar: b
+    uint32_t word = 0;  // Str, Addr: Datenwort
+    std::string text;   // Str: Zeichenkette
 };
 
 struct CallRec {
-    std::string file;   // relativ zu silver/, z. B. levels/gno/boilarea/boilarea.sct
-    std::string room;   // "gebiet/raum" bei Raumskripten, sonst leer
+    std::string file;  // relativ zu silver/, z. B. levels/gno/boilarea/boilarea.sct
+    std::string room;  // "gebiet/raum" bei Raumskripten, sonst leer
     uint32_t fn = 0;
-    bool value = false; // Rückgabe genutzt (Aufruf in einem Ausdruck)
+    bool value = false;  // Rückgabe genutzt (Aufruf in einem Ausdruck)
     std::vector<Arg> args;
     const ScriptFile* sf = nullptr;
 };
@@ -162,7 +167,9 @@ struct Survey {
 };
 
 // Raumordner zu einem Namenspaar aus einem Skript (Groß/klein egal).
-std::string room_key(const std::string& zone, const std::string& room) { return lower(zone) + "/" + lower(room); }
+std::string room_key(const std::string& zone, const std::string& room) {
+    return lower(zone) + "/" + lower(room);
+}
 
 // Gleiche Datei trotz verschiedener Schreibweise (Schrägstriche, Groß/klein).
 bool same_file(std::string a, std::string b) {
@@ -173,13 +180,20 @@ bool same_file(std::string a, std::string b) {
 
 std::string describe(const Arg& a) {
     switch (a.kind) {
-    case Arg::Int: return "int";
-    case Arg::Str: return "str";
-    case Arg::Addr: return "adr";
-    case Arg::Var: return "var";
-    case Arg::GameVar: return "gv";
-    case Arg::Call: return "call";
-    default: return "expr";
+        case Arg::Int:
+            return "int";
+        case Arg::Str:
+            return "str";
+        case Arg::Addr:
+            return "adr";
+        case Arg::Var:
+            return "var";
+        case Arg::GameVar:
+            return "gv";
+        case Arg::Call:
+            return "call";
+        default:
+            return "expr";
     }
 }
 
@@ -230,7 +244,7 @@ SILVER_TEST_DATA(function_survey) {
         }
 
     // 1. Funktionen mit Gebiet und Raum als Zeichenketten: Stelle des Gebiets je Funktion.
-    const std::map<uint32_t, int> zone_arg = {{77, 2}, {113, 0}, {124, 2}, {130, 0}, {192, 1},
+    const std::map<uint32_t, int> zone_arg = {{77, 2},  {113, 0}, {124, 2}, {130, 0}, {192, 1},
                                               {193, 1}, {230, 0}, {278, 0}, {279, 0}, {280, 0}};
     size_t named = 0, named_ok = 0;
     for (const CallRec& c : s.calls) {
@@ -240,13 +254,16 @@ SILVER_TEST_DATA(function_survey) {
         const Arg& r = c.args[it->second + 1];
         if (z.kind != Arg::Str || r.kind != Arg::Str) continue;
         ++named;
-        if (rooms.count(room_key(z.text, r.text))) ++named_ok;
-        else std::printf("     %s: Funktion %u nennt %s/%s (kein Raumordner)\n", c.file.c_str(), c.fn, z.text.c_str(),
-                         r.text.c_str());
+        if (rooms.count(room_key(z.text, r.text)))
+            ++named_ok;
+        else
+            std::printf("     %s: Funktion %u nennt %s/%s (kein Raumordner)\n", c.file.c_str(), c.fn, z.text.c_str(),
+                        r.text.c_str());
     }
     check(named > 200 && named == named_ok, "Raumnamen: alle " + num(named) +
                                                 " Gebiet/Raum-Paare in 77, 113, 124, 130, 192, 193, 230, 278, 279, "
-                                                "280 sind Raumordner (" + num(named_ok) + ")");
+                                                "280 sind Raumordner (" +
+                                                num(named_ok) + ")");
 
     // 2. PAK-Variante: 280(gebiet, raum, n) und Raumfeld +4 des eigenen Raums; n > 0 verlangt rep<n>.pak.
     size_t variants = 0, variants_ok = 0;
@@ -256,8 +273,10 @@ SILVER_TEST_DATA(function_survey) {
         bool ok = false;
         for (const std::string& p : data.room_paks(room))
             if (lower(p).find("rep" + std::to_string(n) + ".pak") != std::string::npos) ok = true;
-        if (ok) ++variants_ok;
-        else std::printf("     %s: %s Variante %d ohne rep%d.pak\n", where.c_str(), room.c_str(), n, n);
+        if (ok)
+            ++variants_ok;
+        else
+            std::printf("     %s: %s Variante %d ohne rep%d.pak\n", where.c_str(), room.c_str(), n, n);
     };
     for (const CallRec& c : s.calls)
         if (c.fn == 280 && c.args[0].kind == Arg::Str && c.args[1].kind == Arg::Str && c.args[2].kind == Arg::Int)
@@ -284,8 +303,10 @@ SILVER_TEST_DATA(function_survey) {
     std::string never;
     size_t switched = 0;
     for (const std::string& r : rep_rooms) {
-        if (rep_set.count(r)) ++switched;
-        else never += " " + r;
+        if (rep_set.count(r))
+            ++switched;
+        else
+            never += " " + r;
     }
     std::printf("     Räume mit rep*.pak: %zu, davon von Skripten umgeschaltet: %zu; nie umgeschaltet:%s\n",
                 rep_rooms.size(), switched, never.c_str());
@@ -298,8 +319,10 @@ SILVER_TEST_DATA(function_survey) {
             if (c.args[0].kind == Arg::Str && intro.count(lower(c.args[0].text))) ++movies_ok;
             std::printf("     Film: %s spielt %s\n", c.room.c_str(), c.args[0].text.c_str());
         }
-    check(movies == 4 && movies_ok == 4, "Filme: alle " + num(movies) + " Aufrufe von 203 nennen eine Datei in "
-                                                                         "silver/intro (" + num(movies_ok) + ")");
+    check(movies == 4 && movies_ok == 4, "Filme: alle " + num(movies) +
+                                             " Aufrufe von 203 nennen eine Datei in "
+                                             "silver/intro (" +
+                                             num(movies_ok) + ")");
 
     // 4. Raumwechsel 230(gebiet, raum, &lage, art): Ziel ist ein Raumordner, die Lage liegt auf einem Boden.
     std::map<std::string, NavMesh> meshes;
@@ -344,9 +367,10 @@ SILVER_TEST_DATA(function_survey) {
     }
     std::string ks;
     for (auto& [k, n] : kinds) ks += " " + std::to_string(k) + ":" + num(n);
-    std::printf("     Raumwechsel 230: %zu Aufrufe, %zu mit festem Ziel und Lage, davon %zu auf einem Boden (30), "
-                "%zu nahe (150); viertes Argument:%s\n",
-                jumps, jumps_named, on_floor, near_floor, ks.c_str());
+    std::printf(
+        "     Raumwechsel 230: %zu Aufrufe, %zu mit festem Ziel und Lage, davon %zu auf einem Boden (30), "
+        "%zu nahe (150); viertes Argument:%s\n",
+        jumps, jumps_named, on_floor, near_floor, ks.c_str());
     check(jumps == 45 && on_floor * 10 >= jumps_named * 9,
           "Raumwechsel 230: die Lage liegt bei mindestens 90 % auf einem Boden des Zielraums (" + num(on_floor) +
               " von " + num(jumps_named) + ")");
@@ -362,7 +386,8 @@ SILVER_TEST_DATA(function_survey) {
                 continue;
             ++total;
             const std::string target = room_key(c.args[zi].text, c.args[zi + 1].text);
-            if (s.state_values[target].count(c.args[vi].value)) ++hits;
+            if (s.state_values[target].count(c.args[vi].value))
+                ++hits;
             else if (std::getenv("SILVER_SURVEY"))
                 std::printf("     %u %s -> %s Zustand %d: im Zielskript nicht abgefragt\n", fn, c.room.c_str(),
                             target.c_str(), c.args[vi].value);
@@ -459,9 +484,10 @@ SILVER_TEST_DATA(function_survey) {
         if (by_scripts.count(r)) ++z[2];
         if (by_all.count(r)) ++z[3];
     }
-    std::printf("     Erreichbar vom Start: über Ausgänge %zu, mit Skript-Raumwechseln (230, 193) %zu, mit Ausgängen der "
-                "PAK-Varianten %zu von %zu\n",
-                by_exits.size(), by_scripts.size(), by_all.size(), rooms.size());
+    std::printf(
+        "     Erreichbar vom Start: über Ausgänge %zu, mit Skript-Raumwechseln (230, 193) %zu, mit Ausgängen der "
+        "PAK-Varianten %zu von %zu\n",
+        by_exits.size(), by_scripts.size(), by_all.size(), rooms.size());
     for (auto& [z, n] : zones)
         std::printf("       %-9s Ausgänge %3zu, +Skript %3zu, +Varianten %3zu von %3zu\n", z.c_str(), n[1], n[2], n[3],
                     n[0]);
@@ -496,7 +522,8 @@ SILVER_TEST_DATA(function_survey) {
             for (auto& [from, ts] : *m)
                 for (const std::string& t : ts)
                     if (from.substr(0, from.find('/')) != t.substr(0, t.find('/')))
-                        std::printf("     Gebietsgrenze %s %s %s\n", from.c_str(), m == &exits ? "->" : "~>", t.c_str());
+                        std::printf("     Gebietsgrenze %s %s %s\n", from.c_str(), m == &exits ? "->" : "~>",
+                                    t.c_str());
         std::printf("     weiterhin nicht erreichbar:%s\n", missing.c_str());
         for (auto& [from, ts] : variant_exits)
             for (const std::string& t : ts)
@@ -524,8 +551,8 @@ SILVER_TEST_DATA(function_survey) {
                 fs.insert(c->file);
                 if (c->value) ++used;
             }
-            std::string line = "     fn " + std::to_string(fn) + ": " + num(cs.size()) + " Aufrufe, " +
-                               num(fs.size()) + " Dateien, Rückgabe genutzt " + num(used);
+            std::string line = "     fn " + std::to_string(fn) + ": " + num(cs.size()) + " Aufrufe, " + num(fs.size()) +
+                               " Dateien, Rückgabe genutzt " + num(used);
             for (size_t i = 0; i < cs[0]->args.size(); ++i) {
                 std::map<std::string, size_t> k;
                 for (const CallRec* c : cs) ++k[describe(c->args[i])];

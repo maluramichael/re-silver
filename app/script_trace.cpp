@@ -39,11 +39,12 @@ void run_script_trace(const GameData& data, const std::string& room, int ticks) 
     vm.enter();
     for (tick = 1; tick <= ticks; ++tick) vm.tick();
     const ScriptVm::Stats& s = vm.stats();
-    log_line("Skript %s: %llu Anweisungen, %llu Aufrufe von %zu Funktionen; while-Grenze %llu, Abbruch %llu, "
-             "Daten außerhalb %llu, room_state %d, is_room_cleared %d",
-             room.c_str(), (unsigned long long)s.statements, (unsigned long long)s.calls, s.calls_per_function.size(),
-             (unsigned long long)s.while_limits, (unsigned long long)s.aborted, (unsigned long long)s.bad_data,
-             vars.scene_field(room, GameVars::kRoomState), vars.scene_field(room, GameVars::kRoomCleared));
+    log_line(
+        "Skript %s: %llu Anweisungen, %llu Aufrufe von %zu Funktionen; while-Grenze %llu, Abbruch %llu, "
+        "Daten außerhalb %llu, room_state %d, is_room_cleared %d",
+        room.c_str(), (unsigned long long)s.statements, (unsigned long long)s.calls, s.calls_per_function.size(),
+        (unsigned long long)s.while_limits, (unsigned long long)s.aborted, (unsigned long long)s.bad_data,
+        vars.scene_field(room, GameVars::kRoomState), vars.scene_field(room, GameVars::kRoomCleared));
 }
 
 }  // namespace silver

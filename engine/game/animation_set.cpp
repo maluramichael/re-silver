@@ -62,9 +62,11 @@ CharacterLibrary::CharacterLibrary(const GameData& data) : data_(data) {
     const std::string base = lower_ascii(data.path("chars/"));
     for (const std::string& full : data.find("chr")) {
         std::string p = lower_ascii(full);
-        for (char& c : p) if (c == '\\') c = '/';
+        for (char& c : p)
+            if (c == '\\') c = '/';
         std::string b = base;
-        for (char& c : b) if (c == '\\') c = '/';
+        for (char& c : b)
+            if (c == '\\') c = '/';
         if (p.compare(0, b.size(), b) == 0) chr_files_.insert("chars/" + p.substr(b.size()));
     }
 }
@@ -182,7 +184,8 @@ AnimationSet CharacterLibrary::resolve(const std::string& id) {
     auto pick = [&](int event, const char* fallback, std::string& path, uint32_t& frames, float* speed) {
         std::string name;
         auto o = s.overrides.find(event);
-        if (o != s.overrides.end()) name = o->second;
+        if (o != s.overrides.end())
+            name = o->second;
         else {
             auto g = gen.find(event);
             name = g != gen.end() ? g->second : fallback;

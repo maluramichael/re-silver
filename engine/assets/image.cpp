@@ -42,7 +42,8 @@ RawImage make_raw(const RawHeader& h, ByteView palette, ByteView pixels) {
 
 RawImage parse_raw(ByteView data) {
     RawHeader h = parse_raw_header(data);
-    if (data.size != kRawHeaderSize + 768 + size_t(h.pixel_bytes)) throw std::runtime_error("RAW: Dateigröße passt nicht");
+    if (data.size != kRawHeaderSize + 768 + size_t(h.pixel_bytes))
+        throw std::runtime_error("RAW: Dateigröße passt nicht");
     return make_raw(h, data.sub(kRawHeaderSize, 768), data.from(kRawHeaderSize + 768));
 }
 

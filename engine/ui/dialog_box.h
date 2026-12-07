@@ -29,12 +29,12 @@ namespace silver::ui {
 struct DialogStep {
     enum Kind { Line, Action };
     Kind kind = Line;
-    std::string name;       // Antwort- oder Aktionsname
-    std::string speaker;    // Figur (DAVID, JANITOR, ...)
+    std::string name;     // Antwort- oder Aktionsname
+    std::string speaker;  // Figur (DAVID, JANITOR, ...)
     TextColor color = TextColor::Grey;
     bool color_known = true;
-    std::string text;       // Windows-1252 mit \f und \r
-    char prompt = 0;        // '?', '+', '$' oder 0
+    std::string text;  // Windows-1252 mit \f und \r
+    char prompt = 0;   // '?', '+', '$' oder 0
 };
 
 struct DialogScript {
@@ -54,8 +54,8 @@ std::vector<std::string> dialog_events(const Dialog& d);
 struct DialogAction {
     enum Kind { None, Finished, Action, Answer, ChooseHeroes, Trade };
     Kind kind = None;
-    std::string name;   // Aktion (BREAK1) oder Antwortname der Frage
-    bool yes = false;   // bei Answer
+    std::string name;  // Aktion (BREAK1) oder Antwortname der Frage
+    bool yes = false;  // bei Answer
 };
 
 // Dialogfenster: unten ein dunkles Feld, links das Porträt (falls bekannt), Text in font.spr in der Farbe des

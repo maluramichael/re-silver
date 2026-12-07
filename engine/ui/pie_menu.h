@@ -15,9 +15,9 @@ struct PieAction {
     enum Kind { None, Close, Use, OpenInventory, CycleHero };
     Kind kind = None;
     PieCategory category = PieCategory::HandWeapons;
-    bool backpack = false;               // Use aus dem Rucksack (Tränke, Schlüssel, Story)
+    bool backpack = false;  // Use aus dem Rucksack (Tränke, Schlüssel, Story)
     BackpackEntry entry = BackpackEntry::Potions;
-    int item_id = 0;                     // ItemView::id
+    int item_id = 0;  // ItemView::id
 };
 
 // Kreismenü (Handbuch S. 10 bis 13), das Inventar und die Ausrüstung von Silver. Rechte Taste öffnet es (macht die

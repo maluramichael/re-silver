@@ -27,7 +27,9 @@ std::string trim_upper(const std::string& s) {
     return out;
 }
 
-bool starts_with(const std::string& s, const char* p) { return s.compare(0, std::char_traits<char>::length(p), p) == 0; }
+bool starts_with(const std::string& s, const char* p) {
+    return s.compare(0, std::char_traits<char>::length(p), p) == 0;
+}
 
 float dist_xz(const Vec3& a, const Vec3& b) {
     const float dx = a.x - b.x, dz = a.z - b.z;
@@ -79,12 +81,18 @@ bool load_eng(const GameData& data, const std::string& rel, Dialog& out) {
 
 const char* phase_name(DialogPhase p) {
     switch (p) {
-    case DialogPhase::None: return "kein Dialog";
-    case DialogPhase::Line: return "Zeile";
-    case DialogPhase::Break: return "Pause";
-    case DialogPhase::Question: return "Frage";
-    case DialogPhase::ChooseHeroes: return "Gefährtenwahl";
-    case DialogPhase::Trade: return "Händler";
+        case DialogPhase::None:
+            return "kein Dialog";
+        case DialogPhase::Line:
+            return "Zeile";
+        case DialogPhase::Break:
+            return "Pause";
+        case DialogPhase::Question:
+            return "Frage";
+        case DialogPhase::ChooseHeroes:
+            return "Gefährtenwahl";
+        case DialogPhase::Trade:
+            return "Händler";
     }
     return "?";
 }
@@ -183,7 +191,8 @@ bool DialogRunner::start(const std::string& event, const std::string& trigger) {
         return false;
     }
     if (active()) {
-        log_line("Takt %lld: Dialog %s beendet, %s beginnt", (long long)s_.ticks(), script_.event.c_str(), event.c_str());
+        log_line("Takt %lld: Dialog %s beendet, %s beginnt", (long long)s_.ticks(), script_.event.c_str(),
+                 event.c_str());
         finish();
     }
     const DialogEvent* ev = find_event(src->dialog, event, trigger);
@@ -229,7 +238,8 @@ void DialogRunner::enter_step() {
                 return;
             }
             // INTERUPT, INTERUPn: die vorige Zeile wird unterbrochen (vermutet, siehe finish_line); sonst nichts.
-            if (!starts_with(a, "INTERUP")) log_line("Dialog %s: unbekannte Aktion %s", script_.event.c_str(), a.c_str());
+            if (!starts_with(a, "INTERUP"))
+                log_line("Dialog %s: unbekannte Aktion %s", script_.event.c_str(), a.c_str());
             continue;
         }
         phase_ = DialogPhase::Line;
@@ -257,30 +267,30 @@ void DialogRunner::finish_line() {
     stop_speech();
     const ui::DialogStep& st = script_.steps[step_];
     switch (st.prompt) {
-    case '?':
-        phase_ = DialogPhase::Question;
-        ++serial_;
-        return;
-    case '+': {
-        // Helden im Raum außer David (Handbuch S. 15: "The portraits of those heroes present are displayed").
-        candidates_.clear();
-        for (const auto& kv : s_.actors()) {
-            const Actor& a = kv.second;
-            if (a.enemy || a.handle == s_.david()) continue;
-            const std::string c = code_of(a);
-            if (is_hero_code(c) && c != "DVD") candidates_.push_back(a.handle);
+        case '?':
+            phase_ = DialogPhase::Question;
+            ++serial_;
+            return;
+        case '+': {
+            // Helden im Raum außer David (Handbuch S. 15: "The portraits of those heroes present are displayed").
+            candidates_.clear();
+            for (const auto& kv : s_.actors()) {
+                const Actor& a = kv.second;
+                if (a.enemy || a.handle == s_.david()) continue;
+                const std::string c = code_of(a);
+                if (is_hero_code(c) && c != "DVD") candidates_.push_back(a.handle);
+            }
+            phase_ = DialogPhase::ChooseHeroes;
+            ++serial_;
+            return;
         }
-        phase_ = DialogPhase::ChooseHeroes;
-        ++serial_;
-        return;
-    }
-    case '$':
-        phase_ = DialogPhase::Trade;
-        ++serial_;
-        return;
-    default:
-        ++step_;
-        enter_step();
+        case '$':
+            phase_ = DialogPhase::Trade;
+            ++serial_;
+            return;
+        default:
+            ++step_;
+            enter_step();
     }
 }
 
@@ -358,8 +368,10 @@ void DialogRunner::set_room_trigger(const std::string& trigger) {
 }
 
 void DialogRunner::set_char_trigger(int32_t actor, const std::string& trigger) {
-    if (trigger.empty()) char_triggers_.erase(actor);
-    else char_triggers_[actor] = trim_upper(trigger);
+    if (trigger.empty())
+        char_triggers_.erase(actor);
+    else
+        char_triggers_[actor] = trim_upper(trigger);
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -385,7 +397,9 @@ std::string DialogRunner::talk_event(int32_t actor, std::string* trigger) const 
     return ev;
 }
 
-bool DialogRunner::can_talk(int32_t actor) const { return !talk_event(actor).empty(); }
+bool DialogRunner::can_talk(int32_t actor) const {
+    return !talk_event(actor).empty();
+}
 
 void DialogRunner::talk(int32_t actor) {
     if (blocks_input() || !s_.actor(actor)) return;
@@ -420,8 +434,10 @@ void DialogRunner::begin_talk() {
 }
 
 void DialogRunner::next() {
-    if (phase_ == DialogPhase::Line) finish_line();
-    else if (phase_ == DialogPhase::Trade) close_trade();
+    if (phase_ == DialogPhase::Line)
+        finish_line();
+    else if (phase_ == DialogPhase::Trade)
+        close_trade();
 }
 
 void DialogRunner::answer_question(bool yes) {
@@ -437,7 +453,8 @@ void DialogRunner::choose_heroes(const std::vector<int32_t>& heroes) {
     if (phase_ != DialogPhase::ChooseHeroes) return;
     std::vector<int32_t> pick;
     for (int32_t h : heroes)
-        if (std::find(candidates_.begin(), candidates_.end(), h) != candidates_.end() && pick.size() < 2) pick.push_back(h);
+        if (std::find(candidates_.begin(), candidates_.end(), h) != candidates_.end() && pick.size() < 2)
+            pick.push_back(h);
     std::vector<int32_t> rest;
     for (int32_t h : candidates_)
         if (std::find(pick.begin(), pick.end(), h) == pick.end()) rest.push_back(h);

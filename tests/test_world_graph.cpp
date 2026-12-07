@@ -21,7 +21,9 @@ using silver::test::check;
 
 namespace {
 
-ByteView view(const std::vector<uint8_t>& v) { return {v.data(), v.size()}; }
+ByteView view(const std::vector<uint8_t>& v) {
+    return {v.data(), v.size()};
+}
 
 // Kanten "raum" -> Zielräume aus den Türflächen des Haupt-PAK jedes Raumordners.
 std::map<std::string, std::set<std::string>> build_graph(const GameData& data, const LevelTable& levels,
@@ -72,11 +74,14 @@ SILVER_TEST_DATA(world_graph_reachability) {
         edges += kv.second.size();
         const std::string zone = kv.first.substr(0, kv.first.find('/'));
         ++zones[zone].first;
-        if (seen.count(kv.first)) ++zones[zone].second;
-        else unreachable.push_back(kv.first);
+        if (seen.count(kv.first))
+            ++zones[zone].second;
+        else
+            unreachable.push_back(kv.first);
     }
     std::printf("     %zu Räume, %zu Kanten, vom Start aus erreichbar: %zu\n", graph.size(), edges, seen.size());
-    for (const auto& z : zones) std::printf("       %-9s %3d von %3d\n", z.first.c_str(), z.second.second, z.second.first);
+    for (const auto& z : zones)
+        std::printf("       %-9s %3d von %3d\n", z.first.c_str(), z.second.second, z.second.first);
     std::string list;
     for (size_t i = 0; i < unreachable.size(); ++i) list += (i ? ", " : "") + unreachable[i];
     std::printf("     nicht über Ausgänge erreichbar: %s\n", list.c_str());

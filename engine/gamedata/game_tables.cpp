@@ -32,21 +32,38 @@ std::map<std::string, std::string> global_texts(const GameData& data) {
 
 ItemKind kind_of(int type) {
     switch (type) {
-    case 1: return ItemKind::HandWeapon;
-    case 2: return ItemKind::Launcher;
-    case 3: return ItemKind::Shield;
-    case 4: return ItemKind::Potion;
-    case 5: return ItemKind::Vial;
-    case 6: return ItemKind::MagicOrb;
-    case 7: return ItemKind::MagicWeapon;
-    case 8: return ItemKind::Food;
-    case 9: return ItemKind::Summon;
-    case 10: return ItemKind::Special;
-    case 11: return ItemKind::Thrown;
-    case 12: return ItemKind::Ring;
-    case 13: return ItemKind::Key;
-    case 14: case 15: case 16: return ItemKind::Story;
-    default: return ItemKind::Other;
+        case 1:
+            return ItemKind::HandWeapon;
+        case 2:
+            return ItemKind::Launcher;
+        case 3:
+            return ItemKind::Shield;
+        case 4:
+            return ItemKind::Potion;
+        case 5:
+            return ItemKind::Vial;
+        case 6:
+            return ItemKind::MagicOrb;
+        case 7:
+            return ItemKind::MagicWeapon;
+        case 8:
+            return ItemKind::Food;
+        case 9:
+            return ItemKind::Summon;
+        case 10:
+            return ItemKind::Special;
+        case 11:
+            return ItemKind::Thrown;
+        case 12:
+            return ItemKind::Ring;
+        case 13:
+            return ItemKind::Key;
+        case 14:
+        case 15:
+        case 16:
+            return ItemKind::Story;
+        default:
+            return ItemKind::Other;
     }
 }
 
@@ -79,21 +96,36 @@ std::string template_folder(const std::string& name) {
 
 const char* item_kind_name(ItemKind k) {
     switch (k) {
-    case ItemKind::MagicOrb: return "Kugel";
-    case ItemKind::Launcher: return "Fernwaffe";
-    case ItemKind::Thrown: return "Wurfwaffe";
-    case ItemKind::HandWeapon: return "Handwaffe";
-    case ItemKind::Shield: return "Schild";
-    case ItemKind::Special: return "Spezialangriff";
-    case ItemKind::Potion: return "Trank";
-    case ItemKind::Vial: return "Phiole";
-    case ItemKind::Food: return "Nahrung";
-    case ItemKind::Key: return "Schlüssel";
-    case ItemKind::MagicWeapon: return "magische Waffe";
-    case ItemKind::Ring: return "Ring/Amulett";
-    case ItemKind::Summon: return "Beschwörung";
-    case ItemKind::Story: return "Story";
-    case ItemKind::Other: return "anderes";
+        case ItemKind::MagicOrb:
+            return "Kugel";
+        case ItemKind::Launcher:
+            return "Fernwaffe";
+        case ItemKind::Thrown:
+            return "Wurfwaffe";
+        case ItemKind::HandWeapon:
+            return "Handwaffe";
+        case ItemKind::Shield:
+            return "Schild";
+        case ItemKind::Special:
+            return "Spezialangriff";
+        case ItemKind::Potion:
+            return "Trank";
+        case ItemKind::Vial:
+            return "Phiole";
+        case ItemKind::Food:
+            return "Nahrung";
+        case ItemKind::Key:
+            return "Schlüssel";
+        case ItemKind::MagicWeapon:
+            return "magische Waffe";
+        case ItemKind::Ring:
+            return "Ring/Amulett";
+        case ItemKind::Summon:
+            return "Beschwörung";
+        case ItemKind::Story:
+            return "Story";
+        case ItemKind::Other:
+            return "anderes";
     }
     return "?";
 }
@@ -150,7 +182,7 @@ void load_items(const GameData& data, GameDatabase& db) {
         if (ds.is_address(it.raw[11]))
             for (int32_t n : ds.words_until(it.raw[11], -1, 16))
                 it.projectiles.push_back(n >= 0 && size_t(n) < db.extra_templates.size() ? db.extra_templates[size_t(n)]
-                                                                                       : "#" + std::to_string(n));
+                                                                                         : "#" + std::to_string(n));
         it.scale = it.raw[12];
         it.icon_value = it.raw[13];
         it.icon = icon_of(it.icon_value);
@@ -223,7 +255,8 @@ void load_items(const GameData& data, GameDatabase& db) {
                     for (int j = 0; j < 3; ++j) s.level_params[k][j] = ds.word(p, j);
             }
         }
-        for (int k = 0; k < 3 && ds.is_address(upgrade); ++k) s.level_factor[k] = word_as_float(ds.word(upgrade, k * 4 + 2));
+        for (int k = 0; k < 3 && ds.is_address(upgrade); ++k)
+            s.level_factor[k] = word_as_float(ds.word(upgrade, k * 4 + 2));
         int nr = 0, na = 0;
         for (size_t d = 0; d < db.damage_table.size() && d < 31; ++d) {
             if (uint32_t(db.damage_table[d][10]) != s.element || s.element == 0) continue;
@@ -251,7 +284,8 @@ void load_hero_table(const GameData& data, GameDatabase& db) {
         int32_t h = ds.word(hl, i * 7);
         if (h == 0) break;
         hero_handles.push_back(h);
-        const CampSpot spot{h, ds.word(hl, i * 7 + 1), ds.word(hl, i * 7 + 2), ds.word(hl, i * 7 + 3), ds.word(hl, i * 7 + 4)};
+        const CampSpot spot{h, ds.word(hl, i * 7 + 1), ds.word(hl, i * 7 + 2), ds.word(hl, i * 7 + 3),
+                            ds.word(hl, i * 7 + 4)};
         if (spot.x || spot.y || spot.z) db.camp_spots.push_back(spot);
     }
     // handle_names_p: Sätze zu 7 Wörtern {Name, Bits, ?, ?, Anzeigename oder 0, zweiter Name oder 0, Zeiger} bis
@@ -352,16 +386,27 @@ void load_script_refs(const GameData& data, GameDatabase& db) {
             auto arg = [&](size_t i) -> const ScriptArg* { return i < c.args.size() ? &c.args[i] : nullptr; };
             int item_arg = -1;
             switch (c.function) {
-            case 6: case 154: case 174: case 176: item_arg = 1; break;  // add_item_to_char, put_item_in_position,
-                                                                       // get_char_item_if_equiped/_exists
-            case 48: case 184: item_arg = 0; break;                     // create_item, load_item
-            default: break;
+                case 6:
+                case 154:
+                case 174:
+                case 176:
+                    item_arg = 1;
+                    break;  // add_item_to_char, put_item_in_position,
+                            // get_char_item_if_equiped/_exists
+                case 48:
+                case 184:
+                    item_arg = 0;
+                    break;  // create_item, load_item
+                default:
+                    break;
             }
             if (item_arg >= 0) {
                 ++r.item_calls;
                 const ScriptArg* a = arg(size_t(item_arg));
-                if (a && a->kind == ScriptArg::Int) ++r.items[a->value];
-                else ++r.item_calls_dynamic;
+                if (a && a->kind == ScriptArg::Int)
+                    ++r.items[a->value];
+                else
+                    ++r.item_calls_dynamic;
             }
             if (c.function == 150 || c.function == 151) {
                 const ScriptArg* a = arg(0);

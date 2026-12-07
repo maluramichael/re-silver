@@ -69,7 +69,7 @@ private:
     double audio_start_ = 0;      // Filmzeit des ersten übergebenen Tonwerts (nach seek() nicht 0)
     long long frames_shown_ = 0;  // dekodierte Bilder seit Start (mit Schleife über das Ende hinaus)
     bool finished_ = false;
-    double decode_ms_ = 0;        // Summe der JPEG-Dekodierzeiten
+    double decode_ms_ = 0;  // Summe der JPEG-Dekodierzeiten
     unsigned decoded_ = 0;
     // Raumanimation: Hintergrund und Lage
     std::vector<uint8_t> pak_file_;

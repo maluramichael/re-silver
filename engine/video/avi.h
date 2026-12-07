@@ -17,7 +17,7 @@ namespace silver {
 // (0x11), 4 Bit, Stereo, 22.050 Hz (info) oder 44.100 Hz (übrige). Der Ton wird hier dekodiert, das Video nicht
 // (Indeo 3 ist offen, Plan in docs/module-video.md).
 
-struct AviMainHeader {                 // 'avih' (AVIMAINHEADER ohne fcc/cb)
+struct AviMainHeader {  // 'avih' (AVIMAINHEADER ohne fcc/cb)
     uint32_t micro_sec_per_frame = 0;
     uint32_t max_bytes_per_sec = 0;
     uint32_t padding_granularity = 0;
@@ -39,8 +39,8 @@ struct AviStream {
     std::string type;     // strh fccType: "vids", "auds"
     std::string handler;  // strh fccHandler, bei Video der Codec ("IV32")
     uint32_t scale = 0, rate = 0, start = 0, length = 0, suggested_buffer = 0, quality = 0, sample_size = 0;
-    std::vector<uint8_t> format;  // strf roh
-    std::vector<AviChunk> chunks; // Datenblöcke dieses Stroms in Dateireihenfolge
+    std::vector<uint8_t> format;   // strf roh
+    std::vector<AviChunk> chunks;  // Datenblöcke dieses Stroms in Dateireihenfolge
 
     // Video (BITMAPINFOHEADER)
     int32_t bmp_width = 0, bmp_height = 0;

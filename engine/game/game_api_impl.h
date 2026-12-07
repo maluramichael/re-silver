@@ -14,18 +14,18 @@ struct Actor;
 
 // GameApi des Spielkerns: bedient die Skriptfunktionen für Laufen, Figuren, Räume, Ausgänge, Raumzustand, Töne,
 // Musik, Raumanimationen und Kamera mit der GameSession. Kampf und Gegenstände gehen an die Platzhalter
-// (CombatSink, ItemSink in game/sinks.h), Dialoge an game/dialog_runner.h. Alles andere fällt an NullApi::unhandled (zählt und liefert
-// die Standardwerte aus engine/script/null_api.h, auch Zufall und Zeitgeber). Namen und Bedeutung der Funktionen
-// nach silver-sct docs/catalog/functions.md und func_refs (nur gelesen, teils geraten); was hier jeweils
+// (CombatSink, ItemSink in game/sinks.h), Dialoge an game/dialog_runner.h. Alles andere fällt an NullApi::unhandled
+// (zählt und liefert die Standardwerte aus engine/script/null_api.h, auch Zufall und Zeitgeber). Namen und Bedeutung
+// der Funktionen nach silver-sct docs/catalog/functions.md und func_refs (nur gelesen, teils geraten); was hier jeweils
 // angenommen ist, steht an der Methode und in docs/module-spiel.md.
 class GameApiImpl : public NullApi {
 public:
     // Kennungsbereiche (frei gewählt, getrennt von NullApi::kHandleBase und ScriptVm::kDataBase).
-    static constexpr int32_t kActorBase = 0x00c00000;   // Figuren: Basis + 16 * n
-    static constexpr int32_t kAnimBase = 0x00d00000;    // load_anim
-    static constexpr int32_t kSoundBase = 0x00e00000;   // play_loaded_sound
+    static constexpr int32_t kActorBase = 0x00c00000;     // Figuren: Basis + 16 * n
+    static constexpr int32_t kAnimBase = 0x00d00000;      // load_anim
+    static constexpr int32_t kSoundBase = 0x00e00000;     // play_loaded_sound
     static constexpr int32_t kRoomAnimBase = 0x00f00000;  // play_2d_anim
-    static constexpr int32_t kPosBase = 0x0c000000;     // get_char_pos: Lage einer Figur als "Zeiger"
+    static constexpr int32_t kPosBase = 0x0c000000;       // get_char_pos: Lage einer Figur als "Zeiger"
 
     explicit GameApiImpl(GameSession& s) : s_(s) {}
 
@@ -59,7 +59,7 @@ public:
     int32_t create_char(int32_t pos_ptr, int32_t char_string_id, int32_t face, int32_t init_state) override;
     int32_t fn_161(int32_t name_ptr) override;  // create_char_from_preset
     int32_t is_char_at_pos(int32_t char_ptr, int32_t pos_ptr, int32_t radius) override;
-    int32_t fn_258(int32_t door) override;                        // abgewählte Gefährten ins Lager (game/camp.h)
+    int32_t fn_258(int32_t door) override;  // abgewählte Gefährten ins Lager (game/camp.h)
     int32_t remove_char(int32_t char_ptr) override;
     int32_t load_anim(int32_t anim_name_ptr) override;
     int32_t load_char_anim(int32_t char_ptr, int32_t anim_table) override;
@@ -128,11 +128,11 @@ public:
     int32_t char_attack(int32_t src_char, int32_t dest_char) override;
 
     // ---- Laufgruppen (game/group_api.cpp) ----
-    int32_t alloc_space_in_general_heap() override;             // 98
-    int32_t fn_4(int32_t group, int32_t char_ptr) override;     // group_add_char
-    int32_t fn_45(int32_t group) override;                      // is_group_standing
-    int32_t fn_46(int32_t group, int32_t door) override;        // group_walk_to_door
-    int32_t fn_69(int32_t group) override;                      // group_free
+    int32_t alloc_space_in_general_heap() override;               // 98
+    int32_t fn_4(int32_t group, int32_t char_ptr) override;       // group_add_char
+    int32_t fn_45(int32_t group) override;                        // is_group_standing
+    int32_t fn_46(int32_t group, int32_t door) override;          // group_walk_to_door
+    int32_t fn_69(int32_t group) override;                        // group_free
     int32_t fn_99(int32_t group, int32_t position_ptr) override;  // group_walk_to_pos
 
     // ---- Effekte (game/magic.h; Umsetzung in game/magic_api.cpp) ----
@@ -164,11 +164,11 @@ public:
     int32_t load_dialog_by_number(int32_t dialog_name_ptr_1, int32_t dialog_name_ptr_2, int32_t dialog) override;
     int32_t fn_74() override;
     int32_t fn_109() override;
-    int32_t fn_210() override;                      // end_dialog
-    int32_t fn_138(int32_t line_ptr) override;      // is_party_in_box
+    int32_t fn_210() override;                        // end_dialog
+    int32_t fn_138(int32_t line_ptr) override;        // is_party_in_box
     int32_t fn_299(int32_t a0, int32_t a1) override;  // is_char_in_area
     int32_t fn_43(int32_t a0, int32_t a1) override;   // char_walk_to_door
-    int32_t fn_139() override;                      // is_path_target_reached
+    int32_t fn_139() override;                        // is_path_target_reached
     int32_t fn_219() override;
     int32_t fn_295(int32_t a0) override;
     int32_t open_save_screen(int32_t room_state) override;  // 302, game/story_api.cpp
@@ -177,24 +177,24 @@ public:
     int32_t fn_171(int32_t a0, int32_t a1) override;
 
     // ---- Handlung (game/story.h, Umsetzung in game/story_api.cpp; Nummern nach docs/funktionen.tsv) ----
-    int32_t fn_230(int32_t zone, int32_t room, int32_t pos_ptr, int32_t state) override;          // change_scene
-    int32_t fn_130(int32_t zone, int32_t room) override;                                          // get_room_state
-    int32_t fn_280(int32_t zone, int32_t room, int32_t variant) override;                         // set_room_variant
-    int32_t fn_193(int32_t char_ptr, int32_t zone, int32_t room, int32_t arrival) override;       // send_char_to_scene
-    int32_t fn_113(int32_t zone, int32_t room, int32_t exit, int32_t flags) override;             // set_door_flags_in_scene
-    int32_t fn_111() override;                                                                    // get_entry_door
-    int32_t fn_77(int32_t id, int32_t record, int32_t zone, int32_t room) override;               // save_room_memory_in
-    int32_t fn_124(int32_t id, int32_t record, int32_t zone, int32_t room) override;              // load_room_memory_from
-    int32_t fn_191(int32_t id, int32_t zone, int32_t room) override;                              // has_room_memory
-    int32_t fn_192(int32_t id, int32_t zone, int32_t room) override;                              // has_room_memory_in
-    int32_t fn_203(int32_t name) override;                                                        // play_movie
-    int32_t fn_204(int32_t name) override;                                                        // play_avi
-    int32_t fn_38() override;                                                                     // end_game
-    int32_t fn_11() override;                                                                     // show_map
-    int32_t create_char_game_history_link(int32_t char_ptr) override;                             // 51
-    int32_t fn_68() override;                                                                     // clear_char_history
-    int32_t fn_221() override;                                                                    // restore_char_history
-    int32_t fn_248(int32_t item_type, int32_t duration) override;                                 // show_item_received
+    int32_t fn_230(int32_t zone, int32_t room, int32_t pos_ptr, int32_t state) override;     // change_scene
+    int32_t fn_130(int32_t zone, int32_t room) override;                                     // get_room_state
+    int32_t fn_280(int32_t zone, int32_t room, int32_t variant) override;                    // set_room_variant
+    int32_t fn_193(int32_t char_ptr, int32_t zone, int32_t room, int32_t arrival) override;  // send_char_to_scene
+    int32_t fn_113(int32_t zone, int32_t room, int32_t exit, int32_t flags) override;        // set_door_flags_in_scene
+    int32_t fn_111() override;                                                               // get_entry_door
+    int32_t fn_77(int32_t id, int32_t record, int32_t zone, int32_t room) override;          // save_room_memory_in
+    int32_t fn_124(int32_t id, int32_t record, int32_t zone, int32_t room) override;         // load_room_memory_from
+    int32_t fn_191(int32_t id, int32_t zone, int32_t room) override;                         // has_room_memory
+    int32_t fn_192(int32_t id, int32_t zone, int32_t room) override;                         // has_room_memory_in
+    int32_t fn_203(int32_t name) override;                                                   // play_movie
+    int32_t fn_204(int32_t name) override;                                                   // play_avi
+    int32_t fn_38() override;                                                                // end_game
+    int32_t fn_11() override;                                                                // show_map
+    int32_t create_char_game_history_link(int32_t char_ptr) override;                        // 51
+    int32_t fn_68() override;                                                                // clear_char_history
+    int32_t fn_221() override;                                                               // restore_char_history
+    int32_t fn_248(int32_t item_type, int32_t duration) override;                            // show_item_received
 
     // ---- Sonstiges ----
     int32_t get_input_sys() override;
@@ -202,24 +202,24 @@ public:
     int32_t log_string(int32_t some_string) override;
 
 private:
-    size_t list_pos_ = 0;  // Aufzählung der Gruppe (get_david_char, get_next_char_from_list)
+    size_t list_pos_ = 0;     // Aufzählung der Gruppe (get_david_char, get_next_char_from_list)
     friend class SaveAccess;  // game/savegame.cpp
     Actor* actor(int32_t char_ptr) const;
-    void pan_to(const Vec3& p, int32_t speed, int32_t follow);  // 287, 288
+    void pan_to(const Vec3& p, int32_t speed, int32_t follow);                                     // 287, 288
     int32_t spawn_char(std::string id, Vec3 pos, bool has_pos, int32_t face, int32_t init_state);  // 147, 161
     void take_global_inventory(const Actor& a);          // global_inventory_p an eine neue Figur
     void join_if_hero(Actor& a, const std::string& id);  // Vorsilbe h ohne Punkt: in die Gruppe (bis 3)
     void handled(uint32_t function);
     int32_t placeholder(uint32_t function, const int32_t* args, size_t argc);
-    bool past_line(int32_t line_ptr, const Vec3& p);               // 138, 299
-    std::vector<Actor*> group_members(int32_t group);              // game/group_api.cpp
-    void group_walk(int32_t group, const Vec3& target);            // 46, 99
+    bool past_line(int32_t line_ptr, const Vec3& p);                    // 138, 299
+    std::vector<Actor*> group_members(int32_t group);                   // game/group_api.cpp
+    void group_walk(int32_t group, const Vec3& target);                 // 46, 99
     int32_t item(uint32_t function, const int32_t* args, size_t argc);  // Gegenstände: ItemSink, sonst Platzhalter
     std::string str(int32_t ptr) const;
     std::string room_key(int32_t zone, int32_t room) const;  // "gebiet/raum" in Kleinbuchstaben (game/story_api.cpp)
 
     GameSession& s_;
-    std::vector<std::string> anims_;   // load_anim: Namen, Kennung = kAnimBase + Index
+    std::vector<std::string> anims_;  // load_anim: Namen, Kennung = kAnimBase + Index
     int32_t next_sound_ = 1;
     int32_t next_room_anim_ = 1;
 };

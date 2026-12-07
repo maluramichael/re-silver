@@ -8,8 +8,8 @@
 #include "core/log.h"
 #include "game/combat.h"
 #include "game/dialog_runner.h"
-#include "game/items_system.h"
 #include "game/game_session.h"
+#include "game/items_system.h"
 #include "gfx/surface.h"
 
 namespace silver {
@@ -17,7 +17,9 @@ namespace silver {
 using namespace silver::game;
 
 namespace {
-bool side_is_neutral(const CombatSystem& cs, const Actor& a) { return cs.side(a.handle) == Side::Neutral; }
+bool side_is_neutral(const CombatSystem& cs, const Actor& a) {
+    return cs.side(a.handle) == Side::Neutral;
+}
 }  // namespace
 
 void combat_attachments(const GameSession& g, const Actor& a, size_t node_count,
@@ -83,8 +85,10 @@ std::string lower(std::string v) {
 // Ereignisnamen kommen in der Schreibung der ENG ("S_DVDHUR", "SYSTEM"), verglichen wird klein.
 void CombatBot::dialog_started(const std::string& event, const std::string& trigger, const std::string& /*topic*/) {
     const std::string e = lower(event);
-    if (e == "system") pending_ = lower(trigger);
-    else if (e == "s_dvdhur") talked_ = true;
+    if (e == "system")
+        pending_ = lower(trigger);
+    else if (e == "s_dvdhur")
+        talked_ = true;
 }
 
 void CombatBot::update(GameSession& g, std::vector<Command>& out) {
@@ -119,8 +123,9 @@ void CombatBot::update(GameSession& g, std::vector<Command>& out) {
         // (Kreismenü, Handbuch S. 10); davhouse act2 prüft get_char_item_if_equiped(HDAVID, 16).
         if (items_ && now == entered_at_ + 5) {
             // davhouse act1 nimmt beim Verlassen das Kurzschwert aus dem Rucksack (_on_exit, room_state 1:
-            // remove_item_from_pie(create_item(16))); wie David es in davinner zurückbekommt (Truhe, global_inventory_p),
-            // bildet der Gegenstände-Baustein noch nicht nach (offen). Der Autopilot gibt es ihm dann selbst.
+            // remove_item_from_pie(create_item(16))); wie David es in davinner zurückbekommt (Truhe,
+            // global_inventory_p), bildet der Gegenstände-Baustein noch nicht nach (offen). Der Autopilot gibt es ihm
+            // dann selbst.
             const std::string key = ItemSystem::hero_key(*d);
             bool has_sword = false;
             for (const ItemInstance* it : items_->hero_items(key)) has_sword = has_sword || it->type == 16;
@@ -141,13 +146,20 @@ void CombatBot::update(GameSession& g, std::vector<Command>& out) {
     if (!f) return;
     if (!pending_.empty() && f->phase == Phase::Idle) {
         Command::Action a = Command::Action::None;
-        if (pending_ == "attack") a = Command::Action::Slash;
-        else if (pending_ == "lunge") a = Command::Action::Lunge;
-        else if (pending_ == "swipe_r") a = Command::Action::SwipeRight;
-        else if (pending_ == "swipe_l") a = Command::Action::SwipeLeft;
-        else if (pending_ == "turn") a = Command::Action::Backslash;
-        else if (pending_ == "dodge") a = Command::Action::Dodge;
-        else if (pending_ == "shield") shield_ = 20;
+        if (pending_ == "attack")
+            a = Command::Action::Slash;
+        else if (pending_ == "lunge")
+            a = Command::Action::Lunge;
+        else if (pending_ == "swipe_r")
+            a = Command::Action::SwipeRight;
+        else if (pending_ == "swipe_l")
+            a = Command::Action::SwipeLeft;
+        else if (pending_ == "turn")
+            a = Command::Action::Backslash;
+        else if (pending_ == "dodge")
+            a = Command::Action::Dodge;
+        else if (pending_ == "shield")
+            shield_ = 20;
         if (a != Command::Action::None) out.push_back(Command::act(a, 0));
         pending_.clear();
     }
@@ -167,17 +179,31 @@ std::string combat_summary(const GameSession& g) {
     int swings = 0, hits = 0, misses = 0, blocked = 0, dodged = 0, deaths = 0, damage = 0;
     for (const CombatEvent& e : cs->events()) {
         switch (e.kind) {
-        case CombatEvent::Swing: ++swings; break;
-        case CombatEvent::Hit: ++hits, damage += e.damage; break;
-        case CombatEvent::Miss: ++misses; break;
-        case CombatEvent::Blocked: ++blocked; break;
-        case CombatEvent::Dodged: ++dodged; break;
-        case CombatEvent::Death: ++deaths; break;
-        default: break;
+            case CombatEvent::Swing:
+                ++swings;
+                break;
+            case CombatEvent::Hit:
+                ++hits, damage += e.damage;
+                break;
+            case CombatEvent::Miss:
+                ++misses;
+                break;
+            case CombatEvent::Blocked:
+                ++blocked;
+                break;
+            case CombatEvent::Dodged:
+                ++dodged;
+                break;
+            case CombatEvent::Death:
+                ++deaths;
+                break;
+            default:
+                break;
         }
     }
     char buf[256];
-    std::snprintf(buf, sizeof(buf), "Kampf: %d Angriffe, %d Treffer (%d Schaden), %d daneben, %d abgewehrt, %d ausgewichen, %d Tote%s",
+    std::snprintf(buf, sizeof(buf),
+                  "Kampf: %d Angriffe, %d Treffer (%d Schaden), %d daneben, %d abgewehrt, %d ausgewichen, %d Tote%s",
                   swings, hits, damage, misses, blocked, dodged, deaths, cs->party_dead() ? ", Gruppe tot" : "");
     return buf;
 }

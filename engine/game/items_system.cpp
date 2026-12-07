@@ -9,9 +9,9 @@
 #include "core/log.h"
 #include "game/animation_set.h"
 #include "game/char_history.h"
-#include "game/magic.h"
 #include "game/game_api_impl.h"
 #include "game/game_session.h"
+#include "game/magic.h"
 #include "gamedata/game_database.h"
 #include "gamedata/rules.h"
 #include "script/game_vars.h"
@@ -48,7 +48,9 @@ ItemSystem::ItemSystem(const GameDatabase& db, ItemsData data) : db_(db), data_(
 // ---------------------------------------------------------------------------------------------------------
 // Abfragen
 
-const ItemInfo* ItemSystem::info(int type) const { return db_.item(type); }
+const ItemInfo* ItemSystem::info(int type) const {
+    return db_.item(type);
+}
 
 std::string ItemSystem::hero_key_of(const std::string& id) {
     std::string s = lower_ascii(id);
@@ -66,17 +68,24 @@ EquipSlot ItemSystem::slot_of(int type) const {
     const ItemInfo* it = info(type);
     if (!it) return EquipSlot::Count;
     switch (it->category) {
-    case 2: return EquipSlot::Orb;
-    case 3: return EquipSlot::Ranged;
-    case 4: return EquipSlot::Magic;
-    case 6: return EquipSlot::Shield;
-    case 7: return EquipSlot::Weapon;
-    case 8: return EquipSlot::Special;
-    default: break;
+        case 2:
+            return EquipSlot::Orb;
+        case 3:
+            return EquipSlot::Ranged;
+        case 4:
+            return EquipSlot::Magic;
+        case 6:
+            return EquipSlot::Shield;
+        case 7:
+            return EquipSlot::Weapon;
+        case 8:
+            return EquipSlot::Special;
+        default:
+            break;
     }
-    if (it->kind == ItemKind::Vial) return EquipSlot::Ranged;           // Handbuch S. 16: Phiolen ausrüsten, werfen
-    if (it->kind == ItemKind::HandWeapon) return EquipSlot::Weapon;     // Gegnerwaffen (rapier, cutlass, ...)
-    if (it->kind == ItemKind::Shield) return EquipSlot::Shield;         // nemshld
+    if (it->kind == ItemKind::Vial) return EquipSlot::Ranged;        // Handbuch S. 16: Phiolen ausrüsten, werfen
+    if (it->kind == ItemKind::HandWeapon) return EquipSlot::Weapon;  // Gegnerwaffen (rapier, cutlass, ...)
+    if (it->kind == ItemKind::Shield) return EquipSlot::Shield;      // nemshld
     // Fackel, Horn, Ventil, Teddy: die Exe wählt den Platz nach Wort 5 (0x513ab0), 3 ist die Waffenhand.
     // haven/h_cavext fragt, ob David die Fackel ausgerüstet hat.
     if (it->kind == ItemKind::Story && it->hands == 3) return EquipSlot::Weapon;
@@ -193,7 +202,9 @@ void ItemSystem::shield_worn(GameSession& s, const Actor& hero, int strength) {
     }
 }
 
-bool ItemSystem::party_has(const GameSession& s, int type) const { return party_count(s, type) > 0; }
+bool ItemSystem::party_has(const GameSession& s, int type) const {
+    return party_count(s, type) > 0;
+}
 
 int ItemSystem::party_count(const GameSession& s, int type) const {
     int n = 0;
@@ -340,7 +351,8 @@ int32_t ItemSystem::give_actor(const GameSession& s, int32_t actor, int type, in
     if (equip_now && slot_of(type) != EquipSlot::Count) {
         const EquipSlot slot = slot_of(type);
         for (ItemInstance& o : state_.items)
-            if (o.place == ItemPlace::Actor && o.actor == actor && o.equipped && slot_of(o.type) == slot) o.equipped = false;
+            if (o.place == ItemPlace::Actor && o.actor == actor && o.equipped && slot_of(o.type) == slot)
+                o.equipped = false;
         state_.items.back().equipped = true;
     }
     if (const Actor* a = s.actor(actor)) actor_pos_[actor] = a->position;
@@ -499,7 +511,9 @@ void ItemSystem::show_received(const GameSession& s, int type, int ticks) {
     state_.picked_up_until = s.ticks() + std::max(1, ticks);
 }
 
-void ItemSystem::picked_up(const GameSession& s, int type) { show_received(s, type, kPickedUpTicks); }
+void ItemSystem::picked_up(const GameSession& s, int type) {
+    show_received(s, type, kPickedUpTicks);
+}
 
 bool ItemSystem::pick_up(GameSession& s, int32_t hero_actor, int32_t uid) {
     Actor* hero = s.mutable_actor(hero_actor);
@@ -602,13 +616,18 @@ void ItemSystem::tick_chests(GameSession& s) {
         const Actor& c = kv.second;
         if (!c.prefix('b')) continue;
         const int32_t st = s.vars().object_field(c.handle, GameVars::kObject, GameVars::kObjectState);
-        auto next = [&](int32_t v) { s.vars().set_object_field(c.handle, GameVars::kObject, GameVars::kObjectState, v); };
+        auto next = [&](int32_t v) {
+            s.vars().set_object_field(c.handle, GameVars::kObject, GameVars::kObjectState, v);
+        };
         if (st == kChestOpening) {
             // Ohne laufendes Aufklappen (Raum mittendrin verlassen) geht es gleich weiter.
-            if (!c.one_shot || c.frame >= std::min(14.0f, float(c.anim_frames) - 1.0f)) next(kChestSpilling);  // belegt: ab Bild 14
+            if (!c.one_shot || c.frame >= std::min(14.0f, float(c.anim_frames) - 1.0f))
+                next(kChestSpilling);  // belegt: ab Bild 14
         } else if (st == kChestSpilling) {
-            if (actor_items(c.handle).empty()) next(kChestOpen);
-            else if (s.ticks() % 8 == 0) spill_one(s, c);  // Original: zufällig 0 bis 15 Takte Abstand
+            if (actor_items(c.handle).empty())
+                next(kChestOpen);
+            else if (s.ticks() % 8 == 0)
+                spill_one(s, c);  // Original: zufällig 0 bis 15 Takte Abstand
         } else if (st == kChestOpen && !c.hold && c.set && !c.set->walk.empty()) {
             // Schon offen angelegt (verdante/temple, Zustand 15): Animation "opened" (Platz Gehen, belegt 0x50d520).
             Actor* m = s.mutable_actor(c.handle);
@@ -632,9 +651,9 @@ void ItemSystem::reveal_hidden(GameSession& s) {
     GameVars& v = s.vars();
     for (const auto& kv : s.actors())
         if (kv.second.prefix('b') && s.hidden(kv.first))
-            v.set_object_field(kv.first, GameVars::kObject, GameVars::kObjectMarks,
-                               v.object_field(kv.first, GameVars::kObject, GameVars::kObjectMarks) &
-                                   ~GameVars::kObjectHidden);
+            v.set_object_field(
+                kv.first, GameVars::kObject, GameVars::kObjectMarks,
+                v.object_field(kv.first, GameVars::kObject, GameVars::kObjectMarks) & ~GameVars::kObjectHidden);
 }
 
 bool ItemSystem::request_loot(GameSession& s, int32_t hero_actor, int32_t chest) {
@@ -661,7 +680,8 @@ const DoorKey* ItemSystem::lock_of(const GameSession& s, int exit) const {
 void ItemSystem::lock_doors(GameVars& vars) const {
     for (const DoorKey& k : data_.door_keys) {
         const std::string room = lower_ascii(k.room_name());
-        vars.set_scene_field(room, GameVars::door_field(k.exit), vars.scene_field(room, GameVars::door_field(k.exit)) | GameVars::kDoorLocked);
+        vars.set_scene_field(room, GameVars::door_field(k.exit),
+                             vars.scene_field(room, GameVars::door_field(k.exit)) | GameVars::kDoorLocked);
     }
 }
 
@@ -710,7 +730,8 @@ TradeRequest ItemSystem::trade_request(const GameSession& s, int32_t trader) con
     r.gold = state_.gold;
     for (const ItemInstance* it : actor_items(trader)) {
         if (it->type == kGold) continue;
-        auto o = std::find_if(r.offers.begin(), r.offers.end(), [&](const TradeOffer& x) { return x.item == it->type; });
+        auto o =
+            std::find_if(r.offers.begin(), r.offers.end(), [&](const TradeOffer& x) { return x.item == it->type; });
         if (o != r.offers.end()) {
             o->stock += std::max(1, it->count);
             continue;
@@ -739,12 +760,19 @@ bool ItemSystem::buy(GameSession& s, int32_t trader, int type, const std::string
 
 const char* ItemSystem::ammo_kind_of(int type) {
     switch (type) {
-    case 10: case 11: return "Arrows";  // Kurzbogen, Langbogen
-    case 14: return "Fire";             // Feuerbogen
-    case 9: return "Knives";            // Messer
-    case 12: return "Axes";
-    case 13: return "Bombs";
-    default: return "";
+        case 10:
+        case 11:
+            return "Arrows";  // Kurzbogen, Langbogen
+        case 14:
+            return "Fire";  // Feuerbogen
+        case 9:
+            return "Knives";  // Messer
+        case 12:
+            return "Axes";
+        case 13:
+            return "Bombs";
+        default:
+            return "";
     }
 }
 
@@ -765,7 +793,8 @@ void ItemSystem::special_fired(GameSession& s, const Actor& hero) {
     if (!is_party_hero(s, hero.handle)) return;
     const std::string key = hero_key(hero);
     for (ItemInstance& it : state_.items)
-        if (it.place == ItemPlace::Hero && it.owner == key && it.equipped && slot_of(it.type) == EquipSlot::Special) it.charge = 0;
+        if (it.place == ItemPlace::Hero && it.owner == key && it.equipped && slot_of(it.type) == EquipSlot::Special)
+            it.charge = 0;
 }
 
 // Ein Schuss kostet ein Stück Munition der Gruppe. Ist sie leer, wechselt der Held zur nächsten Fernwaffe mit Munition
@@ -923,7 +952,8 @@ void ItemSystem::tick(GameSession& s) {
         if (it.place == ItemPlace::Hero && it.type >= 0 && it.type < kOrbCount) s.magic().give_orb(it.type);
         if (it.place != ItemPlace::Hero || it.charge >= 100) continue;
         const EquipSlot slot = slot_of(it.type);
-        if ((slot == EquipSlot::Magic && t % magic_every == 0) || (slot == EquipSlot::Special && t % special_every == 0))
+        if ((slot == EquipSlot::Magic && t % magic_every == 0) ||
+            (slot == EquipSlot::Special && t % special_every == 0))
             ++it.charge;
     }
     if (state_.picked_up >= 0 && t >= state_.picked_up_until) state_.picked_up = -1;
@@ -947,174 +977,181 @@ bool ItemSystem::item_call(GameSession& s, const GameApiImpl& api, uint32_t fn, 
     ++calls_[fn];
     result = 0;
     switch (fn) {
-    case 20: {  // char_drop_item(Figur, Nummer): den Gegenstand an der Figur auf den Boden werfen, 0x50ea00
-        const Actor* c = actor_of(arg(0));
-        if (!c) return true;
-        for (const ItemInstance& it : state_.items)
-            if (it.type == arg(1) && owner_matches(it, *c)) {
-                result = drop(s, it.uid, c->position);
-                break;
-            }
-        return true;
-    }
-    case 6: {  // add_item_to_char(Figur, Nummer, Menge << 16 | Merker (1 fällt beim Tod), ausrüsten), 0x48daa0
-        const Actor* c = actor_of(arg(0));
-        if (!c || !info(arg(1))) return true;
-        const int count = amount_of(arg(2));
-        const bool drops = (arg(2) & 1) != 0, eq = arg(3) != 0;
-        if (is_party_hero(s, c->handle)) result = give(hero_key(*c), arg(1), count, eq && arg(1) != kGold);
-        else result = give_actor(s, c->handle, arg(1), count, eq, !drops);
-        return true;
-    }
-    // 66(Figur, Nummer): wie oft der Gegenstand im Rucksack ist (Exe 0x4f22f0). Die Skripte zählen so die acht Kugeln
-    // zusammen (rain/ratunder Skript 18). Die Exe sucht bei der Figur, hier zählt die Gruppe (vermutet gleichwertig).
-    case 66: result = party_item_of_type(s, arg(1)) ? 1 : 0; return true;
-    case 48: {  // create_item(Nummer): Gegenstand dieser Art im Rucksack der Gruppe, sonst 0
-        if (ItemInstance* it = party_item_of_type(s, arg(0))) result = it->uid;
-        return true;
-    }
-    case 96: {  // fn_96(Figur, Gegenstand): ablegen (gnolast, moss: vor dem Abgeben)
-        ItemInstance* it = state_.find(arg(1));
-        if (it) it->equipped = false;
-        return true;
-    }
-    case 142:  // Inventar der Gruppe leeren (Exe 0x4f39a0), Gold und Pfeile bleiben
-        for (ItemInstance& x : state_.items)
-            if (x.place == ItemPlace::Hero) x.place = ItemPlace::Gone, x.equipped = false;
-        for (const PartyMember& m : s.party()) s.magic().equip(m.handle, -1);
-        return true;
-    case 97: {  // char_remove_magic_and_weapons(Figur): Waffen, Fernwaffen, Kugeln, magische Gegenstände ablegen
-        const Actor* c = actor_of(arg(0));
-        if (!c) return true;
-        for (ItemInstance& it : state_.items) {
-            const EquipSlot sl = slot_of(it.type);
-            if (it.equipped && owner_matches(it, *c) &&
-                (sl == EquipSlot::Weapon || sl == EquipSlot::Ranged || sl == EquipSlot::Orb || sl == EquipSlot::Magic))
-                it.equipped = false;
-        }
-        return true;
-    }
-    case 154: {  // put_item_in_position(Lage, Nummer, a, Menge): Gegenstand in den Raum legen, Rückgabe Kennung
-        Vec3 p;
-        if (!api.resolve_pos(arg(0), p) || !info(arg(1)) || !s.has_room()) return true;
-        const std::string& room = s.room().name;
-        if (state_.taken.count(taken_key(room, arg(1), p))) return true;  // schon aufgehoben: bleibt weg
-        for (const ItemInstance& it : state_.items)
-            if (it.place == ItemPlace::Ground && it.room == room && it.type == arg(1) && dist_xz(it.pos, p) < 1.0f &&
-                std::fabs(it.pos.y - p.y) < 1.0f) {
-                result = it.uid;  // liegt schon da (Raum erneut betreten)
-                return true;
-            }
-        ItemInstance& it = make(arg(1), amount_of(arg(3)));
-        it.place = ItemPlace::Ground;
-        it.room = room;
-        it.pos = p;
-        it.flags = arg(2);
-        result = it.uid;
-        return true;
-    }
-    case 174:    // get_char_item_if_equiped(Figur, Nummer)
-    case 176: {  // get_char_item_if_exists(Figur, Nummer); bei Helden: Rucksack der Gruppe (vermutet)
-        const Actor* c = actor_of(arg(0));
-        if (!c) return true;
-        const bool hero = is_party_hero(s, c->handle);
-        if (fn == 176 && hero) {
-            if (ItemInstance* it = party_item_of_type(s, arg(1))) result = it->uid;
+        case 20: {  // char_drop_item(Figur, Nummer): den Gegenstand an der Figur auf den Boden werfen, 0x50ea00
+            const Actor* c = actor_of(arg(0));
+            if (!c) return true;
+            for (const ItemInstance& it : state_.items)
+                if (it.type == arg(1) && owner_matches(it, *c)) {
+                    result = drop(s, it.uid, c->position);
+                    break;
+                }
             return true;
         }
-        for (const ItemInstance& it : state_.items)
-            if (it.type == arg(1) && owner_matches(it, *c) && (fn == 176 || it.equipped)) {
-                result = it.uid;
-                break;
+        case 6: {  // add_item_to_char(Figur, Nummer, Menge << 16 | Merker (1 fällt beim Tod), ausrüsten), 0x48daa0
+            const Actor* c = actor_of(arg(0));
+            if (!c || !info(arg(1))) return true;
+            const int count = amount_of(arg(2));
+            const bool drops = (arg(2) & 1) != 0, eq = arg(3) != 0;
+            if (is_party_hero(s, c->handle))
+                result = give(hero_key(*c), arg(1), count, eq && arg(1) != kGold);
+            else
+                result = give_actor(s, c->handle, arg(1), count, eq, !drops);
+            return true;
+        }
+        // 66(Figur, Nummer): wie oft der Gegenstand im Rucksack ist (Exe 0x4f22f0). Die Skripte zählen so die acht
+        // Kugeln zusammen (rain/ratunder Skript 18). Die Exe sucht bei der Figur, hier zählt die Gruppe (vermutet
+        // gleichwertig).
+        case 66:
+            result = party_item_of_type(s, arg(1)) ? 1 : 0;
+            return true;
+        case 48: {  // create_item(Nummer): Gegenstand dieser Art im Rucksack der Gruppe, sonst 0
+            if (ItemInstance* it = party_item_of_type(s, arg(0))) result = it->uid;
+            return true;
+        }
+        case 96: {  // fn_96(Figur, Gegenstand): ablegen (gnolast, moss: vor dem Abgeben)
+            ItemInstance* it = state_.find(arg(1));
+            if (it) it->equipped = false;
+            return true;
+        }
+        case 142:  // Inventar der Gruppe leeren (Exe 0x4f39a0), Gold und Pfeile bleiben
+            for (ItemInstance& x : state_.items)
+                if (x.place == ItemPlace::Hero) x.place = ItemPlace::Gone, x.equipped = false;
+            for (const PartyMember& m : s.party()) s.magic().equip(m.handle, -1);
+            return true;
+        case 97: {  // char_remove_magic_and_weapons(Figur): Waffen, Fernwaffen, Kugeln, magische Gegenstände ablegen
+            const Actor* c = actor_of(arg(0));
+            if (!c) return true;
+            for (ItemInstance& it : state_.items) {
+                const EquipSlot sl = slot_of(it.type);
+                if (it.equipped && owner_matches(it, *c) &&
+                    (sl == EquipSlot::Weapon || sl == EquipSlot::Ranged || sl == EquipSlot::Orb ||
+                     sl == EquipSlot::Magic))
+                    it.equipped = false;
             }
-        return true;
-    }
-    case 175: {  // fn_175(Nummer): Gegenstand dieser Art liegt im Raum (swamp2, screen7, mill1), sonst 0
-        if (!s.has_room()) return true;
-        if (ItemInstance* it = ground_item_of_type(s.room().name, arg(0))) result = it->uid;
-        return true;
-    }
-    case 181: {  // remove_item_from_pie(Gegenstand): aus dem Rucksack nehmen (verbraucht, abgegeben)
-        if (ItemInstance* it = state_.find(arg(0)))
-            if (it->place == ItemPlace::Hero) consume_one(*it);
-        return true;
-    }
-    case 182: {  // fn_182(Figur, Gegenstand): der Figur abnehmen (gnolast, river, cld_rd_3; vermutet)
-        if (ItemInstance* it = state_.find(arg(1)))
-            if (it->place == ItemPlace::Hero || it->place == ItemPlace::Actor) consume_one(*it);
-        return true;
-    }
-    case 155: {  // move_item_to_pos(Gegenstand, Lage, Tempo je Takt als float), 0x4d1660 (haven/h_oracle: das Horn)
-        ItemInstance* it = state_.find(arg(0));
-        Vec3 to;
-        float speed = 0;
-        const int32_t bits = arg(2);
-        std::memcpy(&speed, &bits, sizeof(speed));
-        if (!it || speed <= 0 || !api.resolve_pos(arg(1), to)) return true;
-        const Vec3 d = to - it->pos;
-        it->move_to = to;
-        it->move_ticks = std::max(1, int(std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z) / speed));
-        return true;
-    }
-    case 56: {  // is_object_move_finished(Gegenstand, Zustand): 0 = steht, 1 = schwebt (0x49ced0)
-        const ItemInstance* it = state_.find(arg(0));
-        result = (it && it->move_ticks > 0 ? 1 : 0) == arg(1) ? 1 : 0;
-        return true;
-    }
-    case 184:  // load_item(Nummer): Modell vorladen; die Darstellung lädt bei Bedarf
-        return true;
-    case 202: {  // fn_202(Figur, Gegenstand, 0): Figur nimmt den Gegenstand vom Boden (h_oracle, ice_tomb, secret)
-        const Actor* c = actor_of(arg(0));
-        ItemInstance* it = state_.find(arg(1));
-        if (!c || !it || it->place != ItemPlace::Ground) return true;
-        if (is_party_hero(s, c->handle)) {
-            pick_up(s, c->handle, it->uid);
-        } else {
-            state_.taken.insert(taken_key(it->room, it->type, it->pos));
-            it->place = ItemPlace::Actor;
-            it->actor = c->handle;
+            return true;
         }
-        result = arg(1);
-        return true;
-    }
-    case 229: {  // toggle_or_use_char_item(Figur, Gegenstand): ausrüsten/ablegen oder benutzen
-        const Actor* c = actor_of(arg(0));
-        ItemInstance* it = state_.find(arg(1));
-        if (!c || !it) return true;
-        if (is_party_hero(s, c->handle)) {
-            use(s, c->handle, it->uid);
-        } else if (it->place == ItemPlace::Actor) {
-            it->equipped = !it->equipped;
+        case 154: {  // put_item_in_position(Lage, Nummer, a, Menge): Gegenstand in den Raum legen, Rückgabe Kennung
+            Vec3 p;
+            if (!api.resolve_pos(arg(0), p) || !info(arg(1)) || !s.has_room()) return true;
+            const std::string& room = s.room().name;
+            if (state_.taken.count(taken_key(room, arg(1), p))) return true;  // schon aufgehoben: bleibt weg
+            for (const ItemInstance& it : state_.items)
+                if (it.place == ItemPlace::Ground && it.room == room && it.type == arg(1) &&
+                    dist_xz(it.pos, p) < 1.0f && std::fabs(it.pos.y - p.y) < 1.0f) {
+                    result = it.uid;  // liegt schon da (Raum erneut betreten)
+                    return true;
+                }
+            ItemInstance& it = make(arg(1), amount_of(arg(3)));
+            it.place = ItemPlace::Ground;
+            it.room = room;
+            it.pos = p;
+            it.flags = arg(2);
+            result = it.uid;
+            return true;
         }
-        return true;
-    }
-    case 247: {  // fn_247(Kugel, Stufe): Stufe einer Kugel setzen (Blitz 1 und 2 in s_throne, teleroom; vermutet)
-        if (ItemInstance* it = state_.find(arg(0))) it->level = std::max(1, std::min(3, arg(1)));
-        return true;
-    }
-    case 248:  // show_item_received(Gegenstandsnummer, Takte), Exe 0x505270: Ring, Bild und Name oben rechts
-        if (info(arg(0))) show_received(s, arg(0), arg(1));
-        return true;
-    case 249: {  // fn_249(Gegenstand, Takte), Exe 0x5052f0: dasselbe für einen Gegenstand
-        if (const ItemInstance* it = state_.find(arg(0))) show_received(s, it->type, arg(1));
-        return true;
-    }
-    case 134:  // get_party_gold(): Gold der Gruppe (belegt an dockside: kleiner als 300 gleich kein Geld)
-        result = state_.gold;
-        return true;
-    case 272:  // set_party_gold(Gold): Argument ist immer get_party_gold() minus Preis (dockside, tavern01, rayalley)
-        state_.gold = std::max(0, arg(0));
-        return true;
-    case 253: {  // char_unequip_item(Figur, Gegenstand): ausgerüsteten Gegenstand ablegen (s_throne: Blitz nach dem
-                 // Schuss auf William, teleroom, h_camptp: Sekune vor dem Pfeilholen; belegt am Warten auf
-                 // !get_char_item_if_equiped, Wirkung vermutet nach dem Namen)
-        if (ItemInstance* it = state_.find(arg(1))) {
-            if (it->place == ItemPlace::Hero || it->place == ItemPlace::Actor) it->equipped = false;
+        case 174:    // get_char_item_if_equiped(Figur, Nummer)
+        case 176: {  // get_char_item_if_exists(Figur, Nummer); bei Helden: Rucksack der Gruppe (vermutet)
+            const Actor* c = actor_of(arg(0));
+            if (!c) return true;
+            const bool hero = is_party_hero(s, c->handle);
+            if (fn == 176 && hero) {
+                if (ItemInstance* it = party_item_of_type(s, arg(1))) result = it->uid;
+                return true;
+            }
+            for (const ItemInstance& it : state_.items)
+                if (it.type == arg(1) && owner_matches(it, *c) && (fn == 176 || it.equipped)) {
+                    result = it.uid;
+                    break;
+                }
+            return true;
         }
-        return true;
-    }
-    default:
-        return false;  // übrige: offen, Platzhalter
+        case 175: {  // fn_175(Nummer): Gegenstand dieser Art liegt im Raum (swamp2, screen7, mill1), sonst 0
+            if (!s.has_room()) return true;
+            if (ItemInstance* it = ground_item_of_type(s.room().name, arg(0))) result = it->uid;
+            return true;
+        }
+        case 181: {  // remove_item_from_pie(Gegenstand): aus dem Rucksack nehmen (verbraucht, abgegeben)
+            if (ItemInstance* it = state_.find(arg(0)))
+                if (it->place == ItemPlace::Hero) consume_one(*it);
+            return true;
+        }
+        case 182: {  // fn_182(Figur, Gegenstand): der Figur abnehmen (gnolast, river, cld_rd_3; vermutet)
+            if (ItemInstance* it = state_.find(arg(1)))
+                if (it->place == ItemPlace::Hero || it->place == ItemPlace::Actor) consume_one(*it);
+            return true;
+        }
+        case 155: {  // move_item_to_pos(Gegenstand, Lage, Tempo je Takt als float), 0x4d1660 (haven/h_oracle: das Horn)
+            ItemInstance* it = state_.find(arg(0));
+            Vec3 to;
+            float speed = 0;
+            const int32_t bits = arg(2);
+            std::memcpy(&speed, &bits, sizeof(speed));
+            if (!it || speed <= 0 || !api.resolve_pos(arg(1), to)) return true;
+            const Vec3 d = to - it->pos;
+            it->move_to = to;
+            it->move_ticks = std::max(1, int(std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z) / speed));
+            return true;
+        }
+        case 56: {  // is_object_move_finished(Gegenstand, Zustand): 0 = steht, 1 = schwebt (0x49ced0)
+            const ItemInstance* it = state_.find(arg(0));
+            result = (it && it->move_ticks > 0 ? 1 : 0) == arg(1) ? 1 : 0;
+            return true;
+        }
+        case 184:  // load_item(Nummer): Modell vorladen; die Darstellung lädt bei Bedarf
+            return true;
+        case 202: {  // fn_202(Figur, Gegenstand, 0): Figur nimmt den Gegenstand vom Boden (h_oracle, ice_tomb, secret)
+            const Actor* c = actor_of(arg(0));
+            ItemInstance* it = state_.find(arg(1));
+            if (!c || !it || it->place != ItemPlace::Ground) return true;
+            if (is_party_hero(s, c->handle)) {
+                pick_up(s, c->handle, it->uid);
+            } else {
+                state_.taken.insert(taken_key(it->room, it->type, it->pos));
+                it->place = ItemPlace::Actor;
+                it->actor = c->handle;
+            }
+            result = arg(1);
+            return true;
+        }
+        case 229: {  // toggle_or_use_char_item(Figur, Gegenstand): ausrüsten/ablegen oder benutzen
+            const Actor* c = actor_of(arg(0));
+            ItemInstance* it = state_.find(arg(1));
+            if (!c || !it) return true;
+            if (is_party_hero(s, c->handle)) {
+                use(s, c->handle, it->uid);
+            } else if (it->place == ItemPlace::Actor) {
+                it->equipped = !it->equipped;
+            }
+            return true;
+        }
+        case 247: {  // fn_247(Kugel, Stufe): Stufe einer Kugel setzen (Blitz 1 und 2 in s_throne, teleroom; vermutet)
+            if (ItemInstance* it = state_.find(arg(0))) it->level = std::max(1, std::min(3, arg(1)));
+            return true;
+        }
+        case 248:  // show_item_received(Gegenstandsnummer, Takte), Exe 0x505270: Ring, Bild und Name oben rechts
+            if (info(arg(0))) show_received(s, arg(0), arg(1));
+            return true;
+        case 249: {  // fn_249(Gegenstand, Takte), Exe 0x5052f0: dasselbe für einen Gegenstand
+            if (const ItemInstance* it = state_.find(arg(0))) show_received(s, it->type, arg(1));
+            return true;
+        }
+        case 134:  // get_party_gold(): Gold der Gruppe (belegt an dockside: kleiner als 300 gleich kein Geld)
+            result = state_.gold;
+            return true;
+        case 272:  // set_party_gold(Gold): Argument ist immer get_party_gold() minus Preis (dockside, tavern01,
+                   // rayalley)
+            state_.gold = std::max(0, arg(0));
+            return true;
+        case 253: {  // char_unequip_item(Figur, Gegenstand): ausgerüsteten Gegenstand ablegen (s_throne: Blitz nach dem
+                     // Schuss auf William, teleroom, h_camptp: Sekune vor dem Pfeilholen; belegt am Warten auf
+                     // !get_char_item_if_equiped, Wirkung vermutet nach dem Namen)
+            if (ItemInstance* it = state_.find(arg(1))) {
+                if (it->place == ItemPlace::Hero || it->place == ItemPlace::Actor) it->equipped = false;
+            }
+            return true;
+        }
+        default:
+            return false;  // übrige: offen, Platzhalter
     }
 }
 

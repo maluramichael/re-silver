@@ -62,7 +62,9 @@ AudioDevice::AudioDevice(HWND window, const GameData& data, uint32_t rate) : dat
     start_thread();
 }
 
-double AudioDevice::latency_seconds() const { return output_ ? kAheadMs / 1000.0 : 0.0; }
+double AudioDevice::latency_seconds() const {
+    return output_ ? kAheadMs / 1000.0 : 0.0;
+}
 
 void AudioDevice::open_direct_sound(HWND window) {
     check(DirectSoundCreate8(nullptr, ds_.put(), nullptr), "DirectSoundCreate8");
@@ -171,7 +173,8 @@ SoundHandle AudioDevice::play_music(const std::string& name, float volume, bool 
     const std::string second = music_loop_file(name);
     if (!second.empty() && file_exists(data_.path(second))) {
         try {
-            std::unique_ptr<WaveStream> a(new WaveStream(std::make_shared<const MappedFile>(data_.path(music_file(name)))));
+            std::unique_ptr<WaveStream> a(
+                new WaveStream(std::make_shared<const MappedFile>(data_.path(music_file(name)))));
             std::unique_ptr<WaveStream> b(new WaveStream(std::make_shared<const MappedFile>(data_.path(second))));
             music_ = mixer_.play(std::move(a), std::move(b), p);
             return music_;
@@ -216,8 +219,10 @@ unsigned __stdcall AudioDevice::thread_main(void* self) {
 void AudioDevice::run() {
     while (WaitForSingleObject(stop_event_, kServiceMs) == WAIT_TIMEOUT) {
         try {
-            if (output_) service();
-            else service_silent();
+            if (output_)
+                service();
+            else
+                service_silent();
         } catch (const std::exception& e) {
             // Gerät weg: ab hier still weiter, damit Töne enden und das Spiel nichts merkt.
             log_line("Ton: Ausgabe beendet, läuft still weiter: %s", e.what());
@@ -232,8 +237,8 @@ void AudioDevice::run() {
 void AudioDevice::service_silent() {
     LARGE_INTEGER now;
     QueryPerformanceCounter(&now);
-    const uint64_t due = uint64_t(double(now.QuadPart - silent_start_.QuadPart) / double(qpc_freq_.QuadPart) *
-                                  mixer_.rate());
+    const uint64_t due =
+        uint64_t(double(now.QuadPart - silent_start_.QuadPart) / double(qpc_freq_.QuadPart) * mixer_.rate());
     if (due <= silent_frames_) return;
     // Nach langem Stillstand (Haltepunkt, Ruhezustand) nicht Minuten nachmischen.
     const size_t frames = size_t((std::min<uint64_t>)(due - silent_frames_, mixer_.rate()));

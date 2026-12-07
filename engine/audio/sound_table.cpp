@@ -40,7 +40,8 @@ struct Reader {
     uint32_t pointer(uint32_t w) const {
         const int32_t v = word(w);
         if (!is_pointer(w))
-            throw std::runtime_error("sfxdefs: Wort " + std::to_string(w) + " (Wert " + std::to_string(v) + ") ist kein Zeiger");
+            throw std::runtime_error("sfxdefs: Wort " + std::to_string(w) + " (Wert " + std::to_string(v) +
+                                     ") ist kein Zeiger");
         if (v < 0 || uint32_t(v) >= f.data_words()) throw std::runtime_error("sfxdefs: Zeiger außerhalb");
         return uint32_t(v);
     }
@@ -157,9 +158,13 @@ SoundTable load_sound_table(const GameData& data) {
     return parse_sound_table(parse_script({bytes.data(), bytes.size()}));
 }
 
-std::string sound_file(const std::string& name) { return "sound/" + with_wav(name); }
+std::string sound_file(const std::string& name) {
+    return "sound/" + with_wav(name);
+}
 
-std::string music_file(const std::string& bgm_name) { return "sound/" + with_wav(bgm_name); }
+std::string music_file(const std::string& bgm_name) {
+    return "sound/" + with_wav(bgm_name);
+}
 
 std::string music_loop_file(const std::string& bgm_name) {
     std::string f = music_file(bgm_name);  // sound/<name>.wav

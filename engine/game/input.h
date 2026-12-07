@@ -91,9 +91,9 @@ private:
 // Leertaste Ausweichen, E gehalten Schild, F Fernkampf, T nächstes Ziel.
 class ModernInput : public ClassicInput {
 public:
-    static constexpr float kTargetCone = 70;      // Grad je Seite
-    static constexpr float kTargetRange = 700;    // Raumeinheiten
-    static constexpr float kExitTouch = 90;       // Hineinlaufen in den Ausgang: Abstand zur Schwelle
+    static constexpr float kTargetCone = 70;    // Grad je Seite
+    static constexpr float kTargetRange = 700;  // Raumeinheiten
+    static constexpr float kExitTouch = 90;     // Hineinlaufen in den Ausgang: Abstand zur Schwelle
 
     void update(const InputFrame& in, const GameSession& s, std::vector<Command>& out) override;
     int32_t target() const { return target_; }
