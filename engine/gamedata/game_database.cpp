@@ -287,8 +287,8 @@ void load_character(const GameData& data, const AnimIndex& index, const GameData
         s.hp = ds->field(3, 28);
         s.magic = ds->field(3, 32);
         s.armour = ds->field(3, 44);
-        s.walk_cycle = ds->field(3, 48);
-        s.field_52 = ds->field(3, 52);
+        s.body_height = ds->field(3, 48);
+        s.body_radius = ds->field(3, 52);
         c.has_stats = s.hp != 0 || s.level != 0 || s.strength != 0;
         const int32_t inv = ds->global("global_inventory_p");
         if (ds->is_address(inv))

@@ -74,7 +74,7 @@ Mit 09_karte beginnt die freie Phase (acht Kugeln über die Weltkarte), danach M
 
 Heilen ist in 10_kanal bis 14_winter, 16_ventil und 17_spires erlaubt (`heal on`), gebraucht wurde es im Lauf je einmal in rain/rayfive, rain/ratunder und spires/la_corri: David kommt mit wenig Leben und ohne Essen in die Kanäle, der Kampf-Bot verliert gegen die Skaven. Gegner wurden nicht entfernt. Kämpfe führt der Autopilot (`bot on`), die Übungen im Vorspiel macht der Testfahrer nach den Hinweisen des Spiels, er isst Nahrung unter einem Drittel Leben.
 
-06_keller: der Feuerdämon schwebt über dem Becken, die Route schickt David mit `walk` an den Rand neben ihm. Nötig ist das nicht mehr, der Angriffsklick läuft selbst hin (Karte #3502, `docs/module-kampf.md`). Seit der Dämon sich wehrt, braucht der Kampf Hilfe (`heal full`, im Lauf fünfmal in gno/screen6). Gemessen ohne Hilfe: David kommt mit 42 von 96 Leben in den Raum, die Imps des Raums nehmen 4, der erste Feuerball 45. Die Route weicht nicht aus und isst erst unter einem Drittel. Wie hoch der Schaden im Original ist, ist offen (Formel `0x495c10`). Gegenprobe vom neuen Spiel an: ohne die Höhenregel beim Heranlaufen (Commit d220742) läuft der Abschnitt ohne Hilfe durch. Ob die Regel in gno/screen6 selbst wirkt oder nur den Verlauf der Kämpfe davor verschiebt (05_bibliothek endet mit ihr 102 Takte später), ist nicht untersucht. Ein beim Tod des Dämons noch lebender `fimp` stirbt durch 133, erst dann wartet das Raumskript nicht mehr auf Gegner (`docs/module-kampf.md`, "Gegner nach einem Endgegner").
+06_keller: der Feuerdämon schwebt über dem Becken, die Route schickt David mit `walk` an den Rand neben ihm. Nötig ist das nicht mehr, der Angriffsklick läuft selbst hin (Karte #3502, `docs/module-kampf.md`). Ohne Hilfe (Karte #3516): David isst vor dem Kampf die zwei Stücke Gemüse aus dem Rucksack (`use 40`). Die Höhe spielt in gno/screen6 keine Rolle (David bei y 625, Dämon bei 640); die frühere eigene Regel aus d220742 hatte nur den Verlauf der Kämpfe davor verschoben, sie ist durch die Regel der Exe ersetzt. Ein Feuerball nimmt weiter knapp die halbe Lebensleiste; die Schadensformel der Exe `0x495c10` rechnet mit Werten und Stufe des Zaubernden und ist nicht nachgebaut. Ein beim Tod des Dämons noch lebender `fimp` stirbt durch 133, erst dann wartet das Raumskript nicht mehr auf Gegner (`docs/module-kampf.md`, "Gegner nach einem Endgegner").
 
 Der Kampf-Bot bleibt an Gegnern hängen, die er nicht erreicht (Galerie in spires/steproom, Schützen in rain/cld_rd_3). Die Routen schalten ihn dort ab und zaubern.
 
@@ -107,7 +107,7 @@ Adressen beziehen sich auf die GOG-Exe 1.23. Belegt heißt: an der Exe gelesen u
 | rain/ratunder, Kampf endet nicht | 166 (Befehlsliste auf Halt) fehlte | 0x4683e0 |
 | rain/ratunder, Kugeln werden nicht gezählt | 66 fehlte | 0x4f22f0 |
 | winter/icecave4, Zwischenszene mit fangus endlos | 83 mit Verhalten 6 und 101 mit Feld 2 fehlten | 0x454960 |
-| winter/icecave4, Kampf am Hang ohne Treffer | in der Ebene in Reichweite, in der Höhe nicht: niemand ging näher heran | eigene Regel |
+| winter/icecave4, Kampf am Hang ohne Treffer | der Angriffsabstand zählte nur in der Ebene, die Höhengrenze war ein fester eigener Wert | 0x4db180, 0x483aa0, 0x493720 |
 | alle Schlösser offen ab haven/havenadd | `open_all_doors` galt als Generalschlüssel; die Mühle und der Weg nach Chains standen deshalb offen | 0x505760, 0x4aa560, 0x4fe1d0 |
 | rain/inwiztow, Othias gibt keine Kugel | 20 (`char_drop_item`) fehlte | 0x50ea00 |
 

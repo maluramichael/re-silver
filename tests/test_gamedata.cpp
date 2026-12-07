@@ -70,7 +70,7 @@ SILVER_TEST_DATA(gamedata_char_scripts) {
     check(david && david->stats.level == 1 && david->stats.strength == 46 && david->stats.dexterity == 34 &&
               david->stats.ranged == 31 && david->stats.wisdom == 25 && david->stats.constitution == 38 &&
               david->stats.hp == 96 && david->stats.magic == 37 && david->stats.armour == 11 &&
-              david->stats.walk_cycle == 228,
+              david->stats.body_height == 228,
           "david: Werte 1 46 34 31 25 38 96 37 11, +48 = 228");
     // Heldentabelle (charstat.sct): David hat die Kennung 65536 wie in den Raumskripten, sechs Helden.
     check(david && david->handle == 65536 && david->hero && david->display_name == "David",
@@ -83,9 +83,9 @@ SILVER_TEST_DATA(gamedata_char_scripts) {
     // +48 ist bei den menschlichen Helden 228 wie der Weg von walk.anm, beim Golem Jug 250.
     int human228 = 0;
     for (const CharacterInfo& c : db.characters)
-        if (c.hero && c.stats.walk_cycle == 228) ++human228;
+        if (c.hero && c.stats.body_height == 228) ++human228;
     const CharacterInfo* jug = db.character("jug");
-    check(human228 == heroes - 1 && jug && jug->stats.walk_cycle == 250, "Helden: +48 = 228, nur Jug 250");
+    check(human228 == heroes - 1 && jug && jug->stats.body_height == 250, "Helden: +48 = 228, nur Jug 250");
 }
 
 SILVER_TEST_DATA(gamedata_anim_tables) {

@@ -41,7 +41,7 @@ Jede Animationszuordnung trägt `source` (Herkunft, z. B. `beth.sct Überschreib
 
 Skript 0 setzt Felder an `character_stats_p` (Byteversatz): `+0` 1, `LEVEL` +4, `STRENGTH` +8, `DEXTERITY` +12, `RANGED` +16, `WISDOM` +20, `CONSTITUTION` +24, `HP` +28, `MAGIC` +32, `ARMOUR_CLASS` +44, dazu +48 und +52; manche Figuren weitere Felder an `character_stats_p`, `character_movement_p`, `object_p` (`CharacterInfo::fields` enthält alle ungleich 0). Beispiele (Test): Albert STRENGTH 48, HP 30, ARMOUR_CLASS 42 (wie `out/albert.tsct`); David LEVEL 1, STRENGTH 46, DEXTERITY 34, RANGED 31, WISDOM 25, CONSTITUTION 38, HP 96, MAGIC 37, ARMOUR_CLASS 11. Namen der Felder nach silver-sct, ihre Bedeutung vermutet nach den Namen.
 
-- +48 ist bei allen menschlichen Figuren 228, genau der Weg von `walk.anm` in einem Zyklus (belegt gleich); Jug 250, Angus 480, Dämon 400, Zyklop 350, Drache 720. Vermutet: Schrittweite oder Gehgeschwindigkeit. +52 meist 60, offen.
+- +48 ist die Körperhöhe, +52 der Körperradius (belegt, Exe: Treffertest `0x484490` mit `0x493720`, Angriffsabstand `0x483aa0`). Menschen 228 und 60, Imps 150 und 30, Dämon 400, Angus 480, Drache 720. 228 ist zugleich der Weg von `walk.anm` in einem Zyklus (belegt gleich, Zusammenhang offen). Bis zu drei Trefferkugeln an Knoten (+120 bis +140, Hunde, Katzen, maim) sind nicht umgesetzt.
 - `global_inventory_p` zeigt bei Gegnern auf eine leere Liste (-1); `global_selected_weapon` setzen manche Gegnerskripte auf 0 (Bär, Drache).
 
 ### Helden und Kennungen (`charstat.sct`)
@@ -205,4 +205,4 @@ Belegt (Test oder Bild): Auswertung aller Figurenskripte über die VM; Werte und
 
 Vermutet: Bedeutung der Werte nach ihren Namen; Aktion je Platz; Reihenfolge der Dateisuche (Figurenordner vor `chars/anims`); Waffenhand Knoten 19; Schaden je Angriffsart aus Wort 20; Schildstärke, Heilwerte, Reichweite; Zauberkosten und -schaden; Kategorien als Untermenüs; Erscheinungseffekte und KI-Stufe der Gegner; 20 Bilder/s; Töne der Kugeln nach Dateinamen.
 
-Offen: welche Angriffsgruppe zu welcher Waffe gehört; Wörter 2, 3, 12, 21 der Gegenstände; Wörter 0 und 5 bis 11 der Schadenstabelle und ihre Zuordnung zu den Fernwaffen; Bedeutung der Stufenwerte der Kugeln und von `magic_upgrade_data` Wort 1 und 3; KI-Wörter der Gegner außer Schlüssel 7; +52 der Figuren; Plätze 56 bis 79 und 128 bis 179 der Symbolliste; Aufheben-Animation; wie das Original Treffer, Schaden, Erholung und Aufstieg wirklich rechnet (alle Formeln oben sind eigene Regeln).
+Offen: welche Angriffsgruppe zu welcher Waffe gehört; Wörter 2, 3, 12, 21 der Gegenstände; Wörter 0 und 5 bis 11 der Schadenstabelle und ihre Zuordnung zu den Fernwaffen; Bedeutung der Stufenwerte der Kugeln und von `magic_upgrade_data` Wort 1 und 3; KI-Wörter der Gegner außer Schlüssel 7; Plätze 56 bis 79 und 128 bis 179 der Symbolliste; Aufheben-Animation; wie das Original Treffer, Schaden, Erholung und Aufstieg wirklich rechnet (alle Formeln oben sind eigene Regeln).

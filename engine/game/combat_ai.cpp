@@ -84,8 +84,10 @@ void CombatSystem::approach(Fighter& f, Actor& a, const Actor& t, float keep) {
     const int64_t now = s_->tick_;
     if (!a.path.empty() && now < f.repath_at) return;
     const float d = dist_xz(a.position, t.position);
+    const float dy = t.position.y - a.position.y;
     Vec3 goal = t.position;
-    if (!same_level(a, t)) keep = 0;  // Hang oder Stufe: bis zum Ziel hin, sonst schlägt jeder Hieb daneben
+    // keep ist ein Abstand im Raum: am Hang bleibt in der Ebene weniger davon übrig.
+    keep = std::sqrt(std::max(0.0f, keep * keep - dy * dy));
     if (d > 1) {
         const float k = std::max(0.0f, d - keep) / d;
         goal = a.position + (t.position - a.position) * k;
@@ -108,8 +110,9 @@ void CombatSystem::approach(Fighter& f, Actor& a, const Actor& t, float keep) {
                 const Vec3 p{t.position.x + std::sin(angle) * limit * ring, a.position.y,
                              t.position.z + std::cos(angle) * limit * ring};
                 const NavPath way = s_->room_->mesh.find_path(a.position, p);
+                const Vec3 off = way.points.empty() ? Vec3() : way.points.back() - t.position;
                 if (way.found && !way.points.empty() && way.length < length &&
-                    dist_xz(way.points.back(), t.position) <= limit)
+                    std::sqrt(off.x * off.x + off.y * off.y + off.z * off.z) <= limit)
                     best = way.points.back(), length = way.length;
             }
         if (length < std::numeric_limits<float>::max())
@@ -137,8 +140,7 @@ void CombatSystem::update_player(Fighter& f, Actor& a) {
         return;
     }
     if (f.phase != Phase::Idle) return;
-    const float d = dist_xz(a.position, t->position) - radius_of(fighter(t->handle));
-    if (d <= melee_reach(a.handle) && same_level(a, *t)) {
+    if (gap(a, *t) - radius_of(fighter(t->handle)) <= melee_reach(a.handle)) {
         const int action = f.pending_action;
         const int32_t target = f.pending_target;
         f.pending_action = 0;
@@ -208,7 +210,7 @@ void CombatSystem::think(Fighter& f, Actor& a) {
     }
 
     const float reach = melee_reach(a.handle) + radius_of(fighter(tgt));
-    if (d <= reach * 0.95f && same_level(a, *t)) {
+    if (gap(a, *t) <= reach * 0.95f) {
         if (!a.path.empty()) {
             a.path.clear();
             a.path_index = 0;

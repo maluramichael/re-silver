@@ -157,9 +157,10 @@ struct CharStats {
     int hp = 0;            // +28
     int magic = 0;         // +32
     int armour = 0;        // +44 ARMOUR_CLASS
-    int walk_cycle = 0;    // +48: 228 bei allen Menschen = Weg von walk.anm in 30 Bildern (belegt gleich),
-                           // Bedeutung vermutet: Schrittweite eines Gehzyklus
-    int field_52 = 0;      // +52: meist 60, offen
+    // Körpermaße für den Nahkampf (belegt, Exe 0x484490, 0x483aa0): Höhe (Menschen 228, Imps 150, Feuerdämon 400)
+    // und Radius (meist 60).
+    int body_height = 0;  // +48
+    int body_radius = 0;  // +52
 };
 
 struct ObjectField {

@@ -502,7 +502,7 @@ int32_t CombatSystem::nearest_hostile(int32_t from, float max_dist, float cone_d
 bool CombatSystem::in_reach(const Fighter& f, const Actor& a, const Actor& t, float reach, float arc_min,
                             float arc_max) const {
     (void)f;
-    if (!same_level(a, t)) return false;
+    if (!height_overlap(a, t)) return false;
     const float r = body_radius(fighter(t.handle));
     const float d = dist_xz(a.position, t.position);
     if (d - r > reach) return false;
@@ -515,8 +515,19 @@ void CombatSystem::face(Actor& a, const Vec3& p) {
     a.yaw = yaw_to(a.position, p, a.yaw);
 }
 
-bool CombatSystem::same_level(const Actor& a, const Actor& t) {
-    return std::fabs(t.position.y - a.position.y) <= kHeightTolerance;
+// Das Original (0x493720) verlangt, dass die Hüfte des Angreifers oder ein Punkt des Waffenschwungs in der Höhe des
+// Ziels liegt (Ziel plus minus halbe Körperhöhe). Den Schwung nähert hier die Körperhöhe des Angreifers an.
+bool CombatSystem::height_overlap(const Actor& a, const Actor& t) const {
+    auto height = [this](int32_t h) {
+        const Fighter* f = fighter(h);
+        return f && f->info && f->info->stats.body_height > 0 ? float(f->info->stats.body_height) : kDefaultHeight;
+    };
+    return t.position.y <= a.position.y + height(a.handle) && a.position.y <= t.position.y + height(t.handle);
+}
+
+float CombatSystem::gap(const Actor& a, const Actor& t) {
+    const Vec3 d = t.position - a.position;
+    return std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -740,8 +751,7 @@ void CombatSystem::attack_at(int32_t attacker, int32_t target, int action, const
     if (!target) target = nearest_hostile(attacker, melee_reach(attacker) * 1.6f, kAutoTargetCone);
     const Actor* t = target ? actor(target) : nullptr;
     if (t && hostile(attacker, target)) {
-        const float d = dist_xz(a->position, t->position) - body_radius(fighter(target));
-        if (d > melee_reach(attacker) * 1.1f || !same_level(*a, *t)) {
+        if (gap(*a, *t) - body_radius(fighter(target)) > melee_reach(attacker) * 1.1f) {
             // Klick auf einen Gegner außer Reichweite: hinlaufen, dann zuschlagen (Handbuch S. 7: "the selected
             // heroes will move to attack").
             f->pending_action = action;

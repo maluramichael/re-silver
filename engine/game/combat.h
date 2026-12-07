@@ -123,7 +123,7 @@ public:
     static constexpr float kArmReach = 70;             // Mitte bis Hand (David ist 143 breit)
     static constexpr float kUnarmedReach = 30;         // Faust über die Hand hinaus
     static constexpr float kDefaultWeaponReach = 120;  // Waffe ohne Wort 15
-    static constexpr float kHeightTolerance = 200;     // Höhenunterschied, bis zu dem Nahkampf trifft
+    static constexpr float kDefaultHeight = 228;       // Figur ohne Körperhöhe: wie ein Mensch
     static constexpr float kPerceive = 1200;           // Gegner bemerken einen Helden in diesem Abstand
     static constexpr float kCompanionPerceive = 900;   // Gefährten greifen Feinde in diesem Abstand an
     static constexpr int kThinkTicks = 4;              // KI entscheidet alle 4 Takte (0,2 s)
@@ -240,7 +240,8 @@ private:
                             const Vec3& point) const;
     bool in_reach(const Fighter& f, const Actor& a, const Actor& t, float reach, float arc_min, float arc_max) const;
     void face(Actor& a, const Vec3& p);
-    static bool same_level(const Actor& a, const Actor& t);  // nah genug in der Höhe für einen Nahkampftreffer
+    bool height_overlap(const Actor& a, const Actor& t) const;  // in der Höhe nah genug für einen Nahkampftreffer
+    static float gap(const Actor& a, const Actor& t);           // Abstand im Raum wie in der Exe (0x4db180)
     // Feuerdämon (engine/game/combat_demon.cpp): 83(x, 2), 301 und sein Takt. Bis er aufgetaucht ist, trifft ihn
     // nichts.
     void demon_bind(Actor& a);
