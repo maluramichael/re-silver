@@ -365,6 +365,8 @@ void SaveAccess::load(GameSession& s, ByteView state) {
         a.start_tick = r.i64(), a.frames = r.i32(), a.frame_ms = r.f64();
         if (version >= 6) a.flag_ptr = r.i32(), a.paused = r.b();
         if (version >= 14) a.drawn_tick = r.i64();  // älter: 0, also Reihenfolge der Liste wie bisher
+        // Vor 21 stand bei einer wartenden Animation der Takt des Anlegens: sie wartete immer auf dem ersten Bild.
+        if (version < 21 && a.paused) a.start_tick = tick;
     }
     std::vector<Vec3> waypoints(r.count(12));
     for (Vec3& p : waypoints) p = r.vec();

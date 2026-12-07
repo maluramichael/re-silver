@@ -35,6 +35,7 @@
 #include "game/items_data.h"
 #include "game/items_system.h"
 #include "game/savegame.h"
+#include "game/shell_flow.h"
 #include "game/story.h"
 #include "gamedata/game_database.h"
 #include "script/vm.h"
@@ -58,10 +59,22 @@ std::string num(long long n) {
     return std::to_string(n);
 }
 
+// Der Spielablauf hinter end_game wie in app/game_shell: Abspannfilm, dann Hauptmenü.
+struct Credits : MovieSink {
+    ShellFlow flow;
+    int completed = 0;
+    Credits() { flow.new_game(); }
+    void game_completed() override {
+        ++completed;
+        flow.game_completed();
+    }
+};
+
 struct Player {
     const GameData& data;
     const GameDatabase db;
     ItemSystem items;
+    Credits credits;
     GameSession::Sinks sinks;
     std::unique_ptr<GameSession> session;
     GameSession& s;
@@ -85,6 +98,7 @@ struct Player {
 
     GameSession::Sinks make_sinks() {
         sinks.items = &items;
+        sinks.movie = &credits;
         return sinks;
     }
 
@@ -690,9 +704,14 @@ SILVER_TEST_DATA(playthrough) {
                       (ok ? "" : " (" + p.error + ")"));
         if (!ok || to == section) break;
     }
-    // Ohne SILVER_PLAY_TO geht der Lauf bis end_game (38); den Abspannfilm und das Hauptmenü danach spielt die Shell
-    // (shell_flow in test_shell).
-    if (to.empty()) check(p.s.story().ended(), "Spielende erreicht, Takt " + num(p.s.ticks()));
+    // Ohne SILVER_PLAY_TO geht der Lauf bis end_game (38) und von dort durch den Abspann ins Hauptmenü.
+    if (to.empty()) {
+        ShellFlow& flow = p.credits.flow;
+        check(p.s.story().ended() && p.credits.completed == 1, "Spielende erreicht, Takt " + num(p.s.ticks()));
+        check(flow.state() == ShellFlow::State::Movie && flow.movie() == ShellFlow::kEndMovie, "Abspann läuft");
+        flow.movie_finished();
+        check(flow.state() == ShellFlow::State::MainMenu && !flow.in_game(), "nach dem Abspann im Hauptmenü");
+    }
     for (const auto& kv : p.heals) std::printf("     Hilfe: %d-mal geheilt in %s\n", kv.second, kv.first.c_str());
     std::printf("     Skriptfunktionen ohne Umsetzung:");
     for (const auto& kv : p.s.unhandled_counts()) std::printf(" %u(x%llu)", kv.first, (unsigned long long)kv.second);

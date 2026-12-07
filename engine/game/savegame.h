@@ -41,7 +41,8 @@ constexpr uint32_t kSaveVersion = 1;
 // Version 17 (07.12.2026): Zeitgeber 213/297. Version 18 (07.12.2026): Teleportfelder (153), Kampfzustand 7.
 // Ältere bleiben lesbar. Version 19 (07.12.2026): Stand der Türregel (game/doors.cpp). Ältere bleiben lesbar.
 // Version 20 (07.12.2026): wartende Gefährten (52 char_stay_behind). Ältere bleiben lesbar.
-constexpr uint32_t kSessionStateVersion = 20;  // 7: Befehlslisten der Figuren (game/char_script.h)
+// Version 21 (07.12.2026): start_tick einer wartenden Raumanimation zählt mit. Ältere bleiben lesbar.
+constexpr uint32_t kSessionStateVersion = 21;  // 7: Befehlslisten der Figuren (game/char_script.h)
 
 // Plätze: das Handbuch (S. 4) nennt keine Zahl, sagt aber "To scroll through the saved game slots, use the up and
 // down cursor keys", also mehr Plätze als die Liste auf einmal zeigt. 20 ist eigene Wahl (offen).
