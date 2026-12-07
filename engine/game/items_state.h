@@ -57,7 +57,7 @@ struct PotionEffect {
 
 struct ItemsState {
     static constexpr uint32_t kMagic = 0x4d455449;  // "ITEM"
-    static constexpr uint32_t kVersion = 1;
+    static constexpr uint32_t kVersion = 2;         // 2: stored (104/125); Fassung 1 bleibt lesbar
 
     std::vector<ItemInstance> items;
     int32_t next_uid = 1;
@@ -68,8 +68,9 @@ struct ItemsState {
                                         // Skript ihn beim nächsten Betreten wieder hin, bleibt er weg (eigene Regel)
     std::map<std::string, int> active;  // Held -> zuletzt gezogene Waffenart (EquipSlot Weapon/Ranged/Orb)
     std::vector<PotionEffect> effects;
-    int picked_up = -1;           // zuletzt aufgehobener Gegenstand (Handbuch S. 9: oben rechts)
-    int64_t picked_up_until = 0;  // bis zu diesem Takt anzeigen
+    int picked_up = -1;                              // zuletzt aufgehobener Gegenstand (Handbuch S. 9: oben rechts)
+    int64_t picked_up_until = 0;                     // bis zu diesem Takt anzeigen
+    std::map<int32_t, std::vector<int32_t>> stored;  // 104/125: Figur -> gemerkte angelegte Gegenstände (uid)
 
     ItemInstance* find(int32_t uid);
     const ItemInstance* find(int32_t uid) const;

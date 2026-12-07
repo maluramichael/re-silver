@@ -162,7 +162,6 @@ Vermutet oder vereinfacht: Aussehen des Blitzes (Zacken, Farben); die Exe stellt
 - fangus bewacht in der Exe die Tür und hat eigene Angriffe und einen eigenen Tod; hier kämpft er mit der eigenen KI.
 - Rend (lmetalon/blacjohn, `frend`) kämpft mit der eigenen KI und fällt schnell; ob er in der Exe-Tabelle `0x6b6e50` eine eigene KI-Funktion hat, ist nicht geprüft.
 - Nach dem Spielende: die Exe hat die Zeichenketten "Credits" und `credit\` (0x6ae808, gelesen bei 0x49ae7a), einen Ordner `silver/credit` gibt es in der GOG-Fassung nicht. Ob sie nach `outroa.smk` noch etwas zeigt, ist nicht geprüft.
-- 104/125: das Gemerkte steht nicht im Spielstand. Speichert man zwischen gno/teleroom und rain/rain_loc, gibt 125 nach dem Laden nichts zurück (die Exe hält die vier Werte an der Figur, +0x3bc).
 - Ein Treffer bricht hier den Gehbefehl eines Helden ab (23_chains klickt deshalb zweimal). Ob die Exe das auch tut, ist nicht geprüft.
 - Raumanimationen mit Merker 0x80000000 zeigen in der Exe vor dem Start kein Bild (0x506f10), hier das erste.
 - verdante/swamp3: Truhe geplündert, ob der Endkampf dort vollständig abläuft, ist nicht geprüft.

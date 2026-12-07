@@ -154,13 +154,20 @@ void ItemsState::write(std::vector<uint8_t>& out) const {
     }
     w.i32(picked_up);
     w.i64(picked_up_until);
+    w.u32(uint32_t(stored.size()));
+    for (const auto& kv : stored) {
+        w.i32(kv.first);
+        w.u32(uint32_t(kv.second.size()));
+        for (int32_t uid : kv.second) w.i32(uid);
+    }
 }
 
 ItemsState ItemsState::read(ByteView in) {
     Reader r(in);
     if (r.u32() != kMagic) throw std::runtime_error("ItemsState: keine Gegenstandsdaten");
     const uint32_t version = r.u32();
-    if (version != kVersion) throw std::runtime_error("ItemsState: unbekannte Fassung " + std::to_string(version));
+    if (version < 1 || version > kVersion)
+        throw std::runtime_error("ItemsState: unbekannte Fassung " + std::to_string(version));
     ItemsState s;
     for (uint32_t i = 0, n = r.count(); i < n; ++i) s.items.push_back(read_item(r));
     s.next_uid = r.i32();
@@ -184,6 +191,10 @@ ItemsState ItemsState::read(ByteView in) {
     }
     s.picked_up = r.i32();
     s.picked_up_until = r.i64();
+    for (uint32_t i = 0, n = version >= 2 ? r.count() : 0; i < n; ++i) {
+        std::vector<int32_t>& kept = s.stored[r.i32()];
+        for (uint32_t k = 0, m = r.count(); k < m; ++k) kept.push_back(r.i32());
+    }
     return s;
 }
 

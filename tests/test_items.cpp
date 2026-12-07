@@ -460,6 +460,28 @@ SILVER_TEST_DATA(items_hidden_chest) {
     check(!w.s.hidden(h) && w.items.chest_closed(w.s, h), "mit Ring sichtbar und zu öffnen");
 }
 
+// 104 merkt die angelegte Ausrüstung, 125 legt sie wieder an (gno/teleroom bis rain/rain_loc), auch über einen
+// Spielstand dazwischen.
+SILVER_TEST_DATA(items_stored_equipment_in_savegame) {
+    World w(game_dir);
+    w.s.start_in("verdante/davhouse", -1, 2);
+    w.sword_and_shield();
+    for (const ItemInstance& it : std::vector<ItemInstance>(w.items.state().items)) w.items.equip("david", it.uid);
+    w.s.tick();
+    check(w.items.equipped("david", EquipSlot::Weapon) != nullptr, "Schwert angelegt");
+
+    w.api.fn_104(w.david_handle());
+    w.api.char_remove_magic_and_weapons(w.david_handle());
+    check(w.items.equipped("david", EquipSlot::Weapon) == nullptr, "97: abgelegt");
+    const std::vector<uint8_t> save = save_session(w.s);
+
+    World l(game_dir);
+    load_session(l.s, {save.data(), save.size()});
+    check(l.items.equipped("david", EquipSlot::Weapon) == nullptr, "geladen: noch abgelegt");
+    l.api.fn_125(l.david_handle());
+    check(l.items.equipped("david", EquipSlot::Weapon) != nullptr, "125 nach dem Laden: Schwert wieder angelegt");
+}
+
 // Karte 3479: ein zurückgeholter Gefährte hat Stufe, Werte, Lebenspunkte und Ausrüstung wie beim Gehen, über 51/221
 // (Finale) und über das Rebellenlager, auch mit einem Spielstand dazwischen.
 SILVER_TEST_DATA(items_companion_keeps_stats) {

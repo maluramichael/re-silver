@@ -197,8 +197,7 @@ private:
     int32_t pending_uid_ = 0, pending_actor_ = 0, pending_chest_ = 0;
     int last_room_changes_ = -1;
     std::string room_;
-    std::map<int32_t, Vec3> actor_pos_;                         // letzte Lage der Figuren mit Gegenständen
-    std::map<int32_t, std::vector<int32_t>> stored_equipment_;  // 104/125, nicht im Spielstand
+    std::map<int32_t, Vec3> actor_pos_;  // letzte Lage der Figuren mit Gegenständen
     std::map<uint32_t, uint64_t> calls_;
 };
 
