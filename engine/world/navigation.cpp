@@ -163,6 +163,7 @@ void NavMesh::triangulate(uint32_t floor) {
     const std::vector<Vec3>& poly = floors_[floor].poly;
     const size_t n = poly.size();
     std::vector<int> idx;
+    idx.reserve(n);
     for (size_t i = 0; i < n; ++i) idx.push_back(int(i));
     std::vector<std::array<int, 3>> out;
     const bool flat = std::fabs(floors_[floor].normal.y) >= 0.05f;

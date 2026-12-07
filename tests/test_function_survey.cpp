@@ -496,17 +496,18 @@ SILVER_TEST_DATA(function_survey) {
     for (auto& [from, ts] : exits)
         for (const std::string& t : ts) {
             std::string zf = from.substr(0, from.find('/')), zt = t.substr(0, t.find('/'));
-            if (zf != zt && zones[zt][1] == 0) gates += " " + from + "->" + t;
+            if (zf != zt && zones[zt][1] == 0) gates.append(" ").append(from).append("->").append(t);
         }
     for (auto& [from, ts] : variant_exits)
         for (const std::string& t : ts) {
             std::string zf = from.substr(0, from.find('/')), zt = t.substr(0, t.find('/'));
-            if (zf != zt && zones[zt][1] == 0) gates += " " + from + "~>" + t;
+            if (zf != zt && zones[zt][1] == 0) gates.append(" ").append(from).append("~>").append(t);
         }
     for (auto& [from, ts] : script_edges)
         for (const std::string& t : ts) {
             std::string zt = t.substr(0, t.find('/'));
-            if (zones[zt][1] == 0 && from.substr(0, from.find('/')) != zt) gates += " " + from + "=>" + t;
+            if (zones[zt][1] == 0 && from.substr(0, from.find('/')) != zt)
+                gates.append(" ").append(from).append("=>").append(t);
         }
     std::printf("     Wege in Gebiete ohne Ausgang vom Start (-> Ausgang, ~> Ausgang einer Variante, => Skript):%s\n",
                 gates.c_str());

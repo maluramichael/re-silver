@@ -220,7 +220,14 @@ Settings parse_settings(const std::string& text, std::vector<std::string>* warni
             warn("Zeile " + std::to_string(line_no) + ": unbekannter Schlüssel " + key);
             continue;
         }
-        if (!ok) warn("Zeile " + std::to_string(line_no) + ": Wert '" + val + "' für " + key + " nicht lesbar");
+        if (!ok) {
+            std::string msg = "Zeile " + std::to_string(line_no) + ": Wert '";
+            msg += val;
+            msg += "' für ";
+            msg += key;
+            msg += " nicht lesbar";
+            warn(msg);
+        }
     }
     return s;
 }

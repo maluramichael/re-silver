@@ -290,7 +290,7 @@ SILVER_TEST(video_convert_jpeg_color) {
 SILVER_TEST(video_convert_jpeg_errors) {
     JpegDecoder d;
     std::vector<uint32_t> out;
-    auto throws = [&](std::vector<uint8_t> j) {
+    auto throws = [&](const std::vector<uint8_t>& j) {
         try {
             d.decode(view(j), out);
         } catch (const std::exception&) {

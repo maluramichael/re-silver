@@ -44,7 +44,7 @@ std::string GameData::path(const std::string& rel) const {
 std::string GameData::room_pak(const std::string& room) const {
     size_t slash = room.find_last_of("/\\");
     std::string name = slash == std::string::npos ? room : room.substr(slash + 1);
-    const std::string main = path("levels/" + room + "/" + name + ".pak");
+    std::string main = path("levels/" + room + "/" + name + ".pak");
     if (file_exists(main)) return main;
     // Ordner ohne <raum>.pak (rain/scaledn1 hat nur rep1.pak): erstes PAK des Ordners nach Namen.
     const std::vector<std::string> all = room_paks(room);

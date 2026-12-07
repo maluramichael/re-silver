@@ -167,7 +167,11 @@ SILVER_TEST_DATA(navigation_script_points) {
     size_t points = 0, on_floor = 0, near_floor = 0, rooms_with = 0;
     for (const std::string& room : list_rooms(data)) {
         const std::string name = room.substr(room.find('/') + 1);
-        const std::string sct = data.path("levels/" + room + "/" + name + ".sct");
+        std::string rel = "levels/";
+        rel += room;
+        rel += "/";
+        rel += name;
+        const std::string sct = data.path(rel + ".sct");
         if (!file_exists(sct)) continue;
         std::vector<uint8_t> sfile = read_file(sct);
         ScriptFile sf = parse_script(view(sfile));
@@ -394,7 +398,12 @@ SILVER_TEST_DATA(navigation_all_rooms) {
             info.exits = room_exits(g, w, levels);
             info.mesh = mesh;
             info.walk = std::move(w);
-            infos[zone + "/" + room + "/" + name] = std::move(info);
+            std::string key = zone;
+            key += "/";
+            key += room;
+            key += "/";
+            key += name;
+            infos[key] = std::move(info);
         } catch (const std::exception& e) {
             ++parse_fail;
             std::printf("     %s/%s/%s: %s\n", zone.c_str(), room.c_str(), name.c_str(), e.what());

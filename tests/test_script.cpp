@@ -275,7 +275,7 @@ SILVER_TEST_DATA(script_errors) {
     // Kaputte Eingaben werfen runtime_error mit Meldung statt abzustürzen.
     GameData data(game_dir);
     std::vector<uint8_t> bytes = read_file(data.path("chars/albert/albert.sct"));
-    auto fails = [](std::vector<uint8_t> b) {
+    auto fails = [](const std::vector<uint8_t>& b) {
         try {
             parse_script(view(b));
         } catch (const std::runtime_error&) {

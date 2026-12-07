@@ -111,7 +111,10 @@ RoomSceneView::RoomSceneView(const GameData& gd, const std::string& room, const 
             std::string anim = f[1];
             if (anim.find('/') == std::string::npos) {
                 const std::string own = folder_of(f[0]) + anim;
-                anim = file_exists(gd.path(own)) ? own : "chars/anims/" + anim;
+                if (file_exists(gd.path(own)))
+                    anim = own;
+                else
+                    anim.insert(0, "chars/anims/");
             }
             std::vector<uint8_t> bytes = read_file(gd.path(anim));
             slot.anim = parse_animation({bytes.data(), bytes.size()});
@@ -203,6 +206,7 @@ void RoomSceneView::update(const Window* win, double t) {
 void RoomSceneView::draw(Surface& s) {
     State& st = *st_;
     std::vector<SceneActor> actors;
+    actors.reserve(st.slots.size());
     for (const ActorSlot& slot : st.slots) actors.push_back(slot.actor);
     const SceneStats stats = st.scene->draw(s, st.scroll_x, st.scroll_y, actors, st.options);
     if (!st.logged) {

@@ -391,7 +391,7 @@ std::string DialogRunner::talk_event(int32_t actor, std::string* trigger) const 
     if (hc.empty() || nc.empty()) return std::string();
     auto it = char_triggers_.find(actor);
     const std::string t = it != char_triggers_.end() ? it->second : room_trigger_;
-    const std::string ev = hc + nc;
+    std::string ev = hc + nc;
     if (!source_for(ev, t)) return std::string();
     if (trigger) *trigger = t;
     return ev;

@@ -46,6 +46,7 @@ DialogScript build_dialog(const Dialog& d, const std::string& event, const std::
 
 std::vector<std::string> dialog_events(const Dialog& d) {
     std::vector<std::string> out;
+    out.reserve(d.events.size());
     for (const DialogEvent& e : d.events) out.push_back(e.name + ":" + e.trigger);
     return out;
 }

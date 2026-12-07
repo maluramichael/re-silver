@@ -123,7 +123,7 @@ EffectStats MagicView::draw(Surface& s, const RoomScene& scene, const GameSessio
         if (!p.model.empty() && model(p.model)) continue;  // als Modell in der Szene
         sprite(p.look, p.pos, age);
     }
-    return draw_effects(s, scene, g.scroll_x(), g.scroll_y(), std::move(sprites), lines, &sprites_.alpha_maps(),
+    return draw_effects(s, scene, g.scroll_x(), g.scroll_y(), sprites, lines, &sprites_.alpha_maps(),
                         sprites_.palette());
 }
 

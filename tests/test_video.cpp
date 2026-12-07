@@ -249,7 +249,11 @@ SILVER_TEST_DATA(room_anims) {
         if (lower(f).find(levels) == 0) smk_used[lower(f)] = false;
     for (const std::string& room : list_rooms(data)) {
         const std::string name = room.substr(room.find('/') + 1);
-        const std::string sct = data.path("levels/" + room + "/" + name + ".sct");
+        std::string rel = "levels/";
+        rel += room;
+        rel += "/";
+        rel += name;
+        const std::string sct = data.path(rel + ".sct");
         if (!file_exists(sct)) continue;
         ++scripts;
         std::vector<uint8_t> sfile = read_file(sct);
@@ -367,7 +371,11 @@ SILVER_TEST_DATA(room_anim_occlusion_sets) {
         for (auto& kv : rects) std::printf(" [%s] x%d", kv.first.c_str(), kv.second);
         std::printf("\n");
         const std::string name = room.substr(room.find('/') + 1);
-        const std::string sct = data.path("levels/" + room + "/" + name + ".sct");
+        std::string sct_rel = "levels/";
+        sct_rel += room;
+        sct_rel += "/";
+        sct_rel += name;
+        const std::string sct = data.path(sct_rel + ".sct");
         if (!file_exists(sct)) continue;
         std::vector<uint8_t> sfile = read_file(sct);
         ScriptFile script = parse_script(view(sfile));

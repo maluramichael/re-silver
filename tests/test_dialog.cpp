@@ -121,12 +121,16 @@ std::vector<CallSite> dialog_calls(const GameData& data, const std::vector<std::
     std::vector<CallSite> out;
     for (const std::string& room : rooms) {
         const std::string leaf = room.substr(room.find_last_of('/') + 1);
-        const std::string eng = data.path("levels/" + room + "/" + leaf + ".eng");
+        std::string rel = "levels/";
+        rel += room;
+        rel += "/";
+        rel += leaf;
+        const std::string eng = data.path(rel + ".eng");
         if (file_exists(eng)) {
             std::vector<uint8_t> b = read_file(eng);
             engs[room] = parse_dialog({b.data(), b.size()});
         }
-        const std::string sct = data.path("levels/" + room + "/" + leaf + ".sct");
+        const std::string sct = data.path(rel + ".sct");
         if (!file_exists(sct)) continue;
         std::vector<uint8_t> b = read_file(sct);
         ScriptFile f = parse_script({b.data(), b.size()});

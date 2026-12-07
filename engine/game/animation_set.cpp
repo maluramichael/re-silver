@@ -84,7 +84,12 @@ std::string CharacterLibrary::folder_for(const std::string& character_id) const 
     cand.push_back(strip_digits(s));
     for (const std::string& c : cand) {
         if (c.empty()) continue;
-        if (chr_files_.count("chars/" + c + "/" + c + ".chr")) return c;
+        std::string chr = "chars/";
+        chr += c;
+        chr += "/";
+        chr += c;
+        chr += ".chr";
+        if (chr_files_.count(chr)) return c;
     }
     return std::string();
 }

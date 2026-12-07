@@ -29,8 +29,8 @@ size_t read_layer_mask(ByteView s, size_t pos, int expect_x, int expect_y, Occlu
         int filled = 0;
         uint32_t bits = 0;
         while (filled < 32) {
-            // NOLINTNEXTLINE(bugprone-signed-char-misuse): die Lauflänge ist vorzeichenbehaftet (negativ:
-            // durchsichtig).
+            // Lauflänge als s8: negativ heißt durchsichtig.
+            // NOLINTNEXTLINE(bugprone-signed-char-misuse): das Vorzeichen ist gewollt, s8 ist das Format.
             const int run = static_cast<int8_t>(r.u8());
             if (run == 0) fail("Verdeckung: Lauf der Länge 0");
             const int n = run < 0 ? -run : run;

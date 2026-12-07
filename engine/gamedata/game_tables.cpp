@@ -155,6 +155,7 @@ void load_items(const GameData& data, GameDatabase& db) {
             int32_t p = dm.word(t, i);
             if (!dm.is_address(p)) break;
             std::vector<int32_t> rec;
+            rec.reserve(12);
             for (int k = 0; k < 12; ++k) rec.push_back(dm.word(p, k));
             db.damage_table.push_back(rec);
         }
@@ -200,7 +201,15 @@ void load_items(const GameData& data, GameDatabase& db) {
         if (it.kind == ItemKind::Potion || it.kind == ItemKind::Vial) it.potion_index = it.raw[23];
         if (!it.model_name.empty()) {
             const std::string n = lower(it.model_name);
-            for (const std::string& c : {"chars/items/" + n + ".chr", "chars/" + n + "/" + n + ".chr"})
+            std::string c1 = "chars/items/";
+            c1 += n;
+            c1 += ".chr";
+            std::string c2 = "chars/";
+            c2 += n;
+            c2 += "/";
+            c2 += n;
+            c2 += ".chr";
+            for (const std::string& c : {c1, c2})
                 if (file_exists(data.path(c))) {
                     it.model = c;
                     break;
