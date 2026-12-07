@@ -15,7 +15,7 @@ namespace {
 
 // 2: zweites Leben, 3: angehaltene Gegner (201), 4: Feuerdämon bleibt am Platz, 5: Liste aus, 6: Feuerdämon kämpft, 133
 // läuft
-constexpr uint32_t kCombatStateVersion = 15;  // 7: Fighter::behaviour, 8: Geschosse, Schussziel, 9: Sprünge
+constexpr uint32_t kCombatStateVersion = 16;  // 7: Fighter::behaviour, 8: Geschosse, Schussziel, 9: Sprünge
 
 class Out {
 public:
@@ -167,6 +167,15 @@ void CombatSystem::write_state(std::vector<uint8_t>& out) const {
     // Fassung 15: Rattengott und Tarasque.
     for (int32_t v : {tarra_.handle, tarra_.state, tarra_.next, tarra_.hp_start, tarra_.casts}) o.i32(v);
     o.i64(tarra_.since);
+    // Fassung 16: Feuerboss.
+    const FirelRun& e = firel_;
+    for (int32_t v : {e.handle, e.state, e.hole, e.sprite, e.phase, e.spawns, e.made, e.timer, e.flinched}) o.i32(v);
+    o.i64(e.since), o.i64(e.landing);
+    o.f32(e.target.x), o.f32(e.target.y), o.f32(e.target.z);
+    for (const std::vector<Vec3>* list : {&e.holes, &e.spots}) {
+        o.u32(uint32_t(list->size()));
+        for (const Vec3& v : *list) o.f32(v.x), o.f32(v.y), o.f32(v.z);
+    }
 }
 
 void CombatSystem::read_state(ByteView view, bool apply) {
@@ -301,6 +310,7 @@ void CombatSystem::read_state(ByteView view, bool apply) {
     PlagueRun plague;
     ShamanRun shaman;
     TarraRun tarra;
+    FirelRun firel;
     if (version >= 13) {
         for (int32_t* v : {&plague.handle, &plague.state, &plague.wave, &plague.generator, &plague.count,
                            &plague.lists[0], &plague.lists[1], &plague.lists[2]})
@@ -319,6 +329,17 @@ void CombatSystem::read_state(ByteView view, bool apply) {
         for (int32_t* v : {&tarra.handle, &tarra.state, &tarra.next, &tarra.hp_start, &tarra.casts}) *v = in.i32();
         tarra.since = in.i64();
     }
+    if (version >= 16) {
+        for (int32_t* v : {&firel.handle, &firel.state, &firel.hole, &firel.sprite, &firel.phase, &firel.spawns,
+                           &firel.made, &firel.timer, &firel.flinched})
+            *v = in.i32();
+        firel.since = in.i64(), firel.landing = in.i64();
+        firel.target.x = in.f32(), firel.target.y = in.f32(), firel.target.z = in.f32();
+        for (std::vector<Vec3>* list : {&firel.holes, &firel.spots}) {
+            list->resize(in.count(12));
+            for (Vec3& v : *list) v.x = in.f32(), v.y = in.f32(), v.z = in.f32();
+        }
+    }
     if (in.remaining() != 0) throw std::runtime_error("Kampf im Spielstand: Daten hinter dem Zustand");
     if (!apply) return;
     rng_ = rng;
@@ -332,6 +353,7 @@ void CombatSystem::read_state(ByteView view, bool apply) {
     plague_ = plague;
     shaman_ = shaman;
     tarra_ = tarra;
+    firel_ = std::move(firel);
     sweep_ = sweep, sweep_wait_ = sweep_wait;
     shots_ = std::move(shots);
     next_shot_ = next_shot;

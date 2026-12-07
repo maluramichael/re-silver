@@ -353,6 +353,12 @@ private:
     bool tarra_busy(int32_t handle) const;
     bool tarra_steady(int32_t handle) const;
     void tarra_tick();
+    // Feuerboss (engine/game/combat_firel.cpp): ohne die KI der Engine.
+    bool firel_kind(const Fighter& f) const;
+    bool firel_param(Fighter& f, int32_t key, int32_t value);
+    bool firel_untouchable(int32_t handle) const;
+    bool firel_steady(int32_t handle) const;
+    void firel_tick();
     // Luftangriffe von apocalypse (engine/game/combat_apoc.cpp).
     void apoc_start(Fighter& f, Actor& a, bool second_life);
     void apoc_tick();
@@ -458,6 +464,14 @@ private:
         int64_t since = 0;
     };
     TarraRun tarra_;
+    struct FirelRun {
+        int32_t handle = 0;  // Figur mit KI-Art 10, 0 keine
+        int32_t state = 0, hole = 0, sprite = 0, phase = 0, spawns = 0, made = 0, timer = 0, flinched = 0;
+        int64_t since = 0, landing = 0;  // landing: Takt, an dem der geworfene Geist ankommt
+        Vec3 target{};
+        std::vector<Vec3> holes, spots;
+    };
+    FirelRun firel_;
     int32_t sweep_ = 0;           // 133 läuft: Takte ohne Gegner, bis es endet; 0 aus
     int32_t sweep_wait_ = 0;      // Takte bis zum nächsten Tod
     int64_t level_up_until_ = 0;  // nicht im Spielstand: das Skript sperrt solange die Eingabe

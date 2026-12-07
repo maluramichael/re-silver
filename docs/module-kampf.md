@@ -448,13 +448,29 @@ Vermutet oder anders: Der Zauber ist der Flächenzauber seiner Kugel aus `charte
 
 Nicht gebaut: die Ladeeffekte und Töne, der Zusatz im Trefferbild des schweren Hiebs (`0x48aa30`) und der Gegenstand 83, den die Tarasque bei jedem zweiten abgebrochenen Zauber fallen lässt.
 
+## ffirel, Art 10 (Karte 3583)
+
+verdante/arena legt ihn mit 151 an (Typ 0), wartet mit 101 auf Zustand 1 und schickt dann mit 262 an Modul 2: fünf Feuerlöcher (Felder 0, 1), Startloch (2), zwölf Wurfplätze (13, 14) und den Gegnertyp der Feuergeister (11, Wert 1). Umsetzung `engine/game/combat_firel.cpp`, Test `combat_fire_boss`.
+
+Belegt an der Exe (`0x45a460`) und an den Daten:
+
+- Masken: Satz 2 trifft 1,81 mal, Feuer und Fäuste gar nicht, die Sätze 0x330000 zählen 0,22 (darunter die Schwerter der Gruppe).
+- Er steht in einem Loch. Ist ein Held näher als 600, taucht er ab (Animation 58, unverwundbar und unsichtbar), 180 und noch einmal 180 Takte später kommt er wieder (Animation 57). Sonst schießt er alle 180 Takte zweimal (Takt 13 und 20 der Animation 59, Geschossart 10: Satz 0, Feuer, Tempo 25), ohne zu zucken.
+- Unter 75, 50 und 25 Prozent Leben wirft er 1, 2 oder 3 Feuergeister: ein Feuerball auf einen Wurfplatz setzt beim Aufschlag einen ab (`0x45b0a0`, Merker `0x200000`). Sind alle da, taucht er ab, bis kein anderer Gegner mehr lebt.
+- Mehr als 120 Takte im Trefferzustand: er schießt sofort.
+
+Vermutet oder anders: Er wählt das Loch einmal zu Beginn (das nächste beim Helden, `0x45b2b0`). Die Exe wählt neu, wenn er den Helden aus den Augen verliert; das ist nicht gebaut. Steht der Held so, dass kein Wurfplatz passt, nimmt er den nächsten bei sich (die Exe sucht weiter).
+
+Nicht gebaut: die Feuerlöcher als Effekte, Töne, und der Gegenstand 83, den jeder Geist mitbekommt.
+
+Folge für den Durchspiel-Lauf: `15_sumpf` stellt David weiter als 600 vom Loch und wirft Eiszauber; vor der Truhe in verdante/swamp3 wartet der Lauf auf das Ende des Kampfs.
+
 ## Noch nicht nachgebaute KI-Arten (Karte 3583)
 
 Diese Figuren kämpfen mit der eigenen KI der Engine. Die Stichworte stammen aus dem Dekompilat (GOG 1.23), nichts davon ist am laufenden Original oder mit einem Test geprüft. Für jede fehlen noch Unterfunktionen, Schadenssätze oder Element-Masken.
 
 | Art | Figur, Funktion | Gelesen |
 |---|---|---|
-| 10 | `ffirel`, `0x45a460` | nicht ausgewertet |
 | 3 | `fyimpboss`, `0x4570e0` | nicht gelesen, Ghidra hat dort keine Funktion angelegt |
 
 Ebenfalls offen: die Luftangriffe von apocalypse und dragade (oben). Aufgefallen: `load_enemies` liest die Angriffslust (`ai_level`) aus dem ersten Paar mit Schlüssel 7; bei Art 14 ist das die Sprungwahrscheinlichkeit (40, 50 oder 100 statt 0 bis 4), diese Gegner kämpfen deshalb mit dem Profil "grunt". Nicht geändert, es würde alle Kämpfe mit ihnen verschieben.

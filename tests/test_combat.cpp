@@ -1658,3 +1658,71 @@ SILVER_TEST_DATA(combat_tarasque) {
     for (int i = 0; i < 600 && state() != 4; ++i) s.tick();
     check(state() == 4 && s.vars().object_field(h, GameVars::kCharacterStats, 116) == 0, "wieder im Nahkampf");
 }
+
+// Feuerboss (Exe 0x45a460) mit den Plätzen aus verdante/arena: Masken, Abtauchen, Auftauchen am Loch bei David,
+// Schüsse, ein Feuergeist je verlorenem Viertel, Rückzug bis die Geister tot sind.
+SILVER_TEST_DATA(combat_fire_boss) {
+    GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("verdante/arena", -1, 1);
+    CombatSystem* cs = s.combat();
+    for (int i = 0; i < 5; ++i) s.tick();
+    const int32_t david = s.primary_actor()->handle;
+    s.vars().set_object_field(david, GameVars::kCharacterStats, 28, 1000000);
+    const int32_t h = cs->spawn_enemy(0, 0, s.primary_actor()->position + Vec3{900, 0, 0}, 0);
+    check(h != 0, "Feuerboss angelegt");
+    if (!h) return;
+    const int32_t ask[] = {h, 2};
+    auto state = [&] {
+        int32_t r = -1;
+        cs->script_call(101, ask, 2, r);
+        return r;
+    };
+    check(state() == 1, "er wartet auf seine Plätze");
+    const int32_t params[][2] = {{0, 23}, {1, 5}, {2, 3}, {13, 47}, {14, 12}, {11, 1}};
+    for (const auto& p : params) {
+        int32_t r = 0;
+        const bool list = p[0] == 0 || p[0] == 13;
+        const int32_t args[] = {h, 2, p[0], list ? ScriptVm::data_address(uint32_t(p[1])) : p[1]};
+        cs->script_call(262, args, 4, r);
+    }
+    auto field = [&](uint32_t offset) { return uint32_t(s.vars().object_field(h, GameVars::kCharacterStats, offset)); };
+    auto until = [&](int32_t want, int max) {
+        for (int i = 0; i < max; ++i) {
+            s.tick();
+            if (state() == want) return i + 1;
+        }
+        return 0;
+    };
+    check(until(8, 600) > 0 && s.hidden(h), "er taucht ab");
+    check((field(116) & 2) && (field(108) & 0x80001) == 0x80001 && (field(168) & 0x330000) == 0x330000, "Masken");
+    DamageInfo d;
+    d.amount = 50;
+    const int full = s.actor(h)->hp;
+    cs->take_damage(h, d);
+    check(s.actor(h)->hp == full, "unten unverwundbar");
+    check(until(6, 600) >= 180 && !s.hidden(h), "er taucht am Loch wieder auf");
+    check(until(2, 300) > 0, "und steht");
+    // David bleibt weg: nach 180 Takten schießt er.
+    if (dist_xz(s.actor(h)->position, s.primary_actor()->position) >= 600) {
+        const int before = s.primary_actor()->hp;
+        check(until(10, 400) > 0, "er schießt");
+        for (int i = 0; i < 200; ++i) s.tick();
+        std::printf("     Schaden durch die Feuerbälle %d\n", before - s.primary_actor()->hp);
+    }
+    for (int i = 0; i < 2000 && state() != 2; ++i) s.tick();
+    d.amount = s.actor(h)->hp_max / 3;
+    cs->take_damage(h, d);
+    const int foes = cs->enemies_alive();
+    check(until(15, 1500) > 0, "ein Viertel verloren: er ruft einen Geist");
+    check(until(19, 2000) > 0 && cs->enemies_alive() > foes, "der Geist ist da, er taucht ab");
+    for (int i = 0; i < 300; ++i) s.tick();
+    check(state() == 19, "er bleibt unten, solange der Geist lebt");
+    for (const auto& kv : s.actors())
+        if (cs->fighter(kv.first) && cs->fighter(kv.first)->enemy_type == 1) {
+            DamageInfo kill;
+            kill.amount = 100000;
+            cs->take_damage(kv.first, kill);
+        }
+    check(until(6, 1500) > 0, "danach kommt er wieder");
+}

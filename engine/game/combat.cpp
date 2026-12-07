@@ -139,6 +139,7 @@ void CombatSystem::attach(GameSession& session) {
     plague_ = {};
     shaman_ = {};
     tarra_ = {};
+    firel_ = {};
     sweep_ = 0;
     level_up_until_ = 0;
 }
@@ -300,6 +301,8 @@ void CombatSystem::actor_created(int32_t handle, int32_t enemy_type) {
         f.prefix = e->prefix;
         if (shaman_kind(f) && shaman_.handle != handle) shaman_ = {handle};
         if (tarra_kind(f) && tarra_.handle != handle) tarra_ = {handle};
+        // Zustand 1: verdante/arena wartet mit 101 darauf, ehe das Skript die Plätze schickt.
+        if (firel_kind(f) && firel_.handle != handle) firel_ = {}, firel_.handle = handle, firel_.state = 1;
         if (e->ai_level >= 0) f.ai_level = e->ai_level;
         if (!f.info && e->character >= 0 && size_t(e->character) < db_->characters.size())
             f.info = &db_->characters[size_t(e->character)];
@@ -414,6 +417,7 @@ void CombatSystem::room_entered() {
     if (plague_.handle && !actor(plague_.handle)) plague_ = {};
     if (shaman_.handle && !actor(shaman_.handle)) shaman_ = {};
     if (tarra_.handle && !actor(tarra_.handle)) tarra_ = {};
+    if (firel_.handle && !actor(firel_.handle)) firel_ = {};
     sweep_ = 0;
     shots_.clear();
     for (auto it = fighters_.begin(); it != fighters_.end();) {
@@ -870,7 +874,7 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
     // Jeder Treffer zählt für das offene Fenster des Eisdrachen, auch ein wirkungsloser.
     if (va.handle == drake_.handle && va.handle != boss_.handle) drake_.hit = true;
     if (va.dead || va.gone || va.handle == boss_.handle || demon_untouchable(va.handle) || teleporting(v) ||
-        frozen(v) || plague_untouchable(va.handle) || lying(va.handle))
+        frozen(v) || plague_untouchable(va.handle) || lying(va.handle) || firel_untouchable(va.handle))
         return r;
     if (va.handle == apoc_.handle) apoc_.hit = true;  // bricht den laufenden Angriff ab
     r.valid = true;
@@ -910,7 +914,7 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
     const bool rend = va.handle == rend_.handle;
     if (!v.ai && !v.forced && !(v.type & kTypeSparring) && side(va.handle) == Side::Foe && !boss_kind(v) && !rend &&
         va.handle != drake_.handle && va.handle != apoc_.handle && !plague_busy(va.handle) && !shaman_busy(va.handle) &&
-        !tarra_busy(va.handle) && v.enemy_type != 212)
+        !tarra_busy(va.handle) && va.handle != firel_.handle && v.enemy_type != 212)
         v.ai = true;
     if (v.ai && !v.forced && !v.target && aa) v.target = source;
     if (hp <= 0) {
@@ -919,7 +923,7 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
         return r;
     }
     if (va.handle == plague_.handle && code >= 20) return r;  // Merker 0x10000
-    if (tarra_steady(va.handle)) return r;
+    if (tarra_steady(va.handle) || firel_steady(va.handle)) return r;
     if (rend) {
         if (!animate || !rend_stunned(va.handle) || code >= 20) return r;
         rend_.flinched = true;  // beendet die Betäubung
@@ -1105,8 +1109,8 @@ void CombatSystem::tick() {
         } else {
             teleport_tick(f, *a);
             if (f.tele_state < 6 && !f.halted && a->handle != demon_.handle && !rend_busy(a->handle) &&
-                !plague_busy(a->handle) && !shaman_busy(a->handle) && !tarra_busy(a->handle) && !lying(a->handle) &&
-                (f.forced || f.ai) && now >= f.next_think) {
+                !plague_busy(a->handle) && !shaman_busy(a->handle) && !tarra_busy(a->handle) &&
+                a->handle != firel_.handle && !lying(a->handle) && (f.forced || f.ai) && now >= f.next_think) {
                 think(f, *a);
                 f.next_think = now + kThinkTicks;
             }
@@ -1136,6 +1140,7 @@ void CombatSystem::tick() {
     plague_tick();
     shaman_tick();
     tarra_tick();
+    firel_tick();
     sweep_tick();
 }
 
@@ -1291,7 +1296,8 @@ bool CombatSystem::script_call(uint32_t function, const int32_t* args, size_t ar
                 s_->generators().run_enemy(args[3], 0);
                 return true;
             }
-            return args[1] == 2 && (plague_param(*f, args[2], args[3]) || teleport_param(*f, args[2], args[3]));
+            return args[1] == 2 && (plague_param(*f, args[2], args[3]) || firel_param(*f, args[2], args[3]) ||
+                                    teleport_param(*f, args[2], args[3]));
         case 301:
             if (argc >= 1) demon_appear(args[0]);
             return true;

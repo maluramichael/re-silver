@@ -1,6 +1,22 @@
 travel verdante/davhouse
 free 6000
 bot on
+go verdante/arena
+bot off
+free 6000
+walk -500 1468 5000
+wait 100
+# Näher als 600 taucht er sofort wieder ab: aus der Entfernung zaubern.
+walk -1000 1420 3600
+wait 100
+# Der Feuerboss ist gegen Feuer immun und gedämpft gegen Schwerter: Eis, dazu die Gruppe. Er taucht ab und ruft
+# Feuergeister, solange bleiben die Ausgänge zu.
+cast 1 ffirel 30000
+free 6000
+bot on
+fight 30000
+wait 600
+free 6000
 go verdante/firetree
 free 6000
 look
@@ -11,6 +27,8 @@ go verdante/swamp3
 free 9000
 wait 600
 free 9000
+fight
+wait 600
 look
 loot
 wait 300
