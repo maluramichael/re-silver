@@ -1,0 +1,13 @@
+# Hinter dem Tempel wartet der Rattengott. Danach liegt die Kugel der Säure am Boden.
+# Hilfe: heal on wie in 10_kanal.
+heal on
+go rain/ratunder
+free 4000
+bot on
+wait 2000
+free 4000
+bot off
+take 5
+free
+look
+heal off

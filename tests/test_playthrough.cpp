@@ -46,7 +46,7 @@ namespace {
 
 // Abschnitte in Spielreihenfolge (Dateien in tests/playthrough/).
 const char* const kSections[] = {"01_verdante", "02_dorf", "03_haven", "04_gno", "05_bibliothek", "06_keller",
-                                 "07_sternwarte", "08_rain", "09_karte", "10_kanal", "11_tempel"};
+                                 "07_sternwarte", "08_rain", "09_karte", "10_kanal", "11_tempel", "12_rattengott"};
 
 std::string num(long long n) { return std::to_string(n); }
 
@@ -490,6 +490,8 @@ struct Player {
         std::printf("       Gold %d, Rucksack:", items.state().gold);
         for (const ItemInstance* it : items.party_items(s))
             std::printf(" %d%s%s", it->type, it->equipped ? "*" : "", it->count > 1 ? ("x" + num(it->count)).c_str() : "");
+        std::printf("\n       Weltkarte:");
+        for (const MapPlace& m : s.story().map_places()) std::printf(" %s", m.room.c_str());
         std::printf("\n       Skriptfunktionen ohne Umsetzung seit Betreten:");
         for (const auto& kv : s.unhandled_counts()) {
             const auto before = unhandled_at_entry.find(kv.first);
