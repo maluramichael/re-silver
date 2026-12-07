@@ -48,7 +48,7 @@ namespace {
 // Abschnitte in Spielreihenfolge (Dateien in tests/playthrough/).
 const char* const kSections[] = {"01_verdante", "02_dorf",       "03_haven", "04_gno",   "05_bibliothek",
                                  "06_keller",   "07_sternwarte", "08_rain",  "09_karte", "10_winter",
-                                 "11_othias",   "12_spruch",     "13_faehre", "14_spires"};
+                                 "11_othias",   "12_spruch",     "13_faehre", "14_spires", "15_sumpf"};
 
 std::string num(long long n) {
     return std::to_string(n);
