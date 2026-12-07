@@ -15,7 +15,7 @@ SILVER_BACKGROUND=1 .local/bin/silver_test.exe "C:/GOG Games/Silver" playthrough
 
 ## Stand
 
-Der Lauf geht durch bis nach dem Orakel: `haven/h_orout` Zustand 2, etwa Takt 41.600 (23 Minuten Spielzeit bei 30 Takten je Sekunde).
+Der Lauf geht durch bis nach dem Orakel und mit der Weltkarte zurück nach Rain: etwa Takt 41.800 (23 Minuten Spielzeit bei 30 Takten je Sekunde).
 
 | Abschnitt | Inhalt | endet in |
 |---|---|---|
@@ -27,8 +27,13 @@ Der Lauf geht durch bis nach dem Orakel: `haven/h_orout` Zustand 2, etwa Takt 41
 | 06_keller | Silberschlüssel, Gewölbe, Feuerdämon, Professor und Herzog | gno/teleroom |
 | 07_sternwarte | Sternwarte, Aufbruch aus dem Lager | rain/rain_loc |
 | 08_rain | Stadt, Turm des Othmar, Orakel | haven/h_orout |
+| 09_karte | Reise mit der Weltkarte ins Lager und nach Rain | rain/to_dock |
 
-Ab hier beginnt die freie Phase (acht Kugeln über die Weltkarte), danach Metalon, Silvers Palast und der Abspann (`docs/module-funktionen.md`, Handlungsablauf). Davon ist noch nichts im Lauf.
+Ab hier beginnt die freie Phase (acht Kugeln über die Weltkarte), danach Metalon, Silvers Palast und der Abspann (`docs/module-funktionen.md`, Handlungsablauf). Davon ist noch keine Kugel im Lauf.
+
+## Wo es hängt
+
+Auf dem Weg von rain/to_dock nach rain/ratunder (Kugel der Säure) bleibt `rain/tavpass` für immer in der Zwischenszene (Eingabesystem 2). Die Schlägerei vor der Taverne läuft über `play_char_ai_script` (263): das Skript wartet auf Variablen, die erst die KI-Tabelle setzt (`ai_script1`, `ai_script2`), und die Engine führt solche Tabellen nicht aus. Nach silver-sct rufen 98 Räume 263 auf (302 Aufrufe), das Format der Tabellen ist offen.
 
 ## Hilfen
 
@@ -59,6 +64,7 @@ Adressen beziehen sich auf die GOG-Exe 1.23. Belegt heißt: an der Exe gelesen u
 
 ## Offen
 
+- KI-Skripttabellen (263) werden nicht ausgeführt, rain/tavpass hängt daran.
 - Freie Phase, Metalon, Palast, Abspann: noch nicht gefahren.
 - Feuerdämon: Auftauchen, Feuerbälle, Block und Imps rufen fehlen, er wehrt sich nicht (0x457970, Funktion 301).
 - Angriffsklick auf den Dämon läuft nicht an eine erreichbare Seite des Beckens.
@@ -66,4 +72,4 @@ Adressen beziehen sich auf die GOG-Exe 1.23. Belegt heißt: an der Exe gelesen u
 - gno/gotolift: ein Imp ist für den Autopiloten nicht erreichbar, der Raum lässt sich trotzdem verlassen.
 - Funktion 161 (`create_char_from_preset`) fehlt, gno/gnolast braucht sie vermutlich.
 - Funktion 207 ohne den sichtbaren Effekt, 248 (Einblendung des erhaltenen Gegenstands) fehlt.
-- Ein Ausgang der Originaldaten zeigt auf den fehlenden Raum winter/inturt. Was die Engine tut, wenn ein Spieler ihn benutzt, ist nicht geprüft.
+- winter/turt Ausgang 1 zeigt auf den fehlenden Raum winter/inturt. `load_room` wirft dafür (belegt durch die Wegsuche des Tests), im Spiel fängt das beim Raumwechsel niemand: vermutlich beendet sich das Spiel. Was das Original tut, ist nicht geprüft.
