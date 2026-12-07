@@ -241,6 +241,13 @@ private:
     bool in_reach(const Fighter& f, const Actor& a, const Actor& t, float reach, float arc_min, float arc_max) const;
     void face(Actor& a, const Vec3& p);
     static bool same_level(const Actor& a, const Actor& t);  // nah genug in der Höhe für einen Nahkampftreffer
+    // Feuerdämon (engine/game/combat_demon.cpp): 83(x, 2), 301 und sein Takt. Bis er aufgetaucht ist, trifft ihn nichts.
+    void demon_bind(Actor& a);
+    void demon_appear(int32_t handle);
+    void demon_tick();
+    bool demon_untouchable(int32_t handle) const;
+    // 133 nach dem Tod eines Endgegners (engine/game/combat_boss.cpp): die übrigen Gegner am Boden sterben.
+    void sweep_tick();
     // Endgegner (engine/game/combat_boss.cpp): ai_kind, sonst 0. Während eines Auftritts ist er unverwundbar.
     int boss_kind(const Fighter& f) const;
     void boss_start(Fighter& f, Actor& a, const BossStep* steps);

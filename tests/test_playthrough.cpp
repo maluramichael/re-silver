@@ -4,6 +4,7 @@
 // Befehle in command()), die Dialoge blättert der Autopilot der Engine. Nach jedem Abschnitt ein Spielstand nach
 // .local/playthrough/<abschnitt>.sav, der gleich wieder geladen wird. Gekennzeichnete Hilfe nur, wo die Route
 // "heal on" sagt: Heilen, wenn ein Held unter ein Drittel fällt und nichts mehr zu essen hat (gezählt und ausgegeben).
+// "heal full" heilt schon bei jedem Treffer, für Gegner, deren einzelner Schlag mehr als ein Drittel nimmt.
 //
 //   silver_test.exe <spiel> playthrough
 //   SILVER_PLAY_FROM=<abschnitt>   mit dem Spielstand des Abschnitts davor weitermachen
@@ -60,6 +61,7 @@ struct Player {
     Autopilot ap;
     std::string error;                     // warum die letzte Handlung nicht ging
     bool help = false;                     // "heal on": unter einem Drittel heilen, wenn nichts zu essen da ist
+    bool help_full = false;                // "heal full": jeden Schaden sofort heilen
     std::map<std::string, int> heals;      // Hilfe: Heilen je Raum
     std::vector<std::string> kills;        // Hilfe: entfernte Figuren
     std::string lesson;                    // Übung aus einer Systemzeile ("lunge")
@@ -116,8 +118,8 @@ struct Player {
         if (!s.combat()) return;
         for (const PartyMember& m : s.party()) {
             const Actor* a = s.actor(m.handle);
-            if (!a || a->dead || a->hp * 3 >= a->hp_max) continue;
-            if (ap.n % 30 == 0 && eat(*a)) continue;
+            if (!a || a->dead || (help_full ? a->hp >= a->hp_max : a->hp * 3 >= a->hp_max)) continue;
+            if (!help_full && ap.n % 30 == 0 && eat(*a)) continue;
             if (!help) continue;
             s.combat()->heal(m.handle, a->hp_max);
             ++heals[s.room().name];
@@ -416,7 +418,11 @@ struct Player {
         if (verb == "zone") return s.story().click_zone(n), true;
         if (verb == "talk") return talk(a);
         if (verb == "answer") return ap.yes = a != "no", true;
-        if (verb == "heal") return help = a == "on", true;  // Hilfe, nur wo der Kampf-Bot verliert
+        if (verb == "heal") {  // Hilfe, nur wo der Kampf-Bot verliert
+            help_full = a == "full";
+            help = help_full || a == "on";
+            return true;
+        }
         if (verb == "take") return take(a == "all" ? -1 : n);
         if (verb == "loot") return loot();
         if (verb == "equip") return equip(n);

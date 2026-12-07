@@ -46,7 +46,7 @@ Mit 09_karte beginnt die freie Phase (acht Kugeln über die Weltkarte), danach M
 
 Heilen ist in 10_kanal bis 14_winter erlaubt (`heal on`), gebraucht wurde es im Lauf je einmal in rain/adesew10 und rain/ratunder: David kommt mit wenig Leben und ohne Essen in die Kanäle, der Kampf-Bot verliert gegen die Skaven. Gegner wurden nicht entfernt. Kämpfe führt der Autopilot (`bot on`), die Übungen im Vorspiel macht der Testfahrer nach den Hinweisen des Spiels, er isst Nahrung unter einem Drittel Leben.
 
-06_keller: der Feuerdämon schwebt über dem Becken, die Route schickt David mit `walk` an den Rand neben ihm. Nötig ist das nicht mehr, der Angriffsklick läuft selbst hin (Karte #3502, `docs/module-kampf.md`). Auch seit der Dämon sich wehrt, läuft der Abschnitt ohne Heilen durch. Ein beim Tod des Dämons noch lebender `fimp` stirbt durch 133, erst dann wartet das Raumskript nicht mehr auf Gegner (`docs/module-kampf.md`, "Gegner nach einem Endgegner").
+06_keller: der Feuerdämon schwebt über dem Becken, die Route schickt David mit `walk` an den Rand neben ihm. Nötig ist das nicht mehr, der Angriffsklick läuft selbst hin (Karte #3502, `docs/module-kampf.md`). Seit der Dämon sich wehrt, braucht der Kampf Hilfe (`heal full`, im Lauf fünfmal in gno/screen6): David kommt angeschlagen an, ein Feuerball nimmt mehr als ein Drittel auf einmal, und die Route weicht nicht aus. Ein beim Tod des Dämons noch lebender `fimp` stirbt durch 133, erst dann wartet das Raumskript nicht mehr auf Gegner (`docs/module-kampf.md`, "Gegner nach einem Endgegner").
 
 In 10_kanal nimmt die Taverne David das Schwert aus der Hand (`char_remove_magic_and_weapons` in rain/tavern01), der Lauf legt es danach wieder an.
 
@@ -97,10 +97,12 @@ Vermutet oder vereinfacht: Aussehen des Blitzes (Zacken, Farben); die Exe stellt
 - Befehlslisten: Opcode 37 (aufheben) geht sofort weiter, die Exe wartet, bis der Gegenstand nicht mehr am Boden liegt (0x467e50).
 - 308 (Ende des Endkampfs) ist nicht umgesetzt, 211 (`randomize_int`) schließt in der Exe die Obergrenze aus (0x4da200), die Engine schließt sie ein.
 - rain/river: zwei Türflächen tragen die Ausgangsnummer 3 mit verschiedenen Zielen, die Engine nimmt immer die erste. Was das Original tut, ist nicht geprüft.
-- Feuerdämon: Auftauchen, Feuerbälle, Block und Imps rufen fehlen, er wehrt sich nicht (0x457970, Funktion 301).
-- Angriffsklick auf den Dämon läuft nicht an eine erreichbare Seite des Beckens.
-- gno/gnostair: die Truhe im unteren Stock ist nicht erreichbar.
-- gno/gotolift: ein Imp ist für den Autopiloten nicht erreichbar, der Raum lässt sich trotzdem verlassen.
-- Funktion 161 (`create_char_from_preset`) fehlt, gno/gnolast braucht sie vermutlich.
-- Funktion 207 ohne den sichtbaren Effekt, 248 (Einblendung des erhaltenen Gegenstands) fehlt.
-- winter/turt Ausgang 1 zeigt auf den fehlenden Raum winter/inturt. `load_room` wirft dafür (belegt durch die Wegsuche des Tests), im Spiel fängt das beim Raumwechsel niemand: vermutlich beendet sich das Spiel. Was das Original tut, ist nicht geprüft.
+- Feuerdämon: die Abwehr gegen Wurfgeschosse (`dbdefend`) fehlt.
+
+## Fehlender Raum winter/inturt (Karte #3501)
+
+winter/turt Ausgang 1 führt nach winter/inturt. Den Raum gibt es nicht; `levels.sct` hat für ihn Wort 12 des Raumsatzes (Byte 0x30) auf 2, nach dem Fehlertext der Exe "Tagged As Deleted In 'Levels.c'". Die Vermutung, das Spiel beende sich, war falsch: `GameSession::tick` fing den Fehler schon ab. Nur lief vorher das Abschlussskript des alten Raums (in winter/turt zählt es den Raumzustand hoch).
+
+Das Original (belegt, GOG 1.23): `load_scene` (0x4fec80) baut den Pfad der PAK und ruft 0x4fdd40; solange sich die Datei nicht öffnen lässt, steht "Please insert Silver CD" auf dem Schirm, ESC beendet das Programm (0x4a93d0). Die Ausgangslogik (0x4aa560, 0x4ab9c0) prüft das Ziel nicht.
+
+Hier (eigene Regel, weil das Spiel nicht enden soll): fehlt die PAK des Zielraums, bleibt es beim laufenden Raum, noch vor dessen Abschlussskript, mit einer Zeile im Protokoll. Test `game_missing_room`.

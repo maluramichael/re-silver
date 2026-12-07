@@ -22,6 +22,8 @@ go gno/screen6
 free
 # Der Dämon aus dem Becken, danach kommen Professor, Herzog und Rebellen; der Herzog zieht weiter.
 # Der Dämon schwebt über dem Becken: vom Rand an seiner Seite aus reicht das Schwert.
+# Seine Feuerbälle nehmen mehr als ein Drittel auf einmal, David kommt angeschlagen an und weicht nicht aus.
+heal full
 walk 100 625 7800
 bot on
 free
@@ -32,6 +34,7 @@ attack fdemonb
 bot on
 look
 state gno/gnolib1 3 30000
+heal off
 bot off
 free
 look
