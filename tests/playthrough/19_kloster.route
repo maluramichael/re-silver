@@ -1,0 +1,45 @@
+# Kloster: durch den Sumpf zur Höhle der Mönche.
+bot on
+go verdante/monkcave
+free 9000
+wait 600
+free 9000
+look
+# Der Mönch schickt David nach Gno (setzt gno/entrance auf Zustand 5).
+talk nmedmonk
+free 9000
+state gno/entrance 5 600
+go monarea/location
+free 6000
+travel gno/entrance
+free 20000
+wait 1200
+free 20000
+look
+# Der Professor und Whittle geben die Kräuter (Gegenstand 105) für die Trance.
+talk nwhittle
+free 20000
+have 105
+look
+travel verdante/davhouse
+free 6000
+go verdante/monkcave
+free 9000
+wait 300
+free 9000
+talk nmedmonk
+free 9000
+look
+# Rückblende: in der Galerie der Schlüssel zur Mühle (61).
+free 9000
+go monarea/gallery2
+free 9000
+wait 900
+free 9000
+look
+# Reuben lässt den Schlüssel fallen; mit ihm im Rucksack endet die Rückblende in der Höhle der Mönche.
+take 61
+room verdante/monkcave 6000
+free 20000
+have 61
+look

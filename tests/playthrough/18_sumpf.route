@@ -1,0 +1,19 @@
+travel verdante/davhouse
+free 6000
+bot on
+go verdante/firetree
+free 6000
+look
+door 1
+wait 100
+free 6000
+go verdante/swamp3
+free 9000
+wait 600
+free 9000
+look
+loot
+wait 300
+free 9000
+have 60
+look

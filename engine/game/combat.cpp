@@ -1102,6 +1102,9 @@ bool CombatSystem::script_call(uint32_t function, const int32_t* args, size_t ar
         case 226:  // fn_226(Figur, Angriffscode, Länge): Hieb in Blickrichtung (0x4a17a0), Opcode 12 der Befehlslisten
             if (fa(f, a) && argc >= 2) start_attack(*f, *a, args[1], 0, false, Vec3());
             return true;
+        // 179(Figur, Lage): Blitz an der Lage, dann stirbt sie wie bei 234 (0x49fa90); monarea/gallery2 lässt so
+        // Reuben den Schlüssel 61 fallen. Der Effekt fehlt.
+        case 179:
         case 234:  // fn_234(Figur): sie stirbt (0x4ca130: Lebenspunkte 0, Todesroutine), rain/temple erlöst so nmuscles
             if (fa(f, a) && !a->dead) {
                 set_hp(*a, 0);
