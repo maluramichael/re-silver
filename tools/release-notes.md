@@ -2,12 +2,12 @@ Test build. No compiler needed, but you need your own copy of Silver.
 
 ## What's new
 
-- Window, borderless fullscreen and exclusive fullscreen. Alt+Enter switches between window and fullscreen, and the choice is remembered.
-- Sharp integer scaling: the 640x480 picture is enlarged by a whole factor where that fits, with blurred or black borders around it (`skalierung` and `raender` in `silver.ini`).
-- The window size adapts to your screen and is no longer blurred by Windows display scaling.
-- While you play, the mouse stays inside the picture. Menus, Alt+Tab and minimizing release it.
-- Only one mouse pointer instead of the Windows pointer on top of the game's own.
-- Reinstall over an older version to update; save games are kept.
+- A launcher with every setting: window mode, scaling, controls, sound, intro movies, developer switches. The shortcuts open it.
+- Walking and running at the original speed.
+- The intro movies are skipped by default (switch it off in the launcher).
+- More of the game works: enemy waves and wandering enemies, the final battles up to the credits, locked chests, story items at doors, the chronicler, companions returning to the camp, blue orbs of enemies, the ferry to Deadgate, special attacks, ammunition for ranged weapons.
+- Developer tools in the launcher: fast forward, headless runs, screenshots at a fixed tick, snapshots, an autopilot that clicks through dialogs.
+- Fixed: the apple in Grandfather's house can be picked up, chests stay closed until opened, the uninstaller removes itself.
 
 ## What you need
 
@@ -19,7 +19,7 @@ Test build. No compiler needed, but you need your own copy of Silver.
 1. Download `re-silver-setup.exe` below and run it. Windows may show "Windows protected your PC" because the file is not signed: click "More info", then "Run anyway".
 2. The setup looks for a GOG installation of Silver. If it doesn't find yours, click "Browse..." and choose the folder that contains `silver.exe` and the `silver` subfolder.
 3. Click "Install". re-silver goes to `%LOCALAPPDATA%\Programs\re-silver`, for your user only, no admin rights. Your Silver installation is only read, never changed.
-4. Start "re-silver" from the Start menu or the desktop shortcut.
+4. Start "re-silver" from the Start menu or the desktop shortcut and press Play in the launcher.
 
 ![Setup with a GOG installation found](https://raw.githubusercontent.com/maluramichael/re-silver/master/docs/images/setup.png)
 
@@ -34,4 +34,4 @@ If your copy of Silver is a version the setup doesn't know, it shows two hashes 
 - Uninstall through Windows "Installed apps" or the "Uninstall" button in the setup. Save games are kept.
 - If the setup says your version is unknown, please open an issue with the two SHA256 values it shows. The setup log is `%TEMP%\re-silver-setup.log`.
 
-What works and what is still missing: see the [README](https://github.com/maluramichael/re-silver#status).
+A complete playthrough from start to credits has not been verified yet. What works and what is still missing: see the [README](https://github.com/maluramichael/re-silver#status).
