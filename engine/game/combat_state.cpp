@@ -15,7 +15,7 @@ namespace {
 
 // 2: zweites Leben, 3: angehaltene Gegner (201), 4: Feuerdämon bleibt am Platz, 5: Liste aus, 6: Feuerdämon kämpft, 133
 // läuft
-constexpr uint32_t kCombatStateVersion = 12;  // 7: Fighter::behaviour, 8: Geschosse, Schussziel, 9: Sprünge
+constexpr uint32_t kCombatStateVersion = 13;  // 7: Fighter::behaviour, 8: Geschosse, Schussziel, 9: Sprünge
 
 class Out {
 public:
@@ -156,6 +156,12 @@ void CombatSystem::write_state(std::vector<uint8_t>& out) const {
         o.i64(p.blast_at[i]), o.f32(p.blast_pos[i].x), o.f32(p.blast_pos[i].y), o.f32(p.blast_pos[i].z);
     o.f32(p.goal.x), o.f32(p.goal.y), o.f32(p.goal.z);
     o.b(p.second), o.b(p.hit);
+    // Fassung 13: fplguebos.
+    const PlagueRun& g = plague_;
+    for (int32_t v : {g.handle, g.state, g.wave, g.generator, g.count, g.lists[0], g.lists[1], g.lists[2]}) o.i32(v);
+    o.i64(g.since);
+    o.u32(uint32_t(g.points.size()));
+    for (const Vec3& v : g.points) o.f32(v.x), o.f32(v.y), o.f32(v.z);
 }
 
 void CombatSystem::read_state(ByteView view, bool apply) {
@@ -287,6 +293,17 @@ void CombatSystem::read_state(ByteView view, bool apply) {
         if (apoc.set < 0 || apoc.set > 2 || apoc.index < 0 || apoc.index > 4 || apoc.hole < 0 || apoc.hole > 4)
             throw std::runtime_error("Kampf im Spielstand: apocalypse außerhalb seiner Tabellen");
     }
+    PlagueRun plague;
+    if (version >= 13) {
+        for (int32_t* v : {&plague.handle, &plague.state, &plague.wave, &plague.generator, &plague.count,
+                           &plague.lists[0], &plague.lists[1], &plague.lists[2]})
+            *v = in.i32();
+        plague.since = in.i64();
+        plague.points.resize(in.count(12));
+        for (Vec3& v : plague.points) v.x = in.f32(), v.y = in.f32(), v.z = in.f32();
+        if (plague.wave < 0 || plague.wave > 4 || plague.count < 0 || plague.count > 64)
+            throw std::runtime_error("Kampf im Spielstand: fplguebos außerhalb seiner Grenzen");
+    }
     if (in.remaining() != 0) throw std::runtime_error("Kampf im Spielstand: Daten hinter dem Zustand");
     if (!apply) return;
     rng_ = rng;
@@ -297,6 +314,7 @@ void CombatSystem::read_state(ByteView view, bool apply) {
     rend_ = r;
     drake_ = drake;
     apoc_ = apoc;
+    plague_ = plague;
     sweep_ = sweep, sweep_wait_ = sweep_wait;
     shots_ = std::move(shots);
     next_shot_ = next_shot;

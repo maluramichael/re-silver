@@ -135,6 +135,7 @@ void CombatSystem::attach(GameSession& session) {
     rend_ = {};
     drake_ = {};
     apoc_ = {};
+    plague_ = {};
     sweep_ = 0;
     level_up_until_ = 0;
 }
@@ -402,6 +403,7 @@ void CombatSystem::room_entered() {
     if (rend_.handle && !actor(rend_.handle)) rend_ = {};
     if (drake_.handle && !actor(drake_.handle)) drake_ = {}, thaw();
     if (apoc_.handle && !actor(apoc_.handle)) apoc_ = {};
+    if (plague_.handle && !actor(plague_.handle)) plague_ = {};
     sweep_ = 0;
     shots_.clear();
     for (auto it = fighters_.begin(); it != fighters_.end();) {
@@ -857,7 +859,8 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
     DamageResult r;
     // Jeder Treffer zählt für das offene Fenster des Eisdrachen, auch ein wirkungsloser.
     if (va.handle == drake_.handle && va.handle != boss_.handle) drake_.hit = true;
-    if (va.dead || va.gone || va.handle == boss_.handle || demon_untouchable(va.handle) || teleporting(v) || frozen(v))
+    if (va.dead || va.gone || va.handle == boss_.handle || demon_untouchable(va.handle) || teleporting(v) ||
+        frozen(v) || plague_untouchable(va.handle))
         return r;
     if (va.handle == apoc_.handle) apoc_.hit = true;  // bricht den laufenden Angriff ab
     r.valid = true;
@@ -896,7 +899,7 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
     // Endgegner nicht: ihr Auftritt beginnt erst mit fn_2 (combat_boss.cpp).
     const bool rend = va.handle == rend_.handle;
     if (!v.ai && !v.forced && !(v.type & kTypeSparring) && side(va.handle) == Side::Foe && !boss_kind(v) && !rend &&
-        va.handle != drake_.handle && va.handle != apoc_.handle && v.enemy_type != 212)
+        va.handle != drake_.handle && va.handle != apoc_.handle && !plague_busy(va.handle) && v.enemy_type != 212)
         v.ai = true;
     if (v.ai && !v.forced && !v.target && aa) v.target = source;
     if (hp <= 0) {
@@ -904,6 +907,7 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
         r.killed = va.dead;
         return r;
     }
+    if (va.handle == plague_.handle && code >= 20) return r;  // Merker 0x10000
     if (rend) {
         if (!animate || !rend_stunned(va.handle) || code >= 20) return r;
         rend_.flinched = true;  // beendet die Betäubung
@@ -1089,7 +1093,7 @@ void CombatSystem::tick() {
         } else {
             teleport_tick(f, *a);
             if (f.tele_state < 6 && !f.halted && a->handle != demon_.handle && !rend_busy(a->handle) &&
-                (f.forced || f.ai) && now >= f.next_think) {
+                !plague_busy(a->handle) && (f.forced || f.ai) && now >= f.next_think) {
                 think(f, *a);
                 f.next_think = now + kThinkTicks;
             }
@@ -1116,6 +1120,7 @@ void CombatSystem::tick() {
     ice_dragon_tick();
     drake_tick();
     apoc_tick();
+    plague_tick();
     sweep_tick();
 }
 
@@ -1264,8 +1269,9 @@ bool CombatSystem::script_call(uint32_t function, const int32_t* args, size_t ar
             else
                 ice_dragon_start(*f, *a);
             return true;
-        case 262:  // set_char_state_param(Figur, Modul, Feld, Wert), 0x4522f0: hier nur die Sprungplätze (Modul 2)
-            return fa(f, a) && argc >= 4 && args[1] == 2 && teleport_param(*f, args[2], args[3]);
+        case 262:  // set_char_state_param(Figur, Modul, Feld, Wert), 0x4522f0: hier nur Modul 2
+            return fa(f, a) && argc >= 4 && args[1] == 2 &&
+                   (plague_param(*f, args[2], args[3]) || teleport_param(*f, args[2], args[3]));
         case 301:
             if (argc >= 1) demon_appear(args[0]);
             return true;

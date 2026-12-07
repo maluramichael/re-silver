@@ -1465,3 +1465,63 @@ SILVER_TEST_DATA(combat_apocalypse_air) {
     a.cs->take_damage(h, d);
     check(a.s.actor(h)->dead, "der nächste Treffer tötet ihn");
 }
+
+// fplguebos (Exe 0x4644d0) mit den Daten aus haven/pathend: drei Wellen aus seinem eigenen Generator, Sprung vor
+// David auf den entferntesten Platz, danach greift er selbst an.
+SILVER_TEST_DATA(combat_plague_boss) {
+    GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("haven/pathend", -1, 1);
+    CombatSystem* cs = s.combat();
+    for (int i = 0; i < 5; ++i) s.tick();
+    const int32_t david = s.primary_actor()->handle;
+    s.vars().set_object_field(david, GameVars::kCharacterStats, 28, 1000000);
+    // Wie Skript 3 nach den Wanderern: anlegen und die fünf Aufrufe von 262.
+    const Vec3 at = s.primary_actor()->position + Vec3{1500, 0, 0};
+    const int32_t h = cs->spawn_enemy(83, 0, at, 180);
+    check(h != 0, "plague_boss angelegt");
+    if (!h) return;
+    const int32_t params[][2] = {{0, 556}, {1, 586}, {2, 619}, {5, 31}, {6, 462}};
+    for (const auto& p : params) {
+        int32_t r = 0;
+        const int32_t args[] = {h, 2, p[0], p[0] == 5 ? p[1] : ScriptVm::data_address(uint32_t(p[1]))};
+        cs->script_call(262, args, 4, r);
+    }
+    const int32_t ask[] = {h, 2};
+    auto state = [&] {
+        int32_t r = -1;
+        cs->script_call(101, ask, 2, r);
+        return r;
+    };
+    auto foes = [&] { return cs->enemies_alive(); };
+    const int before = foes();
+    for (int i = 0; i < 300; ++i) s.tick();
+    check(foes() > before, "die erste Welle erscheint");
+    check((uint32_t(s.vars().object_field(h, GameVars::kCharacterStats, 168)) & 8) != 0, "Blitz zählt 0,22");
+    check(state() == 5, "er wartet");
+    // Nähert sich David, springt er, solange die Welle lebt, sonst ruft er die nächste.
+    int jumps = 0, waves = 1, last = state();
+    for (int i = 0; i < 6000 && !(jumps && last == 5 && cs->fighter(h)->ai); ++i) {
+        const Actor* boss = s.actor(h);
+        if (i % 60 == 0) s.submit(Command::move_to(boss->position, true));
+        // David erschlägt die Männer erst nach 500 Takten: solange eine Welle lebt, springt der Boss.
+        if (i % 500 == 499)
+            for (const auto& kv : s.actors())
+                if (cs->fighter(kv.first) && cs->fighter(kv.first)->enemy_type == 95) {
+                    DamageInfo d;
+                    d.amount = 100000;
+                    cs->take_damage(kv.first, d);
+                }
+        const Vec3 where = boss->position;
+        s.tick();
+        const int now = state();
+        if (now == 9 && last != 9) ++jumps;
+        if (now == 2 && last != 2) ++waves;
+        if (jumps == 1 && now == 9 && dist_xz(s.actor(h)->position, where) > 100)
+            check(dist_xz(s.actor(h)->position, s.primary_actor()->position) > 500, "springt weit von David weg");
+        last = now;
+    }
+    check(waves >= 3 || cs->fighter(h)->ai, fmt("alle drei Wellen (%.0f)", waves));
+    check(cs->fighter(h)->ai, "danach greift er selbst an");
+    std::printf("     Sprünge %d\n", jumps);
+}

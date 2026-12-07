@@ -335,6 +335,11 @@ private:
     void freeze_companion();
     bool frozen(const Fighter& f) const;
     void thaw();
+    // fplguebos (engine/game/combat_plague.cpp): 262 mit Modul 2; solange er ruft, ruht die KI der Engine.
+    bool plague_param(Fighter& f, int32_t key, int32_t value);
+    bool plague_busy(int32_t handle) const;
+    bool plague_untouchable(int32_t handle) const;
+    void plague_tick();
     // Luftangriffe von apocalypse (engine/game/combat_apoc.cpp).
     void apoc_start(Fighter& f, Actor& a, bool second_life);
     void apoc_tick();
@@ -420,6 +425,14 @@ private:
         bool second = false, hit = false;
     };
     ApocRun apoc_;
+    struct PlagueRun {
+        int32_t handle = 0;  // Figur mit KI-Art 12, 0 keine
+        int32_t state = 0, wave = 0, generator = 0, count = 0;
+        std::vector<Vec3> points;  // Sprungplätze
+        int32_t lists[3] = {};     // Wellenprogramme (Datenadressen des Raumskripts)
+        int64_t since = 0;
+    };
+    PlagueRun plague_;
     int32_t sweep_ = 0;           // 133 läuft: Takte ohne Gegner, bis es endet; 0 aus
     int32_t sweep_wait_ = 0;      // Takte bis zum nächsten Tod
     int64_t level_up_until_ = 0;  // nicht im Spielstand: das Skript sperrt solange die Eingabe

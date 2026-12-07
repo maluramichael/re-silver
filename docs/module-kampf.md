@@ -401,13 +401,28 @@ Nicht gebaut: die Reaktionen der Helden im Auftritt, der Eisregen beim Brüllen 
 
 Durchspiel-Route 16_palast: ein Feuerzauber, weil Klingen nur im Fenster wirken und das Fenster nur bei Abstand kommt. Spielstand: Kampfzustand 11. Test `combat_ice_dragon`.
 
+## fplguebos, Art 12 (Karte 3583)
+
+haven/pathend legt ihn mit 151 an (Typ 83) und gibt ihm mit 262 an das Verhaltensmodul 2 drei Wellenprogramme (Felder 0 bis 2) und 31 Sprungplätze (Felder 5 und 6). Umsetzung `engine/game/combat_plague.cpp`, Test `combat_plague_boss`.
+
+Belegt an der Exe (KI-Funktion `0x4644d0`, Modul 3 = `0x466eb0`) und an den Raumdaten:
+
+- Jede Welle ist ein Feindgenerator (2, dann 3, dann 4 `fplguemen`), die Figur spielt dazu Animation 91. Modul 3 ruht erst, wenn alle Männer erschienen und tot sind (`0x4c67d0`, Zustand 5).
+- Kommt ihm ein Held näher als 850 oder fliegt ein Geschoss auf ihn zu, ruft er die nächste Welle, wenn Modul 3 ruht; sonst springt er: Animation 26, 80 Takte unverwundbar, dann steht er auf dem Platz, dessen nächster Held am weitesten weg ist (`0x464b50`), um 180 Grad gedreht.
+- Blitz zählt bei ihm 0,22, er zuckt nur auf Drehhiebe.
+
+Nicht belegt oder anders: Nach der dritten Welle kämpft er mit der KI der Engine. Das Skript legt ihn auf y = 1420 an, der Boden liegt bei -62; er wird beim Start auf den Boden gestellt (Annahme: im Original fällt er).
+
+Nicht gebaut: Animationstempo (75000/65536 zu Beginn, nach einem Sprung Lebensanteil mal 1,2 plus 0,2) und der Sprung, wenn er länger als 160 Takte im Trefferzustand hängt.
+
+Folge für das Spielen: Die Wanderer des Raums belegen Gegnerplätze (höchstens acht). Solange die nächste Welle keinen Platz hat, springt er nur. Die Route `25_grabung` erschlägt deshalb drei Golems und wirft einen Feuerzauber auf die Männer.
+
 ## Noch nicht nachgebaute KI-Arten (Karte 3583)
 
 Diese Figuren kämpfen mit der eigenen KI der Engine. Die Stichworte stammen aus dem Dekompilat (GOG 1.23), nichts davon ist am laufenden Original oder mit einem Test geprüft. Für jede fehlen noch Unterfunktionen, Schadenssätze oder Element-Masken.
 
 | Art | Figur, Funktion | Gelesen |
 |---|---|---|
-| 12 | `fplguebos`, `0x4644d0` | läuft Bahnen aus 262 (Felder 0 bis 2) ab; näher als 850 oder bei einem Geschoss springt er an den Platz aus Feld 6; sein Animationstempo folgt dem Lebensanteil (mal 1,2 plus 0,2) |
 | 13 | `fsamnimp`, `0x4668d0` | weicht aus, wenn der Held näher als 500 ist; sucht alle 100 Takte einen toten Imp, geht hin und belebt ihn (Animation 96) |
 | 8 | `fratgod`, `ftarasqu`, `0x4697c0` | Zyklus aus Zaubern und Fenstern, in denen die Element-Masken wechseln |
 | 10 | `ffirel`, `0x45a460` | nicht ausgewertet |
