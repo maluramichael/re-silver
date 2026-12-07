@@ -228,32 +228,27 @@ void Story::change_scene(const SceneChange& c) {
              c.why.c_str(), c.set_state ? "" : "bleibt ", c.set_state ? c.state : 0);
 }
 
-// 193 send_char_to_scene(figur, gebiet, raum, n), vermutet: chains/cells schickt David mit char_exit_door(DAVID, 2)
-// durch einen Ausgang und sofort danach nach winter/palace33 (n = 65539 = 0x10003). Ein Held, der gerade zu einem
-// Ausgang geht, wechselt nach dem Ausgang in diesen Raum; sonst sofort (am Ende des Takts). n ist offen: das untere
-// Wort (3) ist weder in palace33 noch in boilarea ein Ausgang (beide haben 0 bis 2, Test story_explore); Ankunft
-// deshalb ohne Tür an der Ankunft des ersten Ausgangs (palace33 Skript 8 stellt David selbst auf). Figuren außer
-// den Helden verlassen den Raum nur (gno/screen6 schickt den Herzog nach boilarea; Figuren leben in der Engine je
-// Raumbesuch, der Zielraum legt sie selbst an).
+// 193 send_char_to_scene(figur, gebiet, raum, n), belegt an der Exe (0x4a1280 "modify_chars_exit_door"): ändert das
+// Ziel des Ausgangs, zu dem die Figur gerade geht; das untere Wort von n ist der Zielzustand wie bei 230 (0x7f3364,
+// 0 = bleibt). Den Raumwechsel löst jede Figur aus, die so durch die Tür geht (0x4abd50 läuft für alle Figuren):
+// gno/screen6 beendet die Szene, indem der Herzog hinausgeht, chains/cells schickt David nach winter/palace33.
 void Story::send_char(int32_t actor, const std::string& room, int32_t arrival) {
     Actor* a = s_.find(actor);
     if (!a) return;
-    if (!a->hero) {
-        if (a->pending_exit < 0) a->gone = true;
-        log_line("Takt %lld: %s nach %s geschickt (Figur verlässt den Raum)", (long long)s_.ticks(), a->id.c_str(),
-                 room.c_str());
-        return;
-    }
     SceneChange c;
     c.room = room;
     c.arrival = -1;
     c.entry_door = -1;
+    c.state = arrival & 0xffff;
+    c.set_state = c.state != 0;
     c.why = "193 send_char_to_scene (n " + std::to_string(arrival) + ")";
     if (a->pending_exit >= 0) {
         redirect_actor_ = actor;
         redirect_ = c;
-    } else {
+    } else if (a->hero) {
         change_scene(c);
+    } else {
+        a->gone = true;
     }
 }
 

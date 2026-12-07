@@ -310,10 +310,10 @@ void GameSession::finish_path(Actor& a) {
         const int e = a.pending_exit;
         a.pending_exit = -1;
         const RoomExit* ex = room_ ? room_->exit(e) : nullptr;
-        if (a.hero) {
-            if (story_->exit_redirected(a.handle)) {
-                // 193 send_char_to_scene: der Ausgang führt in den Raum aus dem Skript (game/story.h)
-            } else if (ex && !ex->target.empty() && pending_room_.empty()) {
+        if (story_->exit_redirected(a.handle)) {
+            // 193 send_char_to_scene: der Ausgang führt in den Raum aus dem Skript, auch für Nebenfiguren (story.h)
+        } else if (a.hero) {
+            if (ex && !ex->target.empty() && pending_room_.empty()) {
                 pending_room_ = ex->target;
                 pending_arrival_ = ex->target_exit;
             }
