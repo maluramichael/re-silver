@@ -791,11 +791,6 @@ int32_t GameApiImpl::get_num_of_enemies() {
 
 namespace {
 
-// create_enemy legt auch Freunde an (haven "hgrandad.", Chronist "nchronicl"): nach der Vorsilbe stehen sie in der
-// Helden- oder Nebenfigurenliste der Exe (0x48a4e0) und zählen nicht als Gegner (0x506700). Gegnertypen ohne Figur
-// heißen hier "gegner<n>" und bleiben Gegner.
-bool foe_by_name(const Actor& a) { return !a.prefix('h') && !a.prefix('n') && !a.prefix('b'); }
-
 // Figurnummer eines Gegners: Nummer aus charstat.sct plus zweites Argument von create_enemy. Beleg davhouse act2:
 // create_enemy(156, 0, ...) und (156, 3, ...) sind die beiden Grunts, auf die das Skript mit
 // is_char_handle_in_level(4128768) und (4128771) wartet (SGRUNT = 63 << 16, Test combat_handles).
@@ -813,7 +808,7 @@ int32_t GameApiImpl::create_enemy(int32_t enemy_type, int32_t id, int32_t positi
     const bool visible = !who.empty();
     if (!visible) who = "gegner" + std::to_string(enemy_type);
     Actor& a = s_.create_actor(who, pos, float(face), enemy_type);
-    a.enemy = foe_by_name(a);
+    a.enemy = true;
     set_enemy_handle(a, id);
     if (!visible) a.set = nullptr, a.stand_anim.clear(), a.anim.clear();
     Vec3 g;
@@ -832,7 +827,7 @@ int32_t GameApiImpl::create_enemy_through_door(int32_t enemy_type, int32_t id, i
     const bool through = s_.room_ && find_arrival(s_.room_->walk, door, arr);
     if (through) s_.room_->mesh.ground(arr.start, start);
     Actor& a = s_.create_actor(who, start, float(face), enemy_type);
-    a.enemy = foe_by_name(a);
+    a.enemy = true;
     set_enemy_handle(a, id);
     if (!visible) a.set = nullptr, a.stand_anim.clear(), a.anim.clear();
     if (through) s_.walk_to(a, arr.arrive);
