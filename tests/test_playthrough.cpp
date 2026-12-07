@@ -46,7 +46,9 @@ using silver::test::check;
 namespace {
 
 // Abschnitte in Spielreihenfolge (Dateien in tests/playthrough/).
-const char* const kSections[] = {"01_verdante", "02_dorf", "03_haven", "04_gno", "05_bibliothek", "06_keller", "07_sternwarte", "08_rain", "09_karte", "10_winter", "11_othias", "12_spruch", "13_faehre", "14_spires", "15_sumpf", "16_palast", "17_kanal", "18_tempel", "19_rattengott", "20_ventil", "21_kloster", "22_muehle", "23_chains", "24_deadgate", "25_grabung"};
+const char* const kSections[] = {"01_verdante", "02_dorf",       "03_haven", "04_gno",   "05_bibliothek",
+                                 "06_keller",   "07_sternwarte", "08_rain",  "09_karte", "10_winter",
+                                 "11_othias",   "12_spruch",     "13_faehre"};
 
 std::string num(long long n) {
     return std::to_string(n);
@@ -414,7 +416,14 @@ struct Player {
             return -1;
         };
         int last = frame();
-        if (!until([&] { const int now = frame(); const bool back = now < last; last = now; return back; }, 600))
+        if (!until(
+                [&] {
+                    const int now = frame();
+                    const bool back = now < last;
+                    last = now;
+                    return back;
+                },
+                600))
             return fail("die Glocke schwingt nicht");
         for (int i = 0; i < delay; ++i) tick();
         s.story().click_zone(18);

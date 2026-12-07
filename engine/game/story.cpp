@@ -258,7 +258,6 @@ void Story::click_zone(int type) {
     log_line("Takt %lld: Klickfläche %d (global_zone_type)", (long long)s_.ticks(), type);
 }
 
-
 // 203/204: die Spielvariable MovieActive ist 1, solange der Film läuft (outro/e_cori_1, e_room_2, e_throne warten
 // auf !MovieActive). Die Logik steht währenddessen (Story::waiting).
 void Story::play_movie(const std::string& rel) {

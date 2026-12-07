@@ -66,8 +66,7 @@ int32_t GameApiImpl::fn_193(int32_t char_ptr, int32_t zone, int32_t room, int32_
 int32_t GameApiImpl::fn_113(int32_t zone, int32_t room, int32_t exit, int32_t flags) {
     handled(113);
     const std::string key = room_key(zone, room);
-    if (exit >= 0 && exit < GameVars::kDoorCount)
-        s_.vars().set_scene_field(key, GameVars::door_field(exit), flags);
+    if (exit >= 0 && exit < GameVars::kDoorCount) s_.vars().set_scene_field(key, GameVars::door_field(exit), flags);
     log_line("Türmerker %s Ausgang %d = %d", key.c_str(), exit, flags);
     return 0;
 }

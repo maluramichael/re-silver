@@ -24,7 +24,9 @@ std::vector<const Actor*> GameSession::foes() const {
     return out;
 }
 
-bool GameSession::is_foe(const Actor& a) const { return combat_ ? combat_->list_of(a.handle) == 'f' : a.enemy; }
+bool GameSession::is_foe(const Actor& a) const {
+    return combat_ ? combat_->list_of(a.handle) == 'f' : a.enemy;
+}
 
 // 0x4fdc50: Weg vom ersten Helden der Liste zur Figur; ohne Helden gilt jede als erreichbar. Die Exe zählt außerdem
 // Gegner in Sonderzuständen immer als erreichbar (0x40000 und zwei Felder, gesetzt von einzelnen Endgegner-Auftritten
