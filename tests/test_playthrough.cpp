@@ -48,7 +48,7 @@ namespace {
 // Abschnitte in Spielreihenfolge (Dateien in tests/playthrough/).
 const char* const kSections[] = {"01_verdante", "02_dorf", "03_haven", "04_gno", "05_bibliothek", "06_keller",
                                  "07_sternwarte", "08_rain", "09_karte", "10_kanal", "11_tempel", "12_rattengott", "13_faehre", "14_winter",
-                                 "15_muehle"};
+                                 "15_othias", "16_ventil"};
 
 std::string num(long long n) { return std::to_string(n); }
 
@@ -407,6 +407,7 @@ struct Player {
         }
         if (verb == "door") {  // einmal auf den Ausgang klicken, ohne Raumwechsel zu verlangen
             if (!until_free()) return false;
+            items.try_unlock(s, n);  // wie der Klick: mit dem Schlüssel im Rucksack geht die Tür auf
             s.submit(Command::use_exit(n, true));
             tick();
             return true;
@@ -449,6 +450,20 @@ struct Player {
                 },
                 max_or(b, 6000));
         }
+        if (verb == "cast") {  // Kugel <a> ausrüsten und Fernzauber auf die Figur <b>, bis sie tot oder weg ist
+            const Actor* t = find_actor(b);
+            if (!t) return fail("keine Figur " + b);
+            const int32_t h = t->handle;
+            s.submit(Command::select_orb(n));
+            return until(
+                [&] {
+                    const Actor* x = s.actor(h);
+                    if (!x || x->dead) return true;
+                    if (free_now() && ap.n % 30 == 0) s.submit(Command::cast(false, h));
+                    return false;
+                },
+                max_or(c, 6000));
+        }
         if (verb == "bot") return ap.fight = a == "on", true;  // kämpft nebenbei, solange spätere Befehle warten
         if (verb == "travel") return travel(a);
         if (verb == "have") return party_item(n, nullptr) != nullptr || fail("Gegenstand " + a + " fehlt");
@@ -481,7 +496,7 @@ struct Player {
             const Actor& a = kv.second;
             std::printf("       %s %s%s%s bei %.0f %.0f %.0f, HP %d/%d%s%s%s\n", a.hero ? "Held" : "Figur", a.id.c_str(),
                         a.enemy ? " (Gegner)" : "", s.hidden(kv.first) ? " (unsichtbar)" : "", a.position.x, a.position.y,
-                        a.position.z, int(a.hp), int(a.hp_max), a.dead ? " tot" : "", a.path.empty() ? "" : " läuft",
+                        a.position.z, int(a.hp), int(a.hp_max), a.dead ? " tot" : "", a.path.empty() ? "" : (" läuft nach " + num((long long)a.path.back().x) + " " + num((long long)a.path.back().z) + " (" + num(a.path.size()) + ")").c_str(),
                         !a.hero && s.can_talk(kv.first) ? " ansprechbar" : "");
             const Fighter* f = s.combat() ? s.combat()->fighter(kv.first) : nullptr;
             if (f && a.hero)

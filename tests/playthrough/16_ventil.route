@@ -1,0 +1,24 @@
+# Ventil (Gegenstand 98) aus adesew01, in adesew02 erst die Skaven und die Brut aus den Türen, dann am Rad
+# (Klickfläche 18) das Wasser ablassen. Das zeigt eine Zwischenszene im Palast und schaltet cld_rd_3 auf Variante 1:
+# der Turm des Thadeus ist damit zu Fuß erreichbar.
+# Hilfe: heal on wie in 10_kanal.
+heal on
+bot on
+travel rain/to_dock
+free 6000
+go rain/adesew01
+take 98
+go rain/adesew02
+wait 2500
+free
+zone 18
+room palace/s_throne 6000
+free 20000
+go rain/cld_rd_3
+free 6000
+# Ohne Kampfhilfe: die Schützen oben sind nicht erreichbar, der Kampf-Bot bliebe stehen.
+bot off
+go rain/wizard
+free 9000
+look
+heal off
