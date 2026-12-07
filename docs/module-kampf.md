@@ -66,7 +66,7 @@ Weitere Belege aus derselben Übung: `fn_55(Figur, 26)` ist Ausweichen ("dodge")
 
 ### Seiten und Übungskampf
 
-`set_char_type` (15) setzt die Seite. Belegte Werte: 8 Feinde (burntedg, metleft), 131072 vorher friedlich (outertav, libarea1), 4 David nach dem Übungskampf, 0x04000008 Großvater und 0x04000004 David im Übungskampf, 0x00620004 Großvater danach. Deutung (vermutet): Bit 8 Feind, Bit 4 Held oder Verbündeter, 131072 neutral, 0x04000000 Übung. Eigene Regel: im Übungskampf (beide mit 0x04000000) fallen die Lebenspunkte nicht unter 1. Ohne Typ: Helden der Gruppe Heldenseite, Gegner mit Vorsilbe `f` Feinde, alle anderen neutral (der Großvater `hgrandad.` ist bis zum Übungskampf kein Feind).
+`set_char_type` (15) setzt die Seite. Belegte Werte: 8 Feinde (burntedg, metleft), 131072 vorher friedlich (outertav, libarea1), 4 David nach dem Übungskampf, 0x04000008 Großvater und 0x04000004 David im Übungskampf, 0x00620004 Großvater danach. Deutung (vermutet): Bit 8 Feind, Bit 4 Held oder Verbündeter, 131072 neutral. Belegt (Exe `0x4bb3a0`, Karte 3500): trägt der Getroffene 0x04000000, bucht die Exe keinen Schaden, im Übungskampf verliert also niemand Lebenspunkte. Ohne Typ: Helden der Gruppe Heldenseite, Gegner mit Vorsilbe `f` Feinde, alle anderen neutral (der Großvater `hgrandad.` ist bis zum Übungskampf kein Feind).
 
 ## Skriptfunktionen
 
@@ -179,7 +179,7 @@ Eine Quelle der Wahrheit für Leben und Tod (Zusammenführung 02.12.2026, eigene
 
 - Lebenspunkte stehen in `Actor::hp`/`hp_max` (Kampf, Magie, Gegenstände, HUD lesen und schreiben dort). Für die Skripte gespiegelt im Objektfeld `character_stats_p` + 28. Der Kampf gleicht in jedem Takt ab: hat ein Skript das Feld seit dem letzten Abgleich gesetzt (`Fighter::hp_seen`, aftastep "gamevar HP = int 8"), gilt der Wert des Skripts, sonst gilt `Actor::hp`.
 - Magie (Mana) führt `MagicSystem` allein in `Actor::mp`/`mp_max` (Kosten, Erholung `rules::magic_regen`); der Kampf hat keine eigene Magie mehr (vorher doppelte Erholung, Test `magic_cost`: 5 Punkte in 5 s).
-- `apply_damage`/`apply_heal` (`game/damage.h`) gehen an `CombatSystem::take_damage`/`heal`. Ein Zaubertreffer zählt wie ein Hieb (`book_damage`): Merker `character_combat_p` + 60, Trefferzähler, Ereignis `Hit`, der Getroffene wird aufmerksam (`alarmed`, ein angehaltener Feind wacht auf, die KI nimmt den Zaubernden als Ziel), Trefferanimation, Übungskampf nicht tödlich.
+- `apply_damage`/`apply_heal` (`game/damage.h`) gehen an `CombatSystem::take_damage`/`heal`. Ein Zaubertreffer zählt wie ein Hieb (`book_damage`): Merker `character_combat_p` + 60, Trefferzähler, Ereignis `Hit`, der Getroffene wird aufmerksam (`alarmed`, ein angehaltener Feind wacht auf, die KI nimmt den Zaubernden als Ziel), Trefferanimation, im Übungskampf ohne Verlust.
 - Tod nur über `CombatSystem::kill` (Todesanimation, Liegezeit, Raum verlassen; Helden: nächster wird primär, alle tot: `party_dead`). Fallen die Lebenspunkte ohne Treffer auf 0 (Skript, Gegenstand), stirbt die Figur im nächsten Takt auf demselben Weg. `is_defeated` und `MagicSystem::defeated` lesen `Actor::dead`. Die eigene Todesanimation der Magie bleibt nur für Sessions mit fremdem `CombatSink`.
 
 Folgen für die Tests: Erwartungen, die vorher auf Platzhalterwerten standen, folgen jetzt den echten Figurenwerten aus `engine/gamedata` (David HP 96, MAGIC 37); die Regeln selbst sind unverändert. `magic_area_hits_many` (3 von 4 Grunts getroffen, der außerhalb unversehrt, Besiegter verlässt den Raum), `magic_heal` (David 96 - 50 + 30 = 76) und `magic_cost` laufen wieder.
@@ -220,7 +220,7 @@ Belegt: Angriffscodes 28 bis 31 und 16/17 mit Plätzen und Übungen; der Übungs
 
 Vermutet: Trefferbild aus Wort 5 (Gegenprobe am Schwertknoten); Bedeutung der Typ-Bits; Rückhand = Drehhieb; Bedeutung von `fn_1`, `fn_2`, `fn_19`, `fn_25`, `fn_47`, `fn_92`, `fn_214`, `freeze_enemy`, `char_attack`; Trefferanimationen nach Richtung; Töne nach Dateinamen; Waffe an Knoten 39.
 
-Eigene Regeln: Reichweiten und Winkel, alle Formeln aus `rules.h`, KI-Zahlen, Übungskampf nicht tödlich, Liegezeit, Gestenschwellen, moderne Belegung, ein Weg für Schaden und Tod (Zaubertreffer wie Hiebe), zerbrochener Schild verschwindet, 2 s bis Game Over.
+Eigene Regeln: Reichweiten und Winkel, alle Formeln aus `rules.h`, KI-Zahlen, Liegezeit, Gestenschwellen, moderne Belegung, ein Weg für Schaden und Tod (Zaubertreffer wie Hiebe), zerbrochener Schild verschwindet, 2 s bis Game Over.
 
 Offen: Gruppe der Angriffstabelle je Waffe; Wörter 3, 7 bis 9 der Angriffssätze; `play_char_ai_script` und die KI-Tabellen der Gegner außer Schlüssel 7; Abstand zwischen Figuren; ob das Eingabesystem 2 die Eingabe sperrt; ob Leichen liegen bleiben; Spezialangriffe der Helden (Ausrüstung im Platz "Spezial", `ItemSystem`, noch nicht an den Kampf angebunden); Fernkampf der Helden braucht Munition (`ItemSystem::consume_ammo`, nicht angebunden); Lauf auf dem XP-Testrechner (in der Werkstatt).
 

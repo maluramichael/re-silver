@@ -58,8 +58,8 @@ constexpr int32_t kDodge = 26;
 // Seite im Kampf aus set_char_type (15) bzw. der Vorsilbe des Gegnertyps (f Feind, n neutral, h Freund).
 // Belegt als Werte: 4 David nach dem Übungskampf, 8 Feinde (burntedg, metleft), 131072 neutral (libarea1,
 // outertav "pirate_captain" vor dem Kampf), 67108872 = 0x04000008 Großvater und 67108868 = 0x04000004 David im
-// Übungskampf. Bedeutung der Bits vermutet: 8 Feind, 4 Held/Verbündeter, 131072 neutral, 0x04000000 Übung (nicht
-// tödlich).
+// Übungskampf. Bedeutung der Bits vermutet: 8 Feind, 4 Held/Verbündeter, 131072 neutral. Belegt: 0x04000000 Übung
+// (Treffer kosten nichts).
 enum class Side : uint8_t { Neutral, Hero, Foe };
 constexpr int32_t kTypeHero = 4;
 constexpr int32_t kTypeFoe = 8;

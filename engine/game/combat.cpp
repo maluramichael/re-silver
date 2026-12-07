@@ -746,8 +746,8 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
     int hp = va.hp - amount;
     Fighter* att = source ? get(source) : nullptr;
     Actor* aa = source ? actor(source) : nullptr;
-    // Übungskampf (beide mit 0x04000000): nicht tödlich (eigene Regel).
-    if (att && (v.type & kTypeSparring) && (att->type & kTypeSparring)) hp = std::max(1, hp);
+    // Übungskampf: wer mit 0x04000000 getroffen wird, verliert nichts (Exe 0x4bb3a0, Prüfung von Figur + 0x20).
+    if (v.type & kTypeSparring) hp = va.hp;
     hp = std::max(0, hp);
     r.dealt = va.hp - hp;
     set_hp(va, hp);
