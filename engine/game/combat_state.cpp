@@ -15,7 +15,7 @@ namespace {
 
 // 2: zweites Leben, 3: angehaltene Gegner (201), 4: Feuerdämon bleibt am Platz, 5: Liste aus, 6: Feuerdämon kämpft, 133
 // läuft
-constexpr uint32_t kCombatStateVersion = 11;  // 7: Fighter::behaviour, 8: Geschosse, Schussziel, 9: Sprünge
+constexpr uint32_t kCombatStateVersion = 12;  // 7: Fighter::behaviour, 8: Geschosse, Schussziel, 9: Sprünge
 
 class Out {
 public:
@@ -148,6 +148,14 @@ void CombatSystem::write_state(std::vector<uint8_t>& out) const {
     o.u32(iced);
     for (const auto& kv : fighters_)
         if (kv.second.frozen_until) o.i32(kv.first), o.i64(kv.second.frozen_until);
+    // Fassung 12: apocalypse nach dem Auftritt.
+    const ApocRun& p = apoc_;
+    for (int32_t v : {p.handle, p.state, p.sub, p.next, p.count, p.index, p.set, p.hole}) o.i32(v);
+    o.i64(p.since);
+    for (int i = 0; i < 4; ++i)
+        o.i64(p.blast_at[i]), o.f32(p.blast_pos[i].x), o.f32(p.blast_pos[i].y), o.f32(p.blast_pos[i].z);
+    o.f32(p.goal.x), o.f32(p.goal.y), o.f32(p.goal.z);
+    o.b(p.second), o.b(p.hit);
 }
 
 void CombatSystem::read_state(ByteView view, bool apply) {
@@ -263,6 +271,22 @@ void CombatSystem::read_state(ByteView view, bool apply) {
             it->second.frozen_until = in.i64();
         }
     }
+    ApocRun apoc;
+    if (version >= 12) {
+        for (int32_t* v :
+             {&apoc.handle, &apoc.state, &apoc.sub, &apoc.next, &apoc.count, &apoc.index, &apoc.set, &apoc.hole})
+            *v = in.i32();
+        apoc.since = in.i64();
+        for (int i = 0; i < 4; ++i) {
+            apoc.blast_at[i] = in.i64();
+            apoc.blast_pos[i].x = in.f32(), apoc.blast_pos[i].y = in.f32(), apoc.blast_pos[i].z = in.f32();
+        }
+        apoc.goal.x = in.f32(), apoc.goal.y = in.f32(), apoc.goal.z = in.f32();
+        apoc.second = in.b(), apoc.hit = in.b();
+        // Die Indizes zeigen in Tabellen.
+        if (apoc.set < 0 || apoc.set > 2 || apoc.index < 0 || apoc.index > 4 || apoc.hole < 0 || apoc.hole > 4)
+            throw std::runtime_error("Kampf im Spielstand: apocalypse außerhalb seiner Tabellen");
+    }
     if (in.remaining() != 0) throw std::runtime_error("Kampf im Spielstand: Daten hinter dem Zustand");
     if (!apply) return;
     rng_ = rng;
@@ -272,6 +296,7 @@ void CombatSystem::read_state(ByteView view, bool apply) {
     demon_ = d;
     rend_ = r;
     drake_ = drake;
+    apoc_ = apoc;
     sweep_ = sweep, sweep_wait_ = sweep_wait;
     shots_ = std::move(shots);
     next_shot_ = next_shot;

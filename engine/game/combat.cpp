@@ -134,6 +134,7 @@ void CombatSystem::attach(GameSession& session) {
     demon_ = {};
     rend_ = {};
     drake_ = {};
+    apoc_ = {};
     sweep_ = 0;
     level_up_until_ = 0;
 }
@@ -400,6 +401,7 @@ void CombatSystem::sync_equipment(Fighter& f, Actor& a) {
 void CombatSystem::room_entered() {
     if (rend_.handle && !actor(rend_.handle)) rend_ = {};
     if (drake_.handle && !actor(drake_.handle)) drake_ = {}, thaw();
+    if (apoc_.handle && !actor(apoc_.handle)) apoc_ = {};
     sweep_ = 0;
     shots_.clear();
     for (auto it = fighters_.begin(); it != fighters_.end();) {
@@ -857,6 +859,7 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
     if (va.handle == drake_.handle && va.handle != boss_.handle) drake_.hit = true;
     if (va.dead || va.gone || va.handle == boss_.handle || demon_untouchable(va.handle) || teleporting(v) || frozen(v))
         return r;
+    if (va.handle == apoc_.handle) apoc_.hit = true;  // bricht den laufenden Angriff ab
     r.valid = true;
     // Figuren ohne Werte (unsichtbare Gegner) bekommen 1 Lebenspunkt, damit sie besiegbar sind (eigene Regel aus
     // game/damage.h).
@@ -893,7 +896,7 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
     // Endgegner nicht: ihr Auftritt beginnt erst mit fn_2 (combat_boss.cpp).
     const bool rend = va.handle == rend_.handle;
     if (!v.ai && !v.forced && !(v.type & kTypeSparring) && side(va.handle) == Side::Foe && !boss_kind(v) && !rend &&
-        va.handle != drake_.handle && v.enemy_type != 212)
+        va.handle != drake_.handle && va.handle != apoc_.handle && v.enemy_type != 212)
         v.ai = true;
     if (v.ai && !v.forced && !v.target && aa) v.target = source;
     if (hp <= 0) {
@@ -1112,6 +1115,7 @@ void CombatSystem::tick() {
     rend_tick();
     ice_dragon_tick();
     drake_tick();
+    apoc_tick();
     sweep_tick();
 }
 

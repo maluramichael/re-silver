@@ -335,6 +335,10 @@ private:
     void freeze_companion();
     bool frozen(const Fighter& f) const;
     void thaw();
+    // Luftangriffe von apocalypse (engine/game/combat_apoc.cpp).
+    void apoc_start(Fighter& f, Actor& a, bool second_life);
+    void apoc_tick();
+    void apoc_blast(const Vec3& at, int record, const Actor& boss);
     // fn_2 auf einen Endgegner: sein Auftritt beginnt, true wenn es einer ist.
     bool boss_released(Fighter& f, Actor& a);
     // Er stirbt: true, wenn er noch ein Leben hat.
@@ -406,6 +410,16 @@ private:
         bool window = false, hit = false;
     };
     DrakeRun drake_;
+    struct ApocRun {
+        int32_t handle = 0;  // apocalypse nach dem Auftritt, 0 keiner
+        int32_t state = 0, sub = 0, next = 0, count = 0, index = 0, set = 0, hole = 0;
+        int64_t since = 0;
+        int64_t blast_at[4] = {};  // fallende Schläge der Salve, 0 keiner
+        Vec3 blast_pos[4];
+        Vec3 goal{};
+        bool second = false, hit = false;
+    };
+    ApocRun apoc_;
     int32_t sweep_ = 0;           // 133 läuft: Takte ohne Gegner, bis es endet; 0 aus
     int32_t sweep_wait_ = 0;      // Takte bis zum nächsten Tod
     int64_t level_up_until_ = 0;  // nicht im Spielstand: das Skript sperrt solange die Eingabe

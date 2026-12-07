@@ -296,7 +296,7 @@ Auftritte und zweites Leben (Karte 3479, `game/combat_boss.cpp`, je Auftritt ein
 - dragade (`0x4533a0`), belegt: 1200 über seinem Platz, 600 Takte je 2 herab, Landung, nach dem Dialog Eingabe 2, Feuer, Abheben, Feueratem auf fjag (Figurnummer 0x2f0000), Eingabe 1. `get_char_state_value` meldet die Zustände 1, 2, 6, 3, 4, 7, 8; spires/window wartet auf 4. Test `combat_dragade_descends`, dazu `story_boss_dragade`.
 - Animationsplätze (belegt an den Figurenskripten): 38 Tod, 57 Abheben, 58 Landen, 59 Feuer, 131 Feuer aus der Luft; beim Fliegen steht apocalypse im Bild apocfly (`0x6b7f80`).
 
-Vermutet oder vereinfacht: Fluggeschwindigkeit 32 je Takt (der Wert steht in den Bahnen, die Einheit ist angenommen); während eines Auftritts ist der Endgegner unverwundbar (die Exe setzt das Merkbit 0x8000000 nur in Teilen davon); der Feueratem tötet fjag ohne Geschoss; nach dem zweiten Leben landet apocalypse wieder bei `0x6b82fc` und kämpft am Boden (im Original bleibt er in der Luft und schießt); dragade kämpft nach dem Auftritt wie ein gewöhnlicher Gegner. Eine mit `create_char` oder `create_enemy` angelegte Figur mit Vorsilbe `h` tritt der Gruppe bei (s_throne holt Sekune).
+Vermutet oder vereinfacht: Fluggeschwindigkeit 32 je Takt (der Wert steht in den Bahnen, die Einheit ist angenommen); während eines Auftritts ist der Endgegner unverwundbar (die Exe setzt das Merkbit 0x8000000 nur in Teilen davon); der Feueratem tötet fjag ohne Geschoss; dragade kämpft nach dem Auftritt wie ein gewöhnlicher Gegner. Eine mit `create_char` oder `create_enemy` angelegte Figur mit Vorsilbe `h` tritt der Gruppe bei (s_throne holt Sekune).
 
 Dazu die Skriptfunktionen des Finales:
 
@@ -305,7 +305,21 @@ Dazu die Skriptfunktionen des Finales:
 - 209 (`0x478630`): 1, wenn ein Geschoss jenseits der Schwelle ist (Prüfung wie 138); palace/s_throne lässt Silver so ausweichen, viele Räume nutzen es neben 138 als Auslöser. Zauber und Pfeile zählen.
 - 287, 288 (`0x501b60`, `0x501bf0`): Kamerafahrt zu einer Lage bzw. hinter einer Figur her, Höchsttempo in 16.16 Pixeln je Takt, Ende im mittleren Fenster von 240 Pixeln. Ohne die Beschleunigung des Originals. Test `combat_projectile_line_and_pan`.
 
-Offen, Luftangriffe von apocalypse (Zustände 0xe bis 0x14 in `0x4556e0`, gelesen, nicht nachgebaut): nach 200 Takten am Boden hebt er ab; Salven aus Abständen bei `0x6b8320` (5, 10, 8, 15 / 4, 15, 12, 7 / 3, 10, 10, 15 Takte) auf den Helden; Flug zu einem von drei Punkten (`0x6b813c`: (1300, -200, -170), (0, -200, -170), (-900, -200, -170)) und zwei Geschosse (Art 0x30) aus den Händen; dreimal bricht das Loch (FHOLE bei `0x6b835c`, fünf Stück) aus, das dem Helden am nächsten ist; Landung an einem von sieben Plätzen (`0x6b82bc`). Schaden der Geschosse und Löcher ist nicht ermittelt. Ebenso offen: die Flugangriffe von dragade (Zustand 5 ff.) und die Kamera, die apocalypse beim zweiten Flug folgt.
+Ebenfalls offen: die Flugangriffe von dragade (Zustand 5 ff.) und die Kamera, die apocalypse beim zweiten Flug folgt.
+
+### apocalypse in der Luft (Karte 3583)
+
+Umsetzung `engine/game/combat_apoc.cpp`, Zustandsnummern der Exe. Belegt an `0x4556e0` und `chars/fxscrdef.sct`:
+
+- 200 Takte am Boden, dann Abheben und eine Salve: Abstände 5, 10, 8, 15 / 4, 15, 12, 7 / 3, 10, 10, 15 Takte (`0x6b8320`, reihum), je ein Schlag auf Davids Platz, der 60 Takte später fällt (Effekt `misc` 17, `damage.sct` Satz 53).
+- Flug zu einem der drei Punkte (1300, -200, -170), (0, -200, -170), (-900, -200, -170), zwei Geschosse der Art 48 aus den Händen (Animation 59, Bild 33 und 53; Feuer, Satz 1, Tempo 35, verfolgend).
+- Beim ersten, dritten, ... Mal danach Landung an einem von sieben Plätzen (`0x6b82bc`), sonst ein weiterer Flug und dreimal das Loch, das David am nächsten ist (`0x6b835c`; Effekt `misc` 19: acht Geschosse der Art 47, Satz 54), dann Landung.
+- Ein Treffer bricht die laufende Angriffsart ab.
+- Nach dem zweiten Leben bleibt er in der Luft und schießt ohne Pause weiter.
+
+Vermutet oder vereinfacht: im Kampf am Boden führt ihn die KI der Engine; das Loch ist eine einzige Fläche mit Satz 54 statt der acht Geschosse; Schläge und Loch treffen nur die Heldenliste; Hände 80 neben ihm auf halber Höhe; Drehen sofort.
+
+Nicht gebaut: der Bodenschlag (Zustand 0xd, Effekt `misc` 20, Satz 56; sein Auslöser, Figurenzustand 0x22, ist offen), die Bilder der Löcher und Schläge, der Todesablauf 0x1b bis 0x1d. Spielstand: Kampfzustand 12. Test `combat_apocalypse_air`.
 
 ## Feuerdämon (Karte 3502)
 

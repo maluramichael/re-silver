@@ -908,7 +908,10 @@ SILVER_TEST_DATA(combat_apocalypse_second_life) {
     for (int i = 0; i < 2000 && a.cs->intro_running(); ++i)
         a.s.tick(), flew = flew || a.s.actor(h)->anim.find("apocfly") != std::string::npos;
     check(flew, "fliegt im Bild apocfly");
-    check(!a.cs->intro_running() && a.cs->fighter(h)->ai, "kämpft wieder");
+    int32_t after = 0;
+    const int32_t ask[] = {h, 2};
+    a.cs->script_call(101, ask, 2, after);
+    check(!a.cs->intro_running() && (after == 19 || after == 20), "schießt wieder, aus der Luft");
     GameSession l(data);
     const std::vector<uint8_t> save = save_session(a.s);
     load_session(l, {save.data(), save.size()});
@@ -1398,4 +1401,67 @@ SILVER_TEST_DATA(combat_ice_dragon) {
     cs->take_damage(h, kill);
     for (int i = 0; i < 5; ++i) s.tick();
     check(s.actor(h)->dead && cs->fighter(jug)->frozen_until == 0, "mit seinem Tod taut er auf");
+}
+
+// apocalypse nach dem Auftritt (Exe 0x4556e0, Zustände 0xb bis 0x14): 200 Takte am Boden, Salve, Geschosse aus der
+// Luft, Landung; beim zweiten Mal die Löcher. Nach dem zweiten Leben bleibt er oben und schießt.
+SILVER_TEST_DATA(combat_apocalypse_air) {
+    GameData data(game_dir);
+    Arena a(data);
+    int32_t type = -1;
+    for (const EnemyType& e : a.cs->database()->enemies)
+        if (e.ai_kind == 19) type = e.id;
+    const int32_t h = a.cs->spawn_enemy(type, 0, ahead(a.david(), 300), 0);
+    check(h != 0, "apocalypse angelegt");
+    if (!h) return;
+    const int32_t david = a.david().handle;
+    a.s.vars().set_object_field(david, GameVars::kCharacterStats, 28, 1000000);
+    int32_t r = 0;
+    const int32_t release[] = {h}, ask[] = {h, 2};
+    const int32_t hold[] = {h, 4};
+    a.cs->script_call(1, hold, 2, r);
+    a.cs->script_call(2, release, 1, r);
+    for (int i = 0; i < 3000 && a.cs->intro_running(); ++i) a.run(1);
+    check(!a.cs->intro_running(), "Auftritt vorbei");
+    auto state = [&] {
+        int32_t v = -1;
+        a.cs->script_call(101, ask, 2, v);
+        return v;
+    };
+    std::vector<int32_t> seen;
+    int ground = 0, bolts = 0;
+    bool at_point = false;
+    for (int i = 0; i < 6000 && !(std::count(seen.begin(), seen.end(), 18) && seen.back() == 12); ++i) {
+        a.run(1);
+        const int32_t now = state();
+        if (seen.empty() || seen.back() != now) seen.push_back(now);
+        if (now == 12 && std::count(seen.begin(), seen.end(), 15) == 0) ++ground;
+        bolts = std::max(bolts, int(a.s.magic().projectiles().size()));
+        at_point = at_point || (now == 20 && std::fabs(a.s.actor(h)->position.y + 200) < 1);
+    }
+    auto saw = [&](int32_t s) { return std::count(seen.begin(), seen.end(), s) > 0; };
+    check(ground >= 199, fmt("erst 200 Takte am Boden (%.0f)", ground));
+    check(saw(15) && saw(19) && saw(20), "Salve, Flug, Geschosse");
+    check(bolts > 0, "Geschosse fliegen");
+    check(at_point, "schießt von einem der drei Punkte bei y -200");
+    check(saw(16) && saw(18), "beim zweiten Mal die Löcher");
+    check(a.s.actor(david)->hp < 1000000, "David wird getroffen");
+
+    DamageInfo d;
+    d.amount = 100000;
+    a.cs->take_damage(h, d);
+    for (int i = 0; i < 3000 && a.cs->intro_running(); ++i) a.run(1);
+    int shots = 0;
+    int32_t last = 0;
+    bool only_air = true;
+    for (int i = 0; i < 900; ++i) {
+        a.run(1);
+        const int32_t now = state();
+        if (now == 20 && last != 20) ++shots;
+        only_air = only_air && (now == 19 || now == 20);
+        last = now;
+    }
+    check(only_air && shots >= 2, fmt("zweites Leben: bleibt in der Luft und schießt (%.0f Mal)", shots));
+    a.cs->take_damage(h, d);
+    check(a.s.actor(h)->dead, "der nächste Treffer tötet ihn");
 }

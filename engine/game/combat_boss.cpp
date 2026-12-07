@@ -12,7 +12,7 @@
 //      Todesbild und verlässt den Raum (Zustände 0x18 bis 0x1a), darauf wartet das Skript auch.
 //   16 dragade (0x4533a0): 1200 über seinem Platz, 600 Takte je 2 herab, Landung, Eingabe 2, Feuer, Abheben,
 //      Feueratem auf fjag, Eingabe 1.
-// Nicht gebaut: die Luftangriffe von apocalypse (Zustände 0xe bis 0x14), die Flugangriffe von dragade und die
+// Die Luftangriffe von apocalypse führt combat_apoc.cpp. Nicht gebaut: die Flugangriffe von dragade und die
 // eigenen Angriffe und der Tod von angus (er bewacht in der Exe die Tür, 0x455590, Todesrückruf 0x4555e0). Den
 // Kampf des Eisdrachen führt combat_drake.cpp.
 #include <algorithm>
@@ -97,11 +97,7 @@ const S kApocalypseSecondLife[] = {
     {S::Anim, kAnimTakeOff},
     {S::Fly, 0, {101, 100, 113}},
     {S::Wait, 90},
-    // Das Original bleibt jetzt in der Luft und schießt; ohne Luftangriffe landet er am Platz seines ersten Auftritts.
-    {S::Fly, 0, {126, 90, 1741}},
-    {S::Anim, kAnimLand},
-    {S::Look, 0},
-    {S::End},
+    {S::End},  // er bleibt in der Luft und schießt (combat_apoc.cpp)
 };
 
 const S kDragadeEntry[] = {
@@ -217,6 +213,10 @@ bool CombatSystem::boss_survives(Fighter& f, Actor& a) {
 // 101 get_char_state_value(Figur, 2) liest den Zustand der KI (Exe 0x451850: Block 2 zu 0xb0 Byte, Wert 0x4c, das ist
 // das Zustandswort der Endgegner). spires/window wartet auf Zustand 4 von dragade.
 bool CombatSystem::boss_state(const Fighter& f, const Actor& a, int32_t& state) const {
+    if (apoc_.handle == a.handle && boss_.handle != a.handle) {
+        state = apoc_.state;
+        return true;
+    }
     if (rend_.handle == a.handle) {
         state = rend_.state;
         return true;
@@ -330,6 +330,8 @@ void CombatSystem::boss_tick() {
                 f->alarmed = true;
                 if (f->behaviour == kAiIceDragon)
                     drake_.state = 4, drake_.count = 0;  // eigene KI ab hier
+                else if (boss_kind(*f) == kAiApocalypse)
+                    apoc_start(*f, *a, f->second_life);
                 else
                     f->ai = true;
                 log_line("Takt %lld: Auftritt des Endgegners vorbei", (long long)s_->tick_);
