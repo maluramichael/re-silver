@@ -64,7 +64,7 @@ enum Id {
 };
 
 constexpr int kPages = 6;
-constexpr int kButtonsY = 426;  // unter den Reitern
+constexpr int kButtonsY = 474;  // unter den Reitern
 
 struct App {
     HWND wnd = nullptr, tab = nullptr;
@@ -534,7 +534,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
     wc.lpszClassName = L"ReSilverLauncher";
     wc.hIcon = LoadIcon(inst, MAKEINTRESOURCE(1));
     RegisterClassW(&wc);
-    RECT r = {0, 0, px(528), px(464)};
+    RECT r = {0, 0, px(528), px(512)};
     AdjustWindowRect(&r, WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX, FALSE);
     // -background: außerhalb des Bildschirms, ohne Taskleistenknopf und Fokus (PrintWindow braucht ein nicht
     // minimiertes Fenster).
@@ -547,7 +547,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
     g.font = CreateFontIndirectW(&ncm.lfMessageFont);
 
     g.tab = CreateWindowExW(0, WC_TABCONTROLW, L"", WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_TABSTOP, px(6), px(6),
-                            px(516), px(412), g.wnd, reinterpret_cast<HMENU>(INT_PTR(IDC_TAB)), inst, nullptr);
+                            px(516), px(460), g.wnd, reinterpret_cast<HMENU>(INT_PTR(IDC_TAB)), inst, nullptr);
     SendMessageW(g.tab, WM_SETFONT, WPARAM(g.font), TRUE);
     const wchar_t* names[kPages] = {L"Game", L"Graphics", L"Controls", L"Sound", L"Developer", L"Start state"};
     for (int i = 0; i < kPages; ++i) {

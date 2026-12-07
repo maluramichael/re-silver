@@ -45,7 +45,7 @@ A module includes only modules in lower rows, and today only these:
 | `audio` | core, assets, platform | WAV decoding, software mixer, DirectSound device, sound table | `audio_device.h`, `mixer.h` |
 | `scene` | core, assets, gfx, gamedata, ui | Pre-rendered room plus 3D figures, occlusion, shadows, effects | `room_scene.h` |
 | `video` | core, assets, audio | Smacker, AVI and Motion JPEG decoding, movie audio and clock | `smacker.h`, `converted_video.h` |
-| `game` | core, assets, script, world, gamedata, ui, audio, scene, video | Game state and simulation, script API, savegames, settings, game sound, input scripts, autopilot | `game_session.h`, `command.h`, `sinks.h` |
+| `game` | core, assets, script, world, gamedata, ui, audio, scene, video | Game state and simulation, script API, savegames, settings, game sound, input scripts, autopilot, playthrough route driver | `game_session.h`, `command.h`, `sinks.h` |
 
 The layering is a convention. All of `engine/` is one library with `engine/` as its include root, so the compiler accepts any include. Check new includes against the table. `game` does not include `gfx` or `platform` directly and should stay that way. Its edges to `ui`, `audio`, `scene` and `video` are narrow; do not widen them.
 
@@ -59,9 +59,12 @@ Type names in engine headers must be unique within their namespace. `tools/check
 |---|---|---|
 | Game with logo, menus, saves | no arguments, or only `-data`, `-skipintro`, `-playintro`; or `-shell` | `run_game` in `app/game_shell.cpp` |
 | Game directly in a room or savegame (development) | `-game [area/room]`, `-load file.sav` | same `run_game` |
+| Watch the automatic playthrough | `-showcase` | `run_showcase` in `app/showcase.cpp` |
 | Viewers | `-menu`, `-ui-demo`, `-dialog`, `-font`, `-map`, `-gamedata`, `-room`, `-model`, `-video`, ... | `app/ui_views.cpp`, `app/gamedata_view.cpp`, `app/main.cpp` |
 
-There is one game loop. The shell is a state machine without a window (`engine/game/shell_flow.h`); `app/game_shell.cpp` feeds it events and executes its requests (play movie, new game, load, quit). While playing it drives a `GameView` (`app/game_view.h`), which owns the `GameSession`, the renderer, HUD, input scheme and game sound. `-game` differs only in starting inside the game without menus or `silver.ini`.
+The showcase has its own short loop: the route driver (`engine/game/playthrough.h`, the same one the playthrough test uses) makes the ticks through a `GameView` session and calls back after each one to draw, pace and pump the window. The route files from `tests/playthrough/` are embedded in `silver.exe` as resources.
+
+There is one game loop for playing. The shell is a state machine without a window (`engine/game/shell_flow.h`); `app/game_shell.cpp` feeds it events and executes its requests (play movie, new game, load, quit). While playing it drives a `GameView` (`app/game_view.h`), which owns the `GameSession`, the renderer, HUD, input scheme and game sound. `-game` differs only in starting inside the game without menus or `silver.ini`.
 
 One iteration of the loop: pump window messages; for each step build an `InputFrame` (window or input script), handle the current state (in `Playing`: `GameView::update(input, ticks)`), execute requests, take captures and snapshots; then draw, apply brightness and present.
 

@@ -7,7 +7,7 @@ Stand 07.12.2026. `re-silver-launcher.exe` (Quelle `launcher/`) ist das Fenster,
 - Spieleinstellungen: `silver.ini` neben der Exe, mit demselben Code wie die Engine (`engine/game/settings.*`, `load_settings`, `save_settings`). Unbekannte Schlüssel bleiben dabei nicht erhalten (die Engine schreibt die Datei neu), bekannte werden nie verändert, ohne dass man "Save" oder "Play" drückt.
 - Spielordner und Startschalter: `launcher.ini` neben der Exe, Abschnitt `[launcher]`: `game`, `room`, `new_game`, `extra` und je Dauerschalter der Schlüssel aus `kDevSwitches` (`read_ini`, `write_ini`). Fehlt der Spielordner, sucht er die GOG-Installation in der Registry.
 - **Einmal-Schalter merkt er sich nicht** (re-playbook Abschnitt 11). Sie gehen beim nächsten "Play" mit und stehen nie in `launcher.ini`, auch nicht, wenn sie unter "More switches" getippt sind; Reste aus älteren Fassungen werden beim Lesen übergangen und beim Speichern gelöscht (Test `launcher_one_shot_switches`, der genau diese Liste prüft):
-  `-shot`, `-shot-at`, `-shot-tick`, `-quit`, `-quit-tick` (Aufnahme und Ende), `-background`, `-headless` (versteckter Lauf), `-input`, `-combat-bot`, `-autopilot` (Eingaben), `-load`, `-snapshot`, `-snapshot-tick`, `-snapshot-dir` (Schnappschüsse), `-speed`.
+  `-shot`, `-shot-at`, `-shot-tick`, `-quit`, `-quit-tick` (Aufnahme und Ende), `-background`, `-headless` (versteckter Lauf), `-input`, `-combat-bot`, `-autopilot` (Eingaben), `-load`, `-snapshot`, `-snapshot-tick`, `-snapshot-dir` (Schnappschüsse), `-speed`, `-showcase`, `-showcase-window`, `-showcase-speed`, `-showcase-sound` (Zusehen).
   Grund: ein gewöhnlicher Start darf nicht unsichtbar laufen, sich selbst beenden, sich selbst spielen, Dateien überschreiben, bei einem alten Stand beginnen oder im Zeitraffer ohne Ton laufen.
 - "Play" speichert beides, startet `re-silver.exe` (sonst `silver.exe`) mit der Kommandozeile aus `build_command_line` (`launcher/launcher_logic.*`, Tests `launcher_command_line`, `launcher_arguments_survive`) und schließt sich.
 
@@ -26,6 +26,7 @@ Stand 07.12.2026. `re-silver-launcher.exe` (Quelle `launcher/`) ist das Fenster,
 | Sound | Effects, Music, Speech | Lautstärken 0 bis 100 |
 | Developer | Haken | `-combat-bot`, `-autopilot`, `-mute`, `-background`, `-headless` |
 | Developer | Eingabe und Aufnahme | `-input`, `-shot`, `-shot-at`, `-quit`, `-shot-tick`, `-quit-tick`, `-speed`, `-scale`, `-controls` |
+| Developer | Zusehen | `-showcase`, `-showcase-sound`, `-showcase-window` (x,y,b,h), `-showcase-speed`: der Durchspiel-Lauf im Fenster (`docs/durchspielen.md`) |
 | Developer | Schnappschüsse und Ablage | `-snapshot-tick`, `-load`, `-snapshot`, `-snapshot-dir`, `-saves`, `-ini` |
 | Developer | More switches | unverändert angehängt |
 | Start state | Room, Start in the game | `-game gebiet/raum` bzw. `-game` statt des Spielablaufs (Raum nur aus Buchstaben, Ziffern, `_`) |

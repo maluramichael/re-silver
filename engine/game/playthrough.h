@@ -2,9 +2,9 @@
 // Routenfahrer des Durchspiel-Laufs (docs/durchspielen.md): spielt das Spiel vom neuen Stand an nur mit Handlungen,
 // die auch ein Spieler hat (laufen, Ausgang, ansprechen, Klickfläche, Gegenstände, kämpfen, Dialog, Weltkarte). Kein
 // debug_goto, keine Skriptvariable. Die Route steht in tests/playthrough/<abschnitt>.route (eine Handlung je Zeile,
-// Befehle in command()), die Dialoge blättert der Autopilot. Ohne Fenster und Uhr: der Test (tests/test_playthrough.cpp)
-// und das Schaufenster (app/showcase.cpp, silver.exe -showcase) benutzen denselben Fahrer; wer zusehen will, hängt
-// sich an on_tick.
+// Befehle in command()), die Dialoge blättert der Autopilot. Ohne Fenster und Uhr: der Test
+// (tests/test_playthrough.cpp) und das Schaufenster (app/showcase.cpp, silver.exe -showcase) benutzen denselben Fahrer;
+// wer zusehen will, hängt sich an on_tick.
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -37,9 +37,9 @@ public:
     // Session und Rucksack gehören dem Aufrufer; die Session muss `items` als ItemSink haben.
     Playthrough(const GameData& data, GameSession& session, ItemSystem& items);
 
-    std::string save_dir;           // Spielstände der Abschnitte als Dateien; leer: nur im Speicher
-    std::function<void()> on_tick;  // nach jedem Takt der Session (Zusehen); darf zum Abbrechen werfen
-    std::function<void()> before_load;  // vor jedem Laden eines Spielstands
+    std::string save_dir;                           // Spielstände der Abschnitte als Dateien; leer: nur im Speicher
+    std::function<void()> on_tick;                  // nach jedem Takt der Session (Zusehen); darf zum Abbrechen werfen
+    std::function<void()> before_load;              // vor jedem Laden eines Spielstands
     std::function<void(const std::string&)> print;  // je Zeile; leer: stdout
 
     // Eine Route ausführen, danach speichern und den Stand gleich wieder laden. false: error() sagt warum, failure()
@@ -95,7 +95,7 @@ private:
     ItemSystem& items_;
     Autopilot ap_;
     std::string error_, failure_;
-    bool help_ = false;                // "heal on": unter einem Drittel heilen, wenn nichts zu essen da ist
+    bool help_ = false;  // "heal on": unter einem Drittel heilen, wenn nichts zu essen da ist
     std::map<std::string, int> heals_;
     std::string lesson_;  // Übung aus einer Systemzeile ("lunge")
     std::string last_room_;

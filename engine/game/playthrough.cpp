@@ -616,8 +616,8 @@ void Playthrough::look() const {
     const DialogRunner& d = s.dialog();
     say("     --- %s Variante %d Zustand %d, Takt %lld, Eingabe %d, Dialog %s %s:%s, Film %s\n", s.room().name.c_str(),
         s.room().variant, int(state_of(s.room().name)), (long long)s.ticks(), int(s.input_system()),
-        phase_name(d.phase()), d.active() ? d.script().event.c_str() : "",
-        d.active() ? d.script().trigger.c_str() : "", s.story().movie().c_str());
+        phase_name(d.phase()), d.active() ? d.script().event.c_str() : "", d.active() ? d.script().trigger.c_str() : "",
+        s.story().movie().c_str());
     for (const auto& kv : s.actors()) {
         const Actor& a = kv.second;
         const std::string walking =  // Ziel hilft, wenn eine Figur am falschen Ort stehen bleibt

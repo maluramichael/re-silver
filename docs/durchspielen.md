@@ -10,11 +10,25 @@ Ein Test spielt das Spiel vom neuen Spiel an in Spielreihenfolge durch, nur mit 
 SILVER_BACKGROUND=1 .local/bin/silver_test.exe "C:/GOG Games/Silver" playthrough
 ```
 
-- Test `tests/test_playthrough.cpp`, Route je Abschnitt in `tests/playthrough/NN_name.route` (wird zur Laufzeit gelesen, Änderungen an der Route brauchen keinen Neubau).
+- Routenfahrer `engine/game/playthrough.{h,cpp}`, Test `tests/test_playthrough.cpp`, Route je Abschnitt in `tests/playthrough/NN_name.route` (der Test liest sie zur Laufzeit, Änderungen an der Route brauchen für ihn keinen Neubau). Neue Befehle stehen in `Playthrough::command`, neue Abschnitte in `playthrough_sections`.
 - Nach jedem Abschnitt liegt ein Spielstand in `.local/playthrough/NN_name.sav`, der Test lädt ihn gleich wieder. Das Protokoll der Engine steht in `.local/playthrough/playthrough.log`.
 - `SILVER_PLAY_FROM=<abschnitt>` beginnt beim Spielstand davor, `SILVER_PLAY_TO=<abschnitt>` hört dort auf.
 - `load <abschnitt>` in einer Route macht beim Spielstand jenes Abschnitts weiter (Zweig), `cast <kugel> <figur>` zaubert auf alle passenden Figuren, `door <n>` schließt wie ein Klick mit dem Schlüssel im Rucksack auf.
 - Der Befehl `look` in der Route gibt Figuren, Ausgänge, Klickflächen, Rucksack und nicht umgesetzte Skriptfunktionen aus, bei einem Hänger passiert das von selbst.
+
+## Zusehen (Schaufenster, Karte #3551)
+
+```
+.local/bin/silver.exe -data "C:/GOG Games/Silver" -showcase [-showcase-window x,y,b,h] [-showcase-speed n] [-showcase-sound]
+```
+
+Dieselbe Route mit demselben Fahrer im Fenster (`app/showcase.cpp`, re-playbook Abschnitt 31, alle Spiele zusammen: `re-playbook/tools/showcase.ps1`). Oben rechts stehen Schritt n von allen und die Zahl der Hilfen, am Ende "fertig, Hilfen: n", bis das Fenster geschlossen wird; Esc beendet.
+
+- `-showcase-window` ist das Außenmaß in echten Pixeln. Das Fenster nimmt den Fokus nicht, liegt nicht dauerhaft oben, kennt kein Vollbild (Alt+Enter wirkt nicht) und fängt die Maus nicht. Eingaben ändern den Lauf nicht.
+- `-showcase-speed 1` ist Echtzeit (30 Takte je Sekunde, der ganze Lauf rund drei Stunden). Jeder Takt wird gezeichnet, ein hohes Tempo begrenzt also die Zeichenzeit. Ton nur mit `-showcase-sound` und ab Tempo 2 immer stumm.
+- silver.ini und die Spielstände des Spielers werden weder gelesen noch geschrieben, die Stände der Abschnitte bleiben im Speicher. Filme entfallen wie im Test.
+- Die Routen stecken als Ressourcen in der Exe (`app/CMakeLists.txt`), laufen also auch aus dem Setup-Install. Nach einer Änderung an einer Route für das Schaufenster neu bauen.
+- Prüfen ohne sichtbares Fenster: `SILVER_BACKGROUND=1` mit `-shot bild.bmp [-shot-tick n]`, `-quit-tick`, `-quit`; gezeichnet werden dann nur die aufgenommenen Bilder, der ganze Lauf dauert so unter zwei Minuten. Tests `display_showcase_tile` (Fensterlage) und `showcase_banner` (Einblendung).
 
 ## Stand
 

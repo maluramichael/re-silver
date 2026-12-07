@@ -77,9 +77,11 @@ Options parse_options() {
             o.quit_tick = std::atoll(next().c_str());
         else if (a == "-quit")
             o.quit_after = std::atof(next().c_str());
-        // Was der Launcher immer mitschickt, hat hier keine Bedeutung.
+        // Was der Launcher mitschickt (auch gemerkte Dauerschalter), hat hier keine Bedeutung.
         else if (a == "-shell" || a == "-skipintro" || a == "-playintro" || a == "-no-intro")
             continue;
+        else if (a == "-scale" || a == "-controls" || a == "-saves" || a == "-ini")
+            next();
         else if (a == "-game") {
             if (i + 1 < __argc && __argv[i + 1][0] != '-') ++i;
         } else
@@ -181,8 +183,10 @@ int run_showcase() {
         if (!win.pump_messages()) throw Closed();
         ++ticks;
         view.follow();
-        show(route.status(total));
-        if (!shot_done && ticks == opt.shot_tick) take_shot();
+        // Im Hintergrund sieht niemand zu: gezeichnet wird nur das Bild, das aufgenommen wird.
+        const bool shot = !shot_done && ticks == opt.shot_tick;
+        if (shot || !background_mode()) show(route.status(total));
+        if (shot) take_shot();
         if (ticks == opt.quit_tick || expired()) throw Closed();
         const double ahead = double(ticks - base_tick) / (double(kTicksPerSecond) * opt.speed) - (wall() - base_time);
         if (ahead > 0)

@@ -32,8 +32,8 @@ const DevSwitch kDevSwitches[] = {
     // Schaufenster: der Durchspiel-Lauf zum Zusehen (app/showcase.h)
     {L"-showcase", L"showcase", DevSwitch::Flag, DevSwitch::Developer, L"Watch the playthrough", false, true},
     {L"-showcase-sound", L"showcase_sound", DevSwitch::Flag, DevSwitch::Developer, L"with sound", false, true},
-    {L"-showcase-window", L"showcase_window", DevSwitch::Value, DevSwitch::Developer, L"Tile x,y,w,h", false, true},
-    {L"-showcase-speed", L"showcase_speed", DevSwitch::Value, DevSwitch::Developer, L"Show speed", false, true},
+    {L"-showcase-window", L"showcase_window", DevSwitch::Value, DevSwitch::Developer, L"Tile", false, true},
+    {L"-showcase-speed", L"showcase_speed", DevSwitch::Value, DevSwitch::Developer, L"Speed", false, true},
     // Reiter Start state: womit ein Spiel beginnt
     {L"-arrive", L"arrive", DevSwitch::Value, DevSwitch::Start, L"Arrive by exit", false},
     {L"-state", L"state", DevSwitch::Value, DevSwitch::Start, L"Room state", false},

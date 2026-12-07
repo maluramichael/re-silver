@@ -71,8 +71,8 @@ struct Run {
 };
 
 std::string route_text(const std::string& section) {
-    const std::vector<uint8_t> bytes = read_file(std::string(SILVER_SOURCE_DIR) + "/tests/playthrough/" + section +
-                                                 ".route");
+    const std::vector<uint8_t> bytes =
+        read_file(std::string(SILVER_SOURCE_DIR) + "/tests/playthrough/" + section + ".route");
     return std::string(bytes.begin(), bytes.end());
 }
 

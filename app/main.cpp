@@ -178,8 +178,8 @@ int run() {
             _putenv("SILVER_BACKGROUND=1");
     }
     if (showcase_requested()) return run_showcase();  // -showcase (app/showcase.h)
-    if (game_requested()) return run_game();  // -shell, -game, ohne Ansicht (app/game_shell.h)
-    if (ui_view_requested()) return run_ui_view();  // -menu, -ui-demo, -dialog, -font, -map (app/ui_views.h)
+    if (game_requested()) return run_game();          // -shell, -game, ohne Ansicht (app/game_shell.h)
+    if (ui_view_requested()) return run_ui_view();    // -menu, -ui-demo, -dialog, -font, -map (app/ui_views.h)
     if (gamedata_view_requested()) return run_gamedata_view();  // -gamedata (app/gamedata_view.h)
     Options opt = parse_options();
     log_open(path_join(exe_directory(), "silver.log"));
