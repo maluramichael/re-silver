@@ -1047,7 +1047,9 @@ bool ItemSystem::item_call(GameSession& s, const GameApiImpl& api, uint32_t fn, 
                     result = it.uid;  // liegt schon da (Raum erneut betreten)
                     return true;
                 }
-            ItemInstance& it = make(arg(1), amount_of(arg(3)));
+            // Eine Menge haben nur stapelbare Dinge. winter/palace34 gibt als viertes Argument die Adresse eines
+            // Datenworts mit (Bedeutung offen): die Kugel der Erde lag sonst 3488-mal da.
+            ItemInstance& it = make(arg(1), stacks(arg(1)) ? amount_of(arg(3)) : 1);
             it.place = ItemPlace::Ground;
             it.room = room;
             it.pos = p;
