@@ -284,6 +284,10 @@ Angriffsklick: schwebt das Ziel (der Boden darunter liegt mehr als 100 tiefer) u
 
 Tests `combat_fire_demon`, `combat_attack_around_basin`. Spielstand Version 16 (Kampfzustand 6, Magie 2). Bilder im Ordner der Karte (`daemon-*`).
 
+## Ende eines Bosskampfs (308)
+
+308 (`end_boss_fight`, zwölf Raumskripte) blendet nur den Menütext `LEVELUP` ein: x = 328 minus halbe Breite, y = 230, 350 Takte lang, die Farbe wechselt alle 16 Takte (Exe `0x50cd00`, Zeichnen `0x50cd80`, Zähler `0x50d090`). Die Stufe setzt das Skript selbst mit 266. Die deutsche `global.eng` hat keinen Schlüssel `LEVELUP`; die Textsuche (`0x49ebd0`) liefert dann den Platzhalter `common_missing` (aus dem Code abgeleitet, nicht am laufenden Original gesehen). Die Engine zeigt dort `LEVELUP`. Die beiden Farben sind vermutet. Test `combat_level_up_banner`.
+
 ## Gegner nach einem Endgegner (133)
 
 Vier Raumskripte rufen 133 nach dem Tod eines Endgegners (arena, blacjohn, icecave4, screen6). Umsetzung `CombatSystem::sweep_tick`.

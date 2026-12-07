@@ -208,6 +208,11 @@ public:
     // Auftritt eines Endgegners läuft noch (combat_boss.cpp): er steht nicht im Spielstand, solange nicht speichern.
     bool intro_running() const { return boss_.handle != 0; }
 
+    // 308 end_boss_fight (Exe 0x50cd00): Takte, die das blinkende "LEVELUP" noch steht (ui::draw_level_up), sonst 0.
+    // Die Stufe selbst setzt das Raumskript mit 266.
+    static constexpr int kLevelUpTicks = 350;
+    int level_up_left() const;
+
 protected:
     // Für abgeleitete Fassungen (Tests): Zugriff auf die Session.
     GameSession& session() { return *s_; }
@@ -308,8 +313,9 @@ private:
         bool winged = false, tired = false;
     };
     DemonRun demon_;
-    int32_t sweep_ = 0;       // 133 läuft: Takte ohne Gegner, bis es endet; 0 aus
-    int32_t sweep_wait_ = 0;  // Takte bis zum nächsten Tod
+    int32_t sweep_ = 0;           // 133 läuft: Takte ohne Gegner, bis es endet; 0 aus
+    int32_t sweep_wait_ = 0;      // Takte bis zum nächsten Tod
+    int64_t level_up_until_ = 0;  // nicht im Spielstand: das Skript sperrt solange die Eingabe
 };
 
 }  // namespace silver::game

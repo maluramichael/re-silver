@@ -6,6 +6,15 @@
 
 namespace silver::ui {
 
+void draw_level_up(Surface& s, const UiAssets& assets, int ticks_left) {
+    if (ticks_left <= 0) return;
+    const Font& font = assets.font("font");
+    const std::string text = assets.strings().get("LEVELUP");
+    const bool marked = (349 / 16 - (ticks_left - 1) / 16) % 2 == 0;  // die Exe zählt von 350 herunter
+    font.draw(s, marked ? assets.text_palette(TextColor::Red) : assets.palette(), 328 - font.text_width(text) / 2, 230,
+              text);
+}
+
 int hero_portrait(const std::string& folder) {
     static const char* const kFolders[] = {"cagen", "chiaro", "david", "vivienne", "jug", "sekune"};
     for (int i = 0; i < 6; ++i)

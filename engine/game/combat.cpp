@@ -133,6 +133,12 @@ void CombatSystem::attach(GameSession& session) {
     boss_ = {};
     demon_ = {};
     sweep_ = 0;
+    level_up_until_ = 0;
+}
+
+int CombatSystem::level_up_left() const {
+    const int64_t left = s_ ? level_up_until_ - s_->ticks() : 0;
+    return left > 0 && left <= kLevelUpTicks ? int(left) : 0;  // oberhalb: ein älterer Stand ist geladen
 }
 
 Fighter* CombatSystem::get(int32_t handle) {
@@ -1216,6 +1222,9 @@ bool CombatSystem::script_call(uint32_t function, const int32_t* args, size_t ar
             return true;
         case 301:
             if (argc >= 1) demon_appear(args[0]);
+            return true;
+        case 308:
+            level_up_until_ = s_->ticks() + kLevelUpTicks;
             return true;
         case 133:
             sweep_ = kSweepIdle;

@@ -538,6 +538,7 @@ void GameView::draw(Surface& s, const InputFrame& in, bool overlay) {
     if (!overlay) return;
     const bool inventory = m.items_ui.inventory_open();
     if (!inventory) draw_combat_overlay(s, g);  // Lebensbalken über Gegnern im Kampf (app/game_combat.h)
+    if (!inventory && g.combat()) ui::draw_level_up(s, m.assets, g.combat()->level_up_left());
     const ui::PartyView pv = m.party(energy_always_);
     if (!inventory) m.hud.draw(s, pv, in.ui.time);
     m.items_ui.draw(s, g, pv, in.ui.time);

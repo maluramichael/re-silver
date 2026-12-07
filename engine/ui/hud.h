@@ -66,4 +66,9 @@ int health_bar_frame(double fraction);
 int magic_bar_frame(double fraction);
 constexpr int kShieldBarFrame = 28;
 
+// "LEVELUP" aus global.eng nach einem gewonnenen Bosskampf (Skriptfunktion 308): x = 328 - Breite / 2, y = 230, die
+// Farbe wechselt alle 16 Takte (Exe 0x50cd00, 0x50cd80, 0x50d090). Die zwei Farben sind vermutet. Der deutschen
+// global.eng fehlt der Schlüssel: dann steht "LEVELUP" da. ticks_left 0: nichts.
+void draw_level_up(Surface& s, const UiAssets& assets, int ticks_left);
+
 }  // namespace silver::ui

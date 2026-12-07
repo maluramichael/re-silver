@@ -27,7 +27,10 @@
 #include "game/savegame.h"
 #include "gamedata/rules.h"
 #include "gfx/model_draw.h"
+#include "gfx/surface.h"
 #include "script/vm.h"
+#include "ui/hud.h"
+#include "ui/ui_assets.h"
 
 using namespace silver;
 using namespace silver::game;
@@ -241,6 +244,34 @@ SILVER_TEST_DATA(combat_boss_sweep) {
     check(dead(imp) && dead(second), "nach 20 Takten beide");
     for (int i = 0; i < 50; ++i) s.tick();
     check(!dead(winged), "der Flugimp bleibt");
+}
+
+// 308: nur die Einblendung, 350 Takte lang (die Stufe setzt das Skript mit 266).
+SILVER_TEST_DATA(combat_level_up_banner) {
+    GameData data(game_dir);
+    GameSession s(data);
+    s.start_in(GameSession::kHomeRoom);
+    s.tick();
+    CombatSystem* cs = s.combat();
+    int32_t result = 0;
+    check(cs->level_up_left() == 0 && cs->script_call(308, nullptr, 0, result), "308 bedient");
+    for (int i = 0; i < 100; ++i) s.tick();
+    check(cs->level_up_left() == CombatSystem::kLevelUpTicks - 100, "nach 100 Takten noch 250");
+
+    const silver::ui::UiAssets assets(data);
+    // Der deutschen global.eng fehlt der Schlüssel, die Engine zeigt dann den Schlüssel selbst (docs/module-kampf.md).
+    check(assets.strings().get("LEVELUP") == "LEVELUP", "Text: " + assets.strings().get("LEVELUP"));
+    Surface screen(640, 480);
+    screen.clear(rgb(255, 0, 255));
+    silver::ui::draw_level_up(screen, assets, cs->level_up_left());
+    int inside = 0, outside = 0;
+    for (int y = 0; y < 480; ++y)
+        for (int x = 0; x < 640; ++x)
+            if (screen.pixels()[size_t(y) * 640 + x] != rgb(255, 0, 255))
+                (y >= 220 && y < 280 && x >= 160 && x < 500 ? inside : outside)++;
+    check(inside > 100 && outside == 0, "Schrift in der Bildmitte (" + std::to_string(inside) + " Pixel)");
+    for (int i = 0; i < 250; ++i) s.tick();
+    check(cs->level_up_left() == 0, "nach 350 Takten weg");
 }
 
 SILVER_TEST_DATA(combat_attack_around_basin) {
