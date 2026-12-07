@@ -112,8 +112,8 @@ int InventoryWindow::item_at(int x, int y, const PartyView& party) const {
 
 InventoryAction InventoryWindow::update(const UiInput& in, const PartyView& party) {
     hover_ = item_at(in.mouse_x, in.mouse_y, party);
-    hover_map_ = party.map && hit_sprite(assets_.sprites("c_items"), kMapFrame, kMapX, kPurseTopY, in.mouse_x,
-                                         in.mouse_y);
+    hover_map_ =
+        party.map && hit_sprite(assets_.sprites("c_items"), kMapFrame, kMapX, kPurseTopY, in.mouse_x, in.mouse_y);
     const bool on_stats = kStatsFrame.contains(in.mouse_x, in.mouse_y);
     cursor_ = hover_map_ ? kHandCursor : on_stats ? kSwapCursor : int(MouseCursor::Arrow);
     if (in.right_pressed || in.key(kKeyEscape)) return {InventoryAction::Close};

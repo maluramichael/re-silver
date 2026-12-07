@@ -73,7 +73,7 @@ Plätze nach der Kategorie (Wort 0 hohes Halbwort): 2 Kugel, 3 Fernwaffe, 4 magi
 
 - Handbuch S. 11: Schilde nicht zusammen mit Fernwaffen oder Kugeln (beide Hände). Umgesetzt: Fernwaffe, Kugel oder beidhändige Waffe (Wort 5 = 2, Doppelschwerter; vermutet) legen den Schild ab und umgekehrt (Test `items_equip`).
 - In der Hand ist die zuletzt gezogene Waffe (Handwaffe, Fernwaffe, Kugel, magischer Gegenstand); Tasten 7, 8, 9 wählen die letzte Waffe, Magie, Fernwaffe (Handbuch S. 14, Deutung als "in die Hand nehmen" eigene Wahl).
-- Benutzen (Kreismenü, Inventar, Skript 229): Nahrung essen, Trank trinken, sonst ausrüsten oder, wenn schon ausgerüstet, ablegen. Gehört das Stück einem anderen Helden, wechselt es zum Benutzer (Tausch; Kugeln gibt es nur einmal, Handbuch S. 11). Im Inventar gibt Ziehen auf ein Porträt den Gegenstand ab, Ziehen aus dem Fenster legt ihn vor dem Helden ab.
+- Benutzen (Kreismenü, Inventar, Skript 229): Nahrung essen, Trank trinken, sonst ausrüsten oder, wenn schon ausgerüstet, ablegen. Gehört das Stück einem anderen Helden, wechselt es zum Benutzer (Tausch; Kugeln gibt es nur einmal, Handbuch S. 11). Im Inventar gibt Ziehen auf ein Porträt den Gegenstand ab, Ziehen nach oben über die Spalten hinaus legt ihn vor dem Helden ab.
 - Nahrung und Heiltrank heilen Wort 20 (`rules::heal_amount`, vermutet, `docs/module-spieldaten.md`), höchstens bis zum Maximum; Magietrank (33) füllt Wort 20 Magiepunkte (eigene Regel nach dem Namen); Stärke-, Schutz- und Unverwundbarkeitstrank laufen Wort 21 Takte als Wirkung (`ItemsState::effects`, vermutet; was sie bewirken, setzt der Kampf um); die blaue Kugel (83) füllt beim Aufheben Wort 20 Magie (Handbuch S. 13). Animationen: `eat`, `drink`, beim Aufheben `duck` (gen_anim Platz 33; eine eigene Aufheben-Animation gibt es nicht, `docs/module-spieldaten.md`; vermutet).
 - Ladung magischer Gegenstände und Spezialangriffe füllt sich in 20 bzw. 30 s (`rules.h`, eigene Regel).
 
@@ -180,7 +180,7 @@ Schnittstelle für den Dialog (`$`-Antworten, `DialogPhase::Trade` auf master): 
 ## Oberfläche (`app/game_items_ui`)
 
 - Kreismenü: rechte Taste (ohne Strg, nicht über einem Porträt) öffnet (Handbuch S. 10). Untermenüs nach `fill_item_view`: je Art ein Feld mit der Zahl in der Gruppe, grüner Edelstein, wenn der gezeigte Held sie trägt, Ring als Ladung, Schildstärke oder Munition, Stufe der Kugel. Benutzen siehe oben; Tab und Klick auf die Mitte wechseln den Helden. Rucksack > Inventar öffnet das Inventarfenster.
-- Inventar (`ui::InventoryWindow`): alle Gegenstände der Gruppe, Werte des Helden aus der GameDatabase (Stufe, Stärke, ...), Gold, Pfeile. Klick benutzt, Ziehen gibt ab oder legt ab (oben).
+- Inventar (`ui::InventoryWindow`): zehn Spalten, Werte, Gold und Pfeile wie im Original (`docs/module-oberflaeche.md`), die Welt steht, die Leiste ist weg. Klick benutzt, Ziehen gibt ab oder legt ab (eigene Regeln).
 - HUD: dritter Balken = Stärke des ausgerüsteten Schilds, oben rechts der zuletzt aufgehobene Gegenstand (100 Takte), Kugel am Porträt.
 - Modelle in der Hand: Knoten aus Wort 6 der Gegenstandstabelle (19 Waffen, 23 Bögen und Schilde; vermutet Anhängepunkt). Erhebung über die sechs Heldenmodelle (cagen, chiaro, david, jug, sekune, vivienne): alle haben 46 Knoten gleichen Aufbaus, 16 bis 19 und 20 bis 23 sind die beiden Arme mit Hand am Ende, 39 und 41 netzlose Knoten an denselben Stellen wie 23 und 19. Am Bild sitzen Schwert und Schild so in den Händen; ob das Original einen Versatz kennt, ist offen. Kugeln werden nicht gezeichnet (nur `fire.chr` hat ein Modell). Ausgerüstete Gegenstände anderer Figuren (Gegner) hängen genauso.
 - Schalter für Prüfläufe: `-item n`, `-equip n`, `-gold n`, `-drop n` (Gegenstand n liegt 250 Einheiten neben David).
@@ -205,6 +205,6 @@ Belegt (Test oder Daten): 20 Schlösser mit Schlüsseln aus der Tabelle; Munitio
 
 Vermutet: Bedeutung der Funktionen 96, 175, 182, 202, 247, 249; Preise aus Wort 3; Anhängeknoten aus Wort 6; Aufheben-Animation `duck`; Trankwirkungen und Dauer; Beute beim Entfernen einer Figur; Gruppenrucksack bei `get_char_item_if_exists`.
 
-Eigene Regel: Anfangsausrüstung Davids; Stapeln; Reichweite beim Aufheben; Fundorte bleiben leer; Händler mit unbegrenzten Waren; Schlüssel bleiben; Lage der Fenster.
+Eigene Regel: Anfangsausrüstung Davids; Stapeln; Reichweite beim Aufheben; Fundorte bleiben leer; Händler mit unbegrenzten Waren; Schlüssel bleiben; Lage des Handelsfensters.
 
 Offen: `universal_inventory_p`; mehrere Helden mit demselben Spezialangriff (Handbuch S. 12, hier ein Stück je Held); ob das Spiel bei offenem Kreismenü anhält (hier läuft es weiter); Gegnerausrüstung aus chartemp beim Anlegen (Aufgabe des Kampfs: `give_actor` steht bereit).

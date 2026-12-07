@@ -849,8 +849,7 @@ SILVER_TEST_DATA(items_inventory_columns) {
     for (int col = 0; col < ui::kInventoryColumns; ++col) {
         int c = -1, s = -1;
         const bool placed = inventory_place(sh.db->items[size_t(sample[col])], &c, &s);
-        check(placed && c == col,
-              fmt("Gegenstand %.0f in Spalte %.0f, nicht %.0f", sample[col], col, c));
+        check(placed && c == col, fmt("Gegenstand %.0f in Spalte %.0f, nicht %.0f", sample[col], col, c));
     }
 
     World w(game_dir);

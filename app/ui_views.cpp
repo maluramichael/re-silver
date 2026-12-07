@@ -215,16 +215,12 @@ PartyView demo_party() {
     p.keys = {item(80, "p_pack", 32, "GOLD_KEY"), item(81, "p_pack", 33, "SILV_KEY")};
     p.story = {item(90, "p_misc", 4, "T_BEAR")};
     // Inventar: dieselben Gegenstände in den zehn Spalten
-    const std::vector<ItemView>* columns[kInventoryColumns] = {&p.items[size_t(C::MagicOrbs)],
-                                                              &p.items[size_t(C::Ranged)],
-                                                              &p.items[size_t(C::MagicItems)],
-                                                              &p.story,
-                                                              &p.items[size_t(C::Shields)],
-                                                              &p.items[size_t(C::HandWeapons)],
-                                                              &p.items[size_t(C::Specials)],
-                                                              &p.potions,
-                                                              &p.items[size_t(C::Food)],
-                                                              &p.keys};
+    const std::vector<ItemView>* columns[kInventoryColumns] = {
+        &p.items[size_t(C::MagicOrbs)],  &p.items[size_t(C::Ranged)],
+        &p.items[size_t(C::MagicItems)], &p.story,
+        &p.items[size_t(C::Shields)],    &p.items[size_t(C::HandWeapons)],
+        &p.items[size_t(C::Specials)],   &p.potions,
+        &p.items[size_t(C::Food)],       &p.keys};
     for (int c = 0; c < kInventoryColumns; ++c)
         for (ItemView it : *columns[c]) {
             it.column = c;

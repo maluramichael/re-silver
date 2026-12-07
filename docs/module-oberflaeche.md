@@ -98,7 +98,25 @@ Teile aus den SPR: Feldring `c_items.spr` 3 und 4 (42x43), Ladering `piepower.sp
 
 Zauberauswahl = Untermenü Kugeln: acht Kugeln (S. 13), Bilder `p_main.spr` 8 bis 15, Namen `F_MAGIC` "Feuerzauber" usw. aus `global.eng`, Stufe 1 bis 3 als römische Ziffer aus `smalfont.spr` (S. 13: "The number, bottom right, indicates the current level"). Die animierten Kugeln `fireorb.spr` bis `lightorb.spr` (16 Bilder, Schleife) zeigt die Engine neben dem Porträt des Helden, der sie trägt (vermutet; im Spiel sind sie wohl auch Geschosse).
 
-Inventarfenster (S. 12): alle Gegenstände der Gruppe, Werte des Helden (LEVEL, H_POINTS, MAGIC, STRENGTH, DEXT, R_SKILL, CONST, WISDOM, A_CLASS), Gold und Pfeile, M öffnet die Karte. Aufbau vermutet, ein Bild des Originals fehlt.
+### Inventarfenster (Karte 3545)
+
+Handbuch S. 12. Aufbau belegt an der GOG-Exe 1.23, Vergleichsbild mit dem Original (englische Fassung, vom Besitzer) im Bilderordner der Karte: `vergleich-original-re-silver.png`.
+
+Belegt (Adressen der Exe):
+
+- Eigene Schleife `0x4f4810`: die Welt steht. Beim Öffnen wird die Szene samt Figuren einmal gezeichnet und in die Graurampe 1 bis 15 umgerechnet, Index nach der Helligkeit (r + g + b) der Palettenfarbe (`0x4f5b70`, `0x49e760` mit 1 und 15, `0x4d7a60`). Eine eigene, große Figur gibt es nicht: zu sehen ist der Held im Raum.
+- Rahmen als Argumente der Zeichenaufrufe: Werte (0, 0) 536 x 96, Kasten rechts (537, 0) 103 x 96, Spalten (0, 98) 640 x 382, Farbe 15. Die aufgerufene Funktion `0x452620` ist in dieser Exe leer (ein einzelnes `ret`); dass die Rahmen sichtbar sind, zeigt nur das Bild des Originals, der Eckenradius (6) ist danach geschätzt.
+- Werte `0x4f25c0`: Porträt um (44, 32), Name mittig um (44, 66); links LEVEL, H_POINTS, MAGIC, STRENGTH, DEXT ab (94, 8) mit Werten ab x 262, rechts R_SKILL, CONST, WISDOM, A_CLASS ab (340, 8) mit Werten ab x 508, Zeilenabstand 11.
+- Kasten rechts `0x4f2980`: Karte `c_items` 10 (11 unter der Maus) um (565, 23), Gold `c_items` 2 um (609, 23), Pfeile `c_items` 0 um (565, 71), Brandpfeile `c_items` 9 um (609, 71), Zahl mittig ab der Bildmitte.
+- Zehn Spalten `0x4f23b0`, Mitte x = 37 + 63 n, Überschrift bei y 106, Gegenstände ab y 148 im Abstand 43: INV_ORBS, RANGED, MAGICAL, BACKPACK, SHIELDS, SWORDS, SPECIALS, POTIONS, FOOD, KEYS. Das sind die Untermenüs 2 bis 11 des Kreismenüs (`0x4f3fc0`). Spalte und Platz stehen in Wort 0 der item_table (Untermenü << 16 | Platz, `0x4f1d60`); Schlüssel (-3) kommen nach KEYS, Story (-2) nach BACKPACK, in der Reihenfolge des Erwerbs (`0x5120c0`). Leere Plätze rücken auf. Test `items_inventory_columns`.
+- Gegenstandsbild wie im Kreismenü (`p_main`, `p_pack`, `p_misc`, `c_items`), ab zwei Stück darunter das Malzeichen (`smalfont` Bild 1) bei (x + 8, y + 12) und die Zahl bei x + 14.
+- Unter der Maus: Ring `c_items` 4, oben bei (94, 68) der Name und bei (94, 78) Stufe, Verteidigung oder Heilung (`0x4f3be0`).
+- Schrift `smalfont` mit fester Schrittweite 6 (`0x4d7e80`), nur Großbuchstaben; zentrierte Texte ein Wort je Zeile im Abstand 7 (`0x504cf0`). Texte aus `global.eng`.
+- Klick auf den Wertekasten wechselt den Helden (Zeiger `mouse` 14), Klick auf die Karte öffnet sie (Zeiger 22), rechte Taste und Escape schließen. Gegenstände selbst reagieren im Original nur auf das Überfahren.
+
+Eigene Regeln: Linksklick auf einen Gegenstand benutzt ihn, Ziehen auf ein Porträt (erscheint beim Ziehen oben links) gibt ihn ab, Loslassen sonst oberhalb der Spalten legt ihn vor dem Helden ab. Pfeile und Brandpfeile erscheinen ab einem Stück (das Original merkt sich, ob die Gruppe sie je hatte). Großes Porträt je Held aus `bigports` nach Ansicht (vermutet: Cagen 5, Chiaro 41, David 1, Vivienne 45, Jug 2, Sekune 11).
+
+Nicht nachgebaut: Schaden der Nahkampfwaffen in der Infozeile (`0x496410`), die Zusatzzeichnung über einer Kugel unter der Maus (`c_items` 12), die Töne beim Öffnen, Schließen und Überfahren (0x60 bis 0x62), die Sperre der Karte mit grauem Zeiger, wenn Reisen gerade nicht geht.
 
 ## Dialoge (`ui/dialog_box`)
 
@@ -127,7 +145,7 @@ Zustand rein, Aktionen raus, die Oberfläche ändert keinen Spielzustand.
 | `MainMenu` | `MenuSettings`, `SaveSlot`-Liste | `MenuAction`: NewGame, Load(Platz), Quit, SettingsChanged (dann `settings()` lesen) |
 | `Hud` | `PartyView` (Helden, Werte, Auswahl, Effekte, aufgehobener Gegenstand) | `HudAction`: SelectHero, AddHero |
 | `PieMenu` | `PartyView` (Gegenstände je Untermenü als `ItemView` mit Kennung, Bild, Zahl, Ladung, Stufe, ausgerüstet) | `PieAction`: Use(Untermenü, Kennung), OpenInventory, CycleHero, Close |
-| `InventoryWindow` | `PartyView` | `InventoryAction`: Close, CycleHero, OpenMap |
+| `InventoryWindow` | `PartyView` (`inventory` mit Spalte und Platz, Gold, Pfeile, Karte) | `InventoryAction`: Close, CycleHero, OpenMap |
 | `DialogPanel` | `DialogScript` aus `build_dialog(eng, ereignis, auslöser, thema)` | `DialogAction`: Action(BREAKn), Answer(ja/nein), ChooseHeroes, Trade, Finished |
 | `WorldMap` | besuchte Orte | `MapAction`: Travel(Ort mit Gebiet, Raum, Wort 2), Close |
 
@@ -141,6 +159,6 @@ Im Bilderordner (`screenshots` in `.local/machine.json`), je BMP und PNG: `ui-ha
 
 Belegt: Zeichenzuordnung aller sechs Schriften und ihre Lücken gegen alle ENG-Zeichen; Windows-1252 in den ENG; genau 8 Sprecherfarben; Aufbau der Animationsprogramme und Zählung der Befehle; Lage des Hotspots im Mauszeiger; Texte der Oberfläche in `global.eng`; Aktionen in den Themen nur BREAK und INTERUP; Vorzeichen `?`, `+`, `$` mit Anzahlen; Kartenorte mit Bildkoordinaten; Teile der Energiebalken in `c_panel.spr` passend zum Handbuch.
 
-Vermutet: alle Lagen auf dem Schirm (Menü, Leiste, Kreismenü, Inventar, Dialogfeld, Kartenbeschriftung); Abstand und Leerzeichenbreite der Schriften; Farbrampen je Sprecherfarbe; Zeitbasis 60 Takte je Sekunde; Bedeutung von `-1 n` als Schleife und `-4` als Halt; `\f` als Seite und `\r` als Zeile; `?` als Ja/Nein; Bildwahl der Untermenüs und Kugeln; Schwellen der Balkenfarben; Porträts DAVID = `bigports` 1, GRANDAD = 14, JENNIFER = 6; Namen der Helden zu `c_ports` 2, 3, 4 in der Demo.
+Vermutet: alle Lagen auf dem Schirm (Menü, Leiste, Kreismenü, Dialogfeld, Kartenbeschriftung); Abstand und Leerzeichenbreite der Schriften; Farbrampen je Sprecherfarbe; Zeitbasis 60 Takte je Sekunde; Bedeutung von `-1 n` als Schleife und `-4` als Halt; `\f` als Seite und `\r` als Zeile; `?` als Ja/Nein; Bildwahl der Untermenüs und Kugeln; Schwellen der Balkenfarben; Porträts DAVID = `bigports` 1, GRANDAD = 14, JENNIFER = 6; Namen der Helden zu `c_ports` 2, 3, 4 in der Demo.
 
 Offen: Befehl `-7` in `glass.spr`; Zweck der Mauszeiger-Animation auf Platzhaltern; Wort 2 der Kartenorte; Zuordnung Sprecher zu `bigports`; Bedeutung der Bilder 0 bis 5 (farbige Leisten 29x7) und 16 (orange Fläche 26x40) in `c_panel.spr`; Tastaturbelegung (CON_KEY); wie das Original Zeichen vorrückt.
