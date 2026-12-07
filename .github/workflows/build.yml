@@ -32,6 +32,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # check.ps1 vergleicht mit dem Stand vor dem Push
 
       # Chart und Galerie müssen zum eingecheckten Stand passen (HANDBUCH.md Abschnitte 16 und 21). Beide Prüfungen
       # brauchen keine Spieldaten; die Bilder selbst entstehen lokal am Ende einer Welle.
@@ -60,6 +62,19 @@ jobs:
           if (-not (Test-Path "$sdk\Include\windows.h")) { throw "Windows SDK 7.1A fehlt nach der Installation ($sdk)" }
           Write-Host "v141_xp: $toolset"
           Write-Host "SDK 7.1A: $sdk"
+
+      # Format, Lint der geänderten Dateien, Tests mit AddressSanitizer und Leckprüfung (HANDBUCH.md Abschnitt 26).
+      - name: Code prüfen
+        if: hashFiles('tools/check.ps1') != ''
+        shell: pwsh
+        env:
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          $base = $env:BEFORE
+          git cat-file -e "$base^{commit}" 2>$null
+          if (-not $base -or $LASTEXITCODE -ne 0) { $base = "HEAD~1" }  # neuer Zweig, Tag, erzwungener Push
+          pwsh -File tools/check.ps1 -Full -Base $base
+          if ($LASTEXITCODE -ne 0) { throw "tools/check.ps1 fehlgeschlagen" }
 
       # Version: beim Tag v1.2.3 "1.2.3", sonst "dev-<commit>".
       - name: Engine und Setup bauen, Tests ohne Spieldaten
