@@ -13,8 +13,8 @@
 //   16 dragade (0x4533a0): 1200 über seinem Platz, 600 Takte je 2 herab, Landung, Eingabe 2, Feuer, Abheben,
 //      Feueratem auf fjag, Eingabe 1.
 // Nicht gebaut: die Luftangriffe von apocalypse (Zustände 0xe bis 0x14), die Flugangriffe von dragade und die
-// eigenen Angriffe und der Tod von angus (er bewacht in der Exe die Tür, 0x455590, Todesrückruf 0x4555e0), die
-// Flüge und Angriffe des Eisdrachen (er kämpft mit der eigenen KI) und das Vereisen der Gefährten (0x48cf20).
+// eigenen Angriffe und der Tod von angus (er bewacht in der Exe die Tür, 0x455590, Todesrückruf 0x4555e0). Den
+// Kampf des Eisdrachen führt combat_drake.cpp.
 #include <algorithm>
 #include <cmath>
 
@@ -39,6 +39,7 @@ struct BossStep {
         Talked,  // bis kein Dialog läuft
         Input,   // a: set_input_system
         Breath,  // a: Platz; bei Bild 32 stirbt fjag (Geschoss 0x2d)
+        Freeze,  // der nächste Gefährte vereist
         End,
     };
     Op op;
@@ -124,8 +125,8 @@ const S kDragadeEntry[] = {
 };
 
 const S kIceDragonEntry[] = {
-    {S::State, 1}, {S::Wait, 101}, {S::State, 2}, {S::Anim, 34}, {S::Anim, 33},
-    {S::State, 3}, {S::Wait, 200}, {S::State, 4}, {S::End},
+    {S::State, 1}, {S::Wait, 101}, {S::State, 2}, {S::Anim, 34},  {S::Anim, 33}, {S::State, 3}, {S::Wait, 70},
+    {S::Freeze},   {S::Wait, 20},  {S::Freeze},   {S::Wait, 110}, {S::State, 4}, {S::End},
 };
 
 const S kAngusEntry[] = {
@@ -144,6 +145,7 @@ void CombatSystem::angus_start(Fighter& f, Actor& a) {
 void CombatSystem::ice_dragon_start(Fighter& f, Actor& a) {
     f.behaviour = kAiIceDragon;
     boss_start(f, a, kIceDragonEntry);
+    drake_bind(a);
 }
 
 void CombatSystem::ice_dragon_tick() {
@@ -224,7 +226,7 @@ bool CombatSystem::boss_state(const Fighter& f, const Actor& a, int32_t& state) 
         return true;
     }
     if (f.behaviour == kAiIceDragon) {
-        state = f.ai ? 4 : 0;
+        state = drake_.handle == a.handle ? drake_.state : 0;
         return true;
     }
     if (boss_kind(f) != kAiDragade) return false;
@@ -321,9 +323,15 @@ void CombatSystem::boss_tick() {
             case S::Input:
                 s_->input_system_ = st.a;
                 break;
+            case S::Freeze:
+                freeze_companion();
+                break;
             case S::End:
-                f->ai = true;
                 f->alarmed = true;
+                if (f->behaviour == kAiIceDragon)
+                    drake_.state = 4, drake_.count = 0;  // eigene KI ab hier
+                else
+                    f->ai = true;
                 log_line("Takt %lld: Auftritt des Endgegners vorbei", (long long)s_->tick_);
                 boss_ = {};
                 return;

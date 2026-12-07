@@ -1319,3 +1319,83 @@ SILVER_TEST_DATA(combat_rend) {
     l.combat()->script_call(101, ask, 2, after);
     check(after == state(), "Zustand überlebt den Spielstand");
 }
+
+// Eisdrache (Exe 0x4589c0) in winter/palace33: der Auftritt vereist den Gefährten, danach die Schleife aus
+// Geschossen, Sprühatem, offenem Fenster und Flügen; Masken und Zustände wie in der Exe.
+SILVER_TEST_DATA(combat_ice_dragon) {
+    GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("winter/palace33", -1, 1);
+    CombatSystem* cs = s.combat();
+    const int32_t jug = s.add_hero("hjug");
+    int32_t h = 0;
+    for (int i = 0; i < 2000 && !h; ++i) {
+        s.tick();
+        for (const auto& kv : s.actors())
+            if (cs->fighter(kv.first) && cs->fighter(kv.first)->behaviour == 11) h = kv.first;
+    }
+    check(h != 0, "der Drache ist da");
+    if (!h) return;
+    const int32_t david = s.primary_actor()->handle;
+    s.vars().set_object_field(david, GameVars::kCharacterStats, 28, 1000000);
+    const int32_t ask[] = {h, 2};
+    auto state = [&] {
+        int32_t r = -1;
+        cs->script_call(101, ask, 2, r);
+        return r;
+    };
+    auto mask = [&](uint32_t offset) { return uint32_t(s.vars().object_field(h, GameVars::kCharacterStats, offset)); };
+    check(mask(108) == 0xfffbfffeu && mask(112) == 2 && mask(168) == 0x40001u && mask(116) == 0,
+          "nur Feuer wirkt (0,22), Eis heilt");
+    for (int i = 0; i < 3000 && state() != 4; ++i) s.tick();
+    check(state() == 4, "Auftritt vorbei");
+    check(cs->fighter(jug) && cs->fighter(jug)->frozen_until == -1, "der Gefährte ist vereist");
+    DamageInfo d;
+    d.amount = 100;
+    check(!cs->take_damage(jug, d).valid, "vereist nimmt er keinen Schaden");
+    const Vec3 iced = s.actor(jug)->position;
+    d.element = 0x200000;
+    check(cs->take_damage(h, d).dealt == 0, "die Klinge richtet nichts aus");
+    d.element = 1;
+    d.amount = 20;
+    check(cs->take_damage(h, d).dealt == 4, "Feuer zählt 0,22");
+
+    const Vec3 home = s.actor(h)->position;
+    std::string seen;
+    int last = state(), open = 0;
+    bool window = false;
+    for (int i = 0; i < 12000 && !(window && last == 14); ++i) {
+        // David hält Abstand: so weit vom Drachen wie der Raum es zulässt.
+        if (i % 90 == 0) {
+            const Vec3 away = s.primary_actor()->position - s.actor(h)->position;
+            const float len = std::max(1.0f, std::sqrt(away.x * away.x + away.z * away.z));
+            s.submit(Command::move_to(s.actor(h)->position + away * (2200.0f / len), true));
+        }
+        s.tick();
+        const int now = state();
+        if (now != last) seen += std::to_string(now) + " ";
+        if (now == 8 && ++open == 50) {
+            window = true;
+            check(mask(108) == (0xfffbfffeu & ~0x200000u) && mask(168) == 0, "im Fenster wirken Klingen");
+        }
+        last = now;
+    }
+    check(window, "der Sprühatem endet im offenen Fenster");
+    check(dist_xz(s.actor(h)->position, home) < 1, "er bleibt an seinem Platz, auch nach Treffern");
+    check(last == 14, "Fenster, Flug, offen für Feuer und großes Geschoss laufen durch");
+    check(dist_xz(s.actor(jug)->position, iced) < 1, "der Vereiste steht noch dort");
+    std::printf("     Zustände: %.600s\n", seen.c_str());
+
+    GameSession l(data);
+    const std::vector<uint8_t> save = save_session(s);
+    load_session(l, {save.data(), save.size()});
+    int32_t after = -1;
+    l.combat()->script_call(101, ask, 2, after);
+    check(after == state() && l.combat()->fighter(jug)->frozen_until == -1, "Zustand und Eis überleben den Spielstand");
+    DamageInfo kill;
+    kill.amount = 100000;
+    kill.element = 1;
+    cs->take_damage(h, kill);
+    for (int i = 0; i < 5; ++i) s.tick();
+    check(s.actor(h)->dead && cs->fighter(jug)->frozen_until == 0, "mit seinem Tod taut er auf");
+}

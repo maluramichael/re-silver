@@ -105,6 +105,15 @@ bool CombatSystem::floor_clear(const Vec3& from, const Vec3& to, float radius) c
     return true;
 }
 
+std::vector<int32_t> CombatSystem::hero_list() const {
+    std::vector<int32_t> out;
+    for (const auto& kv : fighters_) {
+        const Actor* a = actor(kv.first);
+        if (a && !a->dead && !a->gone && list_of(kv.first) == 'h' && !s_->hidden(kv.first)) out.push_back(kv.first);
+    }
+    return out;
+}
+
 int32_t CombatSystem::mines_alive() const {
     int32_t n = 0;
     for (const auto& kv : fighters_) {
@@ -138,17 +147,16 @@ void CombatSystem::mine_explodes(const Actor& a) {
     const std::vector<int32_t>& rec = db_->damage_table[size_t(kMineRecord)];
     const CharStats mine = stats(a);
     const float radius = float(std::max(rec[5], rec[6]));
-    // Nur die Gruppe (eigene Regel: wen die Fläche eines Gegners sonst trifft, ist offen).
-    for (const PartyMember& m : s_->party_) {
-        const Actor* h = actor(m.handle);
-        if (!h || h->dead || h->gone) continue;
+    // Nur die Heldenliste (eigene Regel: wen die Fläche eines Gegners sonst trifft, ist offen).
+    for (const int32_t handle : hero_list()) {
+        const Actor* h = actor(handle);
         const Vec3 d = h->position + Vec3{0, kChestHeight, 0} - a.position;
         if (std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z) > radius) continue;
         DamageInfo hit;
         hit.source = a.handle;
         hit.amount = rules::area_damage(rec, mine, roll());
         hit.element = uint32_t(rec[10]);
-        take_damage(m.handle, hit);
+        take_damage(handle, hit);
     }
 }
 
@@ -373,7 +381,7 @@ void CombatSystem::rend_tick() {
             } else {
                 --r.ammo;
             }
-            s_->magic_->enemy_bolt(a->handle, from, aim, 0, kSpitRecord, kLightningOrb);
+            s_->magic_->enemy_bolt(a->handle, from, aim, 0, kSpitRecord, kLightningOrb, int(kSpitSpeed));
             break;
         }
         case kSpitFar:
@@ -476,10 +484,10 @@ void CombatSystem::rend_tick() {
 // 0x4662b0: wer in der Bahn steht (Abstand bis zum eigenen Radius plus zweimal dem von Rend), wird umgerissen. Der
 // Schaden ist 100, je Stufe des Getroffenen um ein Fünftel gewachsen, 80 % fest plus bis 40 % gewürfelt.
 void CombatSystem::charge_hits(const Actor& boss, float radius) {
-    for (const PartyMember& m : s_->party_) {
-        Fighter* v = get(m.handle);
-        Actor* h = actor(m.handle);
-        if (!v || !h || h->dead || h->gone || v->phase == Phase::Hit) continue;
+    for (const int32_t handle : hero_list()) {
+        Fighter* v = get(handle);
+        Actor* h = actor(handle);
+        if (!v || !h || h->dead || v->phase == Phase::Hit) continue;
         const float own = v->info && v->info->stats.body_radius > 0 ? float(v->info->stats.body_radius) : 60.0f;
         if (gap(boss, *h) >= own + radius * 2) continue;
         float base = kChargeDamage;
@@ -487,7 +495,7 @@ void CombatSystem::charge_hits(const Actor& boss, float radius) {
         DamageInfo d;
         d.source = boss.handle;
         d.amount = int(std::lround(float(1 + int(roll() * std::max(1, int(base * 0.4f)))) + base * 0.8f));
-        take_damage(m.handle, d);
+        take_damage(handle, d);
         const AnimEntry* e = move_entry(*v, kAnimKnockDown);
         if (const AnimInfo* i = e && !h->dead ? s_->chars_.anim_file(e->file) : nullptr)
             play_combat_anim(*v, *h, i->path, i->frames, Phase::Hit, false);

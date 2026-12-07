@@ -133,6 +133,7 @@ void CombatSystem::attach(GameSession& session) {
     boss_ = {};
     demon_ = {};
     rend_ = {};
+    drake_ = {};
     sweep_ = 0;
     level_up_until_ = 0;
 }
@@ -398,6 +399,7 @@ void CombatSystem::sync_equipment(Fighter& f, Actor& a) {
 
 void CombatSystem::room_entered() {
     if (rend_.handle && !actor(rend_.handle)) rend_ = {};
+    if (drake_.handle && !actor(drake_.handle)) drake_ = {}, thaw();
     sweep_ = 0;
     shots_.clear();
     for (auto it = fighters_.begin(); it != fighters_.end();) {
@@ -851,7 +853,10 @@ void CombatSystem::apply_hit(Fighter& v, Actor& va, int32_t source, const Vec3& 
 DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, int amount, int32_t code, bool animate,
                                        uint32_t element, bool physical) {
     DamageResult r;
-    if (va.dead || va.gone || va.handle == boss_.handle || demon_untouchable(va.handle) || teleporting(v)) return r;
+    // Jeder Treffer zählt für das offene Fenster des Eisdrachen, auch ein wirkungsloser.
+    if (va.handle == drake_.handle && va.handle != boss_.handle) drake_.hit = true;
+    if (va.dead || va.gone || va.handle == boss_.handle || demon_untouchable(va.handle) || teleporting(v) || frozen(v))
+        return r;
     r.valid = true;
     // Figuren ohne Werte (unsichtbare Gegner) bekommen 1 Lebenspunkt, damit sie besiegbar sind (eigene Regel aus
     // game/damage.h).
@@ -888,7 +893,7 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
     // Endgegner nicht: ihr Auftritt beginnt erst mit fn_2 (combat_boss.cpp).
     const bool rend = va.handle == rend_.handle;
     if (!v.ai && !v.forced && !(v.type & kTypeSparring) && side(va.handle) == Side::Foe && !boss_kind(v) && !rend &&
-        v.enemy_type != 212)
+        va.handle != drake_.handle && v.enemy_type != 212)
         v.ai = true;
     if (v.ai && !v.forced && !v.target && aa) v.target = source;
     if (hp <= 0) {
@@ -1067,7 +1072,12 @@ void CombatSystem::tick() {
             default:
                 break;
         }
-        if (is_primary(a->handle))
+        if (frozen(f)) {
+            // Vereist: kein Verhalten, kein Folgen.
+            a->path.clear();
+            a->path_index = 0;
+            a->engaged = a->handle;
+        } else if (is_primary(a->handle))
             update_player(f, *a);
         else if (s_->enemies_paused() && !f.forced) {
             // Zwischenszene und Dialog: auch die Gefährten kämpfen nicht (Exe 0x45fe60, 0x456e60) und geben die Figur
@@ -1101,6 +1111,7 @@ void CombatSystem::tick() {
     demon_tick();
     rend_tick();
     ice_dragon_tick();
+    drake_tick();
     sweep_tick();
 }
 

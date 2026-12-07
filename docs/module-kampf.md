@@ -368,13 +368,31 @@ Offen: wann eine Mine von selbst zündet (gelesen ist nur die Explosion beim Tod
 
 Spielstand: Kampfzustand 10, ältere Stände bleiben lesbar. Test `combat_rend`.
 
+## Eisdrache, Art 11 (Karte 3583)
+
+Der Auftritt steht oben. Der Kampf danach: `engine/game/combat_drake.cpp`, Zustandsnummern der Exe.
+
+Belegt an der Exe (GOG 1.23, `0x4589c0`):
+
+- Masken: immun gegen alles außer 0x40001 (Feuer), dieses Übrige zählt 0,22, Eis heilt.
+- Im Auftritt vereisen die Gefährten (Takt 70 und 90 des letzten Abschnitts, `0x48cf20`): sie handeln nicht, nehmen keinen Schaden und bleiben so, bis er tot ist.
+- Schleife: drei verfolgende Eisgeschosse (Animation 82, Bild 43, 74, 105, Geschossart 19, Satz 3), Sprühatem (Animation 14 mit halbem Tempo, 25 Geschosse der Art 20, Satz 4), dann 600 Takte offen: Klingen wirken, nichts ist gedämpft. Flug mit drei Geschossen, Landung, offen für Feuer (1,81), ein großes Geschoss (Art 21, Satz 5), zweiter Flug, 150 Takte Pause, von vorn.
+- Ein Treffer, auch ein wirkungsloser, schließt das offene Fenster; nach dem ersten bleiben noch 90 Takte.
+- Ist David nach den Geschossen oder dem Fenster näher als 1200, hebt der Drache ab und lässt nach 50, dann alle 200 Takte Eis zwischen beiden niedergehen (Fläche, Satz 20), bis David wieder weg ist.
+- Satz 20 hat Merker 8: er vereist, wenn die Gruppe mehr als einen Helden hat (`0x4bb3a0`).
+
+Vermutet, vereinfacht oder eigene Regel: Flüge sind nur Animationen und Stehbilder, er bleibt an seinem Platz (in der Exe trägt der Animationsweg die Figur, die Engine bewegt Figuren nicht mit); Drehen ohne Animation; Abschuss auf zwei Dritteln der Körperhöhe; der Sprühatem läuft mit vollem Animationstempo, die Abschusstakte sind die der Exe; die Fläche trifft nur die Heldenliste; der geführte Held vereist 150 Takte.
+
+Nicht gebaut: die Reaktionen der Helden im Auftritt, der Eisregen beim Brüllen (Effekt `area_ice` 0, Satz 68 ohne Schaden), die Fläche des großen Geschosses (Satz 5, 30), die Kugel `borb` (Gegenstand 83), die beim Treffer im Fenster herabfällt, Sterne und Töne. Offen: die Figur 0xc60000, die der Drache statt David angreift, wenn sie im Raum ist.
+
+Durchspiel-Route 16_palast: ein Feuerzauber, weil Klingen nur im Fenster wirken und das Fenster nur bei Abstand kommt. Spielstand: Kampfzustand 11. Test `combat_ice_dragon`.
+
 ## Noch nicht nachgebaute KI-Arten (Karte 3583)
 
 Diese Figuren kämpfen mit der eigenen KI der Engine. Die Stichworte stammen aus dem Dekompilat (GOG 1.23), nichts davon ist am laufenden Original oder mit einem Test geprüft. Für jede fehlen noch Unterfunktionen, Schadenssätze oder Element-Masken.
 
 | Art | Figur, Funktion | Gelesen |
 |---|---|---|
-| 11 | Eisdrache, `0x4589c0`; Vereisen `0x48cf20` | nur der Auftritt ist gebaut (oben); `0x48cf20` setzt die Figur in Zustand 0x28 mit einem Zähler von 150 |
 | 12 | `fplguebos`, `0x4644d0` | läuft Bahnen aus 262 (Felder 0 bis 2) ab; näher als 850 oder bei einem Geschoss springt er an den Platz aus Feld 6; sein Animationstempo folgt dem Lebensanteil (mal 1,2 plus 0,2) |
 | 13 | `fsamnimp`, `0x4668d0` | weicht aus, wenn der Held näher als 500 ist; sucht alle 100 Takte einen toten Imp, geht hin und belebt ihn (Animation 96) |
 | 8 | `fratgod`, `ftarasqu`, `0x4697c0` | Zyklus aus Zaubern und Fenstern, in denen die Element-Masken wechseln |

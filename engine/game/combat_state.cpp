@@ -15,7 +15,7 @@ namespace {
 
 // 2: zweites Leben, 3: angehaltene Gegner (201), 4: Feuerdämon bleibt am Platz, 5: Liste aus, 6: Feuerdämon kämpft, 133
 // läuft
-constexpr uint32_t kCombatStateVersion = 10;  // 7: Fighter::behaviour, 8: Geschosse, Schussziel, 9: Sprünge
+constexpr uint32_t kCombatStateVersion = 11;  // 7: Fighter::behaviour, 8: Geschosse, Schussziel, 9: Sprünge
 
 class Out {
 public:
@@ -140,6 +140,14 @@ void CombatSystem::write_state(std::vector<uint8_t>& out) const {
     for (int i = 0; i < 4; ++i)
         o.i64(r.mine_at[i]), o.f32(r.mine_pos[i].x), o.f32(r.mine_pos[i].y), o.f32(r.mine_pos[i].z);
     o.b(r.unreachable), o.b(r.shot), o.b(r.flinched);
+    // Fassung 11: Eisdrache nach dem Auftritt und Vereiste.
+    o.i32(drake_.handle), o.i32(drake_.state), o.i32(drake_.count), o.i32(drake_.next);
+    o.b(drake_.window), o.b(drake_.hit);
+    uint32_t iced = 0;
+    for (const auto& kv : fighters_) iced += kv.second.frozen_until ? 1u : 0u;
+    o.u32(iced);
+    for (const auto& kv : fighters_)
+        if (kv.second.frozen_until) o.i32(kv.first), o.i64(kv.second.frozen_until);
 }
 
 void CombatSystem::read_state(ByteView view, bool apply) {
@@ -245,6 +253,16 @@ void CombatSystem::read_state(ByteView view, bool apply) {
         }
         r.unreachable = in.b(), r.shot = in.b(), r.flinched = in.b();
     }
+    DrakeRun drake;
+    if (version >= 11) {
+        drake.handle = in.i32(), drake.state = in.i32(), drake.count = in.i32(), drake.next = in.i32();
+        drake.window = in.b(), drake.hit = in.b();
+        for (size_t n = in.count(12); n > 0; --n) {
+            const auto it = fighters.find(in.i32());
+            if (it == fighters.end()) throw std::runtime_error("Kampf im Spielstand: Eis ohne Kämpfer");
+            it->second.frozen_until = in.i64();
+        }
+    }
     if (in.remaining() != 0) throw std::runtime_error("Kampf im Spielstand: Daten hinter dem Zustand");
     if (!apply) return;
     rng_ = rng;
@@ -253,6 +271,7 @@ void CombatSystem::read_state(ByteView view, bool apply) {
     fighters_ = std::move(fighters);
     demon_ = d;
     rend_ = r;
+    drake_ = drake;
     sweep_ = sweep, sweep_wait_ = sweep_wait;
     shots_ = std::move(shots);
     next_shot_ = next_shot;

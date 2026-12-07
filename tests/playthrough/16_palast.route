@@ -18,6 +18,8 @@ free 9000
 go winter/palace33
 free 9000
 wait 3000
+# Der Drache nimmt Klingen nur in seinem offenen Fenster, Feuer immer (zu 0,22): Feuerzauber, bis er weg ist.
+cast 0 fbludraco 40000
 free 20000
 go winter/palace34
 free 9000

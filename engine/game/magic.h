@@ -160,8 +160,9 @@ public:
     // ---- Effekte für Raumskripte (GameApiImpl, engine/game/magic_api.cpp) ----
     // Feuerball eines Gegners (combat_demon.cpp): fliegt zu `to`, mit target verfolgt er die Figur.
     // record: Satz in damage.sct, der Schaden steht damit beim Abschuss fest.
-    // orb: Aussehen und Element (0 Feuer, 3 Blitz).
-    void enemy_bolt(int32_t caster, const Vec3& from, const Vec3& to, int32_t target, int record, int orb = 0);
+    // orb: Aussehen und Element (0 Feuer, 1 Eis, 3 Blitz). speed: Weg je Takt, 0 = Feuerball.
+    void enemy_bolt(int32_t caster, const Vec3& from, const Vec3& to, int32_t target, int record, int orb = 0,
+                    int speed = 0);
     int32_t play_3d_fx(const std::string& name, const std::vector<Vec3>& points, const Vec3& dir, int param);
     int32_t play_tele_effect(const Vec3& pos);
     int32_t door_particles(int door, int intensity, int type, int time);

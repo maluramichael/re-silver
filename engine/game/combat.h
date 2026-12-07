@@ -107,6 +107,7 @@ struct Fighter {
     int hits_taken = 0, hits_dealt = 0;
     bool second_life = false;  // apocalypse hat sein zweites Leben verbraucht (combat_boss.cpp)
     int behaviour = 0;         // 83: Verhalten statt dem der Vorlage, hier nur der Eisdrache (combat_boss.cpp)
+    int64_t frozen_until = 0;  // vereist (combat_drake.cpp): bis zu diesem Takt, -1 bis der Drache tot ist
     int auto_shots = -1;  // Gefährte: Schüsse, die er selbst abgeben darf (F5 bis F8, Handbuch S. 7), -1 unbegrenzt
     // Springende Gegner (Art 14, combat_teleport.cpp): Plätze aus 262, Zustand der Exe (3 lauert, 6 will springen, 7
     // verschwindet, 9 taucht auf), Takte bis zur nächsten Prüfung.
@@ -306,6 +307,8 @@ private:
     bool rend_stunned(int32_t handle) const;
     void rend_tick();
     void charge_hits(const Actor& boss, float radius);
+    // Die Heldenliste der Exe (0x7f0510): Helden und mitkämpfende Freunde, lebend und im Raum.
+    std::vector<int32_t> hero_list() const;
     bool floor_clear(const Vec3& from, const Vec3& to, float radius) const;
     int32_t mines_alive() const;
     void mines_tick();
@@ -324,6 +327,14 @@ private:
     void angus_start(Fighter& f, Actor& a);       // 83(x, 6)
     void ice_dragon_start(Fighter& f, Actor& a);  // 83(x, 11)
     void ice_dragon_tick();                       // tot: nach dem Todesbild verlässt er den Raum
+    // Sein Kampf nach dem Auftritt und das Vereisen (engine/game/combat_drake.cpp).
+    void drake_bind(Actor& a);
+    void drake_tick();
+    void ice_falls(const Vec3& at, const Actor& drake);
+    void freeze(Fighter& f, Actor& a, int64_t until);
+    void freeze_companion();
+    bool frozen(const Fighter& f) const;
+    void thaw();
     // fn_2 auf einen Endgegner: sein Auftritt beginnt, true wenn es einer ist.
     bool boss_released(Fighter& f, Actor& a);
     // Er stirbt: true, wenn er noch ein Leben hat.
@@ -389,6 +400,12 @@ private:
         bool unreachable = false, shot = false, flinched = false;
     };
     RendRun rend_;
+    struct DrakeRun {
+        int32_t handle = 0;                      // der Eisdrache, 0 keiner
+        int32_t state = 0, count = 0, next = 0;  // Zustände und Zähler wie in der Exe
+        bool window = false, hit = false;
+    };
+    DrakeRun drake_;
     int32_t sweep_ = 0;           // 133 läuft: Takte ohne Gegner, bis es endet; 0 aus
     int32_t sweep_wait_ = 0;      // Takte bis zum nächsten Tod
     int64_t level_up_until_ = 0;  // nicht im Spielstand: das Skript sperrt solange die Eingabe
