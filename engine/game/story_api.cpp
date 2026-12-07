@@ -147,7 +147,7 @@ int32_t GameApiImpl::fn_248(int32_t item_type, int32_t duration) {
 
 // 302 open_save_screen(zustand), belegt an der Exe (0x4eaaa0): merkt das Argument und wechselt in den Zustand 8
 // (Speichern). Das Argument ist der room_state, den der Speicherschreiber (0x500df0) nur für die Dauer des Schreibens
-// in den laufenden Raum setzt (20 in 41 Räumen, 2 in 5, 4 in haven/h_campbt). Vermutet: das Original betritt den Raum
+// in den laufenden Raum setzt (41 Aufrufe mit 20, 6 mit 2, 2 mit 4). Vermutet: das Original betritt den Raum
 // beim Laden neu. Unsere Stände halten den laufenden Zustand samt Skriptdaten, darum bleibt das Argument unbenutzt.
 int32_t GameApiImpl::open_save_screen(int32_t) {
     handled(302);
