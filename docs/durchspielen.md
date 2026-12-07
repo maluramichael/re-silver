@@ -32,11 +32,21 @@ Der Lauf geht durch die Kanäle zum Tempel und zum Rattengott (erste Kugel, Säu
 | 11_tempel | Zwischenszene im Tempel, Wellen aus den Türen, Chronist | rain/temple |
 | 12_rattengott | Rattengott, Kugel der Säure aufheben | rain/ratunder |
 | 13_faehre | Geldbeutel, Dublone vom Kapitän, erstes Gespräch mit dem Fährmann | rain/rain_w |
-| 14_winter | Eishöhlen, Wampas am Hang, Endgegner fangus | winter/ice_tomb |
+| 14_winter | Eishöhlen, Wampas am Hang | winter/icecave4 |
 
 ## Wo es hängt
 
-Im Lauf hängt nichts, die Route endet in winter/ice_tomb hinter dem Endgegner fangus (Karte #3509, `docs/module-kampf.md`). Ab da ist noch nichts gefahren.
+Der Endgegner fangus in winter/icecave4 hängt nicht mehr (Karte #3509, `docs/module-kampf.md`). Die Route endet noch davor; geprüft mit diesen Zeilen vor `bot off` in 14_winter, der Lauf kommt damit nach winter/ice_tomb und gno/entrance steht auf Zustand 4:
+
+    door 1
+    wait 100
+    free 8000
+    attack fangus 20000
+    wait 800
+    free 8000
+    state gno/entrance 4 3000
+    go winter/ice_tomb
+    free 8000
 
 Davon hängt der weitere Weg in Rain ab (belegt an den Skripten): winter/icecave4 setzt gno/entrance auf Zustand 4, dort gibt der Professor den Spruch (gno/entrance Skript 17 setzt rain/cld_rd_3 auf Zustand 3), erst dann fährt der Fährmann zum Turm des Thadeus. Andere Wege zu weiteren Kugeln (haven/dig, verdante/mill1, Deadgate und Atro, Chains) sind noch nicht untersucht.
 
@@ -46,7 +56,7 @@ Mit 09_karte beginnt die freie Phase (acht Kugeln über die Weltkarte), danach M
 
 Heilen ist in 10_kanal bis 14_winter erlaubt (`heal on`), gebraucht wurde es im Lauf je einmal in rain/adesew10 und rain/ratunder: David kommt mit wenig Leben und ohne Essen in die Kanäle, der Kampf-Bot verliert gegen die Skaven. Gegner wurden nicht entfernt. Kämpfe führt der Autopilot (`bot on`), die Übungen im Vorspiel macht der Testfahrer nach den Hinweisen des Spiels, er isst Nahrung unter einem Drittel Leben.
 
-06_keller: der Feuerdämon schwebt über dem Becken, die Route schickt David mit `walk` an den Rand neben ihm. Nötig ist das nicht mehr, der Angriffsklick läuft selbst hin (Karte #3502, `docs/module-kampf.md`). Seit der Dämon sich wehrt, braucht der Kampf Hilfe (`heal full`, im Lauf fünfmal in gno/screen6): David kommt angeschlagen an, ein Feuerball nimmt mehr als ein Drittel auf einmal, und die Route weicht nicht aus. Ein beim Tod des Dämons noch lebender `fimp` stirbt durch 133, erst dann wartet das Raumskript nicht mehr auf Gegner (`docs/module-kampf.md`, "Gegner nach einem Endgegner").
+06_keller: der Feuerdämon schwebt über dem Becken, die Route schickt David mit `walk` an den Rand neben ihm. Nötig ist das nicht mehr, der Angriffsklick läuft selbst hin (Karte #3502, `docs/module-kampf.md`). Seit der Dämon sich wehrt, braucht der Kampf Hilfe (`heal full`, im Lauf fünfmal in gno/screen6). Gemessen ohne Hilfe: David kommt mit 42 von 96 Leben in den Raum, die Imps des Raums nehmen 4, der erste Feuerball 45. Die Route weicht nicht aus und isst erst unter einem Drittel. Wie hoch der Schaden im Original ist, ist offen (Formel `0x495c10`). Ein beim Tod des Dämons noch lebender `fimp` stirbt durch 133, erst dann wartet das Raumskript nicht mehr auf Gegner (`docs/module-kampf.md`, "Gegner nach einem Endgegner").
 
 In 10_kanal nimmt die Taverne David das Schwert aus der Hand (`char_remove_magic_and_weapons` in rain/tavern01), der Lauf legt es danach wieder an.
 

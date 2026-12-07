@@ -160,8 +160,8 @@ SILVER_TEST_DATA(combat_fire_demon) {
           "er ruft einen Imp");
 }
 
-// fangus in winter/icecave4: 83(x, 6) und 101(x, 2), auf Zustand 2 wartet das Raumskript (Karte 3509). Der ganze Kampf
-// steht im Durchspiel-Lauf (14_winter).
+// fangus in winter/icecave4: 83(x, 6) und 101(x, 2), auf Zustand 2 wartet das Raumskript (Karte 3509). Den ganzen Kampf
+// fährt der Durchspiel-Lauf mit den Zeilen aus docs/durchspielen.md.
 SILVER_TEST_DATA(combat_fangus) {
     GameData data(game_dir);
     GameSession s(data);
