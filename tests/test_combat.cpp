@@ -194,6 +194,21 @@ SILVER_TEST_DATA(combat_fangus) {
 }
 
 // 133 nach einem Endgegner: Gegner am Boden sterben, fliegende bleiben (Exe 0x4c9c10).
+// Skripte setzen die Lebenspunkte vorübergehend hoch (rain/tavern01), das Maximum ist ein eigenes Feld.
+SILVER_TEST_DATA(combat_script_hp) {
+    GameData data(game_dir);
+    GameSession s(data);
+    s.start_in(GameSession::kHomeRoom);
+    s.tick();
+    const int32_t david = s.primary_actor()->handle;
+    const int max = s.primary_actor()->hp_max;
+    for (int value : {100000, max}) {
+        s.vars().set_object_field(david, GameVars::kCharacterStats, 28, value);
+        s.tick();
+    }
+    check(s.primary_actor()->hp == max && s.primary_actor()->hp_max == max, "Maximum bleibt");
+}
+
 SILVER_TEST_DATA(combat_boss_sweep) {
     GameData data(game_dir);
     GameSession s(data);

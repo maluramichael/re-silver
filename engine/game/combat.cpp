@@ -338,14 +338,14 @@ void CombatSystem::sync_actor(Fighter& f, Actor& a) {
     const int field = stat(a, 28);
     if (f.hp_seen >= 0 && field != f.hp_seen) a.hp = field;
     if (a.hp < 0) a.hp = 0;
-    if (a.hp > a.hp_max) a.hp_max = a.hp;
+    // Das Maximum ist in der Exe ein eigenes Feld (+36, 0x48bea0): rain/tavern01 setzt die Lebenspunkte während der
+    // Schlägerei auf 100000 und danach zurück, die Leiste bleibt.
     if (field != a.hp) set_stat(a, 28, a.hp);
     f.hp_seen = a.hp;
 }
 
 void CombatSystem::set_hp(Actor& a, int hp) {
     a.hp = std::max(0, hp);
-    if (a.hp > a.hp_max) a.hp_max = a.hp;
     set_stat(a, 28, a.hp);
     if (Fighter* f = get(a.handle)) f->hp_seen = a.hp;
 }
