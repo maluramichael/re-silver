@@ -146,6 +146,14 @@ const CharStats* MagicSystem::stats(const Actor& a) const {
     return c && c->has_stats ? &c->stats : nullptr;
 }
 
+// Werte aus den Objektfeldern (character_stats_p) wie im Kampf, damit Stufenaufstiege (266) wirken.
+CharStats MagicSystem::damage_stats(const Actor& a) const {
+    auto field = [&](uint32_t o) { return s_.vars_.object_field(a.handle, GameVars::kCharacterStats, o); };
+    CharStats s;
+    s.level = field(4), s.strength = field(8), s.wisdom = field(20);
+    return s;
+}
+
 int64_t MagicSystem::now() const {
     return s_.ticks();
 }
@@ -364,6 +372,16 @@ void MagicSystem::start_cast(Actor& a, int32_t target, int orb, int level, bool 
     p.caster = a.handle, p.target = target, p.orb = orb, p.level = level, p.area = area, p.point = point;
     p.fire = now() + kCastDelayTicks;
     pending_.push_back(p);
+    // Salve (extra.sct je Stufe: Abstand, Anzahl, Merker; Exe 0x47ba60, 0x480a90): Eis und Säure Stufe 2 schicken 15
+    // Geschosse im Abstand von 2 Takten, jedes mit dem kleinen Grundschaden ihres Satzes. Der Fächer aus drei
+    // Geschossen (Säure Stufe 3) ist nicht gebaut.
+    const SpellInfo* sp = area ? nullptr : spell(orb);
+    if (sp && (sp->level_params[level][2] & 2))
+        for (int i = 1; i < sp->level_params[level][1]; ++i) {
+            Pending more = p;
+            more.fire += i * sp->level_params[level][0];
+            pending_.push_back(more);
+        }
 
     if (target && target != a.handle)
         if (const Actor* t = s_.actor(target)) {
@@ -419,7 +437,9 @@ void MagicSystem::release(const Pending& p) {
     projectiles_.push_back(pr);
 }
 
-void MagicSystem::enemy_bolt(int32_t caster, const Vec3& from, const Vec3& to, int32_t target, int power) {
+void MagicSystem::enemy_bolt(int32_t caster, const Vec3& from, const Vec3& to, int32_t target, int record) {
+    const Actor* a = s_.actor(caster);
+    if (!a || record < 0 || size_t(record) >= db().damage_table.size()) return;
     Projectile pr;
     pr.handle = next_handle();
     pr.caster = caster;
@@ -428,7 +448,7 @@ void MagicSystem::enemy_bolt(int32_t caster, const Vec3& from, const Vec3& to, i
     pr.dest = to;
     pr.start = now();
     pr.look = visual(0).missile;
-    pr.power = std::max(1, power);
+    pr.power = std::max(1, rules::shot_damage(db().damage_table[size_t(record)], true, damage_stats(*a), true, roll()));
     projectiles_.push_back(pr);
 }
 
@@ -442,12 +462,14 @@ void MagicSystem::damage(int32_t caster, int32_t target, int orb, int level, boo
     const Actor* t = s_.actor(target);
     const SpellInfo* sp = spell(orb);
     if (!c || !t || !sp) return;
-    CharStats none;
-    const CharStats* cs = stats(*c);
-    const CharStats* ts = stats(*t);
-    int amount = rules::spell_damage(cs ? *cs : none, *sp, level, area, roll());
+    const int k = std::max(0, std::min(2, level));
+    const int entry = area ? sp->record_area[k] : sp->record_ranged[k];
+    if (entry < 0) return;  // Leben, Zeit: keine Sätze in damage.sct
+    const std::vector<int32_t>& rec = db().damage_table[size_t(entry)];
+    // Die Exe nimmt die Werte beim Abschuss, hier beim Treffer. Rüstung zählt nicht (0x4bb3a0).
+    const int amount = area ? rules::area_damage(rec, damage_stats(*c), roll())
+                            : rules::shot_damage(rec, true, damage_stats(*c), c->enemy, roll());
     if (amount <= 0) return;
-    amount = rules::apply_armour(amount, ts ? *ts : none);
     DamageInfo d;
     d.source = caster;
     d.amount = amount;
@@ -506,17 +528,15 @@ void MagicSystem::hit(const Projectile& p, const Vec3& at) {
     if (p.orb != 2) add_sprite(v.impact, at, 0, false, std::string(orb_name(p.orb)) + " Einschlag");
     play_sound(v.hit_sound, at);
     if (p.power > 0) {
-        // Nur Helden: das verfolgte Ziel, sonst wer am Einschlag steht. Rüstung wie bei Zaubern (eigene Regel).
+        // Nur Helden: das verfolgte Ziel, sonst wer am Einschlag steht (eigene Regel). Ohne Rüstung wie jeder Zauber.
         for (const PartyMember& m : s_.party_) {
             const Actor* t = s_.actor(m.handle);
             if (!t || defeated(m.handle) || (p.target && p.target != m.handle) ||
                 dist(t->position + Vec3{0, kChestHeight, 0}, at) > kProjectileHitRadius * 1.5f)
                 continue;
-            CharStats none;
-            const CharStats* ts = stats(*t);
             DamageInfo d;
             d.source = p.caster;
-            d.amount = rules::apply_armour(p.power, ts ? *ts : none);
+            d.amount = p.power;
             d.element = 1;
             d.kind = DamageKind::Magic;
             apply_damage(s_, m.handle, d);

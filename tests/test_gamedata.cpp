@@ -253,15 +253,57 @@ SILVER_TEST_DATA(gamedata_spells) {
     check(ok, "Kugeln in der Reihenfolge F, I, LF, LN, E, A, T, LT mit Element 1 << n");
     const SpellInfo* fire = db.spell(0);
     check(fire && fire->cost_ranged[0] == 6 && fire->cost_ranged[2] == 100 && fire->cost_area[0] == 18 &&
-              fire->damage_ranged[0] == 24 && fire->damage_ranged[2] == 110 && fire->damage_area[2] == 30 &&
+              fire->record_ranged[0] == 0 && fire->record_ranged[2] == 2 && fire->record_area[0] == 16 &&
+              fire->record_area[2] == 18 && db.spell(7)->record_ranged[2] == 15 &&
               std::fabs(fire->level_factor[2] - 1.5f) < 1e-6f,
-          "Feuer: Kosten 6..100 / 18..200, Schaden fern 24..110, Fläche ..30, Faktor 1,5");
+          "Feuer: Kosten 6..100 / 18..200, Sätze fern 0..2, Fläche 16..18, Licht fern immer 15, Faktor 1,5");
     GameData data(game_dir);
     bool files = true;
     for (const SpellInfo& s : db.spells) files = files && file_exists(data.path(s.orb_sprite)) && !s.sounds.empty();
     check(files, "jede Kugel: Kugelbild vorhanden, Töne nach Dateinamen gefunden");
     check(db.spell(2)->damage_entries.empty() && db.spell(6)->damage_entries.empty(),
           "Leben und Zeit ohne Einträge in damage.sct");
+}
+
+// Schaden von Geschossen und Zaubern wie die Exe (0x495c10, 0x4958f0). Erwartungen von Hand gerechnet, jeweils
+// kleinster und größter Wurf.
+SILVER_TEST_DATA(gamedata_damage_formula) {
+    const GameDatabase& db = database(game_dir);
+    const auto& t = db.damage_table;
+    CharStats s;
+    auto shot = [&](int rec, bool magic, bool foe, int lo, int hi, const char* what, int base = 0, int cap = 0) {
+        const int a = rules::shot_damage(t[size_t(rec)], magic, s, foe, 0.0, base, cap);
+        const int b = rules::shot_damage(t[size_t(rec)], magic, s, foe, 0.999, base, cap);
+        check(a == lo && b == hi, std::string(what) + ": " + str(a) + " bis " + str(b));
+    };
+    s.level = 1, s.ranged = 40;
+    shot(34, false, false, 10, 13, "Langbogen Stufe 1, RANGED 40: 10 bis 13");
+    s.level = 8, s.ranged = 999;
+    shot(34, false, false, 20, 28, "Langbogen Stufe 8, Waffengrenze 6, RANGED der Stufe 1 = 30: 20 bis 28", 30, 6);
+    s.level = 1, s.ranged = 400;
+    shot(31, false, false, 3, 3, "Schleuder: Höchstwert 3");
+    s.level = 3, s.wisdom = 68;
+    shot(0, true, false, 26, 37, "Feuerball Stufe 3, WISDOM 68: 26 bis 37");
+    s.level = 1, s.wisdom = 1;
+    shot(14, true, false, 3, 3, "ohne Abschwächung 3");
+    shot(14, true, true, 2, 2, "Gegner unter der Stufe des Satzes: mindestens 1, mit Wurf 2");
+    s.wisdom = 40;
+    const int a = rules::area_damage(t[16], s, 0.0), b = rules::area_damage(t[16], s, 0.999);
+    check(a == 6 && b == 7, "Feuerfläche Stufe 1 unter Stufe 2 halbiert: " + str(a) + " bis " + str(b));
+
+    // Feuerdämon: Verfolger Satz 46, Salve Satz 0, mit seinen Werten aus charstat.
+    const CharacterInfo* demon = db.character("demonb");
+    check(demon && demon->has_stats, "demonb mit Werten");
+    if (!demon) return;
+    std::printf("     demonb Stufe %d WISDOM %d: Verfolger %d bis %d, Salve %d bis %d\n", demon->stats.level,
+                demon->stats.wisdom, rules::shot_damage(t[46], true, demon->stats, true, 0.0),
+                rules::shot_damage(t[46], true, demon->stats, true, 0.999),
+                rules::shot_damage(t[0], true, demon->stats, true, 0.0),
+                rules::shot_damage(t[0], true, demon->stats, true, 0.999));
+    for (const char* who : {"david", "sekune", "vivienne"})
+        if (const CharacterInfo* c = db.character(who))
+            std::printf("     %s Stufe %d WISDOM %d RANGED %d Rüstung %d\n", who, c->stats.level, c->stats.wisdom,
+                        c->stats.ranged, c->stats.armour);
 }
 
 SILVER_TEST_DATA(gamedata_enemies) {

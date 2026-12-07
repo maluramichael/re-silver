@@ -108,16 +108,13 @@ void CombatSystem::demon_tick() {
         demon_.state = kIdle;
         demon_.wait = 10 + int(roll() * 42);  // 10 bis 51 (0x4da200)
     };
-    auto damage = [&](size_t entry) {
-        return db_ && entry < db_->damage_table.size() ? int(db_->damage_table[entry][1]) : 0;
-    };
     // side -1 linke, 1 rechte Hand, 0 dazwischen; homing: das Geschoss verfolgt David.
     auto shoot = [&](int side, bool homing) {
         const float yaw = a->yaw * 3.14159265f / 180.0f;
         const Vec3 from = a->position + Vec3{std::cos(yaw) * kHandSide * float(side), kHandHeight,
                                              -std::sin(yaw) * kHandSide * float(side)};
         s_->magic_->enemy_bolt(a->handle, from, hero->position + Vec3{0, kChestHeight, 0}, homing ? hero->handle : 0,
-                               damage(homing ? kHomingDamage : kVolleyDamage));
+                               int(homing ? kHomingDamage : kVolleyDamage));
         s_->sinks_.audio->play_sound(0, 0, kSoundShot, false, true, from);
     };
     auto volley = [&](int count) {

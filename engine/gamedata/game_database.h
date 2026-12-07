@@ -305,8 +305,10 @@ struct SpellInfo {
     // den Flächenzauber; Schaden = Wort 1 + Wort 2 (vermutet Treffer und Umkreis; Feuer fern 24/58/110, Fläche
     // 12/18/30). Wort 5/6 (155 345) sehen nach Radien aus (offen).
     std::vector<int> damage_entries;
-    int damage_ranged[3] = {};
-    int damage_area[3] = {};
+    // Satz in damage_table je Stufe, -1 keiner. Fern belegt (Exe 0x47c750: Kugel und Stufe -> Geschossart -> Satz);
+    // Fläche vermutet: die Sätze des Elements ab 16 mit Flächengrundschaden der Reihe nach.
+    int record_ranged[3] = {-1, -1, -1};
+    int record_area[3] = {-1, -1, -1};
     std::vector<std::string> sounds;  // sound/<name>.wav mit passendem Anfang (vermutet nach Dateinamen)
 };
 
@@ -367,7 +369,7 @@ struct GameDatabase {
     std::vector<std::string> move_slot_names;            // gen_anim.sct, 165 Plätze
     std::vector<std::vector<AttackAnim>> attack_groups;  // gen_anim.sct, 5 Gruppen x 28 Plätze
     std::vector<std::string> extra_templates;            // extra.sct (Geschossmodelle)
-    std::vector<std::vector<int32_t>> damage_table;      // damage.sct, je 12 Wörter (Bedeutung offen)
+    std::vector<std::vector<int32_t>> damage_table;      // damage.sct, je 12 Wörter (rules.h shot_damage)
     ScriptRefs refs;
     std::vector<std::string> warnings;  // Auffälligkeiten beim Laden
 

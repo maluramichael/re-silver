@@ -270,8 +270,13 @@ void load_items(const GameData& data, GameDatabase& db) {
         for (size_t d = 0; d < db.damage_table.size() && d < 31; ++d) {
             if (uint32_t(db.damage_table[d][10]) != s.element || s.element == 0) continue;
             s.damage_entries.push_back(int(d));
-            if (d < 16 && nr < 3) s.damage_ranged[nr++] = db.damage_table[d][1] + db.damage_table[d][2];
-            if (d >= 16 && na < 3) s.damage_area[na++] = db.damage_table[d][1] + db.damage_table[d][2];
+            if (d < 16 && nr < 3) s.record_ranged[nr++] = int(d);
+            if (d >= 16 && na < 3 && db.damage_table[d][2] > 0) s.record_area[na++] = int(d);
+        }
+        // Höhere Stufen ohne eigenen Satz behalten den letzten (Licht fern: Satz 15 auf allen drei Stufen).
+        for (int k = 1; k < 3; ++k) {
+            if (s.record_ranged[k] < 0) s.record_ranged[k] = s.record_ranged[k - 1];
+            if (s.record_area[k] < 0) s.record_area[k] = s.record_area[k - 1];
         }
         for (const std::string& snd : sounds)
             for (const char* prefix : kOrbs[orb].sound_prefixes)

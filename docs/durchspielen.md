@@ -84,7 +84,7 @@ Teilläufe mit `SILVER_PLAY_FROM` können anders ausgehen als der volle Lauf: de
 
 Solange ein Raum zu ist, greift der Testfahrer den nächsten erreichbaren Gegner an (wie ein Spieler mit Klick), der Kampf-Bot ruht dann. Die Übungen im Vorspiel macht der Testfahrer nach den Hinweisen des Spiels, er isst Nahrung unter einem Drittel Leben. Die Glocke am Stadttor zieht er mit `ring <Takte>` nach jedem Rückschwung.
 
-06_keller: der Feuerdämon schwebt über dem Becken, die Route schickt David mit `walk` an den Rand neben ihm. Nötig ist das nicht mehr, der Angriffsklick läuft selbst hin (Karte #3502, `docs/module-kampf.md`). Ohne Hilfe (Karte #3516), seit der Türregel auch ohne das Gemüse aus dem Rucksack (das ist vorher aufgegessen). Die Höhe spielt in gno/screen6 keine Rolle (gemessen: David bei y 625, Dämon bei 640). Vermutet: die frühere eigene Regel aus d220742 hatte nur den Verlauf der Kämpfe davor verschoben. Sie ist durch die Regel der Exe ersetzt. Ein Feuerball nimmt weiter knapp die halbe Lebensleiste; die Schadensformel der Exe `0x495c10` rechnet mit Werten und Stufe des Zaubernden und ist nicht nachgebaut. Ein beim Tod des Dämons noch lebender `fimp` stirbt durch 133, erst dann wartet das Raumskript nicht mehr auf Gegner (`docs/module-kampf.md`, "Gegner nach einem Endgegner").
+06_keller: der Feuerdämon schwebt über dem Becken, die Route schickt David mit `walk` an den Rand neben ihm. Nötig ist das nicht mehr, der Angriffsklick läuft selbst hin (Karte #3502, `docs/module-kampf.md`). Ohne Hilfe (Karte #3516), seit der Türregel auch ohne das Gemüse aus dem Rucksack (das ist vorher aufgegessen). Die Höhe spielt in gno/screen6 keine Rolle (gemessen: David bei y 625, Dämon bei 640). Vermutet: die frühere eigene Regel aus d220742 hatte nur den Verlauf der Kämpfe davor verschoben. Sie ist durch die Regel der Exe ersetzt. Seit die Schadensformel der Exe gilt (`docs/module-kampf.md`, "Schaden von Geschossen und Zaubern"), nimmt ein Feuerball des Dämons nur noch 4 bis 10 Lebenspunkte statt knapp der halben Leiste. Ein beim Tod des Dämons noch lebender `fimp` stirbt durch 133, erst dann wartet das Raumskript nicht mehr auf Gegner (`docs/module-kampf.md`, "Gegner nach einem Endgegner").
 
 Der Kampf-Bot bleibt an Gegnern hängen, die er nicht erreicht (Galerie in spires/steproom, Schützen in rain/cld_rd_3). Die Routen schalten ihn dort ab und zaubern.
 
@@ -151,7 +151,6 @@ Vermutet oder vereinfacht: Aussehen des Blitzes (Zacken, Farben); die Exe stellt
 ## Offen
 
 - Zauber enden nicht an Wänden (die Exe schon): ihre Bahn ist nicht die der Exe, `docs/module-magie.md`.
-- Ein Angriffsklick aus dem 1,0- bis 1,1-fachen der Reichweite schlägt in die Luft, statt näher heranzugehen (17_kloster geht in winter/bridges deshalb erst zur Wache).
 - 52: ob ein Raum eine mit 52 gemerkte Figur (meist der Chronist) beim Wiederkommen selbst noch einmal anlegt, ist nicht geprüft.
 - Gold: für die Überfahrt (Schritt 24) reicht das Gold des Laufs erst mit der Truhe in chains/room3.
 - Türregel: Gegner in Sonderzuständen der Exe (immer erreichbar) sind nicht nachgebaut, siehe `docs/module-gegenstaende.md`.
@@ -167,7 +166,8 @@ Vermutet oder vereinfacht: Aussehen des Blitzes (Zacken, Farben); die Exe stellt
 - verdante/swamp3: Truhe geplündert, ob der Endkampf dort vollständig abläuft, ist nicht geprüft.
 - winter/ice_tomb: die Effekte über dem Sarg laufen weiter (303 fehlt).
 - monarea/gallery1 und gallery2: Gefährten gehen mit in die Rückblende, 241 (Durchsichtigkeit) und der Blitz von 179 fehlen.
-- Schaden des Feuerballs in gno/screen6: Formel `0x495c10` nicht nachgebaut.
+- Der Lauf hängt am Würfel: eine kleine Änderung an Kampf oder Route verschiebt alle späteren Kämpfe. Knapp ist chains/bigroom7 (die Gruppe kann an den fgroad sterben), 17_kloster geht deshalb weiter den Umweg über die Wache.
+- Schaden: die Element-Masken der Figuren (immun, heilt, verstärkt, gedämpft) wirken nicht, `docs/module-kampf.md`.
 - rain/inwiztow: 85 (`char_use_item_type`) und 231 (`char_cast_at_pos`) fehlen, Othias zaubert nicht sichtbar.
 - Befehlslisten: Opcode 34 braucht 149 (Figurenton, nicht umgesetzt), Opcode 27 spielt nur das Sprungbild und versetzt die Figur nicht.
 - Eine Kugel im Rucksack wird jetzt der Magie gemeldet (eigene Lösung); abgegebene Kugeln (97, 142) bleiben bekannt.

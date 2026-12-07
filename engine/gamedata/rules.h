@@ -14,6 +14,7 @@ namespace silver::rules {
 //     GameDatabase; ihr Stand steht dort.
 //   - Jede Rechnung, die sie verbindet, ist eine "eigene Regel", im Handbuch begründet, und alle Stellschrauben
 //     stehen unten als Konstanten an einer Stelle.
+//   - Ausnahme: der Schaden von Geschossen und Zaubern (shot_damage, area_damage) ist an der Exe belegt.
 // Zufall kommt von außen (roll in [0, 1)), damit die Spiellogik deterministisch bleibt (docs/xp-build.md,
 // Meilenstein 9).
 
@@ -39,7 +40,6 @@ constexpr int kHitArmourDivisor = 4;  // je 4 Punkte ARMOUR_CLASS 1 Prozent weni
 constexpr int kHitMin = 10, kHitMax = 95;
 constexpr int kStrengthDivisor = 10;                  // Bonus = STRENGTH / 10 (David 46 -> +4)
 constexpr int kRangedDivisor = 10;                    // Fernkampfbonus = RANGED / 10
-constexpr int kWisdomDivisor = 10;                    // Zauberbonus = WISDOM / 10
 constexpr int kUnarmedDamage = 3;                     // Faustschlag ohne Waffe
 constexpr int kArmourScale = 100;                     // Schaden x 100 / (100 + ARMOUR_CLASS)
 constexpr int kSpecialMultiplier = 3;                 // Spezialangriff: dreifacher Ausfallschaden ("devastating", S. 8)
@@ -51,10 +51,19 @@ int damage_slot(AttackKind k);
 int hit_chance(const CharStats& attacker, const CharStats& defender);
 // Schaden vor Rüstung. weapon darf nullptr sein (unbewaffnet). roll in [0, 1) für die Streuung.
 int melee_damage(const CharStats& attacker, const ItemInfo* weapon, AttackKind kind, double roll);
-// Fernwaffen: Grundschaden aus damage.sct Wort 1 (vermutet, siehe GameDatabase::damage_table) plus RANGED-Bonus.
+// Eigene Regel, nur noch für Geschossarten ohne direkten Schaden in damage.sct (Mondmine, Zahn): ihre Explosion ist
+// nicht gebaut.
 int ranged_damage(const CharStats& attacker, int base_damage, double roll);
-// Zauber: SpellInfo::damage_ranged/damage_area der Stufe (0 bis 2) plus WISDOM-Bonus, mal level_factor.
-int spell_damage(const CharStats& caster, const SpellInfo& spell, int level, bool area, double roll);
+
+// Treffer eines Geschosses oder Fernzaubers, belegt an der Exe (0x495c10). rec: Satz aus damage.sct ([0] Stufe, unter
+// der Gegner schwächer treffen, [1] Grundschaden, [3] 0 = WISDOM, sonst STRENGTH, [4] Höchstwert oder 0). magic:
+// Merker 31 der Geschossart (Zauber), sonst zählen RANGED und die Stufengrenze der Waffe (weapon_cap, Wort 21;
+// base_ranged = RANGED der Stufe 1). foe: der Schütze steht in der Gegnerliste. Rüstung zählt nicht. 0, wenn der
+// Satz keinen Grundschaden hat.
+int shot_damage(const std::vector<int32_t>& rec, bool magic, const CharStats& shooter, bool foe, double roll,
+                int base_ranged = 0, int weapon_cap = 0);
+// Treffer eines Flächenzaubers (0x4958f0): Grundschaden [2], Merker [11], Stufe [0] gilt für alle Zaubernden.
+int area_damage(const std::vector<int32_t>& rec, const CharStats& caster, double roll);
 // Rüstung mindert jeden Treffer.
 int apply_armour(int damage, const CharStats& defender);
 // Schild: fängt den ganzen Treffer ab, solange Stärkepunkte da sind, und verliert so viele Punkte wie der Treffer

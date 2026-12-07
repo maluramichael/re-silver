@@ -765,7 +765,7 @@ void CombatSystem::attack_at(int32_t attacker, int32_t target, int action, const
     if (!target) target = nearest_hostile(attacker, melee_reach(attacker) * 1.6f, kAutoTargetCone);
     const Actor* t = target ? actor(target) : nullptr;
     if (t && hostile(attacker, target)) {
-        if (gap(*a, *t) - body_radius(fighter(target)) > melee_reach(attacker) * 1.1f) {
+        if (gap(*a, *t) - body_radius(fighter(target)) > melee_reach(attacker)) {  // dieselbe Grenze wie update_player
             // Klick auf einen Gegner außer Reichweite: hinlaufen, dann zuschlagen (Handbuch S. 7: "the selected
             // heroes will move to attack").
             f->pending_action = action;
@@ -814,7 +814,7 @@ void CombatSystem::resolve_hit(Fighter& f, Actor& a) {
 }
 
 void CombatSystem::apply_hit(Fighter& v, Actor& va, int32_t source, const Vec3& from_pos, int damage, int32_t code,
-                             bool animate) {
+                             bool animate, bool armoured) {
     if (v.phase == Phase::Dodge) {
         // Handbuch S. 7: Ausweichen; eigene Regel: kein Schaden während der ganzen Ausweichanimation.
         event(CombatEvent::Dodged, source, va.handle, code, 0);
@@ -832,7 +832,7 @@ void CombatSystem::apply_hit(Fighter& v, Actor& va, int32_t source, const Vec3& 
         if (rest <= 0) return;
         damage = rest;
     }
-    book_damage(v, va, source, rules::apply_armour(damage, stats(va)), code, animate);
+    book_damage(v, va, source, armoured ? rules::apply_armour(damage, stats(va)) : damage, code, animate);
 }
 
 DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, int amount, int32_t code, bool animate) {

@@ -60,7 +60,7 @@ Weitere Belege aus derselben Übung: `fn_55(Figur, 26)` ist Ausweichen ("dodge")
 3. Trefferzeitpunkt: das Bild aus Wort 5 des Angriffssatzes (RChop 9, lstab 18, HeadChop 11, revslice 11, rslc180a 7, rslc180c 13), ohne Angabe 45 % der Animation. Wörter 5 und 6 sind vermutet das Trefferfenster (`docs/module-spieldaten.md`). Gegenprobe im Test `combat_hit_frame`: bei allen vier gemessenen Schwertangriffen ist Davids Schwertknoten 39 im Trefferbild weiter von der Körperachse entfernt als zu Beginn (RChop 15 nach 21, lstab 15 nach 36, revslice 15 nach 37, HeadChop nur 15 nach 16). Das stützt die Deutung, beweist sie nicht.
 4. Treffergeometrie (eigene Regel): Reichweite = Arm 70 (David ist 143 breit; größere Figuren entsprechend mehr) + Waffe (Wort 15, Kurzschwert 160; ohne Wort 15 120, ohne Waffe 30), gemessen bis zum Rand des Ziels (halbe Breite oder Tiefe aus dem Modell). Winkel relativ zur Blickrichtung (+ = links, bei Blick nach +z liegt links +x, David hat LFoot bei +x): schneller Hieb ±50, Ausfall ±30 mit 1,35-facher Reichweite, Schwung links -30 bis +110, Schwung rechts -110 bis +30, Drehhieb hinten (|Winkel| ab 100), Spezial rundum mit 1,2-facher Reichweite. Höhe: siehe unten. Körper an Körper trifft jeder Hieb. Wen der Hieb trifft, ist belegt (Exe `0x47fc70`, `0x484490`): die Exe führt Listen nach Vorsilbe h, f, n und b (`0x48a4e0`, `set_char_type` hängt um, `0x49c220`); ein Gegner trifft Helden und Neutrale, alle anderen treffen Gegner, Dinge (b) trifft niemand. Offen: ein Gegner mit dem Merker 0x20000 im Feld + 0x18 trifft auch Gegner (nicht umgesetzt). Skriptfunktion 226 (Opcode 12 der Befehlslisten) schlägt in Blickrichtung (`0x4a17a0`), 234 lässt die Figur sterben (`0x4ca130`; dass die Todesroutine für jede Figur die übliche ist, ist vermutet).
    Höhe und Abstand (belegt, Exe GOG 1.23): ob eine Figur nah genug zum Zuschlagen ist, entscheidet der Abstand im Raum, also mit Höhe (`0x48c700` füllt die Abstandstabelle mit `0x4db180`), abzüglich beider Körperradien gegen die Reichweite des Angriffs (`0x483aa0`, `0x487fa0`). Am Hang geht die Figur deshalb von selbst näher heran (winter/icecave4). Der Treffer (`0x484490`, `0x493720`) verlangt, dass die Hüfte des Angreifers oder ein Punkt des Waffenschwungs in der Höhe des Ziels liegt (Hüfte des Ziels plus minus halbe Körperhöhe, `character_stats_p` + 48) und prüft dann in der Ebene ein Dreieck aus Angreifer und Schwung gegen den Körperradius (+52). Vermutet oder vereinfacht: statt Hüfte und Schwung gilt hier, dass sich die Körperhöhen von Angreifer und Ziel überschneiden; in der Ebene bleiben Reichweite, Winkel und der Radius aus dem Modell (eigene Regeln).
-5. Trefferchance und Schaden aus `rules.h`: `hit_chance` (75 % + DEX-Unterschied / 2 - Rüstung / 4), `melee_damage` (Waffenwert der Angriffsart + STR / 10, Streuung 80 bis 120 %), `apply_armour`. Beispiel belegt im Test: David gegen Grunt, Kurzschwert 7 + 46/10, Rüstung 6: 10 Schaden.
+5. Trefferchance und Schaden aus `rules.h`: `hit_chance` (75 % + DEX-Unterschied / 2 - Rüstung / 4), `melee_damage` (Waffenwert der Angriffsart + STR / 10, Streuung 80 bis 120 %), `apply_armour`. Beispiel belegt im Test: David gegen Grunt, Kurzschwert 7 + 46/10, Rüstung 6: 10 Schaden. Das gilt für Hiebe; Geschosse und Zauber siehe "Schaden von Geschossen und Zaubern".
 6. Abwehr: während der Ausweichanimation kein Schaden (Handbuch S. 7, eigene Regel); Schild oben und Angreifer vor dem Verteidiger (±90 Grad): `shield_absorb`, der Schild verliert Stärkepunkte (Holzschild 40), bei 0 zerbricht er (Handbuch S. 11).
 7. Treffer: Lebenspunkte im Objektfeld `character_stats_p` + 28 (so wirken Zuweisungen wie `gamevar HP = int 8` in aftastep), `character_combat_p` + 60 = 1, Trefferanimation nach Richtung (21 HitFace vorn, 65 HitBack, 66 HitL, 67 HitR; vermutet nach den Namen), Töne.
 8. Drehhiebe (16, 17) enden mit der Figur 180 Grad gedreht (eigene Wahl nach den Namen; die Darstellung dreht Knoten 0 nicht mit, ob die Animation selbst die Drehung trägt, ist offen).
@@ -122,11 +122,24 @@ Belegt an der Exe (GOG 1.23):
 
 Vermutet, vereinfacht oder eigene Regel: Abschuss auf zwei Dritteln der Körperhöhe (die Exe nimmt den Knoten der Waffe), Rumpfziel auf halber Höhe; unter mehreren Flächen zählt die nächste (die Exe nimmt die erste aus ihrem Suchraster); Geschosse bleiben nicht stecken und prallen nicht ab; Bomben, Mondmine und Zahn ohne Explosion, die Glaive kehrt nicht zurück; Ausweichen und Schild wie bei Hieben; Pfeile als Strich gezeichnet.
 
-Schaden noch nach eigener Regel (`rules::ranged_damage`).
+### Schaden von Geschossen und Zaubern
+
+`rules::shot_damage` und `rules::area_damage`, Test `gamedata_damage_formula`.
+
+Belegt an der Exe (`0x495c10`, `0x4958f0`):
+
+- Satz in `damage.sct`: Wort 0 Stufe, Wort 1 Grundschaden Geschoss, Wort 2 Grundschaden Fläche, Wort 3 wählt WISDOM (0) oder STRENGTH, Wort 4 Höchstwert (0 keiner).
+- Pfeile und Wurfwaffen: es zählt RANGED, der Grundschaden wächst je Stufe um ein Fünftel plus die Stufennummer. Liegt die Stufe über der Grenze der Waffe (Wort 21 des Gegenstands), zählt die Grenze als Stufe und RANGED der Stufe 1, je Stufe um ein Fünftel gewachsen.
+- Zauber (Merker 31 der Geschossart): der Grundschaden wächst je Stufe um 15 %.
+- Treffer = Wert / Teiler der Stufe (`0x6baad8`: 40, 52, 68, 88 bis 2047) x Grundschaden. Gegner unter der Stufe aus Wort 0 treffen anteilig schwächer, mindestens 1. Davon 80 % fest plus 1 bis 40 % gewürfelt, danach der Höchstwert.
+- Fläche: Wort 2 wächst je Stufe um ein Fünftel, die Abschwächung unter der Stufe aus Wort 0 gilt für jeden.
+- Rüstung zählt bei beidem nicht (`0x4bb3a0`).
+
+Offen oder vereinfacht: die Element-Masken des Ziels (Figurenwerte +0x6c immun, +0x70 heilt, +0x74 mal 1,81, +0xa8 mal 0,22) sind nicht gebaut; Ausweichen halbiert in der Exe, hier wehrt es ganz ab; Mondmine und Zahn haben keinen direkten Grundschaden und ihre Explosion fehlt, sie treffen weiter nach `rules::ranged_damage` mit Rüstung.
 
 Tests `combat_shot_faces`, `combat_arrow_flies`, `combat_target_zones`.
 
-Offen (an einer Route aufgefallen, nicht geändert): ein Angriffsklick läuft erst hin, wenn der Abstand über dem 1,1-fachen der Reichweite liegt, der Hieb trifft aber nur bis zur einfachen Reichweite; dazwischen schlägt der Held in die Luft (17_kloster, winter/bridges).
+Ein Angriffsklick geht heran, sobald der Gegner weiter als die Reichweite des Hiebs steht (eigene Regel, Test `combat_reach`). Vorher lag die Grenze beim 1,1-fachen, dazwischen schlug der Held dauerhaft in die Luft (17_kloster, lmetalon/boar_two).
 
 ## KI
 
@@ -136,7 +149,7 @@ Jede Figur außer dem primären Helden entscheidet alle 4 Takte (0,2 s), solange
 - Annähern bis 80 % der Reichweite (ab 600 laufend), neuer Weg alle 10 Takte. Während des Kampfs (`Actor::engaged`) folgen Gefährten nicht dem primären Helden, Streifen ruhen.
 - In Reichweite: zum Ziel drehen; läuft gegen die Figur ein Angriff, der noch nicht getroffen hat, wehrt sie mit einer Wahrscheinlichkeit ab (Schild, sonst ausweichen); sonst Angriff (50 % schneller Hieb, 15 % Ausfall, je 15 bis 20 % Schwung rechts und links) und danach eine Pause.
 - Rückzug: Feinde mit wenig Lebenspunkten laufen 500 Einheiten weg und kehren nach 2 s zurück.
-- Fernkampf mit ausgerüsteter Fernwaffe ab 350 Abstand (BowShoot, Abschuss bei 60 % der Animation, Grundschaden 6; Flug siehe "Geschosse").
+- Fernkampf mit ausgerüsteter Fernwaffe ab 350 Abstand (BowShoot, Abschuss bei 60 % der Animation; Flug und Schaden siehe "Geschosse").
 
 Angriffslust aus `chartemp.sct` Schlüssel 7 (`EnemyType::ai_level`, Zusammenhang mit den Langnamen belegt, Bedeutung vermutet), Zahlen eigene Regel:
 
@@ -297,7 +310,7 @@ Belegt an der Exe (GOG 1.23, KI-Funktion `0x457970`, 301 = `0x458990`):
 - Treffer: Animation 57 (`dblaugh`), dann zweimal 59 (`dbrapid`) mit je einem geraden Feuerball bei Bild 18 und 25 (Geschossart 10, Schadenssatz 0: Grundwert 24). Ein Treffer beim Lachen oder nach dem Rufen macht ihn 60 Takte wehrlos, danach eine Salve.
 - Tempo der Feuerbälle 25 je Takt.
 
-Vermutet oder eigene Regel: unverwundbar und unsichtbar bis zum Ende der 125 Takte (sichtbar ab 301, der Rasterer kennt keine Durchsicht); Treffer wirken auch während des Lachens; Lage der Hände 200 über und 80 neben ihm; Rüstung mindert den Grundwert wie bei Zaubern (die Schadensformel der Exe `0x495c10` ist nicht gelesen); gerade Feuerbälle enden dort, wo David beim Abschuss stand; Aussehen von Portal und Geschossen (Feuerkugel der Magie).
+Vermutet oder eigene Regel: unverwundbar und unsichtbar bis zum Ende der 125 Takte (sichtbar ab 301, der Rasterer kennt keine Durchsicht); Treffer wirken auch während des Lachens; Lage der Hände 200 über und 80 neben ihm; die Werte des Dämons sind die aus `charstat.sct` (Stufe 3, WISDOM 9; ob die Exe sie beim Anlegen ändert, ist nicht geprüft), damit nimmt ein verfolgender Feuerball (Satz 46) 8 bis 10 und ein gerader (Satz 0) 4 Lebenspunkte; gerade Feuerbälle enden dort, wo David beim Abschuss stand; Aussehen von Portal und Geschossen (Feuerkugel der Magie).
 
 Nicht gebaut: die Abwehr 106 (`dbdefend`), die ein Geschoss der Art 7 im Umkreis von 600 auslöst (Art 7 verschießt der aufgeladene Eisstab, `0x481400`; diesen Angriff hat die Engine nicht), und die Dauertöne.
 

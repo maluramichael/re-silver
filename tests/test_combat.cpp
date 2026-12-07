@@ -378,6 +378,19 @@ SILVER_TEST_DATA(combat_reach) {
     check(a.s.vars().object_field(a.david().handle, 4, 44) == attack_code::kQuick,
           "character_combat_p+44 = 28 (schneller Hieb)");
 
+    // Knapp außer Reichweite (das 1,05-fache): der Klick auf den Grunt geht erst heran, statt in die Luft zu schlagen.
+    Arena e(data);
+    e.cs->set_always_hit(true);
+    const CharacterInfo* gi = e.cs->database()->character("sgrunt");
+    const float radius = std::max(30.0f, std::max(gi->width, gi->depth) * 0.5f);
+    const float just_out = e.cs->melee_reach(e.david().handle) * 1.05f + radius;
+    const int32_t edge = e.spawn(just_out);
+    e.s.submit(Command::act(Command::Action::Slash, edge));
+    e.run(90);
+    check(e.count(CombatEvent::Hit, e.david().handle) == 1,
+          fmt("Klick aus %.0f: herangegangen und getroffen, Abstand danach %.0f", just_out,
+              dist_xz(e.david().position, e.s.actor(edge)->position)));
+
     // Außer Reichweite: 600 Einheiten vor David, Hieb ins Leere.
     Arena b(data);
     b.cs->set_always_hit(true);

@@ -54,13 +54,55 @@ int ranged_damage(const CharStats& a, int base_damage, double roll) {
     return vary(std::max(1, base_damage) + a.ranged / kRangedDivisor, roll);
 }
 
-int spell_damage(const CharStats& c, const SpellInfo& s, int level, bool area, double roll) {
-    level = std::max(0, std::min(2, level));
-    int base = area ? s.damage_area[level] : s.damage_ranged[level];
-    if (base <= 0) return 0;  // Leben, Zeit: keine Schadenszauber (keine Einträge in damage.sct, belegt)
-    float f = s.level_factor[level] > 0 ? s.level_factor[level] : 1.0f;
-    // NOLINTNEXTLINE(bugprone-integer-division): der Zauberbonus ist ganzzahlig (rules.h), nur der Faktor gebrochen.
-    return vary(int((base + c.wisdom / kWisdomDivisor) * f), roll);
+namespace {
+
+// Stufe 1 bis 16 und ihr Teiler (Exe 0x6baad8). Das Begrenzen ist eigene Vorsicht, die Exe liest ohne Prüfung.
+int damage_level(int level) {
+    return std::max(1, std::min(16, level));
+}
+constexpr float kDamageDivisor[17] = {40,  40,  52,  68,  88,  114,  149,  193, 251,
+                                      326, 424, 551, 717, 932, 1212, 1575, 2047};
+
+// 80 % fest, dazu 1 bis 40 % (mindestens 1) gewürfelt, gerundet.
+float spread_damage(float v, double roll) {
+    const int n = int(std::max(1.0f, v * 0.4f));
+    return v * 0.8f + float(int(roll * n) + 1) + 0.5f;
+}
+
+}  // namespace
+
+int shot_damage(const std::vector<int32_t>& rec, bool magic, const CharStats& s, bool foe, double roll, int base_ranged,
+                int weapon_cap) {
+    if (rec.size() < 12 || rec[1] <= 0) return 0;
+    int n = damage_level(s.level);
+    float stat = 0, base = float(rec[1]);
+    if (magic) {
+        stat = float(rec[3] ? s.strength : s.wisdom);
+        for (int i = 1; i < n; ++i) base = float(base * 0.15 + base);
+    } else {
+        stat = float(s.ranged);
+        if (weapon_cap > 0 && weapon_cap < n) {
+            n = weapon_cap;
+            stat = float(base_ranged);
+            for (int i = 1; i < n; ++i) stat = float(stat * 0.2 + stat);
+        }
+        for (int i = 1; i < n; ++i) base = float(base * 0.2 + base + i);
+    }
+    float v = stat / kDamageDivisor[n] * base;
+    if (foe && n < rec[0]) v = std::max(1.0f, v * (float(n) / float(rec[0])));
+    float d = spread_damage(v, roll);
+    if (rec[4] > 0) d = std::min(d, float(rec[4]));
+    return int(d);
+}
+
+int area_damage(const std::vector<int32_t>& rec, const CharStats& s, double roll) {
+    if (rec.size() < 12 || rec[2] <= 0 || ((rec[11] & 4) && !(rec[11] & 0x80))) return 0;
+    const int n = damage_level(s.level);
+    float base = float(rec[2]);
+    for (int i = 1; i < n; ++i) base = float(base * 0.2 + base);
+    float v = float(rec[3] ? s.strength : s.wisdom) / kDamageDivisor[n] * base;
+    if (n < rec[0]) v = std::max(1.0f, v * (float(n) / float(rec[0])));
+    return int(spread_damage(v, roll));
 }
 
 int apply_armour(int damage, const CharStats& d) {
@@ -158,8 +200,8 @@ std::vector<std::string> describe(const GameDatabase& db) {
         std::snprintf(buf, sizeof(buf),
                       "Zauber %s: Kosten fern %d/%d/%d, Fläche %d/%d/%d, Schaden fern %d/%d/%d, Fläche %d/%d/%d",
                       s.name.c_str(), s.cost_ranged[0], s.cost_ranged[1], s.cost_ranged[2], s.cost_area[0],
-                      s.cost_area[1], s.cost_area[2], s.damage_ranged[0], s.damage_ranged[1], s.damage_ranged[2],
-                      s.damage_area[0], s.damage_area[1], s.damage_area[2]);
+                      s.cost_area[1], s.cost_area[2], s.record_ranged[0], s.record_ranged[1], s.record_ranged[2],
+                      s.record_area[0], s.record_area[1], s.record_area[2]);
         out.push_back(buf);
     }
     for (int l = 2; l <= 5; ++l) {

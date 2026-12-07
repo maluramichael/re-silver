@@ -95,7 +95,7 @@ struct Projectile {
     SpriteLook look;
     std::string model;  // Geschossmodell (extra.sct, chars/<name>/<name>.chr), leer = nur Bild
     bool beam = false;  // Blitz: Strahl, trifft im nächsten Takt
-    int power = 0;      // > 0: Geschoss mit festem Grundschaden gegen Helden (Feuerdämon)
+    int power = 0;      // > 0: Geschoss gegen Helden mit diesem Schaden (Feuerdämon)
 };
 
 // Was ein Held an Magie trägt.
@@ -159,7 +159,8 @@ public:
 
     // ---- Effekte für Raumskripte (GameApiImpl, engine/game/magic_api.cpp) ----
     // Feuerball eines Gegners (combat_demon.cpp): fliegt zu `to`, mit target verfolgt er die Figur.
-    void enemy_bolt(int32_t caster, const Vec3& from, const Vec3& to, int32_t target, int power);
+    // record: Satz in damage.sct, der Schaden steht damit beim Abschuss fest.
+    void enemy_bolt(int32_t caster, const Vec3& from, const Vec3& to, int32_t target, int record);
     int32_t play_3d_fx(const std::string& name, const std::vector<Vec3>& points, const Vec3& dir, int param);
     int32_t play_tele_effect(const Vec3& pos);
     int32_t door_particles(int door, int intensity, int type, int time);
@@ -208,7 +209,8 @@ private:
 
     const SpellInfo* spell(int orb) const;
     void start_cast(Actor& a, int32_t target, int orb, int level, bool area, const Vec3& point);
-    const CharStats* stats(const Actor& a) const;
+    const CharStats* stats(const Actor& a) const;  // Grundwerte aus charstat
+    CharStats damage_stats(const Actor& a) const;  // laufende Werte für den Schaden
     HeroMagic& magic_of(int32_t handle);
     void release(const Pending& p);
     void hit(const Projectile& p, const Vec3& at);

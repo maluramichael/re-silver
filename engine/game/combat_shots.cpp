@@ -15,16 +15,16 @@ namespace {
 // Letzte Spalte: Tabelle 0x6ba890 nach Geschossart, 0 = der Getroffene zuckt nicht und läuft weiter.
 // Belegt an der Exe. Die Rückkehr der Glaive (Bahn 4) ist nicht nachgebaut, sie fliegt gerade.
 constexpr ShotKind kShotKinds[] = {
-    {32, 1, 40, 45, true, 31, false},      // Schleuder (CATAPULT)
-    {34, 2, 40, 35, false, 32, false},     // Messer
-    {36, 3, 80, 45, true, 33, false},      // Kurzbogen
-    {38, 4, 80, 60, true, 34, false},      // Langbogen
-    {40, 28, 40, 45, false, 36, false},    // Äxte
-    {42, 29, 40, 20, true, 40, true},      // Bomben
-    {44, 5, 80, 60, true, 35, false},      // Feuerbogen
-    {46, 31, 40, 45, false, 38, true},     // Glaive
-    {65536, 44, 40, 30, false, 44, true},  // Mondmine
-    {196608, 46, 40, 30, true, 68, true},  // Zahn (fdeath)
+    {32, 1, 40, 45, 31, true, false},      // Schleuder (CATAPULT)
+    {34, 2, 40, 35, 32, false, false},     // Messer
+    {36, 3, 80, 45, 33, true, false},      // Kurzbogen
+    {38, 4, 80, 60, 34, true, false},      // Langbogen
+    {40, 28, 40, 45, 36, false, false},    // Äxte
+    {42, 29, 40, 20, 40, true, true},      // Bomben
+    {44, 5, 80, 60, 35, true, false},      // Feuerbogen
+    {46, 31, 40, 45, 38, false, true},     // Glaive
+    {65536, 44, 40, 30, 44, false, true},  // Mondmine
+    {196608, 46, 40, 30, 68, true, true},  // Zahn (fdeath)
 };
 
 // Gravitation je Takt (0x4770e0, Bahn 1) und der halbe Schritt beim Abschuss (0x475eb0).
@@ -122,8 +122,19 @@ void CombatSystem::shot_hits(const Shot& s, const ShotKind& k, int32_t target) {
     Actor* va = actor(target);
     if (!v || !va) return;
     const Vec3 from = va->position - Vec3{s.vel.x, 0, s.vel.z} * 10.0f;  // Richtung für den Schild
-    // Grundschaden: eigene Regel 6 plus RANGED des Schützen beim Abschuss (rules.h).
-    apply_hit(*v, *va, s.shooter, from, rules::ranged_damage(s.stats, 6, roll()), 0, k.stagger);
+    // Schaden wie die Exe (rules::shot_damage): Satz der Geschossart, Werte des Schützen beim Abschuss, Stufengrenze
+    // der Waffe (Wort 21), keine Rüstung.
+    const ItemInfo* w = db_->item(s.item);
+    const Fighter* shooter = fighter(s.shooter);
+    const int base_ranged =
+        shooter && shooter->info && shooter->info->has_stats ? shooter->info->stats.ranged : s.stats.ranged;
+    int damage = size_t(k.record) < db_->damage_table.size()
+                     ? rules::shot_damage(db_->damage_table[size_t(k.record)], false, s.stats, s.foe, roll(),
+                                          base_ranged, w ? w->value_b : 0)
+                     : 0;
+    const bool no_record = damage <= 0;  // Mondmine, Zahn: eigene Regel, mit Rüstung (rules.h)
+    if (no_record) damage = rules::ranged_damage(s.stats, 6, roll());
+    apply_hit(*v, *va, s.shooter, from, damage, 0, k.stagger, no_record);
     play("arrflesh", *va);
 }
 

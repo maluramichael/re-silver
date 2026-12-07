@@ -187,8 +187,8 @@ void log_spells(const GameDatabase& db) {
             "Zauber %d %-9s %-9s \"%s\" Element %u, Kosten fern %d/%d/%d, Fläche %d/%d/%d, Schaden fern "
             "%d/%d/%d, Fläche %d/%d/%d, Stufenwerte %s | %s | %s, Faktor %.2f/%.2f/%.2f",
             s.orb, s.name.c_str(), s.key.c_str(), cp1252_to_utf8(s.text).c_str(), s.element, s.cost_ranged[0],
-            s.cost_ranged[1], s.cost_ranged[2], s.cost_area[0], s.cost_area[1], s.cost_area[2], s.damage_ranged[0],
-            s.damage_ranged[1], s.damage_ranged[2], s.damage_area[0], s.damage_area[1], s.damage_area[2],
+            s.cost_ranged[1], s.cost_ranged[2], s.cost_area[0], s.cost_area[1], s.cost_area[2], s.record_ranged[0],
+            s.record_ranged[1], s.record_ranged[2], s.record_area[0], s.record_area[1], s.record_area[2],
             join_ints(s.level_params[0], 3).c_str(), join_ints(s.level_params[1], 3).c_str(),
             join_ints(s.level_params[2], 3).c_str(), s.level_factor[0], s.level_factor[1], s.level_factor[2]);
         log_line("    Kugel %s, Symbol p_main %d, Geschosse %s, Töne %s", s.orb_sprite.c_str(), s.icon_frame,

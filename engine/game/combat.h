@@ -116,8 +116,8 @@ struct ShotKind {
     int kind;      // Geschossart der Exe
     float length;  // Länge des Geschosses
     float speed;   // Weg je Takt beim Abschuss
-    bool arc;      // Bogenbahn mit Gravitation, sonst gerade
     int record;    // Satz in damage.sct
+    bool arc;      // Bogenbahn mit Gravitation, sonst gerade
     bool stagger;  // der Getroffene zuckt (Tabelle 0x6ba890)
 };
 const ShotKind* shot_kind(int32_t weapon_code);  // nullptr: kein Geschoss
@@ -260,7 +260,7 @@ private:
     void resolve_hit(Fighter& f, Actor& a);
     // from: von dort kommt der Treffer (Schild nur nach vorn).
     void apply_hit(Fighter& victim, Actor& va, int32_t source, const Vec3& from, int damage, int32_t code,
-                   bool animate = true);
+                   bool animate = true, bool armoured = true);
     // Geschosse (combat_shots.cpp)
     void release_shot(Fighter& f, Actor& a);
     void shots_tick();
