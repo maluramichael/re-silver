@@ -1,6 +1,7 @@
 #include "gamedata/rules.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 
 namespace silver::rules {
@@ -104,7 +105,7 @@ CharStats stats_at_level(const CharStats& base, int level, float hp_growth) {
         mag += mag * 0.1f + wis * 0.125f;
         arm += arm * 0.6f;
     }
-    auto whole = [](float v) { return int(v + 0.5f); };
+    auto whole = [](float v) { return int(std::lround(v)); };
     n.strength = whole(str), n.dexterity = whole(dex), n.ranged = whole(rng), n.wisdom = whole(wis);
     n.constitution = whole(con), n.hp = whole(hp), n.magic = whole(mag), n.armour = whole(arm);
     return n;

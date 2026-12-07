@@ -631,6 +631,7 @@ void GameSession::place_party(int arrival_exit) {
 // Wer den Raum mit wechselt: die Gruppe, dann die übrigen Figuren der Heldenliste (Actor::companion).
 std::vector<int32_t> GameSession::travellers() const {
     std::vector<int32_t> t;
+    t.reserve(actors_.size() + party_.size());
     for (const PartyMember& m : party_) t.push_back(m.handle);
     for (const auto& kv : actors_)
         if (!kv.second.hero && kv.second.companion() && !kv.second.dead && !kv.second.gone) t.push_back(kv.first);

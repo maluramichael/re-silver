@@ -539,6 +539,7 @@ SILVER_TEST_DATA(playthrough) {
     for (const char* section : kSections) {
         if (!started && from == section) {
             started = true;
+            // NOLINTNEXTLINE(performance-inefficient-string-concatenation): ein Pfad je Lauf
             if (!previous.empty() && !p.load(out + "/" + previous + ".sav")) return check(false, p.error);
         }
         previous = section;
