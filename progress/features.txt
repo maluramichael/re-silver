@@ -99,7 +99,7 @@ Flow | Movies and the end of the game | story_movies_end
 Flow | Save and load | savegame_exact,savegame_contents,savegame_load_errors,savegame_file_format,shell_save_load_cycle
 Flow | Saves in the middle of a fight or a spell | savegame_combat_midfight,savegame_magic_in_flight
 Flow | Settings file | settings_ini
-Flow | Play from the start to the credits | -
+Flow | Play from the start to the credits | playthrough
 
 Audio | Sound effects and music mixing | audio_mixer,audio_stream_vs_clip,audio_sound_table
 Video | Play movies | video_audio_bridge,smacker_dump
