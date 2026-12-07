@@ -687,6 +687,9 @@ void GameSession::enter_room(const std::string& name, int arrival_exit, bool pla
     force_scroll_ = false;
     vars_.set_global(global_index("door_restriction_p"), 0);
     dialog_->enter_room(room_->name);
+    // Jeder geladene Raum beginnt mit dem Spieler am Zug (Exe 0x4fec80 ruft vor Skript 0 set_input_system(1) über
+    // 0x4f5fe0): gno/goingdwn wechselt den Raum mitten in der Zwischenszene, gno/boilarea setzt nichts zurück.
+    input_system_ = 1;
     history_->enter(room_->name);
     if (place) {
         if (change && change->has_pos) place_party_at(change->pos);
