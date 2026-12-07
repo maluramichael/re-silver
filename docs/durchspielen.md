@@ -75,8 +75,7 @@ Adressen beziehen sich auf die GOG-Exe 1.23. Belegt heißt: an der Exe gelesen u
 | rain/temple, Zwischenszene endlos | Hiebe trafen nur Feinde: ein Gegner trifft auch Neutrale; 226 (Opcode 12) und 234 fehlten | 0x47fc70, 0x484490, 0x4a17a0, 0x4ca130 |
 | rain/temple, zweite Welle und Chronist fehlen | der verbündete Großvater zählte als Gegner | 0x4c8060, 0x506700 |
 | rain/ratunder, Kampf endet nicht | 166 (Befehlsliste auf Halt) fehlte | 0x4683e0 |
-| Kugel im Rucksack, aber kein Zauber | die Kugel wurde der Magie nie gemeldet; 66 zählte nichts | 0x4f22f0 (66), Meldung an die Magie eigene Lösung |
-| rain/cld_rd_3, Fährmann merkt das Gespräch nicht | 101 mit Feld 13 (Zustand der Befehlsliste) fehlte | 0x451850, 0x467ea0 |
+| rain/ratunder, Kugeln werden nicht gezählt | 66 fehlte | 0x4f22f0 |
 | winter/icecave4, Kampf am Hang ohne Treffer | in der Ebene in Reichweite, in der Höhe nicht: niemand ging näher heran | eigene Regel |
 
 ## Gno (Karte #3503)
@@ -94,6 +93,8 @@ Vermutet oder vereinfacht: Aussehen des Blitzes (Zacken, Farben); die Exe stellt
 
 - winter/icecave4: Auftritt von fangus fehlt (oben). Freie Phase (sieben Kugeln), Metalon, Palast, Abspann: noch nicht gefahren.
 - Befehlslisten: Opcode 34 braucht 149 (Figurenton, nicht umgesetzt), Opcode 27 spielt nur das Sprungbild und versetzt die Figur nicht.
+- Eine Kugel im Rucksack wird jetzt der Magie gemeldet (eigene Lösung). Der Lauf zaubert nicht, das ist ungeprüft; abgegebene Kugeln (97, 142) bleiben bekannt.
+- Befehlslisten: Opcode 37 (aufheben) geht sofort weiter, die Exe wartet, bis der Gegenstand nicht mehr am Boden liegt (0x467e50).
 - 308 (Ende des Endkampfs) ist nicht umgesetzt, 211 (`randomize_int`) schließt in der Exe die Obergrenze aus (0x4da200), die Engine schließt sie ein.
 - rain/river: zwei Türflächen tragen die Ausgangsnummer 3 mit verschiedenen Zielen, die Engine nimmt immer die erste. Was das Original tut, ist nicht geprüft.
 - Feuerdämon: Auftauchen, Feuerbälle, Block und Imps rufen fehlen, er wehrt sich nicht (0x457970, Funktion 301).
