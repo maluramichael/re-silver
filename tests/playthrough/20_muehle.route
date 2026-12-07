@@ -1,0 +1,14 @@
+# Mühle von Verdante (Schloss 61): die Kugel des Blitzes.
+equip 16
+bot on
+travel verdante/davhouse
+free 6000
+go verdante/mill1
+free 20000
+wait 900
+free 9000
+loot
+wait 600
+free 9000
+have 3
+look
