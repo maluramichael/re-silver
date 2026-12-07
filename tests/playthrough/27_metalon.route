@@ -1,0 +1,8 @@
+# Mit allen acht Kugeln schickt der Herzog im Lager (Zustand 9) die Gruppe nach Metalon.
+equip 16
+travel haven/h_campbt
+free 3000
+go haven/h_camptp
+free 20000
+room lmetalon/met_beam 20000
+free 20000
