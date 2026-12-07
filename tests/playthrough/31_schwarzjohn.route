@@ -1,0 +1,16 @@
+# Zurück zu black_3: nach dem Blutfall führt das Teleportfeld nach blacjohn (black_3 Skript 7).
+# HILFE (Heilen).
+heal on
+go lmetalon/boarbody
+free 20000
+go lmetalon/black_3
+free 9000
+walk -2602 1560 -2358
+room lmetalon/blacjohn 6000
+free 9000
+# Rend (frend), Endgegner des schwarzen Turms. Danach Stufenaufstieg und der Chronist (blacjohn Skript 4).
+bot on
+fight 20000
+bot off
+wait 600
+free 9000

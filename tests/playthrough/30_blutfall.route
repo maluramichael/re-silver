@@ -1,0 +1,16 @@
+# black_3 Ausgang 3: Eberkörper und Blutfall. Das Teleportfeld in black_3 führt vorher nur zurück nach black_in.
+# HILFE (Heilen): unterwegs sind die Räume zu, bis die Gegner tot sind.
+heal on
+go lmetalon/boarbody
+free 9000
+go lmetalon/bloodfal
+free 9000
+bot on
+fight 20000
+bot off
+wait 600
+free 9000
+# Klickfläche 18 mit dem Analekt (Skript 4): Waffen ab, Film, der Eber läuft aus.
+zone 18
+wait 900
+free 20000

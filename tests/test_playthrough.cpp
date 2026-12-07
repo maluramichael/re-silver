@@ -51,7 +51,8 @@ const char* const kSections[] = {"01_verdante",   "02_dorf",       "03_haven",  
                                  "11_othias",     "12_spruch",     "13_faehre",       "14_spires",     "15_sumpf",
                                  "16_palast",     "17_kloster",    "18_muehle",       "19_kanal",      "20_tempel",
                                  "21_rattengott", "22_ventil",     "23_chains",       "24_deadgate",   "25_grabung",
-                                 "26_atro",       "27_metalon",    "28_koenigshaupt", "29_schwarzturm"};
+                                 "26_atro",       "27_metalon",    "28_koenigshaupt", "29_schwarzturm",
+                                 "30_blutfall",   "31_schwarzjohn", "32_silberpalast", "33_thronsaal",  "34_finale"};
 
 std::string num(long long n) {
     return std::to_string(n);
