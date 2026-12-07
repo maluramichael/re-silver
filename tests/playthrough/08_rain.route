@@ -1,0 +1,8 @@
+# Rain: durch die Stadt zum Turm des Othmar. Die Waffen hat die Sternwarte abgenommen.
+equip 16
+bot on
+go rain/wiztower
+room haven/h_oracle 20000
+# Orakel: das Horn schwebt zu David.
+free
+look

@@ -46,7 +46,7 @@ namespace {
 
 // Abschnitte in Spielreihenfolge (Dateien in tests/playthrough/).
 const char* const kSections[] = {"01_verdante", "02_dorf", "03_haven", "04_gno", "05_bibliothek", "06_keller",
-                                 "07_sternwarte"};
+                                 "07_sternwarte", "08_rain"};
 
 std::string num(long long n) { return std::to_string(n); }
 
@@ -185,9 +185,13 @@ struct Player {
         auto it = exit_cache.find(key);
         if (it != exit_cache.end()) return it->second;
         std::vector<std::pair<int, std::string>>& out = exit_cache[key];
-        const std::unique_ptr<Room> r = load_room(data, s.levels(), room, variant);
-        for (const RoomExit& e : r->exits)
-            if (!e.target.empty()) out.push_back({e.exit, e.target});
+        try {
+            const std::unique_ptr<Room> r = load_room(data, s.levels(), room, variant);
+            for (const RoomExit& e : r->exits)
+                if (!e.target.empty()) out.push_back({e.exit, e.target});
+        } catch (const std::exception& e) {  // Ausgänge der Originaldaten zeigen auch auf fehlende Räume
+            std::printf("     Wegsuche: %s Variante %d fehlt (%s)\n", room.c_str(), variant, e.what());
+        }
         return out;
     }
 
