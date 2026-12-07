@@ -1,0 +1,69 @@
+# Durchspiel-Lauf
+
+Ein Test spielt das Spiel vom neuen Spiel an in Spielreihenfolge durch, nur mit Handlungen, die auch ein Spieler hat: laufen, Ausgang benutzen, ansprechen, Klickfläche, Gegenstand benutzen und ausrüsten, kämpfen, Dialog beantworten. Kein `debug_goto`, keine gesetzten Skriptvariablen. Karte #3297, Stand 07.12.2026.
+
+## Aufruf
+
+```
+SILVER_BACKGROUND=1 .local/bin/silver_test.exe "C:/GOG Games/Silver" playthrough
+```
+
+- Test `tests/test_playthrough.cpp`, Route je Abschnitt in `tests/playthrough/NN_name.route` (wird zur Laufzeit gelesen, Änderungen an der Route brauchen keinen Neubau).
+- Nach jedem Abschnitt liegt ein Spielstand in `.local/playthrough/NN_name.sav`, der Test lädt ihn gleich wieder. Das Protokoll der Engine steht in `.local/playthrough/playthrough.log`.
+- `SILVER_PLAY_FROM=<abschnitt>` beginnt beim Spielstand davor, `SILVER_PLAY_TO=<abschnitt>` hört dort auf.
+- Der Befehl `look` in der Route gibt Figuren, Ausgänge, Klickflächen, Rucksack und nicht umgesetzte Skriptfunktionen aus, bei einem Hänger passiert das von selbst.
+
+## Stand
+
+Der Lauf geht durch bis nach dem Orakel: `haven/h_orout` Zustand 2, etwa Takt 41.600 (23 Minuten Spielzeit bei 30 Takten je Sekunde).
+
+| Abschnitt | Inhalt | endet in |
+|---|---|---|
+| 01_verdante | Vorspiel, Davids Haus, Übungskampf, Überfall durch Fuge | verdante/davhouse |
+| 02_dorf | Dorf, Kaserne, Verfolger am Tor | haven/h_torain |
+| 03_haven | Höhle, Rebellenlager, Herzog | haven/h_camptp |
+| 04_gno | Fackel, Höhle, Grabkammer, Weg nach Gno | gno/entrance |
+| 05_bibliothek | Treppe, Hof, Aufzug in den Keller | gno/boilarea |
+| 06_keller | Silberschlüssel, Gewölbe, Feuerdämon, Professor und Herzog | gno/teleroom |
+| 07_sternwarte | Sternwarte, Aufbruch aus dem Lager | rain/rain_loc |
+| 08_rain | Stadt, Turm des Othmar, Orakel | haven/h_orout |
+
+Ab hier beginnt die freie Phase (acht Kugeln über die Weltkarte), danach Metalon, Silvers Palast und der Abspann (`docs/module-funktionen.md`, Handlungsablauf). Davon ist noch nichts im Lauf.
+
+## Hilfen
+
+Keine. Die Route kann mit `heal on` heilen, sie tut es nirgends. Gegner wurden nicht entfernt. Kämpfe führt der Autopilot (`bot on`), die Übungen im Vorspiel macht der Testfahrer nach den Hinweisen des Spiels, er isst Nahrung unter einem Drittel Leben.
+
+Eine Besonderheit in 06_keller: der Feuerdämon schwebt über dem Becken, David läuft vor dem Angriff an den Rand neben ihm (`walk`). Ein Angriffsklick aus der Ferne läuft nicht um das Becken herum.
+
+## Behobene Hänger
+
+Adressen beziehen sich auf die GOG-Exe 1.23. Belegt heißt: an der Exe gelesen und durch den Lauf bestätigt.
+
+| Wo | Ursache | Beleg |
+|---|---|---|
+| Truhen in Davids Haus leer | `global_inventory_p` wurde ignoriert | 0x48d350 |
+| haven/havenadd, David stirbt im Gespräch | 201, 218, 207 fehlten | 0x451df0, 0x452020, 0x4a14d0 |
+| Höhle, Zwischenszene endlos | `CLICKED_DOOR` blieb stehen | 0x4997d0 |
+| Fackel nicht ausrüstbar | Handlungsgegenstände mit Handplatz | 0x513ab0 |
+| gno/entouter, Figur läuft dem Skript davon | Gefährten folgten in Zwischenszenen | vermutet |
+| Großvater bleibt im alten Raum | Figuren der Heldenliste ohne Gruppenplatz gehen mit | 0x48a4e0 |
+| gno/boilarea nach dem Aufzug | jeder Raum beginnt mit Eingabesystem 1 | 0x4fec80, 0x4f5fe0 |
+| gno/screen6 wartet auf Bild 29 | Ringbild der Schleifenanimation zählt mit | vermutet (Bildzähler 0x507370) |
+| gno/screen6, Dämon nicht angreifbar | Vorsilbe f aus `create_char` ist ein Gegner | 0x48a4e0, 0x506700 |
+| gno/screen6 wartet auf den Tod | eine tote Figur hat Zustand 27 | 0x47e490 |
+| Dämon fällt ins Becken | Verhalten 2 (Funktion 83) läuft nie | 0x4515c0, 0x457970 |
+| gno/screen6 endet nicht | 193 gilt auch für Nebenfiguren an der Tür | 0x4a1280, 0x4abd50 |
+| David stirbt in Rain mit 30 Leben | `set_char_lvl` füllt Leben und Magie, Werte aus den Grundwerten | 0x48bea0 |
+| Orakel wartet auf das Horn | 155 und 56 fehlten | 0x4d1660, 0x49ced0 |
+
+## Offen
+
+- Freie Phase, Metalon, Palast, Abspann: noch nicht gefahren.
+- Feuerdämon: Auftauchen, Feuerbälle, Block und Imps rufen fehlen, er wehrt sich nicht (0x457970, Funktion 301).
+- Angriffsklick auf den Dämon läuft nicht an eine erreichbare Seite des Beckens.
+- gno/gnostair: die Truhe im unteren Stock ist nicht erreichbar.
+- gno/gotolift: ein Imp ist für den Autopiloten nicht erreichbar, der Raum lässt sich trotzdem verlassen.
+- Funktion 161 (`create_char_from_preset`) fehlt, gno/gnolast braucht sie vermutlich.
+- Funktion 207 ohne den sichtbaren Effekt, 248 (Einblendung des erhaltenen Gegenstands) fehlt.
+- Ein Ausgang der Originaldaten zeigt auf den fehlenden Raum winter/inturt. Was die Engine tut, wenn ein Spieler ihn benutzt, ist nicht geprüft.
