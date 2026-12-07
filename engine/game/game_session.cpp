@@ -818,8 +818,8 @@ std::vector<const RoomAnim*> GameSession::room_anims_in_draw_order() const {
 }
 
 // Steuersatz der Raumanimationen (RoomAnim::flag_ptr): solange Wort 0 gleich 0 ist, steht die Animation auf ihrem
-// Bild, auch mitten im Ablauf (Exe 0x506f10; palace/s_room_2 hält so auf Bild 2 an), -1 meldet das Ende; Wort 1 ist das laufende Bild (Exe 0x506f10; palace/s_throne wartet auf Bild 49 von blood_a,
-// rain/adesew02 auf 149).
+// Bild, auch mitten im Ablauf (Exe 0x506f10; palace/s_room_2 hält so auf Bild 2 an), -1 meldet das Ende; Wort 1 ist das
+// laufende Bild (Exe 0x506f10; palace/s_throne wartet auf Bild 49 von blood_a, rain/adesew02 auf 149).
 void GameSession::update_room_anim_flags() {
     if (!vm_->loaded()) return;
     for (RoomAnim& r : room_anims_) {
