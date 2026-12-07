@@ -95,6 +95,8 @@
   "items_ferry_to_deadgate",
   "items_ground_pickup",
   "items_hidden_chest",
+  "items_inventory_columns",
+  "items_inventory_grey_scale",
   "items_key_opens_exit",
   "items_locked_chest",
   "items_nemesis_identity",

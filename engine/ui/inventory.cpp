@@ -52,11 +52,11 @@ void print_centered(Surface& s, const UiAssets& a, int x, int y, const std::stri
 }
 
 // Alles bisher Gezeichnete in die Graurampe 1 bis 15 nach der Helligkeit (0x49e760, 0x4d7a60).
-void grey_out(Surface& s, const Palette& pal) {
+void grey_out(Surface& s, const Palette& pal, int white) {
     uint32_t* p = s.pixels();
     for (int i = 0, n = s.width() * s.height(); i < n; ++i) {
         const int sum = int((p[i] >> 16) & 0xff) + int((p[i] >> 8) & 0xff) + int(p[i] & 0xff);
-        p[i] = pal.color(uint8_t(sum * 15 / 766 + 1));
+        p[i] = pal.color(uint8_t(InventoryWindow::grey_index(sum, white)));
     }
 }
 
@@ -122,12 +122,12 @@ InventoryAction InventoryWindow::update(const UiInput& in, const PartyView& part
     return {};
 }
 
-void InventoryWindow::draw(Surface& s, const PartyView& party) const {
+void InventoryWindow::draw(Surface& s, const PartyView& party, int white) const {
     const Palette& pal = assets_.palette();
     const UiStrings& t = assets_.strings();
     const SpriteSet& items = assets_.sprites("c_items");
 
-    grey_out(s, pal);
+    grey_out(s, pal, white);
     for (const Rect& r : {kStatsFrame, kPurseFrame, kItemsFrame}) round_frame(s, r, pal.color(kLineColor));
 
     if (!party.heroes.empty()) {

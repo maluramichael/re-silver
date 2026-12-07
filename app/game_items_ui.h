@@ -55,6 +55,7 @@ public:
     bool window_open() const { return pie_open_ || inventory_open_ || trade_.valid(); }
     // Das Inventar füllt das Bild: keine Leiste darunter, die Welt steht wie im Original.
     bool inventory_open() const { return inventory_open_; }
+    void set_room_white(int sum) { room_white_ = sum; }  // hellste Farbe der Raumpalette, fürs Entfärben
     // Handelsfenster offen? Der Dialog (DialogPhase::Trade) ruft open_trade und, sobald das hier false wird,
     // close_trade.
     bool trade_open() const { return trade_.valid(); }
@@ -83,6 +84,7 @@ private:
     int current_ = 0;      // Held im Kreismenü/Inventar (Platz in der Gruppe)
     int drag_index_ = -1;  // Inventar: gedrückte Zelle
     int32_t drag_uid_ = 0;
+    int room_white_ = 765;
     int drag_x_ = 0, drag_y_ = 0;
     bool dragging_ = false;
     int drag_mx_ = 0, drag_my_ = 0;

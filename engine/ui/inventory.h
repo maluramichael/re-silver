@@ -39,7 +39,10 @@ public:
     int item_at(int x, int y, const PartyView& party) const;
 
     InventoryAction update(const UiInput& in, const PartyView& party);
-    void draw(Surface& s, const PartyView& party) const;
+    // white: Summe r+g+b der hellsten Farbe der Raumpalette (danach entfärbt das Original, 0x49e760).
+    void draw(Surface& s, const PartyView& party, int white = 765) const;
+    // Grauindex 1 bis 15 für eine Helligkeit r+g+b.
+    static int grey_index(int sum, int white) { return sum >= white ? 15 : sum * 15 / (white + 1) + 1; }
     int cursor_kind() const { return cursor_; }  // Bild in mouse.spr
 
 private:

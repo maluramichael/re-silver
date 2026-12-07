@@ -79,6 +79,17 @@ public:
         update_room_anims(g);
     }
 
+    // Summe r+g+b der hellsten Farbe der Raumpalette (0 ohne Raum).
+    int brightest() const {
+        int best = 0;
+        if (pak_)
+            for (int i = 0; i < 256; ++i) {
+                const uint8_t* c = &pak_->background.palette.rgb[i * 3];
+                best = std::max(best, c[0] + c[1] + c[2]);
+            }
+        return best;
+    }
+
     void draw(Surface& s, const GameSession& g, GameItemsUi* items = nullptr) {
         advance(g);
         std::vector<SceneActor> list;
@@ -499,6 +510,7 @@ void GameView::draw(Surface& s, const InputFrame& in, bool overlay) {
         return;
     }
     m.renderer->draw(s, g, &m.items_ui);
+    m.items_ui.set_room_white(m.renderer->brightest());
     if (!overlay) return;
     const bool inventory = m.items_ui.inventory_open();
     if (!inventory) draw_combat_overlay(s, g);  // Lebensbalken über Gegnern im Kampf (app/game_combat.h)

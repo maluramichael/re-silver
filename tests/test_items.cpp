@@ -1070,3 +1070,13 @@ SILVER_TEST_DATA(items_enemy_orbs) {
     const bool taken = w.items.pick_up(w.s, hero->handle, ground[0]->uid);
     check(taken && hero->mp > 5, fmt("aufgehoben: Magie %.0f", double(hero->mp)));
 }
+
+// Entfärben wie das Original (0x49e760): die Skala endet an der hellsten Farbe der Raumpalette, nicht bei Weiß.
+SILVER_TEST(items_inventory_grey_scale) {
+    using silver::ui::InventoryWindow;
+    check(InventoryWindow::grey_index(0, 765) == 1 && InventoryWindow::grey_index(765, 765) == 15,
+          "Schwarz Index 1, Weiß Index 15");
+    check(InventoryWindow::grey_index(645, 765) == 13 && InventoryWindow::grey_index(645, 645) == 15,
+          "dunkle Raumpalette: dasselbe Grau wird heller");
+    check(InventoryWindow::grey_index(765, 645) == 15, "heller als die Raumpalette bleibt 15");
+}

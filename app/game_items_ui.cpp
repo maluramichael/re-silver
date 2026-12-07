@@ -462,7 +462,7 @@ void GameItemsUi::draw(Surface& s, const GameSession& g, const ui::PartyView& pv
         fill_item_view(g, items_, current_hero(g), pv);
         if (pie_open_) pie_.draw(s, pv, seconds);
         if (inventory_open_) {
-            inventory_.draw(s, pv);
+            inventory_.draw(s, pv, room_white_);
             if (drag_uid_ && dragging_) {
                 for (int i = 0; i < int(pv.heroes.size()); ++i) {  // Ziele zum Abgeben
                     const ui::Rect r = hud_.portrait_rect(i);

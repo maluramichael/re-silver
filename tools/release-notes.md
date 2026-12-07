@@ -2,10 +2,8 @@ Test build. No compiler needed, but you need your own copy of Silver.
 
 ## What's new
 
-- The main story can be completed: an automated test run goes from a new game to the end of the game, with one heal as help. Nobody has played it through by hand yet, so please report where you get stuck.
-- All eight orbs, the boss fights along the way, locked doors and doors that stay shut while enemies are near, as in the original.
-- Original mode in the launcher: save only at the chronicler, intro movies, classic controls.
-- Saving at the chronicler, finished room animations survive loading, many script functions and scenes that used to hang.
+- The inventory now looks and works like the original: hero values at the top, map, gold and arrows in their own box, ten columns from orbs to keys over the greyed-out scene.
+- Clicks no longer reach the room behind an open pie menu, inventory or trade screen.
 
 ## What you need
 
