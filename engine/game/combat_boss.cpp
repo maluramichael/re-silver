@@ -7,10 +7,14 @@
 //      Lebenspunkt: Todesbild, Flug nach 0x6b82d8, 90 Takte, dann weiter; erst der zweite Tod zählt.
 //   6 angus/fangus (0x454960, per 83 in winter/icecave4): er geht zum Ziel des Skripts (Zustand 1), brüllt dort
 //      (Zustand 2, Animation 57) und kämpft dann (3). Bis dahin trifft ihn nichts.
+//   11 Eisdrache fbludraco (0x4589c0, per 83 in winter/palace33): 101 Takte, Aufstehen und Eisatem (Animationen 34
+//      und 33), 200 Takte vor den Helden, dann Kampf (Zustand 4, darauf wartet das Raumskript). Tot spielt er sein
+//      Todesbild und verlässt den Raum (Zustände 0x18 bis 0x1a), darauf wartet das Skript auch.
 //   16 dragade (0x4533a0): 1200 über seinem Platz, 600 Takte je 2 herab, Landung, Eingabe 2, Feuer, Abheben,
 //      Feueratem auf fjag, Eingabe 1.
 // Nicht gebaut: die Luftangriffe von apocalypse (Zustände 0xe bis 0x14), die Flugangriffe von dragade und die
-// eigenen Angriffe und der Tod von angus (er bewacht in der Exe die Tür, 0x455590, Todesrückruf 0x4555e0).
+// eigenen Angriffe und der Tod von angus (er bewacht in der Exe die Tür, 0x455590, Todesrückruf 0x4555e0), die
+// Flüge und Angriffe des Eisdrachen (er kämpft mit der eigenen KI) und das Vereisen der Gefährten (0x48cf20).
 #include <algorithm>
 #include <cmath>
 
@@ -44,6 +48,7 @@ struct BossStep {
 
 namespace {
 
+constexpr int kAiIceDragon = 11;
 constexpr int kAiDragade = 16;
 constexpr int kAiApocalypse = 19;
 constexpr float kFlySpeed = 32;
@@ -118,6 +123,11 @@ const S kDragadeEntry[] = {
     {S::End},
 };
 
+const S kIceDragonEntry[] = {
+    {S::State, 1}, {S::Wait, 101}, {S::State, 2}, {S::Anim, 34},  {S::Anim, 33},
+    {S::State, 3}, {S::Wait, 200}, {S::State, 4}, {S::End},
+};
+
 const S kAngusEntry[] = {
     {S::State, 1}, {S::Walked}, {S::State, 2}, {S::Anim, kAnimRoar}, {S::State, 3}, {S::End},
 };
@@ -129,6 +139,17 @@ void CombatSystem::angus_start(Fighter& f, Actor& a) {
     f.ai = false;
     f.alarmed = false;
     boss_ = {a.handle, kAngusEntry, -1, 1};
+}
+
+void CombatSystem::ice_dragon_start(Fighter& f, Actor& a) {
+    f.behaviour = kAiIceDragon;
+    boss_start(f, a, kIceDragonEntry);
+}
+
+void CombatSystem::ice_dragon_tick() {
+    for (const auto& kv : fighters_)
+        if (kv.second.behaviour == kAiIceDragon && kv.second.phase == Phase::Dead)
+            if (Actor* a = actor(kv.first)) a->gone = true;
 }
 
 // 133 (0x4c97e0, Aufgabe 0x4c9c10), die Skripte rufen es nach dem Tod eines Endgegners: alle 10 Takte stirbt ein
@@ -196,6 +217,10 @@ bool CombatSystem::boss_survives(Fighter& f, Actor& a) {
 bool CombatSystem::boss_state(const Fighter& f, const Actor& a, int32_t& state) const {
     if (boss_.handle == a.handle) {
         state = boss_.state;
+        return true;
+    }
+    if (f.behaviour == kAiIceDragon) {
+        state = f.ai ? 4 : 0;
         return true;
     }
     if (boss_kind(f) != kAiDragade) return false;

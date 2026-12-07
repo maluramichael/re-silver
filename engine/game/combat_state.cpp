@@ -15,7 +15,7 @@ namespace {
 
 // 2: zweites Leben, 3: angehaltene Gegner (201), 4: Feuerdämon bleibt am Platz, 5: Liste aus, 6: Feuerdämon kämpft, 133
 // läuft
-constexpr uint32_t kCombatStateVersion = 6;
+constexpr uint32_t kCombatStateVersion = 7;  // 7: Fighter::behaviour
 
 class Out {
 public:
@@ -94,6 +94,7 @@ void CombatSystem::write_state(std::vector<uint8_t>& out) const {
         o.b(f.second_life);
         o.b(f.halted);
         o.b(f.list_off);
+        o.i32(f.behaviour);
     }
     const DemonRun& d = demon_;
     o.i32(d.handle), o.i32(d.state), o.i32(d.wait), o.i32(d.pattern), o.i32(d.volleys), o.i32(d.shots), o.i32(d.hits);
@@ -150,6 +151,7 @@ void CombatSystem::read_state(ByteView view, bool apply) {
             d.hits = f.hits_taken;
         }
         if (version >= 5) f.list_off = in.b();
+        if (version >= 7) f.behaviour = in.i32();
         if (fighters.count(f.handle)) throw std::runtime_error("Kampf im Spielstand: Kämpfer doppelt");
         fighters[f.handle] = f;
     }

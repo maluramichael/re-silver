@@ -1060,6 +1060,7 @@ void CombatSystem::tick() {
         sync_actor(f, *a);
     }
     demon_tick();
+    ice_dragon_tick();
     sweep_tick();
 }
 
@@ -1194,14 +1195,16 @@ bool CombatSystem::script_call(uint32_t function, const int32_t* args, size_t ar
             }
             return true;
         // 83(Figur, Art) gibt der Figur ihr Verhalten (0x4515c0, Tabelle 0x6b6e50). Art 2 ist der Feuerdämon
-        // (combat_demon.cpp), 301 (0x458990) lässt ihn auftauchen; Art 6 ist fangus (combat_boss.cpp). Die anderen
-        // Arten (Hunde, Gefährten) bleiben bei der eigenen KI.
+        // (combat_demon.cpp), 301 (0x458990) lässt ihn auftauchen; Art 6 ist fangus, 11 der Eisdrache
+        // (combat_boss.cpp). Die anderen Arten (Hunde, Gefährten) bleiben bei der eigenen KI.
         case 83:
-            if (!fa(f, a) || argc < 2 || (args[1] != 2 && args[1] != 6)) return false;
+            if (!fa(f, a) || argc < 2 || (args[1] != 2 && args[1] != 6 && args[1] != 11)) return false;
             if (args[1] == 2)
                 demon_bind(*a);
-            else
+            else if (args[1] == 6)
                 angus_start(*f, *a);
+            else
+                ice_dragon_start(*f, *a);
             return true;
         case 301:
             if (argc >= 1) demon_appear(args[0]);

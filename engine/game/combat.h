@@ -104,6 +104,7 @@ struct Fighter {
     int64_t pending_until = 0;
     int hits_taken = 0, hits_dealt = 0;
     bool second_life = false;  // apocalypse hat sein zweites Leben verbraucht (combat_boss.cpp)
+    int behaviour = 0;         // 83: Verhalten statt dem der Vorlage, hier nur der Eisdrache (combat_boss.cpp)
     int auto_shots = -1;  // Gefährte: Schüsse, die er selbst abgeben darf (F5 bis F8, Handbuch S. 7), -1 unbegrenzt
 };
 
@@ -253,7 +254,9 @@ private:
     // Endgegner (engine/game/combat_boss.cpp): ai_kind, sonst 0. Während eines Auftritts ist er unverwundbar.
     int boss_kind(const Fighter& f) const;
     void boss_start(Fighter& f, Actor& a, const BossStep* steps);
-    void angus_start(Fighter& f, Actor& a);  // 83(x, 6)
+    void angus_start(Fighter& f, Actor& a);       // 83(x, 6)
+    void ice_dragon_start(Fighter& f, Actor& a);  // 83(x, 11)
+    void ice_dragon_tick();                       // tot: nach dem Todesbild verlässt er den Raum
     // fn_2 auf einen Endgegner: sein Auftritt beginnt, true wenn es einer ist.
     bool boss_released(Fighter& f, Actor& a);
     // Er stirbt: true, wenn er noch ein Leben hat.
