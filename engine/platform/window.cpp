@@ -67,10 +67,10 @@ Window::Window(const std::string& title, int client_width, int client_height, co
     // Hintergrundmodus: schon beim Anlegen außerhalb aller Bildschirme. "Minimiert" allein reicht nicht, weil Windows
     // das erste ShowWindow eines Prozesses durch die Startangabe des Aufrufers ersetzt: das Fenster blitzte auf.
     const bool away = !tile && background_mode();
-    hwnd_ = CreateWindowA(kClassName, title.c_str(), style,
-                          tile ? outer.left : (away ? re::kBackgroundPos : CW_USEDEFAULT),
-                          tile ? outer.top : (away ? re::kBackgroundPos : CW_USEDEFAULT), outer.right - outer.left,
-                          outer.bottom - outer.top, nullptr, nullptr, inst, this);
+    hwnd_ =
+        CreateWindowA(kClassName, title.c_str(), style, tile ? outer.left : (away ? re::kBackgroundPos : CW_USEDEFAULT),
+                      tile ? outer.top : (away ? re::kBackgroundPos : CW_USEDEFAULT), outer.right - outer.left,
+                      outer.bottom - outer.top, nullptr, nullptr, inst, this);
     if (!hwnd_) throw std::runtime_error("Fenster ließ sich nicht anlegen");
     width_ = client_width;
     height_ = client_height;
