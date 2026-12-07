@@ -117,6 +117,8 @@ public:
     virtual void lock_doors(GameVars& /*vars*/) const {}
     // Verschlossener Ausgang (Türmerker Bit 0).
     virtual bool exit_locked(const GameSession& /*s*/, int /*exit*/) const { return false; }
+    // Klick auf einen verschlossenen Ausgang: true, wenn die Gruppe ihn jetzt aufgeschlossen hat.
+    virtual bool try_unlock(GameSession& /*s*/, int /*exit*/) { return false; }
     // Spielstand (game/savegame.cpp): eigener Zustand als Binärform. save_state liefert false, wenn es nichts zu
     // speichern gibt; check_state wirft bei unlesbaren Daten, ohne etwas zu ändern; load_state setzt ihn.
     virtual bool save_state(std::vector<uint8_t>& /*out*/) const { return false; }

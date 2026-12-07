@@ -503,6 +503,14 @@ void GameSession::apply(const Command& c) {
             // Auch der Klick auf eine gesperrte Tür zählt (belegt, 0x4aa560): gno/screen3 lässt dann den Wächter
             // sprechen, rain/wiztower beginnt mit dem Horn.
             vars_.set_global(GameVars::kClickedDoor, c.exit);
+            // Verschlossen: der Klick schließt nur auf, der Held geht ans Schloss (belegt, 0x4aa560, 0x4fe110).
+            // Durch die Tür führt erst der nächste Klick; dazwischen läuft das Raumskript (verdante/firetree Skript 3).
+            if (sinks_.items->exit_locked(*this, c.exit) && sinks_.items->try_unlock(*this, c.exit)) {
+                p->running = c.run;
+                if (!walk_to(*p, e->walk_to)) walk_to(*p, e->walk_to, true);
+                p->pending_exit = -1;
+                break;
+            }
             if (exit_blocked(c.exit)) {
                 log_line("Takt %lld: Ausgang %d gesperrt", (long long)tick_, c.exit);
                 break;

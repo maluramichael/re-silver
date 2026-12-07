@@ -157,7 +157,7 @@ public:
     const DoorKey* lock_of(const GameSession& s, int exit) const;
     // Schließt auf, wenn die Gruppe den Schlüssel hat und der Satz das Aufschließen per Klick erlaubt (Merker Bit 0);
     // der Schlüssel bleibt (Begründung in der .cpp). true = offen.
-    bool try_unlock(GameSession& s, int exit);
+    bool try_unlock(GameSession& s, int exit) override;
     // Handel
     int32_t trader_near(const GameSession& s, float radius = 600.0f) const;
     TradeRequest trade_request(const GameSession& s, int32_t trader) const;

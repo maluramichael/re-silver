@@ -673,6 +673,15 @@ SILVER_TEST_DATA(items_key_opens_exit) {
     int t = 0;
     for (; t < 1200 && w.s.room().name == before; ++t) w.s.tick();
     check(w.s.room().name == target, "durch den aufgeschlossenen Ausgang nach " + target + fmt(" in %.0f Takten", t));
+
+    // Der Klick selbst schließt nur auf, durch die Tür führt erst der nächste (0x4aa560, 0x4fe110).
+    World c(game_dir);
+    c.items.give("david", 57);
+    c.s.start_in("gno/screen3");
+    for (int i = 0; i < 120; ++i) c.s.tick();
+    c.s.submit(Command::use_exit(1, true));
+    for (int i = 0; i < 600; ++i) c.s.tick();
+    check(!c.items.exit_locked(c.s, 1) && c.s.room().name == before, "erster Klick: aufgeschlossen, kein Raumwechsel");
 }
 
 // Alle festen Gegenstandsnummern aus allen Raumskripten und Gegnereinträgen sind erzeugbar: Eintrag in item_table,

@@ -48,7 +48,7 @@ namespace {
 // Abschnitte in Spielreihenfolge (Dateien in tests/playthrough/).
 const char* const kSections[] = {"01_verdante", "02_dorf",       "03_haven", "04_gno",   "05_bibliothek",
                                  "06_keller",   "07_sternwarte", "08_rain",  "09_karte", "10_winter",
-                                 "11_othias",   "12_spruch",     "13_faehre", "14_spires", "15_sumpf", "16_palast"};
+                                 "11_othias",   "12_spruch",     "13_faehre", "14_spires", "15_sumpf", "16_palast", "17_kloster"};
 
 std::string num(long long n) {
     return std::to_string(n);
@@ -258,17 +258,19 @@ struct Player {
         const bool ok = until(
             [&] {
                 if (s.room().name != from) return true;
-                // Aufschließen geht erst, wenn die Tür führen darf (kein Gegner mehr).
-                if (items.exit_locked(s, exit) && (s.door_flags(exit) & GameVars::kDoorOpen))
-                    no_key = !items.try_unlock(s, exit);
-                if (no_key) return true;
                 // Der Kampf-Bot schlägt auch auf Unerreichbare: solange der Raum zu ist, wählt der Fahrer das Ziel.
                 const bool shut = s.exit_blocked(exit) && !(s.door_flags(exit) & GameVars::kDoorOpen);
                 ap.fight = bot && !shut;
                 if (shut) attack_blocker();
                 const Actor* h = s.primary_actor();
                 calm = free_now() ? calm + 1 : 0;
-                if (h && calm > 5 && h->pending_exit != exit && !s.exit_blocked(exit)) {
+                // Verschlossen (erst ohne Gegner): der erste Klick schließt auf, der nächste führt durch.
+                const bool lock = items.exit_locked(s, exit) && (s.door_flags(exit) & GameVars::kDoorOpen);
+                if (lock) {
+                    const DoorKey* k = items.lock_of(s, exit);
+                    if (!k || !(k->flag & 1) || !party_item(k->item, nullptr)) return no_key = true;
+                }
+                if (h && calm > 5 && h->pending_exit != exit && (lock || !s.exit_blocked(exit))) {
                     s.submit(Command::use_exit(exit, true));
                     calm = 0;
                 }
@@ -470,7 +472,6 @@ struct Player {
         if (verb == "door") {  // einmal auf den Ausgang klicken, ohne Raumwechsel zu verlangen
             if (!until_free()) return false;
             until([&] { return (s.door_flags(n) & GameVars::kDoorOpen) != 0; }, 100);
-            items.try_unlock(s, n);  // wie der Klick: mit dem Schlüssel im Rucksack geht die Tür auf
             s.submit(Command::use_exit(n, true));
             tick();
             return true;

@@ -355,13 +355,11 @@ bool GameItemsUi::update_world(InputFrame& in, GameSession& g) {
         }
         return false;
     }
-    // Verschlossene Tür: Schlüsselsymbol; Klick schließt auf, wenn die Gruppe den Schlüssel hat (Handbuch S. 9).
+    // Verschlossene Tür: Schlüsselsymbol; der Klick (Command::use_exit) schließt auf (Handbuch S. 9).
     const int e = exit_at(g, bx, by);
     if (e >= 0 && items_.exit_locked(g, e)) {
         const DoorKey* k = items_.lock_of(g, e);
         hover_key_ = k ? k->item : -1;
-        if (u.left_pressed && !in.ctrl && items_.try_unlock(g, e))
-            log_line("Takt %lld: Tür %d aufgeschlossen", (long long)g.ticks(), e);
     }
     if (u.left_pressed && !in.ctrl) items_.cancel_pickup();  // anderer Klick: Aufheben vergessen
     return false;
