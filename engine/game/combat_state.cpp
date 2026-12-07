@@ -15,7 +15,7 @@ namespace {
 
 // 2: zweites Leben, 3: angehaltene Gegner (201), 4: Feuerdämon bleibt am Platz, 5: Liste aus, 6: Feuerdämon kämpft, 133
 // läuft
-constexpr uint32_t kCombatStateVersion = 7;  // 7: Fighter::behaviour
+constexpr uint32_t kCombatStateVersion = 8;  // 7: Fighter::behaviour, 8: Geschosse und Ziel des Schusses
 
 class Out {
 public:
@@ -102,6 +102,22 @@ void CombatSystem::write_state(std::vector<uint8_t>& out) const {
     o.f32(d.imp_pos.x), o.f32(d.imp_pos.y), o.f32(d.imp_pos.z);
     o.b(d.winged), o.b(d.tired);
     o.i32(sweep_), o.i32(sweep_wait_);
+    // Fassung 8: Zielpunkt laufender Schüsse und die fliegenden Geschosse.
+    o.u32(uint32_t(fighters_.size()));
+    for (const auto& kv : fighters_) {
+        const Fighter& f = kv.second;
+        o.i32(f.handle), o.b(f.has_aim);
+        o.f32(f.aim.x), o.f32(f.aim.y), o.f32(f.aim.z);
+    }
+    o.i32(next_shot_);
+    o.u32(uint32_t(shots_.size()));
+    for (const Shot& s : shots_) {
+        o.i32(s.handle), o.i32(s.shooter), o.i32(s.forced), o.i32(s.item), o.b(s.foe);
+        o.i32(s.stats.level), o.i32(s.stats.strength), o.i32(s.stats.ranged), o.i32(s.stats.wisdom);
+        o.i64(s.start);
+        o.f32(s.pos.x), o.f32(s.pos.y), o.f32(s.pos.z);
+        o.f32(s.vel.x), o.f32(s.vel.y), o.f32(s.vel.z);
+    }
 }
 
 void CombatSystem::read_state(ByteView view, bool apply) {
@@ -164,6 +180,25 @@ void CombatSystem::read_state(ByteView view, bool apply) {
         sweep = in.i32(), sweep_wait = in.i32();
         if (d.pattern < 0) throw std::runtime_error("Kampf im Spielstand: Feuerdämon unplausibel");
     }
+    std::vector<Shot> shots;
+    int32_t next_shot = 1;
+    if (version >= 8) {
+        for (size_t n = in.count(17); n > 0; --n) {
+            const auto it = fighters.find(in.i32());
+            const bool has_aim = in.b();
+            const float x = in.f32(), y = in.f32(), z = in.f32();
+            if (it != fighters.end()) it->second.has_aim = has_aim, it->second.aim = {x, y, z};
+        }
+        next_shot = in.i32();
+        shots.resize(in.count(65));
+        for (Shot& s : shots) {
+            s.handle = in.i32(), s.shooter = in.i32(), s.forced = in.i32(), s.item = in.i32(), s.foe = in.b();
+            s.stats.level = in.i32(), s.stats.strength = in.i32(), s.stats.ranged = in.i32(), s.stats.wisdom = in.i32();
+            s.start = in.i64();
+            s.pos.x = in.f32(), s.pos.y = in.f32(), s.pos.z = in.f32();
+            s.vel.x = in.f32(), s.vel.y = in.f32(), s.vel.z = in.f32();
+        }
+    }
     if (in.remaining() != 0) throw std::runtime_error("Kampf im Spielstand: Daten hinter dem Zustand");
     if (!apply) return;
     rng_ = rng;
@@ -172,6 +207,8 @@ void CombatSystem::read_state(ByteView view, bool apply) {
     fighters_ = std::move(fighters);
     demon_ = d;
     sweep_ = sweep, sweep_wait_ = sweep_wait;
+    shots_ = std::move(shots);
+    next_shot_ = next_shot;
     // Fighter::info aus der Figur (Modell und Werte aus engine/gamedata) bzw. dem Gegnertyp, wie in actor_created.
     for (auto& kv : fighters_) {
         Fighter& f = kv.second;
@@ -189,6 +226,7 @@ void CombatSystem::read_state(ByteView view, bool apply) {
 void CombatSystem::rebuild_from_actors() {
     fighters_.clear();
     events_.clear();
+    shots_.clear();
     party_dead_ = false;
     for (auto& kv : s_->actors_) {
         Actor& a = kv.second;

@@ -1,5 +1,6 @@
 #include "game/room.h"
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
@@ -54,6 +55,57 @@ std::unique_ptr<Room> load_room(const GameData& data, const LevelTable& levels, 
     return r;
 }
 
+namespace {
+// Punkt im Vieleck: gerade/ungerade in der Ebene, in der die Fläche mit Normale n am größten ist.
+bool inside_polygon(const std::vector<Vec3>& polygon, const Vec3& n, const Vec3& p) {
+    const float ax = std::fabs(n.x), ay = std::fabs(n.y), az = std::fabs(n.z);
+    const bool drop_x = ax >= ay && ax >= az, drop_y = !drop_x && ay >= az;
+    auto first = [&](const Vec3& q) { return drop_x ? q.y : q.x; };
+    auto second = [&](const Vec3& q) { return drop_x || drop_y ? q.z : q.y; };
+    bool inside = false;
+    for (size_t i = 0, j = polygon.size() - 1; i < polygon.size(); j = i++) {
+        const Vec3 &a = polygon[i], &b = polygon[j];
+        if ((second(a) > second(p)) == (second(b) > second(p))) continue;
+        if (first(p) < (first(b) - first(a)) * (second(p) - second(a)) / (second(b) - second(a)) + first(a))
+            inside = !inside;
+    }
+    return inside;
+}
+}  // namespace
+
+ShotHit shot_hit(const RoomGeometry& g, const std::vector<Vec3>& normals, const Vec3& from, const Vec3& to,
+                 const std::function<bool(int exit)>& door_solid) {
+    ShotHit best;
+    float best_t = 2;
+    const Vec3 d = to - from;
+    const float lo[3] = {std::min(from.x, to.x), std::min(from.y, to.y), std::min(from.z, to.z)};
+    const float hi[3] = {std::max(from.x, to.x), std::max(from.y, to.y), std::max(from.z, to.z)};
+    std::vector<Vec3> polygon;
+    for (const RoomFace& f : g.faces) {
+        if (lo[0] > f.max[0] || hi[0] < f.min[0] || lo[1] > f.max[1] || hi[1] < f.min[1] || lo[2] > f.max[2] ||
+            hi[2] < f.min[2] || f.group >= normals.size())
+            continue;
+        const Vec3& n = normals[f.group];
+        const float along = n.x * d.x + n.y * d.y + n.z * d.z;
+        if (along >= 0) continue;  // von hinten oder entlang der Fläche
+        const float t = -(n.x * from.x + n.y * from.y + n.z * from.z + f.plane_d) / along;
+        if (t < 0 || t > 1 || t >= best_t) continue;
+        if ((f.flags & 0xff) == 3 && !door_solid(int((f.flags >> 24) & 0xf))) continue;
+        polygon.clear();
+        for (uint16_t i = 0; i < f.vertex_count; ++i) {
+            const size_t k = size_t(f.first_index) + i;
+            if (k < g.indices.size() && g.indices[k] < g.vertices.size()) polygon.push_back(g.vertices[g.indices[k]]);
+        }
+        const Vec3 at = from + d * t;
+        if (polygon.size() < 3 || !inside_polygon(polygon, n, at)) continue;
+        best_t = t;
+        best.hit = true;
+        best.kind = int((f.flags >> 8) & 0xff);
+        best.at = at;
+    }
+    return best;
+}
+
 const RoomZone* strike_zone(const std::vector<RoomZone>& zones, const Vec3& from, const Vec3& to, Vec3* at) {
     const Vec3 d = to - from;
     const RoomZone* best = nullptr;
@@ -68,19 +120,7 @@ const RoomZone* strike_zone(const std::vector<RoomZone>& zones, const Vec3& from
         const float t = (n.x * o.x + n.y * o.y + n.z * o.z) / along;
         if (t < 0 || t > 1 || t >= best_t) continue;
         const Vec3 p = from + d * t;
-        // Punkt im Vieleck: gerade/ungerade in der Ebene, in der die Fläche am größten ist.
-        const float ax = std::fabs(n.x), ay = std::fabs(n.y), az = std::fabs(n.z);
-        const bool drop_x = ax >= ay && ax >= az, drop_y = !drop_x && ay >= az;
-        auto first = [&](const Vec3& q) { return drop_x ? q.y : q.x; };
-        auto second = [&](const Vec3& q) { return drop_x || drop_y ? q.z : q.y; };
-        bool inside = false;
-        for (size_t i = 0, j = z.polygon.size() - 1; i < z.polygon.size(); j = i++) {
-            const Vec3 &a = z.polygon[i], &b = z.polygon[j];
-            if ((second(a) > second(p)) == (second(b) > second(p))) continue;
-            if (first(p) < (first(b) - first(a)) * (second(p) - second(a)) / (second(b) - second(a)) + first(a))
-                inside = !inside;
-        }
-        if (!inside) continue;
+        if (!inside_polygon(z.polygon, n, p)) continue;
         best = &z, best_t = t;
         if (at) *at = p;
     }

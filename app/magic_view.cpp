@@ -6,8 +6,10 @@
 #include "assets/game_data.h"
 #include "core/file.h"
 #include "core/log.h"
+#include "game/combat.h"
 #include "game/game_session.h"
 #include "game/magic.h"
+#include "gamedata/game_database.h"
 #include "gfx/surface.h"
 #include "scene/effects_particles.h"
 
@@ -55,6 +57,23 @@ void MagicView::add_models(const GameSession& g, std::vector<SceneActor>& list) 
         a.position = p.pos;
         const Vec3 d = p.dest - p.pos;
         a.yaw_deg = std::atan2(d.x, d.z) * 180.0f / kPi;
+        a.shadow = false;
+        list.push_back(std::move(a));
+    }
+    // Wurfwaffen fliegen mit dem Modell des Gegenstands.
+    const CombatSystem* c = g.combat();
+    const GameDatabase* db = c ? c->database() : nullptr;
+    if (!db) return;
+    for (const Shot& s : c->shots()) {
+        const ItemInfo* w = db->item(s.item);
+        if (!w || w->kind != ItemKind::Thrown || w->model.empty()) continue;
+        const Model* m = model(w->model);
+        if (!m) continue;
+        SceneActor a;
+        a.model = m;
+        a.pose = model_rest_pose(*m);
+        a.position = s.pos;
+        a.yaw_deg = std::atan2(s.vel.x, s.vel.z) * 180.0f / kPi;
         a.shadow = false;
         list.push_back(std::move(a));
     }
@@ -122,6 +141,22 @@ EffectStats MagicView::draw(Surface& s, const RoomScene& scene, const GameSessio
         }
         if (!p.model.empty() && model(p.model)) continue;  // als Modell in der Szene
         sprite(p.look, p.pos, age);
+    }
+    // Pfeile und Schleudersteine als kurzer Strich in Flugrichtung (eigene Darstellung).
+    if (const CombatSystem* c = g.combat()) {
+        const GameDatabase* db = c->database();
+        for (const Shot& sh : c->shots()) {
+            const ItemInfo* w = db ? db->item(sh.item) : nullptr;
+            const ShotKind* k = w && w->kind != ItemKind::Thrown ? shot_kind(w->icon_value) : nullptr;
+            if (!k) continue;
+            const float len = std::sqrt(sh.vel.x * sh.vel.x + sh.vel.y * sh.vel.y + sh.vel.z * sh.vel.z);
+            if (len < 1e-3f) continue;
+            EffectLine l;
+            l.a = sh.pos - sh.vel * (k->length * 0.5f / len);
+            l.b = sh.pos + sh.vel * (k->length * 0.5f / len);
+            l.r = 170, l.g = 140, l.bl = 100;
+            lines.push_back(l);
+        }
     }
     return draw_effects(s, scene, g.scroll_x(), g.scroll_y(), sprites, lines, &sprites_.alpha_maps(),
                         sprites_.palette());

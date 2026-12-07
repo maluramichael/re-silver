@@ -1,5 +1,9 @@
 # Kloster: durch den Sumpf zur Höhle der Mönche. monarea/location ist eine Brücke auf zwei Ebenen (Skript 11): von
 # Westen betreten führen nur die Ausgänge 3 und 0, die Höhle (Ausgang 1) erreicht man über das Kloster von Osten.
+# In winter/bridges steht eine Wache unten an der Brücke. Ein Klick aus knapp zu großem Abstand holt dort nur Luft
+# (docs/module-kampf.md, offen), darum erst nah heran.
+go winter/bridges
+walk 2880 -2394 -1541
 go monarea/location
 go monarea/loctomon
 go monarea/monastry

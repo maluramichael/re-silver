@@ -96,7 +96,9 @@ struct Fighter {
     float reach = 0;                    // Reichweite des laufenden Angriffs (Mitte Angreifer bis Rand des Ziels)
     float arc_min = -50, arc_max = 50;  // Winkelbereich relativ zur Blickrichtung, + = links (+x bei Blick +z)
     int32_t victim = 0;                 // gezieltes Opfer (Fernkampf)
-    int64_t shield_until = 0;           // Schild gehalten bis zu diesem Takt
+    bool has_aim = false;               // Fernkampf auf einen Punkt (Klickfläche) statt auf eine Figur
+    Vec3 aim;
+    int64_t shield_until = 0;  // Schild gehalten bis zu diesem Takt
     int64_t next_think = 0, cooldown_until = 0, repath_at = 0, retreat_until = 0;
     int64_t dead_at = 0;
     int32_t pending_action = 0;  // Spieler: Angriff nach dem Annähern (Command::Action), 0 keiner
@@ -106,6 +108,30 @@ struct Fighter {
     bool second_life = false;  // apocalypse hat sein zweites Leben verbraucht (combat_boss.cpp)
     int behaviour = 0;         // 83: Verhalten statt dem der Vorlage, hier nur der Eisdrache (combat_boss.cpp)
     int auto_shots = -1;  // Gefährte: Schüsse, die er selbst abgeben darf (F5 bis F8, Handbuch S. 7), -1 unbegrenzt
+};
+
+// Geschossart einer Fernwaffe, Werte der Exe (combat_shots.cpp).
+struct ShotKind {
+    int32_t code;  // Wort 13 der item_table
+    int kind;      // Geschossart der Exe
+    float length;  // Länge des Geschosses
+    float speed;   // Weg je Takt beim Abschuss
+    bool arc;      // Bogenbahn mit Gravitation, sonst gerade
+    int record;    // Satz in damage.sct
+    bool stagger;  // der Getroffene zuckt (Tabelle 0x6ba890)
+};
+const ShotKind* shot_kind(int32_t weapon_code);  // nullptr: kein Geschoss
+Vec3 shot_velocity(const ShotKind& k, const Vec3& from, const Vec3& to);
+
+// Ein fliegender Pfeil oder eine Wurfwaffe.
+struct Shot {
+    int32_t handle = 0, shooter = 0;
+    int32_t forced = 0;  // char_attack-Ziel des Schützen beim Abschuss: wird auch getroffen
+    int item = -1;       // Fernwaffe (Geschossart, Modell)
+    bool foe = false;    // Schütze in der Gegnerliste
+    CharStats stats;     // Werte des Schützen beim Abschuss (Exe 0x475eb0)
+    int64_t start = 0;
+    Vec3 pos, vel;
 };
 
 // Ereignis für Protokoll, Tests und Darstellung.
@@ -171,6 +197,7 @@ public:
     const ItemInfo* weapon_item(int32_t handle) const;
     const ItemInfo* shield_item(int32_t handle) const;
     const std::vector<CombatEvent>& events() const { return events_; }
+    const std::vector<Shot>& shots() const { return shots_; }
     void clear_events() { events_.clear(); }
     const GameDatabase* database() const { return db_; }
 
@@ -231,7 +258,15 @@ private:
     void start_dodge(Fighter& f, Actor& a, int slot);
     void raise_shield(Fighter& f, Actor& a, int ticks);
     void resolve_hit(Fighter& f, Actor& a);
-    void apply_hit(Fighter& attacker, Actor& aa, Fighter& victim, Actor& va, int damage, int32_t code);
+    // from: von dort kommt der Treffer (Schild nur nach vorn).
+    void apply_hit(Fighter& victim, Actor& va, int32_t source, const Vec3& from, int damage, int32_t code,
+                   bool animate = true);
+    // Geschosse (combat_shots.cpp)
+    void release_shot(Fighter& f, Actor& a);
+    void shots_tick();
+    int32_t shot_target(const Shot& s, const ShotKind& k, const Vec3& before) const;
+    void shot_hits(const Shot& s, const ShotKind& k, int32_t target);
+    float body_height_of(int32_t handle) const;
     // Gemeinsamer Teil aller Treffer (Nahkampf, Fernkampf, Magie): bucht `amount` (nach Rüstung), Merker, Zähler,
     // Aufmerksamkeit, Trefferanimation oder Tod. source 0 = ohne Angreifer.
     DamageResult book_damage(Fighter& v, Actor& va, int32_t source, int amount, int32_t code, bool animate);
@@ -294,6 +329,8 @@ private:
     std::map<int32_t, Fighter> fighters_;
     std::map<std::string, int> default_weapons_;  // Ordner -> fn_84-Gegenstand (Zwischenspeicher)
     std::vector<CombatEvent> events_;
+    std::vector<Shot> shots_;
+    int32_t next_shot_ = 1;
     uint32_t rng_ = 0x51a7e5u;
     bool party_dead_ = false;
     bool always_hit_ = false;

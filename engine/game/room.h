@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -26,9 +27,21 @@ struct RoomZone {
     Vec3 center;
 };
 
-// Zielfläche für Geschosse (Art 18 bis 25), die die Strecke from -> to zuerst durchstößt, nullptr ohne (belegt: Exe
-// 0x492930 und 0x4952e0 schreiben ihre Art nach global_collision_type). `at` ist der Durchstoßpunkt.
+// Zielfläche (Art 18 bis 25), die der Mausstrahl from -> to zuerst durchstößt, nullptr ohne: darauf lässt sich
+// schießen und zaubern. `at` ist der Durchstoßpunkt. Den Flug der Geschosse rechnet shot_hit.
 const RoomZone* strike_zone(const std::vector<RoomZone>& zones, const Vec3& from, const Vec3& to, Vec3* at = nullptr);
+
+// Erste Fläche, die ein Geschoss auf der Strecke from -> to trifft (belegt: Exe 0x492930): jede Fläche des Raums,
+// aber nur von vorn (gegen ihre Normale), Türflächen nur, wenn door_solid(Ausgang) gilt (Merker 1 oder 4 ohne 8).
+// kind ist Byte 1 der Flächenmerker; 18 bis 25 schreibt die Exe nach global_collision_type. Die Exe nimmt die erste
+// Fläche aus ihrem Suchraster, hier die nächste (eigene Vereinfachung).
+struct ShotHit {
+    bool hit = false;
+    int kind = 0;
+    Vec3 at;
+};
+ShotHit shot_hit(const RoomGeometry& g, const std::vector<Vec3>& normals, const Vec3& from, const Vec3& to,
+                 const std::function<bool(int exit)>& door_solid);
 
 // Ein geladener Raum für die Logik: Archiv, Raumdaten, Laufnetz, Ausgänge, Raumskript. Ohne Fenster, ohne
 // Zeichnen (die Darstellung lädt sich ihr eigenes Archiv, weil sie den Hintergrund für Raumanimationen ändert).

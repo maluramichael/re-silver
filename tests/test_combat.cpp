@@ -999,3 +999,108 @@ SILVER_TEST_DATA(combat_projectile_line_and_pan) {
     api.fn_288(api.get_char_movement_ptr(far_foe), 65536 * 4);
     check(far_foe != 0 && api.is_not_force_scrolling() == 0, "288 fährt zur Figur");
 }
+
+// Flächen im Flug eines Geschosses (Exe 0x492930): nur von vorn, die nächste gewinnt, offene Türen lassen durch.
+SILVER_TEST(combat_shot_faces) {
+    // Zwei Quadrate quer zur Flugrichtung +z, Normalen nach -z: eine Wand bei z 100, eine Klickfläche 19 bei z 50.
+    RoomGeometry g;
+    auto quad = [&g](float z, uint32_t flags) {
+        RoomFace f;
+        f.first_index = uint32_t(g.indices.size());
+        f.vertex_count = 4;
+        f.flags = flags;
+        f.plane_d = z;  // n . p + d = 0 mit n = (0, 0, -1)
+        f.min[0] = -50, f.max[0] = 50, f.min[1] = -50, f.max[1] = 50, f.min[2] = f.max[2] = z;
+        for (const Vec3& v : {Vec3{-50, -50, z}, Vec3{50, -50, z}, Vec3{50, 50, z}, Vec3{-50, 50, z}}) {
+            g.indices.push_back(uint16_t(g.vertices.size()));
+            g.vertices.push_back(v);
+        }
+        g.faces.push_back(f);
+    };
+    quad(100, 2);
+    quad(50, 4 | (19u << 8));
+    const std::vector<Vec3> normals = {{0, 0, -1}};
+    const auto open = [](int) { return false; };
+    ShotHit h = shot_hit(g, normals, {0, 0, 0}, {0, 0, 200}, open);
+    check(h.hit && h.kind == 19 && std::fabs(h.at.z - 50) < 0.01f, "von vorn: die nächste Fläche, Art 19");
+    check(!shot_hit(g, normals, {0, 0, 200}, {0, 0, 0}, open).hit, "von hinten: kein Treffer");
+    check(!shot_hit(g, normals, {0, 0, 0}, {0, 0, 40}, open).hit, "zu kurz");
+    check(!shot_hit(g, normals, {80, 0, 0}, {80, 0, 200}, open).hit, "daneben");
+    g.faces[1].flags = 3 | (1u << 8) | (2u << 24);  // Türfläche von Ausgang 2
+    h = shot_hit(g, normals, {0, 0, 0}, {0, 0, 200}, open);
+    check(h.hit && std::fabs(h.at.z - 100) < 0.01f, "offene Tür: weiter bis zur Wand");
+    h = shot_hit(g, normals, {0, 0, 0}, {0, 0, 200}, [](int exit) { return exit == 2; });
+    check(h.hit && std::fabs(h.at.z - 50) < 0.01f, "verschlossene Tür: dort ist Schluss");
+
+    // Bogenschuss (0x4747d0): mit der Steigung und der Gravitation je Takt kommt der Kurzbogen am Ziel vorbei.
+    const ShotKind* bow = shot_kind(36);
+    check(bow && bow->kind == 3 && bow->arc && bow->speed == 45, "Wort 13 = 36: Geschossart 3, Bogenbahn");
+    if (!bow) return;
+    Vec3 pos{0, 150, 0}, vel = shot_velocity(*bow, pos, {0, 120, 900});
+    float best = 1e9f;
+    for (int t = 0; t < 60; ++t) {
+        const Vec3 before = pos;
+        vel.y -= 0.5f;
+        pos = pos + vel;
+        if (before.z <= 900 && pos.z >= 900)
+            best = std::fabs(before.y + (pos.y - before.y) * (900 - before.z) / (pos.z - before.z) - 120);
+    }
+    check(best < 20, fmt("Pfeil kreuzt das Ziel in 900 Entfernung (%.1f daneben)", best));
+}
+
+// Ein Pfeil fliegt (Exe 0x475eb0, 0x4770e0): der Schaden kommt erst mit dem Geschoss an, auch aus dem Spielstand.
+SILVER_TEST_DATA(combat_arrow_flies) {
+    GameData data(game_dir);
+    Arena a(data);
+    const int32_t david = a.david().handle;
+    const int32_t g = a.spawn(900);
+    a.cs->equip(david, 10);  // Kurzbogen
+    a.s.tick();
+    const int hp = a.s.actor(g)->hp;
+    a.s.submit(Command::act(Command::Action::Ranged, g));
+    for (int i = 0; i < 90 && a.cs->shots().empty(); ++i) a.s.tick();
+    check(a.cs->shots().size() == 1, "beim Abschuss fliegt ein Pfeil");
+    if (a.cs->shots().empty()) return;
+    check(a.s.actor(g)->hp == hp, "beim Abschuss noch kein Schaden");
+    const std::vector<uint8_t> flying = save_session(a.s);
+    const Vec3 start = a.cs->shots().front().pos;
+    int t = 0;
+    for (; t < 90 && !a.cs->shots().empty(); ++t) a.s.tick();
+    check(t >= 10, fmt("Flug über 900 Einheiten dauert %.0f Takte", t));
+    check(a.s.actor(g)->hp < hp, fmt("der Pfeil trifft den Grunt (%.0f Schaden)", hp - a.s.actor(g)->hp));
+    load_session(a.s, {flying.data(), flying.size()});
+    check(a.cs->shots().size() == 1 && a.cs->shots().front().pos.x == start.x, "Spielstand: der Pfeil fliegt noch");
+    for (int i = 0; i < 90 && !a.cs->shots().empty(); ++i) a.s.tick();
+    check(a.s.actor(g)->hp < hp, "nach dem Laden trifft er ebenso");
+}
+
+// Alle Zielflächen (Art 18 bis 25) der Spieldaten: von der Seite ihrer Normale her ist jede die erste Fläche, die
+// ein Geschoss trifft, von hinten keine.
+SILVER_TEST_DATA(combat_target_zones) {
+    GameData data(game_dir);
+    const LevelTable levels = load_level_table(data);
+    int total = 0, front = 0, back = 0;
+    for (const LevelZone& zone : levels.zones)
+        for (const LevelRoom& room : zone.rooms) {
+            const std::string name = zone.folder + "/" + room.folder;
+            if (!file_exists(data.room_variant_pak(name, 0))) continue;
+            const std::unique_ptr<Room> r = load_room(data, levels, name, 0);
+            const RoomGeometry& g = r->data.geometry;
+            for (const RoomFace& f : g.faces) {
+                const int kind = int((f.flags >> 8) & 0xff);
+                if ((f.flags & 0xff) != 4 || kind < 18 || kind > 25) continue;
+                Vec3 c;
+                for (uint16_t i = 0; i < f.vertex_count; ++i)
+                    c = c + g.vertices[g.indices[f.first_index + i]] * (1.0f / float(f.vertex_count));
+                const Vec3 n = r->walk.plane_normals[f.group];
+                const auto open = [](int) { return false; };
+                const ShotHit h = shot_hit(g, r->walk.plane_normals, c + n * 100.0f, c - n * 20.0f, open);
+                const ShotHit r2 = shot_hit(g, r->walk.plane_normals, c - n * 20.0f, c + n * 20.0f, open);
+                ++total;
+                front += h.hit && h.kind == kind;
+                back += r2.hit && r2.kind == kind;
+            }
+        }
+    check(total == 21 && front == total && back == 0,
+          fmt("%.0f Zielflächen, %.0f von vorn getroffen, %.0f von hinten", total, front, back));
+}

@@ -387,6 +387,7 @@ void CombatSystem::sync_equipment(Fighter& f, Actor& a) {
 
 void CombatSystem::room_entered() {
     sweep_ = 0;
+    shots_.clear();
     for (auto it = fighters_.begin(); it != fighters_.end();) {
         Actor* a = actor(it->first);
         if (!a) {
@@ -678,6 +679,7 @@ bool CombatSystem::start_ranged(Fighter& f, Actor& a, int32_t target) {
     const AnimInfo* info = e ? s_->chars_.anim_file(e->file) : nullptr;
     if (!info) return false;
     if (const Actor* t = target ? actor(target) : nullptr) face(a, t->position);
+    f.has_aim = false;
     play_combat_anim(f, a, info->path, info->frames, Phase::Ranged, false);
     f.code = 0;
     f.hit_frame = std::max(1, int(info->frames) * 6 / 10);  // eigene Wahl: Schuss bei 60 % der Animation
@@ -745,10 +747,11 @@ void CombatSystem::attack_at(int32_t attacker, int32_t target, int action, const
             if (f->shield >= 0) raise_shield(*f, *a, kShieldHoldTicks);
             return;
         case Command::Action::Ranged:
-            // Schuss auf einen Punkt (Glocke in rain/ray_sec): Pfeile fliegen hier nicht, die Strecke zählt sofort.
+            // Schuss auf einen Punkt (Klickfläche): das Geschoss zielt dorthin.
             if (start_ranged(*f, *a, target) && has_point) {
-                const Vec3 from = a->position + Vec3{0, kChestHeight, 0};
-                s_->strike_along(from, point + (point - from) * 0.02f);
+                f->has_aim = true;
+                f->aim = point;
+                face(*a, point);
             }
             return;
         case Command::Action::Cast:
@@ -783,20 +786,7 @@ void CombatSystem::attack_at(int32_t attacker, int32_t target, int action, const
 void CombatSystem::resolve_hit(Fighter& f, Actor& a) {
     f.hit_done = true;
     if (f.phase == Phase::Ranged) {
-        Fighter* v = get(f.victim);
-        Actor* va = actor(f.victim);
-        if (!v || !va || va->dead) return;
-        if (!hostile(a.handle, va->handle) && f.forced != va->handle) return;
-        if (dist_xz(a.position, va->position) > kRangedReach) return;
-        const CharStats as = stats(a), vs = stats(*va);
-        if (!always_hit_ && roll() * 100.0 >= rules::hit_chance(as, vs)) {
-            event(CombatEvent::Miss, a.handle, va->handle, 0, 0);
-            return;
-        }
-        // Grundschaden der Fernwaffen: eigene Regel 6 (die Zuordnung der Sätze 31 bis 40 aus damage.sct zu den
-        // Waffen ist offen, docs/module-spieldaten.md).
-        apply_hit(f, a, *v, *va, rules::ranged_damage(as, 6, roll()), 0);
-        play("arrflesh", *va);
+        release_shot(f, a);  // ob und wen es trifft, entscheidet der Flug (combat_shots.cpp)
         return;
     }
     // Nahkampf: alle Gegner im Bereich, nach Kennung geordnet (deterministisch).
@@ -818,30 +808,31 @@ void CombatSystem::resolve_hit(Fighter& f, Actor& a) {
             event(CombatEvent::Miss, a.handle, h, f.code, 0);
             continue;
         }
-        apply_hit(f, a, *v, *va, rules::melee_damage(as, w, f.kind, always_hit_ ? 0.5 : roll()), f.code);
+        apply_hit(*v, *va, a.handle, a.position, rules::melee_damage(as, w, f.kind, always_hit_ ? 0.5 : roll()),
+                  f.code);
     }
 }
 
-void CombatSystem::apply_hit(Fighter& att, Actor& aa, Fighter& v, Actor& va, int damage, int32_t code) {
+void CombatSystem::apply_hit(Fighter& v, Actor& va, int32_t source, const Vec3& from_pos, int damage, int32_t code,
+                             bool animate) {
     if (v.phase == Phase::Dodge) {
         // Handbuch S. 7: Ausweichen; eigene Regel: kein Schaden während der ganzen Ausweichanimation.
-        event(CombatEvent::Dodged, aa.handle, va.handle, code, 0);
+        event(CombatEvent::Dodged, source, va.handle, code, 0);
         return;
     }
-    const float from = wrap180(yaw_to(va.position, aa.position, va.yaw) - va.yaw);  // Angreifer aus Sicht des Opfers
+    const float from = wrap180(yaw_to(va.position, from_pos, va.yaw) - va.yaw);  // Angreifer aus Sicht des Opfers
     if (v.phase == Phase::Shield && va.shield > 0 && std::fabs(from) <= 90) {
         // Handbuch S. 11: der Schild fängt den Treffer und verliert Stärkepunkte (rules::shield_absorb).
         const int rest = rules::shield_absorb(va.shield, damage);
         sound_block(va);
-        event(CombatEvent::Blocked, aa.handle, va.handle, code, damage - rest);
+        event(CombatEvent::Blocked, source, va.handle, code, damage - rest);
         // Helden: die Stärke gehört zum Schild im Rucksack (Gegenstände-Baustein), der ihn bei 0 zerbricht.
         if (va.hero && s_->sinks_.items) s_->sinks_.items->shield_worn(*s_, va, va.shield);
         if (va.shield <= 0) unequip(va.handle, v.shield);  // zerbrochen
         if (rest <= 0) return;
         damage = rest;
     }
-    (void)att;
-    book_damage(v, va, aa.handle, rules::apply_armour(damage, stats(va)), code, true);
+    book_damage(v, va, source, rules::apply_armour(damage, stats(va)), code, animate);
 }
 
 DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, int amount, int32_t code, bool animate) {
@@ -1070,6 +1061,7 @@ void CombatSystem::tick() {
         }
         sync_actor(f, *a);
     }
+    shots_tick();
     demon_tick();
     ice_dragon_tick();
     sweep_tick();

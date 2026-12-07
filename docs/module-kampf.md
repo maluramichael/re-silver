@@ -108,6 +108,26 @@ davhouse act2 fragt mit `get_char_item_if_equiped(David, 16)` nach dem Kurzschwe
 
 Darstellung: Helden mit den Gegenständen aus dem Rucksack (`GameItemsUi::decorate`, Knoten aus Wort 6), andere Figuren mit der Kampfausrüstung (`combat_attachments`, Waffe an Knoten 39, Schild an Knoten 41, `docs/module-szene.md`, vermutet), Modell aus `ItemInfo::model`.
 
+## Geschosse (Pfeile und Wurfwaffen)
+
+`engine/game/combat_shots.cpp`. Beim Abschussbild entsteht ein Geschoss (`CombatSystem::shots()`), Schaden gibt es erst beim Treffer.
+
+Belegt an der Exe (GOG 1.23):
+
+- Die Geschossart folgt aus Wort 13 der `item_table` (`0x4815c0`, `0x481b60`): Schleuder 32 Art 1, Messer 34 Art 2, Kurzbogen 36 Art 3, Langbogen 38 Art 4, Äxte 40 Art 28, Bomben 42 Art 29, Feuerbogen 44 Art 5, Glaive 46 Art 31, Mondmine 65536 Art 44, Zahn 196608 Art 46. Die Tabelle `0x6b9698` (72 Byte je Art) gibt Länge, Weg je Takt (45, 35, 45, 60, 45, 20, 60, 45, 30, 30), Bahn und den Satz in `damage.sct`.
+- Bahnen (`0x475eb0`, `0x4770e0`): gerade, oder im Bogen mit Gravitation 0,5 je Takt; die Steigung rechnet `0x4747d0` aus Abstand, Höhe und Tempo (45 Grad, wenn das Ziel zu weit ist). Gezielt wird auf den Rumpf der Figur oder den angeklickten Punkt, ohne Zielsuche und ohne Trefferwurf.
+- Je Takt zuerst die Figuren (`0x474c90`, `0x478050`: Körper aus Radius + 52 und Höhe + 48 der Figurenwerte), dann die Flächen. Schützen der Gruppe und Neutrale treffen Gegner und Neutrale, Gegner treffen alle drei Listen. Den Schützen selbst erst ab 20 Takten. Ein Geschoss trifft eine Figur.
+- Flächen (`0x492930`): jede Fläche des Raums hält an, aber nur von vorn (gegen ihre Normale); Türflächen nur, wenn die Tür verschlossen oder tot ist (Merker 1 oder 4 ohne 8). Hat die Fläche in Byte 1 die Art 18 bis 25, steht sie danach in `global_collision_type`. Alle 21 Zielflächen der Spieldaten sind von vorn die erste Fläche (Test `combat_target_zones`).
+- Pfeile, Schleudersteine, Messer und Äxte (Arten 1 bis 5, 28) lassen den Getroffenen nicht zucken, er läuft weiter (Tabelle `0x6ba890`).
+
+Vermutet, vereinfacht oder eigene Regel: Abschuss auf zwei Dritteln der Körperhöhe (die Exe nimmt den Knoten der Waffe), Rumpfziel auf halber Höhe; unter mehreren Flächen zählt die nächste (die Exe nimmt die erste aus ihrem Suchraster); Geschosse bleiben nicht stecken und prallen nicht ab; Bomben, Mondmine und Zahn ohne Explosion, die Glaive kehrt nicht zurück; Ausweichen und Schild wie bei Hieben; Pfeile als Strich gezeichnet.
+
+Schaden noch nach eigener Regel (`rules::ranged_damage`).
+
+Tests `combat_shot_faces`, `combat_arrow_flies`, `combat_target_zones`.
+
+Offen (an einer Route aufgefallen, nicht geändert): ein Angriffsklick läuft erst hin, wenn der Abstand über dem 1,1-fachen der Reichweite liegt, der Hieb trifft aber nur bis zur einfachen Reichweite; dazwischen schlägt der Held in die Luft (17_kloster, winter/bridges).
+
 ## KI
 
 Jede Figur außer dem primären Helden entscheidet alle 4 Takte (0,2 s), solange keine Skriptanimation läuft und sie nicht durch einen Ausgang geht:
@@ -116,7 +136,7 @@ Jede Figur außer dem primären Helden entscheidet alle 4 Takte (0,2 s), solange
 - Annähern bis 80 % der Reichweite (ab 600 laufend), neuer Weg alle 10 Takte. Während des Kampfs (`Actor::engaged`) folgen Gefährten nicht dem primären Helden, Streifen ruhen.
 - In Reichweite: zum Ziel drehen; läuft gegen die Figur ein Angriff, der noch nicht getroffen hat, wehrt sie mit einer Wahrscheinlichkeit ab (Schild, sonst ausweichen); sonst Angriff (50 % schneller Hieb, 15 % Ausfall, je 15 bis 20 % Schwung rechts und links) und danach eine Pause.
 - Rückzug: Feinde mit wenig Lebenspunkten laufen 500 Einheiten weg und kehren nach 2 s zurück.
-- Fernkampf mit ausgerüsteter Fernwaffe ab 350 Abstand (BowShoot, Schuss bei 60 % der Animation, Grundschaden 6).
+- Fernkampf mit ausgerüsteter Fernwaffe ab 350 Abstand (BowShoot, Abschuss bei 60 % der Animation, Grundschaden 6; Flug siehe "Geschosse").
 
 Angriffslust aus `chartemp.sct` Schlüssel 7 (`EnemyType::ai_level`, Zusammenhang mit den Langnamen belegt, Bedeutung vermutet), Zahlen eigene Regel:
 
@@ -137,7 +157,7 @@ Belegt im Test: ein Grunt in 700 Einheiten bemerkt David, nähert sich und schl�
 - Gegner: Todesanimation (Platz 38, Großvater `diedrop`, sonst 85 oder 23) bleibt auf dem letzten Bild (`Actor::hold`), die Figur zählt sofort nicht mehr (`get_num_of_enemies`, `is_char_handle_in_level`, `get_char_handle`) und verschwindet 2 s nach der Animation (eigene Wahl; ob das Original Leichen liegen lässt, ist offen).
 - Räume: belegt ist nur, dass die Skripte selbst zählen und Ausgänge öffnen. davhouse act2 setzt nach dem Tod beider Grunts `room_state` 3 und `door_restriction_p` von {0, 1} auf {1}: Ausgang 0 (nach `verdante/barabott`) öffnet sich, Ausgang 1 (gorgback) bleibt gesperrt. Andere Räume prüfen `get_num_of_enemies() == 0` (aftsquar, atro4) oder setzen `is_room_cleared` selbst (atro1, arches: 171 Dateien lesen es). Die Engine setzt `is_room_cleared` nicht selbst.
 - Held: Todesanimation, `CombatSystem::on_hero_died`; war er primär, wird der nächste lebende Held primär (eigene Wahl). Alle Helden tot: `on_party_dead` und `party_dead()`. Die Rückrufe schreiben ins Log (`app/game_combat.cpp`); der Spielablauf (`app/game_shell`) fragt `GameView::party_dead()` und geht über `ShellFlow::party_defeated` nach Game Over (Laden, Hauptmenü, Beenden), 40 Takte nach dem Tod des letzten Helden, damit die Todesanimation zu sehen ist (eigene Wahl). `-game` läuft weiter.
-- Ein Weg für alle: Hieb, Pfeil, Zauber (`game/damage.h`) und Lebenspunkte, die ein Skript oder ein Gegenstand auf 0 setzt, enden in `CombatSystem::kill` (Abschnitt "Schaden und Heilung").
+- Ein Weg für alle: Hieb, Geschoss, Zauber (`game/damage.h`) und Lebenspunkte, die ein Skript oder ein Gegenstand auf 0 setzt, enden in `CombatSystem::kill` (Abschnitt "Schaden und Heilung").
 
 ## Töne
 
@@ -191,6 +211,7 @@ Spielstand Version 5 (`engine/game/savegame.cpp`, `engine/game/combat_state.cpp`
 
 - Je Figur (`Actor`, mit den übrigen Figurenfeldern): `shield`, `shield_max`, `hold`, `dead`, `engaged`; `hp`, `hp_max`, `mp`, `mp_max` standen schon darin.
 - Abschnitt Kampf (eigene Fassung 1): Zufall `rng_`, `party_dead_`, je Kämpfer `handle`, `enemy_type`, `prefix`, `ai_level`, `type`, `ai`, `alarmed`, `forced`, `target`, `weapon`, `shield`, `ranged`, `hp_seen`, `phase`, `phase_start`, `phase_frames`, `code`, `kind`, `hit_frame`, `hit_done`, `reach`, `arc_min`, `arc_max`, `victim`, `shield_until`, `next_think`, `cooldown_until`, `repath_at`, `retreat_until`, `dead_at`, `pending_action`, `pending_target`, `pending_until`, `hits_taken`, `hits_dealt`.
+- Kampffassung 8 (Karte #3550): Zielpunkt laufender Schüsse (`has_aim`, `aim`) und die fliegenden Geschosse; ältere Fassungen bleiben lesbar.
 - Nicht gespeichert: `Fighter::info` (aus der Figur bzw. dem Gegnertyp neu), `events_` (Protokoll für Tests und Darstellung, wirkt nicht auf den Ablauf), `default_weapons_` (Zwischenspeicher), die Rückrufe, `always_hit_` (Prüfhilfe). Die Objektfelder `character_stats_p` und `character_combat_p` stecken in den Spielvariablen.
 - Ältere Stände (bis Version 4) bleiben lesbar: die Kämpfer werden aus den Figuren neu angelegt (Gegnertyp über die Kennung aus `chartemp.sct`), Lebenspunkte bleiben.
 
@@ -223,7 +244,7 @@ Vermutet: Trefferbild aus Wort 5 (Gegenprobe am Schwertknoten); Bedeutung der Ty
 
 Eigene Regeln: Reichweiten und Winkel, alle Formeln aus `rules.h`, KI-Zahlen, Liegezeit, Gestenschwellen, moderne Belegung, ein Weg für Schaden und Tod (Zaubertreffer wie Hiebe), zerbrochener Schild verschwindet, 2 s bis Game Over.
 
-Offen: Gruppe der Angriffstabelle je Waffe; Wörter 3, 7 bis 9 der Angriffssätze; `play_char_ai_script` und die KI-Tabellen der Gegner außer Schlüssel 7; Abstand zwischen Figuren; ob das Eingabesystem 2 die Eingabe sperrt; ob Leichen liegen bleiben; Spezialangriffe der Helden (Ausrüstung im Platz "Spezial", `ItemSystem`, noch nicht an den Kampf angebunden); Fernkampf der Helden braucht Munition (`ItemSystem::consume_ammo`, nicht angebunden); Lauf auf dem XP-Testrechner (in der Werkstatt).
+Offen: Gruppe der Angriffstabelle je Waffe; Wörter 3, 7 bis 9 der Angriffssätze; `play_char_ai_script` und die KI-Tabellen der Gegner außer Schlüssel 7; Abstand zwischen Figuren; ob das Eingabesystem 2 die Eingabe sperrt; ob Leichen liegen bleiben; Spezialangriffe der Helden (Ausrüstung im Platz "Spezial", `ItemSystem`, noch nicht an den Kampf angebunden); Lauf auf dem XP-Testrechner (in der Werkstatt).
 
 ## Spezialangriffe, Munition und automatisches Feuern (Karte 3294)
 
@@ -258,7 +279,7 @@ Dazu die Skriptfunktionen des Finales:
 
 - 141 (`0x50e800`): Aussehen einer anderen Figurenart bei gleichen Werten, David als nemdave. Die Engine tauscht nur das Modell (nemdave hat dieselben allgemeinen Animationen). Test `items_nemesis_identity`.
 - 142 (`0x4f39a0`): entfernt alles aus dem gemeinsamen Inventargitter `0x7f2230`. Dass dieses Gitter der Rucksack der Gruppe ist, ist erschlossen (`0x4ccab0` sichert für dessen Träger keine Gegenstände). Die Engine leert alle Heldenrucksäcke, auch die zurückgestellter Gefährten; Gold und Pfeile bleiben.
-- 209 (`0x478630`): 1, wenn ein Geschoss jenseits der Schwelle ist (Prüfung wie 138); palace/s_throne lässt Silver so ausweichen, viele Räume nutzen es neben 138 als Auslöser. Pfeile sind in der Engine keine Geschosse und zählen nicht.
+- 209 (`0x478630`): 1, wenn ein Geschoss jenseits der Schwelle ist (Prüfung wie 138); palace/s_throne lässt Silver so ausweichen, viele Räume nutzen es neben 138 als Auslöser. Zauber und Pfeile zählen.
 - 287, 288 (`0x501b60`, `0x501bf0`): Kamerafahrt zu einer Lage bzw. hinter einer Figur her, Höchsttempo in 16.16 Pixeln je Takt, Ende im mittleren Fenster von 240 Pixeln. Ohne die Beschleunigung des Originals. Test `combat_projectile_line_and_pan`.
 
 Offen, Luftangriffe von apocalypse (Zustände 0xe bis 0x14 in `0x4556e0`, gelesen, nicht nachgebaut): nach 200 Takten am Boden hebt er ab; Salven aus Abständen bei `0x6b8320` (5, 10, 8, 15 / 4, 15, 12, 7 / 3, 10, 10, 15 Takte) auf den Helden; Flug zu einem von drei Punkten (`0x6b813c`: (1300, -200, -170), (0, -200, -170), (-900, -200, -170)) und zwei Geschosse (Art 0x30) aus den Händen; dreimal bricht das Loch (FHOLE bei `0x6b835c`, fünf Stück) aus, das dem Helden am nächsten ist; Landung an einem von sieben Plätzen (`0x6b82bc`). Schaden der Geschosse und Löcher ist nicht ermittelt. Ebenso offen: die Flugangriffe von dragade (Zustand 5 ff.) und die Kamera, die apocalypse beim zweiten Flug folgt.
@@ -278,7 +299,7 @@ Belegt an der Exe (GOG 1.23, KI-Funktion `0x457970`, 301 = `0x458990`):
 
 Vermutet oder eigene Regel: unverwundbar und unsichtbar bis zum Ende der 125 Takte (sichtbar ab 301, der Rasterer kennt keine Durchsicht); Treffer wirken auch während des Lachens; Lage der Hände 200 über und 80 neben ihm; Rüstung mindert den Grundwert wie bei Zaubern (die Schadensformel der Exe `0x495c10` ist nicht gelesen); gerade Feuerbälle enden dort, wo David beim Abschuss stand; Aussehen von Portal und Geschossen (Feuerkugel der Magie).
 
-Nicht gebaut: die Abwehr 106 (`dbdefend`), die ein Geschoss der Art 7 im Umkreis von 600 auslöst (ein Wurfgeschoss, welche Waffe ist offen; die Engine hat keine fliegenden Wurfgeschosse), und die Dauertöne.
+Nicht gebaut: die Abwehr 106 (`dbdefend`), die ein Geschoss der Art 7 im Umkreis von 600 auslöst (Art 7 verschießt der aufgeladene Eisstab, `0x481400`; diesen Angriff hat die Engine nicht), und die Dauertöne.
 
 Angriffsklick: schwebt das Ziel (der Boden darunter liegt mehr als 100 tiefer) und führt die gerade Linie zu keinem Platz in Reichweite, sucht `CombatSystem::approach` rundum den Platz mit dem kürzesten Weg (eigene Regel).
 

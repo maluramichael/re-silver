@@ -590,12 +590,19 @@ void GameSession::apply(const Command& c) {
     }
 }
 
-void GameSession::strike_along(const Vec3& from, const Vec3& to) {
-    const RoomZone* z = room_ ? strike_zone(room_->zones, from, to) : nullptr;
-    if (!z) return;
-    static const uint32_t collision = global_index("global_collision_type");
-    vars_.set_global(collision, z->type);
-    log_line("Takt %lld: Geschoss trifft Fläche %d (global_collision_type)", (long long)tick_, z->type);
+bool GameSession::strike_along(const Vec3& from, const Vec3& to) {
+    if (!room_) return false;
+    const ShotHit h = shot_hit(room_->data.geometry, room_->walk.plane_normals, from, to, [this](int exit) {
+        const int32_t flags = door_flags(exit);
+        return !(flags & 8) && (flags & (GameVars::kDoorLocked | GameVars::kDoorBlocked));
+    });
+    if (!h.hit) return false;
+    if (h.kind >= 18 && h.kind <= 25) {
+        static const uint32_t collision = global_index("global_collision_type");
+        vars_.set_global(collision, h.kind);
+        log_line("Takt %lld: Geschoss trifft Fläche %d (global_collision_type)", (long long)tick_, h.kind);
+    }
+    return true;
 }
 
 bool GameSession::exit_blocked(int exit) const {

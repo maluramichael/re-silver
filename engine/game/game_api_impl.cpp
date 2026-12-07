@@ -430,11 +430,14 @@ int32_t GameApiImpl::fn_207(int32_t predicate, int32_t action, int32_t value, in
 }
 
 // 209 (Exe 0x478630): 1, wenn ein Geschoss jenseits der Schwelle ist (wie 138, für die Liste der Geschosse);
-// palace/s_throne lässt Silver so ausweichen. Pfeile fliegen in der Engine nicht und zählen nicht.
+// palace/s_throne lässt Silver so ausweichen.
 int32_t GameApiImpl::fn_209(int32_t line_ptr) {
     handled(209);
     for (const Projectile& p : s_.magic_->projectiles())
         if (past_line(line_ptr, p.pos)) return 1;
+    if (const CombatSystem* c = s_.combat())
+        for (const Shot& p : c->shots())
+            if (past_line(line_ptr, p.pos)) return 1;
     return 0;
 }
 

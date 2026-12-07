@@ -911,6 +911,8 @@ void MagicSystem::tick() {
         const Vec3 d = p.dest - p.pos;
         const float len = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
         const float speed = p.power ? kBoltSpeed : kProjectileSpeed;
+        // Zielflächen wie die Exe (0x492930). Anders als dort endet ein Zauber hier nicht an der ersten Fläche: seine
+        // Bahn ist nicht die der Exe (Zielsuche 0x475b10), an Wänden blieben sonst Ziele unerreichbar.
         if (len <= speed || (p.target && len <= kProjectileHitRadius)) {
             s_.strike_along(p.pos, p.dest + d * 0.02f);  // Ziel auf der Fläche: ein Stück darüber hinaus
             p.pos = p.dest;
