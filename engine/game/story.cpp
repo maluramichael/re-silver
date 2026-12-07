@@ -177,6 +177,7 @@ void Story::reset() {
     visited_.clear();
     map_ = false;
     map_request_ = false;
+    save_request_ = false;
     movie_.clear();
     ended_ = false;
     door_flags_.clear();

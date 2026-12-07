@@ -12,10 +12,12 @@
 #include "check.h"
 #include "core/file.h"
 #include "game/combat.h"
+#include "game/dialog_runner.h"
 #include "game/game_session.h"
 #include "game/magic.h"
 #include "game/savegame.h"
 #include "game/settings.h"
+#include "game/story.h"
 #include "script/vm.h"
 #include "ui/main_menu.h"
 
@@ -270,6 +272,53 @@ SILVER_TEST_DATA(savegame_store) {
     check(store.remove(2) && !store.exists(2), "löschen");
     store.remove(4);
     check(format_play_time(kTicksPerSecond * 3723) == "1:02:03", "Spielzeit 1:02:03");
+}
+
+// Der Chronist (gno/liblink): nach dem Gespräch verlangt sein Skript die Seite "Speichern" (302). Wird gespeichert,
+// verschwindet er, im laufenden Spiel und im geladenen Stand; ohne Speichern bleibt er.
+SILVER_TEST_DATA(savegame_chronicler) {
+    GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("gno/liblink");
+    for (int i = 0; i < 60; ++i) s.tick();
+    int32_t h = 0;
+    for (const auto& kv : s.actors())
+        if (kv.second.id.find("chronicl") != std::string::npos) h = kv.first;
+    check(h != 0, "gno/liblink: Chronist da");
+    if (!h) return;
+    auto talk = [&s, h]() {
+        s.submit(Command::talk(h));
+        for (int i = 0; i < 4000; ++i) {
+            if (s.dialog().phase() == DialogPhase::Line && i % 4 == 0) s.submit(Command::simple(Command::Kind::DialogNext));
+            s.tick();
+            if (s.story().take_save_request()) return true;
+        }
+        return false;
+    };
+    check(talk(), "nach dem Gespräch verlangt das Skript die Seite Speichern (302)");
+    for (int i = 0; i < 200; ++i) s.tick();
+    check(s.actor(h) != nullptr, "nicht gespeichert: er bleibt");
+    check(talk(), "nächstes Gespräch, wieder die Seite Speichern");
+
+    SaveStore store(temp_dir("test_saves_chronicler"), 1);
+    const int32_t count = s.vars().global(GameVars::kSavedGames);
+    bool threw = false;
+    try {
+        save_to_slot(s, store, 5, "kein Platz", SavePreview());
+    } catch (const std::exception&) {
+        threw = true;
+    }
+    check(threw && s.vars().global(GameVars::kSavedGames) == count, "Schreiben fehlgeschlagen: Zähler bleibt");
+    const SaveGame g = save_to_slot(s, store, 0, "Beim Chronisten", SavePreview());
+    for (int i = 0; i < 200; ++i) s.tick();
+    check(s.actor(h) == nullptr, "gespeichert: er verschwindet");
+
+    GameSession b(data);
+    load_session(b, {g.session.data(), g.session.size()});
+    check(b.actor(h) != nullptr, "geladen: er steht noch da");
+    for (int i = 0; i < 200; ++i) b.tick();
+    check(b.actor(h) == nullptr && b.input_system() == 1, "geladen: er verschwindet, der Spieler führt wieder");
+    store.remove(0);
 }
 
 SILVER_TEST(settings_ini) {

@@ -580,6 +580,20 @@ SaveGame capture_save(const GameSession& s, const std::string& name) {
     return g;
 }
 
+SaveGame save_to_slot(GameSession& s, SaveStore& store, int slot, const std::string& name, const SavePreview& preview) {
+    const int32_t before = s.vars().global(GameVars::kSavedGames);
+    s.vars().set_global(GameVars::kSavedGames, before + 1);
+    try {
+        SaveGame g = capture_save(s, name);
+        g.preview = preview;
+        store.write(slot, g);
+        return g;
+    } catch (...) {
+        s.vars().set_global(GameVars::kSavedGames, before);
+        throw;
+    }
+}
+
 SavePreview make_preview(const uint32_t* pixels, int width, int height, int w, int h) {
     SavePreview p;
     if (!pixels || width <= 0 || height <= 0 || w <= 0 || h <= 0) return p;

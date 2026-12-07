@@ -77,6 +77,7 @@ public:
     void play_movie(const std::string& rel);                                 // 203, 204
     void end_game();                                                         // 38
     void show_map();                                                         // 11
+    void open_save_screen() { save_request_ = true; }                        // 302
     // Gefährten außerhalb der Gruppe, eine Liste wie die Figurengeschichte der Exe (0x4cc9e0, 0x4cbc90). camp 0 =
     // zurückgestellt (51 vor remove_char, palace/s_throne; 221 holt sie wieder, outro/e_throne; 68 vergisst sie),
     // sonst Figurnummer: wartet im Rebellenlager (game/camp.h). Gemerkt wird die Kennung (Werte und Gegenstände:
@@ -106,6 +107,9 @@ public:
     bool travel(int place);
     // Ansicht: 11 hat die Karte geöffnet (einmal abholen).
     bool take_map_request();
+    // Ansicht: 302 will die Seite "Speichern" (Chronist, einmal abholen). Ohne Ansicht passiert nichts, das Skript
+    // sieht dann "nicht gespeichert".
+    bool take_save_request() { return std::exchange(save_request_, false); }
 
     // ---- Spielstand (game/savegame.cpp, Version 6) und Determinismus ----
     void write_state(std::vector<uint8_t>& out) const;
@@ -119,6 +123,7 @@ private:
     std::set<std::string> visited_;
     bool map_ = false;
     bool map_request_ = false;
+    bool save_request_ = false;
     std::string movie_;
     bool ended_ = false;
     std::map<std::pair<std::string, int>, int32_t> door_flags_;

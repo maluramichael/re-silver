@@ -26,7 +26,7 @@ Stand 02.12.2026, GOG-Fassung 1.23 deutsch. Der Ablauf legt sich um das Spiel (`
 | GameOver | "Game Over" (GAME_O) mit Laden, Hauptmenü, Spiel beenden | Laden, MainMenu, Quit |
 | Quit | Programmende | |
 
-Speichern beim Chronisten: `open_chronicler_save()` führt aus dem Spiel direkt auf die Speichern-Seite und danach zurück ins Spiel (Handbuch S. 4). Noch ruft es niemand auf: die Dialoge (eigener Baustein) müssen es auslösen, wenn das Gespräch mit dem Chronisten das Speichern anbietet. Bis dahin erlaubt die Einstellung `speichern_ueberall` (Vorgabe ja) das Speichern im Spielmenü; das ist eine Abweichung vom Original.
+Speichern beim Chronisten: sein Raumskript ruft 302, die Spielschleife öffnet mit `open_chronicler_save()` die Speichern-Seite und kehrt danach ins Spiel zurück (Handbuch S. 4, `docs/module-dialoge.md` "Chronist"). Zusätzlich erlaubt die Einstellung `speichern_ueberall` (Vorgabe ja) das Speichern im Spielmenü; das ist eine Abweichung vom Original.
 
 Gruppe besiegt: `GameView::party_dead()` meldet den Tod aller Helden aus dem Kampf (`CombatSystem::party_dead`, 40 Takte nach dem Tod des letzten, damit die Todesanimation zu sehen ist; eigene Wahl), dann geht der Ablauf nach GameOver. Rückfall `party_defeated(session)`: alle Helden tot (`Actor::dead`) oder mit bekannten Werten ohne Lebenspunkte. Handbuch S. 16 Hinweis e sagt, der Großvater greife ein, wenn David dem Tod nahe ist; wie das Original den Tod der Gruppe zeigt, ist offen.
 
@@ -191,7 +191,7 @@ Offen: ein Lauf durch die ganze Handlung bis zum Abspann (Karte 3297, der Autopi
 
 | Für | Was |
 |---|---|
-| Dialoge | `ShellFlow::open_chronicler_save()` wenn der Chronist das Speichern anbietet; `Settings::subtitles()`, `speech()`. Im Ablauf läuft das Spiel über `GameView` (unten), der Dialog ist dort eingehängt |
+| Dialoge | `Settings::subtitles()`, `speech()`; Speichern beim Chronisten über `Story::take_save_request()`. Im Ablauf läuft das Spiel über `GameView` (unten), der Dialog ist dort eingehängt |
 | Spieldaten, Kampf | neue Felder in `Actor` oder der Session in `SaveAccess::save/load` (`engine/game/savegame.cpp`) ergänzen und `kSessionStateVersion` erhöhen (Kampf: Version 5); Game Over über `GameView::party_dead` |
 | Gegenstände | `SaveGame::items` (Abschnitt ITEM) ist vorbereitet |
 | Video | Ablauf benutzt nur `VideoView(data, datei, false, false)`, `update(t)`, `finished()`, `draw()` |
@@ -224,12 +224,12 @@ Belegt: Spielstände stellen den Zustand exakt wieder her (gleiche Befehle danac
 
 Vermutet: Reihenfolge der Startfilme; Einträge des Spielmenüs; outroa.smk als Abspann; Gruppe besiegt als Menü mit Laden.
 
-Offen: Zahl der Plätze im Original; Format und Ort der Originalstände; wie das Original den Tod der Gruppe und das Spielende zeigt; ob das Intro jedes Mal läuft; Tastenbelegung der Linkshändermaus; Speichern nur beim Chronisten (heute im Spielmenü erlaubt); Musik im Hauptmenü (keine gefunden, die Engine spielt keine).
+Offen: Zahl der Plätze im Original; Format und Ort der Originalstände; wie das Original den Tod der Gruppe und das Spielende zeigt; ob das Intro jedes Mal läuft; Tastenbelegung der Linkshändermaus; ob `speichern_ueberall` ab Werk aus sein soll (wie das Original); Musik im Hauptmenü (keine gefunden, die Engine spielt keine).
 
 ## Nächste Schritte
 
 1. Standardstart: `silver.exe` ohne Optionen startet `-shell`.
-2. Chronist: Dialog-Baustein ruft `open_chronicler_save()`, danach `speichern_ueberall` auf nein setzen (wie das Original).
+2. Entscheiden, ob `speichern_ueberall` ab Werk auf nein steht (Speichern nur beim Chronisten wie im Original).
 3. Kampf: Tod der Gruppe aus echten Lebenspunkten; Spielende aus `levels/outro/`.
 4. Gegenstände in den Abschnitt ITEM; Werte aus engine/gamedata in den Zustand.
 5. Optionen für Steuerschema und Auflösung, sobald Meilenstein 9 sie nutzt.

@@ -143,4 +143,9 @@ private:
     int slots_;
 };
 
+// Speichern durch den Spieler (Seite "Speichern"): zählt saved_games_count, daran sieht das Skript des Chronisten, dass
+// gespeichert wurde, und lässt ihn verschwinden. Die Exe zählt nach dem Schreiben (0x500df0); hier vor der Aufnahme,
+// damit er auch im geladenen Stand geht. Schlägt das Schreiben fehl, wirft es, und der Zähler bleibt.
+SaveGame save_to_slot(GameSession& s, SaveStore& store, int slot, const std::string& name, const SavePreview& preview);
+
 }  // namespace silver::game

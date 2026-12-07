@@ -165,6 +165,7 @@ public:
     int32_t fn_139() override;                      // is_path_target_reached
     int32_t fn_219() override;
     int32_t fn_295(int32_t a0) override;
+    int32_t open_save_screen(int32_t room_state) override;  // 302, game/story_api.cpp
     int32_t fn_92(int32_t a0) override;
     int32_t fn_101(int32_t a0, int32_t a1) override;
     int32_t fn_171(int32_t a0, int32_t a1) override;

@@ -349,6 +349,12 @@ int run_game() {
         game->draw(screen, in, false);
         preview = make_preview(screen.pixels(), screen.width(), screen.height());
     };
+    // Beim Chronisten (Skriptfunktion 302): Seite "Speichern", danach zurück ins Spiel. Gilt auch ohne speichern_ueberall.
+    auto chronicler_save = [&](const InputFrame& in) {
+        capture_preview(in);
+        flow.open_chronicler_save();
+        open_page(ui::SaveLoadPage::Mode::Save);
+    };
     // Alter Zustand verlassen: alle Stimmen enden, bevor der neue Musik und Schleifen anwirft.
     auto stop_sounds = [&]() {
         if (!device) return;
@@ -591,9 +597,7 @@ int run_game() {
                 page.set_slots(slot_views(store, assets.strings()));
             } else if (a.kind == ui::SavePageAction::Save && game) {
                 try {
-                    SaveGame g = capture_save(game->session(), a.name);
-                    g.preview = preview;
-                    store.write(a.slot, g);
+                    const SaveGame g = save_to_slot(game->session(), store, a.slot, a.name, preview);
                     log_line("Spielstand %d gespeichert: \"%s\", %s, Takt %lld, %zu Byte Zustand", a.slot + 1, a.name.c_str(),
                              g.info.room.c_str(), (long long)g.info.ticks, g.session.size());
                     flow.saved();
@@ -611,9 +615,7 @@ int run_game() {
                 flow.escape();
                 game_menu.open(ui::GameMenu::Mode::Pause, flow.save_allowed() && game && can_save(game->session()));
             } else if (ev_chron) {
-                capture_preview(in);
-                flow.open_chronicler_save();
-                open_page(ui::SaveLoadPage::Mode::Save);
+                chronicler_save(in);
             } else if (ev_end) {
                 flow.game_completed();
             } else if (game) {
@@ -628,6 +630,8 @@ int run_game() {
                 game->update(in, ticks);
                 if (game->session().room_changes() != rooms_seen) jump();
                 snapshots.step(game->session());
+                // Der Autopilot speichert nicht: die Anforderung verfällt, die Seite hielte den Lauf an.
+                if (game->session().story().take_save_request() && !opt.autopilot) chronicler_save(in);
                 if (!story_movies.movie.empty()) {
                     flow.play_game_movie(story_movies.movie);
                     story_movies.movie.clear();

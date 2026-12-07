@@ -36,6 +36,7 @@ public:
     static constexpr uint32_t kClickedCharacter = 32;
     static constexpr uint32_t kScriptObject = 37;  // Bezugsobjekt der Art-4-Variablen
     static constexpr uint32_t kControlChar = 68;
+    static constexpr uint32_t kSavedGames = 81;    // saved_games_count, Zähler der Spielstände (Exe 0x7f084c)
     static constexpr uint32_t kScriptTime = 91;    // laut gamevar.c Zeit seit Betreten des Raums
 
     // Bekannte Zeiger (a) und Felder (b) der Art 4.

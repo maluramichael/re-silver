@@ -159,6 +159,12 @@ SILVER_TEST(shell_transitions) {
     f.open_chronicler_save();
     f.saved();
     expect(f, State::Playing, "", "Chronist: nach dem Speichern weiter");
+    const bool allowed = f.save_allowed();
+    f.set_save_allowed(false);  // speichern_ueberall=nein: nur noch beim Chronisten
+    f.open_chronicler_save();
+    expect(f, State::GameSave, "", "Chronist: Speichern-Seite auch ohne speichern_ueberall");
+    f.back();
+    f.set_save_allowed(allowed);
 
     f.party_defeated();
     expect(f, State::GameOver, "", "Gruppe besiegt");

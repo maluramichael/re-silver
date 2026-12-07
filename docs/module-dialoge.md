@@ -63,7 +63,16 @@ Die Raumskripte legen ihn mit `create_enemy(178)` an, Kennung "nchronicl". Beleg
 
 Ablauf (47 Räume, gleich gebaut): das Skript fragt `get_char_handle_id(control_char_p)` und wählt mit 269 das Thema `chronicler_variation` des Ereignisses `DVDCHR`, `SEKCHR` usw.; der Klick spielt es, `open_save_screen` (302) öffnet das Speichermenü, ohne Speichern holt 110 das nächste Thema. Test `dialog_chronicler` (gno/liblink): drei Gespräche, CHRONE, CHRTWO, CHRTHREE.
 
-Offen: 302 ist nicht gebaut (die Engine speichert jederzeit über das Menü), darum verschwindet der Chronist nie nach dem Speichern; was 285 danach tut.
+Speichern beim Chronisten (Karte 3477). Belegt an der Exe (GOG 1.23):
+
+- 302 (`0x4eaaa0`) merkt sein Argument (`0x7f0730`) und setzt den Spielzustand auf 8 (`0x6bcbac`, Speichern-Seite).
+- Der Speicherschreiber (`0x500df0`) setzt für die Dauer des Schreibens den `room_state` des laufenden Raums (`[0x7f2b14] + 8`, derselbe Satz wie die Türmerker) auf dieses Argument und danach zurück. Danach zählt er `saved_games_count` (`0x7f084c`, Eintrag 81 der Spielvariablen).
+- Argumente der 49 Aufrufe (silver-sct `out/*.tsct`, nur gelesen): 41 mal 20, 6 mal 2, 2 mal 4. palace/nether ruft 302 beim Betreten in Zustand 1 vor dem Endkampf und lässt als 2 speichern; Zustand 2 ist dort derselbe Auftritt ohne 302. haven/h_campbt hat für 20 beim Betreten einen eigenen Zweig. Vermutet daraus: das Original betritt den Raum beim Laden neu mit diesem Zustand.
+- Das Verschwinden steht im Raumskript: hat sich `saved_games_count` geändert, ruft es 285, blendet den Chronisten aus (246, `char_gen` 8) und entfernt ihn 100 Takte später, sonst bleibt er und bekommt das nächste Thema.
+
+Engine: 302 hinterlegt nur den Wunsch (`Story::take_save_request`), die Spielschleife öffnet die Seite (auch bei `speichern_ueberall=nein`; mit `-autopilot` verfällt der Wunsch). Gespeichert wird über `save_to_slot`, das den Zähler schon vor der Aufnahme erhöht, damit der Chronist auch im geladenen Stand geht. Eigene Abweichung: das Argument von 302 bleibt unbenutzt, weil unsere Stände den laufenden Zustand samt Skriptdaten halten; ein anderer `room_state` ließe dort das Skript eines Zustands laufen, dessen Figuren nie angelegt wurden. Tests `savegame_chronicler`, `shell_transitions`.
+
+Offen: 285 (`0x4a3010`) bedient die Engine nicht. Belegt an der Exe: es geht über die Gruppe, löscht bei gesetztem Merker 8 (`+0x18`) diesen und legt den Effekt "electrocute fx" an, danach setzt es bei jedem Helden einige Zustände zurück (`0x4f7930`, darunter eine neu aus Grundwert und Stufe berechnete Stärke). Welche Wirkungen im Spiel das sind, ist unbekannt.
 
 ## Rebellenlager
 
