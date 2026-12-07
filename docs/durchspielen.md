@@ -16,7 +16,7 @@ SILVER_BACKGROUND=1 .local/bin/silver_test.exe "C:/GOG Games/Silver" playthrough
 
 ## Stand
 
-Der Lauf geht in einer Linie vom neuen Spiel bis zur Mühle von Verdante, etwa Takt 126.000, und holt fünf der acht Kugeln: Säure (Rattengott), Eis (hinter fangus), Feuer (Othias), Leben (Türme des Thadeus) und Blitz (Mühle).
+Der Lauf geht in einer Linie vom neuen Spiel bis haven/pathend, etwa Takt 193.000, und holt sieben der acht Kugeln: Säure (Rattengott), Eis (hinter fangus), Feuer (Othias), Leben (Türme des Thadeus), Blitz (Mühle), Erde (Palast im Winter) und Zeit (Ausgrabung). Es fehlt die Kugel des Lichts in Atro; der Schlüssel 65 dafür ist im Rucksack.
 
 | Abschnitt | Inhalt | endet in |
 |---|---|---|
@@ -40,24 +40,24 @@ Der Lauf geht in einer Linie vom neuen Spiel bis zur Mühle von Verdante, etwa T
 | 18_sumpf | zu Fuß zum Feuerbaum (Schlüssel 69), Sumpf, Truhe mit dem Schlüssel 60 | verdante/swamp3 |
 | 19_kloster | Mönch, Kräuter aus gno/entrance, Rückblende in der Galerie, Schlüssel 61 | verdante/monkcave |
 | 20_muehle | Mühle (Schlüssel 61), Kugel des Blitzes | verdante/mill1 |
+| 21_palast | Palast im Winter (Schlüssel 60), Eisdrache, Kugel der Erde, Schlüssel 70 | winter/palace34 |
+| 22_chains | Chains (Schlüssel 70), Schlüssel 62 aus mosslink, Herzog befreit, Szene bei der Glaskönigin | winter/palace33 |
+| 23_deadgate | Jug als Gefährte, Überfahrt für 300 Gold, Schriftrolle von Scruttocks | deadgate/boneyard |
+| 24_grabung | Kugel der Zeit, Pestgegner in haven/pathend, Schlüssel 65 | haven/pathend |
 
 ## Wo es hängt
 
-Der Lauf hört nach 20_muehle auf, gehängt hat er dort nicht. Nächste Schritte, belegt an `chars/door_key.sct` und den Raumdaten, nicht gefahren (die Schlösser setzt `0x4fe430` beim neuen Spiel):
+atro/atro8, Königin der Toten (gefahren, nicht gelöst): David läuft mit dem Schlüssel 65 durch das Gräberfeld bis atro8. Wird die Königin besiegt, bleibt die Eingabe auf 2: SCRIPT_11 wartet auf `obj9+12 & 2` (Merker 2 des Ausgangs 0), bevor das Tor aufgeht. In der Exe führt ein Ausgang nur, wenn Merker 2 gesetzt und Merker 1 (verschlossen) und 4 nicht gesetzt sind (`0x4aa560`). Die Engine wertet nur Merker 1 aus, und die Raumfelder von atro8 stehen auf 0. Wo die Exe Merker 2 setzt, ist offen (`0x4fe430` setzt beim neuen Spiel nur Merker 1). Deshalb ist Atro nicht im Lauf: an der Königin vorbeizulaufen ginge nur, weil die Engine das Tor nicht kennt.
 
-| Ziel | Schloss auf dem Weg | Schlüssel |
-|---|---|---|
-| Palast im Winter (Kugel der Erde in palace34) | winter/cliffsa Ausgang 1 (60) | im Rucksack seit 18_sumpf |
-| Chains | rain/jack2 Ausgang 2 (70) | liegt in winter/palace34 |
-| Atro | deadgate/boneyard Ausgang 1 (65) | liegt in haven/pathend |
+Dahinter ist belegt (von Hand gefahren): in atro/atro10 heben die Teleportfelder (153) David auf die obere Ebene, er nimmt die Kugel des Lichts, und mit allen acht Kugeln steht haven/h_camptp auf Zustand 9.
 
-Nach Deadgate führt die Überfahrt aus verdante/dockside, deren Zustand erst chains/cells setzt; haven/dig (Kugel der Zeit) liegt hinter haven/pondend, das deadgate/boneyard umschaltet. Vermutete Reihenfolge: Palast im Winter (Weg über winter/snow, pass, bridges, statues, cliffsa), Chains, Deadgate, dig, Atro, dann Metalon, Silvers Palast und der Abspann (`docs/module-funktionen.md`, Handlungsablauf).
+Danach, noch nicht gefahren: haven/h_camptp (Gespräch mit dem Herzog, ACT_9), Metalon, Silvers Palast, Finale (die Endkämpfe selbst laufen im Test `story_final_battles`), Abspann.
 
-Weltkarte: sie reist nur zu besuchten Räumen. Die Routen laufen deshalb ab verdante/davhouse zu Fuß in den Sumpf.
+Weltkarte: sie reist nur zu besuchten Räumen. Die Routen laufen deshalb ab verdante/davhouse zu Fuß in den Sumpf und zur Ausgrabung.
 
 ## Hilfen
 
-Heilen ist in 10_kanal bis 14_winter, 16_ventil und 17_spires erlaubt (`heal on`), gebraucht wurde es im Lauf je einmal in rain/to_gate, rain/raythird, rain/temple und rain/ratunder: David kommt mit wenig Leben und ohne Essen in die Kanäle, der Kampf-Bot verliert gegen die Skaven. Gegner wurden nicht entfernt. Kämpfe führt der Autopilot (`bot on`), die Übungen im Vorspiel macht der Testfahrer nach den Hinweisen des Spiels, er isst Nahrung unter einem Drittel Leben.
+Heilen ist in 10_kanal bis 14_winter, 16_ventil, 17_spires und 22_chains bis 24_grabung erlaubt (`heal on`), gebraucht wurde es im Lauf je einmal in rain/to_gate, rain/raythird, rain/temple und rain/ratunder: David kommt mit wenig Leben und ohne Essen in die Kanäle, der Kampf-Bot verliert gegen die Skaven. Gegner wurden nicht entfernt. Kämpfe führt der Autopilot (`bot on`), die Übungen im Vorspiel macht der Testfahrer nach den Hinweisen des Spiels, er isst Nahrung unter einem Drittel Leben.
 
 06_keller: der Feuerdämon schwebt über dem Becken, die Route schickt David mit `walk` an den Rand neben ihm. Nötig ist das nicht mehr, der Angriffsklick läuft selbst hin (Karte #3502, `docs/module-kampf.md`). Ohne Hilfe (Karte #3516): David isst vor dem Kampf die zwei Stücke Gemüse aus dem Rucksack (`use 40`). Die Höhe spielt in gno/screen6 keine Rolle (gemessen: David bei y 625, Dämon bei 640). Vermutet: die frühere eigene Regel aus d220742 hatte nur den Verlauf der Kämpfe davor verschoben. Sie ist durch die Regel der Exe ersetzt. Ein Feuerball nimmt weiter knapp die halbe Lebensleiste; die Schadensformel der Exe `0x495c10` rechnet mit Werten und Stufe des Zaubernden und ist nicht nachgebaut. Ein beim Tod des Dämons noch lebender `fimp` stirbt durch 133, erst dann wartet das Raumskript nicht mehr auf Gegner (`docs/module-kampf.md`, "Gegner nach einem Endgegner").
 
@@ -98,6 +98,10 @@ Adressen beziehen sich auf die GOG-Exe 1.23. Belegt heißt: an der Exe gelesen u
 | winter/ice_tomb, Kugel des Eises unerreichbar hoch | ein Klick auf einen liegenden Gegenstand setzte `clicked_character` nicht, das Skript wartet darauf und holt die Kugel herunter | 0x49a4e0, 0x498e70 (clicked_character = 0x6d39ec, gelesen in 295 bei 0x4a2970) |
 | Szenen mit Wartezeit blieben stehen (251 Aufrufstellen) | Zeitgeber 213, 297, 298 fehlte | 0x4a1570, 0x4a2b20, 0x4a2b40 |
 | monarea/gallery2, Reuben lässt den Schlüssel nicht fallen | 179 fehlte | 0x49fa90 |
+| winter/palace33, Zwischenszene mit dem Eisdrachen endlos | Verhalten 11 (83) fehlte: das Skript wartet auf KI-Zustand 4 und darauf, dass der tote Drache den Raum verlässt | 0x4589c0, 0x45a3c0 |
+| winter/palace33 nach Chains, Spieler kommt nicht wieder an die Reihe | 146 (`create_char_through_door`) fehlte | 0x49f1f0 |
+| rain/tavern01, Lebensleiste nach der Schlägerei bei 100000 | Lebenspunkte über dem Maximum hoben es an; die Exe führt es in einem eigenen Feld | 0x48bea0 (+28, +36) |
+| atro/atro10, Kugel des Lichts unerreichbar | Teleportfelder (153) fehlten | 0x50c950, 0x50ca20 |
 
 ## Gno (Karte #3503)
 
@@ -112,6 +116,12 @@ Vermutet oder vereinfacht: Aussehen des Blitzes (Zacken, Farben); die Exe stellt
 
 ## Offen
 
+- Merker 2 und 4 der Ausgänge werden nicht ausgewertet (siehe "Wo es hängt"); so lassen sich auch Räume während eines Endkampfs verlassen (winter/palace33 setzt dafür 16).
+- Eisdrache: Flüge, eigene Angriffe und das Vereisen der Gefährten (`0x48cf20`) fehlen, er kämpft mit der eigenen KI.
+- deadgate/boneyrd3 wartet ohne Gefährten für immer (das Skript lässt nur einen Gefährten sprechen). Ob das Original dort ebenso hängt, ist nicht geprüft.
+- Teleportfelder: der Effekt der Exe (`0x50c5e0`) fehlt, der Held steht sofort am Ziel; "nur beim Betreten" ist eigene Regel gegen das Hin und Her.
+- winter/palace34: die Kugel der Erde steht mit Anzahl 3488 im Rucksack (viertes Argument von 154 ist dort eine Adresse).
+- Der Kampf-Bot bleibt auch in rain/rayjoin, chains/hall, chains/cells und deadgate/shipdock an unerreichbaren Gegnern hängen, die Routen schalten ihn auf den Wegen ab.
 - fangus bewacht in der Exe die Tür und hat eigene Angriffe und einen eigenen Tod; hier kämpft er mit der eigenen KI. Rest der freien Phase (noch drei Kugeln), Metalon, Silvers Palast, Abspann: noch nicht gefahren.
 - verdante/swamp3: Truhe geplündert, ob der Endkampf dort vollständig abläuft, ist nicht geprüft (308 fehlt).
 - winter/ice_tomb: die Effekte über dem Sarg laufen weiter (303 fehlt).
