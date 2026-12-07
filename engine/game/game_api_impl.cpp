@@ -530,7 +530,7 @@ int32_t GameApiImpl::play_2d_anim(int32_t anim_name_ptr, int32_t on_repeat, int3
     r.x = vm().vars().global(kGameVarSmackerX);
     r.y = vm().vars().global(kGameVarSmackerY);
     r.loop = (on_repeat & 1) != 0;  // Exe 0x506f10: nur Bit 0 wiederholt, 0x80000000 (s_throne "throne") nicht
-    r.start_tick = s_.tick_;
+    r.start_tick = r.drawn_tick = s_.tick_;
     if (vm().is_data_address(play_flag_ptr)) {
         r.flag_ptr = play_flag_ptr;
         r.paused = vm().read_word(play_flag_ptr, 0) == 0;

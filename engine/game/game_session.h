@@ -107,6 +107,12 @@ struct RoomAnim {
     // Animation ohne Wiederholung zu Ende ist. 0 = ohne Satz (spielt sofort).
     int32_t flag_ptr = 0;
     bool paused = false;
+    // Takt des letzten Bildwechsels (Spielstand ab Version 14). In dieser Reihenfolge schreibt die Darstellung in den
+    // Hintergrund (room_anims_in_draw_order): sonst läge nach dem Laden ein fertiges letztes Bild unter einer später
+    // angelegten Animation (palace/s_room_2, palace/s_link, haven/h_oracle).
+    int64_t drawn_tick = 0;
+    // Zahl der Bilder, die bis `tick` gezeigt sind (1 = nur das erste).
+    int64_t pictures(int64_t tick) const;
 };
 
 // Sichtfenster in Hintergrundpixeln. Breitbild und 4K später: die Logik nimmt keine feste Größe an, der Ausschnitt
@@ -210,6 +216,8 @@ public:
     int primary() const { return primary_; }
     const Actor* primary_actor() const;
     const std::vector<RoomAnim>& room_anims() const { return room_anims_; }
+    // Nach dem letzten Bildwechsel sortiert, das oberste Bild zuletzt.
+    std::vector<const RoomAnim*> room_anims_in_draw_order() const;
     const std::string& music() const { return music_; }
     // Dialoge (docs/module-dialoge.md): Zustand für Darstellung und Tests.
     const DialogRunner& dialog() const { return *dialog_; }

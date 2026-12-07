@@ -186,6 +186,7 @@ std::vector<uint8_t> SaveAccess::save(const GameSession& s) {
         w.i32(r.x), w.i32(r.y), w.b(r.loop);
         w.i64(r.start_tick), w.i32(r.frames), w.f64(r.frame_ms);
         w.i32(r.flag_ptr), w.b(r.paused);  // Version 6
+        w.i64(r.drawn_tick);               // Version 14
     }
     w.count(s.waypoints_.size());
     for (const Vec3& p : s.waypoints_) w.vec(p);
@@ -349,6 +350,7 @@ void SaveAccess::load(GameSession& s, ByteView state) {
         a.x = r.i32(), a.y = r.i32(), a.loop = r.b();
         a.start_tick = r.i64(), a.frames = r.i32(), a.frame_ms = r.f64();
         if (version >= 6) a.flag_ptr = r.i32(), a.paused = r.b();
+        if (version >= 14) a.drawn_tick = r.i64();  // älter: 0, also Reihenfolge der Liste wie bisher
     }
     std::vector<Vec3> waypoints(r.count(12));
     for (Vec3& p : waypoints) p = r.vec();

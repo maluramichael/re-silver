@@ -321,6 +321,26 @@ SILVER_TEST_DATA(savegame_chronicler) {
     store.remove(0);
 }
 
+// palace/s_room_2: "lamp" steht in der Liste vor "rightsid", läuft aber später zu Ende. Ihr letztes Bild liegt oben,
+// auch nach dem Laden.
+SILVER_TEST_DATA(savegame_room_anim_order) {
+    GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("palace/s_room_2");
+    for (int i = 0; i < 360; ++i) s.tick();
+    auto order = [](const GameSession& g) {
+        std::string names;
+        for (const RoomAnim* r : g.room_anims_in_draw_order()) names += r->name + " ";
+        return names;
+    };
+    const std::string drawn = order(s);
+    check(drawn.find("rightsid ") < drawn.find("lamp "), "lamp zuletzt gezeichnet, liegt über rightsid: " + drawn);
+    const std::vector<uint8_t> state = save_session(s);
+    GameSession b(data);
+    load_session(b, {state.data(), state.size()});
+    check(order(b) == drawn, "nach dem Laden dieselbe Zeichenreihenfolge: " + order(b));
+}
+
 SILVER_TEST(settings_ini) {
     Settings s;
     check(s.dialogue == Settings::Dialogue::Both && s.subtitles() && s.speech(), "Vorgaben: Text und Sprache");

@@ -696,6 +696,22 @@ void GameSession::update_control_char() {
     if (const Actor* p = primary_actor()) vars_.set_global(GameVars::kControlChar, p->handle);
 }
 
+int64_t RoomAnim::pictures(int64_t tick) const {
+    if (paused) return 1;  // wartet: erstes Bild
+    const double ms = double(tick - start_tick) * 1000.0 / kTicksPerSecond;
+    const int64_t n = int64_t(ms / std::max(1.0, frame_ms)) + 1;
+    return loop ? n : std::min<int64_t>(n, std::max(1, frames));
+}
+
+std::vector<const RoomAnim*> GameSession::room_anims_in_draw_order() const {
+    std::vector<const RoomAnim*> order;
+    order.reserve(room_anims_.size());
+    for (const RoomAnim& r : room_anims_) order.push_back(&r);
+    std::stable_sort(order.begin(), order.end(),
+                     [](const RoomAnim* a, const RoomAnim* b) { return a->drawn_tick < b->drawn_tick; });
+    return order;
+}
+
 // Steuersatz der Raumanimationen (RoomAnim::flag_ptr): Wort 0 gleich 1 startet eine wartende, -1 meldet das Ende
 // (game/story.h); Wort 1 ist das laufende Bild (Exe 0x506f10; palace/s_throne wartet auf Bild 49 von blood_a,
 // rain/adesew02 auf 149).
@@ -708,6 +724,7 @@ void GameSession::update_room_anim_flags() {
             ++r.start_tick;
             continue;
         }
+        if (r.pictures(tick_ + 1) != r.pictures(tick_)) r.drawn_tick = tick_ + 1;  // tick_ + 1: Stand nach diesem Takt
         if (!r.flag_ptr || !vm_->is_data_address(r.flag_ptr)) continue;
         const int32_t v = vm_->read_word(r.flag_ptr, 0);
         if (r.paused) {

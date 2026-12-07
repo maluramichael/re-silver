@@ -84,7 +84,10 @@ Unbekannte Abschnitte werden übersprungen, eine neuere Version, eine falsche Pr
 | Raumskript | alle Datenwörter des laufenden Raumskripts (Datenvariablen gelten je Raumbesuch, `docs/module-vm.md`; darin halten die Skripte Merker und Figurkennungen) |
 | Skriptschnittstelle | geladene Animationsnamen, Zähler für Ton- und Animationskennungen, Zustand der NullApi (Kennungen je Nummer, Zufallsgenerator, Zeitgeber) |
 | Dialog, Gegenstände, Magie | ab Version 2, 3, 4 (`docs/module-dialoge.md`, `docs/module-gegenstaende.md`, `docs/module-magie.md`) |
+| Raumanimationen, Zeichenreihenfolge | ab Version 14: je Animation der Takt des letzten Bildwechsels (siehe unten) |
 | Kampf | ab Version 5: Kampffelder je Figur (`shield`, `shield_max`, `hold`, `dead`, `engaged`) und der Zustand des `CombatSystem` (Kämpfer mit Seite, KI, Ausrüstung, laufendem Angriff und Zeitpunkten, Zufall, Gruppe tot; `docs/module-kampf.md`, Abschnitt Spielstand). Ältere Stände: Kämpfer werden aus den Figuren neu angelegt |
+
+Raumanimationen schreiben in das Hintergrundbild, und ihre Rechtecke überlappen sich (haven/h_oracle, palace/s_link, palace/s_room_2 und andere). Beendete Animationen standen immer im Stand, nicht aber die Reihenfolge, in der gezeichnet wurde: nach dem Laden zeichnete die Darstellung in der Reihenfolge der Liste, und das letzte Bild einer früher angelegten, später fertigen Animation verschwand unter einer anderen (Karte 3490). Jetzt merkt jede Animation den Takt ihres letzten Bildwechsels, und die Darstellung zeichnet immer in dieser Reihenfolge (`room_anims_in_draw_order`, Test `savegame_room_anim_order`). Stände bis Version 13 laden wie bisher in Listenreihenfolge.
 
 Nicht gespeichert: Sichtfenster (Darstellung), Zähler der Skriptfunktionen, Befehlsliste (gespeichert wird zwischen zwei Takten). Speichern geht nicht, solange ein Skriptlauf angehalten ist (`can_save`; die Originalskripte halten nie an, `docs/module-vm.md`).
 
@@ -181,7 +184,7 @@ Belegt ohne Tongerät mit einem Doppel, das je Stimme die Position meldet (`test
 
 Am Ende steht `x s Spielzeit in y s (n Takte)` im Log. Sobald eine Eingabefolge, `-speed`, `-headless`, `-shot-tick`, `-quit-tick` oder `-snapshot-tick` gesetzt ist, läuft die Schleife in festen Schritten (ein Logiktakt je Schritt). Ein normaler Start läuft nicht in festen Schritten: die Uhr bestimmt die Zahl der Takte (geändert hat sich dort nur, was unter Zeitquelle steht).
 
-**Schnappschüsse** sind gewöhnliche Spielstände (Format unten), ohne Vorschaubild. Geschrieben wird nur, wo das Spiel speichern kann: mitten in einem Dialog, Film oder Auftritt wartet die Anforderung auf den ersten möglichen Takt. Nicht im Stand und darum nach dem Laden neu: der Taktzähler des Laufs (Eingabefolge und `-shot-tick` zählen ab 0), offene Fenster, Mausposition (für denselben Bildvergleich nach dem Laden `move,x,y` mitgeben), Gestenzustand, Zähler der Autopiloten und das letzte Bild bereits beendeter Raumanimationen im Hintergrund (gilt auch für normale Spielstände, offen).
+**Schnappschüsse** sind gewöhnliche Spielstände (Format unten), ohne Vorschaubild. Geschrieben wird nur, wo das Spiel speichern kann: mitten in einem Dialog, Film oder Auftritt wartet die Anforderung auf den ersten möglichen Takt. Nicht im Stand und darum nach dem Laden neu: der Taktzähler des Laufs (Eingabefolge und `-shot-tick` zählen ab 0), offene Fenster, Mausposition (für denselben Bildvergleich nach dem Laden `move,x,y` mitgeben), Gestenzustand und Zähler der Autopiloten.
 
 **Bytegleich:** `pwsh -File tools/probe-speed.ps1` lässt drei Fälle (Raum mit Magie und Gegner, neues Spiel mit Autopiloten, Spielablauf mit Film und Menü) normal, mit `-speed 8` und mit `-headless` laufen und vergleicht die Bilder. Gemessen am 06.12.2026 auf dem Entwicklungsrechner: 120 s Spielzeit (neues Spiel) normal in 120 s, mit `-speed 8` in 15 s, kopflos in 3 s.
 

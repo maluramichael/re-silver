@@ -131,7 +131,8 @@ private:
 
     void update_room_anims(const GameSession& g) {
         IndexedImage& bg = pak_->background.image;
-        for (const RoomAnim& r : g.room_anims()) {
+        for (const RoomAnim* anim : g.room_anims_in_draw_order()) {
+            const RoomAnim& r = *anim;
             AnimPlayer& p = players_[r.handle];
             if (!p.dec) {
                 try {
@@ -144,9 +145,7 @@ private:
                 }
             }
             if (!p.dec) continue;
-            const double ms = double(g.ticks() - r.start_tick) * 1000.0 / kTicksPerSecond;
-            int64_t want = r.paused ? 1 : int64_t(ms / std::max(1.0, r.frame_ms)) + 1;  // wartet: erstes Bild
-            if (!r.loop) want = std::min<int64_t>(want, std::max(1, r.frames));
+            const int64_t want = r.pictures(g.ticks());
             bool changed = false;
             while (p.decoded < want) {
                 if (!p.dec->next_frame(r.loop)) break;
