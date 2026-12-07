@@ -1,0 +1,33 @@
+# Keller von Gno: der Hauswart gibt den Silberschlüssel, durch die Gewölbe zum Professor und zum Herzog.
+go gno/boilintr
+free
+have 57
+look
+go gno/boilarea
+free
+go gno/screen1
+free
+look
+go gno/screen2
+free
+go gno/screen3
+free
+look
+go gno/screen4
+free
+go gno/screen5
+free
+look
+go gno/screen6
+free
+# Der Dämon aus dem Becken, danach kommen Professor, Herzog und Rebellen; der Herzog zieht weiter.
+# Der Dämon schwebt über dem Becken: vom Rand an seiner Seite aus reicht das Schwert.
+walk 100 625 7800
+bot on
+free
+attack fdemonb
+look
+state gno/gnolib1 3 30000
+bot off
+free
+look

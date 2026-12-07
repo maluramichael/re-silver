@@ -45,7 +45,7 @@ using silver::test::check;
 namespace {
 
 // Abschnitte in Spielreihenfolge (Dateien in tests/playthrough/).
-const char* const kSections[] = {"01_verdante", "02_dorf", "03_haven", "04_gno", "05_bibliothek"};
+const char* const kSections[] = {"01_verdante", "02_dorf", "03_haven", "04_gno", "05_bibliothek", "06_keller"};
 
 std::string num(long long n) { return std::to_string(n); }
 
@@ -419,12 +419,31 @@ struct Player {
             return (trader && p && items.buy(s, trader, n, ItemSystem::hero_key(*p))) || fail("Kauf " + a + " ging nicht");
         }
         if (verb == "fight") return fight(max_or(a, 20000));
+        if (verb == "attack") {  // Klick mit Strg auf eine Figur, bis sie tot oder weg ist
+            const Actor* t = find_actor(a);
+            if (!t) return fail("keine Figur " + a);
+            const int32_t h = t->handle;
+            return until(
+                [&] {
+                    const Actor* x = s.actor(h);
+                    if (!x || x->dead) return true;
+                    if (free_now() && ap.n % 4 == 0) s.submit(Command::act(Command::Action::Slash, h));
+                    return false;
+                },
+                max_or(b, 6000));
+        }
         if (verb == "bot") return ap.fight = a == "on", true;  // kämpft nebenbei, solange spätere Befehle warten
         if (verb == "travel") return travel(a);
         if (verb == "have") return party_item(n, nullptr) != nullptr || fail("Gegenstand " + a + " fehlt");
         if (verb == "at") return s.room().name == a || fail("nicht in " + a + ", sondern in " + s.room().name);
         if (verb == "ended") return until([&] { return s.story().ended(); }, max_or(a, 40000));
         if (verb == "look") return look(), true;
+        if (verb == "words") {  // Datenwörter des Raumskripts lesen (nur zum Suchen eines Hängers)
+            for (int w = n; w <= std::atoi(b.c_str()) && uint32_t(w) < s.vm().data_words(); ++w)
+                std::printf(" %d=%d", w, int(s.vm().data_var(uint32_t(w))));
+            std::printf("\n");
+            return true;
+        }
         if (verb == "exits") {  // Ausgänge eines beliebigen Raums (zum Planen der Route)
             std::printf("     %s:", a.c_str());
             for (const auto& e : exits_of(a)) std::printf(" %d=%s", e.first, e.second.c_str());
@@ -456,6 +475,9 @@ struct Player {
             std::printf("       Ausgang %d nach %s%s bei %.0f %.0f %.0f\n", e.exit, e.target.c_str(),
                         items.exit_locked(s, e.exit) ? " (Schloss)" : s.exit_blocked(e.exit) ? " (gesperrt)" : "",
                         e.walk_to.x, e.walk_to.y, e.walk_to.z);
+        for (const RoomAnim& r : s.room_anims())
+            std::printf("       Animation %s: %d Bilder je %.1f ms%s%s\n", r.name.c_str(), r.frames, r.frame_ms,
+                        r.loop ? ", Schleife" : "", r.paused ? ", wartet" : "");
         for (const RoomZone& z : s.room().zones)
             std::printf("       Klickfläche %d bei %.0f %.0f %.0f\n", z.type, z.center.x, z.center.y, z.center.z);
         for (const ItemInstance* it : items.ground_items(s.room().name))
