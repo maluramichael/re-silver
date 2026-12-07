@@ -1,4 +1,6 @@
 # Kugel der Säure: zu Fuß durch Rain. In rain/tavpass spielen die KI-Listen eine Schlägerei vor der Taverne vor.
+# Hilfe: David kommt mit wenig Leben und ohne Essen und Gold an, der Kampf-Bot verliert gegen die Skaven.
+heal on
 bot on
 go rain/tavpass
 free
@@ -6,8 +8,6 @@ fight
 # Die Taverne nimmt David das Schwert aus der Hand, gleich dahinter wieder anlegen: in raythird warten Skaven.
 go rain/ray_sec
 equip 16
-# Hilfe: David kommt mit wenig Leben und ohne Essen in die Kanäle, der Kampf-Bot verliert gegen die Skaven.
-heal on
 go rain/rayfive
 go rain/adesew07
 # Weiter zum Tempel (rain/temple) hängt die Zwischenszene (docs/durchspielen.md).
