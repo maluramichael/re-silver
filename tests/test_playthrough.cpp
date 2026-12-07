@@ -48,7 +48,7 @@ namespace {
 // Abschnitte in Spielreihenfolge (Dateien in tests/playthrough/).
 const char* const kSections[] = {"01_verdante", "02_dorf",       "03_haven", "04_gno",   "05_bibliothek",
                                  "06_keller",   "07_sternwarte", "08_rain",  "09_karte", "10_winter",
-                                 "11_othias",   "12_spruch",     "13_faehre", "14_spires", "15_sumpf", "16_palast", "17_kloster", "18_muehle"};
+                                 "11_othias",   "12_spruch",     "13_faehre", "14_spires", "15_sumpf", "16_palast", "17_kloster", "18_muehle", "19_kanal"};
 
 std::string num(long long n) {
     return std::to_string(n);
@@ -527,6 +527,18 @@ struct Player {
                     return calm > 600;
                 },
                 max_or(c, 20000));
+        }
+        if (verb == "shoot") {  // Strg plus Klick auf eine Zielfläche: Fernzauber der Kugel <a> auf die Fläche <b>
+            if (!until_free()) return false;
+            for (const RoomZone& z : s.room().zones)
+                if (z.type == std::atoi(b.c_str())) {
+                    s.submit(Command::select_orb(n));
+                    tick();
+                    s.submit(Command::cast(false, 0, z.center));
+                    for (int i = 0; i < 90; ++i) tick();
+                    return true;
+                }
+            return fail("keine Fläche " + b);
         }
         if (verb == "bot") return ap.fight = a == "on", true;  // kämpft nebenbei, solange spätere Befehle warten
         if (verb == "travel") return travel(a);

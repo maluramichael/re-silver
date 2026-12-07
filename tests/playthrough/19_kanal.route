@@ -1,24 +1,35 @@
-# Kugel der Säure: zu Fuß durch Rain. In rain/tavpass spielen die KI-Listen eine Schlägerei vor der Taverne vor.
-# Hilfe: David kommt mit wenig Leben und ohne Essen und Gold an, der Kampf-Bot verliert gegen die Skaven.
+# Keller der Taverne: das Lager steht auf Zustand 6 (Kugeln aus den Türmen und aus dem Palast). Ben beginnt das
+# Gespräch selbst; das Ansprechen von nfatbob merkt sich das Lager beim Verlassen (haven/h_camptp Skript 2), erst dann
+# öffnet der Wirt den Keller (rain/tavern01 Skript 9).
+# HILFE (Heilen): unterwegs sind die Räume zu, bis die Gegner tot sind.
 heal on
 bot on
-# Das Lager steht auf Zustand 6 (Kugeln aus den Türmen und aus dem Palast): Herb erzählt vom Keller der Taverne,
-# erst dann öffnet der Wirt die Tür.
 travel haven/h_campbt
 go haven/h_camptp
+state haven/h_camptp 6 600
 free 20000
-talk b_herben
+talk nfatbob
 free 20000
+go haven/h_campbt
 travel rain/to_dock
-go rain/tavpass
-free
-fight
-# Die Taverne nimmt David das Schwert aus der Hand, gleich dahinter wieder anlegen: in raythird warten Skaven.
-go rain/ray_sec
+go rain/tavern01
+free 9000
+talk ntavman!
+free 20000
+# Der Held geht durch den Keller zu den Rebellen; der Rebell im Schankkeller zeigt auf Klick den Falken.
+go rain/barroom
+free 9000
+talk nrebel
+free 20000
 equip 16
-go rain/rayfive
-go rain/adesew07
-# Weiter zum Tempel (rain/temple) hängt die Zwischenszene (docs/durchspielen.md).
-free
-look
+go rain/ray_sec
+free 9000
+equip 16
+bot on
+fight
+bot off
+# Die Glocke: ein Geschoss durch die Zielfläche (hier der Feuerzauber) öffnet das Gitter (Ausgang 1).
+shoot 0 18
+wait 300
+go rain/raythird
 heal off
