@@ -1,6 +1,6 @@
 # Ausgrabung in Haven: die Truhe hat die Kugel der Zeit (Gegenstand 6). In haven/pathend nach den Wellen der
 # Pestgegner, der den Schlüssel 63 fallen lässt; hinter dem Tor die Truhe mit dem Schlüssel 65 (Atro).
-# Hilfe: heal on.
+# HILFE (Heilen): unterwegs sind die Räume zu, bis die Gegner tot sind.
 equip 16
 travel verdante/davhouse
 free 6000
