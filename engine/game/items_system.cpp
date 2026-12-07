@@ -664,8 +664,11 @@ bool ItemSystem::request_loot(GameSession& s, int32_t hero_actor, int32_t chest)
     return true;
 }
 
-void ItemSystem::request_pickup(int32_t hero_actor, int32_t uid) {
+void ItemSystem::request_pickup(GameSession& s, int32_t hero_actor, int32_t uid) {
     cancel_pickup();
+    // winter/ice_tomb prüft so, ob der Spieler die Kugel des Eises angeklickt hat (clicked_character gegen die Kennung
+    // aus 154); erst dann schwebt sie herab.
+    s.vars().set_global(GameVars::kClickedCharacter, uid);
     pending_actor_ = hero_actor;
     pending_uid_ = uid;
 }

@@ -132,7 +132,8 @@ public:
     bool pick_up(GameSession& s, int32_t hero_actor, int32_t uid);
     // Aufheben nach Hinlaufen: der Held geht (über einen MoveTo-Befehl der Oberfläche), tick hebt auf, sobald er
     // in kPickupReach ist und steht.
-    void request_pickup(int32_t hero_actor, int32_t uid);
+    // Klick auf einen liegenden Gegenstand: das Raumskript sieht ihn als clicked_character.
+    void request_pickup(GameSession& s, int32_t hero_actor, int32_t uid);
     int32_t pending_pickup() const { return pending_uid_; }
     void cancel_pickup() { pending_uid_ = 0, pending_actor_ = 0, pending_chest_ = 0; }
     // Truhen (Handbuch S. 9 "Opening chests") sind Figuren mit Vorsilbe b ("btreasure"), denen das Skript Gegenstände

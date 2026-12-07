@@ -284,7 +284,7 @@ SILVER_TEST_DATA(items_ground_pickup) {
     check(g != 0 && w.items.ground_items("gno/boilarea").size() == 1, "Apfel liegt im Raum");
     check(w.api.fn_175(40) == g, "fn_175(40): Apfel liegt hier");
     // Klick auf den Apfel: hinlaufen, aufheben.
-    w.items.request_pickup(d, g);
+    w.items.request_pickup(w.s, d, g);
     w.s.submit(Command::move_to(spot, false));
     int t = 0;
     for (; t < 400 && w.items.pending_pickup(); ++t) w.s.tick();

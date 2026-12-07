@@ -314,14 +314,14 @@ struct Player {
                 if ((type < 0 || it->type == type) && !failed.count(it->uid)) next = it;
             if (!next || !p) break;
             const int32_t uid = next->uid;
-            items.request_pickup(p->handle, uid);
+            items.request_pickup(s, p->handle, uid);
             s.submit(Command::move_to(next->pos, true));
             const bool ok = until(
                 [&] {
                     const ItemInstance* it = items.state().find(uid);
                     return !it || it->place != ItemPlace::Ground;
                 },
-                600);
+                1500);  // die Kugel des Eises schwebt erst nach dem Klick herab
             if (dead()) return false;
             if (ok)
                 ++taken;

@@ -336,7 +336,7 @@ bool GameItemsUi::update_world(InputFrame& in, GameSession& g) {
         cursor_ = ui::MouseCursor::Take;
         if (u.left_pressed && !in.ctrl && p) {
             const ItemInstance* it = items_.state().find(best);
-            items_.request_pickup(p->handle, best);
+            items_.request_pickup(g, p->handle, best);
             g.submit(Command::move_to(it->pos, false));
             log_line("Takt %lld: aufheben %s", (long long)g.ticks(), item_name(it->type).c_str());
             return true;
