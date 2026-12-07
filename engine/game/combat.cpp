@@ -1,6 +1,7 @@
 #include "game/combat.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 
 #include "assets/game_data.h"
@@ -389,6 +390,27 @@ bool CombatSystem::hostile(int32_t a, int32_t b) const {
     return (sa == Side::Foe && sb == Side::Hero) || (sa == Side::Hero && sb == Side::Foe);
 }
 
+char CombatSystem::list_of(int32_t handle) const {
+    const Actor* a = actor(handle);
+    const Fighter* f = fighter(handle);
+    if (!a) return 0;
+    const int32_t t = f ? f->type : 0;
+    if (t & kTypeHero) return 'h';
+    if (t & kTypeFoe) return 'f';
+    if (t & kTypeNeutral) return 'n';
+    if (a->hero) return 'h';
+    if (f && f->prefix) return f->prefix;
+    return a->id.empty() ? 0 : char(std::tolower(static_cast<unsigned char>(a->id[0])));
+}
+
+bool CombatSystem::strikes(int32_t a, int32_t b) const {
+    if (a == b) return false;
+    // Angreifer nach side(): im Übungskampf ist der Großvater 0x04000008 (Gegner).
+    if (side(a) != Side::Foe) return side(b) == Side::Foe;
+    const char target = list_of(b);
+    return target == 'h' || target == 'n';
+}
+
 int32_t CombatSystem::enemies_alive() const {
     int32_t n = 0;
     for (const auto& kv : s_->actors_) {
@@ -697,7 +719,7 @@ void CombatSystem::resolve_hit(Fighter& f, Actor& a) {
         if (kv.first == a.handle) continue;
         const Actor* t = actor(kv.first);
         if (!t || t->dead || t->gone || !t->set) continue;
-        if (!hostile(a.handle, kv.first) && f.forced != kv.first) continue;
+        if (!strikes(a.handle, kv.first) && f.forced != kv.first) continue;
         if (in_reach(f, a, *t, f.reach, f.arc_min, f.arc_max)) hit.push_back(kv.first);
     }
     const ItemInfo* w = weapon_item(a.handle);
@@ -994,6 +1016,15 @@ bool CombatSystem::script_call(uint32_t function, const int32_t* args, size_t ar
         start_attack(*f, *a, args[1], 0, has, p);
         return true;
     }
+    case 226:  // fn_226(Figur, Angriffscode, Länge): Hieb in Blickrichtung (0x4a17a0), Opcode 12 der Befehlslisten
+        if (fa(f, a) && argc >= 2) start_attack(*f, *a, args[1], 0, false, Vec3());
+        return true;
+    case 234:  // fn_234(Figur): sie stirbt (0x4ca130: Lebenspunkte 0, Todesroutine), rain/temple erlöst so nmuscles
+        if (fa(f, a) && !a->dead) {
+            set_hp(*a, 0);
+            kill(*f, *a);
+        }
+        return true;
     case 15:  // set_char_type(Figur, Typ)
         if (fa(f, a) && argc >= 2) f->type = args[1];
         return true;

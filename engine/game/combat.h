@@ -153,6 +153,11 @@ public:
     const Fighter* fighter(int32_t handle) const;
     Side side(int32_t handle) const;
     bool hostile(int32_t a, int32_t b) const;
+    // Figurenliste der Exe: 'h' Helden und Freunde, 'f' Gegner, 'n' Neutrale, sonst die Vorsilbe ('b' Dinge). Aus der
+    // Vorsilbe beim Anlegen (0x48a4e0), set_char_type hängt um (0x49c220).
+    char list_of(int32_t handle) const;
+    // Trifft ein Hieb von a auch b (0x47fc70, 0x484490)? Gegner treffen Helden und Neutrale, alle anderen Gegner.
+    bool strikes(int32_t a, int32_t b) const;
     int32_t enemies_alive() const;   // get_num_of_enemies
     bool party_dead() const { return party_dead_; }
     // Nächster Gegner von `from` innerhalb `max_dist`, im Kegel ±cone_deg um die Blickrichtung (0 = ohne Kegel).

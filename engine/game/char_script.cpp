@@ -228,7 +228,7 @@ bool CharScripts::start_op(Entry& r, Actor& a) {
         }
         return true;
     }
-    case 12: call(13, {r.actor, arg(0), 0, 0}); return true;
+    case 12: call(226, {r.actor, arg(0), 10000}); return true;
     case 14: a.running = false; return true;
     case 15: a.running = true; return true;
     case 16:
