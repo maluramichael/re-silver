@@ -1,6 +1,6 @@
-# Freie Phase, Zweig vor winter: Turm des Othias in Rain. Das Horn (99) öffnet die Tür, Othias prüft David und lässt
+# Freie Phase: Turm des Othias in Rain. Das Horn (99) öffnet die Tür, Othias prüft David und lässt
 # die Kugel des Feuers (Gegenstand 0) fallen; die Truhe daneben enthält den Schlüssel 58.
-load 13_faehre
+# nach den Eishöhlen weiter
 equip 16
 travel rain/wiztower
 free 6000
