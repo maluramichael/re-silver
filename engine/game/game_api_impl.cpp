@@ -775,6 +775,11 @@ int32_t GameApiImpl::unhandled(uint32_t function, const int32_t* args, size_t ar
         handled(function);
         return 0;
     }
+    // 166: steht die Liste der Figur auf Halt (Opcode 8)? (Exe 0x4683e0; rain/ratunder entfernt so die Rattenraptoren.)
+    if (function == 166 && argc >= 1) {
+        handled(function);
+        return s_.charscripts_->halted(args[0]) ? 1 : 0;
+    }
     if (s_.sinks_.combat->script_call(function, args, argc, result)) {
         handled(function);
         return result;
