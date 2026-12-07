@@ -98,7 +98,7 @@ CreditsScript parse_exe_credits(ByteView exe) {
             try {
                 return read_tables(sections, s.data.from(at));
             } catch (const std::exception&) {
-                // dieselbe Wortfolge an anderer Stelle: weitersuchen
+                continue;  // dieselbe Wortfolge an anderer Stelle: weitersuchen
             }
         }
     }
