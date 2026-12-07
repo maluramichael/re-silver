@@ -1,0 +1,47 @@
+# Chains (Schloss 70 in rain/jack2). In chains/cells der Kampf vor der Zelle, der Schlüssel 62 liegt in
+# chains/mosslink. Mit ihm kommt der Herzog frei, David landet bei der Glaskönigin in winter/palace33.
+# Der Kampf-Bot bleibt an unerreichbaren Gegnern hängen, auf den Wegen ist er aus. Hilfe: heal on in Chains.
+equip 16
+bot on
+travel rain/to_dock
+free 6000
+go rain/rayjoin
+free 6000
+bot off
+go rain/jack2
+free 6000
+bot on
+wait 300
+bot off
+door 2
+wait 100
+free 6000
+go chains/bridge
+free 9000
+bot on
+heal on
+go chains/cells
+free 20000
+wait 900
+free 20000
+bot off
+go chains/mosslink
+free 9000
+wait 600
+bot on
+fight
+loot
+have 62
+bot off
+go chains/cells
+free 9000
+walk 1500 -720 3850
+wait 300
+free 9000
+door 1
+wait 300
+# Zwischenszene im Thronsaal, am Ende steht der Chronist da.
+room winter/palace33 20000
+state verdante/dockside 4 600
+free 40000
+heal off
