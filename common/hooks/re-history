@@ -1,0 +1,101 @@
+#!/bin/sh
+# Gerade History und Commit-Texte ohne Privates (Handbuch Abschnitt 33).
+#   sh re-history msg <datei>      aus commit-msg
+#   sh re-history push <remote>    aus pre-push, die Ref-Zeilen auf stdin
+#   sh re-history staged           aus pre-commit, prüft die vorgemerkten Dateien
+#   sh re-history files [pfade]    alle eingecheckten Dateien, zum Aufräumen
+# Eigene Namen (Rechner, Hosts) stehen NICHT hier, diese Datei landet in öffentlichen Repos: sie kommen aus
+# private-words.txt im Nachbarordner re-playbook, ein regulärer Ausdruck je Zeile.
+# Zeilen zur Urheberschaft von KI-Werkzeugen lehnt der globale commit-msg-Hook ab, an den die Vorlage weiterreicht.
+# RE_MSG_OK=1 lässt Texte durch, wenn ein Treffer ein Fehlalarm ist. Merge-Commits lehnt push immer ab,
+# für Fehlalarme in Dateien gibt es .re-allow.
+words=${RE_PRIVATE_WORDS:-$(dirname "$0")/../../../re-playbook/private-words.txt}
+[ -f "$words" ] || echo "re-history: Wortliste fehlt ($words), prüfe nur die allgemeinen Muster" >&2
+
+users='[\/]+Users[\/]+[A-Za-z0-9_.-]'
+ips='(^|[^0-9.])(10(\.[0-9]{1,3}){3}|192\.168(\.[0-9]{1,3}){2}|172\.(1[6-9]|2[0-9]|3[01])(\.[0-9]{1,3}){2}|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])(\.[0-9]{1,3}){2})([^0-9]|$)'
+tailnet='[[:alnum:]-]+\.ts\.net([^[:alnum:]]|$)'
+link='claude\.ai/code'
+private=$link
+if [ -f "$words" ]; then private="$link|$(tr -d '\r' < "$words" | grep -v '^$' | paste -sd '|' -)"; fi
+
+# Gibt die Zeilen aus stdin aus, die nicht in einen Commit-Text gehören.
+findings() {
+  text=$(cat)
+  {
+    printf '%s\n' "$text" | grep -E -e "$users" -e "$ips" -e "$tailnet"
+    printf '%s\n' "$text" | grep -iE -e "$private"
+  } | sort -u
+}
+
+# Dasselbe für eingecheckte Dateien; Argumente wie bei git grep (--cached oder ein Commit, dann -- Pfade).
+# Ausgenommen: der volle Autorenname in LICENSE, NOTICE und README, und alles, was auf eine Zeile in .re-allow passt
+# (regulärer Ausdruck gegen "pfad:zeile:text", für Fehlalarme wie ein gleichnamiges Wort im Spiel).
+file_findings() {
+  allow=$(git rev-parse --show-toplevel)/.re-allow
+  {
+    git grep -nIE -e "$users" -e "$ips" -e "$tailnet" "$@"
+    git grep -nIiE -e "$private" "$@"
+  } | sed -E 's/^[0-9a-f]{40,64}://' | sort -u |
+    grep -vE '^([^:]*/)?(LICENSE|NOTICE|README)[^/:]*:[0-9]+:.*M[i]chael Malura' |
+    if [ -f "$allow" ] && [ -n "$(tr -d '\r' < "$allow" | grep -vE '^(#|$)')" ]; then
+      grep -vE -e "$(tr -d '\r' < "$allow" | grep -vE '^(#|$)' | paste -sd '|' -)"
+    else
+      cat
+    fi
+}
+
+report_files() {
+  if [ -n "$1" ]; then
+    printf 're-history: Privates in eingecheckten Dateien:\n%s\n' "$(printf '%s\n' "$1" | cut -c1-160)" >&2
+    rc=1
+  fi
+}
+
+rc=0
+case $1 in
+msg)
+  # Ohne die Kommentarzeilen und den Diff, die git in den Editor schreibt.
+  hits=$(sed '/^# -* >8 -*/,$d' "$2" | grep -vE '^#( |$)' | findings)
+  if [ -n "$hits" ] && [ "${RE_MSG_OK:-0}" != 1 ]; then
+    printf 're-history: nicht in einen Commit-Text:\n%s\n' "$hits" >&2
+    rc=1
+  fi
+  ;;
+staged)
+  report_files "$(git diff --cached --name-only --diff-filter=ACMR -z | xargs -0 -r sh "$0" files 2>/dev/null)"
+  ;;
+files)
+  shift
+  hits=$(file_findings --cached -- "$@")
+  if [ -n "$hits" ]; then printf '%s
+' "$hits"; exit 1; fi
+  ;;
+push)
+  while read -r _ new _ old; do
+    case $new in *[!0]*) ;; *) continue ;; esac   # leer oder Löschen eines Zweigs
+    seen="--remotes=$2"
+    if git cat-file -e "$old^{commit}" 2>/dev/null; then seen="$seen $old"; fi
+    merges=$(git rev-list --merges "$new" --not $seen)
+    if [ -n "$merges" ]; then
+      echo "re-history: Merge-Commits sind nicht erlaubt (rebasen, dann git merge --ff-only):" >&2
+      for c in $merges; do git log -1 --format='  %h %s' "$c" >&2; done
+      rc=1
+    fi
+    report_files "$(file_findings "$new" --)"
+    [ "${RE_MSG_OK:-0}" = 1 ] && continue
+    for c in $(git rev-list "$new" --not $seen); do
+      hits=$(git log -1 --format=%B "$c" | findings)
+      if [ -n "$hits" ]; then
+        printf 're-history: Commit %s enthält:\n%s\n' "$(git log -1 --format=%h "$c")" "$hits" >&2
+        rc=1
+      fi
+    done
+  done
+  ;;
+*)
+  echo "re-history: msg <datei> | push <remote> | staged | files [pfade]" >&2
+  rc=2
+  ;;
+esac
+exit $rc

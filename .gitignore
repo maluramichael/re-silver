@@ -278,3 +278,5 @@ __pycache__/
 # graphify (lokaler Wissensgraph, per Hook aktuell)
 graphify-out/
 .claude/settings*.json
+CLAUDE.local.md
+.local/

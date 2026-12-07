@@ -4,7 +4,7 @@ Ziel: für Silver (Spiral House / Infogrames, 1999) eine eigenständige Engine i
 
 ## Ziel
 
-`silver.exe` startet auf einem XP-Testrechner (XP SP3) aus dem Spielverzeichnis oder mit `-data <pfad>`, zeigt Titel und Menü, lädt einen Raum mit Hintergrund, Figuren und Skript und lässt David durch die Räume laufen, kämpfen und reden. Anspruch: klare Module mit festen Grenzen, RAII, Fehler als Ausnahmen mit lesbarer Meldung, jede Formatannahme mit Herkunft im Kommentar, belegt und vermutet getrennt (`docs/formate.md`).
+`silver.exe` startet auf dem XP-Testrechner (XP SP3) aus dem Spielverzeichnis oder mit `-data <pfad>`, zeigt Titel und Menü, lädt einen Raum mit Hintergrund, Figuren und Skript und lässt David durch die Räume laufen, kämpfen und reden. Anspruch: klare Module mit festen Grenzen, RAII, Fehler als Ausnahmen mit lesbarer Meldung, jede Formatannahme mit Herkunft im Kommentar, belegt und vermutet getrennt (`docs/formate.md`).
 
 ## Wissensquellen
 
@@ -30,7 +30,7 @@ GOG-Fassung 1.23 deutsch (Build 22789), installiert (Pfad in `.local/machine.jso
 - C++17, CMake, Visual Studio 2022 mit Toolset v141_xp, Win32, statische Runtime, Windows SDK 7.1A, Mindestversion 5.01. Bauen: `pwsh -File tools/build.ps1` (baut und testet gegen `game_dir`).
 - Grafik: Software-Renderer in 32 Bit (`gfx/surface`, `gfx/rasterizer`), Ausgabe per GDI `StretchDIBits`. Begründung: die Räume sind vorgerenderte 8-Bit-Hintergründe mit eigener Palette, das läuft auf jedem XP ohne Geräteverlust. Für die Figuren reicht der eigene Rasterer (wenige hundert Flächen je Figur), Direct3D 9 ist nicht nötig.
 - Ton: eigener Mischer über DirectSound (`dsound.dll`, auf XP SP3 vorhanden), IMA-ADPCM selbst dekodiert.
-- Filme: eigener Smacker-Dekoder; die 4 AVI (Indeo 3.2) werden laut der Autor (02.12.2026) einmalig mit dem ffmpeg des Nutzers in ein Format gewandelt, das die Engine selbst dekodiert (`docs/module-video.md`).
+- Filme: eigener Smacker-Dekoder; die 4 AVI (Indeo 3.2) werden laut Entscheidung vom 02.12.2026 einmalig mit dem ffmpeg des Nutzers in ein Format gewandelt, das die Engine selbst dekodiert (`docs/module-video.md`).
 - Entpacken: eigenes RNC ProPack Methode 1 (`core/rnc`), mit beiden Prüfsummen.
 - Keine API ab Vista, keine neueren CRT-DLLs. Prüfen mit `dumpbin /imports`.
 
@@ -57,7 +57,7 @@ Abhängigkeiten nur von oben nach unten: `app` → `game` → `scene`, `world`, 
 
 ## Meilensteine
 
-Jeder Meilenstein endet mit einem Lauf auf dem Entwicklungsrechner (`-shot`) und, sobald er wieder da ist, auf dem XP-Testrechner (`pwsh -File tools/run-xp.ps1`), mit Bildern im Bilderordner (`screenshots` in `.local/machine.json`).
+Jeder Meilenstein endet mit einem Lauf auf dem Entwicklungsrechner (`-shot`) und, sobald er wieder da ist, auf dem XP-Testrechner, mit Bildern im Bilderordner (`screenshots` in `.local/machine.json`).
 
 | Nr | Inhalt | Fertig, wenn | Stand |
 |---|---|---|---|

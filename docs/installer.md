@@ -30,7 +30,7 @@ Ist re-silver per Setup installiert (Apps-Eintrag `HKCU\...\Uninstall\re-silver`
 
 - `.github/workflows/build.yml`: Bei jedem Push nach `master` (außer reinen Doku-Pushes) baut GitHub auf `windows-2022` mit nachinstalliertem v141_xp und SDK 7.1A Engine und Setup über `tools/build-setup.ps1` und hängt `re-silver-setup.exe` als Artefakt an. Ein Tag `v*` legt zusätzlich das GitHub-Release mit dem Setup an, Text aus `tools/release-notes.md`.
 - `tools/build-setup.ps1 [-Version x.y.z] [-Full]`: derselbe Ablauf lokal. Tests laufen im Hintergrundmodus gegen einen leeren Ordner (`.local/no-game`); Fälle mit Spieldaten (`SILVER_TEST_DATA`, 133 von 168) melden sich als übersprungen, alle anderen müssen bestehen. `-Full` lässt zusätzlich alle Fälle gegen `game_dir` aus `.local/machine.json` laufen.
-- `tools/release.ps1 -Version x.y.z [-DryRun]`: prüft den Stand (sauber, gleich `origin/master`, Tag frei), setzt das Tag und pusht es an server und GitHub; den Rest macht der Workflow. Gepusht wird am Ende einer Welle (CLAUDE.md).
+- `tools/release.ps1 -Version x.y.z [-DryRun]`: prüft den Stand (sauber, gleich `origin/master`, Tag frei), setzt das Tag und pusht es an beide Push-Adressen; den Rest macht der Workflow. Gepusht wird am Ende einer Welle (CLAUDE.md).
 
 ## Bekannte Fassungen
 

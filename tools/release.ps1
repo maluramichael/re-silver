@@ -1,9 +1,9 @@
-# Release: setzt auf den aktuellen Stand von master das Tag v<version> und pusht es (server und GitHub).
+# Release: setzt auf den aktuellen Stand von master das Tag v<version> und pusht es an beide Push-Adressen.
 # Den Rest macht .github/workflows/build.yml: baut das Setup aus genau diesem Stand und legt das GitHub-Release an.
 #   pwsh -File tools/release.ps1 -Version 0.3.0 [-DryRun]
 # Vorlage: re-playbook/templates/tools/release.ps1 (HANDBUCH.md Abschnitt 13, nach re-silver tools/release.ps1).
 # Release-Text: tools/release-notes.md (englisch), sonst erzeugt GitHub ihn aus den Commits.
-# Erwartet origin mit zwei Push-Adressen, server und GitHub (HANDBUCH.md Abschnitt 15).
+# Erwartet origin mit zwei Push-Adressen, darunter GitHub (HANDBUCH.md Abschnitt 15).
 param([Parameter(Mandatory)][string]$Version, [switch]$DryRun)
 $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot

@@ -1,6 +1,6 @@
 # Launcher
 
-Stand 07.12.2026. `re-silver-launcher.exe` (Quelle `launcher/`) ist das Fenster, in dem man Haken setzt, statt Schalter auf der Kommandozeile zu tippen (Vorgabe:re-playbook Abschnitt 11). Das Setup legt ihn neben `re-silver.exe` ab, die Verknüpfungen im Startmenü und auf dem Desktop zeigen auf ihn. Er läuft ohne Adminrechte, Win32 mit Common Controls 6, v141_xp, statische Runtime.
+Stand 07.12.2026. `re-silver-launcher.exe` (Quelle `launcher/`) ist das Fenster, in dem man Haken setzt, statt Schalter auf der Kommandozeile zu tippen (re-playbook Abschnitt 11). Das Setup legt ihn neben `re-silver.exe` ab, die Verknüpfungen im Startmenü und auf dem Desktop zeigen auf ihn. Er läuft ohne Adminrechte, Win32 mit Common Controls 6, v141_xp, statische Runtime.
 
 ## Wohin er schreibt
 
@@ -48,4 +48,4 @@ Noch ohne Bedienelement, weil es die Einstellung in der Engine noch nicht gibt: 
 
 ## Offen
 
-Mods (keine Mod-Schnittstelle in der Engine), Prüfung der gewählten Fassung mit Hinweis auf bekannte Hashes über den Text hinaus, gestaltetes Fenster mit Kopfbild aus den Spieldaten, deutsche Beschriftung. Auf XP nicht geprüft (XP-Testrechner in der Werkstatt).
+Mods (keine Mod-Schnittstelle in der Engine), Prüfung der gewählten Fassung mit Hinweis auf bekannte Hashes über den Text hinaus, gestaltetes Fenster mit Kopfbild aus den Spieldaten, deutsche Beschriftung. Auf XP nicht geprüft (XP-Testrechner nicht verfügbar).

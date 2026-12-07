@@ -3,7 +3,7 @@
 // eine Kopie: nicht dort ändern, sondern hier, und mit tools/sync-common.ps1 holen.
 // Harte Speichergrenze (HANDBUCH.md Abschnitt 18): Job Object mit JOB_OBJECT_LIMIT_PROCESS_MEMORY, gilt auch für
 // gestartete Kindprozesse. Darüber scheitert die Anforderung (bad_alloc), statt dass der Rechner auslagert, während
-// der Autor spielt (re-evermore: ein Testlauf belegte 105 GB, e34150c). Die Umgebungsvariable env_name ändert die
+// jemand daran spielt (re-evermore: ein Testlauf belegte 105 GB, e34150c). Die Umgebungsvariable env_name ändert die
 // Grenze in MB, 0 schaltet ab. Der Griff bleibt absichtlich offen, der Job lebt bis zum Prozessende.
 // Läuft ab XP. Steckt der Prozess schon in einem Job ohne Verschachtelung (vor Windows 8), gibt es nur einen Hinweis.
 // Wer die Grenze prüft (QueryInformationJobObject): Windows rundet auf ganze Seiten ab, also

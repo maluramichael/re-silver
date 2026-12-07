@@ -1,9 +1,5 @@
 {
 	"game_dir": "<installiertes Silver, Ordner mit silver/ und fixed.pal>",
-	"xpctl": "<pfad>/xpctl/client/xpctl.py",
-	"xp_host": "<adresse des XP-Testrechners>",
-	"xp_lock": "re-silver",
-	"xp_game_dir": "C:/Games/Silver",
 	"screenshots": "<ordner für bilder>",
 	"ffmpeg": "<optional: pfad zu ffmpeg.exe für tools/convert-videos.ps1, sonst PATH>",
 	"video_dir": "<optional: ziel der gewandelten filme, sonst <game_dir>/silver/intro/re-silver>"

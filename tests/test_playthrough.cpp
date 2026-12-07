@@ -166,7 +166,7 @@ SILVER_TEST_DATA(playthrough) {
     }
     for (const auto& kv : p.route.heals())
         std::printf("     Hilfe: %d-mal geheilt in %s\n", kv.second, kv.first.c_str());
-    // Die Hilfen dürfen nicht still wachsen: genau die eine Heilung in gno/screen4 (docs/durchspielen.md).
+    // Die Hilfen dürfen nicht still wachsen: genau die eine Heilung in 06_keller (docs/durchspielen.md).
     check(p.route.helps() <= 1, "höchstens eine Heilung als Hilfe, hier " + num(p.route.helps()));
     std::printf("     Skriptfunktionen ohne Umsetzung:");
     for (const auto& kv : p.s.unhandled_counts()) std::printf(" %u(x%llu)", kv.first, (unsigned long long)kv.second);
