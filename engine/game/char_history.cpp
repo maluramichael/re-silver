@@ -5,8 +5,22 @@
 
 namespace silver::game {
 
+void CharHistory::stay_behind(const Actor& a) {
+    if (a.dead || a.prefix('b')) return;  // Raumobjekte bleiben ohnehin
+    if (a.hero) keep_hero(a);
+    for (const Entry& e : staying_)
+        if (e.handle == a.handle) return;
+    staying_.push_back({a.handle, a.handle_id, a.id, a.position, a.yaw, a.hero});
+}
+
 void CharHistory::leave(const std::string& room) {
     std::vector<Entry> kept;
+    // Ein Gefährte, der trotzdem mitgeht (noch in der Gruppe), wartet nicht.
+    for (const Entry& e : staying_) {
+        const Actor* a = s_.actor(e.handle);
+        if (!a || a->gone || !a->hero) kept.push_back(e);
+    }
+    staying_.clear();
     for (const auto& kv : s_.actors()) {
         const Actor& a = kv.second;
         if (a.hero || a.dead || a.gone || !a.prefix('b')) continue;
@@ -22,8 +36,14 @@ void CharHistory::enter(const std::string& room) {
     const auto it = rooms_.find(room);
     if (it == rooms_.end()) return;
     for (const Entry& e : it->second) {
+        if (s_.actor(e.handle)) continue;  // inzwischen anderswo (Gefährtenwahl im Lager)
         Actor& a = s_.create_actor(e.id, e.position, e.yaw, -1, e.handle);
         a.handle_id = e.handle_id;
+        if (e.hero && s_.party_.size() < 3) {
+            a.hero = true;
+            s_.party_.push_back({a.handle, false});
+            restore_hero(a);
+        }
     }
     rooms_.erase(it);
 }

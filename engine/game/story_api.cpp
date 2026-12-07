@@ -167,6 +167,12 @@ int32_t GameApiImpl::create_char_game_history_link(int32_t char_ptr) {
     return 0;
 }
 
+int32_t GameApiImpl::fn_52(int32_t char_ptr) {  // char_stay_behind
+    handled(52);
+    if (const Actor* a = actor(char_ptr)) s_.history_->stay_behind(*a);
+    return 0;
+}
+
 int32_t GameApiImpl::fn_68() {
     handled(68);
     s_.story().take_kept_chars();

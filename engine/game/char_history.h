@@ -20,7 +20,11 @@ struct Actor;
 class CharHistory {
 public:
     explicit CharHistory(GameSession& s) : s_(s) {}
-    void clear() { rooms_.clear(), heroes_.clear(); }
+    void clear() { rooms_.clear(), heroes_.clear(), staying_.clear(); }
+    // 52 char_stay_behind (belegt, 0x4cca00: Eintrag mit dem laufenden Gebiet und Raum): die Figur wartet in diesem
+    // Raum, auch ein Gefährte, den das Skript danach entfernt (verdante/monkcave vor der Rückblende). Beim nächsten
+    // Betreten steht sie wieder da, ein Gefährte wieder in der Gruppe.
+    void stay_behind(const Actor& a);
     // Vor dem Entfernen der Figuren des alten Raums `room`.
     void leave(const std::string& room);
     // Im neuen Raum, vor Skript 0.
@@ -44,6 +48,7 @@ private:
         std::string id;
         Vec3 position;
         float yaw = 0;
+        bool hero = false;
     };
     struct Hero {
         int32_t handle = 0;  // letzte Figur: ihre Objektfelder tragen die Werte
@@ -52,6 +57,7 @@ private:
     GameSession& s_;
     std::map<std::string, std::vector<Entry>> rooms_;
     std::map<int32_t, Hero> heroes_;  // Figurnummer
+    std::vector<Entry> staying_;      // seit dem Betreten mit 52 gemerkt, noch im laufenden Raum
 };
 
 }  // namespace silver::game

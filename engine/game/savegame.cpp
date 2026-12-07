@@ -282,7 +282,7 @@ std::vector<uint8_t> SaveAccess::save(const GameSession& s) {
         w.str(kv.first);
         w.count(kv.second.size());
         for (const CharHistory::Entry& e : kv.second)
-            w.i32(e.handle), w.i32(e.handle_id), w.str(e.id), w.vec(e.position), w.f32(e.yaw);
+            w.i32(e.handle), w.i32(e.handle_id), w.str(e.id), w.vec(e.position), w.f32(e.yaw), w.b(e.hero);
     }
     // Version 12: Werte der Gefährten, die die Gruppe verlassen haben.
     w.count(s.history_->heroes_.size());
@@ -497,8 +497,10 @@ void SaveAccess::load(GameSession& s, ByteView state) {
         for (size_t n = r.count(8); n > 0; --n) {
             std::vector<CharHistory::Entry>& list = history[r.str()];
             list.resize(r.count(28));
-            for (CharHistory::Entry& e : list)
+            for (CharHistory::Entry& e : list) {
                 e.handle = r.i32(), e.handle_id = r.i32(), e.id = r.str(), e.position = r.vec(), e.yaw = r.f32();
+                if (version >= 20) e.hero = r.b();
+            }
         }
     }
     std::map<int32_t, CharHistory::Hero> heroes;
