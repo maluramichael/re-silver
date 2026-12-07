@@ -19,10 +19,10 @@ SILVER_BACKGROUND=1 .local/bin/silver_test.exe "C:/GOG Games/Silver" playthrough
 ## Zusehen (Schaufenster, Karte #3551)
 
 ```
-.local/bin/silver.exe -data "C:/GOG Games/Silver" -showcase [-showcase-window x,y,b,h] [-showcase-speed n] [-showcase-sound]
+.local/bin/silver.exe -data "C:/GOG Games/Silver" -showcase [-showcase-window x,y,b,h] [-showcase-speed n] [-showcase-sound] [-showcase-hold]
 ```
 
-Dieselbe Route mit demselben Fahrer im Fenster (`app/showcase.cpp`, re-playbook Abschnitt 31, alle Spiele zusammen: `re-playbook/tools/showcase.ps1`). Oben rechts stehen Schritt n von allen und die Zahl der Hilfen, am Ende "fertig, Hilfen: n", bis das Fenster geschlossen wird; Esc beendet.
+Dieselbe Route mit demselben Fahrer im Fenster (`app/showcase.cpp`, re-playbook Abschnitt 31, alle Spiele zusammen: `re-playbook/tools/showcase.ps1`). Oben rechts stehen Schritt n von allen und die Zahl der Hilfen, am Ende "fertig, Hilfen: n" für 10 Sekunden, dann schließt das Fenster selbst (mit `-showcase-hold` bleibt es, ein Abbruch bleibt immer stehen); Esc beendet.
 
 - `-showcase-window` ist das Außenmaß in echten Pixeln. Das Fenster soll den Fokus nicht nehmen, nicht dauerhaft oben liegen, kein Vollbild kennen (Alt+Enter wirkt nicht) und die Maus nicht fangen. Eingaben ändern den Lauf nicht.
 - Belegt am versteckten Fenster (`display_showcase_tile`): Außenmaß, kein `WS_EX_TOPMOST`, Alt+Enter und Mausfang wirkungslos. Nicht geprüft am sichtbaren Fenster: Fokus beim Erscheinen, Lage in der Fensterreihenfolge, Ton.

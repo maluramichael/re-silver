@@ -39,6 +39,7 @@ struct Options {
     bool tile_given = false;
     int speed = 1;
     bool sound = false;
+    bool hold = false;
     bool mute = false;
     std::string shot;
     long long shot_tick = -1;  // ohne: -shot nimmt das Schlussbild
@@ -67,6 +68,8 @@ Options parse_options() {
             o.speed = std::max(1, std::atoi(next().c_str()));
         else if (a == "-showcase-sound")
             o.sound = true;
+        else if (a == "-showcase-hold")
+            o.hold = true;
         else if (a == "-data")
             o.data = next();
         else if (a == "-mute")
@@ -222,17 +225,21 @@ int run_showcase() {
 
     try {
         std::vector<std::string> last;
+        bool ok = true;
         const std::vector<std::string>& sections = playthrough_sections();
         for (size_t i = 0; i < sections.size() && last.empty(); ++i)
-            if (!route.run(sections[i], routes[i]))
+            if (ok = route.run(sections[i], routes[i]); !ok)
                 last = {"Abbruch: " + (route.failure().empty() ? route.error() : route.failure()),
                         "Hilfen: " + std::to_string(route.helps())};
         if (last.empty()) last = {route.finished()};
         for (const std::string& line : last) log_line("Schaufenster: %s (Takt %lld)", line.c_str(), ticks);
         show(last);
         if (!shot_done) take_shot();
-        // Stehen lassen, bis jemand schließt; im Hintergrund sieht niemand zu.
-        while (!background_mode() && !expired() && win.pump_messages()) {
+        // Nach dem Ende kEndHold Sekunden stehen lassen, ein Abbruch oder -showcase-hold bleibt bis zum Schließen; im
+        // Hintergrund sieht niemand zu.
+        const double kEndHold = 10.0, ended = wall();
+        while (!background_mode() && !expired() && (opt.hold || !ok || wall() - ended < kEndHold) &&
+               win.pump_messages()) {
             win.present(screen);
             Sleep(50);
         }

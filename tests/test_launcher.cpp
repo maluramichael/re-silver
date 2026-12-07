@@ -151,10 +151,10 @@ SILVER_TEST(launcher_covers_engine) {
 // Einmal-Schalter (re-playbook Abschnitt 11): gelten für diesen Start, stehen nie in launcher.ini.
 SILVER_TEST(launcher_one_shot_switches) {
     const std::set<std::wstring> expected = {
-        L"-combat-bot",    L"-autopilot",     L"-background",   L"-headless",  L"-input",          L"-shot",
-        L"-shot-at",       L"-quit",          L"-shot-tick",    L"-quit-tick", L"-speed",          L"-load",
-        L"-snapshot",      L"-snapshot-tick", L"-snapshot-dir", L"-showcase",  L"-showcase-sound", L"-showcase-window",
-        L"-showcase-speed"};
+        L"-combat-bot",     L"-autopilot",     L"-background",   L"-headless",  L"-input",          L"-shot",
+        L"-shot-at",        L"-quit",          L"-shot-tick",    L"-quit-tick", L"-speed",          L"-load",
+        L"-snapshot",       L"-snapshot-tick", L"-snapshot-dir", L"-showcase",  L"-showcase-sound", L"-showcase-window",
+        L"-showcase-speed", L"-showcase-hold"};
     std::set<std::wstring> once;
     for (size_t i = 0; i < kDevSwitchCount; ++i)
         if (kDevSwitches[i].once) once.insert(kDevSwitches[i].sw);
