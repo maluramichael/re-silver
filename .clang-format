@@ -17,8 +17,12 @@ IncludeCategories:
   - { Regex: '^<winsock2\.h>', Priority: -3 }
   - { Regex: '^<windows\.h>', Priority: -2 }
   - { Regex: '^<mmsystem\.h>', Priority: -1 }
+  # initguid.h vor dinput.h und Co, sonst fehlen die GUIDs beim Linken.
+  - { Regex: '^<initguid\.h>', Priority: -1 }
   - { Regex: '^<ext/.*\.h>', Priority: 2 }
   - { Regex: '^<.*\.h>', Priority: 1 }
   - { Regex: '^<.*', Priority: 2 }
   - { Regex: '.*', Priority: 3 }
 ReflowComments: true
+# Marken, die Skripte lesen, nie umbrechen (progress.py, check_hooks.py bei Hook-Nachbauten).
+CommentPragmas: '^ (FUNCTION|EXPORT|IWYU pragma):'

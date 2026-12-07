@@ -1,0 +1,3 @@
+# Für Testcode (HANDBUCH.md Abschnitt 26). Vorlage: re-playbook/templates/tests/.clang-tidy.
+InheritParentConfig: true
+Checks: '-bugprone-unchecked-optional-access'

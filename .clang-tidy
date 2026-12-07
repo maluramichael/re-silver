@@ -16,6 +16,9 @@ Checks: >
   -clang-analyzer-valist.*,
   -performance-enum-size,
   -performance-no-int-to-ptr,
+  -performance-inefficient-string-concatenation,
   -clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling
 WarningsAsErrors: '*'
 HeaderFilterRegex: '[\\/](engine|app|launcher|setup|common|tests)[\\/]'
+# MSVC-Header: offsetof ist sonst für clang in static_assert kein konstanter Ausdruck.
+ExtraArgs: ['-D_CRT_USE_BUILTIN_OFFSETOF']

@@ -14,8 +14,10 @@ if(RE_CHECK)
   add_compile_definitions(_WINSOCK_DEPRECATED_NO_WARNINGS)  # v143 unter /WX: C4996 für gethostbyname
   if(RE_CHECK STREQUAL "asan")
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
-    add_compile_options(/fsanitize=address /Zi)
-    add_link_options(/INCREMENTAL:NO /DEBUG)
+    # Nur für C und C++: ml (MASM) bricht an den Schaltern mit A4018 ab.
+    add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/fsanitize=address;/Zi>")
+    # LARGEADDRESSAWARE: x86 mit eingeblendeten Spieldaten geht sonst unter ASan der Adressraum aus.
+    add_link_options(/INCREMENTAL:NO /DEBUG /LARGEADDRESSAWARE)
   elseif(RE_CHECK STREQUAL "leak")
     # Debug-Heap der CRT (common/include/re/leak_check.h). Verträgt sich nicht mit ASan, deshalb ein eigener Build.
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreadedDebug")

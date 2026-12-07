@@ -142,6 +142,8 @@ int main(int argc, char** argv) {
         if (leaked > 0) check(false, std::string(e.name) + ": Speicherleck, " + std::to_string(leaked) + " Byte");
         cases.emplace_back(e.name, g_failures == before);
     }
+    // Ein Lauf, in dem nichts lief, ist kein grüner Lauf (Tippfehler im Filter, Fälle nicht gelinkt).
+    if (cases.empty() && skipped.empty()) check(false, "kein Testfall lief");
     std::printf("%s (%d Fehler, %zu übersprungen)\n", g_failures ? "FEHLGESCHLAGEN" : "BESTANDEN", g_failures,
                 skipped.size());
     if (filter.empty()) write_results(cases, skipped);
