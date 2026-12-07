@@ -2,8 +2,11 @@ Test build. No compiler needed, but you need your own copy of Silver.
 
 ## What's new
 
-- The inventory now looks and works like the original: hero values at the top, map, gold and arrows in their own box, ten columns from orbs to keys over the greyed-out scene.
-- Clicks no longer reach the room behind an open pie menu, inventory or trade screen.
+- The credits screen after the ending: pictures, scrolling text read from your own silver.exe, and music. Esc, Space, Enter or a click skips it.
+- Combat is closer to the original: arrows and thrown weapons fly, spell and ranged damage use the original formulas (the fire demon's fireball hits far less hard), and teleporting enemies teleport.
+- Doors with a lock: your hero walks to the lock and uses the key up there, then a second click goes through.
+- "LEVELUP" flashes after a won boss fight, and equipment taken from your hero for a while survives saving and loading.
+- You can watch the game play itself from a new game to the end: tick "Watch the playthrough" on the launcher's Developer tab.
 
 ## What you need
 

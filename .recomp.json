@@ -15,6 +15,6 @@
   "maintainers": [{ "name": "maluramichael", "link": "https://github.com/maluramichael" }],
   "links": [{ "label": "Website", "url": "https://malura.de/projekte/re-silver" }],
   "help": ["playtesting", "bug reports"],
-  "notes": "Alpha. An automated run plays from a new game to the end credits using player commands, with one scripted heal. Not complete: several boss behaviours and the credits screen are still missing. Includes an installer, a launcher and modern controls next to the original ones.",
+  "notes": "Alpha. An automated run plays from a new game to the end credits using player commands, with one scripted heal. Not complete: several boss behaviours are still missing. Includes an installer, a launcher and modern controls next to the original ones.",
   "tags": ["engine-reimplementation", "rpg"]
 }
