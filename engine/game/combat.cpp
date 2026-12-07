@@ -803,6 +803,8 @@ int CombatSystem::heal(int32_t target, int amount) {
 void CombatSystem::kill(Fighter& f, Actor& a) {
     if (a.dead || boss_survives(f, a)) return;
     a.dead = true;
+    // Zustand 27 = tot (0x47e490); gno/screen6 wartet so auf den Dämon.
+    s_->vars_.set_object_field(a.handle, GameVars::kObject, GameVars::kObjectState, GameVars::kStateDead);
     a.engaged = 0;
     a.follow = 0;
     a.waypoints.clear();
