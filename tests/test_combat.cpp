@@ -1117,3 +1117,57 @@ SILVER_TEST_DATA(combat_target_zones) {
     check(total == 21 && front == total && back == 0,
           fmt("%.0f Zielflächen, %.0f von vorn getroffen, %.0f von hinten", total, front, back));
 }
+
+// Verhaltensart 14 (Karte 3583, Exe 0x469ea0): der Erdflayer in palace/s_room_1 bekommt acht Plätze und springt vor
+// David auf den entferntesten, unterwegs unverwundbar, auch über einen Spielstand. Silver bekommt keine Plätze.
+SILVER_TEST_DATA(combat_teleporting_flayer) {
+    GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("palace/s_room_1", -1, -1);
+    CombatSystem* cs = s.combat();
+    int32_t h = 0;
+    for (int i = 0; i < 300 && !h; ++i) {
+        s.tick();
+        for (const auto& kv : s.actors())
+            if (cs->fighter(kv.first) && cs->fighter(kv.first)->enemy_type == 170) h = kv.first;
+    }
+    check(h != 0, "Erdflayer erscheint");
+    if (!h) return;
+    const std::vector<Vec3> points = cs->fighter(h)->tele_points;
+    check(points.size() == 8, fmt("8 Plätze aus 262 (%.0f)", double(points.size())));
+    if (points.empty()) return;
+    int32_t r = 0;
+    cs->script_call(2, &h, 1, r);  // fn_2: sucht im ganzen Raum
+    int t = 0;
+    for (; t < 3000 && cs->fighter(h)->tele_state != 7; ++t) {
+        cs->heal(s.primary_actor()->handle, 999);
+        s.tick();
+    }
+    check(cs->fighter(h)->tele_state == 7, fmt("springt nach %.0f Takten", t));
+    if (cs->fighter(h)->tele_state != 7) return;
+    DamageInfo d;
+    d.amount = 100000;
+    check(cs->take_damage(h, d).dealt == 0, "im Sprung unverwundbar");
+    const Vec3 to = cs->fighter(h)->tele_to, hero = s.primary_actor()->position;
+    bool farthest = true;
+    for (const Vec3& p : points) farthest = farthest && dist_xz(p, hero) <= dist_xz(to, hero) + 60;
+    check(farthest, "der Platz am weitesten von David");
+    const std::vector<uint8_t> save = save_session(s);
+    GameSession l(data);
+    load_session(l, {save.data(), save.size()});
+    check(l.combat()->fighter(h) && l.combat()->fighter(h)->tele_state == 7 &&
+              l.combat()->fighter(h)->tele_points.size() == 8,
+          "Spielstand mitten im Sprung");
+    for (t = 0; t < 200 && cs->fighter(h)->tele_state != 3; ++t) s.tick(), l.tick();
+    check(cs->fighter(h)->tele_state == 3 && dist_xz(s.actor(h)->position, to) < 80 && t > 10,
+          fmt("steht nach %.0f Takten am neuen Platz", t));
+    check(l.actor(h) && dist_xz(l.actor(h)->position, to) < 80, "nach dem Laden ebenso");
+
+    Arena a(data);
+    const int32_t silver = a.cs->spawn_enemy(159, 0, ahead(a.david(), 200), 0);
+    check(silver != 0, "Silver angelegt");
+    if (!silver) return;
+    a.run(200);
+    check(a.cs->fighter(silver)->tele_points.empty() && a.cs->fighter(silver)->tele_state == 0,
+          "ohne Plätze springt er nicht");
+}

@@ -15,7 +15,7 @@ namespace {
 
 // 2: zweites Leben, 3: angehaltene Gegner (201), 4: Feuerdämon bleibt am Platz, 5: Liste aus, 6: Feuerdämon kämpft, 133
 // läuft
-constexpr uint32_t kCombatStateVersion = 8;  // 7: Fighter::behaviour, 8: Geschosse und Ziel des Schusses
+constexpr uint32_t kCombatStateVersion = 9;  // 7: Fighter::behaviour, 8: Geschosse, Schussziel, 9: Sprünge
 
 class Out {
 public:
@@ -118,6 +118,19 @@ void CombatSystem::write_state(std::vector<uint8_t>& out) const {
         o.f32(s.pos.x), o.f32(s.pos.y), o.f32(s.pos.z);
         o.f32(s.vel.x), o.f32(s.vel.y), o.f32(s.vel.z);
     }
+    // Fassung 9: springende Gegner (nur die mit Plätzen).
+    uint32_t jumpers = 0;
+    for (const auto& kv : fighters_) jumpers += kv.second.tele_points.empty() ? 0u : 1u;
+    o.u32(jumpers);
+    for (const auto& kv : fighters_) {
+        const Fighter& f = kv.second;
+        if (f.tele_points.empty()) continue;
+        o.i32(f.handle), o.i32(f.tele_list), o.i32(f.tele_state), o.i32(f.tele_wait);
+        o.i64(f.tele_since);
+        o.f32(f.tele_to.x), o.f32(f.tele_to.y), o.f32(f.tele_to.z);
+        o.u32(uint32_t(f.tele_points.size()));
+        for (const Vec3& p : f.tele_points) o.f32(p.x), o.f32(p.y), o.f32(p.z);
+    }
 }
 
 void CombatSystem::read_state(ByteView view, bool apply) {
@@ -197,6 +210,18 @@ void CombatSystem::read_state(ByteView view, bool apply) {
             s.start = in.i64();
             s.pos.x = in.f32(), s.pos.y = in.f32(), s.pos.z = in.f32();
             s.vel.x = in.f32(), s.vel.y = in.f32(), s.vel.z = in.f32();
+        }
+    }
+    if (version >= 9) {
+        for (size_t n = in.count(40); n > 0; --n) {
+            const auto it = fighters.find(in.i32());
+            if (it == fighters.end()) throw std::runtime_error("Kampf im Spielstand: Sprung ohne Kämpfer");
+            Fighter& f = it->second;
+            f.tele_list = in.i32(), f.tele_state = in.i32(), f.tele_wait = in.i32();
+            f.tele_since = in.i64();
+            f.tele_to.x = in.f32(), f.tele_to.y = in.f32(), f.tele_to.z = in.f32();
+            f.tele_points.resize(in.count(12));
+            for (Vec3& p : f.tele_points) p.x = in.f32(), p.y = in.f32(), p.z = in.f32();
         }
     }
     if (in.remaining() != 0) throw std::runtime_error("Kampf im Spielstand: Daten hinter dem Zustand");

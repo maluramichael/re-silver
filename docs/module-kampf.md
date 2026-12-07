@@ -318,6 +318,22 @@ Angriffsklick: schwebt das Ziel (der Boden darunter liegt mehr als 100 tiefer) u
 
 Tests `combat_fire_demon`, `combat_attack_around_basin`. Spielstand Version 16 (Kampfzustand 6, Magie 2). Bilder im Ordner der Karte (`daemon-*`).
 
+## Springende Gegner, Art 14 (Karte 3583)
+
+Betrachter (`fbeholdp`), die Flayer, `ffuge`, `fdedqueen` und `fsilver` haben die KI-Art 14 (`chartemp.sct`). Umsetzung `engine/game/combat_teleport.cpp`. Sie ersetzt die eigene KI nicht: die Figur kämpft wie sonst und springt dazwischen.
+
+Belegt an der Exe (GOG 1.23, KI-Funktion `0x469ea0`):
+
+- 262 `set_char_state_param` (`0x4522f0`) schreibt Feld, Wert in den Block eines Moduls. Modul 2, Feld 1 ist die Liste der Sprungplätze, Feld 3 ihre Anzahl. Ohne Liste bleibt die Funktion im Wartezustand 1.
+- **Silver springt nicht über diese Funktion**: `palace/s_throne` setzt für ihn keine Liste. Seine Sprünge macht Skript 19 des Raums selbst (209, 246, 267).
+- Werte aus der Vorlage (`0x452470`): 6 Abstand, 7 Wahrscheinlichkeit in Prozent, 9 Pause zwischen zwei Prüfungen, 11 = 1 mit Animation. Flayer: 1000, 50 %, 50 Takte; `ffuge` 1000, 40 %, 2000; `fdedqueen` 1000, 40 %, 300.
+- Erste Prüfung 60 Takte nach dem ersten Ziel. Ist es näher als der Abstand oder fliegt ein Geschoss auf die Figur zu (`0x489a90`, höchstens 10 Grad daneben), springt sie mit der Wahrscheinlichkeit, wenn sie das Ziel vor sich hat (`0x451c70`, Skalarprodukt über 0,707), sonst dreht sie sich erst hin.
+- Sprung: übrige Module aus, unverwundbar (`0x8800000`), Animation 142, versetzt, Animation 141. Platz ist der, dessen nächster Held am weitesten weg ist (`0x46a550`). Die nächste Prüfung folgt 80 Takte später.
+
+Vermutet oder vereinfacht: der Abstand ist der zwischen den Figuren im Raum; nur Geschosse der Helden zählen; die Exe wartet auch auf das Ende ihres Effekts (Länge nicht ermittelt), hier zählt die Animation, ohne Animation (Betrachter) 20 Takte je Hälfte. Offen: die Effekte der Felder 4 und 5; ob die Menschenanimationen an allen diesen Figuren richtig aussehen (nicht am Bild geprüft).
+
+Spielstand: Kampfzustand 9 (Plätze und Zustand), ältere Stände bleiben lesbar. Test `combat_teleporting_flayer` (`palace/s_room_1`).
+
 ## Ende eines Bosskampfs (308)
 
 308 (`end_boss_fight`, zwölf Raumskripte) blendet nur den Menütext `LEVELUP` ein: x = 328 minus halbe Breite, y = 230, 350 Takte lang, die Farbe wechselt alle 16 Takte (Exe `0x50cd00`, Zeichnen `0x50cd80`, Zähler `0x50d090`). Die Stufe setzt das Skript selbst mit 266. Die deutsche `global.eng` hat keinen Schlüssel `LEVELUP`; die Textsuche (`0x49ebd0`) liefert dann den Platzhalter `common_missing` (aus dem Code abgeleitet, nicht am laufenden Original gesehen). Die Engine zeigt dort `LEVELUP`. Die beiden Farben sind vermutet. Test `combat_level_up_banner`.

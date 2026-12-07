@@ -108,6 +108,13 @@ struct Fighter {
     bool second_life = false;  // apocalypse hat sein zweites Leben verbraucht (combat_boss.cpp)
     int behaviour = 0;         // 83: Verhalten statt dem der Vorlage, hier nur der Eisdrache (combat_boss.cpp)
     int auto_shots = -1;  // Gefährte: Schüsse, die er selbst abgeben darf (F5 bis F8, Handbuch S. 7), -1 unbegrenzt
+    // Springende Gegner (Art 14, combat_teleport.cpp): Plätze aus 262, Zustand der Exe (3 lauert, 6 will springen, 7
+    // verschwindet, 9 taucht auf), Takte bis zur nächsten Prüfung.
+    int32_t tele_list = 0;
+    std::vector<Vec3> tele_points;
+    int tele_state = 0, tele_wait = 0;
+    int64_t tele_since = 0;
+    Vec3 tele_to{};
 };
 
 // Geschossart einer Fernwaffe, Werte der Exe (combat_shots.cpp).
@@ -289,6 +296,12 @@ private:
     void demon_appear(int32_t handle);
     void demon_tick();
     bool demon_untouchable(int32_t handle) const;
+    // Springende Gegner (engine/game/combat_teleport.cpp). Ab Zustand 6 ruht die übrige KI, im Sprung trifft nichts.
+    bool teleporting(const Fighter& f) const;
+    bool teleport_param(Fighter& f, int32_t key, int32_t value);  // 262 mit Modul 2
+    void teleport_tick(Fighter& f, Actor& a);
+    Vec3 teleport_destination(const Fighter& f) const;
+    bool shot_incoming(const Actor& a) const;
     // 133 nach dem Tod eines Endgegners (engine/game/combat_boss.cpp): die übrigen stehenden Gegner sterben.
     void sweep_tick();
     // Endgegner (engine/game/combat_boss.cpp): ai_kind, sonst 0. Während eines Auftritts ist er unverwundbar.

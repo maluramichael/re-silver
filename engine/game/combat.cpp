@@ -837,7 +837,7 @@ void CombatSystem::apply_hit(Fighter& v, Actor& va, int32_t source, const Vec3& 
 
 DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, int amount, int32_t code, bool animate) {
     DamageResult r;
-    if (va.dead || va.gone || va.handle == boss_.handle || demon_untouchable(va.handle)) return r;
+    if (va.dead || va.gone || va.handle == boss_.handle || demon_untouchable(va.handle) || teleporting(v)) return r;
     r.valid = true;
     // Figuren ohne Werte (unsichtbare Gegner) bekommen 1 Lebenspunkt, damit sie besiegbar sind (eigene Regel aus
     // game/damage.h).
@@ -1041,9 +1041,13 @@ void CombatSystem::tick() {
             // Zwischenszene und Dialog: auch die Gefährten kämpfen nicht (Exe 0x45fe60, 0x456e60) und geben die Figur
             // frei, damit Befehlslisten laufen.
             a->engaged = 0;
-        } else if (!f.halted && a->handle != demon_.handle && (f.forced || f.ai) && now >= f.next_think) {
-            think(f, *a);
-            f.next_think = now + kThinkTicks;
+        } else {
+            teleport_tick(f, *a);
+            if (f.tele_state < 6 && !f.halted && a->handle != demon_.handle && (f.forced || f.ai) &&
+                now >= f.next_think) {
+                think(f, *a);
+                f.next_think = now + kThinkTicks;
+            }
         }
         // Abstand im Kampf (eigene Regel): eine kämpfende KI-Figur steht nicht in ihrem Ziel, sie weicht bis auf
         // 70 % der Summe beider Körperradien zurück (Figuren haben sonst keine Kollision, docs/module-kampf.md).
@@ -1141,7 +1145,7 @@ bool CombatSystem::script_call(uint32_t function, const int32_t* args, size_t ar
                 else if (st == combat_state::kDead)
                     result = a->dead ? 1 : 0;
                 else if (st == combat_state::kNormal)
-                    result = !a->dead && f->phase == Phase::Idle ? 1 : 0;
+                    result = !a->dead && f->phase == Phase::Idle && !teleporting(*f) ? 1 : 0;
             }
             return true;
         case 92:  // fn_92 (func_5c)(Figur): Handlung beendet (keine Einmal-Animation, kein Kampfzug), vermutet
@@ -1212,6 +1216,8 @@ bool CombatSystem::script_call(uint32_t function, const int32_t* args, size_t ar
             else
                 ice_dragon_start(*f, *a);
             return true;
+        case 262:  // set_char_state_param(Figur, Modul, Feld, Wert), 0x4522f0: hier nur die Sprungplätze (Modul 2)
+            return fa(f, a) && argc >= 4 && args[1] == 2 && teleport_param(*f, args[2], args[3]);
         case 301:
             if (argc >= 1) demon_appear(args[0]);
             return true;
