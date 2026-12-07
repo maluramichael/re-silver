@@ -78,6 +78,8 @@ SILVER_TEST(setup_self_delete_waits_for_lock) {
     Sleep(4000);
     check(GetFileAttributesW(file.c_str()) != INVALID_FILE_ATTRIBUTES, "gesperrte Datei noch da");
     CloseHandle(h);
-    for (int i = 0; i < 100 && GetFileAttributesW(dir.c_str()) != INVALID_FILE_ATTRIBUTES; ++i) Sleep(100);
+    // Bis zu 60 s: das cmd läuft unter Last (Prüf-Build, ASan) mit niedriger Priorität; im Erfolgsfall endet die
+    // Schleife früh.
+    for (int i = 0; i < 600 && GetFileAttributesW(dir.c_str()) != INVALID_FILE_ATTRIBUTES; ++i) Sleep(100);
     check(GetFileAttributesW(dir.c_str()) == INVALID_FILE_ATTRIBUTES, "Datei und Ordner nach dem Ende der Sperre weg");
 }

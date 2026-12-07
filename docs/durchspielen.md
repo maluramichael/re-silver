@@ -184,3 +184,7 @@ winter/turt Ausgang 1 führt nach winter/inturt. Den Raum gibt es nicht; `levels
 Das Original (belegt, GOG 1.23): `load_scene` (0x4fec80) baut den Pfad der PAK und ruft 0x4fdd40; solange sich die Datei nicht öffnen lässt, steht "Please insert Silver CD" auf dem Schirm, ESC beendet das Programm (0x4a93d0). Die Ausgangslogik (0x4aa560, 0x4ab9c0) prüft das Ziel nicht.
 
 Hier (eigene Regel, weil das Spiel nicht enden soll): fehlt die PAK des Zielraums, bleibt es beim laufenden Raum, noch vor dessen Abschlussskript, mit einer Zeile im Protokoll. Test `game_missing_room`.
+
+## Schaufenster: Leerlauf wird vorgespult
+
+der Autor, 07.12.2026, beim Zuschauen: "hängt bei 45". Der Fahrer wartet an drei Stellen die vollen 12.000 Takte vor einem Ausgang, den die Gegnerregel nie öffnet (zweimal `gno/entrance` Ausgang 3 mit Merker 16, einmal `rain/tavern01`), und nimmt dann den Umweg. Die Wartezeit zu kürzen ändert die Kämpfe danach (David starb in `06_keller`), darum bleibt der Lauf auf den Takt gleich und nur das Schaufenster spult vor, wenn der Held steht, niemand Lebenspunkte verliert, kein Dialog und kein Film läuft (`app/showcase.cpp`). Gemessen bis Takt 33.000: 11.507 Takte vorgespult.

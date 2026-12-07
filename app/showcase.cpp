@@ -14,10 +14,12 @@
 #include "audio/audio_device.h"
 #include "core/file.h"
 #include "core/log.h"
+#include "game/dialog_runner.h"
 #include "game/game_session.h"
 #include "game/input.h"
 #include "game/playthrough.h"
 #include "game/settings.h"
+#include "game/story.h"
 #include "game_view.h"
 #include "gfx/surface.h"
 #include "platform/window.h"
@@ -172,6 +174,25 @@ int run_showcase() {
         if (device) device->stop_all(), device->set_hold(false);
         view.reset_view();
     };
+    // Leerlauf (der Held steht, niemand verliert Lebenspunkte, kein Dialog, kein Film) wird vorgespult: der Fahrer
+    // wartet an manchen Stellen minutenlang (Tür, die erst ein Skript öffnet). Die Takte bleiben dieselben wie im Test,
+    // nur Uhr und Zeichnen fallen weg.
+    constexpr int kIdleAfter = 5 * kTicksPerSecond, kIdleFrame = 30;
+    int idle = 0;
+    long long skipped = 0, health = 0;
+    Vec3 stood;
+    auto idling = [&]() {
+        const Actor* h = session.primary_actor();
+        long long hp = 0;
+        for (const auto& kv : session.actors()) hp += kv.second.hp;
+        const bool still = h && session.input_system() == 1 && !session.dialog().active() &&
+                           session.story().movie().empty() && h->position.x == stood.x && h->position.z == stood.z &&
+                           hp == health;
+        if (h) stood = h->position;
+        health = hp;
+        idle = still ? idle + 1 : 0;
+        return idle > kIdleAfter;
+    };
     // Je Takt ein Bild; die Uhr bremst nur, Rückstand (Laden, Fenster gezogen) wird nicht nachgeholt.
     route.on_tick = [&]() {
         if (!win.pump_messages()) throw Closed();
@@ -179,9 +200,19 @@ int run_showcase() {
         view.follow();
         // Im Hintergrund sieht niemand zu: gezeichnet wird nur das Bild, das aufgenommen wird.
         const bool shot = !shot_done && ticks == opt.shot_tick;
-        if (shot || !background_mode()) show(route.status(total));
+        const bool skip = idling();
+        if (shot || (!background_mode() && (!skip || ticks % kIdleFrame == 0))) {
+            std::vector<std::string> lines = route.status(total);
+            if (skip) lines.push_back("wartet, spult vor");
+            show(lines);
+        }
         if (shot) take_shot();
         if (ticks == opt.quit_tick || expired()) throw Closed();
+        if (skip) {
+            ++skipped;
+            base_tick = ticks, base_time = wall();
+            return;
+        }
         const double ahead = double(ticks - base_tick) / (double(kTicksPerSecond) * opt.speed) - (wall() - base_time);
         if (ahead > 0)
             Sleep(DWORD(ahead * 1000.0));
@@ -206,7 +237,7 @@ int run_showcase() {
             Sleep(50);
         }
     } catch (const Closed&) {
-        log_line("Schaufenster beendet nach %lld Takten", ticks);
+        log_line("Schaufenster beendet nach %lld Takten, davon %lld vorgespult", ticks, skipped);
     }
     return 0;
 }
