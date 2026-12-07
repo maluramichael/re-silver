@@ -22,9 +22,11 @@ $TestArgs = @("{data}")                # silver_test.exe <spielordner> [filter] 
 $BackgroundEnv = "SILVER_BACKGROUND"   # Abschnitt 18
 $CmakeArgs = @()
 $DataEnv = ""                          # eigener Testrahmen: Spielordner als Umgebungsvariable (nur mit -Full gesetzt)
-$BuildTarget = ""                      # nur dieses Ziel bauen (z. B. das Testprogramm), leer = alles
+$BuildTarget = @()                     # nur dieses Ziel bauen (z. B. das Testprogramm), leer = alles
 $AsanOptions = ""                      # z. B. "quarantine_size_mb=32"; nie continue_on_error=1 (endet mit 0)
 $TidySkip = ""                         # Muster für Dateien ohne Lint (Hook-Nachbauten), z. B. "^src/.*/game/"
+$TestEnv = @{ SILVER_TEST_MEM_MB = "3072" }   # ASan mit Spieldaten braucht mehr (-Full)
+$BuildLock = ""                        # Mutex von tools/build.ps1, z. B. "Global\SPIEL-build"
 
 $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
@@ -66,17 +68,30 @@ function Initialize-Build([string]$mode) {
 function Invoke-Tests([string]$mode) {
 	$dir = Initialize-Build $mode
 	# Höchstens zwei schwere Builds gleichzeitig auf dem Rechner (HANDBUCH.md Abschnitt 1).
+	# Nie unbegrenzt warten: wer eine Sperre nie freigibt, hinge sonst den Hook für immer.
+	$mutex = $null; $locked = $false
+	if ($BuildLock) {
+		$mutex = [System.Threading.Mutex]::new($false, $BuildLock)
+		try { $locked = $mutex.WaitOne(300000) } catch [System.Threading.AbandonedMutexException] { $locked = $true }
+		if (-not $locked) { Write-Host "Build-Sperre $BuildLock nach 5 min noch belegt, baue trotzdem" }
+	}
 	$gate = [System.Threading.Semaphore]::new(2, 2, "re-build")
-	$null = $gate.WaitOne()
+	$gated = $gate.WaitOne(1800000)
+	if (-not $gated) { Write-Host "nach 30 min noch zwei andere Builds, baue trotzdem" }
 	# -k 0: alle Fehler eines Laufs zeigen, nicht nur den ersten.
-	$target = if ($BuildTarget) { @("--target", $BuildTarget) } else { @() }
+	$target = if (@($BuildTarget).Count) { @("--target") + @($BuildTarget) } else { @() }
 	try { & $script:cmakeExe --build $dir -j 4 @target -- -k 0 | Out-Host; $built = $LASTEXITCODE }
-	finally { $null = $gate.Release(); $gate.Dispose() }
+	finally {
+		if ($gated) { $null = $gate.Release() }; $gate.Dispose()
+		if ($locked) { $mutex.ReleaseMutex() }; if ($mutex) { $mutex.Dispose() }
+	}
 	if ($built -ne 0) { throw "Build ($mode) fehlgeschlagen" }
 	Set-Item "env:$BackgroundEnv" "1"
 	# Ohne -Full (Pre-Push) ein leerer Ordner: die Daten-Fälle unter ASan wären bei jedem Push zu viel Last.
 	$data = $DataDir
 	if (-not $Full) { $data = ".local/build-check/ohne-daten"; New-Item -ItemType Directory -Force $data | Out-Null }
+	foreach ($name in $TestEnv.Keys) { Set-Item "env:$name" $TestEnv[$name] }
+	foreach ($exe in @($TestExe)) {
 	$watch = [Diagnostics.Stopwatch]::StartNew()
 	# Fremde ASAN_OPTIONS nie übernehmen: continue_on_error=1 listet Funde und endet trotzdem mit 0.
 	Remove-Item env:ASAN_OPTIONS -ErrorAction SilentlyContinue
@@ -84,9 +99,9 @@ function Invoke-Tests([string]$mode) {
 	# Ohne -Full fehlt die Variable ganz: so werden Daten-Fälle übersprungen statt an einem leeren Ordner zu scheitern.
 	if ($DataEnv) {
 		Remove-Item "env:$DataEnv" -ErrorAction SilentlyContinue
-		if ($Full) { Set-Item "env:$DataEnv" ([IO.Path]::GetFullPath($DataDir, $repo)) }
+		if ($Full -and (Test-Path $DataDir)) { Set-Item "env:$DataEnv" ([IO.Path]::GetFullPath($DataDir, $repo)) }
 	}
-	& (Join-Path $repo ($TestExe -f $mode)) @($TestArgs | ForEach-Object { $_.Replace("{data}", $data) }) | Tee-Object -Variable output | Out-Host
+	& (Join-Path $repo ($exe -f $mode)) @($TestArgs | ForEach-Object { $_.Replace("{data}", $data) }) | Tee-Object -Variable output | Out-Host
 	$code = $LASTEXITCODE
 	Write-Host ("Tests ($mode): {0:n0} s" -f $watch.Elapsed.TotalSeconds)
 	if ($code -ne 0) { throw "Tests ($mode) fehlgeschlagen, Exitcode $code" }
@@ -95,6 +110,7 @@ function Invoke-Tests([string]$mode) {
 		$m = $output | Select-String '^leaks: (\d+) bytes in (\d+) measurements' | Select-Object -Last 1
 		if (-not $m -or [long]$m.Matches[0].Groups[2].Value -eq 0) { throw "Leckprüfung hat nichts gemessen: das Testprogramm muss jeden Fall über re::leaked_bytes laufen lassen (HANDBUCH.md Abschnitt 26)" }
 		if ([long]$m.Matches[0].Groups[1].Value -gt 0) { throw "Leckprüfung: $($m.Matches[0].Groups[1].Value) Byte liegen geblieben" }
+	}
 	}
 }
 

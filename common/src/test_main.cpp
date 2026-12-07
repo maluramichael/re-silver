@@ -3,6 +3,7 @@
 // eine Kopie: nicht dort ändern, sondern hier, und mit tools/sync-common.ps1 holen.
 // <spiel>_test.exe [spielordner] [filter]: führt alle registrierten Fälle aus (optional nur Namen mit filter).
 // Ohne Filter schreibt der Lauf test-results.json neben die Exe (Grundlage für tools/progress.py).
+// Hängt ein Fall länger als <SPIEL>_TEST_TIMEOUT_S Sekunden (Vorgabe 1800, 0 aus), endet der Prozess mit 124.
 // Der Prozess begrenzt zuerst seinen Speicher und läuft immer im Hintergrundmodus. Im Debug-Build (RE_CHECK=leak)
 // läuft jeder Fall zweimal, und was beim zweiten Lauf liegen bleibt, ist ein Fehler.
 // Projektangaben als Definitionen (CMake re_test_main): RE_TEST_NAME ("SACRED"), RE_TEST_DATA_FILE (Pflichtdatei
@@ -92,6 +93,25 @@ void quiet_crt() {
 #endif
 }
 
+// Zeitgrenze je Fall (aus re-nfsu; ein hängender Test hat dort einmal 9 Stunden blockiert). Die letzte Zeile
+// "== <fall>" nennt den Schuldigen.
+void CALLBACK time_up(void*, BOOLEAN) {
+    std::fputs("FAIL Zeitgrenze überschritten\n", stdout);
+    std::fflush(stdout);
+    TerminateProcess(GetCurrentProcess(), 124);
+}
+
+unsigned long timeout_ms() {
+    char value[32];
+    const DWORD n = GetEnvironmentVariableA(RE_TEST_NAME "_TEST_TIMEOUT_S", value, sizeof(value));
+    const unsigned long seconds = n > 0 && n < sizeof(value) ? std::strtoul(value, nullptr, 10) : 1800;
+    return seconds > 4000000 ? 4000000000UL : seconds * 1000;
+}
+
+bool exists(const char* path) {
+    return GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES;
+}
+
 void run_case(const Entry& e, const std::string& game) {
     try {
         e.fn(game);
@@ -129,17 +149,22 @@ int main(int argc, char** argv) {
     if (filter.empty()) std::remove(results_path().c_str());
     std::vector<std::pair<std::string, bool>> cases;
     std::vector<std::string> skipped;
+    const unsigned long limit = timeout_ms();
     for (const Entry& e : registry()) {
         if (!filter.empty() && std::string(e.name).find(filter) == std::string::npos) continue;
-        if (e.needs_data && !have_data) {
-            std::printf("== %s (übersprungen, braucht Spieldaten)\n", e.name);
+        if ((e.needs_data && !have_data) || (e.needs_path && !exists(e.needs_path))) {
+            std::printf("== %s (übersprungen, braucht %s)\n", e.name, e.needs_path ? e.needs_path : "Spieldaten");
             skipped.emplace_back(e.name);
             continue;
         }
         std::printf("== %s\n", e.name);
+        std::fflush(stdout);
+        HANDLE timer = nullptr;
+        if (limit) CreateTimerQueueTimer(&timer, nullptr, time_up, nullptr, limit, 0, WT_EXECUTEONLYONCE);
         const int before = g_failures;
         const long long leaked = re::leaked_bytes([&] { run_case(e, game); });
         if (leaked > 0) check(false, std::string(e.name) + ": Speicherleck, " + std::to_string(leaked) + " Byte");
+        if (timer) DeleteTimerQueueTimer(nullptr, timer, nullptr);
         cases.emplace_back(e.name, g_failures == before);
     }
     // Ein Lauf, in dem nichts lief, ist kein grüner Lauf (Tippfehler im Filter, Fälle nicht gelinkt).

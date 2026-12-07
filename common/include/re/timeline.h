@@ -8,6 +8,7 @@
 // Tonausgang, der seinen Startpunkt beim ersten Bild merkt und nach dem Überspringen Minuten zu spät spielt.
 #pragma once
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <utility>
@@ -15,8 +16,14 @@
 
 namespace re {
 
+// Warum gesprungen wird. Beim Szenenwechsel richtet sich der Ton neu aus (was die neue Szene schon gestartet hat,
+// bleibt), nur beim Laden wird verworfen (re-stta: sonst ginge ein beim Anlegen gestarteter Dialog verloren).
+enum class Jump { Scene, Load, Skip };
+
 class Timeline {
 public:
+    using ListenerId = std::size_t;
+
     explicit Timeline(double hz, int max_catch_up = 4) : hz_(hz), max_catch_up_(max_catch_up) {}
 
     // Wie viele Logikschritte nach elapsed Sekunden echter Zeit fällig sind. Hängt die Schleife länger, wird nicht
@@ -41,14 +48,27 @@ public:
     double hz() const { return hz_; }
     double seconds() const { return static_cast<double>(tick_) / hz_; }
 
-    void on_jump(std::function<void(const Timeline&)> listener) { listeners_.push_back(std::move(listener)); }
+    // Wer kürzer lebt als die Zeitquelle, meldet sich wieder ab (JumpSubscription).
+    ListenerId on_jump(std::function<void(const Timeline&)> listener) {
+        listeners_.emplace_back(++last_id_, std::move(listener));
+        return last_id_;
+    }
+    void remove_listener(ListenerId id) {
+        for (std::size_t i = 0; i < listeners_.size(); ++i)
+            if (listeners_[i].first == id) {
+                listeners_.erase(listeners_.begin() + static_cast<std::ptrdiff_t>(i));
+                return;
+            }
+    }
+    Jump why() const { return why_; }  // Grund des letzten Sprungs
 
     // Laden, Überspringen, Szenenwechsel: neuer Stand, angesammelte Zeit verfällt, alle richten sich neu aus.
     // Führt das Spiel seinen eigenen Zähler (er springt mit jedem Spielstand), gibt es ihn hier herein.
-    void jump(std::uint64_t tick) {
+    void jump(std::uint64_t tick, Jump why = Jump::Scene) {
         tick_ = tick;
+        why_ = why;
         pending_ = 0;
-        for (const auto& listener : listeners_) listener(*this);
+        for (const auto& listener : listeners_) listener.second(*this);
     }
 
 private:
@@ -56,7 +76,23 @@ private:
     double pending_ = 0;
     int max_catch_up_;
     std::uint64_t tick_ = 0;
-    std::vector<std::function<void(const Timeline&)>> listeners_;
+    ListenerId last_id_ = 0;
+    Jump why_ = Jump::Scene;
+    std::vector<std::pair<ListenerId, std::function<void(const Timeline&)>>> listeners_;
+};
+
+// Anmeldung, die sich mit ihrem Besitzer abmeldet. Muss vor der Timeline enden.
+class JumpSubscription {
+public:
+    JumpSubscription(Timeline& timeline, std::function<void(const Timeline&)> listener)
+        : timeline_(timeline), id_(timeline.on_jump(std::move(listener))) {}
+    ~JumpSubscription() { timeline_.remove_listener(id_); }
+    JumpSubscription(const JumpSubscription&) = delete;
+    JumpSubscription& operator=(const JumpSubscription&) = delete;
+
+private:
+    Timeline& timeline_;
+    Timeline::ListenerId id_;
 };
 
 }  // namespace re

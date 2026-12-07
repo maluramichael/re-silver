@@ -19,6 +19,7 @@ Checks: >
   -performance-inefficient-string-concatenation,
   -clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling
 WarningsAsErrors: '*'
+# Die Ordnerliste muss zum Projekt passen, wie $Folders in tools/check.ps1.
 HeaderFilterRegex: '[\\/](engine|app|launcher|setup|common|tests)[\\/]'
 # MSVC-Header: offsetof ist sonst für clang in static_assert kein konstanter Ausdruck.
 ExtraArgs: ['-D_CRT_USE_BUILTIN_OFFSETOF']
