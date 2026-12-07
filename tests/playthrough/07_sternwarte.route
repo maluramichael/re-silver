@@ -1,0 +1,7 @@
+# Sternwarte: Platz am Hebel (Klickfläche 18), Film BOAT2, zurück ins Rebellenlager, Aufbruch nach Rain.
+free
+zone 18
+room haven/h_camptp 9000
+room rain/rain_loc 20000
+free
+look
