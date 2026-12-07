@@ -67,6 +67,7 @@ struct Actor {
     bool running = false;  // set_char_running / set_char_walking, Klick: Doppelklick
     ActorState state = ActorState::Standing;
     int pending_exit = -1;       // läuft zu diesem Ausgang und geht hindurch
+    int pending_unlock = -1;     // läuft ans Schloss dieses Ausgangs und schließt dort auf (jeder neue Weg: -1)
     int32_t follow = 0;          // Kennung der Figur, der sie folgt (char_follow_char), 0 keine
     std::vector<int> waypoints;  // Indizes in die Wegpunktliste des Raums (add_waypoint_to_char)
     size_t waypoint_index = 0;

@@ -142,6 +142,7 @@ public:
     static constexpr int32_t kChestOpening = 11, kChestSpilling = 12, kChestClosed = 14, kChestOpen = 15;
     static constexpr int32_t kChestLocked = 0x1000;
     static constexpr int32_t kChestLockedSound = 102;  // Satz 0
+    static constexpr int32_t kUnlockSound = 227;       // Satz 0, Tür aufgeschlossen (0x4aa340)
     static constexpr int32_t kRingOfSight = 56;        // Wort 13 der item_table
     // Truhe mit Inhalt, die noch niemand geöffnet hat.
     bool chest_closed(const GameSession& s, int32_t chest) const;
@@ -155,9 +156,10 @@ public:
     int32_t pending_loot() const { return pending_chest_; }
     // Schlösser: Schlüssel des Ausgangs (door_key.sct), nullptr ohne Schloss.
     const DoorKey* lock_of(const GameSession& s, int exit) const;
-    // Schließt auf, wenn die Gruppe den Schlüssel hat und der Satz das Aufschließen per Klick erlaubt (Merker Bit 0);
-    // der Schlüssel bleibt (Begründung in der .cpp). true = offen.
-    bool try_unlock(GameSession& s, int exit) override;
+    // unlock_point: die Gruppe hat den Schlüssel und der Satz erlaubt das Aufschließen per Klick (Merker Bit 0).
+    // unlock: der Held steht am Schloss, die Tür geht auf und der Schlüssel ist verbraucht.
+    bool unlock_point(GameSession& s, int exit, Vec3& at) override;
+    void unlock(GameSession& s, int32_t hero, int exit) override;
     // Handel
     int32_t trader_near(const GameSession& s, float radius = 600.0f) const;
     TradeRequest trade_request(const GameSession& s, int32_t trader) const;

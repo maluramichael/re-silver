@@ -295,13 +295,14 @@ bool Playthrough::leave(int exit, int max) {
             if (shut) attack_blocker();
             const Actor* h = s.primary_actor();
             calm = free_now() ? calm + 1 : 0;
-            // Verschlossen (erst ohne Gegner): der erste Klick schließt auf, der nächste führt durch.
+            // Verschlossen (erst ohne Gegner): der erste Klick führt ans Schloss, der nächste durch die Tür.
             const bool lock = items_.exit_locked(s, exit) && (s.door_flags(exit) & GameVars::kDoorOpen);
             if (lock) {
                 const DoorKey* k = items_.lock_of(s, exit);
                 if (!k || !(k->flag & 1) || !party_item(k->item, nullptr)) return no_key = true;
             }
-            if (h && calm > 5 && h->pending_exit != exit && (lock || !s.exit_blocked(exit))) {
+            const bool unlocking = h && h->pending_unlock == exit && h->moving();
+            if (h && calm > 5 && h->pending_exit != exit && !unlocking && (lock || !s.exit_blocked(exit))) {
                 s.submit(Command::use_exit(exit, true));
                 calm = 0;
             }
@@ -529,7 +530,12 @@ bool Playthrough::command(const std::string& line) {
         until([&] { return (s.door_flags(n) & GameVars::kDoorOpen) != 0; }, 100);
         s.submit(Command::use_exit(n, true));
         tick();
-        return true;
+        return until(  // an einem Schloss: warten, bis der Held dort aufgeschlossen hat
+            [&] {
+                const Actor* h = s.primary_actor();
+                return !h || h->pending_unlock < 0 || !h->moving();
+            },
+            900);
     }
     if (verb == "walk") {
         if (!until_free()) return false;

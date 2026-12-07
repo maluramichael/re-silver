@@ -312,6 +312,7 @@ void GameSession::use_teleport(Actor& a, Vec3 before) {
         t.next = uint32_t((t.next + 1) % t.targets.size());
         a.path.clear();
         a.path_index = 0;
+        a.pending_unlock = -1;
         a.move_dir_active = false;
         return;
     }
@@ -327,6 +328,7 @@ bool GameSession::walk_to(Actor& a, const Vec3& target, bool straight) {
     a.path_index = 0;
     a.fly = straight;
     a.one_shot = false;
+    a.pending_unlock = -1;  // jeder neue Gehauftrag ersetzt den Befehl 6 der Exe (0x4b17d0 schreibt 1 darüber)
     if (straight || !room_ || room_->mesh.empty()) {
         a.path.push_back(target);
         return true;
@@ -343,6 +345,11 @@ void GameSession::finish_path(Actor& a) {
     a.path.clear();
     a.path_index = 0;
     a.fly = false;
+    if (a.pending_unlock >= 0) {  // am Schloss angekommen (belegt, 0x480cd0 -> 0x4aa340)
+        const int e = a.pending_unlock;
+        a.pending_unlock = -1;
+        sinks_.items->unlock(*this, a.handle, e);
+    }
     if (a.pending_exit >= 0) {
         const int e = a.pending_exit;
         a.pending_exit = -1;
@@ -390,7 +397,8 @@ void GameSession::update_actor(Actor& a) {
         // folgenden Großvater die Treppe hinauf und wartet auf ihn, während David unten stehen bleibt).
     } else if (a.engaged) {
         // Im Kampf führt CombatSystem die Figur (annähern, zurückweichen): kein Folgen, keine Streife.
-    } else if (a.hero && !party_.empty() && a.handle != party_[size_t(primary_)].handle && a.pending_exit < 0) {
+    } else if (a.hero && !party_.empty() && a.handle != party_[size_t(primary_)].handle && a.pending_exit < 0 &&
+               (a.pending_unlock < 0 || a.path.empty())) {
         lead = actor(party_[size_t(primary_)].handle);
         int slot = 1;
         for (size_t i = 0; i < party_.size(); ++i)
@@ -484,6 +492,7 @@ void GameSession::apply(const Command& c) {
         case Command::Kind::MoveDir:
             if (!p) break;
             p->pending_exit = -1;
+            p->pending_unlock = -1;
             p->path.clear();
             p->path_index = 0;
             p->running = c.run;
@@ -495,6 +504,7 @@ void GameSession::apply(const Command& c) {
             p->path.clear();
             p->path_index = 0;
             p->pending_exit = -1;
+            p->pending_unlock = -1;
             break;
         case Command::Kind::UseExit: {
             if (!p || !room_) break;
@@ -503,12 +513,15 @@ void GameSession::apply(const Command& c) {
             // Auch der Klick auf eine gesperrte Tür zählt (belegt, 0x4aa560): gno/screen3 lässt dann den Wächter
             // sprechen, rain/wiztower beginnt mit dem Horn.
             vars_.set_global(GameVars::kClickedDoor, c.exit);
-            // Verschlossen: der Klick schließt nur auf, der Held geht ans Schloss (belegt, 0x4aa560, 0x4fe110).
-            // Durch die Tür führt erst der nächste Klick; dazwischen läuft das Raumskript (verdante/firetree Skript 3).
-            if (sinks_.items->exit_locked(*this, c.exit) && sinks_.items->try_unlock(*this, c.exit)) {
+            // Verschlossen: der Held geht ans Schloss und schließt erst dort auf (belegt, 0x4aa560, 0x4fe110). Durch
+            // die Tür führt erst der nächste Klick; dazwischen läuft das Raumskript (verdante/firetree Skript 3).
+            // Die Exe nimmt den ersten gewählten Helden mit Schlüssel, hier geht der primäre (eigene Regel).
+            Vec3 lock;
+            if (sinks_.items->unlock_point(*this, c.exit, lock)) {
                 p->running = c.run;
-                if (!walk_to(*p, e->walk_to)) walk_to(*p, e->walk_to, true);
                 p->pending_exit = -1;
+                if (!walk_to(*p, lock)) walk_to(*p, lock, true);
+                p->pending_unlock = c.exit;
                 break;
             }
             if (exit_blocked(c.exit)) {
@@ -689,6 +702,7 @@ void GameSession::place_party(int arrival_exit) {
         a->path.clear();
         a->path_index = 0;
         a->pending_exit = -1;
+        a->pending_unlock = -1;
         a->one_shot = false;
         a->move_dir_active = false;
         Vec3 p = start;
@@ -722,6 +736,7 @@ void GameSession::place_party_at(const Vec3& pos) {
         a->path.clear();
         a->path_index = 0;
         a->pending_exit = -1;
+        a->pending_unlock = -1;
         a->one_shot = false;
         a->move_dir_active = false;
         Vec3 p = start;

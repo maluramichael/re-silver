@@ -575,7 +575,8 @@ SILVER_TEST_DATA(items_story_at_doors_and_scenery) {
         w.items.give("david", 99);
         for (int i = 0; i < 30; ++i) w.s.tick();
         check(w.items.exit_locked(w.s, 0) && w.s.exit_blocked(0), "rain/wiztower Ausgang 0 ist verschlossen");
-        check(!w.items.try_unlock(w.s, 0), "Merker 0: der Klick allein schließt auch mit Horn nicht auf");
+        Vec3 at;
+        check(!w.items.unlock_point(w.s, 0, at), "Merker 0: der Klick allein schließt auch mit Horn nicht auf");
         w.s.submit(Command::use_exit(0, true));
         for (int i = 0; i < 900 && w.items.exit_locked(w.s, 0); ++i) w.s.tick();
         check(!w.items.exit_locked(w.s, 0), "nach dem Horn ist die Tür offen");
@@ -664,15 +665,18 @@ SILVER_TEST_DATA(items_stand_without_loop) {
         check(lib.get(n).stand_loop, std::string(n) + ": Stehen läuft als Schleife");
 }
 
-// Schlüssel öffnet Ausgang (door_key.sct): gno/screen3 Ausgang 1 braucht den Silberschlüssel.
+// Schlüssel öffnet Ausgang (door_key.sct): gno/screen3 Ausgang 1 braucht den Silberschlüssel. Der Klick führt den
+// Helden ans Schloss, erst dort geht die Tür auf und der Schlüssel ist weg (Exe 0x4fe110, 0x4aa340); durch die Tür
+// führt erst der nächste Klick.
 SILVER_TEST_DATA(items_key_opens_exit) {
     // Ohne Schlüssel: Ausgang 1 bleibt zu.
     {
         World w(game_dir);
         w.s.start_in("gno/screen3");
         wait_doors(w.s);
+        Vec3 at;
         check(w.items.exit_locked(w.s, 1) && w.s.exit_blocked(1), "gno/screen3 Ausgang 1 ist verschlossen");
-        check(!w.items.try_unlock(w.s, 1), "ohne Schlüssel: bleibt zu");
+        check(!w.items.unlock_point(w.s, 1, at), "ohne Schlüssel: bleibt zu");
         w.s.submit(Command::use_exit(1, true));
         for (int t = 0; t < 200; ++t) w.s.tick();
         check(w.s.room().name == "gno/screen3", "Klick auf die verschlossene Tür: kein Raumwechsel");
@@ -687,24 +691,45 @@ SILVER_TEST_DATA(items_key_opens_exit) {
     if (!e) return;
     const std::string target = e->target;      // e gehört zum Raum und ist nach dem Wechsel ungültig
     for (int t = 0; t < 120; ++t) w.s.tick();  // Szene mit dem Wächter (Dialog gilt ohne Oberfläche als beendet)
-    check(w.items.exit_locked(w.s, 1), "vor dem Klick verschlossen");
-    check(w.items.try_unlock(w.s, 1), "mit Silberschlüssel: aufgeschlossen");
-    check(!w.items.exit_locked(w.s, 1) && !w.s.exit_blocked(1), "Ausgang 1 offen");
-    check(w.items.party_has(w.s, 57), "Schlüssel bleibt im Rucksack (screen3 fragt ihn bei jedem Betreten)");
     const std::string before = w.s.room().name;
+    Vec3 lock;
+    check(w.items.unlock_point(w.s, 1, lock) && lock.x == 238 && lock.y == 625 && lock.z == 5701,
+          "Schloss bei 238/625/5701 (door_key.sct)");
     w.s.submit(Command::use_exit(1, true));
+    w.s.tick();
+    check(w.items.exit_locked(w.s, 1) && w.david().pending_unlock == 1 && w.david().moving(),
+          "nach dem Klick noch verschlossen, David ist unterwegs");
+    const std::vector<uint8_t> walking = save_session(w.s);
     int t = 0;
-    for (; t < 1200 && w.s.room().name == before; ++t) w.s.tick();
+    for (; t < 600 && w.items.exit_locked(w.s, 1); ++t) w.s.tick();
+    check(!w.items.exit_locked(w.s, 1) && !w.s.exit_blocked(1), fmt("am Schloss aufgeschlossen nach %.0f Takten", t));
+    check(dist_xz(w.david().position, lock) < 40,
+          fmt("David steht am Schloss (%.0f)", dist_xz(w.david().position, lock)));
+    check(!w.items.party_has(w.s, 57), "der Schlüssel ist verbraucht");
+    check(std::count(w.sounds.played.begin(), w.sounds.played.end(), std::make_pair(0, 227)) == 1, "Ton 227");
+    for (int i = 0; i < 200; ++i) w.s.tick();
+    check(w.s.room().name == before, "der Klick, der aufschließt, führt nicht durch");
+    w.s.submit(Command::use_exit(1, true));
+    for (t = 0; t < 1200 && w.s.room().name == before; ++t) w.s.tick();
     check(w.s.room().name == target, "durch den aufgeschlossenen Ausgang nach " + target + fmt(" in %.0f Takten", t));
 
-    // Der Klick selbst schließt nur auf, durch die Tür führt erst der nächste (0x4aa560, 0x4fe110).
+    // Spielstand mitten auf dem Weg ans Schloss: der Auftrag läuft weiter.
+    load_session(w.s, {walking.data(), walking.size()});
+    check(w.items.exit_locked(w.s, 1) && w.items.party_has(w.s, 57), "geladen: noch zu, Schlüssel da");
+    for (t = 0; t < 600 && w.items.exit_locked(w.s, 1); ++t) w.s.tick();
+    check(!w.items.exit_locked(w.s, 1), "geladen: David schließt am Ziel auf");
+
+    // Ein anderer Gehbefehl bricht den Auftrag ab.
     World c(game_dir);
     c.items.give("david", 57);
     c.s.start_in("gno/screen3");
     for (int i = 0; i < 120; ++i) c.s.tick();
+    const Vec3 from = c.david().position;
     c.s.submit(Command::use_exit(1, true));
+    c.s.tick();
+    c.s.submit(Command::move_to(from, true));
     for (int i = 0; i < 600; ++i) c.s.tick();
-    check(!c.items.exit_locked(c.s, 1) && c.s.room().name == before, "erster Klick: aufgeschlossen, kein Raumwechsel");
+    check(c.items.exit_locked(c.s, 1) && c.items.party_has(c.s, 57), "umgekehrt: die Tür bleibt zu");
 }
 
 // Alle festen Gegenstandsnummern aus allen Raumskripten und Gegnereinträgen sind erzeugbar: Eintrag in item_table,
@@ -900,7 +925,7 @@ SILVER_TEST_DATA(items_state_roundtrip) {
     w.items.use(w.s, d, w.api.create_item(16));
     w.api.add_item_to_char(d, 57, 0, 0);
     wait_doors(w.s);
-    w.items.try_unlock(w.s, 1);
+    w.items.unlock(w.s, d, 1);
     w.items.give("david", ItemSystem::kGold, 77);
     w.items.give("david", ItemSystem::kQuiver);
     w.items.drop(w.s, w.items.give("david", 41, 2), w.david().position);

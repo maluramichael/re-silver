@@ -13,7 +13,7 @@ SILVER_BACKGROUND=1 .local/bin/silver_test.exe "C:/GOG Games/Silver" playthrough
 - Routenfahrer `engine/game/playthrough.{h,cpp}`, Test `tests/test_playthrough.cpp`, Route je Abschnitt in `tests/playthrough/NN_name.route` (der Test liest sie zur Laufzeit, Änderungen an der Route brauchen für ihn keinen Neubau). Neue Befehle stehen in `Playthrough::command`, neue Abschnitte in `playthrough_sections`.
 - Nach jedem Abschnitt liegt ein Spielstand in `.local/playthrough/NN_name.sav`, der Test lädt ihn gleich wieder. Das Protokoll der Engine steht in `.local/playthrough/playthrough.log`.
 - `SILVER_PLAY_FROM=<abschnitt>` beginnt beim Spielstand davor, `SILVER_PLAY_TO=<abschnitt>` hört dort auf.
-- `load <abschnitt>` in einer Route macht beim Spielstand jenes Abschnitts weiter (Zweig), `cast <kugel> <figur>` zaubert auf alle passenden Figuren, `door <n>` schließt wie ein Klick mit dem Schlüssel im Rucksack auf.
+- `load <abschnitt>` in einer Route macht beim Spielstand jenes Abschnitts weiter (Zweig), `cast <kugel> <figur>` zaubert auf alle passenden Figuren, `door <n>` klickt den Ausgang an; an einem Schloss wartet der Fahrer, bis der Held dort aufgeschlossen hat.
 - Der Befehl `look` in der Route gibt Figuren, Ausgänge, Klickflächen, Rucksack und nicht umgesetzte Skriptfunktionen aus, bei einem Hänger passiert das von selbst.
 
 ## Zusehen (Schaufenster, Karte #3551)
@@ -150,7 +150,6 @@ Vermutet oder vereinfacht: Aussehen des Blitzes (Zacken, Farben); die Exe stellt
 
 ## Offen
 
-- Aufschließen: die Exe lässt den Helden erst ans Schloss gehen und den Schlüssel benutzen (0x4fe110, Befehl 6), hier ist die Tür sofort offen und der Held geht hin.
 - Geschosse: Pfeile gibt es nicht als fliegende Dinge, ein Schuss auf eine Zielfläche zählt sofort. Die Exe prüft die Vorderseite der Fläche und bricht an der ersten getroffenen Fläche ab, hier zählen nur Klickflächen der Art 18 bis 25, von beiden Seiten.
 - 52: ob ein Raum eine mit 52 gemerkte Figur (meist der Chronist) beim Wiederkommen selbst noch einmal anlegt, ist nicht geprüft.
 - Gold: für die Überfahrt (Schritt 24) reicht das Gold des Laufs erst mit der Truhe in chains/room3.

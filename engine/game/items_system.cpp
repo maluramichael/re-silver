@@ -694,22 +694,33 @@ bool ItemSystem::exit_locked(const GameSession& s, int exit) const {
     return state_.unlocked.count(lock_room_key(s.room().name, exit)) == 0;
 }
 
-bool ItemSystem::try_unlock(GameSession& s, int exit) {
-    if (!exit_locked(s, exit)) return lock_of(s, exit) != nullptr;
+bool ItemSystem::unlock_point(GameSession& s, int exit, Vec3& at) {
+    if (!exit_locked(s, exit)) return false;
     // Aufschließen nur an einem Ausgang, der führen darf (Merker 2 ohne 4, 0x4aa560): im Kampf nicht.
     const int32_t flags = s.door_flags(exit);
     if (!(flags & GameVars::kDoorOpen) || (flags & GameVars::kDoorBlocked)) return false;
     const DoorKey* k = lock_of(s, exit);
     // Merker 0 (rain/wiztower Zauberhorn): der Klick schließt nicht auf, das macht das Raumskript (belegt, 0x4fe110).
     if (!k || !(k->flag & 1) || !party_item_of_type(s, k->item)) return false;
-    // Der Schlüssel bleibt im Rucksack: gno/screen3 fragt bei jedem Betreten create_item(57) und öffnet die Tür nur
-    // dann (Skript 14 und 11); wäre er verbraucht, käme beim Wiederkommen der Hinweis des Wächters (Skript 12).
+    at = k->pos;
+    return true;
+}
+
+// Belegt (0x4aa340): Merker 0 der Tür weg, der Schlüssel wird aus dem Inventar genommen und gelöscht (0x4f4d70),
+// Leuchten an der Tür und Ton 227 aus Satz 0. gno/screen3 fragt create_item(57) nur, bis die Tür einmal offen war
+// (Raumzustand 2), der verbrauchte Schlüssel fehlt dort also nicht.
+void ItemSystem::unlock(GameSession& s, int32_t hero, int exit) {
+    const DoorKey* k = lock_of(s, exit);
+    ItemInstance* it = k && exit_locked(s, exit) ? party_item_of_type(s, k->item) : nullptr;
+    if (!it) return;
     state_.unlocked.insert(lock_room_key(s.room().name, exit));
     const uint32_t field = GameVars::door_field(exit);
     s.vars().set_scene_field(s.room().name, field, s.vars().scene_field(s.room().name, field) & ~GameVars::kDoorLocked);
+    consume_one(*it);
+    s.magic().door_particles(exit, 4, 0, 20);  // 0x4fcb70; Aussehen wie der Türeffekt der Skripte (vermutet)
+    if (const Actor* a = s.actor(hero)) s.audio_sink().play_sound(0, 0, kUnlockSound, false, true, a->position);
     log_line("Gegenstände: Ausgang %d in %s mit %s aufgeschlossen", exit, s.room().name.c_str(),
              info(k->item) ? info(k->item)->key.c_str() : "?");
-    return true;
 }
 
 int32_t ItemSystem::trader_near(const GameSession& s, float radius) const {

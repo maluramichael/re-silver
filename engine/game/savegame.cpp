@@ -180,6 +180,7 @@ std::vector<uint8_t> SaveAccess::save(const GameSession& s) {
         w.i32(a.shield), w.i32(a.shield_max);
         w.b(a.hold), w.b(a.dead);
         w.i32(a.engaged);
+        w.i32(a.pending_unlock);  // Version 22
     }
 
     w.count(s.room_anims_.size());
@@ -354,6 +355,7 @@ void SaveAccess::load(GameSession& s, ByteView state) {
             a.hold = r.b(), a.dead = r.b();
             a.engaged = r.i32();
         }
+        if (version >= 22) a.pending_unlock = r.i32();
         if (actors.count(a.handle)) throw std::runtime_error("Spielstand: Figur doppelt");
         actors[a.handle] = a;
     }
