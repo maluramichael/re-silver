@@ -45,7 +45,7 @@ using silver::test::check;
 namespace {
 
 // Abschnitte in Spielreihenfolge (Dateien in tests/playthrough/).
-const char* const kSections[] = {"01_verdante", "02_dorf", "03_haven", "04_gno"};
+const char* const kSections[] = {"01_verdante", "02_dorf", "03_haven", "04_gno", "05_bibliothek"};
 
 std::string num(long long n) { return std::to_string(n); }
 

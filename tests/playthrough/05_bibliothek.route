@@ -1,0 +1,19 @@
+# Bibliothek von Gno: über die Treppe in den Hof, mit Tyronis zum Aufzug in den Keller.
+loot
+go gno/gnostair
+free
+go gno/courtyrd
+free
+fight
+take all
+go gno/gotolift
+free
+look
+go gno/goingdwn
+free
+look
+# Zum Aufzug gehen.
+walk -1475 5955 -700
+room gno/boilarea 3000
+free
+look
