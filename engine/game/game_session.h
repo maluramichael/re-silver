@@ -95,6 +95,15 @@ struct Actor {
     bool companion() const { return prefix('h') && id.back() == '.'; }
 };
 
+// Teleportfeld für Helden (Funktion 153, Exe 0x50c950 "hero teleport", Takt 0x50ca20): wer das Feld betritt, steht am
+// nächsten Ziel (atro: Aufzüge zwischen den Ebenen, palace/s_room_3 reihum).
+struct HeroTeleport {
+    Vec3 pad;
+    float radius = 0;
+    std::vector<Vec3> targets;
+    uint32_t next = 0;
+};
+
 // Raumanimation (play_2d_anim, Funktion 160) an SMACKER_X/Y in Hintergrundpixeln (docs/module-video.md).
 struct RoomAnim {
     int32_t handle = 0;
@@ -329,6 +338,8 @@ private:
     std::vector<Command> queue_;
     std::vector<RoomAnim> room_anims_;
     std::vector<Vec3> waypoints_;
+    std::vector<HeroTeleport> teleports_;
+    void use_teleport(Actor& a, Vec3 before);
     // Raumgedächtnis (7, 216, 77, 124, 191, 192): je Raum und Kennung drei Werte. Satz der Skripte: {id, a, b, c}
     // (docs/module-handlung.md). Gilt das ganze Spiel.
     std::map<std::pair<std::string, int32_t>, std::array<int32_t, 3>> room_memory_;

@@ -38,8 +38,9 @@ constexpr uint32_t kSaveVersion = 1;
 // Version 14 (07.12.2026): je Raumanimation der Takt des letzten Bildwechsels (Zeichenreihenfolge). Ältere bleiben
 // lesbar. Version 15 (07.12.2026): Befehlslisten in den Zuständen der Exe, Kampfzustand 5 (Modul 13 aus). Ältere
 // lesbar. Version 16 (07.12.2026): Feuerdämon (Kampfzustand 6) und seine Geschosse (Magie 2). Ältere bleiben lesbar.
-// Version 17 (07.12.2026): Zeitgeber 213/297. Ältere bleiben lesbar.
-constexpr uint32_t kSessionStateVersion = 17;  // 7: Befehlslisten der Figuren (game/char_script.h)
+// Version 17 (07.12.2026): Zeitgeber 213/297. Version 18 (07.12.2026): Teleportfelder (153), Kampfzustand 7.
+// Ältere bleiben lesbar.
+constexpr uint32_t kSessionStateVersion = 18;  // 7: Befehlslisten der Figuren (game/char_script.h)
 
 // Plätze: das Handbuch (S. 4) nennt keine Zahl, sagt aber "To scroll through the saved game slots, use the up and
 // down cursor keys", also mehr Plätze als die Liste auf einmal zeigt. 20 ist eigene Wahl (offen).

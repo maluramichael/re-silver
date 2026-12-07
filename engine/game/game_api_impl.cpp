@@ -109,6 +109,27 @@ int32_t GameApiImpl::fn_146(int32_t a0, int32_t a1, int32_t a2, int32_t a3) {
     return spawn_char(str(a1), e ? e->beyond : Vec3(), e != nullptr, a2, a3);
 }
 
+// 153(Art, Satz): Teleportfelder (Exe 0x50c950). Art 1: {&a, Radius, &b} in beide Richtungen, Art 0: {&Feld, Radius,
+// Anzahl, &Ziele} reihum.
+int32_t GameApiImpl::fn_153(int32_t a0, int32_t a1) {
+    handled(153);
+    const auto word = [&](int i) { return vm().read_word(a1, i); };
+    HeroTeleport t;
+    Vec3 p;
+    if (!vm().is_data_address(a1) || !resolve_pos(word(0), t.pad)) return 0;
+    t.radius = float(word(1));
+    if (a0 == 1) {
+        if (!resolve_pos(word(2), p)) return 0;
+        s_.teleports_.push_back({p, t.radius, {t.pad}, 0});
+        t.targets = {p};
+    } else {
+        for (int32_t i = 0; i < word(2) && i < 16; ++i)
+            if (resolve_pos(word(3) + 12 * i, p)) t.targets.push_back(p);
+    }
+    s_.teleports_.push_back(t);
+    return 0;
+}
+
 int32_t GameApiImpl::spawn_char(std::string id, Vec3 pos, bool has_pos, int32_t face, int32_t init_state) {
     if (id.empty()) id = "unbekannt";
     if ((id[0] == 'i' || id[0] == 'I') && has_pos) {

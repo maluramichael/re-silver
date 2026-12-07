@@ -138,6 +138,7 @@ void GameSession::reset_state() {
     queue_.clear();
     room_anims_.clear();
     waypoints_.clear();
+    teleports_.clear();
     room_memory_.clear();
     if (camp_) camp_->clear();
     if (history_) history_->clear();
@@ -298,6 +299,23 @@ void GameSession::set_anim(Actor& a, const std::string& path, uint32_t frames, b
     a.frame = 0;
 }
 
+// Nur beim Betreten: am Ziel steht der Held im Gegenfeld und kommt erst nach dem Verlassen wieder zurück.
+void GameSession::use_teleport(Actor& a, Vec3 before) {
+    for (HeroTeleport& t : teleports_) {
+        const auto inside = [&t](const Vec3& p) {
+            const Vec3 d = p - t.pad;
+            return d.x * d.x + d.y * d.y + d.z * d.z <= t.radius * t.radius;
+        };
+        if (t.targets.empty() || !inside(a.position) || inside(before)) continue;
+        a.position = t.targets[t.next % t.targets.size()];
+        t.next = uint32_t((t.next + 1) % t.targets.size());
+        a.path.clear();
+        a.path_index = 0;
+        a.move_dir_active = false;
+        return;
+    }
+}
+
 float GameSession::speed(const Actor& a) const {
     if (!a.set) return (a.running ? 15.0f : 7.6f) * a.time_scale;
     return (a.running ? a.set->run_speed : a.set->walk_speed) * a.time_scale;
@@ -396,6 +414,7 @@ void GameSession::update_actor(Actor& a) {
         if (w >= 0 && size_t(w) < waypoints_.size()) walk_to(a, waypoints_[size_t(w)]);
     }
 
+    const Vec3 before = a.position;
     if (a.move_dir_active) {
         const float len = std::sqrt(a.move_dir.x * a.move_dir.x + a.move_dir.z * a.move_dir.z);
         if (len > 0.001f && room_) {
@@ -423,6 +442,7 @@ void GameSession::update_actor(Actor& a) {
         }
         if (a.path_index >= a.path.size()) finish_path(a);
     }
+    if (a.hero && !a.dead) use_teleport(a, before);
 
     update_move_anim(a);
     // Stehanimation ohne Schleifenkennzeichen (Truhe, flipopen): auf Bild 0 stehen bleiben (#3383).
@@ -726,6 +746,7 @@ void GameSession::enter_room(const std::string& name, int arrival_exit, bool pla
     charscripts_->clear();
     room_anims_.clear();
     waypoints_.clear();
+    teleports_.clear();
     magic_->leave_room();
     force_scroll_ = false;
     vars_.set_global(global_index("door_restriction_p"), 0);

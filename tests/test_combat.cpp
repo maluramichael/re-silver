@@ -209,6 +209,18 @@ SILVER_TEST_DATA(combat_script_hp) {
     check(s.primary_actor()->hp == max && s.primary_actor()->hp_max == max, "Maximum bleibt");
 }
 
+// 153: das Teleportfeld in atro/atro10 hebt den Helden auf die obere Ebene, dort liegt die Kugel des Lichts.
+SILVER_TEST_DATA(game_hero_teleport) {
+    GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("atro/atro10");
+    for (int i = 0; i < 900 && s.primary_actor()->position.y < -100; ++i) {
+        if (i % 90 == 0) s.submit(Command::move_to({-1153, -850, 1196}, true));
+        s.tick();
+    }
+    check(s.primary_actor()->position.y > -100, "David steht oben");
+}
+
 SILVER_TEST_DATA(combat_boss_sweep) {
     GameData data(game_dir);
     GameSession s(data);

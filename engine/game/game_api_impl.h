@@ -128,6 +128,7 @@ public:
     int32_t get_num_of_enemies() override;
     int32_t create_enemy_through_door(int32_t enemy_type, int32_t id, int32_t door, int32_t face) override;
     int32_t fn_146(int32_t a0, int32_t a1, int32_t a2, int32_t a3) override;
+    int32_t fn_153(int32_t a0, int32_t a1) override;
     int32_t create_enemy(int32_t enemy_type, int32_t id, int32_t position_ptr, int32_t face) override;
     int32_t char_attack(int32_t src_char, int32_t dest_char) override;
 

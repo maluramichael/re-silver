@@ -292,6 +292,12 @@ std::vector<uint8_t> SaveAccess::save(const GameSession& s) {
     }
     w.i32(s.force_speed_), w.i32(s.force_follow_);  // Version 13: Kamerafahrt
     w.i64(s.local_timer_);                          // Version 17: Zeitgeber 213
+    w.count(s.teleports_.size());                   // Version 18: Teleportfelder (153)
+    for (const HeroTeleport& t : s.teleports_) {
+        w.vec(t.pad), w.f32(t.radius), w.u32(t.next);
+        w.count(t.targets.size());
+        for (const Vec3& p : t.targets) w.vec(p);
+    }
     return w.bytes;
 }
 
@@ -505,6 +511,15 @@ void SaveAccess::load(GameSession& s, ByteView state) {
     if (version >= 13) force_speed = r.i32(), force_follow = r.i32();
     int64_t local_timer = 0;
     if (version >= 17) local_timer = r.i64();
+    std::vector<HeroTeleport> teleports;
+    if (version >= 18) {
+        for (size_t n = r.count(24); n > 0; --n) {
+            HeroTeleport t;
+            t.pad = r.vec(), t.radius = r.f32(), t.next = r.u32();
+            for (size_t m = r.count(12); m > 0; --m) t.targets.push_back(r.vec());
+            teleports.push_back(std::move(t));
+        }
+    }
     if (r.remaining() != 0) throw std::runtime_error("Spielstand: Daten hinter dem Zustand");
     if (primary < 0 || (!party.empty() && primary >= int(party.size())))
         throw std::runtime_error("Spielstand: primärer Held außerhalb der Gruppe");
@@ -551,6 +566,7 @@ void SaveAccess::load(GameSession& s, ByteView state) {
     s.history_->heroes_ = std::move(heroes);
     s.force_speed_ = force_speed, s.force_follow_ = force_follow;
     s.local_timer_ = local_timer;
+    s.teleports_ = std::move(teleports);
     s.loop_sounds_ = std::move(loops);
     for (uint32_t b = 0; b < GameVars::kGlobalCount; ++b) s.vars_.set_global(b, globals[b]);
     s.vars_.replace_fields(std::move(objects), std::move(scenes), std::move(levels));
