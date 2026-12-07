@@ -66,6 +66,16 @@ int shot_damage(const std::vector<int32_t>& rec, bool magic, const CharStats& sh
 int area_damage(const std::vector<int32_t>& rec, const CharStats& caster, double roll);
 // Rüstung mindert jeden Treffer.
 int apply_armour(int damage, const CharStats& defender);
+// Element-Masken einer Figur: character_stats_p + 108 immun, + 112 heilt, + 116 mal 1,81, + 168 mal 0,22. Gesetzt von
+// Skript 0 der Figur, den Raumskripten und den KI-Funktionen.
+struct ElementMasks {
+    uint32_t immune = 0, heal = 0, weak = 0, resist = 0;
+};
+constexpr uint32_t kElementFist = 0x80000;  // Nahkampf ohne Waffe
+// Wirkung der Masken auf einen Treffer, belegt an der Exe (0x4bb3a0). element: Waffe Wort 4, Geschossart +0x40 oder
+// damage.sct Wort 10. physical: Geschoss ohne Merker 31 der Geschossart (Pfeile, Wurfwaffen). special: Spezialangriff.
+// Rückgabe: Schaden, negativ = heilt um so viel.
+int element_damage(const ElementMasks& m, uint32_t element, int damage, bool physical, bool special);
 // Schild: fängt den ganzen Treffer ab, solange Stärkepunkte da sind, und verliert so viele Punkte wie der Treffer
 // Schaden hat. Rückgabe: Schaden, der durchkommt (0 oder der Rest, wenn der Schild bricht).
 int shield_absorb(int& shield_points, int damage);

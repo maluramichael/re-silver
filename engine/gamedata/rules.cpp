@@ -110,6 +110,15 @@ int apply_armour(int damage, const CharStats& d) {
     return std::max(1, damage * kArmourScale / (kArmourScale + std::max(0, d.armour)));
 }
 
+int element_damage(const ElementMasks& m, uint32_t element, int damage, bool physical, bool special) {
+    if (damage <= 0) return 0;
+    if (m.heal & element) return -damage;
+    if (m.immune & element) return 0;
+    if ((m.weak & element) || (special && (m.weak & 0xff00u))) damage = int(double(damage) * 1.81);
+    if ((m.resist & element) || (physical && (m.resist & 0xff00u))) damage = std::max(1, int(double(damage) * 0.22));
+    return damage;
+}
+
 int shield_absorb(int& points, int damage) {
     if (points <= 0 || damage <= 0) return std::max(0, damage);
     if (points >= damage) {

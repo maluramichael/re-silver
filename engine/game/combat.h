@@ -119,13 +119,15 @@ struct Fighter {
 
 // Geschossart einer Fernwaffe, Werte der Exe (combat_shots.cpp).
 struct ShotKind {
-    int32_t code;  // Wort 13 der item_table
-    int kind;      // Geschossart der Exe
-    float length;  // Länge des Geschosses
-    float speed;   // Weg je Takt beim Abschuss
-    int record;    // Satz in damage.sct
-    bool arc;      // Bogenbahn mit Gravitation, sonst gerade
-    bool stagger;  // der Getroffene zuckt (Tabelle 0x6ba890)
+    int32_t code;      // Wort 13 der item_table
+    int kind;          // Geschossart der Exe
+    float length;      // Länge des Geschosses
+    float speed;       // Weg je Takt beim Abschuss
+    int record;        // Satz in damage.sct
+    uint32_t element;  // +0x40 der Geschossart
+    bool arc;          // Bogenbahn mit Gravitation, sonst gerade
+    bool stagger;      // der Getroffene zuckt (Tabelle 0x6ba890)
+    bool physical;     // Merker 31 (+0x44) fehlt: gedämpft schon durch eine Maske in 0xff00
 };
 const ShotKind* shot_kind(int32_t weapon_code);  // nullptr: kein Geschoss
 Vec3 shot_velocity(const ShotKind& k, const Vec3& from, const Vec3& to);
@@ -267,7 +269,7 @@ private:
     void resolve_hit(Fighter& f, Actor& a);
     // from: von dort kommt der Treffer (Schild nur nach vorn).
     void apply_hit(Fighter& victim, Actor& va, int32_t source, const Vec3& from, int damage, int32_t code,
-                   bool animate = true, bool armoured = true);
+                   bool animate = true, bool armoured = true, uint32_t element = 0, bool physical = false);
     // Geschosse (combat_shots.cpp)
     void release_shot(Fighter& f, Actor& a);
     void shots_tick();
@@ -276,7 +278,9 @@ private:
     float body_height_of(int32_t handle) const;
     // Gemeinsamer Teil aller Treffer (Nahkampf, Fernkampf, Magie): bucht `amount` (nach Rüstung), Merker, Zähler,
     // Aufmerksamkeit, Trefferanimation oder Tod. source 0 = ohne Angreifer.
-    DamageResult book_damage(Fighter& v, Actor& va, int32_t source, int amount, int32_t code, bool animate);
+    // element: die Masken des Ziels (rules::element_damage), 0 = ohne.
+    DamageResult book_damage(Fighter& v, Actor& va, int32_t source, int amount, int32_t code, bool animate,
+                             uint32_t element = 0, bool physical = false);
     void kill(Fighter& f, Actor& a);
     // Verhaltensmodule der Exe (14 je Figur, Tabelle 0x6b64b0) an- oder ausschalten. Hier zählen Modul 0 (Ziele
     // wahrnehmen, 0x468620) als Fighter::ai und Modul 13 (Befehlsliste, 0x467ea0) als !Fighter::list_off.

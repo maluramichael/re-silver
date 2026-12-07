@@ -1183,3 +1183,37 @@ SILVER_TEST_DATA(combat_teleporting_flayer) {
         list = list || silver->ai[i] == 1;
     check(!list, "seine Vorlage setzt keine Platzliste");
 }
+
+// Element-Masken (Exe 0x4bb3a0): die Regel selbst, die Masken aus den Figurenskripten und ein Treffer im Spiel.
+SILVER_TEST_DATA(combat_element_masks) {
+    const rules::ElementMasks m{2, 8, 1, 16};
+    check(rules::element_damage(m, 8, 50, false, false) == -50, "heilt");
+    check(rules::element_damage(m, 2, 50, false, false) == 0, "immun");
+    check(rules::element_damage(m, 1, 50, false, false) == 90, "mal 1,81");
+    check(rules::element_damage(m, 16, 50, false, false) == 11, "mal 0,22");
+    check(rules::element_damage(m, 16, 3, false, false) == 1, "mindestens 1");
+    check(rules::element_damage(m, 0, 50, false, false) == 50, "ohne Element unverändert");
+    check(rules::element_damage({0, 0, 0, 0x100}, 0x20000, 50, true, false) == 11, "Pfeil gegen Maske in 0xff00");
+    check(rules::element_damage({0, 0, 0x100, 0}, 0, 50, false, true) == 90, "Spezialangriff gegen Schwäche");
+
+    GameData data(game_dir);
+    Arena a(data);
+    // dragade (Typ 208): immun gegen Steine und Pfeile, Kugeln gedämpft; aus chars/dragade/dragade.sct.
+    const int32_t h = a.cs->spawn_enemy(208, 0, ahead(a.david(), 300), 0);
+    check(h != 0, "dragade angelegt");
+    if (!h) return;
+    const GameVars& v = a.s.vars();
+    check(v.object_field(h, GameVars::kCharacterStats, 108) == 458752 &&
+              v.object_field(h, GameVars::kCharacterStats, 116) == 8388608 &&
+              v.object_field(h, GameVars::kCharacterStats, 168) == 255,
+          "Masken aus dem Figurenskript");
+    const int hp = a.s.actor(h)->hp;
+    DamageInfo d;
+    d.amount = 100;
+    d.element = 0x20000;  // Pfeil
+    check(a.cs->take_damage(h, d).dealt == 0 && a.s.actor(h)->hp == hp, "Pfeil richtet nichts aus");
+    d.element = 1;  // Feuer
+    check(a.cs->take_damage(h, d).dealt == 22, "Feuer gedämpft");
+    const ItemInfo* sword = a.cs->database()->item(16);
+    check(sword && sword->element == 0x200000, "das Kurzschwert ist eine Klinge (0x200000)");
+}

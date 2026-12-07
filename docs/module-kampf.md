@@ -135,7 +135,17 @@ Belegt an der Exe (`0x495c10`, `0x4958f0`):
 - Fläche: Wort 2 wächst je Stufe um ein Fünftel, die Abschwächung unter der Stufe aus Wort 0 gilt für jeden.
 - Rüstung zählt bei beidem nicht (`0x4bb3a0`).
 
-Offen oder vereinfacht: die Element-Masken des Ziels (Figurenwerte +0x6c immun, +0x70 heilt, +0x74 mal 1,81, +0xa8 mal 0,22) sind nicht gebaut; Ausweichen halbiert in der Exe, hier wehrt es ganz ab; Mondmine und Zahn haben keinen direkten Grundschaden und ihre Explosion fehlt, sie treffen weiter nach `rules::ranged_damage` mit Rüstung.
+Offen oder vereinfacht: Ausweichen halbiert in der Exe, hier wehrt es ganz ab; Mondmine und Zahn haben keinen direkten Grundschaden und ihre Explosion fehlt, sie treffen weiter nach `rules::ranged_damage` mit Rüstung.
+
+### Element-Masken (Karte 3583)
+
+Belegt an der Exe (`0x4bb3a0`) und an den Daten:
+
+- Jede Figur hat vier Masken in `character_stats_p`: + 108 immun, + 112 heilt, + 116 mal 1,81, + 168 mal 0,22. Skript 0 von rund 45 Gegnern setzt sie, `chains/chain` und `rain/river` ändern sie, KI-Funktionen auch.
+- Das Element eines Treffers: Waffe Wort 4 (Klingen 0x200000, Hammer 0x100000), ohne Waffe 0x80000, Geschossart + 0x40 (Schleuder 0x10000, Bögen 0x20000, Messer und Äxte 0x200000), Zauber `damage.sct` Wort 10.
+- Reihenfolge: heilt (Schaden wird gutgeschrieben), immun (0), mal 1,81 (auch Spezialangriffe 20 bis 27 gegen eine Schwäche in 0xff00), mal 0,22 mit mindestens 1 (auch Geschosse ohne Merker 31 der Geschossart gegen eine Maske in 0xff00). Bei Heilung und Immunität zuckt das Ziel nicht.
+
+Vereinfacht: die Masken wirken hier nach Schild und Rüstung, in der Exe davor. Nicht gebaut: 1,81 gegen eine Schwäche in 0x800000 bei Geschossen mit Merker 0x10 (kein Eintrag der Geschosstabelle trägt ihn, wer ihn setzt, ist offen). Spielstände vor diesem Stand tragen keine Masken für Figuren, die schon im Raum standen. Test `combat_element_masks`.
 
 Tests `combat_shot_faces`, `combat_arrow_flies`, `combat_target_zones`.
 

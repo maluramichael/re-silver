@@ -317,6 +317,14 @@ void CombatSystem::init_fighter(Fighter& f, Actor& a) {
         set_stat(a, 28, s.hp);
         set_stat(a, 32, s.magic);
         set_stat(a, 44, s.armour);
+        // Element-Masken aus Skript 0 der Figur (rules::ElementMasks).
+        for (uint32_t offset : {108u, 112u, 116u, 168u}) {
+            int32_t mask = 0;
+            if (f.info)
+                for (const ObjectField& field : f.info->fields)
+                    if (field.ptr == GameVars::kCharacterStats && field.offset == offset) mask = field.value;
+            set_stat(a, offset, mask);
+        }
     }
     // Lebenspunkte: Actor::hp/hp_max sind die Quelle, das Objektfeld + 28 der Spiegel für die Skripte.
     a.hp = std::max(0, stat(a, 28));
@@ -808,13 +816,13 @@ void CombatSystem::resolve_hit(Fighter& f, Actor& a) {
             event(CombatEvent::Miss, a.handle, h, f.code, 0);
             continue;
         }
-        apply_hit(*v, *va, a.handle, a.position, rules::melee_damage(as, w, f.kind, always_hit_ ? 0.5 : roll()),
-                  f.code);
+        apply_hit(*v, *va, a.handle, a.position, rules::melee_damage(as, w, f.kind, always_hit_ ? 0.5 : roll()), f.code,
+                  true, true, w ? w->element : rules::kElementFist, false);
     }
 }
 
 void CombatSystem::apply_hit(Fighter& v, Actor& va, int32_t source, const Vec3& from_pos, int damage, int32_t code,
-                             bool animate, bool armoured) {
+                             bool animate, bool armoured, uint32_t element, bool physical) {
     if (v.phase == Phase::Dodge) {
         // Handbuch S. 7: Ausweichen; eigene Regel: kein Schaden während der ganzen Ausweichanimation.
         event(CombatEvent::Dodged, source, va.handle, code, 0);
@@ -832,10 +840,12 @@ void CombatSystem::apply_hit(Fighter& v, Actor& va, int32_t source, const Vec3& 
         if (rest <= 0) return;
         damage = rest;
     }
-    book_damage(v, va, source, armoured ? rules::apply_armour(damage, stats(va)) : damage, code, animate);
+    book_damage(v, va, source, armoured ? rules::apply_armour(damage, stats(va)) : damage, code, animate, element,
+                physical);
 }
 
-DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, int amount, int32_t code, bool animate) {
+DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, int amount, int32_t code, bool animate,
+                                       uint32_t element, bool physical) {
     DamageResult r;
     if (va.dead || va.gone || va.handle == boss_.handle || demon_untouchable(va.handle) || teleporting(v)) return r;
     r.valid = true;
@@ -843,6 +853,16 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
     // game/damage.h).
     if (va.hp_max <= 0 && va.hp <= 0) va.hp_max = 1, set_hp(va, 1);
     amount = std::max(0, amount);
+    // Element-Masken des Ziels (0x4bb3a0). Heilen und Immunität lassen das Ziel nicht zucken.
+    const rules::ElementMasks masks{uint32_t(stat(va, 108)), uint32_t(stat(va, 112)), uint32_t(stat(va, 116)),
+                                    uint32_t(stat(va, 168))};
+    const bool special = (code >> 16) == 3 && (code & 0xffff) >= 20 && (code & 0xffff) <= 27;
+    if (element || physical || special) {
+        const bool any = amount > 0;
+        amount = rules::element_damage(masks, element, amount, physical, special);
+        if (any && amount <= 0) animate = false;
+    }
+    if (amount < 0) amount = -std::min(-amount, std::max(0, va.hp_max - va.hp));
     int hp = va.hp - amount;
     Fighter* att = source ? get(source) : nullptr;
     Actor* aa = source ? actor(source) : nullptr;
@@ -893,7 +913,7 @@ DamageResult CombatSystem::take_damage(int32_t target, const DamageInfo& d) {
     Actor* va = actor(target);
     if (!s_ || !v || !va) return DamageResult();
     // Zauber und Pfeile spielen die Trefferanimation wie ein Hieb; Schaden aus Skripten (Fallen) ebenso.
-    return book_damage(*v, *va, d.source, d.amount, 0, true);
+    return book_damage(*v, *va, d.source, d.amount, 0, true, d.element);
 }
 
 int CombatSystem::heal(int32_t target, int amount) {

@@ -15,16 +15,16 @@ namespace {
 // Letzte Spalte: Tabelle 0x6ba890 nach Geschossart, 0 = der Getroffene zuckt nicht und läuft weiter.
 // Belegt an der Exe. Die Rückkehr der Glaive (Bahn 4) ist nicht nachgebaut, sie fliegt gerade.
 constexpr ShotKind kShotKinds[] = {
-    {32, 1, 40, 45, 31, true, false},      // Schleuder (CATAPULT)
-    {34, 2, 40, 35, 32, false, false},     // Messer
-    {36, 3, 80, 45, 33, true, false},      // Kurzbogen
-    {38, 4, 80, 60, 34, true, false},      // Langbogen
-    {40, 28, 40, 45, 36, false, false},    // Äxte
-    {42, 29, 40, 20, 40, true, true},      // Bomben
-    {44, 5, 80, 60, 35, true, false},      // Feuerbogen
-    {46, 31, 40, 45, 38, false, true},     // Glaive
-    {65536, 44, 40, 30, 44, false, true},  // Mondmine
-    {196608, 46, 40, 30, 68, true, true},  // Zahn (fdeath)
+    {32, 1, 40, 45, 31, 0x10000, true, false, true},     // Schleuder (CATAPULT)
+    {34, 2, 40, 35, 32, 0x200000, false, false, true},   // Messer
+    {36, 3, 80, 45, 33, 0x20000, true, false, true},     // Kurzbogen
+    {38, 4, 80, 60, 34, 0x20000, true, false, true},     // Langbogen
+    {40, 28, 40, 45, 36, 0x200000, false, false, true},  // Äxte
+    {42, 29, 40, 20, 40, 1, true, true, true},           // Bomben
+    {44, 5, 80, 60, 35, 1, true, false, true},           // Feuerbogen
+    {46, 31, 40, 45, 38, 0x200000, false, true, true},   // Glaive
+    {65536, 44, 40, 30, 44, 1, false, true, false},      // Mondmine
+    {196608, 46, 40, 30, 68, 1, true, true, false},      // Zahn (fdeath)
 };
 
 // Gravitation je Takt (0x4770e0, Bahn 1) und der halbe Schritt beim Abschuss (0x475eb0).
@@ -134,7 +134,7 @@ void CombatSystem::shot_hits(const Shot& s, const ShotKind& k, int32_t target) {
                      : 0;
     const bool no_record = damage <= 0;  // Mondmine, Zahn: eigene Regel, mit Rüstung (rules.h)
     if (no_record) damage = rules::ranged_damage(s.stats, 6, roll());
-    apply_hit(*v, *va, s.shooter, from, damage, 0, k.stagger, no_record);
+    apply_hit(*v, *va, s.shooter, from, damage, 0, k.stagger, no_record, k.element, k.physical);
     play("arrflesh", *va);
 }
 

@@ -252,7 +252,8 @@ struct ItemInfo {
     int stack = 0;           // Wort 3 (Nahrung 5 bis 50, Wurfmesser 15, Äxte 35), offen
     uint32_t element = 0;    // Wort 4: Bitmaske (Kugeln 1 Feuer, 2 Eis, 4 Leben, 8 Blitz, 16 Erde, 32 Säure,
                              // 64 Zeit, 128 Licht; Spezial 256 bis 32768; Feuerschwert 1, Eisschwert 2,
-                             // Blitzschwert 8), Deutung vermutet
+                             // Blitzschwert 8; Hammer 0x100000, Klingen 0x200000), Deutung vermutet, die Masken der
+                             // Ziele prüfen genau diese Bits (rules::element_damage)
     int hands = 0;           // Wort 5: 2 bei Kugeln, Bögen und Doppelschwertern, 3 bei Handwaffen (vermutet:
                              // 2 = beidhändig, Handbuch S. 11: Kugeln und Fernwaffen brauchen zwei Hände)
     int hand_node = 0;       // Wort 6 (19 Waffen, 23 Bögen und Schilde, 40 Tränke; vermutet Knoten zum Anhängen)

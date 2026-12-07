@@ -473,7 +473,7 @@ void MagicSystem::damage(int32_t caster, int32_t target, int orb, int level, boo
     DamageInfo d;
     d.source = caster;
     d.amount = amount;
-    d.element = sp->element;
+    d.element = rec.size() > 10 && rec[10] ? uint32_t(rec[10]) : sp->element;  // damage.sct Wort 10
     d.kind = DamageKind::Magic;
     const DamageResult r = apply_damage(s_, target, d);
     if (!r.valid) return;

@@ -167,7 +167,6 @@ Vermutet oder vereinfacht: Aussehen des Blitzes (Zacken, Farben); die Exe stellt
 - winter/ice_tomb: die Effekte über dem Sarg laufen weiter (303 fehlt).
 - monarea/gallery1 und gallery2: Gefährten gehen mit in die Rückblende, 241 (Durchsichtigkeit) und der Blitz von 179 fehlen.
 - Der Lauf hängt am Würfel: eine kleine Änderung an Kampf oder Route verschiebt alle späteren Kämpfe. Knapp ist chains/bigroom7 (die Gruppe kann an den fgroad sterben), 17_kloster geht deshalb weiter den Umweg über die Wache.
-- Schaden: die Element-Masken der Figuren (immun, heilt, verstärkt, gedämpft) wirken nicht, `docs/module-kampf.md`.
 - rain/inwiztow: 85 (`char_use_item_type`) und 231 (`char_cast_at_pos`) fehlen, Othias zaubert nicht sichtbar.
 - Befehlslisten: Opcode 34 braucht 149 (Figurenton, nicht umgesetzt), Opcode 27 spielt nur das Sprungbild und versetzt die Figur nicht.
 - Eine Kugel im Rucksack wird jetzt der Magie gemeldet (eigene Lösung); abgegebene Kugeln (97, 142) bleiben bekannt.

@@ -167,8 +167,8 @@ void log_items(const GameDatabase& db) {
                  it.icon.frame, it.icon_value, it.category, it.sub_index, it.type);
         std::string proj;
         for (const std::string& p : it.projectiles) proj += p + " ";
-        log_line("    Hände %d Knoten %d/%d Reichweite %d Wert20 %d Wert21 %d Schaden %s Geschosse %s", it.hands,
-                 it.hand_node, it.second_node, it.reach, it.value_a, it.value_b,
+        log_line("    Element %u Hände %d Knoten %d/%d Reichweite %d Wert20 %d Wert21 %d Schaden %s Geschosse %s",
+                 it.element, it.hands, it.hand_node, it.second_node, it.reach, it.value_a, it.value_b,
                  it.has_damage ? join_ints(it.damage, 4).c_str() : "-", proj.c_str());
     }
     for (size_t i = 0; i < db.damage_table.size(); ++i)
