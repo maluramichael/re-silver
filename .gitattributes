@@ -65,3 +65,4 @@
 # Hooks laufen in sh: immer LF, sonst bricht der Hook am Wagenrücklauf (CR) ab.
 .githooks/* text eol=lf
 *.sh text eol=lf
+graphify-out/graph.json merge=graphify
