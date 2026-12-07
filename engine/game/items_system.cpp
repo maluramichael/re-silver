@@ -947,6 +947,16 @@ bool ItemSystem::item_call(GameSession& s, const GameApiImpl& api, uint32_t fn, 
     ++calls_[fn];
     result = 0;
     switch (fn) {
+    case 20: {  // char_drop_item(Figur, Nummer): den Gegenstand an der Figur auf den Boden werfen, 0x50ea00
+        const Actor* c = actor_of(arg(0));
+        if (!c) return true;
+        for (const ItemInstance& it : state_.items)
+            if (it.type == arg(1) && owner_matches(it, *c)) {
+                result = drop(s, it.uid, c->position);
+                break;
+            }
+        return true;
+    }
     case 6: {  // add_item_to_char(Figur, Nummer, Menge << 16 | Merker (1 fällt beim Tod), ausrüsten), 0x48daa0
         const Actor* c = actor_of(arg(0));
         if (!c || !info(arg(1))) return true;

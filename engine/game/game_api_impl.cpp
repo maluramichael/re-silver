@@ -659,6 +659,11 @@ int32_t GameApiImpl::add_item_to_char(int32_t char_ptr, int32_t item_type, int32
 
 int32_t GameApiImpl::create_item(int32_t item_type) { return item(48, &item_type, 1); }
 
+int32_t GameApiImpl::fn_20(int32_t a0, int32_t a1) {
+    const int32_t a[] = {a0, a1};
+    return item(20, a, 2);
+}
+
 int32_t GameApiImpl::fn_56(int32_t a0, int32_t a1) {
     const int32_t a[] = {a0, a1};
     return item(56, a, 2);

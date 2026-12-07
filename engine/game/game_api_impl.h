@@ -100,6 +100,7 @@ public:
     int32_t fn_175(int32_t a0) override;
     int32_t get_char_item_if_exists(int32_t char_ptr, int32_t item_type) override;
     int32_t remove_item_from_pie(int32_t item_ptr) override;
+    int32_t fn_20(int32_t a0, int32_t a1) override;
     int32_t fn_182(int32_t a0, int32_t a1) override;
     int32_t load_item(int32_t item_type) override;
     int32_t fn_202(int32_t a0, int32_t a1, int32_t a2) override;
