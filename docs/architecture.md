@@ -41,7 +41,7 @@ A module includes only modules in lower rows, and today only these:
 | `world` | core, assets | Walk mesh, path finding, exits, level table | `navigation.h`, `exits.h` |
 | `gamedata` | core, assets, script | Characters, items, spells, animation tables read from data scripts; game formulas | `game_database.h`, `rules.h` |
 | `platform` | gfx | Win32 window, input state, GDI presentation, background mode | `window.h` |
-| `ui` | core, assets, gfx | Fonts, widgets, HUD, menus, inventory, dialog box, world map | `ui_assets.h`, `ui_input.h`, `ui_state.h` |
+| `ui` | core, assets, gfx | Fonts, widgets, HUD, menus, inventory, dialog box, world map, credits screen (its text is read from the installed `silver.exe` at run time) | `ui_assets.h`, `ui_input.h`, `ui_state.h` |
 | `audio` | core, assets, platform | WAV decoding, software mixer, DirectSound device, sound table | `audio_device.h`, `mixer.h` |
 | `scene` | core, assets, gfx, gamedata, ui | Pre-rendered room plus 3D figures, occlusion, shadows, effects | `room_scene.h` |
 | `video` | core, assets, audio | Smacker, AVI and Motion JPEG decoding, movie audio and clock | `smacker.h`, `converted_video.h` |

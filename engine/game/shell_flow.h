@@ -15,8 +15,11 @@ class GameSession;
 // Start (vermutet, das Original wurde nicht beobachtet): Firmenlogo intro/info.avi (640x480, 7,4 s, belegt am
 // Bild: Infogrames-Logo), Intro intro/intro.avi (436 s, Geschichte mit dem Chronisten), Titel intro/silver2.smk
 // (101 Bilder, Silver-Schriftzug, belegt am Bild), dann Hauptmenü auf levels/menu.raw. Keines dieser drei nennt ein
-// Raumskript (belegt: Suche über alle .sct), sie gehören also zur Exe. Ende: intro/outroa.smk (Schiff, Abspann
-// vermutet), ebenfalls von keinem Skript genannt; out2.avi und outcomp.avi nennt outro/e_onship.
+// Raumskript (belegt: Suche über alle .sct), sie gehören also zur Exe.
+//
+// Ende (belegt an der GOG-Exe 1.23): outro/e_onship spielt out2.avi und outcomp.avi, dann end_game (38, 0x49b5f0).
+// Das schwärzt den Schirm und führt in den Abspann-Bildschirm (Zustand 14, ui::Credits), danach ins Hauptmenü.
+// intro/outroa.smk (dieselben Szenen wie out2.avi) nennt weder die Exe noch ein Skript, es wird nicht gespielt.
 class ShellFlow {
 public:
     enum class State {
@@ -30,6 +33,7 @@ public:
         GameLoad,     // Laden-Seite im Spiel
         GameOptions,  // Optionen im Spiel
         GameOver,     // Gruppe tot (CombatSystem::party_dead über GameView::party_dead): Laden, Hauptmenü, Beenden
+        Credits,      // Abspann-Bildschirm nach dem Spielende
         Quit,         // Programm beenden
     };
 
@@ -44,7 +48,6 @@ public:
 
     // Filme beim Start (relativ zu silver/), mit und ohne Intro (Einstellung skip_intro, ohne: mit Intro).
     static std::vector<std::string> startup_movies(bool with_intro);
-    static constexpr const char* kEndMovie = "intro/outroa.smk";
 
     State state() const { return state_; }
     // Film des Zustands Movie, sonst leer.
@@ -73,7 +76,8 @@ public:
     void main_menu();             // GameMenu/GameOver: MAIN
     void quit();                  // QUIT bestätigt
     void party_defeated();        // Playing: alle Helden tot
-    void game_completed();        // Playing: Spielende erreicht (end_game, 38): Abspann, dann Hauptmenü
+    void game_completed();        // Playing: Spielende erreicht (end_game, 38): Abspann-Bildschirm
+    void credits_finished();      // Abspann zu Ende oder abgebrochen: Hauptmenü
     // Playing: ein Raumskript spielt einen Film (203, 204, MovieSink). Zustand Movie, danach zurück ins Spiel mit
     // dem Auftrag GameMovieDone; Esc oder Klick überspringt wie bei den anderen Filmen.
     void play_game_movie(const std::string& movie);

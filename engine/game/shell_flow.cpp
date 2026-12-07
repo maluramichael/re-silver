@@ -62,6 +62,9 @@ void ShellFlow::escape() {
         case State::Movie:
             movie_finished();
             break;
+        case State::Credits:
+            credits_finished();
+            break;
         case State::Playing:
             go(State::GameMenu);
             break;
@@ -193,9 +196,11 @@ void ShellFlow::game_completed() {
     in_game_ = false;
     game_movie_ = false;
     movies_.clear();
-    movies_.push_back(kEndMovie);
-    after_movies_ = State::MainMenu;
-    play_next_movie();
+    go(State::Credits);
+}
+
+void ShellFlow::credits_finished() {
+    if (state_ == State::Credits) go(State::MainMenu);
 }
 
 const char* state_name(ShellFlow::State s) {
@@ -220,6 +225,8 @@ const char* state_name(ShellFlow::State s) {
             return "Optionen (Spiel)";
         case ShellFlow::State::GameOver:
             return "Gruppe besiegt";
+        case ShellFlow::State::Credits:
+            return "Abspann";
         case ShellFlow::State::Quit:
             return "Ende";
     }

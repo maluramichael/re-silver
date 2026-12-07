@@ -585,10 +585,9 @@ SILVER_TEST(story_shell) {
           "Film übersprungen: zurück ins Spiel, Auftrag GameMovieDone");
     f.game_completed();
     r = f.take_requests();
-    check(f.state() == ShellFlow::State::Movie && f.movie() == ShellFlow::kEndMovie && r.size() == 2 &&
-              r[0].kind == Kind::EndGame,
-          "end_game: Spiel beendet, Abspann");
-    f.movie_finished();
+    check(f.state() == ShellFlow::State::Credits && r.size() == 1 && r[0].kind == Kind::EndGame,
+          "end_game: Spiel beendet, Abspann-Bildschirm");
+    f.credits_finished();
     check(f.state() == ShellFlow::State::MainMenu && f.take_requests().empty(), "nach dem Abspann Hauptmenü");
 }
 

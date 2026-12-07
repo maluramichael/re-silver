@@ -32,6 +32,7 @@
 #include "gfx/surface.h"
 #include "platform/window.h"
 #include "re/timeline.h"
+#include "ui/credits.h"
 #include "ui/cursor.h"
 #include "ui/game_menu.h"
 #include "ui/main_menu.h"
@@ -318,6 +319,7 @@ int run_game() {
 
     std::unique_ptr<GameView> game;
     std::unique_ptr<VideoView> video;
+    std::unique_ptr<ui::Credits> credits;
     // Filme und Spielende aus den Raumskripten (MovieSink, docs/module-handlung.md).
     MovieRequests story_movies;
     std::vector<InputEvent> pending;  // Eingriffe in die Session aus der Eingabefolge: im nächsten Spieltakt
@@ -472,6 +474,19 @@ int run_game() {
             }
         }
         if (flow.state() != State::Movie && video) video.reset();
+        if (flow.state() == State::Credits && !credits) {
+            try {
+                credits.reset(new ui::Credits(data));
+                // Musiktabelle der Exe (0x6c6708): CREDITS, volle Lautstärke, einmal (belegt).
+                if (device) device->play_music("credits", 1.0f, false);
+            } catch (const std::exception& e) {
+                log_line("Abspann: %s", e.what());
+                flow.credits_finished();
+            }
+        } else if (flow.state() != State::Credits && credits) {
+            credits.reset();
+            stop_sounds();
+        }
         if (opt.direct && flow.state() == State::MainMenu) running = false;  // -game: Abspann gezeigt
         if (flow.state() != logged) {
             log_line("Ablauf: %s (Takt %llu)", state_name(flow.state()), (unsigned long long)clock.tick());
@@ -522,6 +537,10 @@ int run_game() {
                 else
                     page.draw(screen);
                 break;
+            case State::Credits:
+                if (credits) credits->draw(screen);
+                menu_cursor = false;
+                break;
             case State::Quit:
                 break;
         }
@@ -530,7 +549,8 @@ int run_game() {
             cursor.update(t);
             cursor.draw(screen, assets.palette(), in.ui.mouse_x, in.ui.mouse_y);
         }
-        apply_brightness(screen, shown, lut, settings.brightness == 50);
+        // Der Abspann setzt die Palettenstufe der Exe auf 5 (0x49b0b0), vermutet: Helligkeit in der Mitte.
+        apply_brightness(screen, shown, lut, settings.brightness == 50 || ds == State::Credits);
     };
     // Eingabe aus dem Fenster. `edges` nur im ersten Schritt eines Bilds: ein Tastendruck gilt einmal.
     auto window_input = [&](InputFrame& in, std::string& typed, bool edges) {
@@ -764,6 +784,16 @@ int run_game() {
                     }
                     break;
                 }
+                case State::Credits:
+                    // Abbrechen ist eigene Zugabe wie bei den Filmen, die Exe liest hier keine Eingabe.
+                    if (opt.autopilot || esc || in.ui.key(VK_SPACE) || in.ui.key(VK_RETURN) || in.ui.left_pressed) {
+                        log_line("Abspann übersprungen");
+                        flow.credits_finished();
+                    } else if (credits) {
+                        for (int i = 0; i < ticks; ++i) credits->tick();
+                        if (credits->done()) flow.credits_finished();
+                    }
+                    break;
                 case State::Quit:
                     running = false;
                     break;

@@ -81,7 +81,6 @@ SILVER_TEST_DATA(shell_startup) {
     GameData data(game_dir);
     for (const std::string& m : ShellFlow::startup_movies(true))
         check(file_exists(data.path(m)), "Startfilm vorhanden: " + m);
-    check(file_exists(data.path(ShellFlow::kEndMovie)), std::string("Endfilm vorhanden: ") + ShellFlow::kEndMovie);
 
     ShellFlow f;
     f.start(true);
@@ -191,9 +190,17 @@ SILVER_TEST(shell_transitions) {
     f.new_game();
     f.take_requests();
     f.game_completed();
-    expect(f, State::Movie, "ende,film:intro/outroa.smk", "Spielende: Abspann");
+    expect(f, State::Credits, "ende", "Spielende: Abspann-Bildschirm, kein weiterer Film");
     f.movie_finished();
+    expect(f, State::Credits, "", "ein Filmende betrifft den Abspann nicht");
+    f.credits_finished();
     expect(f, State::MainMenu, "", "nach dem Abspann ins Hauptmenü");
+
+    f.new_game();
+    f.game_completed();
+    f.take_requests();
+    f.escape();
+    expect(f, State::MainMenu, "", "Esc bricht den Abspann ab");
 
     f.new_game();
     f.escape();

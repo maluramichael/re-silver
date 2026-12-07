@@ -20,17 +20,41 @@ Stand 02.12.2026, GOG-Fassung 1.23 deutsch. Der Ablauf legt sich um das Spiel (`
 | Movie | Film läuft, Esc, Leertaste, Eingabe oder Klick überspringt den einen Film | nächster Film, danach Hauptmenü |
 | MainMenu | `ui::MainMenu` auf `levels/menu.raw`: Neues Spiel, Laden, Optionen, Spiel beenden (fragt nach) | Playing, MainLoad, MainOptions, Quit |
 | MainLoad, MainOptions | Laden-Seite, Optionen (Seiten des Hauptmenüs) | Esc zurück; Laden: Playing |
-| Playing | Spiel läuft (`GameView`, 30 Logiktakte je Sekunde) | Esc: GameMenu; Gruppe tot: GameOver; Spielende: Abspann |
+| Playing | Spiel läuft (`GameView`, 30 Logiktakte je Sekunde) | Esc: GameMenu; Gruppe tot: GameOver; Spielende: Credits |
 | GameMenu | Spiel angehalten, Menü darüber: Weiter, Speichern, Laden, Optionen, Hauptmenü, Spiel beenden (die letzten beiden fragen SURE) | Esc oder Weiter: Playing |
 | GameSave, GameLoad, GameOptions | Seiten über dem angehaltenen Spiel | Esc zurück ins Spielmenü |
 | GameOver | "Game Over" (GAME_O) mit Laden, Hauptmenü, Spiel beenden | Laden, MainMenu, Quit |
+| Credits | Abspann-Bildschirm (`ui::Credits`, unten); Esc, Leertaste, Eingabe oder Klick bricht ab | MainMenu |
 | Quit | Programmende | |
 
 Speichern beim Chronisten: sein Raumskript ruft 302, die Spielschleife öffnet mit `open_chronicler_save()` die Speichern-Seite und kehrt danach ins Spiel zurück (Handbuch S. 4, `docs/module-dialoge.md` "Chronist"). Zusätzlich erlaubt die Einstellung `speichern_ueberall` (Vorgabe ja) das Speichern im Spielmenü; das ist eine Abweichung vom Original.
 
 Gruppe besiegt: `GameView::party_dead()` meldet den Tod aller Helden aus dem Kampf (`CombatSystem::party_dead`, 40 Takte nach dem Tod des letzten, damit die Todesanimation zu sehen ist; eigene Wahl), dann geht der Ablauf nach GameOver. Rückfall `party_defeated(session)`: alle Helden tot (`Actor::dead`) oder mit bekannten Werten ohne Lebenspunkte. Handbuch S. 16 Hinweis e sagt, der Großvater greife ein, wenn David dem Tod nahe ist; wie das Original den Tod der Gruppe zeigt, ist offen.
 
-Spielende: `game_completed()` beendet das Spiel und spielt `intro/outroa.smk`, danach Hauptmenü. Auslöser ist `end_game` (38) in outro/e_onship nach OUTCOMP.AVI, gemeldet über `MovieSink` (`docs/module-handlung.md`). Filme aus Raumskripten (203, 204) spielt der Ablauf mit `play_game_movie` und kehrt danach ins Spiel zurück (Auftrag `GameMovieDone`).
+Spielende: `game_completed()` beendet das Spiel und zeigt den Abspann-Bildschirm, danach Hauptmenü. Auslöser ist `end_game` (38) in outro/e_onship nach OUTCOMP.AVI, gemeldet über `MovieSink` (`docs/module-handlung.md`). Filme aus Raumskripten (203, 204) spielt der Ablauf mit `play_game_movie` und kehrt danach ins Spiel zurück (Auftrag `GameMovieDone`).
+
+### Abspann-Bildschirm (`engine/ui/credits.h`, `engine/assets/credits_script.h`)
+
+Belegt an der GOG-Exe 1.23 (SHA-256 0fa0b607..., statisch gelesen; das Original wurde dabei nicht beobachtet), Test `credits_screen`:
+
+- Weg dorthin: `end_game` (38) ist `0x49b5f0`. Es schwärzt die Paletten und merkt den Auftrag 4 in `0x6d64d4`; `0x505460` setzt daraufhin den Zustand 14, den `0x4a7f30` an `0x49acf0` gibt. Nur `end_game` setzt diesen Auftrag, und 14 schreibt nur diese Stelle in den Zustand (auch die berechneten Zustände aus Menü und Filmspieler ergeben nie 14). Aus dem Menü führt also kein Weg dorthin.
+- Dazwischen läuft kein Film. `intro/outroa.smk` nennen weder die Exe noch ein Raumskript, und es zeigt dieselben Szenen wie `intro/out2.avi`, das outro/e_onship vorher spielt (Bildvergleich). Die Engine spielte es bis 07.12.2026 nach `end_game`, das war eine falsche Vermutung.
+- Neun Bilder in `levels/credit` im Aufbau der `.raw` (44 Byte Kopf, Palette, Pixel, `0x49ae00`), in dieser Folge: david, jug, jennifer, draco, fuge, silver, vivienne, tarasque, silver2.
+- Texte und Ablauf stehen als Programm in der Exe (Wortzahlen `0x6bb0f8`, Bildtabelle `0x6bb110`, Programm `0x6bb230`, Zeichner `0x49b340`): 88 Textzeilen, 172 Zeilen, Bildmarken 0 bis 8 und am Ende -1. Die Engine liest das zur Laufzeit aus `<spiel>/silver.exe`; im Repository steht kein Text daraus. Passen die Tabellen nicht (andere Fassung), laufen nur die Bilder, mit einer Zeile im Log.
+- Schrift `font.spr`, Farben aus den ersten 32 Plätzen der Bildpalette (zwei Rampen ab 0 und 16). Mittig um x 320, in Spalten bei 80 und 390. Zeilenabstand 33 (größte Zeichenhöhe plus 12), Breite und Ausgleich vor Leerzeichen wie `0x4d02a0`.
+- Der Text wandert 0,5 Pixel je Bild bei 30 Bildern je Sekunde. Ende, wenn die 172. Zeile oben hinaus ist: 11.352 Bilder, gut sechs Minuten.
+- Erreicht eine Marke den Schirm (nur die oberste zählt, jede einmal), blendet das alte Bild in 128 Bildern nach Schwarz, die Schriftfarben bleiben, dann das neue in 128 Bildern ein (`0x49b0b0`, `0x4ad390`). Marke -1 blendet in 256 Bildern alles aus.
+- Musik `CREDITS` aus der Musiktabelle (`0x6c6708`): volle Lautstärke, einmal (Art 3: der Stimmenplatz behält die Vorgabe von einem Durchlauf, `0x4e2310`; Art 4 setzt eine Schleife, `0x4e2070`). Die Engine spielt `sound/credits.wav` (309 s), die Musik endet also vor dem Bildschirm.
+- Die Palettenstufe `0x6c806c` (0 bis 10) steht währenddessen auf 5 und wird danach zurückgesetzt.
+- In Zustand 14 führt keine Eingabe aus dem Bildschirm heraus. Nach dem Ende folgt der Zustand 5 (Spiel entladen), dann das Hauptmenü.
+
+Vermutet:
+
+- Lage der Bilder: die Bildtabelle hat je Bild x und y, mit denen die kleinen Bilder am Rand abschließen (jug und fuge unten, fuge rechts). Die Engine nimmt diese Werte. Dagegen spricht: die GOG-Exe liest sie nicht, sondern setzt beim Bildwechsel (`0x49b570`) die Kamera auf x = (Breite - 640) / 2 und y = 0, was schmale Bilder mittig und alle oben bedeuten würde (jennifer bei 225 statt 200, jug bei y 0 statt 171). Außerdem auf dem Weg von Zustand 14 fand sich kein Aufruf, der das Bild in den Hintergrundpuffer `0x6d6214` kopiert (`0x4d7ad0` kopiert immer 640x480 und wird dort nicht gerufen). Wie und wo das Original die Bilder zeigt, ist offen und nur am laufenden Spiel zu klären.
+- Die Schrift wird senkrecht auf 0 bis 479 beschnitten.
+- Die Stufe 5 ist die Helligkeit in der Mitte; die Engine lässt dort ihren Helligkeitsregler weg.
+
+Eigene Zugaben: Abbrechen mit Esc, Leertaste, Eingabe oder Klick (der Autopilot bricht sofort ab); ohne lesbare Exe die Abstände der Bilder. Nicht nachgebaut: das Ausblenden der Musik bei Marke -1 (sie ist dann schon zu Ende) und das erneute Zeigen von `silver2.smk` beim Rückweg ins Menü.
 
 ### Was vor dem Menü läuft
 
@@ -219,15 +243,15 @@ Im Bilderordner der Karte (BMP und PNG), Entwicklungsrechner, 640 x 480, ein Lau
 | `ablauf-laden` | Laden aus dem Hauptmenü (Titelbild dahinter) |
 | `ablauf-vor-speichern`, `ablauf-geladen` | Spiel direkt vor dem Speichern (Takt 221) und nach dem Laden desselben Stands aus dem Hauptmenü: David an derselben Stelle der Treppe |
 | `ablauf-gruppe-besiegt` | Game Over (ausgelöst mit `die`) |
-| `ablauf-abspann`, `ablauf-nach-abspann` | Abspann `outroa.smk` nach `end`, danach Hauptmenü |
+| `ablauf-abspann`, `ablauf-nach-abspann` | Stand 02.12.2026: Film `outroa.smk` nach `end`, danach Hauptmenü (seit 07.12.2026 der Abspann-Bildschirm) |
 
 ## Belegt, vermutet, offen
 
 Belegt: Spielstände stellen den Zustand exakt wieder her (gleiche Befehle danach, gleicher Zustand, auch über Raumwechsel); Format mit Prüfsumme und Version; Fehler beim Laden lassen die Session unverändert; Menütexte in global.eng; Handbuch: Esc öffnet das Menü mit Laden, Speichern beim Chronisten, Entf löscht, Einstellungen werden automatisch gespeichert, keine Schwierigkeitsstufe; Inhalt der Filme am Bild; info, intro, silver2 und outroa nennt kein Skript.
 
-Vermutet: Reihenfolge der Startfilme; Einträge des Spielmenüs; outroa.smk als Abspann; Gruppe besiegt als Menü mit Laden.
+Vermutet: Reihenfolge der Startfilme; Einträge des Spielmenüs; Gruppe besiegt als Menü mit Laden.
 
-Offen: Zahl der Plätze im Original; Format und Ort der Originalstände; wie das Original den Tod der Gruppe und das Spielende zeigt; ob das Intro jedes Mal läuft; Tastenbelegung der Linkshändermaus; ob `speichern_ueberall` ab Werk aus sein soll (wie das Original); Musik im Hauptmenü (keine gefunden, die Engine spielt keine).
+Offen: Zahl der Plätze im Original; Format und Ort der Originalstände; wie das Original den Tod der Gruppe zeigt; wo es die Bilder des Abspanns hinlegt; ob das Intro jedes Mal läuft; Tastenbelegung der Linkshändermaus; ob `speichern_ueberall` ab Werk aus sein soll (wie das Original); Musik im Hauptmenü (keine gefunden, die Engine spielt keine).
 
 ## Nächste Schritte
 

@@ -45,7 +45,7 @@ Belegt (`story_variants`): alle 30 Varianten der 26 Räume laden ihr `rep<n>.pak
 | 7, 216 | save/load_room_memory | Satz {id, a, b, c} im laufenden Raum; 216 schreibt alle vier Wörter (vorher fälschlich a, b, c ab Wort 0) | vermutet, gestützt: exbarrac liest nach `216(333, &VAR_59)` den Wert aus VAR_60, veranda nach `216(0, &VAR_40)` die Lage aus VAR_41 bis 43 |
 | 77, 124, 191, 192 | Raumgedächtnis anderer Räume | 77 schreibt Satz in Raum X, 124 liest, 191/192 fragen ab | vermutet |
 | 203, 204 | play_movie, play_avi | `intro/<name>.smk` bzw. `intro/<name>`; MovieSink meldet; Logik steht bis `finish_movie()`; Spielvariable MovieActive 1 währenddessen | belegt (Namen), Stillstand vermutet (e_cori_1, e_room_2, e_throne warten auf `!MovieActive`; e_onship wartet einen Takt) |
-| 38 | end_game() | Ende über MovieSink, danach kein Takt und kein Speichern | vermutet |
+| 38 | end_game() | Ende über MovieSink, danach kein Takt und kein Speichern; Exe: Abspann-Bildschirm (`0x49b5f0`) | belegt |
 | 11 | show_map() | Karte frei, Ansicht öffnet sie | vermutet |
 | 248 | show_item_received | mit 107 (map) gilt die Karte als erhalten; Anzeige an die Gegenstände | vermutet |
 | 22 | is_char_handle_in_level | liefert jetzt die Figur statt 1 (palace33 nimmt die Rückgabe als DAVID) | belegt (`docs/funktionen.tsv`) |
@@ -62,7 +62,7 @@ Viertes Argument von 160 `play_2d_anim` ist ein Satz im Datenabschnitt; Wort 0 s
 ## Filme und Spielende im Ablauf
 
 - `MovieSink` (game/sinks.h): `play_movie(rel)`, `game_completed()`. Die Logik steht während eines Films (`Story::waiting`, kein Takt, deterministisch).
-- Spielablauf: `ShellFlow::play_game_movie` geht in den Zustand Film, Esc oder Klick überspringt, danach zurück ins Spiel mit dem Auftrag `GameMovieDone` (die Ansicht ruft `finish_movie()`). `end_game` führt zu `ShellFlow::game_completed()`: Spiel beendet, Abspann `intro/outroa.smk`, Hauptmenü (Test `story_shell`).
+- Spielablauf: `ShellFlow::play_game_movie` geht in den Zustand Film, Esc oder Klick überspringt, danach zurück ins Spiel mit dem Auftrag `GameMovieDone` (die Ansicht ruft `finish_movie()`). `end_game` führt zu `ShellFlow::game_completed()`: Spiel beendet, Abspann-Bildschirm, Hauptmenü (`docs/module-ablauf.md`, Test `story_shell`).
 - `-game` läuft durch dieselbe Schleife; nach dem Abspann endet das Programm.
 - AVI: `VideoView` nimmt die gewandelte Fassung (`docs/module-video.md`).
 
@@ -105,7 +105,7 @@ silver.exe ... -shell -input "...;goto,gebiet/raum,n;var,wort,wert;map;..."
 | story_movies_end | Filme, Stillstand, Spielende |
 | story_map | Karte, Reise |
 | story_savegame | Spielstand exakt |
-| story_shell | Ablauf mit Skriptfilm und Abspann |
+| story_shell | Ablauf mit Skriptfilm und Abspann-Bildschirm |
 | story_final_battles | palace/s_throne bis zum Abspann ohne Werkzeug (`docs/module-kampf.md`, Endkämpfe) |
 | story_boss_dragade | spires/window: nach dem Auftritt führt der Spieler wieder |
 

@@ -33,7 +33,7 @@ Dieselbe Route mit demselben Fahrer im Fenster (`app/showcase.cpp`, re-playbook 
 
 ## Stand
 
-Der Lauf geht vom neuen Spiel in einer Linie bis zum Ende: `end_game` in outro/e_onship (etwa Takt 339.000), Abspannfilm `intro/outroa.smk`, Hauptmenü (`ShellFlow`; den Film selbst dekodiert `smacker_all`, der Lauf spielt ihn nicht ab). Er braucht rund 20 Sekunden. Alle Schritte 1 bis 37 des Lösungswegs (`docs/loesungsweg.md`) außer dem unnötigen Schritt 25.
+Der Lauf geht vom neuen Spiel in einer Linie bis zum Ende: `end_game` in outro/e_onship (etwa Takt 339.000), Abspann-Bildschirm, Hauptmenü (`ShellFlow`; den Bildschirm selbst prüft `credits_screen`, der Lauf zeigt ihn nicht). Er braucht rund 20 Sekunden. Alle Schritte 1 bis 37 des Lösungswegs (`docs/loesungsweg.md`) außer dem unnötigen Schritt 25.
 
 | Abschnitt | Inhalt | endet in |
 |---|---|---|
@@ -160,7 +160,7 @@ Vermutet oder vereinfacht: Aussehen des Blitzes (Zacken, Farben); die Exe stellt
 - Der Kampf-Bot bleibt auch in rain/rayjoin, chains/hall, chains/cells und deadgate/shipdock an unerreichbaren Gegnern hängen, die Routen schalten ihn auf den Wegen ab.
 - fangus bewacht in der Exe die Tür und hat eigene Angriffe und einen eigenen Tod; hier kämpft er mit der eigenen KI.
 - Rend (lmetalon/blacjohn, `frend`) kämpft mit der eigenen KI der Engine und fällt schnell. Die Exe hat dafür eine eigene KI-Funktion (Art 18, `0x464c90`); ebenso für weitere Endgegner (`chartemp.sct`: fplguebos 12, fyimpboss 3, fsamnimp 13, fratgod 8, ffirel 10). Keine davon ist nachgebaut.
-- Nach dem Spielende: die Exe hat einen eigenen Abspann-Bildschirm (`0x49ae00` lädt `SILVER\LEVELS\credit\<name>`, in der GOG-Fassung neun Bilder). Die Engine hat ihn nicht, nach `outroa.smk` kommt gleich das Hauptmenü.
+- Abspann-Bildschirm (`docs/module-ablauf.md`): nachgebaut, offen ist die Lage der Bilder. Die GOG-Exe liest die x/y-Werte ihrer Bildtabelle nicht, und ein Aufruf, der das Bild auf den Schirm bringt, fand sich statisch nicht. Zu klären nur am laufenden Original.
 - Ein Treffer bricht hier den Gehbefehl eines Helden ab (23_chains klickt deshalb zweimal). Ob die Exe das auch tut, ist nicht geprüft.
 - Raumanimationen mit Merker 0x80000000 zeigen in der Exe vor dem Start kein Bild (0x506f10), hier das erste.
 - verdante/swamp3: Truhe geplündert, ob der Endkampf dort vollständig abläuft, ist nicht geprüft.

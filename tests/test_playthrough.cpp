@@ -39,11 +39,11 @@ std::string num(long long n) {
     return std::to_string(n);
 }
 
-// Der Spielablauf hinter end_game wie in app/game_shell: Abspannfilm, dann Hauptmenü.
-struct Credits : MovieSink {
+// Der Spielablauf hinter end_game wie in app/game_shell: Abspann-Bildschirm, dann Hauptmenü.
+struct EndSink : MovieSink {
     ShellFlow flow;
     int completed = 0;
-    Credits() { flow.new_game(); }
+    EndSink() { flow.new_game(); }
     void game_completed() override {
         ++completed;
         flow.game_completed();
@@ -55,7 +55,7 @@ struct Run {
     const GameData& data;
     const GameDatabase db;
     ItemSystem items;
-    Credits credits;
+    EndSink credits;
     GameSession s;
     Playthrough route;
 
@@ -160,8 +160,8 @@ SILVER_TEST_DATA(playthrough) {
     if (to.empty()) {
         ShellFlow& flow = p.credits.flow;
         check(p.s.story().ended() && p.credits.completed == 1, "Spielende erreicht, Takt " + num(p.s.ticks()));
-        check(flow.state() == ShellFlow::State::Movie && flow.movie() == ShellFlow::kEndMovie, "Abspann läuft");
-        flow.movie_finished();
+        check(flow.state() == ShellFlow::State::Credits, "Abspann läuft");
+        flow.credits_finished();
         check(flow.state() == ShellFlow::State::MainMenu && !flow.in_game(), "nach dem Abspann im Hauptmenü");
     }
     for (const auto& kv : p.route.heals())
