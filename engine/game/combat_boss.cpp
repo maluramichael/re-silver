@@ -124,7 +124,7 @@ const S kDragadeEntry[] = {
 };
 
 const S kIceDragonEntry[] = {
-    {S::State, 1}, {S::Wait, 101}, {S::State, 2}, {S::Anim, 34},  {S::Anim, 33},
+    {S::State, 1}, {S::Wait, 101}, {S::State, 2}, {S::Anim, 34}, {S::Anim, 33},
     {S::State, 3}, {S::Wait, 200}, {S::State, 4}, {S::End},
 };
 
