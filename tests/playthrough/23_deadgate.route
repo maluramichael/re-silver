@@ -1,0 +1,41 @@
+# deadgate/boneyrd3 verlangt einen Gefährten: Jug in der Taverne von Rain ansprechen, nach der Schlägerei geht er mit.
+# Danach Überfahrt für 300 Gold. Hilfe: heal on in der Taverne und auf Deadgate.
+equip 16
+travel rain/tavern01
+free 9000
+wait 100
+heal on
+bot on
+talk njug
+wait 900
+free 30000
+bot off
+equip 16
+travel verdante/dockside
+free 9000
+talk ncaptain
+room deadgate/shipdock 3000
+free 9000
+go deadgate/boneyrd3
+wait 600
+free 9000
+take all
+go deadgate/boneyard
+free 20000
+# Stolperdraht auf dem Gräberfeld: Gegner, dann Scruttocks mit der Schriftrolle (Gegenstand 102), die in
+# haven/pondend den Weg zur Ausgrabung öffnet.
+equip 16
+bot on
+fight 30000
+wait 600
+fight
+loot
+bot off
+free 9000
+talk nscruttoc
+wait 600
+free 9000
+take all
+have 102
+state haven/pondend 3 600
+heal off
