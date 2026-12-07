@@ -27,6 +27,13 @@ free 9000
 wait 900
 exit 1
 free 9000
+# Die Truhe in room3 hat 100 Gold: zusammen reicht es für die Überfahrt nach Deadgate (300).
+go chains/room3
+free 9000
+wait 300
+loot
+wait 300
+free 9000
 go chains/cells
 free 20000
 # Die Linie vor der Zelle weckt die Echsen (cells Skript 3); danach kommt eine Welle, dann spricht der Herzog.

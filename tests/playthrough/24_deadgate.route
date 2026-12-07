@@ -1,16 +1,8 @@
-# deadgate/boneyrd3 verlangt einen Gefährten: Jug in der Taverne von Rain ansprechen, nach der Schlägerei geht er mit.
-# Danach Überfahrt für 300 Gold. Hilfe: heal on in der Taverne und auf Deadgate.
+# Überfahrt nach Deadgate für 300 Gold (verdante/dockside Skript 20). deadgate/boneyrd3 verlangt einen Gefährten, Jug
+# und Cagen sind seit der Taverne und dem Kloster dabei.
+# HILFE (Heilen): unterwegs sind die Räume zu, bis die Gegner tot sind.
 equip 16
-travel rain/tavern01
-free 9000
-wait 100
 heal on
-bot on
-talk njug
-wait 900
-free 30000
-bot off
-equip 16
 travel verdante/dockside
 free 9000
 talk ncaptain
