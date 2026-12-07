@@ -334,6 +334,22 @@ Vermutet oder vereinfacht: der Abstand ist der zwischen den Figuren im Raum; nur
 
 Spielstand: Kampfzustand 9 (Plätze und Zustand), ältere Stände bleiben lesbar. Test `combat_teleporting_flayer` (`palace/s_room_1`).
 
+## Noch nicht nachgebaute KI-Arten (Karte 3583)
+
+Diese Figuren kämpfen mit der eigenen KI der Engine. Die Stichworte stammen aus dem Dekompilat (GOG 1.23), nichts davon ist am laufenden Original oder mit einem Test geprüft. Für jede fehlen noch Unterfunktionen, Schadenssätze oder Element-Masken.
+
+| Art | Figur, Funktion | Gelesen |
+|---|---|---|
+| 18 | Rend, `0x464c90` | Auftritt mit Gang zu einem festen Platz; je nach Abstand Nahkampf (bis 1000), Ansturm oder Spucken (bis 2200), darüber Spucken (Geschossart 16); nach dem Ansturm gegen ein Hindernis betäubt, dabei sind die Element-Masken umgestellt |
+| 11 | Eisdrache, `0x4589c0`; Vereisen `0x48cf20` | nur der Auftritt ist gebaut (oben); `0x48cf20` setzt die Figur in Zustand 0x28 mit einem Zähler von 150 |
+| 12 | `fplguebos`, `0x4644d0` | läuft Bahnen aus 262 (Felder 0 bis 2) ab; näher als 850 oder bei einem Geschoss springt er an den Platz aus Feld 6; sein Animationstempo folgt dem Lebensanteil (mal 1,2 plus 0,2) |
+| 13 | `fsamnimp`, `0x4668d0` | weicht aus, wenn der Held näher als 500 ist; sucht alle 100 Takte einen toten Imp, geht hin und belebt ihn (Animation 96) |
+| 8 | `fratgod`, `ftarasqu`, `0x4697c0` | Zyklus aus Zaubern und Fenstern, in denen die Element-Masken wechseln |
+| 10 | `ffirel`, `0x45a460` | nicht ausgewertet |
+| 3 | `fyimpboss`, `0x4570e0` | nicht gelesen, Ghidra hat dort keine Funktion angelegt |
+
+Ebenfalls offen: die Luftangriffe von apocalypse und dragade (oben). Aufgefallen: `load_enemies` liest die Angriffslust (`ai_level`) aus dem ersten Paar mit Schlüssel 7; bei Art 14 ist das die Sprungwahrscheinlichkeit (40, 50 oder 100 statt 0 bis 4), diese Gegner kämpfen deshalb mit dem Profil "grunt". Nicht geändert, es würde alle Kämpfe mit ihnen verschieben.
+
 ## Ende eines Bosskampfs (308)
 
 308 (`end_boss_fight`, zwölf Raumskripte) blendet nur den Menütext `LEVELUP` ein: x = 328 minus halbe Breite, y = 230, 350 Takte lang, die Farbe wechselt alle 16 Takte (Exe `0x50cd00`, Zeichnen `0x50cd80`, Zähler `0x50d090`). Die Stufe setzt das Skript selbst mit 266. Die deutsche `global.eng` hat keinen Schlüssel `LEVELUP`; die Textsuche (`0x49ebd0`) liefert dann den Platzhalter `common_missing` (aus dem Code abgeleitet, nicht am laufenden Original gesehen). Die Engine zeigt dort `LEVELUP`. Die beiden Farben sind vermutet. Test `combat_level_up_banner`.
