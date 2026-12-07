@@ -85,7 +85,8 @@ Window::Window(const std::string& title, int client_width, int client_height, co
             SetWindowPos(hwnd_, HWND_TOP, outer.left, outer.top, outer.right - outer.left, outer.bottom - outer.top,
                          SWP_NOACTIVATE | SWP_SHOWWINDOW);
     } else if (background_mode()) {
-        // Minimiert und ohne Fokus (der Rechner wird nebenher benutzt). present zeichnet dann nicht, -shot liest das Surface.
+        // Minimiert und ohne Fokus (der Rechner wird nebenher benutzt). present zeichnet dann nicht, -shot liest das
+        // Surface.
         ShowWindow(hwnd_, SW_SHOWMINNOACTIVE);
         planned_rect_ = outer;  // gedachte Lage auf dem Bildschirm, Ausgang für die vorgemerkten Wechsel
     } else {
