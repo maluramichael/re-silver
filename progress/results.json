@@ -24,6 +24,7 @@
   "combat_hit_frame",
   "combat_input_classic",
   "combat_input_modern",
+  "combat_level_up_banner",
   "combat_projectile_line_and_pan",
   "combat_reach",
   "combat_script_hp",
@@ -109,6 +110,7 @@
   "items_special_attack",
   "items_stand_without_loop",
   "items_state_roundtrip",
+  "items_stored_equipment_in_savegame",
   "items_story_at_doors_and_scenery",
   "items_tables",
   "items_unequip_fn253",
@@ -235,6 +237,7 @@
   "vm_control",
   "vm_expressions",
   "vm_function_table",
+  "vm_randomize_int_excludes_upper",
   "vm_wait_and_vars",
   "world_graph_reachability"
  ],
