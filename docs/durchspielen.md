@@ -78,4 +78,11 @@ Vermutet oder vereinfacht: Aussehen des Blitzes (Zacken, Farben); die Exe stellt
 - KI-Skripttabellen (263) werden nicht ausgeführt, rain/tavpass hängt daran.
 - Freie Phase, Metalon, Palast, Abspann: noch nicht gefahren.
 - Feuerdämon: die Abwehr gegen Wurfgeschosse (`dbdefend`) fehlt.
-- winter/turt Ausgang 1 zeigt auf den fehlenden Raum winter/inturt. `load_room` wirft dafür (belegt durch die Wegsuche des Tests), im Spiel fängt das beim Raumwechsel niemand: vermutlich beendet sich das Spiel. Was das Original tut, ist nicht geprüft.
+
+## Fehlender Raum winter/inturt (Karte #3501)
+
+winter/turt Ausgang 1 führt nach winter/inturt. Den Raum gibt es nicht; `levels.sct` hat für ihn Wort 12 des Raumsatzes (Byte 0x30) auf 2, nach dem Fehlertext der Exe "Tagged As Deleted In 'Levels.c'". Die Vermutung, das Spiel beende sich, war falsch: `GameSession::tick` fing den Fehler schon ab. Nur lief vorher das Abschlussskript des alten Raums (in winter/turt zählt es den Raumzustand hoch).
+
+Das Original (belegt, GOG 1.23): `load_scene` (0x4fec80) baut den Pfad der PAK und ruft 0x4fdd40; solange sich die Datei nicht öffnen lässt, steht "Please insert Silver CD" auf dem Schirm, ESC beendet das Programm (0x4a93d0). Die Ausgangslogik (0x4aa560, 0x4ab9c0) prüft das Ziel nicht.
+
+Hier (eigene Regel, weil das Spiel nicht enden soll): fehlt die PAK des Zielraums, bleibt es beim laufenden Raum, noch vor dessen Abschlussskript, mit einer Zeile im Protokoll. Test `game_missing_room`.

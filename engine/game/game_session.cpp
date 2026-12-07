@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 #include "assets/game_data.h"
+#include "core/file.h"
 #include "core/log.h"
 #include "game/camp.h"
 #include "game/char_history.h"
@@ -660,6 +661,13 @@ void GameSession::place_party_at(const Vec3& pos) {
 }
 
 void GameSession::enter_room(const std::string& name, int arrival_exit, bool place, const SceneChange* change) {
+    // Fehlt der Zielraum (winter/turt Ausgang 1 führt nach winter/inturt, in levels.sct als gelöscht markiert), bleibt
+    // es beim laufenden Raum, noch vor dessen Abschlussskript. Die Exe (0x4fec80, 0x4fdd40) verlangt dann die CD und
+    // lässt sich nur noch beenden; das Spiel soll aber weiterlaufen (Karte 3501).
+    if (room_ && !file_exists(data_.room_variant_pak(name, 0))) {
+        log_line("Takt %lld: Raum %s fehlt, es bleibt bei %s", (long long)tick_, name.c_str(), room_->name.c_str());
+        return;
+    }
     if (room_ && vm_->loaded()) vm_->leave();
     if (room_) sinks_.audio->stop_room_sounds();
     loop_sounds_.clear();

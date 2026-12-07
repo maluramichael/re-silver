@@ -97,6 +97,30 @@ SILVER_TEST_DATA(game_gate_lightning) {
     check(bolts >= 1, "Blitz als Effekt");
 }
 
+// winter/turt Ausgang 1 führt in den Raum winter/inturt, den es nicht gibt (Karte 3501): David bleibt im Raum, dessen
+// Abschlussskript läuft nicht, und das Spiel geht weiter.
+SILVER_TEST_DATA(game_missing_room) {
+    GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("winter/turt", -1, 2);
+    for (int i = 0; i < 5; ++i) s.tick();
+    const RoomExit* gone = s.room().exit(1);
+    check(gone && gone->target == "winter/inturt", "Ausgang 1 führt nach winter/inturt");
+    if (!gone) return;
+    const Vec3 door = gone->walk_to;
+    s.submit(Command::use_exit(1, true));
+    for (int i = 0; i < 900; ++i) s.tick();
+    check(dist_xz(s.primary_actor()->position, door) < 150, "David ist zur Tür gegangen");
+    check(s.room().name == "winter/turt", "er bleibt im Raum");
+    check(s.vars().scene_field("winter/turt", GameVars::kRoomState) == 2, "das Abschlussskript lief nicht");
+    s.debug_goto("winter/inturt");
+    s.tick();
+    check(s.room().name == "winter/turt", "auch ein direkter Wechsel bleibt im Raum");
+    s.submit(Command::use_exit(0, true));
+    for (int i = 0; i < 1500 && s.room().name == "winter/turt"; ++i) s.tick();
+    check(s.room().name == "haven/h_sentl", "ein anderer Ausgang geht danach noch (" + s.room().name + ")");
+}
+
 // Vorläufige Figurenzuordnung (animation_set.h): allgemeine Tabelle aus gen_anim.sct und Heuristik.
 SILVER_TEST_DATA(game_characters) {
     GameData data(game_dir);
