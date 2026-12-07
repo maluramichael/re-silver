@@ -1,18 +1,53 @@
-# Die Kugel der Säure ist geholt. Geldbeutel des erschlagenen nmuscles im Tempel, der Kapitän in der Taverne
-# verkauft für 30 Gold die Dublone des Fährmanns. Der Fährmann fährt noch nicht (erst nach dem Spruch aus Gno).
-# Hilfe: heal on wie in 10_kanal.
+# Zum Kapitän in der Taverne: der Platz t_square führt nicht dorthin (Ausgang 0 ist tot, Merker 4 aus levels.sct), der
+# Weg durch den Tunnel braucht den Schlüssel 59, den der Bürgermeister im verbrannten Verdante hat. Der Kapitän verkauft
+# für 30 Gold die Dublone, mit ihr fährt der Fährmann zum Turm des Thadeus.
+# HILFE (Heilen): unterwegs sind die Räume zu, bis die Gegner tot sind.
 heal on
-go rain/temple
-free 3000
-take 85
+equip 16
+travel verdante/exbarrac
+go verdante/burntedg
+free
+talk nmayor
+# Die Dörfler greifen an, dann läuft der Bürgermeister weg und lässt den Schlüssel fallen.
+fight
+wait 600
+free
+take all
+have 59
+travel rain/to_dock
+go rain/tavpass
+free
+fight
 go rain/tavern01
 free 6000
 talk ncaptain
 free
 have 101
+# Der Alte verkauft für 30 Gold den Glockencode des Stadttors.
+talk noldvill
+free
+# Zu Thadeus geht David nicht allein (rain/wizard wartet auf die Antwort eines Gefährten): Jug aus der Taverne.
+talk njug
+wait 900
+free 30000
+look
+go rain/towngate
+free
+# Glockencode 3, 2, 1: in einer Gruppe gleich nach dem Rückschwung ziehen, vor der nächsten Gruppe kurz warten.
+zone 18
+ring 3
+ring 3
+ring 13
+ring 3
+ring 13
+wait 900
+free
+look
 go rain/cld_rd_3
 free 6000
 talk nboatman
-go rain/rain_w
+free 6000
+room rain/wizard 9000
+free 20000
 look
 heal off

@@ -88,14 +88,16 @@ void CombatSystem::approach(Fighter& f, Actor& a, const Actor& t, float keep) {
     Vec3 goal = t.position;
     // keep ist ein Abstand im Raum: am Hang bleibt in der Ebene weniger davon übrig.
     keep = std::sqrt(std::max(0.0f, keep * keep - dy * dy));
-    if (d > 1) {
+    // Steht das Ziel auf einer anderen Ebene (rain/overarch: unter dem Torbogen), liegt ein Punkt auf der geraden Linie
+    // auf dem falschen Boden und der Nahkämpfer bliebe oben stehen: dann der Weg zum Ziel selbst.
+    const float limit = melee_reach(a.handle) + radius_of(fighter(t.handle));
+    if (d > 1 && (keep > limit || height_overlap(a, t))) {
         const float k = std::max(0.0f, d - keep) / d;
         goal = a.position + (t.position - a.position) * k;
     }
     a.running = d > 600;  // eigene Wahl: weite Wege laufen
     // Schwebt das Ziel (der Feuerdämon über dem Becken: der Boden darunter liegt weit tiefer), führt die gerade Linie
     // zu keinem Platz in Reichweite: dann rundum den Platz mit dem kürzesten Weg nehmen (eigene Regel, Karte 3502).
-    const float limit = melee_reach(a.handle) + radius_of(fighter(t.handle));
     const int under = s_->room_ ? s_->room_->mesh.floor_at(t.position.x, t.position.z, t.position.y) : -1;
     const bool floats =
         s_->room_ &&
@@ -140,7 +142,8 @@ void CombatSystem::update_player(Fighter& f, Actor& a) {
         return;
     }
     if (f.phase != Phase::Idle) return;
-    if (gap(a, *t) - radius_of(fighter(t->handle)) <= melee_reach(a.handle)) {
+    // Nur zuschlagen, wenn auch die Höhe passt, sonst geht jeder Hieb ins Leere: erst den Weg auf die Ebene des Ziels.
+    if (gap(a, *t) - radius_of(fighter(t->handle)) <= melee_reach(a.handle) && height_overlap(a, *t)) {
         const int action = f.pending_action;
         const int32_t target = f.pending_target;
         f.pending_action = 0;

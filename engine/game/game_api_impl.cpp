@@ -1133,15 +1133,13 @@ int32_t GameApiImpl::fn_219() {
     return 0;
 }
 
-// 295 (func_127): wurde diese Figur angeklickt? Spielvariable clicked_character (die Skripte setzen sie danach
-// selbst auf 0, burntedg "clicked on char").
+// 295 is_char_clicked, belegt (0x4a2970): clicked_character ist die Figur, das Eingabesystem steht auf Gespräch (4) und
+// dieses Gespräch hat der Klick auf sie begonnen (0x6d3b1c, gesetzt in 0x49d240, gelöscht am Gesprächsende 0x49d2d3).
+// Ohne das fragte der Kapitän in rain/tavern01 nach seinem Gespräch endlos weiter.
 int32_t GameApiImpl::fn_295(int32_t a0) {
     handled(295);
-    static uint32_t clicked = GameVars::kGlobalCount;
-    if (clicked == GameVars::kGlobalCount)
-        for (uint32_t b = 0; b < GameVars::kGlobalCount; ++b)
-            if (global_var_name(b) && std::string(global_var_name(b)) == "clicked_character") clicked = b;
-    return a0 != 0 && s_.vars_.global(clicked) == a0 ? 1 : 0;
+    const bool talking = a0 != 0 && s_.dialog().active() && s_.dialog().partner() == a0;
+    return talking && s_.vars_.global(GameVars::kClickedCharacter) == a0 ? 1 : 0;
 }
 
 // 92 (func_5c): Einmal-Animation der Figur fertig (vermutet: folgt in den Skripten auf play_char_anim, boilintr

@@ -1,5 +1,6 @@
 # Kloster: durch den Sumpf zur Höhle der Mönche.
-bot on
+# HILFE (Heilen): unterwegs sind die Räume zu, bis die Gegner tot sind.
+heal on
 go verdante/monkcave
 free 9000
 wait 600
@@ -43,3 +44,4 @@ room verdante/monkcave 6000
 free 20000
 have 61
 look
+heal off

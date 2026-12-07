@@ -1,0 +1,22 @@
+# Den Spruch für den Fährmann hat der Professor in Gno, sobald die Kugel des Eises geholt ist. Erst beim Verlassen
+# des Raums stellt gno/entrance den Fährmann um (Skript 17).
+equip 16
+travel gno/entrance
+free 20000
+wait 600
+free 20000
+talk nprof_vel
+free 20000
+look
+# Gold für den Alten in der Taverne: die Truhe in der Bibliothek.
+heal on
+go gno/libarea4
+free 9000
+fight
+loot
+wait 300
+free
+look
+go gno/entouter
+heal off
+free 9000

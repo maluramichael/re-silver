@@ -6,6 +6,15 @@ go gno/courtyrd
 free
 fight
 take all
+# Über die Veranda in den unteren Stock der Treppe: die Truhe mit dem Gold für die Dublone des Fährmanns.
+exit 1
+free
+exit 1
+free
+loot
+wait 300
+free
+look
 go gno/gotolift
 free
 look

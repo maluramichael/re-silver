@@ -1,10 +1,15 @@
 # Keller von Gno: der Hauswart gibt den Silberschlüssel, durch die Gewölbe zum Professor und zum Herzog.
+# Die Tür geht erst, wenn David in die Nähe kommt (Skript 8 öffnet sie und schickt zwei Imps heraus).
+walk -815 -477 1047
+free
 go gno/boilintr
 free
 have 57
 look
 go gno/boilarea
 free
+# HILFE (Heilen): die Räume sind zu, bis die Golems und Imps tot sind, und der Kampf-Bot pariert nicht.
+heal on
 go gno/screen1
 free
 look
@@ -20,11 +25,10 @@ free
 look
 go gno/screen6
 free
+# Ende der Hilfe vor dem Endgegner.
+heal off
 # Der Dämon aus dem Becken, danach kommen Professor, Herzog und Rebellen; der Herzog zieht weiter.
 # Der Dämon schwebt über dem Becken: vom Rand an seiner Seite aus reicht das Schwert.
-# Vor dem Kampf essen, was im Rucksack ist (Gegenstand 40): ein Feuerball nimmt knapp die halbe Lebensleiste.
-use 40
-use 40
 walk 100 625 7800
 bot on
 free

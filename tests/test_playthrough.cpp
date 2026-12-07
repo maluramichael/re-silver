@@ -46,11 +46,7 @@ using silver::test::check;
 namespace {
 
 // Abschnitte in Spielreihenfolge (Dateien in tests/playthrough/).
-const char* const kSections[] = {"01_verdante", "02_dorf",       "03_haven",    "04_gno",     "05_bibliothek",
-                                 "06_keller",   "07_sternwarte", "08_rain",     "09_karte",   "10_kanal",
-                                 "11_tempel",   "12_rattengott", "13_faehre",   "14_winter",  "15_othias",
-                                 "16_ventil",   "17_spires",     "18_sumpf",    "19_kloster", "20_muehle",
-                                 "21_palast",   "22_chains",     "23_deadgate", "24_grabung"};
+const char* const kSections[] = {"01_verdante", "02_dorf", "03_haven", "04_gno", "05_bibliothek", "06_keller", "07_sternwarte", "08_rain", "09_karte", "10_winter", "11_othias", "12_spruch", "13_faehre", "14_spires", "15_sumpf", "16_palast", "17_kanal", "18_tempel", "19_rattengott", "20_ventil", "21_kloster", "22_muehle", "23_chains", "24_deadgate", "25_grabung"};
 
 std::string num(long long n) {
     return std::to_string(n);
@@ -233,8 +229,22 @@ struct Player {
         return -1;
     }
 
+    // Solange ein Gegner zu erreichen ist, ist der Raum zu: wie ein Spieler hingehen und ihn schlagen.
+    void attack_blocker() {
+        const Actor* p = s.primary_actor();
+        if (!p || !free_now() || s.ticks() % 8 != 0) return;
+        const Actor* best = nullptr;
+        float best_d = 1e30f;
+        for (const Actor* a : s.foes()) {
+            const Vec3 v = a->position - p->position;
+            const float d = v.x * v.x + v.y * v.y + v.z * v.z;
+            if (d < best_d && s.reachable_by_party(*a)) best = a, best_d = d;
+        }
+        if (best) s.submit(Command::act(Command::Action::Slash, best->handle));
+    }
+
     // Durch Ausgang `exit` des laufenden Raums; true, sobald ein anderer Raum betreten ist.
-    bool leave(int exit, int max = 4000) {
+    bool leave(int exit, int max = 12000) {
         const std::string from = s.room().name;
         const RoomExit* e = s.room().exit(exit);
         if (!e) return fail("kein Ausgang " + num(exit));
@@ -242,6 +252,7 @@ struct Player {
                                    num(items.lock_of(s, exit) ? items.lock_of(s, exit)->item : -1) + ")";
         int calm = 0;
         bool no_key = false;
+        const bool bot = ap.fight;
         const bool ok = until(
             [&] {
                 if (s.room().name != from) return true;
@@ -249,6 +260,10 @@ struct Player {
                 if (items.exit_locked(s, exit) && (s.door_flags(exit) & GameVars::kDoorOpen))
                     no_key = !items.try_unlock(s, exit);
                 if (no_key) return true;
+                // Der Kampf-Bot schlägt auch auf Unerreichbare: solange der Raum zu ist, wählt der Fahrer das Ziel.
+                const bool shut = s.exit_blocked(exit) && !(s.door_flags(exit) & GameVars::kDoorOpen);
+                ap.fight = bot && !shut;
+                if (shut) attack_blocker();
                 const Actor* h = s.primary_actor();
                 calm = free_now() ? calm + 1 : 0;
                 if (h && calm > 5 && h->pending_exit != exit && !s.exit_blocked(exit)) {
@@ -258,6 +273,7 @@ struct Player {
                 return false;
             },
             max);
+        ap.fight = bot;
         if (no_key) return fail(locked);
         if (!ok && s.exit_blocked(exit)) {
             std::string why = "Ausgang " + num(exit) + " gesperrt (Merker " + num(s.door_flags(exit)) + "), Gegner:";
@@ -388,6 +404,24 @@ struct Player {
         return ok;
     }
 
+    // Glockenseil (rain/towngate): warten, bis die Glocke zurückgeschwungen ist, was man sieht, und nach <delay> Takten
+    // wieder ziehen (Klickfläche 18).
+    bool ring(int delay) {
+        auto frame = [&] {
+            for (const RoomAnim* r : s.room_anims_in_draw_order())
+                if (lower_ascii(r->name) == "bellring" && r->frames > 0 && !r->paused)
+                    return int(double(s.ticks() - r->start_tick) * 1000.0 / kTicksPerSecond / r->frame_ms) % r->frames;
+            return -1;
+        };
+        int last = frame();
+        if (!until([&] { const int now = frame(); const bool back = now < last; last = now; return back; }, 600))
+            return fail("die Glocke schwingt nicht");
+        for (int i = 0; i < delay; ++i) tick();
+        s.story().click_zone(18);
+        tick();
+        return true;
+    }
+
     bool travel(const std::string& room) {
         if (!until_free()) return false;
         const std::vector<MapPlace>& places = s.story().map_places();
@@ -458,6 +492,7 @@ struct Player {
                    fail("Kauf " + a + " ging nicht");
         }
         if (verb == "fight") return fight(max_or(a, 20000));
+        if (verb == "ring") return ring(n);
         if (verb == "attack") {  // Klick mit Strg auf eine Figur, bis sie tot oder weg ist
             const Actor* t = find_actor(a);
             if (!t) return fail("keine Figur " + a);

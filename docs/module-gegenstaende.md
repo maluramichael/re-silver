@@ -155,7 +155,7 @@ Offen: der Held nimmt den Gegenstand nicht sichtbar in die Hand (Funktionen 85, 
 Belegt an der GOG-Exe 1.23, gebaut in `engine/game/doors.cpp`, Tests `game_doors_closed_in_fight`, `game_doors_unreachable_foe`, `game_doors_atro_queen`.
 
 - Jeder der 8 Ausgänge hat ein Merkerwort `scene_info_p + 12 + 4 * Ausgang`, Anfangswert aus `levels.sct`. Bit 1 verschlossen, 2 führt, 4 tot, 16 die Engine setzt 2 nicht.
-- Klick (`0x4aa560`): bei 4 geschieht nichts, auch `CLICKED_DOOR` bleibt. Mit 1 und 2 schließt der Klick mit dem Schlüssel auf. Durch die Tür geht es nur mit 2 und ohne 1.
+- Klick: `CLICKED_DOOR` wird immer gesetzt (`0x4989de`), dann `0x4aa560`: bei 4 geschieht nichts. Mit 1 und 2 schließt der Klick mit dem Schlüssel auf. Durch die Tür geht es nur mit 2 und ohne 1.
 - Merker 2 setzt die Exe selbst an allen Ausgängen ohne 16 (`0x4aa4b0`), sobald kein vom ersten Helden erreichbarer Gegner mehr im Raum ist. Geprüft wird jedes 32. Bild, je Durchgang ein Gegner reihum (`0x4ab1e0(0)` aus der Bildschleife `0x505760`, Erreichbarkeit `0x4fdc50`).
 - Gelöscht wird Merker 2 beim Raumwechsel (`0x4fec80`), beim Anlegen eines Gegners (`0x48a4e0`) und wenn `set_char_type` eine Figur zum Gegner macht (`0x49c220`).
 - `open_all_doors` (`0x7f6d30`) hält die Prüfung an. Es heißt nur so: jeder Raumwechsel setzt es auf 0 zurück (`0x4fe1d0`).

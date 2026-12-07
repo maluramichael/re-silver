@@ -2,6 +2,14 @@
 # Hilfe: David kommt mit wenig Leben und ohne Essen und Gold an, der Kampf-Bot verliert gegen die Skaven.
 heal on
 bot on
+# Das Lager steht auf Zustand 6 (Kugeln aus den Türmen und aus dem Palast): Herb erzählt vom Keller der Taverne,
+# erst dann öffnet der Wirt die Tür.
+travel haven/h_campbt
+go haven/h_camptp
+free 20000
+talk b_herben
+free 20000
+travel rain/to_dock
 go rain/tavpass
 free
 fight

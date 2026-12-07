@@ -502,7 +502,6 @@ void GameSession::apply(const Command& c) {
             if (!e) break;
             // Auch der Klick auf eine gesperrte Tür zählt (belegt, 0x4aa560): gno/screen3 lässt dann den Wächter
             // sprechen, rain/wiztower beginnt mit dem Horn.
-            if (door_flags(c.exit) & GameVars::kDoorBlocked) break;
             vars_.set_global(GameVars::kClickedDoor, c.exit);
             if (exit_blocked(c.exit)) {
                 log_line("Takt %lld: Ausgang %d gesperrt", (long long)tick_, c.exit);

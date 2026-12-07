@@ -1,4 +1,6 @@
 # Mühle von Verdante (Schloss 61): die Kugel des Blitzes.
+# HILFE (Heilen): unterwegs sind die Räume zu, bis die Gegner tot sind.
+heal on
 equip 16
 bot on
 travel verdante/davhouse
@@ -12,3 +14,4 @@ wait 600
 free 9000
 have 3
 look
+heal off

@@ -1,6 +1,6 @@
 // Türregel der Ausgänge (belegt, GOG 1.23). Jeder der 8 Ausgänge eines Raums hat ein Merkerwort im Raumsatz
 // (scene_info_p + 12 + 4 * Ausgang, Anfangswert aus levels.sct). Ein Ausgang führt nur mit Merker 2 und ohne 1
-// (verschlossen) und 4; bei 4 bleibt auch der Klick ohne Wirkung (0x4aa560). Merker 2 setzt die Exe selbst, sobald
+// (verschlossen) und 4; bei 4 geschieht beim Klick nichts (0x4aa560). Merker 2 setzt die Exe selbst, sobald
 // kein vom ersten Helden erreichbarer Gegner mehr im Raum ist (0x4ab1e0(0) in der Bildschleife 0x505760, 0x4aa4b0),
 // nur nicht bei Ausgängen mit Merker 16. Beim Raumwechsel (0x4fec80) und wenn ein Gegner entsteht (0x48a4e0,
 // set_char_type 0x49c220) löscht sie ihn wieder (0x4ab1e0(1)): im Kampf bleibt der Raum zu.
