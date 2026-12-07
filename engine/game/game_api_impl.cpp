@@ -765,17 +765,15 @@ int32_t GameApiImpl::fn_253(int32_t a0, int32_t a1) {
 // ---------------------------------------------------------------------------------------------------------
 // Kampf (engine/game/combat.h, docs/module-kampf.md): Gegner sind Figuren mit Gegnertyp; Figur, Werte und
 // Figurnummer kommen über CombatSink::enemy_character aus chartemp.sct und charstat.sct (engine/gamedata).
-// Weitere Kampffunktionen (13, 15, 19, 47, 55, 72, 92, 214, 263, ...) bedient CombatSystem über unhandled().
+// Weitere Kampffunktionen (13, 15, 19, 47, 55, 72, 92, 214, ...) bedient CombatSystem über unhandled().
 
 int32_t GameApiImpl::unhandled(uint32_t function, const int32_t* args, size_t argc) {
     int32_t result = 0;
-    // Befehlslisten der Figuren (game/char_script.h): 277 läuft allein dort, 263 setzt zusätzlich die KI an (Kampf).
+    // Befehlslisten der Figuren (game/char_script.h): 263 und 277 setzen nur die Liste (Exe 0x468540, 0x468580).
     if ((function == 277 || function == 263) && argc >= 2) {
         s_.charscripts_->start(args[0], args[1], function == 277);
-        if (function == 277) {
-            handled(277);
-            return 0;
-        }
+        handled(function);
+        return 0;
     }
     if (s_.sinks_.combat->script_call(function, args, argc, result)) {
         handled(function);

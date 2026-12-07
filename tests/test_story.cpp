@@ -458,9 +458,17 @@ SILVER_TEST_DATA(story_movies_end) {
     // Die Figuren erreichen ihre Plätze über Befehlslisten (277, game/char_script.h): kein Werkzeug nötig (Karte 3292).
     d.auto_movies = true;
     d.run(3000, [&] { return s.story().ended(); });
+    // Bei zwei Gefährten setzt SCRIPT_7 Wort 5 auf 0: die Liste des ersten wartet für immer darauf (Anweisung 5), das
+    // Zeichen an David (Wort 8) gibt die des zweiten. David und der zweite erreichen Opcode 8.
+    std::vector<int32_t> pcs;
     int halted = 0;
-    for (const PartyMember& m : s.party()) halted += s.charscripts().halted(m.handle) ? 1 : 0;
-    check(halted == 3, "alle drei Listen erreichen ihr Ende (Opcode 8, Handschlag über VAR_5 bis VAR_9)");
+    for (const PartyMember& m : s.party()) {
+        halted += s.charscripts().halted(m.handle) ? 1 : 0;
+        pcs.push_back(s.charscripts().pc_of(m.handle));
+    }
+    std::sort(pcs.begin(), pcs.end());
+    check(halted == 2 && pcs == std::vector<int32_t>{4, 5, 7} && s.vm().data_var(5) == 0,
+          "Listen: David und der zweite Gefährte am Ende, der erste wartet auf Wort 5 (Handschlag über die Wörter 5 bis 9)");
     check(d.movies.size() == 1 && d.movies[0] == "intro/outcomp.avi", "danach Film intro/outcomp.avi");
     check(s.story().ended() && sink.ended == 1, "end_game (38) meldet das Ende über MovieSink");
     const int64_t t1 = s.ticks();

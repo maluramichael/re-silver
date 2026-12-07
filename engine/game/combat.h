@@ -78,6 +78,8 @@ struct Fighter {
     bool ai = true;               // eigenes Verhalten (Gegner, Gefährten); fn_1(x, -1) und freeze_enemy halten an
     bool alarmed = false;         // hat einen Gegner bemerkt oder wurde freigelassen (fn_2): sucht im ganzen Raum
     bool halted = false;          // 201: ein Skript hat alle Gegner angehalten, bis 218
+    bool rooted = false;          // 83(x, 2): Feuerdämon, bleibt an seinem Platz
+    bool list_off = false;        // Verhaltensmodul 13 aus: die Befehlsliste (game/char_script.h) ruht
     int32_t forced = 0;           // char_attack: Ziel, bis fn_214
     int32_t target = 0;           // aktuelles Ziel der KI
     int weapon = -1, shield = -1, ranged = -1;  // Gegenstandsnummern (weapons.sct), -1 keiner
@@ -222,6 +224,9 @@ private:
     // Aufmerksamkeit, Trefferanimation oder Tod. source 0 = ohne Angreifer.
     DamageResult book_damage(Fighter& v, Actor& va, int32_t source, int amount, int32_t code, bool animate);
     void kill(Fighter& f, Actor& a);
+    // Verhaltensmodule der Exe (14 je Figur, Tabelle 0x6b64b0) an- oder ausschalten. Hier zählen Modul 0 (Ziele
+    // wahrnehmen, 0x468620) als Fighter::ai und Modul 13 (Befehlsliste, 0x467ea0) als !Fighter::list_off.
+    void set_modules(Fighter& f, Actor& a, uint32_t mask, bool on);
     void play_combat_anim(Fighter& f, Actor& a, const std::string& path, uint32_t frames, Phase phase, bool hold);
     const AnimEntry* attack_entry(const Fighter& f, int slot) const;
     const AnimEntry* move_entry(const Fighter& f, int slot) const;

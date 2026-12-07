@@ -13,7 +13,7 @@
 namespace silver::game {
 namespace {
 
-constexpr uint32_t kCombatStateVersion = 5;  // 2: zweites Leben, 3: angehaltene Gegner (201), 4/5: Feuerdämon
+constexpr uint32_t kCombatStateVersion = 5;  // 2: zweites Leben, 3: angehaltene Gegner (201), 4: Feuerdämon, 5: Liste aus
 
 class Out {
 public:
@@ -91,6 +91,8 @@ void CombatSystem::write_state(std::vector<uint8_t>& out) const {
         o.i32(f.hits_taken), o.i32(f.hits_dealt);
         o.b(f.second_life);
         o.b(f.halted);
+        o.b(f.rooted);
+        o.b(f.list_off);
     }
     const DemonRun& d = demon_;
     o.i32(d.handle), o.i32(d.state), o.i32(d.wait), o.i32(d.pattern), o.i32(d.volleys), o.i32(d.shots), o.i32(d.hits);
@@ -137,11 +139,8 @@ void CombatSystem::read_state(ByteView view, bool apply) {
         f.hits_taken = in.i32(), f.hits_dealt = in.i32();
         if (version >= 2) f.second_life = in.b();
         if (version >= 3) f.halted = in.b();
-        if (version == 4 && in.b()) {  // Stand 4 kannte nur "bleibt an seinem Platz": als aufgetaucht weiter
-            d.handle = f.handle;
-            d.state = 3;
-            d.hits = f.hits_taken;
-        }
+        if (version >= 4) f.rooted = in.b();
+        if (version >= 5) f.list_off = in.b();
         if (fighters.count(f.handle)) throw std::runtime_error("Kampf im Spielstand: Kämpfer doppelt");
         fighters[f.handle] = f;
     }

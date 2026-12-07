@@ -263,8 +263,12 @@ std::vector<uint8_t> SaveAccess::save(const GameSession& s) {
     // Version 7: Befehlslisten der Figuren (263, 277).
     const std::vector<CharScripts::Entry> lists = s.charscripts_->snapshot();
     w.count(lists.size());
-    for (const CharScripts::Entry& e : lists)
-        w.i32(e.actor), w.i32(e.head), w.i32(e.pc), w.i32(e.count), w.b(e.polling), w.b(e.halted), w.b(e.bad);
+    for (const CharScripts::Entry& e : lists) {  // Version 14: Zustände wie in der Exe, samt Gespräch
+        w.i32(e.actor), w.i32(e.head), w.i32(e.base), w.i32(e.pc), w.i32(e.state), w.i32(e.count);
+        w.i32(e.index), w.i32(e.rounds), w.i32(e.partner);
+        w.f32(e.goal.x), w.f32(e.goal.y), w.f32(e.goal.z);
+        w.b(e.bad);
+    }
     // Version 8: Gegnergeneratoren (164, 165).
     std::vector<uint8_t> gens;
     s.generators_->write_state(gens);
@@ -458,8 +462,17 @@ void SaveAccess::load(GameSession& s, ByteView state) {
         const size_t n = r.count(16);
         for (size_t i = 0; i < n; ++i) {
             CharScripts::Entry e;
-            e.actor = r.i32(), e.head = r.i32(), e.pc = r.i32(), e.count = r.i32();
-            e.polling = r.b(), e.halted = r.b(), e.bad = r.b();
+            e.actor = r.i32(), e.head = r.i32();
+            if (version >= 14) {
+                e.base = r.i32(), e.pc = r.i32(), e.state = r.i32(), e.count = r.i32();
+                e.index = r.i32(), e.rounds = r.i32(), e.partner = r.i32();
+                e.goal.x = r.f32(), e.goal.y = r.f32(), e.goal.z = r.f32();
+            } else {
+                e.base = e.head, e.pc = r.i32(), e.count = r.i32();
+                const bool polling = r.b(), halted = r.b();
+                e.state = polling || halted ? 2 : 1;
+            }
+            e.bad = r.b();
             lists.push_back(e);
         }
     }

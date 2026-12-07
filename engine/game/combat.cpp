@@ -928,8 +928,11 @@ void CombatSystem::tick() {
         default: break;
         }
         if (is_primary(a->handle)) update_player(f, *a);
-        else if (!f.halted && a->handle != demon_.handle && (f.forced || f.ai) && now >= f.next_think &&
-                 (f.forced || side(a->handle) != Side::Foe || !s_->enemies_paused())) {
+        else if (s_->enemies_paused() && !f.forced) {
+            // Zwischenszene und Dialog: auch die Gefährten kämpfen nicht (Exe 0x45fe60, 0x456e60) und geben die Figur
+            // frei, damit Befehlslisten laufen.
+            a->engaged = 0;
+        } else if (!f.halted && !f.rooted && (f.forced || f.ai) && now >= f.next_think) {
             think(f, *a);
             f.next_think = now + kThinkTicks;
         }
@@ -954,6 +957,19 @@ void CombatSystem::tick() {
 
 // ---------------------------------------------------------------------------------------------------------
 // Skriptfunktionen (Nummern und Namen nach silver-sct docs/catalog/functions.md, Bedeutung wie angegeben)
+
+void CombatSystem::set_modules(Fighter& f, Actor& a, uint32_t mask, bool on) {
+    if (mask & (1u << 13)) f.list_off = !on;
+    if (!(mask & 1u)) return;
+    if (!on) {
+        f.ai = false;
+        f.alarmed = false;
+        a.engaged = f.forced;
+    } else if (!boss_released(f, a)) {
+        f.ai = true;
+        f.alarmed = true;
+    }
+}
 
 bool CombatSystem::script_call(uint32_t function, const int32_t* args, size_t argc, int32_t& result) {
     if (!s_) return false;
@@ -1011,14 +1027,28 @@ bool CombatSystem::script_call(uint32_t function, const int32_t* args, size_t ar
         return true;
     case 1:  // fn_1(Figur, -1): nach create_enemy, Figur hält still bis fn_2 (davhouse: Großvater, Fuge, Grunts)
         // Das Argument ist eine Maske der Module; 4 ist die KI der Endgegner (spires/window).
-        if (fa(f, a) && argc >= 2 && (args[1] == -1 || ((args[1] & 4) && boss_kind(*f)))) {
-            f->ai = false;
-            f->alarmed = false;
-            if (!f->forced) a->engaged = 0;
-        }
+        if (fa(f, a) && argc >= 2)
+            set_modules(*f, *a, uint32_t(args[1]) | ((args[1] & 4) && boss_kind(*f) ? 1u : 0u), false);
         return true;
     case 2:  // fn_2(Figur): KI an, die Figur greift an (davhouse: die zwei übrigen Grunts nach Fuges Abgang)
-        if (fa(f, a) && !boss_released(*f, *a)) f->ai = true, f->alarmed = true;
+        if (fa(f, a)) set_modules(*f, *a, (1u << 13) | 1u, true);
+        return true;
+    // 70(Figur, Modul) und 71(Figur, Maske) schalten aus, 79(Figur, Modul) und 80(Figur, Maske) an (Exe 0x451260,
+    // 0x4512d0, 0x451390, 0x4513d0). rain/tavpass nimmt den Raufbolden so Modul 0, bis ihre Liste es mit 24 einschaltet.
+    case 70:
+    case 71:
+    case 79:
+    case 80:
+        if (fa(f, a) && argc >= 2) {
+            const bool single = function == 70 || function == 79;
+            if (single && (args[1] < 0 || args[1] > 13)) return true;
+            set_modules(*f, *a, single ? 1u << args[1] : uint32_t(args[1]), function >= 79);
+        }
+        return true;
+    case 41:  // fn_41(Figur): Sprung (Exe 0x47eab0, Animation 34), mosslink und boneyrd2 über Befehlslisten
+        if (fa(f, a))
+            if (const AnimEntry* e = move_entry(*f, 34))
+                if (const AnimInfo* info = s_->chars_.anim_file(e->file)) s_->set_anim(*a, info->path, info->frames, true);
         return true;
     // 201 und 218 (Exe 0x451df0, 0x452020): alle Gegner (Liste der Vorsilbe f) anhalten und wieder loslassen; die Exe
     // schaltet dazu ihre Verhaltensmodule ab und merkt sich, welche liefen. havenadd rettet so David vor dem Tod,
@@ -1045,12 +1075,11 @@ bool CombatSystem::script_call(uint32_t function, const int32_t* args, size_t ar
     case 301:
         if (argc >= 1) demon_appear(args[0]);
         return true;
-    case 72:  // freeze_enemy(Figur): KI aus (aftastep: Leutnants warten auf das Skript)
-        if (fa(f, a)) f->ai = false, f->alarmed = false, a->engaged = f->forced;
+    case 72:  // freeze_enemy(Figur): alle Module aus (Exe 0x451350; aftastep: Leutnants warten auf das Skript)
+        if (fa(f, a)) set_modules(*f, *a, ~0u, false);
         return true;
-    case 81:   // set_char_template(Figur, Gegnertyp): swamp7 weckt so die angehaltenen Sumpfwesen (vermutet: neu
-    case 263:  // aus der Vorlage, KI an); play_char_ai_script(Figur, Tabelle): KI an, Tabelle offen
-        if (fa(f, a)) f->ai = true, f->alarmed = true;
+    case 81:  // set_char_template(Figur, Gegnertyp): swamp7 weckt so die angehaltenen Sumpfwesen (vermutet: neu
+        if (fa(f, a)) f->ai = true, f->alarmed = true;  // aus der Vorlage, KI an)
         return true;
     case 174:  // get_char_item_if_equiped(Figur, Gegenstand): Platzhalter bis zum Gegenstände-Baustein
         if (fa(f, a) && argc >= 2)

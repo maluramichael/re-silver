@@ -25,7 +25,11 @@ free
 walk 100 625 7800
 bot on
 free
+# Die Imps ziehen David weg: ohne Kampfhilfe noch einmal an den Rand.
+bot off
+walk 100 625 7800
 attack fdemonb
+bot on
 look
 state gno/gnolib1 3 30000
 bot off

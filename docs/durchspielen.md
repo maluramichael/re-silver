@@ -31,10 +31,6 @@ Der Lauf geht durch bis nach dem Orakel und mit der Weltkarte zurück nach Rain:
 
 Ab hier beginnt die freie Phase (acht Kugeln über die Weltkarte), danach Metalon, Silvers Palast und der Abspann (`docs/module-funktionen.md`, Handlungsablauf). Davon ist noch keine Kugel im Lauf.
 
-## Wo es hängt
-
-Auf dem Weg von rain/to_dock nach rain/ratunder (Kugel der Säure) bleibt `rain/tavpass` für immer in der Zwischenszene (Eingabesystem 2). Die Schlägerei vor der Taverne läuft über `play_char_ai_script` (263): das Skript wartet auf Variablen, die erst die KI-Tabelle setzt (`ai_script1`, `ai_script2`), und die Engine führt solche Tabellen nicht aus. Nach silver-sct rufen 98 Räume 263 auf (302 Aufrufe), das Format der Tabellen ist offen.
-
 ## Hilfen
 
 Keine. Die Route kann mit `heal on` heilen, sie tut es nirgends. Gegner wurden nicht entfernt. Kämpfe führt der Autopilot (`bot on`), die Übungen im Vorspiel macht der Testfahrer nach den Hinweisen des Spiels, er isst Nahrung unter einem Drittel Leben.
@@ -61,6 +57,8 @@ Adressen beziehen sich auf die GOG-Exe 1.23. Belegt heißt: an der Exe gelesen u
 | gno/screen6 endet nicht | 193 gilt auch für Nebenfiguren an der Tür | 0x4a1280, 0x4abd50 |
 | David stirbt in Rain mit 30 Leben | `set_char_lvl` füllt Leben und Magie, Werte aus den Grundwerten | 0x48bea0 |
 | Orakel wartet auf das Horn | 155 und 56 fehlten | 0x4d1660, 0x49ced0 |
+| rain/tavpass endlos in der Schlägerei | 263 schaltete die KI ein, Befehlsliste ohne Warten (Opcode 4), Gefährten kämpften in der Zwischenszene | 0x468540, 0x467ea0, 0x451260, 0x45fe60 |
+| David geht mit 1 Leben in den Überfall | Treffer im Übungskampf kosten nichts | 0x4bb3a0 |
 
 ## Gno (Karte #3503)
 
@@ -75,7 +73,6 @@ Vermutet oder vereinfacht: Aussehen des Blitzes (Zacken, Farben); die Exe stellt
 
 ## Offen
 
-- KI-Skripttabellen (263) werden nicht ausgeführt, rain/tavpass hängt daran.
 - Freie Phase, Metalon, Palast, Abspann: noch nicht gefahren.
 - Feuerdämon: die Abwehr gegen Wurfgeschosse (`dbdefend`) fehlt.
 
