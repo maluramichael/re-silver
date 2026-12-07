@@ -91,7 +91,7 @@ SILVER_TEST_DATA(combat_data) {
     check(d && d->hp == 96 && d->hp_max == 96, fmt("David: HP %.0f von %.0f (david.sct 96)", d ? d->hp : 0, d ? d->hp_max : 0));
     CombatSystem* cs = s.combat();
     check(cs != nullptr, "Session legt CombatSystem an");
-    if (!cs || !d) return;
+    if (!cs || !d || !d->set || !d->set->info) return;  // oben schon als Fehler gemeldet
     const ItemInfo* w = cs->weapon_item(d->handle);
     check(w && w->id == 16, "David führt das Kurzschwert 16 (david.sct fn_84(script_object, 16))");
     check(w && w->reach == 160, fmt("Kurzschwert: Wort 15 = %.0f (Reichweite, vermutet)", w ? w->reach : 0));

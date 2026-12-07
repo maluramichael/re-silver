@@ -365,6 +365,7 @@ SILVER_TEST_DATA(vm_function_table) {
     for (uint32_t n = 0; n < kFunctionCount; ++n) {
         const FunctionInfo* fi = function_info(n);
         ok_names = ok_names && fi && fi->number == n && names.insert(fi->name).second;
+        if (!fi) continue;  // meldet die Prüfung unten statt abzustürzen
         if (fi->source == FunctionSource::Katalog) ++named;
         if (fi->source == FunctionSource::Unbekannt) ++unknown;
         if (fi->source != FunctionSource::Katalog) ok_names = ok_names && fi->name == "fn_" + std::to_string(n);
@@ -591,6 +592,7 @@ SILVER_TEST_DATA(vm_all_scripts) {
     for (auto& [r, c] : data_files) std::printf("       außerhalb der Daten in %s: %s\n", r.c_str(), num(c).c_str());
     // Häufigste Funktionen im Lauf.
     std::vector<std::pair<uint64_t, uint32_t>> top;
+    top.reserve(calls.size());
     for (auto& [fn, c] : calls) top.emplace_back(c, fn);
     std::sort(top.rbegin(), top.rend());
     std::string line;

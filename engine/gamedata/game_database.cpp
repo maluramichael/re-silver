@@ -67,7 +67,8 @@ struct AnimIndex {
         if (n.empty()) return std::string();
         if (!folder.empty()) {
             for (const char* ext : {".anm", ".an2"}) {
-                std::string c = "chars/" + folder + "/" + n + ext;
+                std::string c = "chars/";
+                c.append(folder).append("/").append(n).append(ext);
                 if (files.count(c)) return c;
             }
         }
@@ -395,7 +396,7 @@ GameDatabase load_game_database(const GameData& data) {
             r.second = int(an.last_frame);
             for (const AnimVecTrack& t : an.positions)
                 if (t.node == 0 && t.keys.size() >= 2) r.first = t.keys.back().v[2] - t.keys.front().v[2];
-        } catch (const std::exception&) {
+        } catch (const std::exception&) {  // NOLINT(bugprone-empty-catch): fehlt die Animation, bleiben Weg und Zahl 0
         }
         cache[file] = r;
         return r;

@@ -291,6 +291,7 @@ int32_t ScriptVm::eval(const ScriptExpr& e) {
                 break;
             case 6: acc = acc | v; break;
             case 7: acc = acc & v; break;
+            default: break;
             }
         } else {
             bool r = false;
@@ -301,6 +302,7 @@ int32_t ScriptVm::eval(const ScriptExpr& e) {
             case 3: r = acc != v; break;
             case 4: r = acc < v; break;
             case 5: r = acc > v; break;
+            default: break;
             }
             acc = r ? 1 : 0;
         }

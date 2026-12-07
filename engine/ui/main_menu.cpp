@@ -64,6 +64,7 @@ void MainMenu::build() {
         break;
     case Page::Load: {
         std::vector<std::string> names;
+        names.reserve(slots_.size());
         for (size_t i = 0; i < slots_.size(); ++i)
             names.push_back(std::to_string(i + 1) + ".  " + (slots_[i].used ? slots_[i].name : t.get("EMPTY")));
         saves_ = ListBox(kLoadSlot, Rect{150, 110, 340, 10 * 22}, 22);
@@ -121,6 +122,7 @@ MenuAction MainMenu::update(const UiInput& in) {
         case kSfx: settings_.sfx_volume = s.value(); break;
         case kMusic: settings_.music_volume = s.value(); break;
         case kSpeech: settings_.speech_volume = s.value(); break;
+        default: break;
         }
         act.kind = MenuAction::SettingsChanged;
     }

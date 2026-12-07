@@ -263,7 +263,6 @@ int run_ui_view() {
     std::vector<std::string> fonts = {"font", "systfont", "smalfont", "mapfont", "medfont", "sysfont2"};
     size_t font_index = 0;
     DialogScript dialog_script;
-    std::string dialog_status;
 
     auto set_demo_page = [&](const std::string& p) {
         pie->open();

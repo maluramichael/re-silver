@@ -773,6 +773,7 @@ SaveStore::Entry SaveStore::entry(int slot) const {
 
 std::vector<SaveStore::Entry> SaveStore::list() const {
     std::vector<Entry> out;
+    out.reserve(size_t(slots_ > 0 ? slots_ : 0));
     for (int i = 0; i < slots_; ++i) out.push_back(entry(i));
     return out;
 }

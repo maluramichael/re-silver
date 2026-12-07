@@ -190,7 +190,7 @@ std::wstring without_once_switches(const std::wstring& args) {
         if (!out.empty()) out += L' ';
         out += word.empty() ? quoted(word) : value(word);
     }
-    LocalFree(v);
+    LocalFree(static_cast<HLOCAL>(v));
     return dropped ? out : args;
 }
 

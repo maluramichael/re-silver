@@ -23,6 +23,7 @@ void enable_dpi_awareness_once() {
     HMODULE user = GetModuleHandleA("user32.dll");
     if (!user) return;
     using Fn = BOOL(WINAPI*)();
+    // NOLINTNEXTLINE(bugprone-casting-through-void): FARPROC auf die echte Signatur, direkt warnt MSVC.
     auto fn = reinterpret_cast<Fn>(reinterpret_cast<void*>(GetProcAddress(user, "SetProcessDPIAware")));
     if (fn) fn();
 }
@@ -211,8 +212,10 @@ void Window::enter_exclusive() {
     for (int k = (dw / sw < dh / sh ? dw / sw : dh / sh); k >= 1 && !exclusive_w_; --k) {
         DEVMODEA dm = {};
         dm.dmSize = sizeof(dm);
+        // NOLINTBEGIN(bugprone-misplaced-widening-cast): höchstens Bildschirmmaße, kein Überlauf in int.
         dm.dmPelsWidth = DWORD(sw * k);
         dm.dmPelsHeight = DWORD(sh * k);
+        // NOLINTEND(bugprone-misplaced-widening-cast)
         dm.dmFields = DM_PELSWIDTH | DM_PELSHEIGHT;
         if (ChangeDisplaySettingsExA(nullptr, &dm, nullptr, dry ? CDS_TEST : CDS_FULLSCREEN, nullptr) ==
             DISP_CHANGE_SUCCESSFUL)

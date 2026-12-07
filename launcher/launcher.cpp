@@ -401,6 +401,7 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
         case IDC_PLAY: play(); return 0;
         case IDC_SAVE: save_all(); return 0;
         case IDC_EXIT: PostMessageW(w, WM_CLOSE, 0, 0); return 0;
+        default: break;
         }
         break;
     case WM_NOTIFY: {
@@ -420,6 +421,7 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_CLOSE: DestroyWindow(w); return 0;
     case WM_DESTROY: PostQuitMessage(0); return 0;
+    default: break;
     }
     return DefWindowProcW(w, m, wp, lp);
 }

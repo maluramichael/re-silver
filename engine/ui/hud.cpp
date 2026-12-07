@@ -87,6 +87,7 @@ void Hud::draw(Surface& s, const PartyView& party, double seconds) const {
         if (!party.energy_bars) continue;
         // drei Balken untereinander, Mitte wie das Porträt
         const int by = cy + 21;
+        // NOLINTBEGIN(bugprone-incorrect-roundings): Anteile 0 bis 1, nie negativ, + 0,5 rundet richtig.
         const double fh = fraction(h.hp, h.hp_max), fm = fraction(h.mp, h.mp_max);
         panel.draw(s, pal, 17, cx, by);
         panel.draw_clipped(s, pal, health_bar_frame(fh), cx, by, int(20 * fh + 0.5));
@@ -97,6 +98,7 @@ void Hud::draw(Surface& s, const PartyView& party, double seconds) const {
             panel.draw(s, pal, 17, cx, by + 10);
             panel.draw_clipped(s, pal, kShieldBarFrame, cx, by + 10, int(20 * fs + 0.5));
         }
+        // NOLINTEND(bugprone-incorrect-roundings)
     }
     // oben rechts: aufgehobener Gegenstand, daneben das Spezialsymbol (p_main 7 "SP", vermutet)
     if (party.picked_up.valid()) assets_.sprites(party.picked_up.sheet).draw(s, pal, party.picked_up.frame, s.width() - 30, 28);

@@ -269,6 +269,7 @@ void log_room(const GameSession& g) {
 
 void log_counts(const char* title, const std::map<uint32_t, uint64_t>& m) {
     std::vector<std::pair<uint64_t, uint32_t>> v;
+    v.reserve(m.size());
     for (const auto& kv : m) v.push_back({kv.second, kv.first});
     std::sort(v.rbegin(), v.rend());
     std::string line;

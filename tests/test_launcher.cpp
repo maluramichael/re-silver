@@ -38,7 +38,7 @@ std::vector<std::wstring> split(const std::wstring& args) {
     int n = 0;
     LPWSTR* v = CommandLineToArgvW((L"x.exe " + args).c_str(), &n);
     std::vector<std::wstring> out(v + 1, v + n);
-    LocalFree(v);
+    LocalFree(static_cast<HLOCAL>(v));
     return out;
 }
 

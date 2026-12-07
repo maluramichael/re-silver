@@ -192,7 +192,7 @@ SILVER_TEST_DATA(magic_assets) {
                 std::vector<uint8_t> b = read_file(data.path("chars/items/" + n + ".chr"));
                 Model m = parse_model({b.data(), b.size()});
                 if (!m.meshes.empty()) ++ok;
-            } catch (...) {
+            } catch (...) {  // NOLINT(bugprone-empty-catch): ein unlesbares Modell zählt unten nicht als ok
             }
         }
     check(models >= 8 && ok == models, fmt("Geschossmodelle: %.0f von %.0f lesbar", double(ok), double(models)));
@@ -202,7 +202,7 @@ SILVER_TEST_DATA(magic_assets) {
                           "acida2", "time1", "slow", "time2a", "lightbeam", "lighthit", "lightpt1"};
     int w = 0;
     for (const char* n : wavs) w += exists(data, sound_file(n));
-    check(w == int(sizeof(wavs) / sizeof(wavs[0])), fmt("Zaubertöne: %.0f von %.0f Dateien", w, double(sizeof(wavs) / sizeof(wavs[0]))));
+    check(w == int(std::size(wavs)), fmt("Zaubertöne: %.0f von %.0f Dateien", w, double(std::size(wavs))));
     // Halbmesser der Flächenzauber aus damage.sct (Wort 6), zur Übersicht.
     GameSession s(data);
     s.start_in("gno/boilarea", 0);
@@ -408,7 +408,6 @@ SILVER_TEST_DATA(magic_script_effects) {
         GameSession s(data);
         s.start_in(room, 0);
         s.magic().enemy_ai = false;
-        std::string found;
         size_t drip_points = 0, rain_points = 0;
         int max_light = 0;
         float light = 1.0f;

@@ -47,6 +47,7 @@ public:
         word_pos_ += n;
         count_ -= 16;
         bits_ &= mask(count_);
+        // NOLINTNEXTLINE(clang-analyzer-core.BitwiseShift): count_ ist hier 0 bis 15, der Puffer hält sonst 16 bis 31.
         bits_ |= word(word_pos_) << count_;
         count_ += 16;
     }

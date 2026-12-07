@@ -114,7 +114,7 @@ const std::vector<AlphaMap>& EffectSprites::alpha_maps() {
 }
 
 EffectStats draw_effects(Surface& s, const RoomScene& scene, int scroll_x, int scroll_y,
-                         std::vector<EffectSprite> sprites, const std::vector<EffectLine>& lines,
+                         const std::vector<EffectSprite>& sprites, const std::vector<EffectLine>& lines,
                          const std::vector<AlphaMap>* maps, const Palette& sprite_palette) {
     EffectStats st;
     const RoomColors rc{scene.data().colors, scene.pak().background.palette};
@@ -231,6 +231,7 @@ void apply_room_light(Surface& s, const RoomScene& scene, float factor) {
         int r, g, b;
         split(px[i], r, g, b);
         last_in = px[i];
+        // NOLINTNEXTLINE(bugprone-incorrect-roundings): Farbanteile und Lichtfaktor sind nie negativ.
         last_out = rc.map(int(float(r) * factor + 0.5f), int(float(g) * factor + 0.5f), int(float(b) * factor + 0.5f));
         px[i] = last_out;
     }

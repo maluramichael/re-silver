@@ -110,6 +110,7 @@ struct ScriptWalk {
     void operand(const ScriptOperand& o) {
         if (o.kind == ScriptOperandKind::Call && on_call) {
             std::vector<std::string> args;
+            args.reserve(o.args.size());
             for (const ScriptExpr& a : o.args) args.push_back(text(a));
             on_call(o.value, args);
         }

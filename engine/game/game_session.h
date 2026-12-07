@@ -133,7 +133,9 @@ public:
         MovieSink* movie = nullptr;  // Filme und Spielende aus Skripten (game/story.h)
     };
 
-    GameSession(const GameData& data, Sinks sinks = Sinks());
+    // Zwei Konstruktoren statt `Sinks sinks = Sinks()`: das Standardargument lehnt clang ab (tools/check.ps1, tidy).
+    GameSession(const GameData& data) : GameSession(data, Sinks()) {}
+    GameSession(const GameData& data, Sinks sinks);
     ~GameSession();
     GameSession(const GameSession&) = delete;
     GameSession& operator=(const GameSession&) = delete;

@@ -127,6 +127,7 @@ bool make_link(const std::wstring& lnk, const std::wstring& target, const std::w
 
 void reg_set(HKEY key, const wchar_t* name, const std::wstring& value) {
     RegSetValueExW(key, name, 0, REG_SZ, reinterpret_cast<const BYTE*>(value.c_str()),
+                   // NOLINTNEXTLINE(bugprone-misplaced-widening-cast): size_t und DWORD sind hier beide 32 Bit.
                    DWORD((value.size() + 1) * sizeof(wchar_t)));
 }
 
@@ -163,7 +164,7 @@ bool install(const std::wstring& game, bool desktop, std::wstring& err) {
         return false;
     }
     // Eigenes Icon aus re-silver.exe (app/silver.rc), damit man die Engine vom Original unterscheidet.
-    const std::wstring icon = exe;
+    const std::wstring& icon = exe;
     const std::wstring args = data_arg(game);
     const std::wstring menu = start_menu_dir();
     SHCreateDirectoryExW(nullptr, menu.c_str(), nullptr);
@@ -337,7 +338,11 @@ INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         case IDCANCEL:
             EndDialog(dlg, 0);
             return TRUE;
+        default:
+            break;
         }
+        break;
+    default:
         break;
     }
     return FALSE;
@@ -370,7 +375,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
         else if (lstrcmpiW(a.c_str(), L"/force") == 0) force = true;
         else if (lstrcmpiW(a.c_str(), L"/game") == 0 && i + 1 < argc) game = trimmed(argv[++i]);
     }
-    LocalFree(argv);
+    LocalFree(static_cast<HLOCAL>(argv));
     note(L"re-silver-setup " + widen(RESILVER_VERSION) + L" gestartet");
     int rc = 0;
     if (g_quiet) {

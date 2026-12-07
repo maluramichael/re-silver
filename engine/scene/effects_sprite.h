@@ -103,7 +103,7 @@ struct EffectStats {
 // Zeichnet die Effekte von fern nach nah über das fertige Szenenbild (RoomScene::draw). Figuren verdecken Effekte
 // nicht (offen: der Z-Puffer der Figuren ist außerhalb von RoomScene::draw nicht zugänglich).
 EffectStats draw_effects(Surface& s, const RoomScene& scene, int scroll_x, int scroll_y,
-                         std::vector<EffectSprite> sprites, const std::vector<EffectLine>& lines,
+                         const std::vector<EffectSprite>& sprites, const std::vector<EffectLine>& lines,
                          const std::vector<AlphaMap>* maps, const Palette& sprite_palette);
 
 // Lichtstufe des Raums (Effektskripte, Befehl 7): hellt jedes Pixel um factor auf (1 = unverändert), über den

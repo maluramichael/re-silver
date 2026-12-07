@@ -53,6 +53,7 @@ int spell_damage(const CharStats& c, const SpellInfo& s, int level, bool area, d
     int base = area ? s.damage_area[level] : s.damage_ranged[level];
     if (base <= 0) return 0;  // Leben, Zeit: keine Schadenszauber (keine Einträge in damage.sct, belegt)
     float f = s.level_factor[level] > 0 ? s.level_factor[level] : 1.0f;
+    // NOLINTNEXTLINE(bugprone-integer-division): der Zauberbonus ist ganzzahlig (rules.h), nur der Faktor gebrochen.
     return vary(int((base + c.wisdom / kWisdomDivisor) * f), roll);
 }
 

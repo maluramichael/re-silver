@@ -25,13 +25,13 @@ std::string short_name(const std::string& path) {
     return a == std::string::npos ? path : path.substr(a + 7);
 }
 
-// Nächster Palettenindex (euklidisch, bei Gleichstand der kleinste Index) zur Farbe (r, g, b).
+// Quadrierter Abstand der Farbe (r, g, b) zum nächsten Eintrag der Palette (euklidisch).
 int nearest(const Palette& pal, int r, int g, int b) {
-    int best = 0, best_d = 1 << 30;
+    int best_d = 1 << 30;
     for (int i = 0; i < 256; ++i) {
         const int dr = pal.rgb[3 * i] - r, dg = pal.rgb[3 * i + 1] - g, db = pal.rgb[3 * i + 2] - b;
         const int d = dr * dr + dg * dg + db * db;
-        if (d < best_d) best_d = d, best = i;
+        if (d < best_d) best_d = d;
     }
     return best_d;
 }
