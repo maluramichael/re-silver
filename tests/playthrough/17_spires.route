@@ -1,0 +1,38 @@
+# Türme des Thadeus: bis zum Fenster, dort liegt nach dem Kampf die Kugel des Lebens (Gegenstand 2).
+# Hilfe: heal on wie in 10_kanal.
+heal on
+bot on
+go spires/entrance
+free 6000
+wait 1500
+free 6000
+go spires/window
+free 9000
+wait 600
+take 2
+have 2
+wait 300
+free 9000
+go spires/steproom
+free 9000
+# Die Kämpfe beginnen jenseits der Linie in der Raummitte. Die Fischmänner stehen oben: nur mit Zauber zu treffen.
+bot off
+walk -13100 -818 1100
+cast 0 ffishman
+bot on
+wait 2000
+bot off
+cast 0 ffishman
+bot on
+wait 2000
+bot off
+cast 0 ffishman
+bot on
+fight
+wait 600
+# Danach steht hier eine Truhe mit dem Schlüssel 69 (Tor am Feuerbaum in Verdante).
+loot
+wait 300
+have 69
+look
+heal off

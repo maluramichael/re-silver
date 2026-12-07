@@ -48,7 +48,8 @@ namespace {
 // Abschnitte in Spielreihenfolge (Dateien in tests/playthrough/).
 const char* const kSections[] = {"01_verdante", "02_dorf", "03_haven", "04_gno", "05_bibliothek", "06_keller",
                                  "07_sternwarte", "08_rain", "09_karte", "10_kanal", "11_tempel", "12_rattengott", "13_faehre", "14_winter",
-                                 "15_othias", "16_ventil"};
+                                 "15_othias", "16_ventil",
+                                 "17_spires"};
 
 std::string num(long long n) { return std::to_string(n); }
 
@@ -450,19 +451,17 @@ struct Player {
                 },
                 max_or(b, 6000));
         }
-        if (verb == "cast") {  // Kugel <a> ausrüsten und Fernzauber auf die Figur <b>, bis sie tot oder weg ist
-            const Actor* t = find_actor(b);
-            if (!t) return fail("keine Figur " + b);
-            const int32_t h = t->handle;
+        if (verb == "cast") {  // Kugel <a>: Fernzauber auf die Figuren <b>, bis eine Weile keine mehr da ist
             s.submit(Command::select_orb(n));
+            int calm = 0;
             return until(
                 [&] {
-                    const Actor* x = s.actor(h);
-                    if (!x || x->dead) return true;
-                    if (free_now() && ap.n % 30 == 0) s.submit(Command::cast(false, h));
-                    return false;
+                    const Actor* x = find_actor(b);
+                    calm = x ? 0 : calm + 1;
+                    if (x && free_now() && ap.n % 30 == 0) s.submit(Command::cast(false, x->handle));
+                    return calm > 600;
                 },
-                max_or(c, 6000));
+                max_or(c, 20000));
         }
         if (verb == "bot") return ap.fight = a == "on", true;  // kämpft nebenbei, solange spätere Befehle warten
         if (verb == "travel") return travel(a);
