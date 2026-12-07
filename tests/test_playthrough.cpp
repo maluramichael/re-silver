@@ -49,7 +49,7 @@ namespace {
 const char* const kSections[] = {"01_verdante", "02_dorf",       "03_haven",  "04_gno",     "05_bibliothek",
                                  "06_keller",   "07_sternwarte", "08_rain",   "09_karte",   "10_kanal",
                                  "11_tempel",   "12_rattengott", "13_faehre", "14_winter",  "15_othias",
-                                 "16_ventil",   "17_spires",     "18_sumpf",  "19_kloster", "20_muehle", "21_palast", "22_chains", "23_deadgate"};
+                                 "16_ventil",   "17_spires",     "18_sumpf",  "19_kloster", "20_muehle", "21_palast", "22_chains", "23_deadgate", "24_grabung"};
 
 std::string num(long long n) {
     return std::to_string(n);
