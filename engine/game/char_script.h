@@ -41,6 +41,8 @@ public:
     int active() const { return int(runs_.size()); }
     int32_t pc_of(int32_t actor) const;  // Nummer der laufenden Anweisung (nicht Wortindex), -1 ohne Liste
     bool halted(int32_t actor) const;
+    // Zahl der Operanden eines Opcodes (0 bis 38), -1 unbekannt.
+    static int argc_of(int op);
 
 private:
     struct Run {
@@ -52,7 +54,6 @@ private:
         bool bad = false;       // unlesbare Liste: nichts tun
     };
     bool step(Run& r, int32_t handle);
-    int argc_of(int op) const;
     int read(const Run& r, int idx) const;
 
     GameSession& s_;

@@ -25,7 +25,7 @@ float yaw_to(const Vec3& from, const Vec3& to, float fallback) {
 
 }  // namespace
 
-int CharScripts::argc_of(int op) const { return op >= 0 && op <= 38 ? kArgc[op] : -1; }
+int CharScripts::argc_of(int op) { return op >= 0 && op <= 38 ? kArgc[op] : -1; }
 
 int CharScripts::read(const Run& r, int idx) const { return s_.vm_->read_word(r.head, idx); }
 
