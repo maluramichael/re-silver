@@ -7,7 +7,7 @@
 # auf stdin stehen die Refs, deshalb liest Schritt 0
 # sie einmal und reicht sie weiter. Die übrigen Schritte lesen nicht von stdin.
 #
-# 0. common/hooks/re-history: keine Merge-Commits, keine privaten Angaben in Commit-Texten (Abschnitt 33).
+# 0. .githooks/re-history: keine Merge-Commits, keine privaten Angaben in Commit-Texten (Abschnitt 33).
 # 1. Gibt es einen vollen Testlauf mit Spieldaten (.local/bin/test-results.json ohne übersprungene Fälle), übernimmt
 #    tools/progress.py --record ihn nach progress/results.json und progress/verlauf.csv.
 # 2. tools/progress.py schreibt Chart, docs/progress.md und den README-Block neu (nur aus eingecheckten Dateien).
@@ -19,8 +19,8 @@
 #    code/08-pruefungen.md). clang-tidy nur über die geänderten .cpp.
 #    RE_CHECK_SKIP=1 git push überspringt 5 und 6, nur wenn der Rechner gerade nicht bauen darf; die CI prüft 5
 #    trotzdem, 6 nicht (sauber.py läuft nur hier).
-rules="$(cd "$(dirname "$0")" && pwd)/../common/hooks/re-history"
-if [ ! -f "$rules" ]; then echo "pre-push: $rules fehlt: pwsh -File tools/sync-common.ps1" >&2; exit 1; fi
+rules="$(cd "$(dirname "$0")" && pwd)/re-history"
+if [ ! -f "$rules" ]; then echo "pre-push: $rules fehlt" >&2; exit 1; fi
 refs=$(cat)
 printf '%s\n' "$refs" | sh "$rules" push "$1" || exit 1
 cd "$(git rev-parse --show-toplevel)" || exit 1

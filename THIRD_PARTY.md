@@ -1,6 +1,6 @@
 # Third-party sources
 
-One third-party library is included in source form, unchanged: [Lua](https://www.lua.org/) 5.4.9 (MIT license, Copyright 1994-2026 Lua.org, PUC-Rio) in `common/third_party/lua/`, with its license text in `common/third_party/lua/LICENSE`. It comes with the shared code in `common/` and is not used by the game yet.
+The shared engine code (logging, test framework, screen scaling, SDL2 window and audio layer for macOS) comes from [anvil](https://github.com/maluramichael/anvil) (Apache-2.0, same author), fetched by CMake on a fixed tag (`FetchContent_Declare(anvil ...)` in `CMakeLists.txt`). On macOS it uses [SDL2](https://libsdl.org/) (zlib license) from the system. anvil also carries [Lua](https://www.lua.org/) 5.4.9 (MIT license, Copyright 1994-2026 Lua.org, PUC-Rio) for mods; the game does not link it yet, so none of it is in the build. If it ever does, the Lua license text is `third_party/lua/LICENSE` in anvil.
 
 The following projects were read to learn the file formats of Silver; the code here was written independently from that knowledge.
 

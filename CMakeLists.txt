@@ -17,20 +17,36 @@ if(MSVC)
   set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
   # /Zc:threadSafeInit-: thread-sichere statische Initialisierung braucht TLS-Aufrufe, die XP nicht kennt.
-  add_compile_options(/W4 /WX /utf-8 /EHsc /Zc:threadSafeInit- /Zc:__cplusplus)
+  # /W4 /WX stehen weiter unten, nach anvil: sie gelten nur für den eigenen Code, anvil setzt seine Warnungen selbst.
+  add_compile_options(/utf-8 /EHsc /Zc:threadSafeInit- /Zc:__cplusplus)
   add_compile_definitions(WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0501 WINVER=0x0501 _CRT_SECURE_NO_WARNINGS)
 else()
   # clang auf macOS: keine FMA-Zusammenfassung, damit Gleitkommarechnung wie unter MSVC x86 bleibt (Koop-Gleichlauf).
-  add_compile_options(-Wall -Wextra -Wno-unused-parameter -ffp-contract=off)
+  add_compile_options(-ffp-contract=off)
 endif()
 # XP verlangt Subsystem-Version 5.01 im PE-Kopf, gesetzt je Ziel (app/, tests/).
 include(cmake/ReCheck.cmake)  # nach den eigenen Einstellungen: ASan- und Leck-Build überschreiben die Runtime
 
-if(WIN32)
-  add_subdirectory(common)
-else()
-  add_subdirectory(platform/macos)
+# Gemeinsamer Code der Nachbauten: anvil (https://github.com/maluramichael/anvil), immer auf einem festen Tag, nie auf
+# master. Tag anheben: uv run --no-project python -I tools/anvil_bump.py --to latest --cmd "<Bau und Tests>" (macOS:
+# sh tools/build-mac.sh -t, Windows: pwsh -File tools/build.ps1; das Spiel hat kein ctest). Lokal live gegen einen
+# Checkout: -DFETCHCONTENT_SOURCE_DIR_ANVIL=<pfad>. Ziele: anvil::core (Log, Testrahmen, Skalierung), anvil::lobby, anvil::lua,
+# anvil::sdl (Fenster, Ton, Tasten; nur außerhalb von Windows).
+include(FetchContent)
+FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.1.0)
+set(ANVIL_BUILD_TESTS OFF)
+if(NOT WIN32)
+  set(ANVIL_SDL ON)
 endif()
+FetchContent_MakeAvailable(anvil)
+
+# Warnungen nur für den eigenen Code (add_compile_options gilt für alles, was danach angelegt wird).
+if(MSVC)
+  add_compile_options(/W4 /WX)
+else()
+  add_compile_options(-Wall -Wextra -Wno-unused-parameter)
+endif()
+
 add_subdirectory(engine)
 add_subdirectory(app)
 if(WIN32)

@@ -24,7 +24,9 @@
 struct IDirectSound8;
 struct IDirectSoundBuffer;
 #else
-#include <thread>
+namespace re::sdl {
+class AudioOutput;
+}
 #endif
 
 namespace silver {
@@ -76,7 +78,11 @@ public:
     double latency_seconds() const;
 
     // Für Diagnose.
+#ifdef _WIN32
     uint64_t frames_written() const { return frames_written_; }
+#else
+    uint64_t frames_written() const;
+#endif
     uint32_t underruns() const { return underruns_; }
 
 private:
@@ -88,8 +94,6 @@ private:
     void service();
     void service_silent();
     void fill(uint32_t offset, uint32_t bytes);
-#else
-    void silent_loop();
 #endif
     void report_once(const std::string& key, const char* what);
 
@@ -113,14 +117,13 @@ private:
     LARGE_INTEGER silent_start_ = {}, qpc_freq_ = {};
     uint64_t silent_frames_ = 0;
 #else
-    uint32_t device_ = 0;        // SDL_AudioDeviceID, 0: keine Ausgabe
-    uint32_t device_frames_ = 0;  // Puffergröße des Geräts in Frames
-    std::thread silent_thread_;   // ohne Gerät: mischt im Takt der Uhr weiter
-    std::atomic<bool> stop_{false};
-    static void sdl_callback(void* self, uint8_t* stream, int bytes);
+    // anvil::sdl: das Gerät zieht aus dem Mischer; ohne Gerät mischt es im Takt der Uhr weiter (audio_device_sdl.cpp).
+    std::unique_ptr<re::sdl::AudioOutput> out_;
 #endif
     std::atomic<bool> output_{false};
+#ifdef _WIN32
     std::atomic<uint64_t> frames_written_{0};
+#endif
     std::atomic<uint32_t> underruns_{0};
 };
 

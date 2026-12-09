@@ -1,8 +1,8 @@
 #!/bin/sh
-# Erst die Regeln für Commit-Texte (common/hooks/re-history, Abschnitt 33). Dann weiterreichen: der lokale
+# Erst die Regeln für Commit-Texte (.githooks/re-history, Abschnitt 33). Dann weiterreichen: der lokale
 # core.hooksPath (siehe pre-push) verdeckt den globalen des Benutzers, dessen commit-msg-Hook weiter greifen muss. Vorlage: re-playbook/templates/.githooks/commit-msg (aus re-sacredgold).
-rules="$(dirname "$0")/../common/hooks/re-history"
-if [ ! -f "$rules" ]; then echo "commit-msg: $rules fehlt: pwsh -File tools/sync-common.ps1" >&2; exit 1; fi
+rules="$(dirname "$0")/re-history"
+if [ ! -f "$rules" ]; then echo "commit-msg: $rules fehlt" >&2; exit 1; fi
 sh "$rules" msg "$1" || exit 1
 global=$(git config --global --path core.hooksPath)
 if [ -n "$global" ] && [ -x "$global/commit-msg" ]; then exec "$global/commit-msg" "$@"; fi

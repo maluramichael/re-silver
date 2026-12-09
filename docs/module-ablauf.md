@@ -1,6 +1,6 @@
 # Modul Ablauf: Spielablauf, Menüs, Spielstände, Einstellungen (Meilenstein 8)
 
-Stand 02.12.2026, GOG-Fassung 1.23 deutsch. Der Ablauf legt sich um das Spiel (`docs/module-spiel.md`): Firmenlogo, Intro, Titel, Hauptmenü, Spiel, Spielmenü mit Speichern, Laden und Optionen, Gruppe besiegt, Abspann. Code: `engine/game/shell_flow`, `engine/game/savegame`, `engine/game/settings`, `engine/ui/game_menu`, Ansicht `app/game_shell` (Schleife) und `app/game_view` (Spiel ohne Schleife). Speed-Modus und Zeitquelle: `engine/game/input_script`, `autopilot`, `snapshots`, `game_audio`, `common/include/re/timeline.h`. Tests: `tests/test_shell.cpp` (Filter `shell`), `tests/test_savegame.cpp` (Filter `savegame`, `settings`), `test_input_script.cpp`, `test_timeline.cpp`, `test_snapshots.cpp`, `test_autopilot.cpp`.
+Stand 02.12.2026, GOG-Fassung 1.23 deutsch. Der Ablauf legt sich um das Spiel (`docs/module-spiel.md`): Firmenlogo, Intro, Titel, Hauptmenü, Spiel, Spielmenü mit Speichern, Laden und Optionen, Gruppe besiegt, Abspann. Code: `engine/game/shell_flow`, `engine/game/savegame`, `engine/game/settings`, `engine/ui/game_menu`, Ansicht `app/game_shell` (Schleife) und `app/game_view` (Spiel ohne Schleife). Speed-Modus und Zeitquelle: `engine/game/input_script`, `autopilot`, `snapshots`, `game_audio`, `re/timeline.h` (anvil). Tests: `tests/test_shell.cpp` (Filter `shell`), `tests/test_savegame.cpp` (Filter `savegame`, `settings`), `test_input_script.cpp`, `test_timeline.cpp`, `test_snapshots.cpp`, `test_autopilot.cpp`.
 
 "Belegt" heißt: steht im Test, ist an den Spieldaten geprüft oder steht im Handbuch. "Vermutet" heißt: Deutung ohne Gegenprobe am Original (das Original wurde nicht gestartet, die Exe nicht untersucht). "Offen" heißt: unbekannt, die Engine trifft eine benannte Annahme.
 
@@ -163,7 +163,7 @@ Spielablauf und `-game` laufen durch dieselbe Schleife und dasselbe `GameView` (
 
 ## Internes Menü (F10, `engine/game/internal_menu.h`)
 
-Alle re-Nachbauten haben ein gleich aufgebautes Menü für die Einstellungen im laufenden Spiel (re-playbook Abschnitt 37, Gerüst `common/include/re/menu.h`: Reiter, Zeilen als Tabelle, Navigation, Werte). Esc bleibt das Spielmenü des Originals, daran ändert das Menü nichts. Die Menütaste ist F10 und einstellbar (silver.ini `menuetaste`, Zeile "Menu key" im Reiter Controls des Menüs, Auswahl im Reiter Controls des Launchers). Sie öffnet und schließt das Menü im Spiel und in den Menüs und Filmen des Ablaufs; auf Seiten wie Laden und Speichern wirkt sie auch, denn jede Taste der Auswahl ist dort unbelegt.
+Alle re-Nachbauten haben ein gleich aufgebautes Menü für die Einstellungen im laufenden Spiel (re-playbook Abschnitt 37, Gerüst `re/menu.h` aus anvil: Reiter, Zeilen als Tabelle, Navigation, Werte). Esc bleibt das Spielmenü des Originals, daran ändert das Menü nichts. Die Menütaste ist F10 und einstellbar (silver.ini `menuetaste`, Zeile "Menu key" im Reiter Controls des Menüs, Auswahl im Reiter Controls des Launchers). Sie öffnet und schließt das Menü im Spiel und in den Menüs und Filmen des Ablaufs; auf Seiten wie Laden und Speichern wirkt sie auch, denn jede Taste der Auswahl ist dort unbelegt.
 
 | Teil | Datei | Aufgabe |
 |---|---|---|

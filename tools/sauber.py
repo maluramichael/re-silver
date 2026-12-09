@@ -36,7 +36,7 @@ ROOT = "engine"  # Ordner, unter dem die Schichten liegen
 # tieferen Schichten einbinden. Beispiel evermore:
 # ["core", "codec|rom", "world", "gfx|text", "sprite|save", "scene", "platform"]
 LAYERS: list[str] = ["core", "assets", "gfx|script|world", "platform|gamedata|ui", "audio|scene", "video", "game"]  # docs/architecture.md
-SKIP = r"^common/|third_party"  # ohne Prüfung; common/ prüft das Playbook
+SKIP = r"third_party"  # ohne Prüfung (anvil kommt per FetchContent, nicht ins Repo)
 MAX_LINES_CPP = 800  # code/02-aufbau.md
 MAX_LINES_HEADER = 300
 DUP_LINES = 8  # so viele gleiche Zeilen am Stück gelten als doppelter Code

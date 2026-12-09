@@ -19,7 +19,7 @@ if(RE_CHECK)
     # LARGEADDRESSAWARE: x86 mit eingeblendeten Spieldaten geht sonst unter ASan der Adressraum aus.
     add_link_options(/INCREMENTAL:NO /DEBUG /LARGEADDRESSAWARE)
   elseif(RE_CHECK STREQUAL "leak")
-    # Debug-Heap der CRT (common/include/re/leak_check.h). Verträgt sich nicht mit ASan, deshalb ein eigener Build.
+    # Debug-Heap der CRT (anvil include/re/leak_check.h). Verträgt sich nicht mit ASan, deshalb ein eigener Build.
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreadedDebug")
   else()
     message(FATAL_ERROR "RE_CHECK muss asan oder leak sein, nicht '${RE_CHECK}'")

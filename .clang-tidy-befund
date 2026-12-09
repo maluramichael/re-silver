@@ -55,7 +55,7 @@ Checks: >
   cppcoreguidelines-slicing
 WarningsAsErrors: ''
 HeaderFilterRegex: '[\\/](engine|app|launcher|setup|tests|src)[\\/]'
-# Fremdcode (common/third_party/lua): Funde in seinen Headern nicht melden (HANDBUCH.md Abschnitt 36).
+# Fremdcode (anvil, darin third_party/lua): Funde in seinen Headern nicht melden (HANDBUCH.md Abschnitt 36).
 ExcludeHeaderFilterRegex: '[\\/]third_party[\\/]'
 ExtraArgs: ['-D_CRT_USE_BUILTIN_OFFSETOF']
 CheckOptions:

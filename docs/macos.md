@@ -10,18 +10,20 @@ sh tools/build-mac.sh -t        # baut nach .local/bin-mac und lässt silver_tes
 .local/bin-mac/silver -shell -data <spielordner>
 ```
 
+Das erste Konfigurieren lädt anvil (gemeinsamer Code, fester Tag in `CMakeLists.txt`) von GitHub und braucht Netz. Gegen einen lokalen anvil-Checkout: `ANVIL_DIR=<pfad> sh tools/build-mac.sh -t` (setzt `FETCHCONTENT_SOURCE_DIR_ANVIL`).
+
 Spielordner: GOG-Fassung 1.23 deutsch, der Ordner mit `silver/`, `fixed.pal` und `options.pal`. `silver_test` verlangt dazu `silver.exe` im selben Ordner (liest daraus Texte). Spielstände und `silver.ini` liegen neben dem Programm.
 
 ## Aufbau der Plattformschicht
 
 | Teil | Windows | macOS |
 |---|---|---|
-| Fenster, Eingabe, Bildausgabe | `engine/platform/window.cpp` (Win32, GDI) | `engine/platform/window_sdl.cpp` (SDL2, Textur, nearest) |
-| Tastencodes | Virtual-Keys | `os.h` definiert dieselben Werte, `sdl_keymap.cpp` bildet SDL-Tasten darauf ab |
-| Ton | `audio_device_dsound.cpp` | `audio_device_sdl.cpp` (Callback zieht aus dem Mischer) |
+| Fenster, Eingabe, Bildausgabe | `engine/platform/window.cpp` (Win32, GDI) | `engine/platform/window_sdl.cpp`, dünner Adapter auf `re::sdl::Window` (anvil::sdl: SDL2, Textur, nearest) |
+| Tastencodes | Virtual-Keys | `os.h` nimmt die Werte aus `re/vk.h` (anvil), `re::sdl::vk_from_key` bildet SDL-Tasten darauf ab |
+| Ton | `audio_device_dsound.cpp` | `audio_device_sdl.cpp`, dünner Adapter auf `re::sdl::AudioOutput` (anvil::sdl, Callback zieht aus dem Mischer) |
 | Dateisystem | `core/file_win32.cpp` | `core/file_posix.cpp` |
 | Zeit, Kommandozeile | `platform/clock.cpp`, `platform/args.cpp` | dieselben Dateien, `std::chrono` bzw. `main(argc, argv)` |
-| common/ (Log, Testrahmen, Speichergrenze) | `common/` (Kopie aus dem Playbook) | `platform/macos/` mit denselben Schnittstellen |
+| Log, Testrahmen, Speichergrenze | anvil (`anvil::core`, `re_test_main`), Windows-Rahmen | anvil, POSIX-Rahmen (`src/test_main_posix.cpp`, `re::limit_memory`, Watchdog) |
 
 Gemeinsamer Code (`app/`, `game/`, Rest von `engine/`) kennt nur `platform/os.h`, `clock.h`, `args.h`, `window.h`, `core/file.h`. `os.h` zieht unter Windows `windows.h`, sonst kleine Gegenstücke (`RECT`, `DWORD`, `VK_*`).
 
@@ -42,4 +44,4 @@ Voller `silver_test` gegen die GOG-Daten auf dem Mac: 0 Fehler, 0 übersprungen 
 - Fehlende Plattformtests für Fenster (Fenstermodi, Mausfang) unter macOS.
 - Spielstände und Einstellungen in `~/Library/Application Support` statt neben dem Programm, App-Bundle, Signatur.
 - Gamepad, VSync.
-- Koop mit Beast: Zeit und Netz sind portabel, ein gemeinsamer Lauf steht aus.
+- Koop mit einem Windows-Rechner: Zeit und Netz sind portabel, ein gemeinsamer Lauf steht aus.

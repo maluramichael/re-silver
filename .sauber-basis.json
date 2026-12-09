@@ -383,8 +383,6 @@
  "engine/gfx/rasterizer.cpp|readability-function-size": 1,
  "engine/gfx/surface.cpp|misc-const-correctness": 5,
  "engine/gfx/surface.cpp|readability-function-size": 2,
- "engine/gfx/viewport.cpp|readability-function-cognitive-complexity": 1,
- "engine/gfx/viewport.cpp|readability-function-size": 2,
  "engine/platform/window.cpp|cppcoreguidelines-prefer-member-initializer": 1,
  "engine/platform/window.cpp|misc-const-correctness": 1,
  "engine/platform/window.cpp|readability-function-cognitive-complexity": 1,

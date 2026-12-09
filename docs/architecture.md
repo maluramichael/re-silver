@@ -8,13 +8,13 @@ Build constraints (`CMakeLists.txt`): 32-bit, toolset `v141_xp`, C++17, static r
 
 | Directory | Output | Links | Purpose |
 |---|---|---|---|
-| `engine/` | `silver_engine` (static lib) | `re_common`, gdi32, user32, dsound | Everything reusable |
+| `engine/` | `silver_engine` (static lib) | `anvil::core`, gdi32, user32, dsound (macOS: `anvil::sdl`) | Everything reusable |
 | `app/` | `silver.exe` | engine | Window loops, drawing the game, developer viewers |
 | `launcher/` | `re-silver-launcher.exe` | engine, `silver_setup_check`, `silver_launcher_logic` | Settings and start options |
 | `setup/` | `re-silver-setup.exe` | `silver_setup_check` only | Per-user installer; embeds `silver.exe` and the launcher, no game files |
 | `tests/` | `silver_test.exe` | engine, both helper libs | All tests in one program |
 | `tools/` | scripts | | Build, code check, release, progress chart, video conversion, XP test run, speed-mode probe |
-| `common/` | `re_common` (static lib) | | Code shared with the other re-implementations, an unchanged copy fetched with `tools/sync-common.ps1`: log, background mode, `re::Timeline`, test framework with memory limit and leak check |
+| anvil (not in this repo) | `anvil::core`, `anvil::sdl` (macOS) | | Code shared with the other re-implementations, fetched by CMake (`FetchContent`) from [anvil](https://github.com/maluramichael/anvil) on a fixed tag: log, background mode, `re::Timeline`, screen scaling, test framework with memory limit and leak check, on macOS the SDL2 window, audio output and key map. Raise the tag with `uv run --no-project python -I tools/anvil_bump.py --to latest --cmd "pwsh -File tools/build.ps1"` (macOS: `--cmd "sh tools/build-mac.sh -t"`; the game has no ctest, so `--cmd` is what gates the bump) |
 
 `classes/` and `patches/` are notes and a patch for the original executable. They are not part of the build.
 
@@ -34,7 +34,7 @@ A module includes only modules in lower rows, and today only these:
 
 | Module | Includes | Responsible for | Start reading at |
 |---|---|---|---|
-| `core` | nothing | Byte views, file I/O, memory mapping, log (forwards to `common/`), RNC unpacking, `Vec3` | `bytes.h`, `file.h` |
+| `core` | nothing | Byte views, file I/O, memory mapping, log (forwards to anvil), RNC unpacking, `Vec3` | `bytes.h`, `file.h` |
 | `assets` | core | Parsers for the original formats, game directory lookup | `game_data.h`, `room_pak.h`, `script.h` |
 | `script` | assets | Interpreter for `.sct` scripts, game variables, the `GameApi` interface | `vm.h`, `game_api.h`, `game_vars.h` |
 | `gfx` | core, assets | 32-bit software surface, rasterizer, model drawing, window fitting math | `surface.h`, `model_draw.h`, `viewport.h` |
@@ -66,7 +66,7 @@ The showcase has its own short loop: the route driver (`engine/game/playthrough.
 
 There is one game loop for playing. The shell is a state machine without a window (`engine/game/shell_flow.h`); `app/game_shell.cpp` feeds it events and executes its requests (play movie, new game, load, quit). While playing it drives a `GameView` (`app/game_view.h`), which owns the `GameSession`, the renderer, HUD, input scheme and game sound. `-game` differs only in starting inside the game without menus or `silver.ini`.
 
-The internal menu (`re/menu.h` from `common/`, opened with F10, Esc stays the original game menu) lives next to the loop: while it is open it owns the input, `GameView::update` and the state machine stand still and the tick counter keeps running. It never opens in background mode, with `-autopilot`, `-combat-bot`, `-input` or `-headless`. See `docs/module-ablauf.md`.
+The internal menu (`re/menu.h` from anvil, opened with F10, Esc stays the original game menu) lives next to the loop: while it is open it owns the input, `GameView::update` and the state machine stand still and the tick counter keeps running. It never opens in background mode, with `-autopilot`, `-combat-bot`, `-input` or `-headless`. See `docs/module-ablauf.md`.
 
 One iteration of the loop: pump window messages; for each step build an `InputFrame` (window or input script), handle the current state (in `Playing`: `GameView::update(input, ticks)`), execute requests, take captures and snapshots; then draw, apply brightness and present.
 
@@ -169,7 +169,7 @@ New `.cpp` and `.h` files are picked up by a glob anywhere under `engine/`, and 
 | A setting | `engine/game/settings.*` | A control in `launcher/launcher.cpp` and a row in `kIniKeys` (`launcher/launcher_logic.cpp`) in the same commit |
 | A start option | The `parse_options` of the mode in `app/` | Unknown options are errors. Game options need `-shell`, `-game` or `-load` to reach the game parser. Add a row to `kDevSwitches` (`launcher/launcher_logic.cpp`) or an exemption; `launcher_covers_engine` fails otherwise. Mark a one-shot switch with `once` and add it to `launcher_one_shot_switches` |
 | A test | `tests/test_*.cpp`, `SILVER_TEST` or `SILVER_TEST_DATA` | Name the case in `progress/features.txt` if it proves a feature. Cases must be repeatable (the leak build runs each twice) |
-| Code the other re-implementations need too | Not in `common/` here: it is a copy | Propose it to the playbook, then `tools/sync-common.ps1` |
+| Code the other re-implementations need too | Not here: it belongs in anvil | Add it to anvil, tag it, then `tools/anvil_bump.py` |
 
 ## Build and test
 
@@ -181,11 +181,11 @@ New `.cpp` and `.h` files are picked up by a glob anywhere under `engine/`, and 
 
 | Step | What |
 |---|---|
-| `format` | `clang-format` (`.clang-format`) over all own code without changing it, plus `common/` against its manifest |
+| `format` | `clang-format` (`.clang-format`) over all own code without changing it, plus a check that `FetchContent_Declare(anvil ...)` pins a tag `vX.Y.Z` (never master) |
 | `tidy` | `clang-tidy` (`.clang-tidy`) over the `.cpp` files changed against `origin/master`, `-All` for everything |
 | `asan` | AddressSanitizer build and the tests; game data only with `-Full` |
 | `leak` | Debug build, every test case runs twice, memory kept by the second run fails it. Only with `-Full` or `-Only leak` |
 
-`-Only asan` picks single steps. For ASan with game data set `SILVER_TEST_MEM_MB=3072` and add `-Full`. `.githooks/pre-push` runs the check after the progress and gallery checks. Until the one-time format commit is listed in `.git-blame-ignore-revs` it skips `format` (every file would fail) and only runs `tidy`, `asan` and the `common/` manifest check. The GitHub workflow does not run `check.ps1` yet. After the check the hook runs `tools/sauber.py --gate` (clean-code findings per file; `.sauber-basis.json` is the baseline and may only shrink, new files start at zero; `uv run --no-project python -I tools/sauber.py` lists what to fix, `--update` lowers the baseline). A tree that passed is remembered in `.local/check-passed.txt`, so the second push address does not run everything again. `common/third_party/` (Lua) is skipped by lint.
+`-Only asan` picks single steps. For ASan with game data set `SILVER_TEST_MEM_MB=3072` and add `-Full`. `.githooks/pre-push` runs the check after the progress and gallery checks. Until the one-time format commit is listed in `.git-blame-ignore-revs` it skips `format` (every file would fail) and only runs `tidy`, `asan` and the anvil tag check. The GitHub workflow does not run `check.ps1` yet. After the check the hook runs `tools/sauber.py --gate` (clean-code findings per file; `.sauber-basis.json` is the baseline and may only shrink, new files start at zero; `uv run --no-project python -I tools/sauber.py` lists what to fix, `--update` lowers the baseline). A tree that passed is remembered in `.local/check-passed.txt`, so the second push address does not run everything again. anvil (with its Lua) is not in the repo and not linted.
 
 Never commit game files, executables from the original game or memory dumps.

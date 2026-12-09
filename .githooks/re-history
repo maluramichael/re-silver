@@ -9,7 +9,7 @@
 # Zeilen zur Urheberschaft von KI-Werkzeugen lehnt der globale commit-msg-Hook ab, an den die Vorlage weiterreicht.
 # RE_MSG_OK=1 lässt Texte durch, wenn ein Treffer ein Fehlalarm ist. Merge-Commits lehnt push immer ab,
 # für Fehlalarme in Dateien gibt es .re-allow.
-words=${RE_PRIVATE_WORDS:-$(dirname "$0")/../../../re-playbook/private-words.txt}
+words=${RE_PRIVATE_WORDS:-$(dirname "$0")/../../re-playbook/private-words.txt}
 [ -f "$words" ] || echo "re-history: Wortliste fehlt ($words), prüfe nur die allgemeinen Muster" >&2
 
 users='[\/]+Users[\/]+[A-Za-z0-9_.-]'

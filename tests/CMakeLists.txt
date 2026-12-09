@@ -1,10 +1,7 @@
 # Ein Testprogramm aus allen tests/*.cpp. Jede Datei registriert ihre Fälle mit SILVER_TEST (check.h).
 file(GLOB SILVER_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/*.h)
-if(WIN32)
-  # Nur unter macOS prüfbar: SDL-Tastenbelegung.
-  list(FILTER SILVER_TEST_SOURCES EXCLUDE REGEX "/test_keymap\\.cpp$")
-else()
-  # Nur unter Windows prüfbar: Fenster per GDI, Launcher, Setup, Job-Object.
+if(NOT WIN32)
+  # Nur unter Windows prüfbar: Fenster per GDI, Launcher, Setup, Job-Object. (Die SDL-Tastenbelegung prüft anvil.)
   list(FILTER SILVER_TEST_SOURCES EXCLUDE REGEX "/test_(display|launcher|setup|mem_limit)\\.cpp$")
 endif()
 add_executable(silver_test ${SILVER_TEST_SOURCES})
@@ -16,6 +13,6 @@ if(WIN32)
   # Konsolenprogramm, Subsystem-Version 5.01 für XP.
   set_target_properties(silver_test PROPERTIES LINK_FLAGS "/SUBSYSTEM:CONSOLE,5.01")
 endif()
-# main() des Testrahmens aus common/ (macOS: platform/macos): Pflichtdatei fixed.pal, Vorgabe für den Spielordner ist
-# der aktuelle Ordner.
+# main() des Testrahmens aus anvil (Windows- oder POSIX-Rahmen je Plattform): Pflichtdatei fixed.pal, Vorgabe für den
+# Spielordner ist der aktuelle Ordner.
 re_test_main(silver_test SILVER fixed.pal .)

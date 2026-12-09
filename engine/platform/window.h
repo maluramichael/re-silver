@@ -1,22 +1,31 @@
 #pragma once
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "platform/os.h"
+#ifndef _WIN32
+#include "re/sdl/window.h"
+#endif
 
 namespace silver {
 
 class Surface;
 
 // Fenster, randlos (Popup in Monitorgröße) oder exklusives Vollbild (Bildschirmmodus gewechselt).
+#ifdef _WIN32
 enum class WindowMode { Windowed, Borderless, Exclusive };
+#else
+using WindowMode = re::WindowMode;
+#endif
 
 // Hintergrundmodus für automatische Läufe (-shot, -quit, -input, -background oder SILVER_BACKGROUND=1, gesetzt in
 // app/main.cpp): Fenster minimiert ohne Fokus, kein Ton (AudioDevice), Vollbild und Mausfang nur durchgespielt und
 // vorgemerkt, nie angewendet (re-playbook Abschnitt 18). Testläufe dürfen niemandem Bildschirm, Maus oder Ton nehmen.
 bool background_mode();
 
-// Fehlermeldung für den Nutzer (Windows: MessageBox, macOS: SDL-Meldungsfenster, sonst stderr). Nur für Läufe mit Aufsicht.
+// Fehlermeldung für den Nutzer (Windows: MessageBox, macOS: SDL-Meldungsfenster über anvil, sonst stderr). Nur für
+// Läufe mit Aufsicht.
 void show_error_box(const char* title, const char* text);
 
 #ifdef _WIN32
@@ -26,6 +35,7 @@ void present_surface(HDC dc, int dst_w, int dst_h, const Surface& s, bool intege
                      std::vector<uint32_t>& scratch);
 #endif
 
+#ifdef _WIN32
 // Hauptfenster mit Nachrichtenschleife, Tasten- und Mauszustand. Zeigt einen Surface per GDI (StretchDIBits, auf
 // jedem XP vorhanden): mittig, Seitenverhältnis bleibt, auf Wunsch ganzzahlig vergrößert (gfx/viewport.h), Ränder
 // schwarz oder unscharf gefüllt. Alt+Enter wechselt zwischen Fenster und Vollbild (docs/module-anzeige.md).
@@ -96,13 +106,8 @@ public:
     void set_escape_closes(bool on) { escape_closes_ = on; }
 
 private:
-#ifdef _WIN32
     static LRESULT CALLBACK window_proc(HWND, UINT, WPARAM, LPARAM);
     LRESULT handle_message(UINT, WPARAM, LPARAM);
-#else
-    void handle_event(const void* sdl_event);  // SDL_Event, window_sdl.cpp
-    void apply_cursor();
-#endif
     void place(DWORD style, int x, int y, int w, int h);
     void enter_exclusive();
     void restore_display();
@@ -110,13 +115,6 @@ private:
     void update_clip();
 
     HWND hwnd_ = nullptr;
-#ifndef _WIN32
-    void* renderer_ = nullptr;  // SDL_Renderer*
-    void* texture_ = nullptr;   // SDL_Texture*, Bildspeicher des gezeigten Bildes
-    void* backdrop_tex_ = nullptr;
-    int texture_w_ = 0, texture_h_ = 0;
-    int backdrop_w_ = 0, backdrop_h_ = 0;
-#endif
     int width_ = 0;
     int height_ = 0;
     bool closed_ = false;
@@ -151,5 +149,57 @@ private:
     bool armed_ = false;  // Fenstermodus: nach Klick ins Bild
     bool clipped_ = false;
 };
+
+#else  // macOS: dünner Adapter auf re::sdl::Window (anvil), gleiche öffentliche Schnittstelle
+
+// Fenster und Bildausgabe über SDL2 (re/sdl/window.h, dort Verhalten und Einzelheiten): Das Spielbild liegt als Textur
+// im Fenster, mittig mit dem Faktor aus gfx/viewport.h (nearest), Ränder schwarz oder unscharf, Alt+Enter (Option,
+// Cmd) wechselt zwischen Fenster und Vollbild. Der Hintergrundmodus liest SILVER_BACKGROUND. Das Spiel kennt nur diese
+// Klasse, die Aufrufer in app/ und tests/ sind für beide Plattformen dieselben.
+class Window {
+public:
+    Window(const std::string& title, int client_width, int client_height, const RECT* tile = nullptr);
+    ~Window();
+    Window(const Window&) = delete;
+    Window& operator=(const Window&) = delete;
+
+    bool pump_messages() { return win_->pump_messages(); }
+    void present(const Surface& s);
+
+    static int fitting_scale(int src_w, int src_h);
+    void set_mode(WindowMode m) { win_->set_mode(m); }
+    void set_content_size(int w, int h) { win_->set_content_size(w, h); }
+    WindowMode mode() const { return win_->mode(); }
+    void set_fullscreen_kind(WindowMode m) { win_->set_fullscreen_kind(m); }
+    bool take_mode_changed() { return win_->take_mode_changed(); }
+    void set_presentation(bool integer, bool blur_borders) { win_->set_presentation(integer, blur_borders); }
+
+    void set_mouse_confined(bool want) { win_->set_mouse_confined(want); }
+    void set_cursor_hidden(bool hidden) { win_->set_cursor_hidden(hidden); }
+
+    RECT planned_rect() const { return win_->planned_rect(); }
+    // Win32-Stil als Merker (SDL kennt keine): Fenster oder Popup.
+    DWORD planned_style() const { return mode() == WindowMode::Windowed ? WS_OVERLAPPEDWINDOW : WS_POPUP; }
+    int exclusive_width() const { return win_->exclusive_width(); }  // immer 0: "exklusiv" ist randlos
+    int exclusive_height() const { return win_->exclusive_height(); }
+    bool clip_rect(RECT& r) const { return win_->clip_rect(r); }
+
+    HWND handle() const { return win_->native_handle(); }
+    int width() const { return win_->width(); }
+    int height() const { return win_->height(); }
+    bool key_down(int virtual_key) const { return win_->key_down(virtual_key); }
+    int mouse_x() const { return win_->mouse_x(); }
+    int mouse_y() const { return win_->mouse_y(); }
+    void mouse_in(int src_w, int src_h, int& x, int& y) const { win_->mouse_in(src_w, src_h, x, y); }
+    bool mouse_left() const { return win_->mouse_left(); }
+    bool mouse_right() const { return win_->mouse_right(); }
+    bool mouse_seen() const { return win_->mouse_seen(); }
+    void set_escape_closes(bool on) { win_->set_escape_closes(on); }
+
+private:
+    std::unique_ptr<re::sdl::Window> win_;
+};
+
+#endif  // _WIN32
 
 }  // namespace silver

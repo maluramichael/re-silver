@@ -1,9 +1,9 @@
 #pragma once
-// Testrahmen: re/test.h aus common/ (re-playbook Abschnitt 27), hier nur unter den Namen dieses Projekts.
+// Testrahmen: re/test.h aus anvil (re-playbook Abschnitt 27), hier nur unter den Namen dieses Projekts.
 // Jede tests/test_*.cpp registriert Fälle mit SILVER_TEST(name) { ... } und prüft mit check(bedingung, text). Fälle
 // bekommen das Spielverzeichnis als game_dir. SILVER_TEST_DATA(name): Fall braucht Spieldaten; fehlt
 // <spielverzeichnis>/fixed.pal (GitHub-Runner, leerer Ordner), wird er übersprungen und gemeldet.
-// main() liefert common/src/test_main.cpp (tests/CMakeLists.txt, re_test_main):
+// main() liefert anvil (src/test_main.cpp bzw. test_main_posix.cpp, tests/CMakeLists.txt, re_test_main):
 //   silver_test.exe <spielverzeichnis> [filter]
 // Ohne Filter entsteht test-results.json neben der Exe (Grundlage von tools/progress.py). Der Lauf begrenzt seinen
 // Speicher (SILVER_TEST_MEM_MB, Vorgabe 4096, 0 aus) und läuft im Hintergrundmodus. Im Leck-Build von
