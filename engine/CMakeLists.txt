@@ -15,6 +15,8 @@ if(WIN32)
   target_link_libraries(silver_engine PUBLIC gdi32 user32)
   # dsound: Tonausgabe (engine/audio/audio_device_dsound.cpp, DirectSoundCreate8), auf XP SP3 vorhanden.
   target_link_libraries(silver_engine PUBLIC dsound)
+  # Schnittstellen von DirectX 8 (auf XP SP3 immer da): als Compile-Definition statt #define in der Quelle.
+  target_compile_definitions(silver_engine PRIVATE DIRECTSOUND_VERSION=0x0800)
 else()
   # macOS: Fenster, Eingabe und Ton über anvil::sdl (window_sdl.cpp, audio_device_sdl.cpp als dünne Adapter), das
   # SDL2 aus Homebrew (Paket sdl2) einbindet.

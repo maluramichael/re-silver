@@ -3,8 +3,6 @@
 #include "audio/audio_device.h"
 #include "platform/window.h"
 
-#define DIRECTSOUND_VERSION \
-    0x0800  // NOLINT(cppcoreguidelines-macro-usage) Schnittstellen von DirectX 8: auf XP SP3 immer da
 #include <mmsystem.h>
 #include <dsound.h>
 #include <process.h>
