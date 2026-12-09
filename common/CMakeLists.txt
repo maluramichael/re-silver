@@ -3,6 +3,14 @@ add_library(re_common STATIC src/log.cpp)
 target_include_directories(re_common PUBLIC include)
 target_compile_definitions(re_common PRIVATE _CRT_SECURE_NO_WARNINGS)  # fopen, getenv
 
+# Lua-Host für Mods (HANDBUCH.md Abschnitt 36): target_link_libraries(<ziel> PRIVATE re_lua_host). Ohne das wird
+# weder Lua noch der Host gebaut (EXCLUDE_FROM_ALL). Wer linkt, nennt die Lua-Lizenz (third_party/lua/LICENSE) in NOTICE
+# oder THIRD_PARTY.md.
+add_subdirectory(third_party/lua EXCLUDE_FROM_ALL)
+add_library(re_lua_host STATIC EXCLUDE_FROM_ALL src/lua_host.cpp src/mod_manifest.cpp)
+target_include_directories(re_lua_host PUBLIC include)
+target_link_libraries(re_lua_host PRIVATE re_lua)
+
 # Testrahmen an ein Testprogramm hängen:  re_test_main(sacred_test SACRED PAK/texture.pak [datenordner])
 function(re_test_main target name data_file)
   target_sources(${target} PRIVATE ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/src/test_main.cpp)

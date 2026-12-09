@@ -47,6 +47,9 @@ $lines = foreach ($f in $files) {
 	$dst = Join-Path $target $rel
 	New-Item -ItemType Directory -Force (Split-Path -Parent $dst) | Out-Null
 	Copy-Item (Join-Path $Playbook $f) $dst
+	# Copy-Item behält den alten Zeitstempel. Ist der Header älter als die Objektdateien, baut MSBuild nicht neu und
+	# alte Objekte passen nicht mehr zum Header (re-silver: ein Testfall wurde mit Datenmüll still übersprungen).
+	(Get-Item $dst).LastWriteTime = Get-Date
 	"$(Get-ContentHash $dst)  $rel"
 }
 $version = git -C $Playbook log -1 --format=%h -- common

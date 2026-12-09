@@ -139,6 +139,21 @@ int main(int argc, char** argv) {
     re::limit_memory(RE_TEST_NAME "_TEST_MEM_MB");
     SetEnvironmentVariableA(RE_TEST_NAME "_BACKGROUND", "1");  // für Kindprozesse
     _putenv_s(RE_TEST_NAME "_BACKGROUND", "1");                // für getenv im eigenen Prozess
+    // Eigener Temp-Ordner neben der Exe: Fälle legen unter %TEMP% Ordner mit festen Namen an und leeren sie vorher.
+    // Zwei Testprogramme (Worktrees, normal und ASan) löschten sich so gegenseitig die Dateien (re-sacredgold).
+    // Gilt auch für gestartete Programme. ponytail: zwei Läufe derselben Exe teilen sich den Ordner weiter.
+    char exe[MAX_PATH];
+    const DWORD exe_len = GetModuleFileNameA(nullptr, exe, MAX_PATH);
+    if (exe_len && exe_len < MAX_PATH) {
+        std::string temp(exe, exe_len);
+        temp = temp.substr(0, temp.find_last_of('\\')) + "\\test-temp";
+        if (CreateDirectoryA(temp.c_str(), nullptr) || GetLastError() == ERROR_ALREADY_EXISTS) {
+            for (const char* var : {"TMP", "TEMP"}) {
+                SetEnvironmentVariableA(var, temp.c_str());
+                _putenv_s(var, temp.c_str());
+            }
+        }
+    }
     using namespace re::test;
     const std::string game = argc > 1 ? argv[1] : RE_TEST_DATA_DIR;
     const std::string filter = argc > 2 ? argv[2] : "";

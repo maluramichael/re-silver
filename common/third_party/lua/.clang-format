@@ -1,0 +1,3 @@
+# Fremdcode (Lua 5.4.9, unverändert): nie formatieren, auch nicht mit älteren Kopien von tools/check.ps1.
+DisableFormat: true
+SortIncludes: Never

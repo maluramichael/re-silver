@@ -71,18 +71,32 @@ function Invoke-Tests([string]$mode) {
 	# Nie unbegrenzt warten: wer eine Sperre nie freigibt, hinge sonst den Hook für immer.
 	$mutex = $null; $locked = $false
 	if ($BuildLock) {
-		$mutex = [System.Threading.Mutex]::new($false, $BuildLock)
-		try { $locked = $mutex.WaitOne(300000) } catch [System.Threading.AbandonedMutexException] { $locked = $true }
-		if (-not $locked) { Write-Host "Build-Sperre $BuildLock nach 5 min noch belegt, baue trotzdem" }
+		# Hat ein erhöhter Prozess (Build aus einer SSH-Sitzung) die Sperre angelegt, darf ein normaler sie nicht öffnen
+		# ("Access to the path ... is denied"): warten, bis sie weg ist, im selben 5-min-Rahmen (re-sacredgold).
+		$until = (Get-Date).AddMinutes(5)
+		while (-not $mutex) {
+			try { $mutex = [System.Threading.Mutex]::new($false, $BuildLock) }
+			catch [System.UnauthorizedAccessException] {
+				if ((Get-Date) -gt $until) { throw "Build-Sperre $BuildLock gehört seit 5 min einem erhöhten Prozess (Build aus SSH?): später erneut" }
+				Start-Sleep -Seconds 5
+			}
+		}
+		$left = [int][Math]::Max(0, ($until - (Get-Date)).TotalMilliseconds)
+		try { $locked = $mutex.WaitOne($left) } catch [System.Threading.AbandonedMutexException] { $locked = $true }
+		if (-not $locked) { $mutex.Dispose(); throw "Build-Sperre $BuildLock nach 5 min noch belegt: später erneut, nicht an der Grenze vorbei bauen" }
 	}
 	$gate = [System.Threading.Semaphore]::new(2, 2, "re-build")
 	$gated = $gate.WaitOne(1800000)
-	if (-not $gated) { Write-Host "nach 30 min noch zwei andere Builds, baue trotzdem" }
+	if (-not $gated) {
+		$gate.Dispose(); if ($locked) { $mutex.ReleaseMutex() }; if ($mutex) { $mutex.Dispose() }
+		throw "nach 30 min noch zwei andere Builds: später erneut"
+	}
 	# -k 0: alle Fehler eines Laufs zeigen, nicht nur den ersten.
-	$target = if (@($BuildTarget).Count) { @("--target") + @($BuildTarget) } else { @() }
+	$targets = @($BuildTarget | Where-Object { $_ })   # auch "" aus einem älteren Projektblock heißt: alles
+	$target = if ($targets.Count) { @("--target") + $targets } else { @() }
 	try { & $script:cmakeExe --build $dir -j 4 @target -- -k 0 | Out-Host; $built = $LASTEXITCODE }
 	finally {
-		if ($gated) { $null = $gate.Release() }; $gate.Dispose()
+		$null = $gate.Release(); $gate.Dispose()
 		if ($locked) { $mutex.ReleaseMutex() }; if ($mutex) { $mutex.Dispose() }
 	}
 	if ($built -ne 0) { throw "Build ($mode) fehlgeschlagen" }
@@ -127,6 +141,16 @@ foreach ($step in $steps) {
 				if ($LASTEXITCODE -ne 0) { $bad = $true }
 			}
 			if ($bad) { throw "Format weicht ab: pwsh -File tools/check.ps1 -Fix" }
+			# Konvention für öffentliche Nachbauten (Abschnitt 15): gültige .recomp.json.
+			if ((Test-Path "$PSScriptRoot/check-recomp.ps1") -and -not $Fix) {
+				pwsh -NoProfile -File "$PSScriptRoot/check-recomp.ps1" | Out-Host
+				if ($LASTEXITCODE -ne 0) { throw ".recomp.json fehlt oder ist ungültig" }
+			}
+			# Eingecheckte Hooks ohne Benutzerpfad: "graphify hook install" schreibt einen hinein (Abschnitt 32).
+			if (-not $Fix) {
+				$private = git grep -nIE '[A-Za-z]:[\/]+Users[\/]' -- .githooks .claude/settings.json
+				if ($private) { $private | Write-Host; throw "Benutzerpfad eingecheckt: in den Hooks _PINNED='' setzen" }
+			}
 			# Gemeinsamer Code (Abschnitt 27) darf im Projekt nicht abweichen.
 			if ((Test-Path common/MANIFEST) -and -not $Fix) {
 				pwsh -NoProfile -File "$PSScriptRoot/sync-common.ps1" -Check | Out-Host

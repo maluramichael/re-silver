@@ -9,7 +9,7 @@ on:
   push:
     branches: [master]
     tags: ["v*"]
-    paths-ignore: ["docs/**", "**.md", "progress/**"]
+    paths-ignore: ["docs/**", "**.md", "progress/**", "LICENSE", "NOTICE"]
   pull_request:
   workflow_dispatch:
 
@@ -23,6 +23,7 @@ concurrency:
 env:
   # Projekt
   PROJECT: re-silver  # Setup heißt re-silver-setup.exe und liegt nach dem Build in .local/bin
+  XP_TOOLSET: "true"  # "false" für Projekte ohne XP-Ziel oder ohne v141_xp (HANDBUCH.md Abschnitt 1)
 
 jobs:
   build:
@@ -40,13 +41,14 @@ jobs:
       - name: Fortschritt und Galerie prüfen
         shell: pwsh
         run: |
-          if (Test-Path tools/progress.py) { python -I tools/progress.py --check; if ($LASTEXITCODE -ne 0) { throw "Fortschritt veraltet" } }
+          if ((Test-Path tools/progress.py) -and (Select-String -Quiet -SimpleMatch -- "--check" tools/progress.py)) { python -I tools/progress.py --check; if ($LASTEXITCODE -ne 0) { throw "Fortschritt veraltet" } }
           if ((Test-Path tools/shots.ps1) -and (Test-Path docs/images/shots.txt)) { pwsh -NoProfile -File tools/shots.ps1 -Check; if ($LASTEXITCODE -ne 0) { throw "Galerie veraltet" } }
 
       # Kein Runner-Image bringt v141_xp und das Windows SDK 7.1A mit (Liste der Komponenten in
       # actions/runner-images, images/windows/Windows2022-Readme.md). Nachinstallieren dauert einige Minuten.
       # Microsoft.VisualStudio.Component.WinXP bringt v141_xp und das SDK 7.1A (rc.exe, Header) mit.
       - name: Toolset v141_xp und SDK 7.1A nachinstallieren
+        if: env.XP_TOOLSET == 'true'
         shell: pwsh
         run: |
           $installer = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
@@ -109,5 +111,6 @@ jobs:
           # in Einzelzeichen (gh: "no matches found for `-`", re-sacredgold Lauf 47552019871).
           $noteArgs = @("--generate-notes")
           if (Test-Path $notes) { $noteArgs = @("--notes-file", $notes) }
-          gh release create $env:GITHUB_REF_NAME ".local/bin/$env:PROJECT-setup.exe" --title "$env:PROJECT $version" @noteArgs
+          # LICENSE und NOTICE als eigene Assets: Apache-2.0 verlangt beide bei jeder Weitergabe (re-nfsu).
+          gh release create $env:GITHUB_REF_NAME ".local/bin/$env:PROJECT-setup.exe" LICENSE NOTICE --title "$env:PROJECT $version" @noteArgs
           if ($LASTEXITCODE -ne 0) { throw "gh release create fehlgeschlagen" }
