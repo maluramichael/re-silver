@@ -115,6 +115,8 @@ const Covered kIniKeys[] = {
     {"originalmodus", "original_mode"},
     {"speichern_ueberall", "save_anywhere"},
     {"steuerung", "controls"},
+    {"menuetaste", "menu_key"},
+    {"entwicklerreiter", "developer_tabs"},
     {"fenster_faktor", "window_scale"},
     {"vollbild", "fullscreen"},
     {"vollbild_exklusiv", "fullscreen_exclusive"},

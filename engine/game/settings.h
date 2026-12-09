@@ -2,6 +2,8 @@
 #include <string>
 #include <vector>
 
+#include "game/key_names.h"
+
 namespace silver {
 class AudioDevice;
 namespace ui {
@@ -36,6 +38,10 @@ struct Settings {
                                 // wie im Original. Esc oder Klick überspringt einen laufenden Film immer
     bool save_anywhere = true;  // Speichern im Spielmenü (Original: nur beim Chronisten, Handbuch S. 4)
     ControlScheme controls = ControlScheme::Classic;
+    // Internes Menü (game/internal_menu.h): Taste (Virtual-Key-Code, silver.ini: Name wie "F10", game/key_names.h) und
+    // Entwicklerreiter darin, nur mit Haken im Launcher (Reiter Developer).
+    int menu_key = kDefaultMenuKey;
+    bool developer_tabs = false;
     int window_scale = 0;     // Fenster = Ausgabe x Faktor, 0 = größter, der auf die Arbeitsfläche passt
     bool fullscreen = false;  // Vollbild beim Start, Alt+Enter schaltet um und speichert (docs/module-anzeige.md)
     bool fullscreen_exclusive = false;            // Vollbild mit Wechsel des Bildschirmmodus statt randlos
@@ -48,6 +54,8 @@ struct Settings {
     // Was wirklich gilt: im Original-Modus Speichern nur beim Chronisten, Startfilme, klassische Steuerung.
     bool save_allowed() const { return save_anywhere && !original_mode; }
     bool intro_skipped() const { return skip_intro && !original_mode; }
+    // Entwicklerreiter des internen Menüs gelten nie im Original-Modus.
+    bool menu_developer() const { return developer_tabs && !original_mode; }
     bool modern_controls() const { return controls == ControlScheme::Modern && !original_mode; }
     bool subtitles() const { return dialogue != Dialogue::Speech; }
     bool speech() const { return dialogue != Dialogue::Text; }

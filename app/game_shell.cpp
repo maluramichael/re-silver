@@ -20,6 +20,7 @@
 #include "game/game_session.h"
 #include "game/input.h"
 #include "game/input_script.h"
+#include "game/internal_menu.h"
 #include "game/magic.h"
 #include "game/savegame.h"
 #include "game/settings.h"
@@ -334,6 +335,12 @@ int run_game() {
     brightness_table(settings.brightness, lut);
 
     const bool scripted = !opt.input.empty();
+    // Internes Menü (F10, game/internal_menu.h): nie im Hintergrundmodus, im Autopiloten oder bei Eingabefolge.
+    InternalMenu imenu;
+    MenuRun menu_run;
+    menu_run.background = background_mode(), menu_run.autopilot = opt.autopilot, menu_run.combat_bot = opt.combat_bot;
+    menu_run.scripted = scripted, menu_run.headless = opt.headless;
+    imenu.set_allowed(internal_menu_allowed(menu_run));
     InputPlayer player(scripted ? parse_input_script(read_input_script(opt.input)) : std::vector<InputEvent>());
     // Feste Schritte (Eingabefolge, Zeitraffer, Takt-Schalter): je Schritt genau ein Logiktakt, die Uhr bremst nur. So
     // ergibt dieselbe Eingabe am selben Takt dasselbe Bild, bei jedem Tempo und kopflos.
@@ -372,15 +379,26 @@ int run_game() {
             log_line("Einstellungen: %s", e.what());
         }
     };
-    auto settings_changed = [&](const ui::MenuSettings& m) {
-        from_menu(settings, m);
+    // Eine Änderung der Einstellungen wirkt sofort, aus dem Optionsmenü des Originals wie aus dem internen Menü.
+    auto apply_settings = [&]() {
         menu.set_settings(to_menu(settings));
         options.set_settings(to_menu(settings));
         brightness_table(settings.brightness, lut);
         if (device) apply_audio_settings(settings, *device);
         if (game) game->set_energy_bars(settings.energy_always);
         if (game) game->set_modern_controls(opt.controls == "modern" || settings.modern_controls(), opt.magic_modern);
+        flow.set_save_allowed(settings.save_allowed());
+        win.set_presentation(settings.integer_scaling, settings.blur_borders);
+        const WindowMode fullscreen_kind =
+            settings.fullscreen_exclusive ? WindowMode::Exclusive : WindowMode::Borderless;
+        win.set_fullscreen_kind(fullscreen_kind);
+        if (settings.fullscreen != (win.mode() != WindowMode::Windowed))
+            win.set_mode(settings.fullscreen ? fullscreen_kind : WindowMode::Windowed);
         persist_settings();
+    };
+    auto settings_changed = [&](const ui::MenuSettings& m) {
+        from_menu(settings, m);
+        apply_settings();
     };
     auto open_page = [&](ui::SaveLoadPage::Mode m) {
         if (game && game->session().has_room())
@@ -391,6 +409,30 @@ int run_game() {
         if (!game) return;
         game->draw(screen, in, false);
         preview = make_preview(screen.pixels(), screen.width(), screen.height());
+    };
+    // Was die Zeilen "Load game" und "Save game" des internen Menüs jetzt dürfen (nicht bei -game: dort gibt es kein
+    // Spielmenü).
+    auto menu_context = [&]() {
+        MenuContext c;
+        const State st = flow.state();
+        const bool in_game_menu = st == State::Playing || st == State::GameMenu;
+        c.load_ok = !opt.direct && (in_game_menu || st == State::MainMenu || st == State::GameOver);
+        c.save_ok = !opt.direct && in_game_menu && flow.save_allowed() && game && can_save(game->session());
+        return c;
+    };
+    // Gewählte Zeile des internen Menüs: aus dem Spiel wie Esc zum Spielmenü, von dort die Seite (Zurück führt ins
+    // Spielmenü).
+    auto menu_action = [&](InternalMenu::Action a, const InputFrame& in) {
+        const bool saving = a == InternalMenu::Action::SaveGame;
+        if (flow.state() == State::Playing) {
+            capture_preview(in);
+            flow.escape();
+        }
+        if (saving)
+            flow.open_save();
+        else
+            flow.open_load();
+        open_page(saving ? ui::SaveLoadPage::Mode::Save : ui::SaveLoadPage::Mode::Load);
     };
     // Beim Chronisten (Skriptfunktion 302): Seite "Speichern", danach zurück ins Spiel. Gilt auch ohne
     // speichern_ueberall.
@@ -405,11 +447,15 @@ int run_game() {
         device->stop_all();
         device->set_hold(false);
     };
+    // Entwicklerzeilen des internen Menüs gelten neben den Schaltern -combat-bot und -autopilot.
+    auto apply_dev = [&](GameView& v) {
+        v.set_combat_bot(opt.combat_bot || imenu.combat_bot());
+        v.set_autopilot(opt.autopilot || imenu.autopilot());
+    };
     auto configure = [&](GameView& v) {
         v.set_energy_bars(settings.energy_always);
         v.set_modern_controls(opt.controls == "modern" || settings.modern_controls(), opt.magic_modern);
-        v.set_combat_bot(opt.combat_bot);
-        v.set_autopilot(opt.autopilot);
+        apply_dev(v);
         v.set_speed(opt.speed);
         story_movies = MovieRequests();
         v.session().set_movie_sink(&story_movies);
@@ -518,7 +564,7 @@ int run_game() {
                 page.draw(screen);
                 break;
             case State::Playing:
-                if (game) game->draw(screen, in, true);
+                if (game) game->draw(screen, in, !imenu.is_open());
                 menu_cursor = false;
                 break;
             case State::GameMenu:
@@ -544,7 +590,8 @@ int run_game() {
             case State::Quit:
                 break;
         }
-        if (menu_cursor) {
+        imenu.draw(screen, assets);
+        if (menu_cursor && !imenu.is_open()) {
             cursor.set_kind(ui::MouseCursor::Arrow);
             cursor.update(t);
             cursor.draw(screen, assets.palette(), in.ui.mouse_x, in.ui.mouse_y);
@@ -587,7 +634,8 @@ int run_game() {
             persist_settings();
         }
         // Maus nur im laufenden Spiel einfangen; Menüs, Filme und Seiten lassen sie frei.
-        win.set_mouse_confined(!opt.direct && flow.state() == State::Playing);
+        win.set_mouse_confined(!opt.direct && flow.state() == State::Playing && !imenu.is_open());
+        if (opt.direct) win.set_escape_closes(!imenu.is_open());  // -game: Esc beendet, im Menü ist es "zurück"
         const double wall = wall_now();
         int steps = fixed ? opt.speed : 1, ticks = 1;
         if (!fixed) ticks = clock.due(std::max(0.0, wall - last_wall));
@@ -632,6 +680,17 @@ int run_game() {
                 }
             }
             if (opt.snapshot_tick == (long long)clock.tick()) snapshots.request(opt.snapshot);
+            // Internes Menü (F10): offen gehört ihm die Eingabe, Spiel, Filme und Abspann stehen, die Uhr läuft weiter.
+            const InternalMenu::Result im = imenu.update(in, settings, menu_context());
+            if (im.settings_changed) apply_settings();
+            if (im.dev_changed && game) apply_dev(*game);
+            if (im.action != InternalMenu::Action::None) menu_action(im.action, in);
+            const bool menu_on = imenu.is_open();
+            if (im.consumed) {
+                in = InternalMenu::withheld(in);
+                typed.clear();
+            }
+            if (menu_on && video) video_start += ticks / double(kTicksPerSecond);
             const bool esc = in.ui.key(VK_ESCAPE);
             const double t = in.ui.time;
 
@@ -715,7 +774,7 @@ int run_game() {
                         chronicler_save(in);
                     } else if (ev_end) {
                         flow.game_completed();
-                    } else if (game) {
+                    } else if (game && !menu_on) {
                         for (const InputEvent& e : pending) {
                             try {
                                 apply_input_event(game->session(), e, in);
@@ -789,7 +848,7 @@ int run_game() {
                     if (opt.autopilot || esc || in.ui.key(VK_SPACE) || in.ui.key(VK_RETURN) || in.ui.left_pressed) {
                         log_line("Abspann übersprungen");
                         flow.credits_finished();
-                    } else if (credits) {
+                    } else if (credits && !menu_on) {
                         for (int i = 0; i < ticks; ++i) credits->tick();
                         if (credits->done()) flow.credits_finished();
                     }
@@ -799,7 +858,7 @@ int run_game() {
                     break;
             }
             run_requests(t);
-            if (game) game->set_running(flow.state() == State::Playing);
+            if (game) game->set_running(flow.state() == State::Playing && !menu_on);
             last_in = in;
             if (opt.shot_tick == (long long)clock.tick()) shots.push_back(opt.shot);
             if (opt.quit_tick == (long long)clock.tick()) running = false;

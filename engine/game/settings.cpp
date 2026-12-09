@@ -91,10 +91,11 @@ bool Settings::operator==(const Settings& o) const {
            auto_change_weapons == o.auto_change_weapons && dialogue == o.dialogue &&
            left_hand_mouse == o.left_hand_mouse && sfx_volume == o.sfx_volume && music_volume == o.music_volume &&
            speech_volume == o.speech_volume && skip_intro == o.skip_intro && save_anywhere == o.save_anywhere &&
-           controls == o.controls && original_mode == o.original_mode && window_scale == o.window_scale &&
-           fullscreen == o.fullscreen && fullscreen_exclusive == o.fullscreen_exclusive &&
-           integer_scaling == o.integer_scaling && blur_borders == o.blur_borders && output_width == o.output_width &&
-           output_height == o.output_height && aspect == o.aspect && filter == o.filter;
+           controls == o.controls && menu_key == o.menu_key && developer_tabs == o.developer_tabs &&
+           original_mode == o.original_mode && window_scale == o.window_scale && fullscreen == o.fullscreen &&
+           fullscreen_exclusive == o.fullscreen_exclusive && integer_scaling == o.integer_scaling &&
+           blur_borders == o.blur_borders && output_width == o.output_width && output_height == o.output_height &&
+           aspect == o.aspect && filter == o.filter;
 }
 
 Settings parse_settings(const std::string& text, std::vector<std::string>* warnings) {
@@ -169,7 +170,13 @@ Settings parse_settings(const std::string& text, std::vector<std::string>* warni
                 s.controls = Settings::ControlScheme::Modern;
             else
                 ok = false;
-        } else if (key == "fenster_faktor")
+        } else if (key == "menuetaste") {
+            const int vk = key_code(val);
+            ok = vk >= 0;
+            if (ok) s.menu_key = vk;
+        } else if (key == "entwicklerreiter")
+            set_bool(s.developer_tabs);
+        else if (key == "fenster_faktor")
             set_int(s.window_scale, 0, 8);
         else if (key == "vollbild")
             set_bool(s.fullscreen);
@@ -258,8 +265,12 @@ std::string format_settings(const Settings& s) {
     o << "skipintro=" << yn(s.skip_intro) << "\r\n";
     o << "originalmodus=" << yn(s.original_mode) << "\r\n";
     o << "speichern_ueberall=" << yn(s.save_anywhere) << "\r\n";
+    o << "; entwicklerreiter=ja: Reiter für Entwickler im internen Menü (nie im Original-Modus)\r\n";
+    o << "entwicklerreiter=" << yn(s.developer_tabs) << "\r\n";
     o << "[steuerung]\r\n";
     o << "steuerung=" << (s.controls == Settings::ControlScheme::Modern ? "modern" : "klassisch") << "\r\n";
+    o << "; menuetaste: Taste des internen Menüs (F1 bis F12, Insert, Home, End, Pause, Backquote)\r\n";
+    o << "menuetaste=" << key_name(s.menu_key) << "\r\n";
     o << "[anzeige]\r\n";
     o << "; fenster_faktor=0: größter Faktor, der auf den Bildschirm passt. Alt+Enter schaltet das Vollbild um.\r\n";
     o << "fenster_faktor=" << s.window_scale << "\r\n";

@@ -380,6 +380,9 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
                 return 0;
             }
             keys_[wp & 0xff] = true;
+            // F10 ist eine Systemtaste: DefWindowProc öffnete damit beim Loslassen das Systemmenü und fing die
+            // folgenden Pfeile und Enter ab. Das interne Menü (game/internal_menu.h) liegt auf F10.
+            if (wp == VK_F10) return 0;
             break;
         case WM_SYSCHAR:
             if (wp == VK_RETURN) return 0;  // kein Warnton bei Alt+Enter
@@ -391,6 +394,7 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
         case WM_KEYUP:
         case WM_SYSKEYUP:
             keys_[wp & 0xff] = false;
+            if (msg == WM_SYSKEYUP && wp == VK_F10) return 0;  // wie beim Drücken: kein Systemmenü
             break;
         case WM_KILLFOCUS:
             for (bool& k : keys_) k = false;

@@ -53,6 +53,8 @@ enum Id {
     IDC_MUSIC,
     IDC_SPEECH,
     IDC_CONTROLS,
+    IDC_MENUKEY,
+    IDC_DEVTABS,
     IDC_ROOM,
     IDC_NEWGAME,
     IDC_EXTRA,
@@ -64,7 +66,7 @@ enum Id {
 };
 
 constexpr int kPages = 6;
-constexpr int kButtonsY = 474;  // unter den Reitern
+constexpr int kButtonsY = 498;  // unter den Reitern
 
 struct App {
     HWND wnd = nullptr, tab = nullptr;
@@ -221,6 +223,13 @@ void build_controls() {
     // Reiter 2: Steuerung
     label(2, L"Controls:", 12, 16, 100);
     combo(2, IDC_CONTROLS, 120, 12, 220, {L"Classic (manual, Ctrl and mouse)", L"Modern (WASD and action keys)"});
+    label(2, L"Menu key:", 12, 48, 100);
+    combo(2, IDC_MENUKEY, 120, 44, 220, {});
+    for (const int vk : menu_key_choices()) {
+        const std::string name = key_name(vk);
+        SendDlgItemMessageW(g.wnd, IDC_MENUKEY, CB_ADDSTRING, 0, LPARAM(widen(name).c_str()));
+    }
+    label(2, L"Opens the in-game menu with the settings (Esc stays the game menu of the original).", 12, 76, 490);
     // Reiter 3: Ton
     label(3, L"Effects", 12, 16, 100);
     trackbar(3, IDC_SFX, 120, 10, 300);
@@ -230,9 +239,10 @@ void build_controls() {
     trackbar(3, IDC_SPEECH, 120, 90, 300);
     // Reiter 4: Entwickler
     const int y = build_switches(4, DevSwitch::Developer, 8);
-    label(4, L"More switches:", 12, y + 3, 150);
-    edit(4, IDC_EXTRA, 167, y, 335);
-    label(4, L"Capture, input, autopilot, snapshot and speed switches are not saved.", 12, y + 24, 490);
+    check(4, IDC_DEVTABS, L"Developer tabs in the in-game menu (never in original mode)", 12, y);
+    label(4, L"More switches:", 12, y + 27, 150);
+    edit(4, IDC_EXTRA, 167, y + 24, 335);
+    label(4, L"Capture, input, autopilot, snapshot and speed switches are not saved.", 12, y + 48, 490);
     // Reiter 5: Startzustand
     label(5, L"Room area/name (-game)", 12, 11, 152);
     edit(5, IDC_ROOM, 167, 8, 160);
@@ -297,6 +307,9 @@ void settings_to_controls() {
     slider_set(IDC_MUSIC, s.music_volume);
     slider_set(IDC_SPEECH, s.speech_volume);
     combo_set(IDC_CONTROLS, s.controls == Settings::ControlScheme::Modern ? 1 : 0);
+    const std::vector<int>& keys = menu_key_choices();
+    combo_set(IDC_MENUKEY, int(std::find(keys.begin(), keys.end(), s.menu_key) - keys.begin()));
+    set_check(IDC_DEVTABS, s.developer_tabs);
 }
 
 void controls_to_settings() {
@@ -320,6 +333,9 @@ void controls_to_settings() {
     s.music_volume = slider(IDC_MUSIC);
     s.speech_volume = slider(IDC_SPEECH);
     s.controls = combo_sel(IDC_CONTROLS) == 1 ? Settings::ControlScheme::Modern : Settings::ControlScheme::Classic;
+    const int key = combo_sel(IDC_MENUKEY);
+    if (key >= 0 && key < int(menu_key_choices().size())) s.menu_key = menu_key_choices()[size_t(key)];
+    s.developer_tabs = checked(IDC_DEVTABS);
 }
 
 void prefs_to_controls() {
@@ -534,7 +550,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
     wc.lpszClassName = L"ReSilverLauncher";
     wc.hIcon = LoadIcon(inst, MAKEINTRESOURCE(1));
     RegisterClassW(&wc);
-    RECT r = {0, 0, px(528), px(512)};
+    RECT r = {0, 0, px(528), px(536)};
     AdjustWindowRect(&r, WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX, FALSE);
     // -background: außerhalb des Bildschirms, ohne Taskleistenknopf und Fokus (PrintWindow braucht ein nicht
     // minimiertes Fenster).
@@ -547,7 +563,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
     g.font = CreateFontIndirectW(&ncm.lfMessageFont);
 
     g.tab = CreateWindowExW(0, WC_TABCONTROLW, L"", WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_TABSTOP, px(6), px(6),
-                            px(516), px(460), g.wnd, reinterpret_cast<HMENU>(INT_PTR(IDC_TAB)), inst, nullptr);
+                            px(516), px(484), g.wnd, reinterpret_cast<HMENU>(INT_PTR(IDC_TAB)), inst, nullptr);
     SendMessageW(g.tab, WM_SETFONT, WPARAM(g.font), TRUE);
     const wchar_t* names[kPages] = {L"Game", L"Graphics", L"Controls", L"Sound", L"Developer", L"Start state"};
     for (int i = 0; i < kPages; ++i) {

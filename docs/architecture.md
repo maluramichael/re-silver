@@ -41,11 +41,11 @@ A module includes only modules in lower rows, and today only these:
 | `world` | core, assets | Walk mesh, path finding, exits, level table | `navigation.h`, `exits.h` |
 | `gamedata` | core, assets, script | Characters, items, spells, animation tables read from data scripts; game formulas | `game_database.h`, `rules.h` |
 | `platform` | gfx | Win32 window, input state, GDI presentation, background mode | `window.h` |
-| `ui` | core, assets, gfx | Fonts, widgets, HUD, menus, inventory, dialog box, world map, credits screen (its text is read from the installed `silver.exe` at run time) | `ui_assets.h`, `ui_input.h`, `ui_state.h` |
+| `ui` | core, assets, gfx | Fonts, widgets, HUD, menus, canvas adapter for the internal menu (`menu_canvas.h`), inventory, dialog box, world map, credits screen (its text is read from the installed `silver.exe` at run time) | `ui_assets.h`, `ui_input.h`, `ui_state.h` |
 | `audio` | core, assets, platform | WAV decoding, software mixer, DirectSound device, sound table | `audio_device.h`, `mixer.h` |
 | `scene` | core, assets, gfx, gamedata, ui | Pre-rendered room plus 3D figures, occlusion, shadows, effects | `room_scene.h` |
 | `video` | core, assets, audio | Smacker, AVI and Motion JPEG decoding, movie audio and clock | `smacker.h`, `converted_video.h` |
-| `game` | core, assets, script, world, gamedata, ui, audio, scene, video | Game state and simulation, script API, savegames, settings, game sound, input scripts, autopilot, playthrough route driver | `game_session.h`, `command.h`, `sinks.h` |
+| `game` | core, assets, script, world, gamedata, ui, audio, scene, video | Game state and simulation, script API, savegames, settings, the internal in-game menu (F10: table in `settings_menu.h`, keys and state in `internal_menu.h`), game sound, input scripts, autopilot, playthrough route driver | `game_session.h`, `command.h`, `sinks.h` |
 
 The layering is a convention. All of `engine/` is one library with `engine/` as its include root, so the compiler accepts any include. Check new includes against the table. `game` does not include `gfx` or `platform` directly and should stay that way. Its edges to `ui`, `audio`, `scene` and `video` are narrow; do not widen them.
 
@@ -65,6 +65,8 @@ Type names in engine headers must be unique within their namespace. `tools/check
 The showcase has its own short loop: the route driver (`engine/game/playthrough.h`, the same one the playthrough test uses) makes the ticks through a `GameView` session and calls back after each one to draw, pace and pump the window. The route files from `tests/playthrough/` are embedded in `silver.exe` as resources.
 
 There is one game loop for playing. The shell is a state machine without a window (`engine/game/shell_flow.h`); `app/game_shell.cpp` feeds it events and executes its requests (play movie, new game, load, quit). While playing it drives a `GameView` (`app/game_view.h`), which owns the `GameSession`, the renderer, HUD, input scheme and game sound. `-game` differs only in starting inside the game without menus or `silver.ini`.
+
+The internal menu (`re/menu.h` from `common/`, opened with F10, Esc stays the original game menu) lives next to the loop: while it is open it owns the input, `GameView::update` and the state machine stand still and the tick counter keeps running. It never opens in background mode, with `-autopilot`, `-combat-bot`, `-input` or `-headless`. See `docs/module-ablauf.md`.
 
 One iteration of the loop: pump window messages; for each step build an `InputFrame` (window or input script), handle the current state (in `Playing`: `GameView::update(input, ticks)`), execute requests, take captures and snapshots; then draw, apply brightness and present.
 

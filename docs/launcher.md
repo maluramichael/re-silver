@@ -1,6 +1,6 @@
 # Launcher
 
-Stand 07.12.2026. `re-silver-launcher.exe` (Quelle `launcher/`) ist das Fenster, in dem man Haken setzt, statt Schalter auf der Kommandozeile zu tippen (re-playbook Abschnitt 11). Das Setup legt ihn neben `re-silver.exe` ab, die Verknüpfungen im Startmenü und auf dem Desktop zeigen auf ihn. Er läuft ohne Adminrechte, Win32 mit Common Controls 6, v141_xp, statische Runtime.
+Stand 09.12.2026. `re-silver-launcher.exe` (Quelle `launcher/`) ist das Fenster, in dem man Haken setzt, statt Schalter auf der Kommandozeile zu tippen (re-playbook Abschnitt 11). Das Setup legt ihn neben `re-silver.exe` ab, die Verknüpfungen im Startmenü und auf dem Desktop zeigen auf ihn. Er läuft ohne Adminrechte, Win32 mit Common Controls 6, v141_xp, statische Runtime.
 
 ## Wohin er schreibt
 
@@ -23,7 +23,9 @@ Stand 07.12.2026. `re-silver-launcher.exe` (Quelle `launcher/`) ist das Fenster,
 | Graphics | Window mode (Fenster, randlos, Vollbild mit Moduswechsel) | `fullscreen`, `fullscreen_exclusive` |
 | Graphics | Window size, whole-number scaling, blurred borders | `window_scale`, `integer_scaling`, `blur_borders` |
 | Controls | Classic oder Modern | `steuerung` |
+| Controls | Menu key (Auswahlfeld: F1 bis F12, Insert, Home, End, Pause, Backquote) | `menuetaste` in silver.ini, Vorgabe F10: Taste des internen Menüs im Spiel (`docs/module-ablauf.md`, Abschnitt Internes Menü); Esc bleibt das Spielmenü des Originals. Die Liste ist genau die Menge, die das Menü selbst beim Binden annimmt, eine dort gebundene Taste geht also nie beim Speichern verloren |
 | Sound | Effects, Music, Speech | Lautstärken 0 bis 100 |
+| Developer | Developer tabs in the in-game menu | `entwicklerreiter` in silver.ini: der Reiter Developer im internen Menü (Kampfbot, Autopilot); nie im Original-Modus, auch mit Haken nicht |
 | Developer | Haken | `-combat-bot`, `-autopilot`, `-mute`, `-background`, `-headless` |
 | Developer | Eingabe und Aufnahme | `-input`, `-shot`, `-shot-at`, `-quit`, `-shot-tick`, `-quit-tick`, `-speed`, `-scale`, `-controls` |
 | Developer | Zusehen | `-showcase`, `-showcase-sound`, `-showcase-hold`, `-showcase-window` (x,y,b,h), `-showcase-speed`: der Durchspiel-Lauf im Fenster (`docs/durchspielen.md`). Mit `-showcase` gehen nur Spielordner, `-mute` und diese Schalter mit |
@@ -37,7 +39,7 @@ Was die Schalter tun: `docs/module-ablauf.md` und `app/game_shell.h`.
 ## Neuer Schalter, neue Einstellung
 
 - Startschalter: eine Zeile in `kDevSwitches` (`launcher/launcher_logic.cpp`). Feld, `launcher.ini` und Kommandozeile entstehen daraus. Gilt er nur für einen Lauf, bekommt die Zeile am Ende `true` (`DevSwitch::once`) und der Test seinen Namen.
-- Einstellung in silver.ini: Element in `launcher/launcher.cpp` (`build_controls`, `settings_to_controls`, `controls_to_settings`) und Zeile in `kIniKeys`.
+- Einstellung in silver.ini: Element in `launcher/launcher.cpp` (`build_controls`, `settings_to_controls`, `controls_to_settings`) und Zeile in `kIniKeys`. Hat sie eine Zeile im internen Menü, kommt sie zusätzlich in die Tabelle `engine/game/settings_menu.cpp` (Test `menu_settings_roundtrip` prüft Schlüssel, Vorgaben und Werte gegen `Settings`).
 - Der Test `launcher_covers_engine` liest alle `== "-name"` in `app/*.cpp` und alle `key == "..."` in `engine/game/settings.cpp` und wird rot, wenn etwas weder ein Bedienelement noch eine Ausnahme mit Grund hat (Betrachter-Modi, vorbereitete Schlüssel ohne Wirkung). Gegenprobe im selben Test.
 
 Noch ohne Bedienelement, weil es die Einstellung in der Engine noch nicht gibt: Auflösung und Seitenverhältnis (in `Settings` nur vorbereitet), Filter, Mods.

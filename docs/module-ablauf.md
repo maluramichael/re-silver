@@ -141,6 +141,8 @@ Handbuch S. 5: alle Einstellungen werden automatisch gespeichert; die Engine sch
 | `intro` | ja/nein | eigene: Logo und Intro beim Start |
 | `speichern_ueberall` | ja/nein | eigene: Speichern im Spielmenü statt nur beim Chronisten |
 | `steuerung` | klassisch, modern | wirkt im Spiel (`GameView::set_modern_controls`): klassisch `ClassicInput` mit Strg-Gesten und Magie per Strg plus Klick, modern `ModernInput` (W/A/S/D, Aktionstasten, `docs/module-kampf.md`) und Magie auf 1 bis 8, Q, E; `-controls classic|modern` überschreibt; noch nicht im Optionsmenü |
+| `menuetaste` | Name: F1 bis F12, Insert, Home, End, Pause, Backquote; Vorgabe `F10` | Taste des internen Menüs (unten), `game/key_names.h`; einstellbar im Menü selbst und im Launcher |
+| `entwicklerreiter` | ja/nein, Vorgabe nein | Reiter Dev im internen Menü, nur mit Haken im Launcher und nie im Original-Modus (`Settings::menu_developer`) |
 | `fenster_faktor`, `vollbild`, `aufloesung` (z. B. 1920x1080), `seitenverhaeltnis` (4:3, 16:9, 16:10), `filter` (pixel, glatt, kanten) | | vorbereitet für Meilenstein 9; heute wirkt nur `fenster_faktor` |
 
 Eine Schwierigkeitsstufe gibt es im Original nicht (belegt: weder Handbuch S. 5 noch die Menütexte in global.eng nennen eine). Unbekannte Schlüssel und unlesbare Werte werden übergangen und ins Log geschrieben, Werte auf ihren Bereich geklemmt (Test `settings_ini`).
@@ -158,6 +160,43 @@ Spielablauf und `-game` laufen durch dieselbe Schleife und dasselbe `GameView` (
 - Startfilme (Karte 3431): Firmenlogo `intro/info.avi` und Intro `intro/intro.avi` werden standardmäßig übersprungen (silver.ini `[ablauf]` `skipintro=ja`, Vorgabe). `skipintro=nein` oder `-playintro` lässt sie wie im Original laufen, `-skipintro` (alt: `-no-intro`) überspringt sie trotz ini; `-playintro` schlägt `-skipintro`, beide schlagen die Datei (`skip_startup_movies`, Test `settings_ini`). Esc, Leertaste, Eingabe oder Klick beendet jeden laufenden Film, auch Titelfilm und Abspann. Der alte Schlüssel `intro=` wird ignoriert. Das Optionsmenü bleibt wie im Original (nur die Seiten aus dem Handbuch S. 5), eine Zeile dafür gibt es nicht.
 - `-controls` überschreibt `steuerung` aus silver.ini; `-combat-bot` lässt den Autopiloten des Kampfs David spielen (Bildbelege, `docs/module-kampf.md`). Mit `-no-intro` läuft der Titelfilm noch: der erste Klick überspringt ihn, erst der zweite trifft das Hauptmenü (`wait,1;click,320,353;wait,1;click,320,353` startet ein neues Spiel).
 - Log (`silver.log`): jeder Zustandswechsel mit Takt, Filme, Speichern und Laden mit Raum und Takt, am Ende Zähler der Skriptfunktionen.
+
+## Internes Menü (F10, `engine/game/internal_menu.h`)
+
+Alle re-Nachbauten haben ein gleich aufgebautes Menü für die Einstellungen im laufenden Spiel (re-playbook Abschnitt 37, Gerüst `common/include/re/menu.h`: Reiter, Zeilen als Tabelle, Navigation, Werte). Esc bleibt das Spielmenü des Originals, daran ändert das Menü nichts. Die Menütaste ist F10 und einstellbar (silver.ini `menuetaste`, Zeile "Menu key" im Reiter Controls des Menüs, Auswahl im Reiter Controls des Launchers). Sie öffnet und schließt das Menü im Spiel und in den Menüs und Filmen des Ablaufs; auf Seiten wie Laden und Speichern wirkt sie auch, denn jede Taste der Auswahl ist dort unbelegt.
+
+| Teil | Datei | Aufgabe |
+|---|---|---|
+| Tabelle | `engine/game/settings_menu.*` | eine Tabelle: Reiter, Zeilen, ini-Abschnitt und Schlüssel, Vorgaben, Bereiche, englische Beschriftungen; Abbildung `Settings` und Zeilen in beide Richtungen; zeichnet nichts |
+| Bedienung | `engine/game/internal_menu.*` | Tasten, Menütaste, Bindung, Aktionen, `internal_menu_allowed`; hält ein `re::menu::Menu` |
+| Zeichnen | `engine/ui/menu_canvas.*` | `re::menu::Canvas` auf einem `Surface`: halbdurchsichtige Flächen und die Spielschrift `font.spr` mit denselben Paletten wie das Spielmenü (Grau normal, Braun gewählt) |
+| Menütaste | `engine/game/key_names.*` | Namen der wählbaren Tasten, Vorgabe F10 |
+| Einbau | `app/game_shell.cpp` | je Takt `InternalMenu::update`, Anwenden der Änderungen, Aktionen |
+
+**Reiter und Zeilen** (nur Einstellungen aus `Settings`, Beschriftungen englisch):
+
+| Reiter | Zeilen |
+|---|---|
+| Game | Energy bars always, Auto weapon change, Pie menu closes, Dialogue (Text, Speech, Text and speech), Left hand mouse, Control scheme (Classic, Modern), Save anywhere |
+| Graphics | Brightness (Fünferschritte), Fullscreen, Whole-number scaling, Blurred borders |
+| Sound | Effects, Music, Speech (0 bis 100 in Zehnerschritten) |
+| Controls | Menu key |
+| Saves | Load game, Save game |
+| Dev | Combat bot, Autopilot (siehe unten) |
+
+**Verhalten.** Solange das Menü offen ist, gehört ihm die Eingabe: `GameView::update` läuft nicht (kein Takt der Session, nichts geht ans Spiel), `ShellFlow` bekommt nichts (Esc schließt nur das Menü), Film und Abspann stehen (die Filmzeit wird um die Dauer des Menüs verschoben), die Tonlogik hält an wie beim Spielmenü, die Maus wird nicht eingefangen. Die Zeitbasis (`re::Timeline`) läuft weiter, also auch die Eingabefolge. Beim Schließen geht es nahtlos weiter. Die Maus bedient das Menü nicht, nur die Tastatur: Pfeile wählen und ändern, Enter und Leertaste lösen aus, Q und E oder Tab und Umschalt+Tab wechseln den Reiter, Esc schließt. Auf der Zeile "Menu key" bindet Enter die nächste Taste aus der Liste (Esc bricht ab, andere Tasten werden ignoriert).
+
+Änderungen gelten sofort und stehen sofort in silver.ini (`apply_settings` in `app/game_shell.cpp`, dieselbe Wirkung wie beim Optionsmenü des Originals: Helligkeitstabelle, Lautstärken, Energieanzeige, Steuerschema; dazu Speichern-Erlaubnis, Fenster und Vollbild, Skalierung und Ränder). Im Hintergrundmodus und mit `-ini` gelten dieselben Regeln wie dort (`persist_settings`). Beim Öffnen kommen die Zeilen aus `Settings`, spätere Änderungen von außen (Alt+Enter, Optionsseite des Originals) gelten also im nächsten Öffnen.
+
+**Nie offen** im Hintergrundmodus, mit `-autopilot`, `-combat-bot`, `-input` und `-headless` (`MenuRun`, `internal_menu_allowed`; re-playbook Abschnitte 18 und 30: ein bedientes Menü zählt dort als Hilfe). Läufe ohne Tastendruck der Menütaste ändert es nicht: der Durchspiel-Lauf endet unverändert im Takt 353926.
+
+**Original-Modus** (`originalmodus=ja`): das Menü ist erreichbar, zeigt aber nur die Einstellungen, keinen Entwicklerreiter. Der Reiter Dev (kurz, damit alle Reiter in das Fenster passen) erscheint nur, wenn im Launcher auf dem Reiter Developer "Developer tabs in the in-game menu" gesetzt ist (`entwicklerreiter=ja`) und der Original-Modus aus ist. Seine Zeilen gelten nur für den laufenden Lauf und stehen nicht in silver.ini; es sind genau die zwei Funktionen, die die Engine schon hat: `GameView::set_combat_bot` und `GameView::set_autopilot`. Der Autopilot des Menüs wirkt im `GameView` (Dialoge, Fragen, Gefährtenwahl, Händler, Weltkarte); Filme und Abspann überspringt weiter nur `-autopilot` auf der Kommandozeile. Cheats (Unverwundbarkeit, Heilen, Raumsprung) gibt es in der Engine nicht, deshalb auch keine Zeilen dafür.
+
+**Saves.** "Load game" und "Save game" öffnen die vorhandenen Seiten (`ui::SaveLoadPage`) über den `ShellFlow`: aus dem Spiel wie Esc zum Spielmenü, von dort die Seite; Zurück führt ins Spielmenü. Laden geht im Spiel, im Spielmenü, im Hauptmenü und nach dem Tod der Gruppe; Speichern nur im Spiel und im Spielmenü, mit `Settings::save_allowed` und `can_save`. Wo es nicht geht, zeigt die Zeile "(not here)" und tut nichts. Bei `-game` fehlen beide (dort gibt es kein Spielmenü).
+
+**Fenster.** F10 ist für Windows eine Systemtaste: ohne Gegenmaßnahme öffnete das Loslassen das Systemmenü und fing Pfeile und Enter ab. `Window::handle_message` schluckt F10 bei Drücken und Loslassen (`engine/platform/window.cpp`).
+
+**Belegt:** Tabelle gegen `Settings` und silver.ini (Test `menu_settings_roundtrip`: jeder Wert jeder Zeile über Menü, Settings, Datei und zurück, Vorgaben gleich), Original-Modus ohne Entwicklerzeilen (`menu_original_mode`), nie offen (`menu_not_allowed`), Menütaste und ini (`menu_key_ini`), Bedienung, Bindung, Aktionen und Entwicklerzeilen (`menu_input`, `menu_saves`), Zeichnen und Layout aller Reiter in einem 640 x 480 großen Bild (`menu_draw`). **Nicht belegt:** ein Lauf mit offenem Menü im echten Fenster (der Hintergrundmodus öffnet das Menü nie, also gibt es dafür kein `-shot`); das Verhalten von F10 im Fenster auf XP; Mausbedienung gibt es nicht.
 
 ## Eingabefolge (`engine/game/input_script.h`)
 
