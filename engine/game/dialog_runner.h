@@ -84,6 +84,10 @@ public:
     void close_trade();
     // Weiterschalten am Ende der Sprache (Standard). Aus: nur per Klick (wie Optionen "nur Text", vermutet).
     void set_auto_advance(bool on) { auto_advance_ = on; }
+    // Einstellung Dialog (Settings::Dialogue): ohne Sprache wird keine Stimme gespielt und die Zeile hat keine
+    // Sprechdauer (Seiten und Weiterschalten nur per Klick). Gilt ab der nächsten Zeile.
+    void set_speech_enabled(bool on) { speech_enabled_ = on; }
+    bool speech_enabled() const { return speech_enabled_; }
 
     void tick();
 
@@ -156,6 +160,7 @@ private:
     int32_t partner_ = 0;
     int32_t pending_talk_ = 0;
     bool auto_advance_ = true;
+    bool speech_enabled_ = true;
     std::vector<std::string> history_;
 };
 

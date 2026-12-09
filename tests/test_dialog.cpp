@@ -608,3 +608,32 @@ SILVER_TEST_DATA(dialog_choose_and_trade) {
     s.tick();
     check(!d.active() && s.input_system() != 4, "Händler verlassen: Dialog zu Ende, Eingabe frei");
 }
+
+// Einstellung Dialog (Text, Sprache, beides): ohne Sprache wird keine Stimme angefordert und die Zeile hat keine
+// Sprechdauer (Weiterschalten nur per Klick); mit Sprache wie im Test dialog_boilintr.
+SILVER_TEST_DATA(dialog_speech_setting) {
+    GameData data(game_dir);
+    for (const bool speech : {true, false}) {
+        RecordAudio audio;
+        RecordDialog rec;
+        GameSession::Sinks sinks;
+        sinks.audio = &audio;
+        sinks.dialog = &rec;
+        GameSession s(data, sinks);
+        s.dialog().set_speech_enabled(speech);
+        s.start_in("gno/boilintr");
+        const DialogRunner& d = s.dialog();
+        const int t0 = run_until(s, 400, [&] { return d.active(); });
+        const std::string mode = speech ? "mit Sprache: " : "nur Text: ";
+        check(t0 > 0 && d.line() && d.line()->name == "DVDANYTH", mode + "erste Zeile DVDANYTH erscheint");
+        check(audio.speech.empty() != speech, mode + (speech ? "Sprachdatei angefordert" : "keine Sprachdatei"));
+        check((d.speech_ticks() > 0) == speech && (!d.speech_path().empty()) == speech,
+              mode + (speech ? "Sprechdauer gesetzt" : "keine Sprechdauer, Zeile wartet auf Klick"));
+        if (!speech) {
+            // Ohne Klick bleibt die Zeile stehen (kein Weiterschalten am Ende der Sprache).
+            for (int i = 0; i < 1500; ++i) s.tick();
+            check(d.phase() == DialogPhase::Line && d.line() && d.line()->name == "DVDANYTH",
+                  "nur Text: nach 1500 Takten noch dieselbe Zeile");
+        }
+    }
+}

@@ -23,6 +23,10 @@ public:
     // true, wenn ein Dialog die Eingabe dieses Bilds braucht (dann bekommt die Welt keinen Klick).
     bool update(const ui::UiInput& in, const game::GameSession& g, std::vector<game::Command>& out);
     void draw(Surface& s, const game::GameSession& g) const;
+    // Einstellung Dialog (Settings::Dialogue): ohne Untertitel bleibt das Fenster bei gesprochenen Zeilen unsichtbar,
+    // Fragen, Gefährtenwahl und Zeilen ohne Sprachdatei zeigen den Text weiter (sonst ginge es nicht weiter).
+    void set_subtitles(bool on) { subtitles_ = on; }
+    bool shows_text(const game::GameSession& g) const;
 
     static constexpr ui::Rect kPicker{120, 150, 400, 150};
 
@@ -35,6 +39,7 @@ private:
     const ui::UiAssets& assets_;
     ui::DialogPanel panel_;
     uint32_t serial_ = 0xffffffffu;
+    bool subtitles_ = true;
     std::vector<int32_t> picked_;
 };
 

@@ -383,6 +383,7 @@ int run_game() {
         brightness_table(settings.brightness, lut);
         if (device) apply_audio_settings(settings, *device);
         if (game) game->set_energy_bars(settings.energy_always);
+        if (game) game->set_dialogue(settings.subtitles(), settings.speech());
         if (game) game->set_modern_controls(opt.controls == "modern" || settings.modern_controls(), opt.magic_modern);
         flow.set_save_allowed(settings.save_allowed());
         win.set_presentation(settings.integer_scaling, settings.blur_borders);
@@ -451,6 +452,7 @@ int run_game() {
     };
     auto configure = [&](GameView& v) {
         v.set_energy_bars(settings.energy_always);
+        v.set_dialogue(settings.subtitles(), settings.speech());
         v.set_modern_controls(opt.controls == "modern" || settings.modern_controls(), opt.magic_modern);
         apply_dev(v);
         v.set_speed(opt.speed);

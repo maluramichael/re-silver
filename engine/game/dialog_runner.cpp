@@ -247,7 +247,7 @@ void DialogRunner::enter_step() {
         speech_path_.clear();
         speech_ticks_ = 0;
         const std::string rel = speech_file(folder_, st.name);
-        const int32_t d = speech_duration(rel);
+        const int32_t d = speech_enabled_ ? speech_duration(rel) : 0;
         if (d > 0) {
             speech_path_ = rel;
             speech_ticks_ = d;

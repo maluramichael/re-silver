@@ -118,10 +118,15 @@ bool GameDialogView::update(const ui::UiInput& in, const GameSession& g, std::ve
     }
 }
 
+bool GameDialogView::shows_text(const GameSession& g) const {
+    const DialogRunner& d = g.dialog();
+    return subtitles_ || d.phase() != DialogPhase::Line || d.speech_ticks() <= 0;
+}
+
 void GameDialogView::draw(Surface& s, const GameSession& g) const {
     const DialogRunner& d = g.dialog();
     if (!d.blocks_input() || !d.line()) return;
-    panel_.draw(s);
+    if (shows_text(g)) panel_.draw(s);
     if (d.phase() != DialogPhase::ChooseHeroes && d.phase() != DialogPhase::Trade) return;
 
     const Palette& pal = assets_.palette();

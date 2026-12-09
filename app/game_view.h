@@ -51,6 +51,9 @@ public:
     // Raum und Figuren, mit HUD und Mauszeiger, wenn `overlay`.
     void draw(Surface& s, const game::InputFrame& in, bool overlay);
     void set_energy_bars(bool always) { energy_always_ = always; }
+    // Einstellung Dialog (Settings::Dialogue::subtitles() und speech()): wirkt auf die Dialoge der Session und auf das
+    // Dialogfenster, auch nach Laden und neuem Spiel.
+    void set_dialogue(bool subtitles, bool speech);
     // Steuerschema (Settings::controls, docs/module-ablauf.md): klassisch (ClassicInput, Magie mit Strg plus Klick und
     // F1 bis F3) oder modern (ModernInput: W/A/S/D, Aktionstasten; Magie 1 bis 8, Q, E). magic_modern (-magic-modern):
     // nur die Magie modern.
@@ -72,6 +75,7 @@ private:
     struct Impl;
     std::unique_ptr<Impl> impl_;
     bool energy_always_ = true;
+    bool subtitles_ = true, speech_ = true;
 };
 
 }  // namespace silver

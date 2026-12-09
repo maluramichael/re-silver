@@ -446,6 +446,13 @@ void GameView::set_modern_controls(bool modern, bool magic_modern) {
     log_line("Steuerung: %s", modern ? "modern" : "klassisch");
 }
 
+void GameView::set_dialogue(bool subtitles, bool speech) {
+    subtitles_ = subtitles;
+    speech_ = speech;
+    impl_->dialog_view.set_subtitles(subtitles);
+    impl_->session.dialog().set_speech_enabled(speech);
+}
+
 void GameView::set_combat_bot(bool on) {
     impl_->bot_on = on;
 }
