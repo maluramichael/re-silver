@@ -24,7 +24,7 @@ $CmakeArgs = @()
 $DataEnv = ""                          # eigener Testrahmen: Spielordner als Umgebungsvariable (nur mit -Full gesetzt)
 $BuildTarget = @()                     # nur dieses Ziel bauen (z. B. das Testprogramm), leer = alles
 $AsanOptions = ""                      # z. B. "quarantine_size_mb=32"; nie continue_on_error=1 (endet mit 0)
-$TidySkip = ""                         # Muster für Dateien ohne Lint (Hook-Nachbauten), z. B. "^src/.*/game/"
+$TidySkip = "[\\/]third_party[\\/]"       # Fremdcode (Lua aus common/), wie in re-sacredgold
 $TestEnv = @{ SILVER_TEST_MEM_MB = "3072" }   # ASan mit Spieldaten braucht mehr (-Full)
 $BuildLock = ""                        # Mutex von tools/build.ps1, z. B. "Global\SPIEL-build"
 
