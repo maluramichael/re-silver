@@ -160,7 +160,7 @@ Vermutet oder vereinfacht: Aussehen des Blitzes (Zacken, Farben); die Exe stellt
 - Teleportfelder: der Effekt der Exe (`0x50c5e0`) fehlt, der Held steht sofort am Ziel; "nur beim Betreten" ist eigene Regel gegen das Hin und Her.
 - Der Kampf-Bot bleibt auch in rain/rayjoin, chains/hall, chains/cells und deadgate/shipdock an unerreichbaren Gegnern hängen, die Routen schalten ihn auf den Wegen ab.
 - fangus bewacht in der Exe die Tür und hat eigene Angriffe und einen eigenen Tod; hier kämpft er mit der eigenen KI.
-- Endgegner ohne eigene KI-Funktion: fyimpboss 3 (`chartemp.sct`), siehe `docs/module-kampf.md`.
+- fyimpboss (KI-Art 3) hat seine KI (`docs/module-kampf.md`), kommt aber in keiner Route vor: gno/libarea5 wird im Lauf nicht gekämpft.
 - Abspann-Bildschirm (`docs/module-ablauf.md`): nachgebaut, offen ist die Lage der Bilder. Die GOG-Exe liest die x/y-Werte ihrer Bildtabelle nicht, und ein Aufruf, der das Bild auf den Schirm bringt, fand sich statisch nicht. Zu klären nur am laufenden Original.
 - Ein Treffer bricht hier den Gehbefehl eines Helden ab (23_chains klickt deshalb zweimal). Ob die Exe das auch tut, ist nicht geprüft.
 - Raumanimationen mit Merker 0x80000000 zeigen in der Exe vor dem Start kein Bild (0x506f10), hier das erste.

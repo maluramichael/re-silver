@@ -15,7 +15,7 @@ namespace {
 
 // 2: zweites Leben, 3: angehaltene Gegner (201), 4: Feuerdämon bleibt am Platz, 5: Liste aus, 6: Feuerdämon kämpft, 133
 // läuft
-constexpr uint32_t kCombatStateVersion = 17;  // 7: Fighter::behaviour, 8: Geschosse, Schussziel, 9: Sprünge
+constexpr uint32_t kCombatStateVersion = 18;  // 7: Fighter::behaviour, 8: Geschosse, Schussziel, 9: Sprünge
 
 class Out {
 public:
@@ -180,6 +180,10 @@ void CombatSystem::write_state(std::vector<uint8_t>& out) const {
     const DragadeRun& g17 = dragade_;
     for (const int32_t v : {g17.handle, g17.state, g17.count, g17.wait, g17.cool, g17.perch}) o.i32(v);
     o.f32(g17.speed), o.f32(g17.last), o.f32(g17.goal.x), o.f32(g17.goal.y), o.f32(g17.goal.z), o.b(g17.hit);
+    // Fassung 18: fyimpboss.
+    const ImpBossRun& g18 = impboss_;
+    for (const int32_t v : {g18.handle, g18.state, g18.wait, g18.pause, g18.target}) o.i32(v);
+    o.f32(g18.last), o.b(g18.walking);
 }
 
 void CombatSystem::read_state(ByteView view, bool apply) {
@@ -355,6 +359,14 @@ void CombatSystem::read_state(ByteView view, bool apply) {
         if (dragade.perch < -1 || dragade.perch > 3 || dragade.count < 0 || dragade.wait < 0)
             throw std::runtime_error("Kampf im Spielstand: dragade außerhalb seiner Grenzen");
     }
+    ImpBossRun impboss;
+    if (version >= 18) {
+        for (int32_t* v : {&impboss.handle, &impboss.state, &impboss.wait, &impboss.pause, &impboss.target})
+            *v = in.i32();
+        impboss.last = in.f32(), impboss.walking = in.b();
+        if (impboss.state < 0 || impboss.state > 31)
+            throw std::runtime_error("Kampf im Spielstand: fyimpboss außerhalb seiner Zustände");
+    }
     if (in.remaining() != 0) throw std::runtime_error("Kampf im Spielstand: Daten hinter dem Zustand");
     if (!apply) return;
     rng_ = rng;
@@ -366,6 +378,7 @@ void CombatSystem::read_state(ByteView view, bool apply) {
     drake_ = drake;
     apoc_ = apoc;
     dragade_ = dragade;
+    impboss_ = impboss;
     plague_ = plague;
     shaman_ = shaman;
     tarra_ = tarra;

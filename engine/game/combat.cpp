@@ -137,6 +137,7 @@ void CombatSystem::attach(GameSession& session) {
     drake_ = {};
     apoc_ = {};
     dragade_ = {};
+    impboss_ = {};
     plague_ = {};
     shaman_ = {};
     tarra_ = {};
@@ -312,6 +313,7 @@ void CombatSystem::actor_created(int32_t handle, int32_t enemy_type) {
     init_fighter(fighters_[handle], *a);
     const EnemyType* type = db_ && enemy_type >= 0 ? db_->enemy(enemy_type) : nullptr;
     if (type && type->ai_kind == 18) rend_bind(fighters_[handle], *a);
+    impboss_bind(fighters_[handle], *a);
 }
 
 void CombatSystem::init_fighter(Fighter& f, Actor& a) {
@@ -416,6 +418,7 @@ void CombatSystem::room_entered() {
     if (drake_.handle && !actor(drake_.handle)) drake_ = {}, thaw();
     if (apoc_.handle && !actor(apoc_.handle)) apoc_ = {};
     if (dragade_.handle && !actor(dragade_.handle)) dragade_ = {};
+    if (impboss_.handle && !actor(impboss_.handle)) impboss_ = {};
     if (plague_.handle && !actor(plague_.handle)) plague_ = {};
     if (shaman_.handle && !actor(shaman_.handle)) shaman_ = {};
     if (tarra_.handle && !actor(tarra_.handle)) tarra_ = {};
@@ -917,7 +920,7 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
     const bool rend = va.handle == rend_.handle;
     if (!v.ai && !v.forced && !(v.type & kTypeSparring) && side(va.handle) == Side::Foe && !boss_kind(v) && !rend &&
         va.handle != drake_.handle && va.handle != apoc_.handle && !plague_busy(va.handle) && !shaman_busy(va.handle) &&
-        !tarra_busy(va.handle) && va.handle != firel_.handle && v.enemy_type != 212)
+        !tarra_busy(va.handle) && va.handle != firel_.handle && va.handle != impboss_.handle && v.enemy_type != 212)
         v.ai = true;
     if (v.ai && !v.forced && !v.target && aa) v.target = source;
     if (hp <= 0) {
@@ -926,7 +929,8 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
         return r;
     }
     if (va.handle == plague_.handle && code >= 20) return r;  // Merker 0x10000
-    if (tarra_steady(va.handle) || firel_steady(va.handle) || dragade_steady(va.handle)) return r;
+    if (tarra_steady(va.handle) || firel_steady(va.handle) || dragade_steady(va.handle) || impboss_steady(va.handle))
+        return r;
     if (rend) {
         if (!animate || !rend_stunned(va.handle) || code >= 20) return r;
         rend_.flinched = true;  // beendet die Betäubung
@@ -1141,6 +1145,7 @@ void CombatSystem::tick() {
     drake_tick();
     apoc_tick();
     dragade_tick();
+    impboss_tick();
     plague_tick();
     shaman_tick();
     tarra_tick();

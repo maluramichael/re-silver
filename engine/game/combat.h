@@ -369,6 +369,13 @@ private:
     void dragade_tick();
     void dragade_slam(const Actor& boss);
     bool dragade_steady(int32_t handle) const;
+    // fyimpboss im Kampf (engine/game/combat_impboss.cpp): eigene KI statt der der Engine, zuckt nie.
+    struct ImpBossStep;
+    bool impboss_kind(const Fighter& f) const;
+    void impboss_bind(Fighter& f, Actor& a);
+    void impboss_tick();
+    void impboss_shock(const Actor& boss);
+    bool impboss_steady(int32_t handle) const;
     // fn_2 auf einen Endgegner: sein Auftritt beginnt, true wenn es einer ist.
     bool boss_released(Fighter& f, Actor& a);
     // Er stirbt: true, wenn er noch ein Leben hat.
@@ -458,6 +465,13 @@ private:
         bool hit = false;
     };
     DragadeRun dragade_;
+    struct ImpBossRun {
+        int32_t handle = 0;                                  // fyimpboss (KI-Art 3), 0 keiner
+        int32_t state = 0, wait = 0, pause = 0, target = 0;  // Zustand der Exe, Zähler +0x1b4 und +0x1b8, Ziel
+        float last = 0;                                      // letztes Bild der Spuck-Animation
+        bool walking = false;                                // ein eigener Gehauftrag läuft
+    };
+    ImpBossRun impboss_;
     struct PlagueRun {
         int32_t handle = 0;  // Figur mit KI-Art 12, 0 keine
         int32_t state = 0, wave = 0, generator = 0, count = 0;

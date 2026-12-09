@@ -241,6 +241,10 @@ bool CombatSystem::boss_state(const Fighter& f, const Actor& a, int32_t& state) 
         state = dragade_.state;
         return true;
     }
+    if (impboss_.handle == a.handle) {
+        state = impboss_.state;
+        return true;
+    }
     if (boss_kind(f) != kAiDragade) return false;
     state = f.ai ? 5 : 0;
     return true;
