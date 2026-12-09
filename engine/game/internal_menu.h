@@ -2,6 +2,7 @@
 #include <string>
 
 #include "game/input.h"
+#include "game/menu_hits.h"
 #include "game/settings.h"
 #include "re/menu.h"
 #include "ui/ui_assets.h"
@@ -20,8 +21,14 @@ struct MenuRun {
     bool combat_bot = false;  // -combat-bot
     bool scripted = false;    // -input
     bool headless = false;    // -headless
+    // Nur für Tests: SILVER_MENU_TEST (internal_menu_test_switch) lässt das Menü auch im Hintergrundmodus zu, damit
+    // sich F10 im unsichtbaren Fenster prüfen lässt. Autopilot, Kampfbot, Eingabefolge und kopflos bleiben gesperrt.
+    bool test_switch = false;
 };
 bool internal_menu_allowed(const MenuRun& run);
+// SILVER_MENU_TEST gesetzt (jeder Wert außer leer und "0"). Eine Umgebungsvariable, kein Startschalter: der Launcher
+// braucht kein Feld dafür (docs/launcher.md), ein Spieler kommt nie in die Lage, sie zu setzen.
+bool internal_menu_test_switch();
 
 // Was die Zeilen "Load game" und "Save game" gerade dürfen; der Ablauf (app/game_shell.cpp) füllt es je Takt.
 struct MenuContext {
@@ -37,7 +44,14 @@ struct MenuContext {
 //
 // Tasten (Menü offen): Pfeile wählen und ändern, Enter und Leertaste lösen aus (bei einer Tastenzeile: nächste Taste
 // binden, Esc bricht ab), Q und E oder Tab und Umschalt+Tab wechseln den Reiter, Esc schließt. Die Menütaste
-// (Settings::menu_key) öffnet und schließt. Die Maus bedient das Menü nicht.
+// (Settings::menu_key) öffnet und schließt.
+//
+// Maus (nach set_assets): Zeile anklicken wählt sie und löst aus (Schalter und Auswahl schalten weiter, Aktionen
+// laufen, die Tastenzeile wartet auf eine Taste); Zahlenzeilen ändern um einen Schritt, links der Fenstermitte
+// zurück, rechts davon vor. Reiter anklicken wechselt ihn. Rechtsklick und Linksklick außerhalb des Fensters sind
+// "zurück" wie Esc (beim Tastenfang: abbrechen). Die Maus über einer Zeile wählt sie. Schließt ein Klick das Menü,
+// bekommt das Spiel Druck und Loslassen dieses Klicks nicht. Das Mausrad gibt es nicht (das Fenster meldet es nicht).
+// Die Trefferflächen kommen aus demselben Menu::draw wie das Bild (game/menu_hits.h).
 class InternalMenu {
 public:
     enum class Action { None, LoadGame, SaveGame };
@@ -57,6 +71,12 @@ public:
     InternalMenu& operator=(InternalMenu&&) = delete;
 
     void set_allowed(bool on) { menu_.set_allowed(on); }
+    // Schriftmaße für die Maus; ohne sie bedient nur die Tastatur.
+    void set_assets(const ui::UiAssets& assets);
+    // Trefferflächen des offenen Menüs auf einer w x h großen Fläche (leer, wenn zu oder ohne set_assets).
+    MenuGeometry geometry(int w, int h) const;
+    int tab() const { return menu_.tab(); }
+    int row() const { return menu_.row(); }
     bool is_open() const { return menu_.is_open(); }
 
     // Eingabe eines Takts. Bei geschlossenem Menü öffnet die Menütaste es (Zeilen aus `settings`, Entwicklerreiter
@@ -76,11 +96,20 @@ private:
     void open(const Settings& settings);
     void bind_key(const InputFrame& in);
     void navigate(const InputFrame& in);
+    void mouse(const InputFrame& in);
+    void click_row(const MenuHit& hit);
+    void select_row(int row);
+    void select_tab(int tab);
+    bool mouse_still_held(const InputFrame& in);
     Action take_action();
 
     re::menu::Menu menu_;
     MenuContext ctx_;
     Action pending_ = Action::None;
+    re::menu::Canvas metrics_;  // nur text_width und char_h (ui::make_measure_canvas); leer: keine Maus
+    bool pointer_known_ = false;
+    int pointer_x_ = 0, pointer_y_ = 0;
+    bool mouse_block_ = false;  // ein Klick hat das Menü geschlossen: Druck und Loslassen gehören nicht dem Spiel
 };
 
 }  // namespace silver::game

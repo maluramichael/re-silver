@@ -227,6 +227,15 @@ SILVER_TEST(menu_not_allowed) {
     check(!internal_menu_allowed(background) && !internal_menu_allowed(autopilot) && !internal_menu_allowed(bot) &&
               !internal_menu_allowed(scripted) && !internal_menu_allowed(headless),
           "Hintergrundmodus, Autopilot, Kampfbot, Eingabefolge und Kopflos: nie");
+    // Der Test-Schalter (SILVER_MENU_TEST) hebt nur den Hintergrundmodus auf.
+    for (MenuRun* r : {&background, &autopilot, &bot, &scripted, &headless}) r->test_switch = true;
+    check(internal_menu_allowed(background), "Hintergrundmodus mit Test-Schalter: erlaubt");
+    check(!internal_menu_allowed(autopilot) && !internal_menu_allowed(bot) && !internal_menu_allowed(scripted) &&
+              !internal_menu_allowed(headless),
+          "Autopilot, Kampfbot, Eingabefolge und Kopflos bleiben auch mit Test-Schalter gesperrt");
+    MenuRun free_with_switch;
+    free_with_switch.test_switch = true;
+    check(internal_menu_allowed(free_with_switch), "Test-Schalter allein sperrt nichts");
 
     Run run;
     run.menu.set_allowed(false);

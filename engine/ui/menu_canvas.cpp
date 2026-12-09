@@ -25,9 +25,20 @@ const Palette& menu_palette_for(const UiAssets& assets, std::uint32_t argb) {
     return assets.text_palette(TextColor::Purple1);
 }
 
-re::menu::Canvas make_menu_canvas(Surface& s, const UiAssets& assets, int scale) {
+re::menu::Canvas make_measure_canvas(const UiAssets& assets, int scale) {
     const Font& font = assets.font("font");
     re::menu::Canvas c;
+    c.fill = [](int, int, int, int, std::uint32_t) {};
+    c.text = [](int, int, const std::string&, std::uint32_t) {};
+    c.text_width = [&font](const std::string& text) { return font.text_width(text); };
+    const int line = font.line_height() + 2;
+    c.char_h = std::max(1, (line + scale - 1) / scale - 2);
+    return c;
+}
+
+re::menu::Canvas make_menu_canvas(Surface& s, const UiAssets& assets, int scale) {
+    const Font& font = assets.font("font");
+    re::menu::Canvas c = make_measure_canvas(assets, scale);
     c.fill = [&s](int x, int y, int w, int h, std::uint32_t argb) {
         const int alpha = channel(argb, 24) * kAlphaSteps / kAlphaOpaque;
         shade_rect(s, Rect{x, y, w, h}, argb & 0xffffffu, alpha);
@@ -35,9 +46,6 @@ re::menu::Canvas make_menu_canvas(Surface& s, const UiAssets& assets, int scale)
     c.text = [&s, &assets, &font](int x, int y, const std::string& text, std::uint32_t argb) {
         font.draw(s, menu_palette_for(assets, argb), x, y, text);
     };
-    c.text_width = [&font](const std::string& text) { return font.text_width(text); };
-    const int line = font.line_height() + 2;
-    c.char_h = std::max(1, (line + scale - 1) / scale - 2);
     return c;
 }
 

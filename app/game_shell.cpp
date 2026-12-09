@@ -24,11 +24,13 @@
 #include "game/input_script.h"
 #include "game/internal_menu.h"
 #include "game/magic.h"
+#include "game/menu_hits.h"
 #include "game/savegame.h"
 #include "game/settings.h"
 #include "game/shell_flow.h"
 #include "game/snapshots.h"
 #include "game/story.h"
+#include "game/window_input.h"
 #include "game_items_ui.h"
 #include "game_story.h"
 #include "game_view.h"
@@ -340,11 +342,13 @@ int run_game() {
     brightness_table(settings.brightness, lut);
 
     const bool scripted = !opt.input.empty();
-    // Internes Menü (F10, game/internal_menu.h): nie im Hintergrundmodus, im Autopiloten oder bei Eingabefolge.
+    // Internes Menü (F10, game/internal_menu.h): nie im Hintergrundmodus (nur mit SILVER_MENU_TEST, für Tests), im
+    // Autopiloten oder bei Eingabefolge.
     InternalMenu imenu;
+    imenu.set_assets(assets);
     MenuRun menu_run;
     menu_run.background = background_mode(), menu_run.autopilot = opt.autopilot, menu_run.combat_bot = opt.combat_bot;
-    menu_run.scripted = scripted, menu_run.headless = opt.headless;
+    menu_run.scripted = scripted, menu_run.headless = opt.headless, menu_run.test_switch = internal_menu_test_switch();
     imenu.set_allowed(internal_menu_allowed(menu_run));
     InputPlayer player(scripted ? parse_input_script(read_input_script(opt.input)) : std::vector<InputEvent>());
     // Feste Schritte (Eingabefolge, Zeitraffer, Takt-Schalter): je Schritt genau ein Logiktakt, die Uhr bremst nur. So
@@ -357,10 +361,22 @@ int run_game() {
     double start = now_seconds();
     auto wall_now = [&]() { return now_seconds() - start; };
     double last_wall = 0;
-    bool prev_left = false, prev_right = false, keys[256] = {};
     bool shot_done = opt.shot.empty() || opt.shot_tick >= 0;  // -shot nach der Uhr (-shot-at)
     State logged = State::Quit;
     bool running = true;
+    // Log des internen Menüs: Öffnen und Schließen mit Takt und Spieltakt, Trefferflächen bei Änderung (menu-smoke.py).
+    bool menu_was_on = false;
+    std::string menu_layout;
+    auto log_menu = [&](bool menu_on) {
+        if (menu_on != menu_was_on) {
+            log_line("Internes Menü %s (Takt %llu, Spieltakt %lld)", menu_on ? "geöffnet" : "geschlossen",
+                     (unsigned long long)clock.tick(), game ? (long long)game->session().ticks() : -1LL);
+            menu_was_on = menu_on, menu_layout.clear();
+        }
+        if (!menu_on) return;
+        std::string layout = geometry_text(imenu.geometry(out_w, out_h));
+        if (layout != menu_layout) log_line("Internes Menü %s", layout.c_str()), menu_layout.swap(layout);
+    };
 
     // Eine Stelle für Sprünge (neues Spiel, Laden, Raumwechsel auch durch goto, Film zu Ende oder übersprungen):
     // angesammelte Zeit verfällt, nichts wird nachgeholt. Wer eine eigene Position führt, hängt sich an on_jump.
@@ -594,7 +610,7 @@ int run_game() {
                 break;
         }
         imenu.draw(screen, assets);
-        if (menu_cursor && !imenu.is_open()) {
+        if (menu_cursor || imenu.is_open()) {  // der Zeiger des Spiels bleibt auch über dem Menü (es bedient die Maus)
             cursor.set_kind(ui::MouseCursor::Arrow);
             cursor.update(t);
             cursor.draw(screen, assets.palette(), in.ui.mouse_x, in.ui.mouse_y);
@@ -602,28 +618,7 @@ int run_game() {
         // Der Abspann setzt die Palettenstufe der Exe auf 5 (0x49b0b0), vermutet: Helligkeit in der Mitte.
         apply_brightness(screen, shown, lut, settings.brightness == 50 || ds == State::Credits);
     };
-    // Eingabe aus dem Fenster. `edges` nur im ersten Schritt eines Bilds: ein Tastendruck gilt einmal.
-    auto window_input = [&](InputFrame& in, std::string& typed, bool edges) {
-        in.ui.mouse_x = out_w / 2, in.ui.mouse_y = out_h / 2;
-        if (win.mouse_seen()) win.mouse_in(out_w, out_h, in.ui.mouse_x, in.ui.mouse_y);
-        bool l = win.mouse_left(), r = win.mouse_right();
-        if (settings.left_hand_mouse) std::swap(l, r);  // Handbuch S. 5: "Reverses the mouse buttons"
-        in.ui.left_down = l, in.ui.right_down = r;
-        if (edges) {
-            in.ui.left_pressed = l && !prev_left, in.ui.left_released = !l && prev_left;
-            in.ui.right_pressed = r && !prev_right, in.ui.right_released = !r && prev_right;
-            prev_left = l, prev_right = r;
-        }
-        for (int k = 1; k < 256; ++k) {
-            const bool d = win.key_down(k);
-            in.key_down[k] = d;  // gehaltene Tasten (modernes Schema: W/A/S/D, Schild)
-            if (!edges) continue;
-            in.ui.key_pressed[k] = d && !keys[k];
-            keys[k] = d;
-        }
-        in.alt = win.key_down(VK_MENU), in.ctrl = win.key_down(VK_CONTROL), in.shift = win.key_down(VK_SHIFT);
-        if (edges) typed = typed_from_keys(in.ui, in.shift);
-    };
+    WindowInput window_in;  // Eingabe aus dem Fenster (game/window_input.h)
 
     run_requests(0);
     // -quit, -shot-at und das Bremsen zählen ab hier: das Laden des ersten Spiels gehört nicht zur Laufzeit.
@@ -652,10 +647,13 @@ int run_game() {
             std::vector<InputEvent> events;
             std::vector<std::string> shots;
             bool ev_die = false, ev_end = false, ev_chron = false;
-            if (scripted)
+            if (scripted) {
                 player.step(int64_t(clock.tick()), in, typed, events);
-            else
-                window_input(in, typed, step == 0);
+            } else {  // Flanken und getippte Zeichen nur im ersten Schritt eines Bilds: ein Tastendruck gilt einmal
+                window_in.read(win, in, step == 0 ? WindowInput::Edges::Yes : WindowInput::Edges::No,
+                               settings.left_hand_mouse);
+                if (step == 0) typed = typed_from_keys(in.ui, in.shift);
+            }
             in.ui.time = clock.seconds();
             for (const InputEvent& e : events) {
                 switch (e.kind) {
@@ -689,6 +687,7 @@ int run_game() {
             if (im.dev_changed && game) apply_dev(*game);
             if (im.action != InternalMenu::Action::None) menu_action(im.action, in);
             const bool menu_on = imenu.is_open();
+            log_menu(menu_on);
             if (im.consumed) {
                 in = InternalMenu::withheld(in);
                 typed.clear();

@@ -15,6 +15,10 @@ namespace silver::ui {
 // gesetzt, dass eine Zeile die Höhe der Schrift plus zwei Pixel hat, auch wenn Menu::draw sie mit `scale` malnimmt.
 re::menu::Canvas make_menu_canvas(Surface& s, const UiAssets& assets, int scale);
 
+// Nur die Maße: text_width und char_h wie make_menu_canvas, fill und text zeichnen nichts. Damit lässt sich Menu::draw
+// aufzeichnen (game/menu_hits.h), ohne ein Bild zu haben.
+re::menu::Canvas make_measure_canvas(const UiAssets& assets, int scale);
+
 // Palette zu einer Farbe von Menu::draw: fast Weiß und Gelb (gewählt) braun hervorgehoben, helles Grau normal, dunkles
 // Grau (nicht gewählter Reiter) gedämpft.
 const Palette& menu_palette_for(const UiAssets& assets, std::uint32_t argb);

@@ -66,7 +66,7 @@ All images are rendered by this engine from the original game files.
 | ![Outro](docs/images/cutscene-outro.png) | ![Walk path](docs/images/navigation-path.png) |
 | Frame from the outro cutscene | Walkable floors (green), exits (purple) and a planned path (yellow) |
 | ![Path over stairs](docs/images/navigation-stairs.png) | ![Internal menu](docs/images/internal-menu.png) |
-| Path finding across stairs between floor levels | The internal menu on F10 (key configurable), with the settings of the game in the game's own font; Esc stays the original game menu |
+| Path finding across stairs between floor levels | The internal menu on F10 (key configurable, keyboard or mouse), with the settings of the game in the game's own font; Esc stays the original game menu |
 
 ## Install and play
 
