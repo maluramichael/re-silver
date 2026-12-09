@@ -27,7 +27,7 @@ std::string UiStrings::get(const std::string& key) const {
 UiAssets::UiAssets(const GameData& data) : data_(data) {
     std::vector<uint8_t> pal = read_file(data.fixed_palette());
     fixed_ = parse_palette({pal.data(), pal.size()});
-    std::string opt = path_join(data.root(), "options.pal");
+    std::string opt = data.root_path("options.pal");
     if (file_exists(opt)) {
         std::vector<uint8_t> o = read_file(opt);
         options_ = parse_palette({o.data(), o.size()});

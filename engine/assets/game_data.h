@@ -1,8 +1,17 @@
 #pragma once
+#include <map>
 #include <string>
 #include <vector>
 
 namespace silver {
+
+// Dateien von Mods, die gleichnamige Spieldateien überlagern (docs/modding.md): Schlüssel ist der Pfad relativ zum
+// Spielordner in Kleinbuchstaben mit '/' ("silver/levels/gno/boilarea/boilarea.pak", "fixed.pal"), Wert der volle
+// Pfad der Mod-Datei. Gebaut von mods::ModSet (engine/mods), hier nur gelesen.
+using FileOverlay = std::map<std::string, std::string>;
+
+// Kleinschreibung und '/' als Trenner: so schlägt GameData einen Pfad im Overlay nach.
+std::string overlay_key(const std::string& rel_to_root);
 
 // Spielverzeichnis einer installierten Fassung: enthält silver/ (chars, levels, sprites, intro, ...) und
 // fixed.pal, options.pal (GOG 1.23, belegt). Windows unterscheidet keine Groß-/Kleinschreibung, die Dateien
@@ -12,8 +21,16 @@ public:
     explicit GameData(std::string root);
 
     const std::string& root() const { return root_; }
-    // Pfad relativ zu <root>/silver, z. B. "levels/menu.raw".
+    // Mod-Dateien, die Dateien des Spiels ersetzen. Einmal vor dem ersten Lesen setzen (app/game_shell.cpp); leer
+    // (Vorgabe) heißt: nur das Spielverzeichnis, das Verhalten ohne Mods bleibt bit-gleich. Der Spielordner selbst
+    // wird nie geschrieben.
+    void set_overlay(FileOverlay overlay) { overlay_ = std::move(overlay); }
+    const FileOverlay& overlay() const { return overlay_; }
+    // Pfad relativ zu <root>/silver, z. B. "levels/menu.raw". Mit Overlay die Datei des Mods, die diesen Pfad ersetzt
+    // (nur Dateien: Ordner kommen immer aus dem Spielverzeichnis, Räume kennt das Overlay nur über ihre Dateien).
     std::string path(const std::string& rel) const;
+    // Pfad relativ zu <root> (fixed.pal, options.pal), mit Overlay wie path.
+    std::string root_path(const std::string& rel) const;
     // Raumarchiv eines Raums "gebiet/raum" → <root>/silver/levels/gebiet/raum/raum.pak. Fehlt es, das erste PAK
     // des Ordners (rain/scaledn1 hat nur rep1.pak, belegt).
     std::string room_pak(const std::string& room) const;
@@ -36,6 +53,7 @@ public:
 
 private:
     std::string root_;
+    FileOverlay overlay_;
 };
 
 // Alle Räume "gebiet/raum", zu denen es ein PAK gibt, sortiert, jeder Ordner einmal (280 bei GOG 1.23).

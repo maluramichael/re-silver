@@ -35,7 +35,7 @@ ROOT = "engine"  # Ordner, unter dem die Schichten liegen
 # Schichten von unten nach oben, je Eintrag Ordner unter ROOT als Regex. Eine Datei darf nur aus ihrer eigenen oder
 # tieferen Schichten einbinden. Beispiel evermore:
 # ["core", "codec|rom", "world", "gfx|text", "sprite|save", "scene", "platform"]
-LAYERS: list[str] = ["core", "assets", "gfx|script|world", "platform|gamedata|ui", "audio|scene", "video", "game"]  # docs/architecture.md
+LAYERS: list[str] = ["core", "assets", "gfx|script|world", "platform|gamedata|ui", "audio|scene", "video", "game", "mods"]  # docs/architecture.md
 SKIP = r"third_party"  # ohne Prüfung (anvil kommt per FetchContent, nicht ins Repo)
 MAX_LINES_CPP = 800  # code/02-aufbau.md
 MAX_LINES_HEADER = 300

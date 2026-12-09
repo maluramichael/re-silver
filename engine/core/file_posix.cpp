@@ -21,6 +21,11 @@ bool file_exists(const std::string& path) {
     return ::stat(path.c_str(), &st) == 0 && S_ISREG(st.st_mode);
 }
 
+bool directory_exists(const std::string& path) {
+    struct stat st;
+    return ::stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode);
+}
+
 bool file_size(const std::string& path, uint64_t& size) {
     struct stat st;
     if (::stat(path.c_str(), &st) != 0) return false;

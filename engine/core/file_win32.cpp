@@ -12,6 +12,11 @@ bool file_exists(const std::string& path) {
     return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
 }
 
+bool directory_exists(const std::string& path) {
+    const DWORD a = GetFileAttributesA(path.c_str());
+    return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY) != 0;
+}
+
 bool file_size(const std::string& path, uint64_t& size) {
     WIN32_FILE_ATTRIBUTE_DATA fa = {};
     if (!GetFileAttributesExA(path.c_str(), GetFileExInfoStandard, &fa)) return false;

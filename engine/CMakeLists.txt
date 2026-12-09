@@ -10,6 +10,9 @@ add_library(silver_engine STATIC ${SILVER_ENGINE_SOURCES})
 target_include_directories(silver_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 # anvil::core: gemeinsamer Code der Nachbauten (Log, Testrahmen, Skalierung, Tastencodes; FetchContent im Wurzel-CMakeLists).
 target_link_libraries(silver_engine PUBLIC anvil::core)
+# anvil::lua: Lua 5.4 und Mod-Manifest für die Mods (engine/mods, docs/modding.md). Nur hier gebaut, wo es gebraucht wird;
+# die Lua-Lizenz (MIT) steht in NOTICE und THIRD_PARTY.md.
+target_link_libraries(silver_engine PRIVATE anvil::lua)
 if(WIN32)
   # gdi32/user32: Fenster und Bildausgabe per StretchDIBits (engine/platform/window.cpp), auf jedem XP vorhanden.
   target_link_libraries(silver_engine PUBLIC gdi32 user32)

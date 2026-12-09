@@ -12,6 +12,8 @@ std::vector<uint8_t> read_file(const std::string& path);
 void write_file(const std::string& path, const std::vector<uint8_t>& data);
 
 bool file_exists(const std::string& path);
+// Gibt es diesen Ordner?
+bool directory_exists(const std::string& path);
 // Größe einer Datei in Bytes; false, wenn es sie nicht gibt.
 bool file_size(const std::string& path, uint64_t& size);
 
