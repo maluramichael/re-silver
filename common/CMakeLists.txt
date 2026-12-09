@@ -11,6 +11,15 @@ add_library(re_lua_host STATIC EXCLUDE_FROM_ALL src/lua_host.cpp src/mod_manifes
 target_include_directories(re_lua_host PUBLIC include)
 target_link_libraries(re_lua_host PRIVATE re_lua)
 
+# Lobby-Kern (HANDBUCH.md Abschnitt 40): re/lobby.h und re/lobby_server.h, das Spiel liefert nur sein Protokoll.
+# Unter Linux ohne CMake: src/lobby_server.cpp mit -I<common>/include ins Makefile des Servers.
+add_library(re_lobby STATIC EXCLUDE_FROM_ALL src/lobby_server.cpp)
+target_include_directories(re_lobby PUBLIC include)
+target_compile_definitions(re_lobby PRIVATE _CRT_SECURE_NO_WARNINGS)  # getenv
+if(WIN32)
+  target_link_libraries(re_lobby PUBLIC ws2_32)
+endif()
+
 # Testrahmen an ein Testprogramm hängen:  re_test_main(sacred_test SACRED PAK/texture.pak [datenordner])
 function(re_test_main target name data_file)
   target_sources(${target} PRIVATE ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/src/test_main.cpp)
