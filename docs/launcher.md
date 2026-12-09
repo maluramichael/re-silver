@@ -25,6 +25,7 @@ Stand 09.12.2026. `re-silver-launcher.exe` (Quelle `launcher/`) ist das Fenster,
 | Controls | Classic oder Modern | `steuerung` |
 | Controls | Menu key (Auswahlfeld: F4, F9 bis F12, Insert, Home, End, Pause) | `menuetaste` in silver.ini, Vorgabe F10: Taste des internen Menüs im Spiel (`docs/module-ablauf.md`, Abschnitt Internes Menü); Esc bleibt das Spielmenü des Originals. Die Liste ist genau die Menge, die das Menü selbst beim Binden annimmt, eine dort gebundene Taste geht also nie beim Speichern verloren |
 | Sound | Effects, Music, Speech | Lautstärken 0 bis 100 |
+| Mods | Liste aller Ordner unter `mods\` neben der Exe, Haken je Mod, Move up/down, Reload | `mods\load_order.txt` (ein Ordner je Zeile, oben gewinnt, `# <ordner>` aus), geschrieben von "Save" und "Play" über `mods::save_load_order` (`engine/mods/mod_set.h`, Tests `mods_scan_and_save`, `mods_load_order_format`). Es gibt keine ini-Einstellung und keinen Schalter dafür, ein neuer Mod-Ordner erscheint in der Liste, ohne dass die Engine geändert wird. Gelesen werden `mod.ini` (Name, Version, Autor, Beschreibung) und die Konflikte (zwei angehakte Mods mit derselben Datei, wie sie die Engine beim Start berechnet, über `ModSet::build` mit den noch nicht gespeicherten Haken); Mods mit zu neuer `min_engine` oder `api` stehen rot als "Not loadable" mit dem Grund darunter ("needs Lua API 2 (this is 1)"). Im Original-Modus (Reiter Game) ist die Liste grau, die Knöpfe sind aus und ein Hinweis steht unter "Conflicts": die Engine lädt dann keine Mods (`docs/modding.md`) |
 | Developer | Developer tabs in the in-game menu | `entwicklerreiter` in silver.ini: der Reiter Dev im internen Menü (Kampfbot, Autopilot); nie im Original-Modus, auch mit Haken nicht |
 | Developer | Haken | `-combat-bot`, `-autopilot`, `-mute`, `-background`, `-headless` |
 | Developer | Random seed | `-autopilot-seed`: Startwert des Zufalls für `-autopilot` und `-showcase` (Vorgabe 1), Einmal-Schalter |
@@ -44,12 +45,12 @@ Was die Schalter tun: `docs/module-ablauf.md` und `app/game_shell.h`.
 - Umgebungsvariablen sind keine Startschalter und brauchen kein Feld: `SILVER_BACKGROUND` (setzen `-shot`, `-quit`, `-input`, `-headless`, `-background`) und `SILVER_MENU_TEST` (nur Tests: lässt das interne Menü im Hintergrundmodus zu, `docs/module-ablauf.md`). Der Test `launcher_covers_engine` sieht nur `== "-name"` und `key == "..."`, `launcher_one_shot_switches` nur `kDevSwitches`, beide bleiben davon unberührt.
 - Der Test `launcher_covers_engine` liest alle `== "-name"` in `app/*.cpp` und alle `key == "..."` in `engine/game/settings.cpp` und wird rot, wenn etwas weder ein Bedienelement noch eine Ausnahme mit Grund hat (Betrachter-Modi, vorbereitete Schlüssel ohne Wirkung). Gegenprobe im selben Test.
 
-Noch ohne Bedienelement, weil es die Einstellung in der Engine noch nicht gibt: Auflösung und Seitenverhältnis (in `Settings` nur vorbereitet), Filter, Mods.
+Noch ohne Bedienelement, weil es die Einstellung in der Engine noch nicht gibt: Auflösung und Seitenverhältnis (in `Settings` nur vorbereitet), Filter.
 
 ## Prüfen
 
-`re-silver-launcher.exe -background -select <0..5> -shot bild.bmp -quit 1.5` öffnet das Fenster außerhalb des Bildschirms ohne Fokus und Taskleistenknopf, nimmt den Inhalt per `PrintWindow` auf und beendet sich. Bilder: `docs/images/launcher-*.png`. `-play` löst "Play" selbst aus.
+`re-silver-launcher.exe -background -select <0..6> -shot bild.bmp -quit 1.5` öffnet das Fenster außerhalb des Bildschirms ohne Fokus und Taskleistenknopf, nimmt den Inhalt per `PrintWindow` auf und beendet sich. Reiter: 0 Game, 1 Graphics, 2 Controls, 3 Sound, 4 Mods, 5 Developer, 6 Start state. Bilder: `docs/images/launcher-*.png` (Mods: `launcher-mods.png`, aufgenommen mit einem Beispielordner `mods\` neben dem Launcher: ein Lua-Mod, zwei Datenmods mit gleicher Datei, einer mit zu neuer `api`, einer ohne Haken). Die Reihenfolge-Knöpfe und der Original-Modus wurden mit Fensternachrichten an das unsichtbare Fenster geprüft (Knopf "Move down", Haken "Original mode": Reihenfolge ändert sich, Knöpfe grau, Hinweis steht da). `-play` löst "Play" selbst aus.
 
 ## Offen
 
-Mods (keine Mod-Schnittstelle in der Engine), Prüfung der gewählten Fassung mit Hinweis auf bekannte Hashes über den Text hinaus, gestaltetes Fenster mit Kopfbild aus den Spieldaten, deutsche Beschriftung. Auf XP nicht geprüft (XP-Testrechner nicht verfügbar).
+Mods aus einer .zip installieren (wie in re-sacredgold; bisher kopiert man den Ordner von Hand nach `mods\`), Prüfung der gewählten Fassung mit Hinweis auf bekannte Hashes über den Text hinaus, gestaltetes Fenster mit Kopfbild aus den Spieldaten, deutsche Beschriftung. Auf XP nicht geprüft (XP-Testrechner nicht verfügbar).

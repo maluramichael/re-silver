@@ -4,7 +4,7 @@
 // neben der Exe (Einmal-Schalter nicht, DevSwitch::once).
 //   re-silver-launcher.exe                       Fenster
 //   re-silver-launcher.exe -background           Fenster minimiert, ohne Fokus (Tests)
-//   re-silver-launcher.exe -select <n>           Reiter n (0 bis 5) öffnen
+//   re-silver-launcher.exe -select <n>           Reiter n (0 bis 6) öffnen
 //   re-silver-launcher.exe -shot <datei.bmp>     Fensterinhalt (PrintWindow) speichern
 //   re-silver-launcher.exe -quit <s>             nach s Sekunden beenden
 //   re-silver-launcher.exe -play                 wie "Spielen" nach dem Start
@@ -24,6 +24,7 @@
 #include "game/settings.h"
 #include "game_check.h"
 #include "launcher_logic.h"
+#include "mods_tab.h"
 
 using namespace silver;
 using namespace silver::launcher;
@@ -65,7 +66,8 @@ enum Id {
     IDC_LABEL = 900
 };
 
-constexpr int kPages = 6;
+constexpr int kPages = 7;
+constexpr int kModsPage = 4;    // Reiter Mods (launcher/mods_tab.h)
 constexpr int kButtonsY = 498;  // unter den Reitern
 
 struct App {
@@ -73,6 +75,7 @@ struct App {
     HFONT font = nullptr;
     int dpi = 96;
     std::vector<std::vector<HWND>> pages;
+    ModsTab mods_tab;
     Settings settings;
     Prefs prefs;
     std::wstring ini_path, prefs_path, exe_dir;
@@ -237,17 +240,19 @@ void build_controls() {
     trackbar(3, IDC_MUSIC, 120, 50, 300);
     label(3, L"Speech", 12, 96, 100);
     trackbar(3, IDC_SPEECH, 120, 90, 300);
-    // Reiter 4: Entwickler
-    const int y = build_switches(4, DevSwitch::Developer, 8);
-    check(4, IDC_DEVTABS, L"Developer tabs in the in-game menu (never in original mode)", 12, y);
-    label(4, L"More switches:", 12, y + 27, 150);
-    edit(4, IDC_EXTRA, 167, y + 24, 335);
-    label(4, L"Capture, input, autopilot, snapshot and speed switches are not saved.", 12, y + 48, 490);
-    // Reiter 5: Startzustand
-    label(5, L"Room area/name (-game)", 12, 11, 152);
-    edit(5, IDC_ROOM, 167, 8, 160);
-    check(5, IDC_NEWGAME, L"Start in the game, without menus (-game)", 12, 34, 400);
-    build_switches(5, DevSwitch::Start, 58);
+    // Reiter 4: Mods (launcher/mods_tab.cpp)
+    g.pages[kModsPage] = g.mods_tab.create(g.wnd, g.font, g.dpi);
+    // Reiter 5: Entwickler
+    const int y = build_switches(5, DevSwitch::Developer, 8);
+    check(5, IDC_DEVTABS, L"Developer tabs in the in-game menu (never in original mode)", 12, y);
+    label(5, L"More switches:", 12, y + 27, 150);
+    edit(5, IDC_EXTRA, 167, y + 24, 335);
+    label(5, L"Capture, input, autopilot, snapshot and speed switches are not saved.", 12, y + 48, 490);
+    // Reiter 6: Startzustand
+    label(6, L"Room area/name (-game)", 12, 11, 152);
+    edit(6, IDC_ROOM, 167, 8, 160);
+    check(6, IDC_NEWGAME, L"Start in the game, without menus (-game)", 12, 34, 400);
+    build_switches(6, DevSwitch::Start, 58);
     // Knöpfe unter allen Reitern
     HWND b;
     b = CreateWindowExW(0, L"BUTTON", L"Play", WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON | WS_TABSTOP, px(250),
@@ -379,6 +384,7 @@ void save_all() {
     controls_to_prefs();
     save_settings(narrow(g.ini_path), g.settings);
     write_ini(g.prefs_path, g.prefs);
+    if (!g.mods_tab.save()) MessageBoxW(g.wnd, L"Could not write mods\\load_order.txt.", L"re-silver", MB_ICONWARNING);
 }
 
 void play() {
@@ -462,31 +468,40 @@ bool save_shot(HWND w, const std::wstring& file) {
     return ok;
 }
 
+// WM_COMMAND: true, wenn der Launcher die Nachricht bearbeitet hat.
+bool on_command(HWND w, WPARAM wp) {
+    switch (LOWORD(wp)) {
+        case IDC_BROWSE:
+            browse();
+            return true;
+        case IDC_GAME:
+            if (HIWORD(wp) == EN_CHANGE) game_status();
+            return true;
+        case IDC_PLAY:
+            play();
+            return true;
+        case IDC_SAVE:
+            save_all();
+            return true;
+        case IDC_EXIT:
+            PostMessageW(w, WM_CLOSE, 0, 0);
+            return true;
+        case IDC_ORIGINAL:
+            if (HIWORD(wp) == BN_CLICKED) g.mods_tab.set_original_mode(checked(IDC_ORIGINAL));
+            return true;
+        default:
+            return g.mods_tab.on_command(LOWORD(wp));
+    }
+}
+
 LRESULT CALLBACK proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
     switch (m) {
         case WM_COMMAND:
-            switch (LOWORD(wp)) {
-                case IDC_BROWSE:
-                    browse();
-                    return 0;
-                case IDC_GAME:
-                    if (HIWORD(wp) == EN_CHANGE) game_status();
-                    return 0;
-                case IDC_PLAY:
-                    play();
-                    return 0;
-                case IDC_SAVE:
-                    save_all();
-                    return 0;
-                case IDC_EXIT:
-                    PostMessageW(w, WM_CLOSE, 0, 0);
-                    return 0;
-                default:
-                    break;
-            }
+            if (on_command(w, wp)) return 0;
             break;
         case WM_NOTIFY: {
             const NMHDR* h = reinterpret_cast<const NMHDR*>(lp);
+            if (h->idFrom == IDC_MODS_LIST) return g.mods_tab.on_notify(lp);
             if (h->idFrom == IDC_TAB && h->code == TCN_SELCHANGE) show_page(TabCtrl_GetCurSel(g.tab));
             break;
         }
@@ -515,7 +530,7 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
 }  // namespace
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
-    INITCOMMONCONTROLSEX icc = {sizeof(icc), ICC_TAB_CLASSES | ICC_BAR_CLASSES};
+    INITCOMMONCONTROLSEX icc = {sizeof(icc), ICC_TAB_CLASSES | ICC_BAR_CLASSES | ICC_LISTVIEW_CLASSES};
     InitCommonControlsEx(&icc);
     CoInitialize(nullptr);
     int argc = 0;
@@ -565,7 +580,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
     g.tab = CreateWindowExW(0, WC_TABCONTROLW, L"", WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_TABSTOP, px(6), px(6),
                             px(516), px(484), g.wnd, reinterpret_cast<HMENU>(INT_PTR(IDC_TAB)), inst, nullptr);
     SendMessageW(g.tab, WM_SETFONT, WPARAM(g.font), TRUE);
-    const wchar_t* names[kPages] = {L"Game", L"Graphics", L"Controls", L"Sound", L"Developer", L"Start state"};
+    const wchar_t* names[kPages] = {L"Game", L"Graphics", L"Controls", L"Sound", L"Mods", L"Developer", L"Start state"};
     for (int i = 0; i < kPages; ++i) {
         TCITEMW it = {};
         it.mask = TCIF_TEXT;
@@ -589,6 +604,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
     load_prefs();
     settings_to_controls();
     prefs_to_controls();
+    g.mods_tab.reload();
+    g.mods_tab.set_original_mode(g.settings.original_mode);
     game_status();
     g.select = std::max(0, std::min(kPages - 1, g.select));
     TabCtrl_SetCurSel(g.tab, g.select);
