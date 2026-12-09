@@ -35,6 +35,7 @@
 #include "game_story.h"
 #include "game_view.h"
 #include "gfx/surface.h"
+#include "mods/mod_set.h"
 #include "platform/window.h"
 #include "re/timeline.h"
 #include "ui/credits.h"
@@ -274,6 +275,13 @@ int run_game() {
         settings.controls = Settings::ControlScheme::Modern;
     else if (opt.controls == "classic")
         settings.controls = Settings::ControlScheme::Classic;
+    // Mods (docs/modding.md): im Original-Modus nichts. Die Dateien überlagern vor dem ersten Lesen der Spieldaten, die
+    // Lua-Skripte gehen an jedes neue GameView (configure). Entscheidung beim Start, eine Änderung gilt ab dem
+    // nächsten.
+    const std::shared_ptr<const mods::ModSet> mod_set = mods::ModSet::load(
+        mods::default_mods_dir(), settings.original_mode ? mods::LoadMode::Original : mods::LoadMode::Normal);
+    mod_set->log_summary();
+    data.set_overlay(mod_set->overlay());
     if (opt.direct)
         log_line("silver.exe Spiel, Daten: %s, Raum %s", data.root().c_str(),
                  !opt.start.load.empty()  ? opt.start.load.c_str()
@@ -478,6 +486,7 @@ int run_game() {
         v.set_speed(opt.speed);
         story_movies = MovieRequests();
         v.session().set_movie_sink(&story_movies);
+        v.use_mods(mod_set, settings.menu_key);
     };
     auto end_game = [&]() {
         stop_sounds();

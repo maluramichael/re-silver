@@ -36,6 +36,7 @@
 #include "gamedata/game_database.h"
 #include "gfx/surface.h"
 #include "magic_view.h"
+#include "mods/session_mods.h"
 #include "scene/room_scene.h"
 #include "ui/cursor.h"
 #include "ui/hud.h"
@@ -296,6 +297,11 @@ void log_counts(const char* title, const std::map<uint32_t, uint64_t>& m) {
 // GameView: das Spiel ohne Fenster und Schleife (die liegt in app/game_shell.cpp).
 
 namespace {
+void draw_mod_texts(Surface& s, const ui::UiAssets& assets, const std::vector<mods::ModText>& texts) {
+    const ui::Font& font = assets.font("font");
+    for (const mods::ModText& t : texts) font.draw(s, assets.palette(), t.x, t.y, t.text);
+}
+
 constexpr int64_t kGameOverDelayTicks = 40;  // Todesanimation des letzten Helden zeigen, dann Game Over (eigene Wahl)
 }  // namespace
 
@@ -372,7 +378,12 @@ struct GameView::Impl {
     bool magic_modern = false;
     GameMapOverlay map_overlay;  // Weltkarte (docs/module-handlung.md)
     std::string last_room;
-    int64_t dead_ticks = 0;  // Takte seit dem Tod der Gruppe
+    int64_t dead_ticks = 0;                   // Takte seit dem Tod der Gruppe
+    std::unique_ptr<mods::SessionMods> mods;  // Lua-Mods, nur mit Skripten (use_mods)
+    bool starting = false;                    // start() läuft: load() meldet den Beginn nicht selbst
+    void restart_mods() const {
+        if (mods && session.has_room()) mods->start();
+    }
 };
 
 GameView::GameView(const GameData& data, SoundOutput* sound) : impl_(new Impl(data, sound)) {}
@@ -388,6 +399,7 @@ ItemSystem& GameView::items() {
 
 void GameView::start(const GameStart& start) {
     GameSession& g = impl_->session;
+    impl_->starting = true;
     if (!start.load.empty()) {
         const SaveGame save = read_save_file(start.load);
         load(save.session);
@@ -411,6 +423,16 @@ void GameView::start(const GameStart& start) {
         g.magic().spawn_enemy(e.substr(0, c), pos);
     }
     impl_->items_ui.apply_options(start.items, g);
+    impl_->starting = false;
+    impl_->restart_mods();
+}
+
+void GameView::use_mods(std::shared_ptr<const mods::ModSet> set, int menu_key) {
+    const bool scripted = set && std::any_of(set->mods().begin(), set->mods().end(),
+                                             [](const mods::ModInfo& m) { return !m.script.empty(); });
+    impl_->mods.reset(scripted ? new mods::SessionMods(std::move(set), impl_->session, &impl_->items, menu_key)
+                               : nullptr);
+    impl_->restart_mods();  // schon ein Raum (Spielstand vor dem Aufruf geladen): Beginn melden
 }
 
 void GameView::log_summary() const {
@@ -429,6 +451,7 @@ void GameView::log_summary() const {
 void GameView::load(const std::vector<uint8_t>& state) {
     load_session(impl_->session, {state.data(), state.size()});
     reset_view();
+    if (!impl_->starting) impl_->restart_mods();
 }
 
 // Darstellung neu aufbauen (Raumanimationen, Hintergrund), Gestenzustand vergessen.
@@ -505,9 +528,11 @@ void GameView::update(const InputFrame& frame, int ticks) {
         g.submit(c);
     }
     if (m.items_ui.inventory_open()) ticks = 0;  // Exe 0x4f4810: eigene Schleife, kein Spieltakt
+    if (m.mods) m.mods->keys(frame.ui.key_pressed);
     for (int i = 0; i < ticks; ++i) {
         if (m.autopilot_on && g.has_room()) m.autopilot.step(g);
         g.tick();
+        if (m.mods) m.mods->after_tick();  // Lua-Ereignisse zwischen zwei Takten, nie mittendrin
     }
     if (const CombatSystem* cs = g.combat()) m.dead_ticks = cs->party_dead() ? m.dead_ticks + ticks : 0;
     m.after_ticks();
@@ -544,7 +569,8 @@ void GameView::draw(Surface& s, const InputFrame& in, bool overlay) {
     m.items_ui.set_room_white(m.renderer->brightest());
     if (!overlay) return;
     const bool inventory = m.items_ui.inventory_open();
-    if (!inventory) draw_combat_overlay(s, g);  // Lebensbalken über Gegnern im Kampf (app/game_combat.h)
+    if (!inventory) draw_combat_overlay(s, g);                 // Lebensbalken über Gegnern im Kampf (app/game_combat.h)
+    if (m.mods) draw_mod_texts(s, m.assets, m.mods->texts());  // ui.text der Mods, mit der Schrift des Spiels
     if (!inventory && g.combat()) ui::draw_level_up(s, m.assets, g.combat()->level_up_left());
     const ui::PartyView pv = m.party(energy_always_);
     if (!inventory) m.hud.draw(s, pv, in.ui.time);

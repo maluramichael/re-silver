@@ -24,6 +24,7 @@
 #include "game/story.h"
 #include "game_view.h"
 #include "gfx/surface.h"
+#include "mods/mod_set.h"
 #include "platform/window.h"
 #include "re/mem_limit.h"
 #include "ui/showcase_banner.h"
@@ -127,6 +128,12 @@ int run_showcase() {
     log_open(path_join(exe_directory(), "silver.log"));
     const GameData data(opt.data);
     log_line("silver.exe Schaufenster, Daten: %s, Tempo %d", data.root().c_str(), opt.speed);
+    // Der Durchspiel-Lauf zeigt das Spiel ohne Mods (die Takte sind die des Tests); das Log nennt, was sonst aktiv
+    // wäre.
+    const std::shared_ptr<const mods::ModSet> mod_set =
+        mods::ModSet::load(mods::default_mods_dir(), mods::LoadMode::Normal);
+    if (!mod_set->empty()) log_line("Mods: showcase runs without mods, active in mods/load_order.txt:");
+    mod_set->log_summary();
 
     const int out_w = 640, out_h = 480;
     if (!opt.tile_given) {

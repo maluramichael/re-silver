@@ -8,6 +8,9 @@ namespace silver {
 class GameData;
 class SoundOutput;
 class Surface;
+namespace mods {
+class ModSet;
+}
 namespace game {
 class GameSession;
 class ItemSystem;
@@ -70,6 +73,11 @@ public:
     bool party_dead() const;
     // Zeilen für silver.log am Ende eines Laufs: Lage, Kampf, bediente und fehlende Skriptfunktionen.
     void log_summary() const;
+    // Lua-Mods (engine/mods, docs/modding.md): hat einer der aktiven Mods ein Skript, laufen dessen Ereignisse an
+    // dieser Sitzung (nach jedem Takt, Tasten vor den Takten) und seine Texte erscheinen im Spielbild. Ohne Aufruf oder
+    // ohne Skripte bleibt alles wie ohne Mods. Vor start() oder load() rufen; menu_key ist die Taste des internen
+    // Menüs.
+    void use_mods(std::shared_ptr<const mods::ModSet> set, int menu_key);
 
 private:
     struct Impl;
