@@ -73,6 +73,7 @@ struct Options {
     long long snapshot_tick = -1;
     std::string snapshot_dir;  // -snapshot-dir ordner: ein Stand je Raumwechsel
     bool autopilot = false;    // -autopilot: Filme, Dialoge und Fragen durchklicken (game/autopilot.h)
+    uint32_t seed = 1;         // -autopilot-seed n: Startwert des Zufalls (game/game_session.h), 1 ist die Vorgabe
     bool combat_bot = false;   // -combat-bot: Autopilot im Spiel (app/game_combat.h), für Bildbelege
     bool magic_modern = false;
     std::string controls;  // -controls classic|modern: überschreibt "steuerung" aus silver.ini
@@ -134,6 +135,8 @@ Options parse_options() {
             o.combat_bot = true;
         else if (a == "-autopilot")
             o.autopilot = true;
+        else if (a == "-autopilot-seed")
+            o.seed = uint32_t(std::strtoul(next().c_str(), nullptr, 10));
         else if (a == "-controls")
             o.controls = next();
         else if (a == "-background")
@@ -449,6 +452,7 @@ int run_game() {
     auto apply_dev = [&](GameView& v) {
         v.set_combat_bot(opt.combat_bot || imenu.combat_bot());
         v.set_autopilot(opt.autopilot || imenu.autopilot());
+        v.session().set_seed(opt.seed);
     };
     auto configure = [&](GameView& v) {
         v.set_energy_bars(settings.energy_always);

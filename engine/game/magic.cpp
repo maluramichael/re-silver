@@ -195,7 +195,7 @@ void MagicSystem::reset() {
     slowed_.clear();
     enemy_ready_.clear();
     events_.clear();
-    rng_ = 0x2545f4914f6cdd1dull;
+    rng_ = 0x2545f4914f6cdd1dull ^ (uint64_t(s_.seed_salt()) * 0x9e3779b97f4a7c15ull);
     next_ = 1;
     // Die Raumskripte übergeben die Spielvariablen *_fx_scripts an apply_effect_on_char (246). Das Original setzt
     // sie in fxscrdef.sct auf Datenadressen; hier stehen dafür Kennungen, die fx_table_of zurückübersetzt.

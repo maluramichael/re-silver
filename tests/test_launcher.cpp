@@ -75,10 +75,12 @@ SILVER_TEST(launcher_command_line) {
               L"-game gno/boilarea -data \"C:\\g\" -mute -background -shot \"C:\\bild.bmp\" "
               L"-shot-at 2.5 -quit 4 -hero hbeth -hero hjug -scale 2",
           "Startraum: -game, Aufnahme, Zeitlimit, Listen je Wert, weitere Schalter");
-    Prefs watch = p;  // alles gesetzt: Zusehen nimmt nur Spielordner, -mute und seine eigenen Schalter mit
+    Prefs watch =
+        p;  // alles gesetzt: Zusehen nimmt nur Spielordner, -mute, den Startwert und seine eigenen Schalter mit
     watch.dev[L"-showcase"] = L"1";
     watch.dev[L"-showcase-speed"] = L"4";
-    check(build_command_line(watch) == L"-showcase -data \"C:\\g\" -mute -showcase-speed 4",
+    watch.dev[L"-autopilot-seed"] = L"3";
+    check(build_command_line(watch) == L"-showcase -data \"C:\\g\" -autopilot-seed 3 -mute -showcase-speed 4",
           "Zusehen ohne Startzustand, Aufnahme und weitere Schalter");
     Prefs now;
     now.new_game = true;
@@ -150,11 +152,27 @@ SILVER_TEST(launcher_covers_engine) {
 
 // Einmal-Schalter (re-playbook Abschnitt 11): gelten für diesen Start, stehen nie in launcher.ini.
 SILVER_TEST(launcher_one_shot_switches) {
-    const std::set<std::wstring> expected = {
-        L"-combat-bot",     L"-autopilot",     L"-background",   L"-headless",  L"-input",          L"-shot",
-        L"-shot-at",        L"-quit",          L"-shot-tick",    L"-quit-tick", L"-speed",          L"-load",
-        L"-snapshot",       L"-snapshot-tick", L"-snapshot-dir", L"-showcase",  L"-showcase-sound", L"-showcase-window",
-        L"-showcase-speed", L"-showcase-hold"};
+    const std::set<std::wstring> expected = {L"-combat-bot",
+                                             L"-autopilot",
+                                             L"-autopilot-seed",
+                                             L"-background",
+                                             L"-headless",
+                                             L"-input",
+                                             L"-shot",
+                                             L"-shot-at",
+                                             L"-quit",
+                                             L"-shot-tick",
+                                             L"-quit-tick",
+                                             L"-speed",
+                                             L"-load",
+                                             L"-snapshot",
+                                             L"-snapshot-tick",
+                                             L"-snapshot-dir",
+                                             L"-showcase",
+                                             L"-showcase-sound",
+                                             L"-showcase-window",
+                                             L"-showcase-speed",
+                                             L"-showcase-hold"};
     std::set<std::wstring> once;
     for (size_t i = 0; i < kDevSwitchCount; ++i)
         if (kDevSwitches[i].once) once.insert(kDevSwitches[i].sw);

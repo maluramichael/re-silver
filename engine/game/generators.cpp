@@ -248,7 +248,7 @@ bool Generators::parse(Gen& g, int32_t script, bool wandering) {
 int32_t Generators::run_enemy(int32_t script, int32_t delay) {
     Gen g;
     g.id = next_++;
-    g.rng = uint32_t(g.id) * 2654435761u + uint32_t(s_.tick_) + 17u;
+    g.rng = uint32_t(g.id) * 2654435761u + uint32_t(s_.tick_) + 17u + s_.seed_salt();
     g.start_tick = s_.tick_ + std::max(0, int(delay));
     if (!parse(g, script, false)) g.state = 5;
     gens_.push_back(g);
@@ -259,7 +259,7 @@ int32_t Generators::run_wandering(int32_t script, int32_t delay) {
     Gen g;
     g.wandering = true;
     g.id = next_++;
-    g.rng = uint32_t(g.id) * 2654435761u + uint32_t(s_.tick_) + 31u;
+    g.rng = uint32_t(g.id) * 2654435761u + uint32_t(s_.tick_) + 31u + s_.seed_salt();
     g.start_tick = s_.tick_ + std::max(0, int(delay));
     if (!parse(g, script, true)) g.state = 4;
     gens_.push_back(g);

@@ -11,6 +11,7 @@ const DevSwitch kDevSwitches[] = {
     // Reiter Developer: Ablauf und Aufnahmen
     {L"-combat-bot", L"combat_bot", DevSwitch::Flag, DevSwitch::Developer, L"Combat autopilot for David", false, true},
     {L"-autopilot", L"autopilot", DevSwitch::Flag, DevSwitch::Developer, L"Click through dialogues", false, true},
+    {L"-autopilot-seed", L"autopilot_seed", DevSwitch::Value, DevSwitch::Developer, L"Random seed", false, true},
     {L"-mute", L"mute", DevSwitch::Flag, DevSwitch::Developer, L"No sound", false},
     {L"-background", L"background", DevSwitch::Flag, DevSwitch::Developer, L"Hidden run", false, true},
     {L"-headless", L"headless", DevSwitch::Flag, DevSwitch::Developer, L"No drawing, no waiting", false, true},
@@ -190,8 +191,8 @@ bool valid_room(const std::wstring& room) {
 std::wstring build_command_line(const Prefs& p) {
     std::wstring a;
     const bool room = valid_room(p.room);
-    // Zusehen spielt seine eigene Route: nur Spielordner, -mute und die Schalter des Schaufensters gehen mit, sonst
-    // lehnte es gemerkte Schalter oder den Startzustand ab.
+    // Zusehen spielt seine eigene Route: nur Spielordner, -mute, der Startwert des Zufalls und die Schalter des
+    // Schaufensters gehen mit, sonst lehnte es gemerkte Schalter oder den Startzustand ab.
     const auto watch = p.dev.find(L"-showcase");
     const bool show = watch != p.dev.end() && watch->second == L"1";
     a += show ? L"-showcase" : room ? L"-game " + p.room : p.new_game ? L"-game" : L"-shell";
@@ -207,7 +208,7 @@ std::wstring build_command_line(const Prefs& p) {
         const auto it = p.dev.find(s.sw);
         if (it == p.dev.end() || it->second.empty()) continue;
         const std::wstring name = s.sw;
-        if (show && name != L"-mute" && name.compare(0, 10, L"-showcase-") != 0) continue;
+        if (show && name != L"-mute" && name != L"-autopilot-seed" && name.compare(0, 10, L"-showcase-") != 0) continue;
         if (s.kind == DevSwitch::Flag) {
             if (it->second == L"1") a += std::wstring(L" ") + s.sw;
         } else if (s.kind == DevSwitch::List) {

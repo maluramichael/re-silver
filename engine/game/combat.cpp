@@ -129,7 +129,7 @@ void CombatSystem::attach(GameSession& session) {
     db_ = session.characters().database();
     fighters_.clear();
     events_.clear();
-    rng_ = 0x51a7e5u;
+    rng_ = 0x51a7e5u ^ session.seed_salt();
     party_dead_ = false;
     boss_ = {};
     demon_ = {};
@@ -729,6 +729,12 @@ bool CombatSystem::start_ranged(Fighter& f, Actor& a, int32_t target) {
 
 void CombatSystem::set_auto_shots(int32_t hero, int shots) {
     if (Fighter* f = get(hero)) f->auto_shots = shots;
+}
+
+bool CombatSystem::can_dodge(int32_t handle) const {
+    const Fighter* f = fighter(handle);
+    const AnimEntry* e = f ? move_entry(*f, 13) : nullptr;
+    return e && s_->chars_.anim_file(e->file);
 }
 
 void CombatSystem::start_dodge(Fighter& f, Actor& a, int slot) {

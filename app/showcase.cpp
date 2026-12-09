@@ -43,6 +43,7 @@ struct Options {
     bool sound = false;
     bool hold = false;
     bool mute = false;
+    uint32_t seed = 1;  // -autopilot-seed
     std::string shot;
     long long shot_tick = -1;  // ohne: -shot nimmt das Schlussbild
     long long quit_tick = -1;
@@ -76,6 +77,8 @@ Options parse_options() {
             o.data = next();
         else if (a == "-mute")
             o.mute = true;
+        else if (a == "-autopilot-seed")
+            o.seed = uint32_t(std::strtoul(next().c_str(), nullptr, 10));
         else if (a == "-shot")
             o.shot = next();
         else if (a == "-shot-tick")
@@ -153,6 +156,7 @@ int run_showcase() {
     view.set_speed(opt.speed);
     view.set_running(true);
     GameSession& session = view.session();
+    session.set_seed(opt.seed);
     Playthrough route(data, session, view.items());
     const ui::UiAssets assets(data);
     Surface screen(out_w, out_h);

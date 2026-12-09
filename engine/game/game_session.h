@@ -173,6 +173,11 @@ public:
     static constexpr const char* kNewGameRoom = "verdante/dockside";
     static constexpr const char* kHomeRoom = "verdante/davhouse";  // act1: David und der Großvater
     void new_game();
+    // Startwert des Zufalls (-autopilot-seed, Vorgabe 1): würfelt Kampf, Magie und Generatoren ab dem nächsten neuen
+    // Spiel anders. Die Vorgabe lässt alle Generatoren bei ihren festen Startwerten (seed_salt() ist dann 0).
+    void set_seed(uint32_t seed) { seed_ = seed; }
+    uint32_t seed() const { return seed_; }
+    uint32_t seed_salt() const { return (seed_ - 1u) * 2654435761u; }
     // Spiel in einem beliebigen Raum (Prüfen, -game gebiet/raum): Raumzustände aus levels.sct, Gruppe = David, in
     // `room`, Ankunft durch Ausgang `arrival_exit` (-1: Ankunft des ersten Ausgangs, sonst Mitte der größten
     // Bodenfläche). `state` > 0 setzt room_state des Raums vor dem Betreten (-state, Entwicklerwerkzeug).
@@ -374,6 +379,7 @@ private:
     };
     std::map<int32_t, LoopSound> loop_sounds_;
     int64_t tick_ = 0;
+    uint32_t seed_ = 1;
     int scroll_x_ = 0, scroll_y_ = 0;
     bool force_scroll_ = false;
     int force_x_ = 0, force_y_ = 0;

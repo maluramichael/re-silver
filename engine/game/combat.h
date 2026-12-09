@@ -206,6 +206,8 @@ public:
     // Gegenstand in der Hand (für die Darstellung: Modell aus ItemInfo::model, Knoten 39, docs/module-szene.md).
     const ItemInfo* weapon_item(int32_t handle) const;
     const ItemInfo* shield_item(int32_t handle) const;
+    // Hat die Figur eine Ausweichanimation? Ohne sie tut der Befehl "Ausweichen" nichts (start_dodge).
+    bool can_dodge(int32_t handle) const;
     const std::vector<CombatEvent>& events() const { return events_; }
     const std::vector<Shot>& shots() const { return shots_; }
     void clear_events() { events_.clear(); }

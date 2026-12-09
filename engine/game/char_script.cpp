@@ -176,7 +176,8 @@ bool CharScripts::walk(Entry& r, Actor& a, const Vec3& p, bool straight) {
 }
 
 int CharScripts::roll(const Entry& r, int lo, int hi) const {
-    const uint32_t h = uint32_t(s_.tick_) * 2654435761u + uint32_t(r.actor) * 40503u + uint32_t(r.pc) * 977u;
+    const uint32_t h =
+        uint32_t(s_.tick_) * 2654435761u + uint32_t(r.actor) * 40503u + uint32_t(r.pc) * 977u + s_.seed_salt();
     return hi > lo ? lo + int((h >> 8) % uint32_t(hi - lo)) : lo;
 }
 
