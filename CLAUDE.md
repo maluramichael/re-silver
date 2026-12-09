@@ -22,6 +22,7 @@ Lokales (Rechner, Pfade, Board, Testrechner, gemeinsames Handbuch) steht in `CLA
 | Plan, Quellen, Formate | `docs/xp-build.md`, Formate `docs/formate.md` |
 | Engine | `engine/` (Bibliothek: `core`, `assets`, `gfx`, `platform`), `app/` (silver.exe), `tests/` (silver_test.exe) |
 | Bauen und testen | `pwsh -File tools/build.ps1` (CMake, VS 2022, `-A Win32 -T v141_xp`) → `.local/bin/`, danach läuft der Test gegen `game_dir` |
+| macOS (nativ, SDL2) | `sh tools/build-mac.sh -t` (clang, `brew install cmake sdl2`) → `.local/bin-mac/`, Aufbau und Stand `docs/macos.md`. Spieldaten wie oben, aber `fixed.pal` und `silver.exe` müssen neben `silver/` liegen. Plattformcode nur in `*_sdl`, `*_posix`, `platform/macos/`; `engine/platform/os.h` reicht unter Windows `windows.h` durch, der Windows-Pfad bleibt unverändert (vor dem Push auf Windows bauen) |
 | Release für Tester | `pwsh -File tools/release.ps1 -Version x.y.z -DryRun`, dann ohne `-DryRun`: setzt das Tag `vx.y.z` und pusht es; `.github/workflows/build.yml` baut das Setup und legt das Release an (Text `tools/release-notes.md`, englisch). Lokal derselbe Build: `pwsh -File tools/build-setup.ps1 [-Full]`. Nach jeder großen Welle |
 | Starten | `.local/bin/silver.exe -data "<game_dir>" -room gno/boilarea [-shot bild.bmp -shot-at 2 -quit 4]` |
 | Eigene ältere Funde | `classes/silver.CT`, `classes/silver.reclass` (Speicher der Original-Exe), `patches/window_mode` (d3d9-Proxy 2018) |
