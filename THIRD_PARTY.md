@@ -1,6 +1,8 @@
 # Third-party sources
 
-No third-party code is included in this repository. The following projects were read to learn the file formats of Silver; the code here was written independently from that knowledge.
+One third-party library is included in source form, unchanged: [Lua](https://www.lua.org/) 5.4.9 (MIT license, Copyright 1994-2026 Lua.org, PUC-Rio) in `common/third_party/lua/`, with its license text in `common/third_party/lua/LICENSE`. It comes with the shared code in `common/` and is not used by the game yet.
+
+The following projects were read to learn the file formats of Silver; the code here was written independently from that knowledge.
 
 | Project | License | Used for |
 |---|---|---|

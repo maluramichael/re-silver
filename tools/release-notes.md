@@ -2,11 +2,9 @@ Test build. No compiler needed, but you need your own copy of Silver.
 
 ## What's new
 
-- The credits screen after the ending: pictures, scrolling text read from your own silver.exe, and music. Esc, Space, Enter or a click skips it.
-- Combat is closer to the original: arrows and thrown weapons fly, spell and ranged damage use the original formulas (the fire demon's fireball hits far less hard), and teleporting enemies teleport.
-- Doors with a lock: your hero walks to the lock and uses the key up there, then a second click goes through.
-- "LEVELUP" flashes after a won boss fight, and equipment taken from your hero for a while survives saving and loading.
-- You can watch the game play itself from a new game to the end: tick "Watch the playthrough" on the launcher's Developer tab.
+- Boss fights have their own behavior now, read from the original: Rend, the ice dragon (flights, attacks, freezing your companions), Apocalypse (air attacks), the rat god, Tarasque and more. Enemies also use element weaknesses and immunities like the original.
+- Teleporting enemies teleport, and enemy aggression follows the original behavior module.
+- LICENSE and NOTICE (Apache-2.0, credit required, see NOTICE) are part of the setup and attached to this release.
 
 ## What you need
 
