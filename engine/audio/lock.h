@@ -2,10 +2,15 @@
 // Sperre zwischen Spielfaden und Tonfaden. Bewusst CRITICAL_SECTION: SRW-Sperren gibt es erst ab Vista, und
 // std::mutex der v141-Laufzeit ist auf XP nicht verlässlich. Übernommen aus re-gruntz engine/audio/lock.h
 // (derselbe Autor).
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include <mutex>
+#endif
 
 namespace silver {
 
+#ifdef _WIN32
 class CriticalSection {
 public:
     CriticalSection() { InitializeCriticalSection(&cs_); }
@@ -19,6 +24,17 @@ public:
 private:
     CRITICAL_SECTION cs_;
 };
+#else
+// Außerhalb von Windows gibt es die XP-Einschränkung nicht: std::mutex.
+class CriticalSection {
+public:
+    void lock() { mutex_.lock(); }
+    void unlock() { mutex_.unlock(); }
+
+private:
+    std::mutex mutex_;
+};
+#endif
 
 class ScopedLock {
 public:

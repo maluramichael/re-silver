@@ -23,7 +23,8 @@ std::unique_ptr<Room> load_room(const GameData& data, const LevelTable& levels, 
     r->name = name;
     r->zone = name.substr(0, slash);
     r->pak_path = data.room_variant_pak(name, variant);
-    r->variant = r->pak_path == data.room_pak(name) ? 0 : variant;
+    // Nicht über den Pfadvergleich: bei Räumen nur mit rep1.pak (rain/scaledn1) ist die Variante zugleich die erste PAK.
+    r->variant = data.has_variant(name, variant) ? variant : 0;
     r->pak_file = read_file(r->pak_path);
     r->pak = parse_room_pak({r->pak_file.data(), r->pak_file.size()});
     r->data = parse_room_data(r->pak);

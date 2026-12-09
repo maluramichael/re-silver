@@ -1,6 +1,6 @@
 #include "room_overlay.h"
 
-#include <windows.h>
+#include "platform/os.h"
 
 #include <algorithm>
 #include <cmath>

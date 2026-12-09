@@ -10,6 +10,7 @@
 #include "assets/script.h"
 #include "audio/audio_device.h"
 #include "core/log.h"
+#include "platform/clock.h"
 #include "gfx/surface.h"
 #include "video/room_anim.h"
 #include "video/video_audio.h"
@@ -240,12 +241,9 @@ bool VideoView::update(double wall_total) {
         const bool changed = frame != avi_frame_;
         avi_frame_ = frame;
         if (changed && mjpeg_) {
-            LARGE_INTEGER a, b, f;
-            QueryPerformanceCounter(&a);
+            const double a = now_seconds();
             mjpeg_->frame(avi_frame_);
-            QueryPerformanceCounter(&b);
-            QueryPerformanceFrequency(&f);
-            decode_ms_ += double(b.QuadPart - a.QuadPart) * 1000.0 / double(f.QuadPart);
+            decode_ms_ += (now_seconds() - a) * 1000.0;
             ++decoded_;
         }
         return changed;

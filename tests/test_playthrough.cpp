@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-#include <windows.h>
+#include "platform/os.h"
 
 #include "assets/game_data.h"
 #include "check.h"
@@ -132,8 +132,8 @@ SILVER_TEST_DATA(showcase_banner) {
 SILVER_TEST_DATA(playthrough) {
     const std::string repo = SILVER_SOURCE_DIR;
     const std::string out = repo + "/.local/playthrough";
-    CreateDirectoryA((repo + "/.local").c_str(), nullptr);
-    CreateDirectoryA(out.c_str(), nullptr);
+    make_directory(repo + "/.local");
+    make_directory(out);
     log_open(out + "/playthrough.log");
 
     const GameData data(game_dir);

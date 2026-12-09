@@ -1,6 +1,6 @@
 // Schnappschüsse (engine/game/snapshots): an beliebigen Takten angefordert, geschrieben sobald das Spiel speichern
 // kann, je Raumwechsel einer in einen Ordner; die Dateien sind gewöhnliche Spielstände.
-#include <windows.h>
+#include "platform/os.h"
 
 #include <string>
 #include <vector>
@@ -23,8 +23,8 @@ SILVER_TEST_DATA(snapshot_write_load_and_rooms) {
     const std::string file = path_join(dir, "stand.sav");
     const std::vector<std::string> rooms = {path_join(dir, "001-gno_boilarea.sav"),
                                             path_join(dir, "002-verdante_davhouse.sav")};
-    for (const std::string& f : rooms) DeleteFileA(f.c_str());
-    DeleteFileA(file.c_str());
+    for (const std::string& f : rooms) remove_file(f);
+    remove_file(file);
 
     GameSession s(data);
     s.start_in("gno/boilarea");
@@ -47,7 +47,7 @@ SILVER_TEST_DATA(snapshot_write_load_and_rooms) {
     s.debug_goto("verdante/davhouse");
     bool waited = false;
     std::string late = path_join(dir, "spaet.sav");
-    DeleteFileA(late.c_str());
+    remove_file(late);
     for (int i = 0; i < 6000 && !file_exists(late); ++i) {
         s.tick();
         if (s.dialog().active() && !waited) {
@@ -63,8 +63,8 @@ SILVER_TEST_DATA(snapshot_write_load_and_rooms) {
     check(waited && file_exists(late) && !s.dialog().active(), "im Dialog angefordert, danach geschrieben");
     check(file_exists(rooms[1]), "ein Stand für den zweiten Raum");
 
-    for (const std::string& f : rooms) DeleteFileA(f.c_str());
-    DeleteFileA(file.c_str());
-    DeleteFileA(late.c_str());
-    RemoveDirectoryA(dir.c_str());
+    for (const std::string& f : rooms) remove_file(f);
+    remove_file(file);
+    remove_file(late);
+    remove_directory(dir);
 }

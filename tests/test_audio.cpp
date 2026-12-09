@@ -1,7 +1,7 @@
 // Ton (Meilenstein 6): alle WAV lesen und dekodieren, IMA-ADPCM gegen einen fremden Dekoder, Mischer ohne Gerät,
 // Streaming gegen ganz dekodierte Töne, Tontabelle aus sound/sfxdefs.sct, Musik- und Sprachdateien.
 // Stand der Zahlen: docs/module-ton.md.
-#include <windows.h>
+#include "platform/os.h"
 
 #include <algorithm>
 #include <cctype>

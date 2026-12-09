@@ -1,6 +1,6 @@
 // Anzeige (docs/module-anzeige.md): ganzzahlige Vergrößerung mit der 10-%-Regel (gleiche Zahlen wie re-sacredgold),
 // Einpassen, unscharfe Ränder und die Ausgabe in einen Speicher-DC ohne Fenster.
-#include <windows.h>
+#include "platform/os.h"
 
 #include <string>
 #include <vector>
@@ -62,6 +62,7 @@ SILVER_TEST(viewport_present) {
           "Randbild links dunkelrot (" + std::to_string((left >> 16) & 0xff) + ")");
     check((right & 0xff) > 40 && ((right >> 16) & 0xff) == 0, "Randbild rechts dunkelblau");
 
+#ifdef _WIN32  // present_surface zeichnet per GDI in einen Speicher-DC
     for (int blur = 0; blur < 2; ++blur) {
         const int w = 1600, h = 900;
         BITMAPINFO bi = {};
@@ -97,4 +98,5 @@ SILVER_TEST(viewport_present) {
         DeleteObject(bmp);
         DeleteDC(dc);
     }
+#endif
 }

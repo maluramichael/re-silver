@@ -207,6 +207,8 @@ SILVER_TEST_DATA(story_variants) {
             if (room->variant == n && got.size() >= want.size() &&
                 got.compare(got.size() - want.size(), want.size(), want) == 0)
                 ++ok;
+            else
+                std::printf("     %s Variante %d lädt %s (rep%d.pak erwartet)\n", r.c_str(), n, room->pak_path.c_str(), n);
         }
     }
     check(rooms >= 26 && ok == rooms, "alle " + num(rooms) + " Varianten laden ihr rep<n>.pak (" + num(ok) + ")");

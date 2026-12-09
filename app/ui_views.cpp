@@ -1,6 +1,8 @@
 #include "ui_views.h"
 
-#include <windows.h>
+#include "platform/os.h"
+#include "platform/args.h"
+#include "platform/clock.h"
 
 #include <cctype>
 #include <cstdio>
@@ -46,11 +48,11 @@ struct ViewOptions {
 
 ViewOptions parse_view_options() {
     ViewOptions o;
-    for (int i = 1; i < __argc; ++i) {
-        std::string a = __argv[i];
+    for (int i = 1; i < process_argc(); ++i) {
+        std::string a = process_argv()[i];
         auto next = [&]() -> std::string {
-            if (i + 1 >= __argc) throw std::runtime_error("Wert fehlt nach " + a);
-            return __argv[++i];
+            if (i + 1 >= process_argc()) throw std::runtime_error("Wert fehlt nach " + a);
+            return process_argv()[++i];
         };
         if (a == "-data")
             o.data = next();
@@ -282,8 +284,8 @@ void draw_font_table(Surface& s, const UiAssets& a, const std::string& name) {
 }  // namespace
 
 bool ui_view_requested() {
-    for (int i = 1; i < __argc; ++i) {
-        std::string a = __argv[i];
+    for (int i = 1; i < process_argc(); ++i) {
+        std::string a = process_argv()[i];
         if (a == "-menu" || a == "-ui-demo" || a == "-dialog" || a == "-font" || a == "-map") return true;
     }
     return false;
@@ -389,13 +391,13 @@ int run_ui_view() {
 
     Window win("Silver (re-silver) Oberfläche", 640 * opt.scale, 480 * opt.scale);
     win.set_escape_closes(opt.view == "font" || opt.view == "dialog");
-    ShowCursor(FALSE);
+    win.set_cursor_hidden(true);
     InputTracker tracker;
-    const DWORD start = GetTickCount();
+    const uint32_t start = tick_ms();
     bool shot_done = opt.shot.empty();
     bool running = true;
     while (running && win.pump_messages()) {
-        const double t = (GetTickCount() - start) / 1000.0;
+        const double t = (tick_ms() - start) / 1000.0;
         UiInput in = tracker.poll(win, screen.width(), screen.height(), opt, t);
         ss.cursor.set_kind(MouseCursor::Arrow);
 
@@ -498,9 +500,9 @@ int run_ui_view() {
             shot_done = true;
         }
         if (opt.quit_after > 0 && t >= opt.quit_after) break;
-        Sleep(15);
+        sleep_ms(15);
     }
-    ShowCursor(TRUE);
+    win.set_cursor_hidden(false);
     return 0;
 }
 

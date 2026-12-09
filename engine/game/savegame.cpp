@@ -8,8 +8,6 @@
 #include "game/magic.h"
 #include "game/story.h"
 
-#include <direct.h>  // _mkdir (CRT, auf XP vorhanden; engine/game bindet keinen Windows-Kopf ein)
-
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -778,7 +776,11 @@ SaveGame decode_save(ByteView file, bool info_only) {
 std::string format_save_time(int64_t saved_at) {
     const std::time_t t = std::time_t(saved_at);
     std::tm tm = {};
+#ifdef _WIN32
     if (localtime_s(&tm, &t) != 0) return std::string();
+#else
+    if (!localtime_r(&t, &tm)) return std::string();
+#endif
     char buf[32];
     std::snprintf(buf, sizeof(buf), "%02d.%02d.%04d %02d:%02d", tm.tm_mday, tm.tm_mon + 1, tm.tm_year + 1900,
                   tm.tm_hour, tm.tm_min);
@@ -798,7 +800,7 @@ std::string format_play_time(int64_t ticks) {
 
 void write_save_file(const std::string& path, const SaveGame& g) {
     const size_t slash = path.find_last_of("\\/");
-    if (slash != std::string::npos) _mkdir(path.substr(0, slash).c_str());  // gibt es den Ordner schon: kein Fehler
+    if (slash != std::string::npos) make_directory(path.substr(0, slash));  // gibt es den Ordner schon: kein Fehler
     const std::string tmp = path + ".tmp";
     write_file(tmp, encode_save(g));
     std::remove(path.c_str());

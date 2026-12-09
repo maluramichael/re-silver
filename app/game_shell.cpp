@@ -1,6 +1,8 @@
 #include "game_shell.h"
 
-#include <windows.h>
+#include "platform/os.h"
+#include "platform/args.h"
+#include "platform/clock.h"
 
 #include <algorithm>
 #include <cctype>
@@ -78,18 +80,18 @@ struct Options {
 
 Options parse_options() {
     Options o;
-    for (int i = 1; i < __argc; ++i) {
-        const std::string a = __argv[i];
+    for (int i = 1; i < process_argc(); ++i) {
+        const std::string a = process_argv()[i];
         auto next = [&]() -> std::string {
-            if (i + 1 >= __argc) throw std::runtime_error("Wert fehlt nach " + a);
-            return __argv[++i];
+            if (i + 1 >= process_argc()) throw std::runtime_error("Wert fehlt nach " + a);
+            return process_argv()[++i];
         };
         auto number = [&]() { return std::atoi(next().c_str()); };
         if (a == "-shell")
             continue;
         else if (a == "-game") {
             o.direct = true;
-            if (i + 1 < __argc && __argv[i + 1][0] != '-') o.start.room = __argv[++i];
+            if (i + 1 < process_argc() && process_argv()[i + 1][0] != '-') o.start.room = process_argv()[++i];
         } else if (a == "-data")
             o.data = next();
         else if (a == "-skipintro" || a == "-no-intro")
@@ -240,8 +242,8 @@ void apply_brightness(const Surface& in, Surface& out, const unsigned char lut[2
 // (Logo, Intro, Hauptmenü). Die Ansichten zum Prüfen (-room, -model, -video, ...) bleiben über ihre Optionen.
 bool game_requested() {
     bool only_data = true;
-    for (int i = 1; i < __argc; ++i) {
-        const std::string a = __argv[i];
+    for (int i = 1; i < process_argc(); ++i) {
+        const std::string a = process_argv()[i];
         if (a == "-shell" || a == "-game" || a == "-load") return true;
         if (a == "-skipintro" || a == "-playintro") continue;  // gehören zum Spielablauf (silver.exe -skipintro)
         if (a == "-data") {
@@ -349,13 +351,8 @@ int run_game() {
     if (opt.headless && opt.quit_tick < 0 && opt.quit_after <= 0 && !player.quits())
         throw std::runtime_error("-headless braucht ein Ende: -quit-tick, -quit oder quit in der Eingabefolge");
 
-    LARGE_INTEGER freq, start, now;
-    QueryPerformanceFrequency(&freq);
-    QueryPerformanceCounter(&start);
-    auto wall_now = [&]() {
-        QueryPerformanceCounter(&now);
-        return double(now.QuadPart - start.QuadPart) / double(freq.QuadPart);
-    };
+    double start = now_seconds();
+    auto wall_now = [&]() { return now_seconds() - start; };
     double last_wall = 0;
     bool prev_left = false, prev_right = false, keys[256] = {};
     bool shot_done = opt.shot.empty() || opt.shot_tick >= 0;  // -shot nach der Uhr (-shot-at)
@@ -624,7 +621,7 @@ int run_game() {
 
     run_requests(0);
     // -quit, -shot-at und das Bremsen zählen ab hier: das Laden des ersten Spiels gehört nicht zur Laufzeit.
-    QueryPerformanceCounter(&start);
+    start = now_seconds();
     last_wall = 0;
     InputFrame last_in;
     last_in.output_w = out_w, last_in.output_h = out_h;
@@ -887,9 +884,9 @@ int run_game() {
             // so schnell die CPU kann
         } else if (fixed) {
             const double ahead = clock.seconds() / opt.speed - wall_now();
-            if (ahead > 0) Sleep(DWORD(ahead * 1000.0));
+            if (ahead > 0) sleep_ms(uint32_t(ahead * 1000.0));
         } else {
-            Sleep(5);
+            sleep_ms(5);
         }
     }
     if (!opt.snapshot.empty() && opt.snapshot_tick < 0) snapshots.request(opt.snapshot);  // am Ende des Laufs

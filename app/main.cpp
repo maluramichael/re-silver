@@ -13,7 +13,9 @@
 // Ohne -data: Verzeichnis der Exe. Ohne Ansicht: Titelbild levels/menu.raw.
 // Tasten: bei -room blättert Bild auf/ab durch alle Räume, Pfeile scrollen, Tab schaltet die Überlagerung der
 // Raumdaten weiter (app/room_overlay.h); bei -model drehen die Pfeiltasten das Modell. Esc beendet.
-#include <windows.h>
+#include "platform/os.h"
+#include "platform/args.h"
+#include "platform/clock.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -75,8 +77,8 @@ struct Options {
 
 Options parse_options() {
     Options o;
-    int argc = __argc;
-    char** argv = __argv;
+    int argc = process_argc();
+    char** argv = process_argv();
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
         auto next = [&]() -> std::string {
@@ -171,11 +173,11 @@ void draw_sprites(Surface& s, const GameData& data, const std::string& rel) {
 int run() {
     // Automatische Läufe (Bildbeleg, Zeitlimit, Eingabeskript) im Hintergrund: kein Vollbild, kein Fokus, Maus frei
     // (platform/window.h). Von Hand: -background oder SILVER_BACKGROUND=1.
-    for (int i = 1; i < __argc; ++i) {
-        const std::string a = __argv[i];
+    for (int i = 1; i < process_argc(); ++i) {
+        const std::string a = process_argv()[i];
         if (a == "-shot" || a == "-quit" || a == "-quit-tick" || a == "-headless" || a == "-input" ||
             a == "-background")
-            _putenv("SILVER_BACKGROUND=1");
+            set_process_env("SILVER_BACKGROUND", "1");
     }
     if (showcase_requested()) return run_showcase();  // -showcase (app/showcase.h)
     if (game_requested()) return run_game();          // -shell, -game, ohne Ansicht (app/game_shell.h)
@@ -226,11 +228,11 @@ int run() {
     Window win("Silver (re-silver)", 640 * opt.scale, 480 * opt.scale);
     AudioPreview audio(win.handle(), data, opt.sound, opt.music);
     if (video_view) video_view->start_audio(win.handle());
-    const DWORD start = GetTickCount();
+    const uint32_t start = tick_ms();
     bool shot_done = opt.shot.empty();
     bool page_held = false;
     while (win.pump_messages()) {
-        const double t = (GetTickCount() - start) / 1000.0;
+        const double t = (tick_ms() - start) / 1000.0;
         bool page = win.key_down(VK_NEXT) || win.key_down(VK_PRIOR);
         if (page && !page_held && !rooms.empty()) {
             room_index = (room_index + (win.key_down(VK_NEXT) ? 1 : rooms.size() - 1)) % rooms.size();
@@ -260,14 +262,14 @@ int run() {
             shot_done = true;
         }
         if (opt.quit_after > 0 && t >= opt.quit_after) break;
-        Sleep(15);
+        sleep_ms(15);
     }
     return 0;
 }
 
 }  // namespace
 
-int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
+int run_app() {
     try {
         return run();
     } catch (const std::exception& e) {
@@ -275,11 +277,22 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
         // Mit -quit, -quit-tick oder -headless läuft die Exe unbeaufsichtigt (Bildbelege, XP-Testrechner): kein Dialog,
         // der den Lauf aufhält.
         bool unattended = false;
-        for (int i = 1; i < __argc; ++i) {
-            const std::string a = __argv[i];
+        for (int i = 1; i < process_argc(); ++i) {
+            const std::string a = process_argv()[i];
             unattended = unattended || a == "-quit" || a == "-quit-tick" || a == "-headless" || a == "-showcase";
         }
-        if (!unattended) MessageBoxA(nullptr, e.what(), "silver.exe", MB_ICONERROR);
+        if (!unattended) show_error_box("silver", e.what());
         return 1;
     }
 }
+
+#ifdef _WIN32
+int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
+    return run_app();
+}
+#else
+int main(int argc, char** argv) {
+    set_process_args(argc, argv);
+    return run_app();
+}
+#endif

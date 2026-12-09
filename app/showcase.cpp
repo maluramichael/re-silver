@@ -1,6 +1,8 @@
 #include "showcase.h"
 
-#include <windows.h>
+#include "platform/os.h"
+#include "platform/args.h"
+#include "platform/clock.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -49,11 +51,11 @@ struct Options {
 
 Options parse_options() {
     Options o;
-    for (int i = 1; i < __argc; ++i) {
-        const std::string a = __argv[i];
+    for (int i = 1; i < process_argc(); ++i) {
+        const std::string a = process_argv()[i];
         auto next = [&]() -> std::string {
-            if (i + 1 >= __argc) throw std::runtime_error("Wert fehlt nach " + a);
-            return __argv[++i];
+            if (i + 1 >= process_argc()) throw std::runtime_error("Wert fehlt nach " + a);
+            return process_argv()[++i];
         };
         if (a == "-showcase" || a == "-background")
             continue;
@@ -89,7 +91,9 @@ Options parse_options() {
     return o;
 }
 
-// Routentext aus den Ressourcen der Exe (app/CMakeLists.txt: route_<abschnitt> RCDATA).
+// Routentext (app/CMakeLists.txt). Windows: aus den Ressourcen der Exe (route_<abschnitt> RCDATA), macOS: Dateien
+// routes/<abschnitt>.route neben der Datei (CMake kopiert sie).
+#ifdef _WIN32
 std::string embedded_route(const std::string& section) {
     const HRSRC res = FindResourceA(nullptr, ("route_" + section).c_str(), MAKEINTRESOURCEA(10));  // RT_RCDATA
     const HGLOBAL mem = res ? LoadResource(nullptr, res) : nullptr;
@@ -97,14 +101,20 @@ std::string embedded_route(const std::string& section) {
     if (!text) throw std::runtime_error("Route " + section + " fehlt in der Exe");
     return std::string(text, SizeofResource(nullptr, res));
 }
+#else
+std::string embedded_route(const std::string& section) {
+    const std::vector<uint8_t> bytes = read_file(path_join(path_join(exe_directory(), "routes"), section + ".route"));
+    return std::string(bytes.begin(), bytes.end());
+}
+#endif
 
 struct Closed {};  // Fenster zu, Esc oder Ende aus den Schaltern: bricht den Lauf mitten in einer Handlung ab
 
 }  // namespace
 
 bool showcase_requested() {
-    for (int i = 1; i < __argc; ++i)
-        if (std::string(__argv[i]) == "-showcase") return true;
+    for (int i = 1; i < process_argc(); ++i)
+        if (std::string(process_argv()[i]) == "-showcase") return true;
     return false;
 }
 
@@ -119,7 +129,9 @@ int run_showcase() {
     if (!opt.tile_given) {
         const int k = Window::fitting_scale(out_w, out_h);
         RECT rc = {0, 0, out_w * k, out_h * k};
-        AdjustWindowRect(&rc, WS_OVERLAPPEDWINDOW, FALSE);
+#ifdef _WIN32
+        AdjustWindowRect(&rc, WS_OVERLAPPEDWINDOW, FALSE);  // Außenmaß mit Rahmen
+#endif
         opt.tile = {0, 0, rc.right - rc.left, rc.bottom - rc.top};
     }
     Window win("Silver (re-silver) Schaufenster", out_w, out_h, &opt.tile);
@@ -148,14 +160,8 @@ int run_showcase() {
     in.output_w = out_w, in.output_h = out_h;
     in.ui.mouse_x = in.ui.mouse_y = -1000;  // kein Zeiger im Bild
 
-    LARGE_INTEGER freq, start;
-    QueryPerformanceFrequency(&freq);
-    QueryPerformanceCounter(&start);
-    auto wall = [&]() {
-        LARGE_INTEGER now;
-        QueryPerformanceCounter(&now);
-        return double(now.QuadPart - start.QuadPart) / double(freq.QuadPart);
-    };
+    const double start = now_seconds();
+    auto wall = [&]() { return now_seconds() - start; };
     long long ticks = 0, base_tick = 0;
     double base_time = 0;
     bool shot_done = opt.shot.empty();
@@ -218,7 +224,7 @@ int run_showcase() {
         }
         const double ahead = double(ticks - base_tick) / (double(kTicksPerSecond) * opt.speed) - (wall() - base_time);
         if (ahead > 0)
-            Sleep(DWORD(ahead * 1000.0));
+            sleep_ms(uint32_t(ahead * 1000.0));
         else if (ahead < -0.25)
             base_tick = ticks, base_time = wall();
     };
@@ -241,7 +247,7 @@ int run_showcase() {
         while (!background_mode() && !expired() && (opt.hold || !ok || wall() - ended < kEndHold) &&
                win.pump_messages()) {
             win.present(screen);
-            Sleep(50);
+            sleep_ms(50);
         }
     } catch (const Closed&) {
         log_line("Schaufenster beendet nach %lld Takten, davon %lld vorgespult", ticks, skipped);

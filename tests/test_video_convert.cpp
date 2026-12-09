@@ -9,7 +9,8 @@
 #include <string>
 #include <vector>
 
-#include <windows.h>
+#include "platform/clock.h"
+#include "platform/os.h"
 
 #include "assets/game_data.h"
 #include "audio/mixer.h"
@@ -377,9 +378,7 @@ SILVER_TEST(video_convert_files) {
                   std::string(f.name) + ": MJPEG " + std::to_string(m.width()) + "x" + std::to_string(m.height()) +
                       ", " + std::to_string(m.frame_count()) + " Bilder wie das Original, 25/s");
             // Alle Bilder dekodieren, Zeit messen.
-            LARGE_INTEGER a, b, fq;
-            QueryPerformanceFrequency(&fq);
-            QueryPerformanceCounter(&a);
+            const double t0 = now_seconds();
             size_t ok = 0;
             uint64_t luma = 0;
             for (size_t i = 0; i < m.frame_count(); ++i) {
@@ -387,8 +386,7 @@ SILVER_TEST(video_convert_files) {
                 if (px.size() == size_t(f.width) * size_t(f.height)) ++ok;
                 luma += px_g(px[px.size() / 2]);
             }
-            QueryPerformanceCounter(&b);
-            const double ms = double(b.QuadPart - a.QuadPart) * 1000.0 / double(fq.QuadPart) / double(m.frame_count());
+            const double ms = (now_seconds() - t0) * 1000.0 / double(m.frame_count());
             char buf[200];
             std::snprintf(buf, sizeof buf, "%s: alle %zu Bilder dekodiert, %.2f ms je Bild, Abtastung %dx%d/%dx%d",
                           f.name, ok, ms, m.decoder().sampling_h(0), m.decoder().sampling_v(0),

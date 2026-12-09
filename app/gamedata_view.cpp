@@ -1,6 +1,8 @@
 #include "gamedata_view.h"
 
-#include <windows.h>
+#include "platform/os.h"
+#include "platform/args.h"
+#include "platform/clock.h"
 
 #include <algorithm>
 #include <cmath>
@@ -40,16 +42,16 @@ struct Options {
 
 Options parse() {
     Options o;
-    for (int i = 1; i < __argc; ++i) {
-        std::string a = __argv[i];
+    for (int i = 1; i < process_argc(); ++i) {
+        std::string a = process_argv()[i];
         auto next = [&]() -> std::string {
-            if (i + 1 >= __argc) throw std::runtime_error("Wert fehlt nach " + a);
-            return __argv[++i];
+            if (i + 1 >= process_argc()) throw std::runtime_error("Wert fehlt nach " + a);
+            return process_argv()[++i];
         };
         if (a == "-data")
             o.data = next();
         else if (a == "-gamedata") {
-            if (i + 1 < __argc && __argv[i + 1][0] != '-') o.what = next();
+            if (i + 1 < process_argc() && process_argv()[i + 1][0] != '-') o.what = next();
         } else if (a == "-gamedata-anim-s")
             o.anim_seconds = std::atof(next().c_str());
         else if (a == "-gamedata-sheet")
@@ -333,8 +335,8 @@ void draw_item_sheet(Surface& s, const GameDatabase& db, const ui::UiAssets& ass
 }  // namespace
 
 bool gamedata_view_requested() {
-    for (int i = 1; i < __argc; ++i)
-        if (std::string(__argv[i]) == "-gamedata") return true;
+    for (int i = 1; i < process_argc(); ++i)
+        if (std::string(process_argv()[i]) == "-gamedata") return true;
     return false;
 }
 
@@ -342,10 +344,10 @@ int run_gamedata_view() {
     Options opt = parse();
     log_open(path_join(exe_directory(), "silver.log"));
     GameData data(opt.data);
-    const DWORD t0 = GetTickCount();
+    const uint32_t t0 = tick_ms();
     GameDatabase db = load_game_database(data);
     log_line("silver.exe Spieldaten (%s), Daten: %s, geladen in %lu ms", opt.what.c_str(), data.root().c_str(),
-             GetTickCount() - t0);
+             tick_ms() - t0);
     const CharacterInfo* fig = db.character(opt.what);
     if (fig) {
         log_overview(db, "none");
@@ -370,12 +372,12 @@ int run_gamedata_view() {
     if (fig && opt.sheet) draw_anim_sheet(screen, data, assets, *fig, list, size_t(opt.sheet_page) * 20);
 
     Window win("Silver Spieldaten (re-silver)", sw * opt.scale, sh * opt.scale);
-    const DWORD start = GetTickCount();
+    const uint32_t start = tick_ms();
     bool shot_done = opt.shot.empty();
     const bool shot_each = opt.shot.find("%d") != std::string::npos;
     size_t shots_taken = 0;
     while (win.pump_messages()) {
-        const double t = (GetTickCount() - start) / 1000.0;
+        const double t = (tick_ms() - start) / 1000.0;
         if (fig && !opt.sheet && !list.empty()) {
             size_t i = size_t(t / opt.anim_seconds) % list.size();
             if (i != current) {
@@ -402,7 +404,7 @@ int run_gamedata_view() {
             shot_done = true;
         }
         if (opt.quit_after > 0 && t >= opt.quit_after) break;
-        Sleep(15);
+        sleep_ms(15);
     }
     return 0;
 }

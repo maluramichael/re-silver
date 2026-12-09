@@ -1,0 +1,45 @@
+# macOS-Build (nativ, SDL2)
+
+Stand 09.12.2026. Die Engine baut auf macOS nativ mit clang (Apple Silicon geprüft), ohne Wine. Der Windows-Pfad (XP, GDI, DirectSound) bleibt unverändert; jede Plattform hat genau eine Umsetzung der Plattformteile, CMake wählt sie.
+
+## Bauen und starten
+
+```
+brew install cmake sdl2
+sh tools/build-mac.sh -t        # baut nach .local/bin-mac und lässt silver_test laufen
+.local/bin-mac/silver -shell -data <spielordner>
+```
+
+Spielordner: GOG-Fassung 1.23 deutsch, der Ordner mit `silver/`, `fixed.pal` und `options.pal`. `silver_test` verlangt dazu `silver.exe` im selben Ordner (liest daraus Texte). Spielstände und `silver.ini` liegen neben dem Programm.
+
+## Aufbau der Plattformschicht
+
+| Teil | Windows | macOS |
+|---|---|---|
+| Fenster, Eingabe, Bildausgabe | `engine/platform/window.cpp` (Win32, GDI) | `engine/platform/window_sdl.cpp` (SDL2, Textur, nearest) |
+| Tastencodes | Virtual-Keys | `os.h` definiert dieselben Werte, `sdl_keymap.cpp` bildet SDL-Tasten darauf ab |
+| Ton | `audio_device_dsound.cpp` | `audio_device_sdl.cpp` (Callback zieht aus dem Mischer) |
+| Dateisystem | `core/file_win32.cpp` | `core/file_posix.cpp` |
+| Zeit, Kommandozeile | `platform/clock.cpp`, `platform/args.cpp` | dieselben Dateien, `std::chrono` bzw. `main(argc, argv)` |
+| common/ (Log, Testrahmen, Speichergrenze) | `common/` (Kopie aus dem Playbook) | `platform/macos/` mit denselben Schnittstellen |
+
+Gemeinsamer Code (`app/`, `game/`, Rest von `engine/`) kennt nur `platform/os.h`, `clock.h`, `args.h`, `window.h`, `core/file.h`. `os.h` zieht unter Windows `windows.h`, sonst kleine Gegenstücke (`RECT`, `DWORD`, `VK_*`).
+
+## Eigenheiten
+
+- Alle Größen sind echte Pixel. Auf Retina ist das Fenster in Punkten halb so groß, die Vergrößerung bleibt ganzzahlig.
+- Alt+Enter, Option+Enter und Cmd+Enter wechseln Fenster und Vollbild. "Exklusiv" gibt es nicht (kein Wechsel des Bildschirmmodus), es ist randlos.
+- Hintergrundmodus (`SILVER_BACKGROUND=1`, von `-shot`, `-quit`, `-headless` gesetzt): Fenster versteckt, kein Dock-Eintrag (`SDL_MAC_BACKGROUND_APP`), kein Ton.
+- clang läuft mit `-ffp-contract=off`, damit Gleitkommarechnung nicht durch Fused-Multiply-Add von MSVC x86 abweicht (Belang für den Koop-Gleichlauf, nicht verglichen).
+- `long` ist unter macOS 8 Byte breit. Spielstände und Formate nutzen feste Breiten; der Test `silver_test` liest alle Daten und alle Spielstände ohne Fehler.
+
+## Belegt
+
+Voller `silver_test` gegen die GOG-Daten auf dem Mac: 0 Fehler, 0 übersprungen (ohne die Windows-Tests `display`, `launcher`, `setup`, `mem_limit`, die nur Win32 prüfen). `-shell -skipintro` zeigt Film und Hauptmenü im Fenster, Ton öffnet über SDL (0 Aussetzer in 6 s).
+
+## Offen
+
+- Fehlende Plattformtests für Fenster (Fenstermodi, Mausfang) unter macOS.
+- Spielstände und Einstellungen in `~/Library/Application Support` statt neben dem Programm, App-Bundle, Signatur.
+- Gamepad, VSync.
+- Koop mit Beast: Zeit und Netz sind portabel, ein gemeinsamer Lauf steht aus.

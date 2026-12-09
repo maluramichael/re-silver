@@ -7,21 +7,25 @@
 // Ohne Soundkarte (oder wenn DirectSound fehlschlägt) bricht nichts ab: das Gerät läuft still weiter, der Faden
 // mischt dann in einen Wegwerfpuffer im Takt der Uhr, damit Töne trotzdem enden und playing() dasselbe meldet
 // wie mit Ausgabe.
-#include <windows.h>
-
 #include <atomic>
 #include <cstdint>
 #include <map>
 #include <memory>
 #include <string>
 
-#include "audio/com_ptr.h"
 #include "audio/lock.h"
 #include "audio/mixer.h"
 #include "audio/sound_output.h"
+#include "platform/os.h"
+
+#ifdef _WIN32
+#include "audio/com_ptr.h"
 
 struct IDirectSound8;
 struct IDirectSoundBuffer;
+#else
+#include <thread>
+#endif
 
 namespace silver {
 
@@ -76,6 +80,7 @@ public:
     uint32_t underruns() const { return underruns_; }
 
 private:
+#ifdef _WIN32
     void open_direct_sound(HWND window);
     void start_thread();
     static unsigned __stdcall thread_main(void* self);
@@ -83,6 +88,9 @@ private:
     void service();
     void service_silent();
     void fill(uint32_t offset, uint32_t bytes);
+#else
+    void silent_loop();
+#endif
     void report_once(const std::string& key, const char* what);
 
     const GameData& data_;
@@ -92,6 +100,7 @@ private:
     std::map<std::string, bool> reported_;
     SoundHandle music_ = 0;
 
+#ifdef _WIN32
     ComPtr<IDirectSound8> ds_;
     ComPtr<IDirectSoundBuffer> primary_;
     ComPtr<IDirectSoundBuffer> buffer_;
@@ -103,6 +112,13 @@ private:
     HANDLE thread_ = nullptr;
     LARGE_INTEGER silent_start_ = {}, qpc_freq_ = {};
     uint64_t silent_frames_ = 0;
+#else
+    uint32_t device_ = 0;        // SDL_AudioDeviceID, 0: keine Ausgabe
+    uint32_t device_frames_ = 0;  // Puffergröße des Geräts in Frames
+    std::thread silent_thread_;   // ohne Gerät: mischt im Takt der Uhr weiter
+    std::atomic<bool> stop_{false};
+    static void sdl_callback(void* self, uint8_t* stream, int bytes);
+#endif
     std::atomic<bool> output_{false};
     std::atomic<uint64_t> frames_written_{0};
     std::atomic<uint32_t> underruns_{0};

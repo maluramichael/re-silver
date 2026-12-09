@@ -1,8 +1,8 @@
 #pragma once
-#include <windows.h>
-
 #include <string>
 #include <vector>
+
+#include "platform/os.h"
 
 namespace silver {
 
@@ -16,10 +16,15 @@ enum class WindowMode { Windowed, Borderless, Exclusive };
 // vorgemerkt, nie angewendet (re-playbook Abschnitt 18). Testläufe dürfen niemandem Bildschirm, Maus oder Ton nehmen.
 bool background_mode();
 
+// Fehlermeldung für den Nutzer (Windows: MessageBox, macOS: SDL-Meldungsfenster, sonst stderr). Nur für Läufe mit Aufsicht.
+void show_error_box(const char* title, const char* text);
+
+#ifdef _WIN32
 // Zeichnet s in einen DC der Größe dst_w x dst_h: mittig per fit_view (gfx/viewport.h), Ränder schwarz oder
 // unscharf (scratch hält das Randbild). Von Window::present benutzt, im Test mit einem Speicher-DC.
 void present_surface(HDC dc, int dst_w, int dst_h, const Surface& s, bool integer, bool blur,
                      std::vector<uint32_t>& scratch);
+#endif
 
 // Hauptfenster mit Nachrichtenschleife, Tasten- und Mauszustand. Zeigt einen Surface per GDI (StretchDIBits, auf
 // jedem XP vorhanden): mittig, Seitenverhältnis bleibt, auf Wunsch ganzzahlig vergrößert (gfx/viewport.h), Ränder
@@ -91,8 +96,13 @@ public:
     void set_escape_closes(bool on) { escape_closes_ = on; }
 
 private:
+#ifdef _WIN32
     static LRESULT CALLBACK window_proc(HWND, UINT, WPARAM, LPARAM);
     LRESULT handle_message(UINT, WPARAM, LPARAM);
+#else
+    void handle_event(const void* sdl_event);  // SDL_Event, window_sdl.cpp
+    void apply_cursor();
+#endif
     void place(DWORD style, int x, int y, int w, int h);
     void enter_exclusive();
     void restore_display();
@@ -100,6 +110,13 @@ private:
     void update_clip();
 
     HWND hwnd_ = nullptr;
+#ifndef _WIN32
+    void* renderer_ = nullptr;  // SDL_Renderer*
+    void* texture_ = nullptr;   // SDL_Texture*, Bildspeicher des gezeigten Bildes
+    void* backdrop_tex_ = nullptr;
+    int texture_w_ = 0, texture_h_ = 0;
+    int backdrop_w_ = 0, backdrop_h_ = 0;
+#endif
     int width_ = 0;
     int height_ = 0;
     bool closed_ = false;

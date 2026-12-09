@@ -1,7 +1,5 @@
 #include "assets/game_data.h"
 
-#include <windows.h>
-
 #include <algorithm>
 #include <cctype>
 
@@ -16,21 +14,15 @@ std::string lower(std::string s) {
 }
 
 void walk(const std::string& dir, const std::string& ext, std::vector<std::string>& out) {
-    WIN32_FIND_DATAA fd;
-    HANDLE h = FindFirstFileA(path_join(dir, "*").c_str(), &fd);
-    if (h == INVALID_HANDLE_VALUE) return;
-    do {
-        std::string name = fd.cFileName;
-        if (name == "." || name == "..") continue;
-        std::string full = path_join(dir, name);
-        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+    for (const DirEntry& e : list_directory(dir)) {
+        const std::string full = path_join(dir, e.name);
+        if (e.is_directory) {
             walk(full, ext, out);
         } else {
-            size_t dot = name.find_last_of('.');
-            if (dot != std::string::npos && lower(name.substr(dot + 1)) == ext) out.push_back(full);
+            size_t dot = e.name.find_last_of('.');
+            if (dot != std::string::npos && lower(e.name.substr(dot + 1)) == ext) out.push_back(full);
         }
-    } while (FindNextFileA(h, &fd));
-    FindClose(h);
+    }
 }
 
 }  // namespace
@@ -51,24 +43,26 @@ std::string GameData::room_pak(const std::string& room) const {
     return all.empty() ? main : all.front();
 }
 
+std::string GameData::variant_pak_path(const std::string& room, int variant) const {
+    return path("levels/" + room + "/rep" + std::to_string(variant) + ".pak");
+}
+
+bool GameData::has_variant(const std::string& room, int variant) const {
+    return variant > 0 && file_exists(variant_pak_path(room, variant));
+}
+
 std::string GameData::room_variant_pak(const std::string& room, int variant) const {
-    if (variant > 0) {
-        const std::string rep = path("levels/" + room + "/rep" + std::to_string(variant) + ".pak");
-        if (file_exists(rep)) return rep;
-    }
-    return room_pak(room);
+    return has_variant(room, variant) ? variant_pak_path(room, variant) : room_pak(room);
 }
 
 std::vector<std::string> GameData::room_paks(const std::string& room) const {
     std::vector<std::string> out;
     const std::string dir = path("levels/" + room);
-    WIN32_FIND_DATAA fd;
-    HANDLE h = FindFirstFileA(path_join(dir, "*.pak").c_str(), &fd);
-    if (h == INVALID_HANDLE_VALUE) return out;
-    do {
-        if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) out.push_back(path_join(dir, fd.cFileName));
-    } while (FindNextFileA(h, &fd));
-    FindClose(h);
+    for (const DirEntry& e : list_directory(dir)) {
+        const size_t dot = e.name.find_last_of('.');
+        if (!e.is_directory && dot != std::string::npos && lower(e.name.substr(dot + 1)) == "pak")
+            out.push_back(path_join(dir, e.name));
+    }
     std::sort(out.begin(), out.end());
     return out;
 }
