@@ -269,7 +269,7 @@ std::string format_settings(const Settings& s) {
     o << "entwicklerreiter=" << yn(s.developer_tabs) << "\r\n";
     o << "[steuerung]\r\n";
     o << "steuerung=" << (s.controls == Settings::ControlScheme::Modern ? "modern" : "klassisch") << "\r\n";
-    o << "; menuetaste: Taste des internen Menüs (F1 bis F12, Insert, Home, End, Pause, Backquote)\r\n";
+    o << "; menuetaste: Taste des internen Menüs (F4, F9 bis F12, Insert, Home, End, Pause)\r\n";
     o << "menuetaste=" << key_name(s.menu_key) << "\r\n";
     o << "[anzeige]\r\n";
     o << "; fenster_faktor=0: größter Faktor, der auf den Bildschirm passt. Alt+Enter schaltet das Vollbild um.\r\n";

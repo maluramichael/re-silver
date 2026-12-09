@@ -369,7 +369,7 @@ SILVER_TEST(settings_ini) {
     s.output_width = 1920, s.output_height = 1080;
     s.aspect = Settings::Aspect::Wide16x9;
     s.filter = Settings::Filter::Smooth;
-    s.menu_key = 0x74, s.developer_tabs = true;  // internes Menü: F5, Entwicklerreiter (tests/test_internal_menu.cpp)
+    s.menu_key = 0x73, s.developer_tabs = true;  // internes Menü: F4, Entwicklerreiter (tests/test_internal_menu.cpp)
     std::vector<std::string> w;
     const Settings r = parse_settings(format_settings(s), &w);
     check(r == s && w.empty(), "silver.ini schreiben und lesen ergibt dieselben Werte");

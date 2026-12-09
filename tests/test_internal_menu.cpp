@@ -30,7 +30,7 @@ using re::menu::Kind;
 using re::menu::Menu;
 using re::menu::Nav;
 
-constexpr int kF5 = 0x74, kF10 = 0x79, kKeyA = 0x41, kKeyE = 0x45, kKeyQ = 0x51;
+constexpr int kF4 = 0x73, kF10 = 0x79, kKeyA = 0x41, kKeyE = 0x45, kKeyQ = 0x51;
 
 Menu fresh_menu() {
     return Menu(settings_menu_entries(), settings_menu_hooks());
@@ -79,7 +79,7 @@ Settings odd_settings() {  // alles anders als die Vorgaben, auch Felder, die da
     odd.brightness = 35, odd.menu_auto_close = true, odd.energy_always = false, odd.auto_change_weapons = false;
     odd.dialogue = Settings::Dialogue::Speech, odd.left_hand_mouse = true;
     odd.sfx_volume = 0, odd.music_volume = 35, odd.speech_volume = 80;
-    odd.save_anywhere = false, odd.controls = Settings::ControlScheme::Modern, odd.menu_key = kF5;
+    odd.save_anywhere = false, odd.controls = Settings::ControlScheme::Modern, odd.menu_key = kF4;
     odd.fullscreen = true, odd.integer_scaling = false, odd.blur_borders = false;
     odd.window_scale = 3, odd.original_mode = true, odd.skip_intro = false, odd.developer_tabs = true;
     return odd;
@@ -250,14 +250,16 @@ SILVER_TEST(menu_key_ini) {
         s.menu_key = vk;
         if (parse_settings(format_settings(s)).menu_key != vk) broken += " " + key_name(vk);
     }
-    check(broken.empty() && menu_key_choices().size() == 17, "jede wählbare Taste übersteht silver.ini:" + broken);
+    check(broken.empty() && menu_key_choices().size() == 9, "jede wählbare Taste übersteht silver.ini:" + broken);
     std::string names;
     for (int vk = 1; vk < 256; ++vk) {
         const std::string n = key_name(vk);
         if (n.empty() ? key_code(std::to_string(vk)) != -1 : key_code(n) != vk) names += " " + std::to_string(vk);
     }
-    check(names.empty() && key_code("f5") == kF5,
+    check(names.empty() && key_code("f4") == kF4,
           "Name und Code gehören zusammen, ohne Groß-/Kleinschreibung:" + names);
+    check(key_name(0x70).empty() && key_name(0x72).empty() && key_name(0x74).empty() && key_name(0x77).empty(),
+          "F1 bis F3 (Kugelwahl) und F5 bis F8 (Schüsse) gehören im klassischen Schema dem Spiel, keine Menütaste");
     check(key_code("F13") == -1 && key_code("Esc") == -1 && key_code("") == -1, "Esc und F13 sind keine Menütaste");
     std::vector<std::string> warnings;
     const Settings bad = parse_settings("[steuerung]\nmenuetaste=Escape\nentwicklerreiter=ja\n", &warnings);
@@ -333,13 +335,13 @@ SILVER_TEST(menu_input_bind_key) {
     r = run.press(kF10);
     check(run.open() && !r.settings_changed, "beim Binden schließt die Menütaste nicht, sie wird gebunden");
     run.press(ui::kKeyReturn);
-    r = run.press(kF5);
-    check(r.settings_changed && run.settings.menu_key == kF5, "F5 gebunden, sofort in Settings");
+    r = run.press(kF4);
+    check(r.settings_changed && run.settings.menu_key == kF4, "F4 gebunden, sofort in Settings");
     run.press(kF10);
     check(run.open(), "die alte Taste tut nichts mehr");
-    run.press(kF5);
+    run.press(kF4);
     check(!run.open(), "die neue schließt");
-    run.press(kF5);
+    run.press(kF4);
     check(run.open(), "und öffnet");
 }
 

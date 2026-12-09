@@ -23,9 +23,9 @@ Stand 09.12.2026. `re-silver-launcher.exe` (Quelle `launcher/`) ist das Fenster,
 | Graphics | Window mode (Fenster, randlos, Vollbild mit Moduswechsel) | `fullscreen`, `fullscreen_exclusive` |
 | Graphics | Window size, whole-number scaling, blurred borders | `window_scale`, `integer_scaling`, `blur_borders` |
 | Controls | Classic oder Modern | `steuerung` |
-| Controls | Menu key (Auswahlfeld: F1 bis F12, Insert, Home, End, Pause, Backquote) | `menuetaste` in silver.ini, Vorgabe F10: Taste des internen Menüs im Spiel (`docs/module-ablauf.md`, Abschnitt Internes Menü); Esc bleibt das Spielmenü des Originals. Die Liste ist genau die Menge, die das Menü selbst beim Binden annimmt, eine dort gebundene Taste geht also nie beim Speichern verloren |
+| Controls | Menu key (Auswahlfeld: F4, F9 bis F12, Insert, Home, End, Pause) | `menuetaste` in silver.ini, Vorgabe F10: Taste des internen Menüs im Spiel (`docs/module-ablauf.md`, Abschnitt Internes Menü); Esc bleibt das Spielmenü des Originals. Die Liste ist genau die Menge, die das Menü selbst beim Binden annimmt, eine dort gebundene Taste geht also nie beim Speichern verloren |
 | Sound | Effects, Music, Speech | Lautstärken 0 bis 100 |
-| Developer | Developer tabs in the in-game menu | `entwicklerreiter` in silver.ini: der Reiter Developer im internen Menü (Kampfbot, Autopilot); nie im Original-Modus, auch mit Haken nicht |
+| Developer | Developer tabs in the in-game menu | `entwicklerreiter` in silver.ini: der Reiter Dev im internen Menü (Kampfbot, Autopilot); nie im Original-Modus, auch mit Haken nicht |
 | Developer | Haken | `-combat-bot`, `-autopilot`, `-mute`, `-background`, `-headless` |
 | Developer | Eingabe und Aufnahme | `-input`, `-shot`, `-shot-at`, `-quit`, `-shot-tick`, `-quit-tick`, `-speed`, `-scale`, `-controls` |
 | Developer | Zusehen | `-showcase`, `-showcase-sound`, `-showcase-hold`, `-showcase-window` (x,y,b,h), `-showcase-speed`: der Durchspiel-Lauf im Fenster (`docs/durchspielen.md`). Mit `-showcase` gehen nur Spielordner, `-mute` und diese Schalter mit |
