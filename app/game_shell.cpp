@@ -1,8 +1,8 @@
 #include "game_shell.h"
 
-#include "platform/os.h"
 #include "platform/args.h"
 #include "platform/clock.h"
+#include "platform/os.h"
 
 #include <algorithm>
 #include <cctype>

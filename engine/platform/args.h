@@ -1,6 +1,6 @@
 #pragma once
-// Kommandozeile und Umgebung des Prozesses ohne Windows-Kopf. Windows: __argc/__argv der CRT (kein Neuaufbau aus WinMain nötig);
-// sonst setzt main() sie mit set_process_args.
+// Kommandozeile und Umgebung des Prozesses ohne Windows-Kopf. Windows: __argc/__argv der CRT (kein Neuaufbau aus
+// WinMain nötig); sonst setzt main() sie mit set_process_args.
 namespace silver {
 
 int process_argc();

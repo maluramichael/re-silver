@@ -127,7 +127,6 @@ AudioDevice::~AudioDevice() {
              unsigned(underruns_), static_cast<unsigned long long>(mixer_.clipped()));
 }
 
-
 unsigned __stdcall AudioDevice::thread_main(void* self) {
     static_cast<AudioDevice*>(self)->run();
     return 0;

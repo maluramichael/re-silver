@@ -1,8 +1,8 @@
 #include "ui_views.h"
 
-#include "platform/os.h"
 #include "platform/args.h"
 #include "platform/clock.h"
+#include "platform/os.h"
 
 #include <cctype>
 #include <cstdio>

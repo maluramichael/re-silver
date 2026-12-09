@@ -10,8 +10,8 @@
 #include "assets/script.h"
 #include "audio/audio_device.h"
 #include "core/log.h"
-#include "platform/clock.h"
 #include "gfx/surface.h"
+#include "platform/clock.h"
 #include "video/room_anim.h"
 #include "video/video_audio.h"
 

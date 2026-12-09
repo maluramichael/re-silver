@@ -13,9 +13,9 @@
 // Ohne -data: Verzeichnis der Exe. Ohne Ansicht: Titelbild levels/menu.raw.
 // Tasten: bei -room blättert Bild auf/ab durch alle Räume, Pfeile scrollen, Tab schaltet die Überlagerung der
 // Raumdaten weiter (app/room_overlay.h); bei -model drehen die Pfeiltasten das Modell. Esc beendet.
-#include "platform/os.h"
 #include "platform/args.h"
 #include "platform/clock.h"
+#include "platform/os.h"
 
 #include <cstdio>
 #include <cstdlib>

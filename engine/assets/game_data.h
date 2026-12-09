@@ -23,7 +23,8 @@ public:
     // Raumarchiv einer Raumvariante: 0 = room_pak(room), n > 0 = levels/gebiet/raum/rep<n>.pak (Raumfeld +4, Wort 1
     // des Raumsatzes in levels.sct; belegt: alle 38 Werte n > 0 aus den Skripten treffen ein vorhandenes rep<n>.pak,
     // docs/module-funktionen.md). Fehlt rep<n>.pak, das Hauptarchiv.
-    // Gibt es rep<variant>.pak im Raumordner (variant > 0)? Dann ist es die Variante, auch wenn der Raum sonst keine PAK hat.
+    // Gibt es rep<variant>.pak im Raumordner (variant > 0)? Dann ist es die Variante, auch wenn der Raum sonst keine
+    // PAK hat.
     bool has_variant(const std::string& room, int variant) const;
     std::string variant_pak_path(const std::string& room, int variant) const;
     std::string room_variant_pak(const std::string& room, int variant) const;

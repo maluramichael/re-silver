@@ -1,7 +1,7 @@
 #include "nav_view.h"
 
-#include "platform/os.h"
 #include "platform/clock.h"
+#include "platform/os.h"
 
 #include <algorithm>
 #include <cmath>
