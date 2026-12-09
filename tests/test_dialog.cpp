@@ -158,7 +158,7 @@ int run_until(GameSession& s, int max, F cond) {
 
 // Kürzel der Figuren aus chars/charstat.sct (tricode_names_pp).
 SILVER_TEST_DATA(dialog_codes) {
-    GameData data(game_dir);
+    const GameData data(game_dir);
     const DialogCodes c = load_dialog_codes(data);
     std::printf("     %zu Kürzel in charstat.sct\n", c.entries.size());
     check(c.entries.size() >= 120, fmt("charstat.sct: %.0f Kürzel (Paare Kürzel, Name)", double(c.entries.size())));
@@ -177,7 +177,7 @@ SILVER_TEST_DATA(dialog_codes) {
 // global.eng); alle gefundenen lassen sich mit dem DialogRunner starten. Dazu die Klickdialoge (Ereignisname aus
 // zwei Kürzeln) und die Auslöser aus 264/268.
 SILVER_TEST_DATA(dialog_script_events) {
-    GameData data(game_dir);
+    const GameData data(game_dir);
     std::map<std::string, Dialog> engs;
     const std::vector<std::string> rooms = list_rooms(data);
     const std::vector<CallSite> calls = dialog_calls(data, rooms, engs);
@@ -291,7 +291,7 @@ SILVER_TEST_DATA(dialog_script_events) {
 // gno/boilintr act1: Skript 6 startet nach 100 Takten S_DvdJan (Hauswart), BREAK1 hält an, der Hauswart spielt
 // "jangive", gibt den Schlüssel (Platzhalter), resume_conversation, Dialog endet, David geht durch Ausgang 0.
 SILVER_TEST_DATA(dialog_boilintr) {
-    GameData data(game_dir);
+    const GameData data(game_dir);
     RecordAudio audio;
     RecordDialog rec;
     GameSession::Sinks sinks;
@@ -366,7 +366,7 @@ SILVER_TEST_DATA(dialog_boilintr) {
 // verdante/burntedg: Klick auf den Bürgermeister (NMAYOR) startet DVDMAY:NULL; nach dem Gespräch setzt das Skript
 // seinen Auslöser auf "act2" (268), dazu gibt es kein Ereignis: er spricht nicht mehr.
 SILVER_TEST_DATA(dialog_click_mayor) {
-    GameData data(game_dir);
+    const GameData data(game_dir);
     RecordDialog rec;
     GameSession::Sinks sinks;
     sinks.dialog = &rec;
@@ -413,7 +413,7 @@ SILVER_TEST_DATA(dialog_click_mayor) {
 // Der Chronist (gno/liblink, mit create_enemy angelegt) lässt sich ansprechen: DVDCHR mit dem Thema aus
 // chronicler_variation (Funktion 269), beim nächsten Gespräch das nächste (110).
 SILVER_TEST_DATA(dialog_chronicler) {
-    GameData data(game_dir);
+    const GameData data(game_dir);
     RecordDialog rec;
     GameSession::Sinks sinks;
     sinks.dialog = &rec;
@@ -450,7 +450,7 @@ SILVER_TEST_DATA(dialog_chronicler) {
 // Gefährtenwahl, danach 258(0)), im Lager haven/h_camptp stehen sie an ihrem Platz aus valid_hero_list_p, und wer dort
 // angesprochen wird, kommt wieder mit.
 SILVER_TEST_DATA(dialog_companions_return_to_camp) {
-    GameData data(game_dir);
+    const GameData data(game_dir);
     GameSession s(data);
     s.start_in("verdante/vivhouse");
     const int32_t sek = s.add_hero("hsekune");
@@ -507,7 +507,7 @@ SILVER_TEST_DATA(dialog_companions_return_to_camp) {
 // rain/rayalley: Klick auf den alten Dorfbewohner (noldvill), Dialog DVDVOM endet mit der Frage ?VOMBUY. Antwort
 // geht über Funktion 74 an das Skript.
 SILVER_TEST_DATA(dialog_question) {
-    GameData data(game_dir);
+    const GameData data(game_dir);
     for (int yes = 1; yes >= 0; --yes) {
         RecordDialog rec;
         GameSession::Sinks sinks;
@@ -544,7 +544,7 @@ SILVER_TEST_DATA(dialog_question) {
 
 // Mauszeiger und Klick: ClassicInput findet den Bürgermeister unter der Maus (Mund-Zeiger) und schickt Talk.
 SILVER_TEST_DATA(dialog_input) {
-    GameData data(game_dir);
+    const GameData data(game_dir);
     GameSession s(data);
     s.start_in("verdante/burntedg");
     const Actor* mayor = find_id(s, "NMAYOR");
@@ -566,7 +566,7 @@ SILVER_TEST_DATA(dialog_input) {
 
 // Gefährtenwahl ('+', verdante/vivhouse S_VIVJOI) und Händler ('$', haven/h_orout B_SELECT:ALL) im Ablauf der Logik.
 SILVER_TEST_DATA(dialog_choose_and_trade) {
-    GameData data(game_dir);
+    const GameData data(game_dir);
     GameSession s(data);
     s.start_in("verdante/vivhouse");
     const int32_t sek = s.add_hero("hsekune");
@@ -612,7 +612,7 @@ SILVER_TEST_DATA(dialog_choose_and_trade) {
 // Einstellung Dialog (Text, Sprache, beides): ohne Sprache wird keine Stimme angefordert und die Zeile hat keine
 // Sprechdauer (Weiterschalten nur per Klick); mit Sprache wie im Test dialog_boilintr.
 SILVER_TEST_DATA(dialog_speech_setting) {
-    GameData data(game_dir);
+    const GameData data(game_dir);
     for (const bool speech : {true, false}) {
         RecordAudio audio;
         RecordDialog rec;

@@ -269,7 +269,7 @@ int run() {
 
 }  // namespace
 
-int run_app() {
+static int run_app() {
     try {
         return run();
     } catch (const std::exception& e) {

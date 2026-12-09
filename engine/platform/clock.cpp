@@ -16,7 +16,7 @@ uint32_t tick_ms() {
 }
 
 double now_seconds() {
-    static LARGE_INTEGER freq = [] {
+    static const LARGE_INTEGER freq = [] {
         LARGE_INTEGER f;
         QueryPerformanceFrequency(&f);
         return f;
