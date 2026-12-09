@@ -59,6 +59,7 @@
   "dialog_input",
   "dialog_question",
   "dialog_script_events",
+  "dialog_speech_setting",
   "dialogs",
   "display_alt_enter",
   "display_background_never_foreground",
