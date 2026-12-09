@@ -33,18 +33,17 @@ float dist_xz(const Vec3& a, const Vec3& b) {
 }
 
 // Sitzplätze der Exe (0x6b7e5c, 0x6b7e68, 0x6b7e74).
-const Vec3 kPerch0{-10685, 601, 2784}, kPerch1{-10030, 601, 989}, kPerch2{-10185, 601, 4470};
+const Vec3 perch0{-10685, 601, 2784}, perch1{-10030, 601, 989}, perch2{-10185, 601, 4470};
 
 // spires/window bis zum Ende des Auftritts; David unverwundbar. Liefert das Handle von dragade, 0 bei Misserfolg.
 struct Window {
     GameSession s;
     Autopilot pilot;
-    CombatSystem* cs = nullptr;
+    CombatSystem* cs;
     int32_t h = 0, david = 0;
-    explicit Window(const GameData& data) : s(data) {
+    explicit Window(const GameData& data) : s(data), cs(s.combat()) {
         s.start_in("spires/window", -1, 1);
-        cs = s.combat();
-        for (int i = 0; i < 6000 && !(h && state() >= 24); ++i) {
+        for (int i = 0; i < 6000 && (!h || state() < 24); ++i) {
             pilot.step(s);
             s.tick();
             for (const auto& kv : s.actors())
@@ -69,11 +68,11 @@ struct Window {
 
 // Sturzflug, Feuerkugel und der Schlag nach dem sechsten Flug (Exe 0x4533a0, Zustände 5 bis 15 und 23 bis 30).
 SILVER_TEST_DATA(combat_dragade_air) {
-    GameData data(game_dir);
+    const GameData data(game_dir);
     Window w(data);
     check(w.h != 0 && w.state() >= 24, "Auftritt vorbei, Zustand " + num(w.state()));
     if (!w.h) return;
-    check(dist_xz(w.boss().position, kPerch0) < 5, "er schwebt auf dem ersten Sitzplatz");
+    check(dist_xz(w.boss().position, perch0) < 5, "er schwebt auf dem ersten Sitzplatz");
     // David steht am Sitzplatz 2, dem Ziel des sechsten Flugs.
     w.s.mutable_actor(w.david)->position = {-9900, 601, 4300};
     std::vector<int32_t> seen;
@@ -81,7 +80,7 @@ SILVER_TEST_DATA(combat_dragade_air) {
     int bolts = 0, hops = 0;
     Vec3 at[8];
     int32_t last = -1;
-    for (int i = 0; i < 12000 && !(std::count(seen.begin(), seen.end(), 27) > 0 && seen.back() == 5); ++i) {
+    for (int i = 0; i < 12000 && (std::count(seen.begin(), seen.end(), 27) == 0 || seen.back() != 5); ++i) {
         w.run(1);
         const int32_t now = w.state();
         if (now == last) continue;
@@ -96,8 +95,8 @@ SILVER_TEST_DATA(combat_dragade_air) {
     check(saw(13) && saw(14) && (saw(29) || saw(30)) && saw(15), "Drehen, Abheben, Sturzflug, Landung");
     check(hops >= 6, "sechs Flüge bis zum Schlag: " + num(hops));
     if (hops >= 2) {
-        check(dist_xz(at[0], kPerch1) < 5, "erster Flug zum Sitzplatz 1");
-        check(dist_xz(at[1], kPerch2) < 5, "zweiter Flug zum Sitzplatz 2 (langer Sturzflug)");
+        check(dist_xz(at[0], perch1) < 5, "erster Flug zum Sitzplatz 1");
+        check(dist_xz(at[1], perch2) < 5, "zweiter Flug zum Sitzplatz 2 (langer Sturzflug)");
     }
     check(saw(30), "langer Sturzflug zwischen den Sitzplätzen 1 und 2");
     check(saw(10) && saw(11) && saw(12) && bolts > 0, "dreht sich zu David und schießt");
@@ -109,7 +108,7 @@ SILVER_TEST_DATA(combat_dragade_air) {
 // Ein Treffer beim Drehen, Zielen oder Schießen: Trefferanimation, dann der Schlag (Zustand 23, 25 bis 28), höchstens
 // alle 500 Takte. Zustand und Sperre stehen im Spielstand (Kampfzustand 17).
 SILVER_TEST_DATA(combat_dragade_hit) {
-    GameData data(game_dir);
+    const GameData data(game_dir);
     Window w(data);
     if (!w.h) return check(false, "dragade angelegt");
     auto hit = [&] {

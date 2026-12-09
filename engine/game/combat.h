@@ -364,6 +364,7 @@ private:
     void apoc_tick();
     void apoc_blast(const Vec3& at, int record, const Actor& boss);
     // dragade im Flug (engine/game/combat_dragade.cpp).
+    struct DragadeStep;
     void dragade_start(Fighter& f, Actor& a);
     void dragade_tick();
     void dragade_slam(const Actor& boss);
