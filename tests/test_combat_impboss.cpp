@@ -27,14 +27,10 @@ std::string num(double v) {
     return buf;
 }
 
-float dist_xz(const Vec3& a, const Vec3& b) {
-    return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z));
-}
-
 constexpr uint32_t kWeak = 116;
 constexpr int32_t kWeakMask = 0x280100;
-const Vec3 kSpawn{-603, -997, -4344};  // d432 in libarea5.sct (Skript 17)
-const Vec3 kFar{-300, -997, -3300};    // ein Platz des Raums gut 1000 von ihm
+const Vec3 spawn_at{-603, -997, -4344};  // d432 in libarea5.sct (Skript 17)
+const Vec3 far_at{-300, -997, -3300};    // ein Platz des Raums gut 1000 von ihm
 
 // gno/libarea5, der Gegner wie Skript 17 ihn anlegt; David unverwundbar und an `david_at`.
 struct Arena {
@@ -47,7 +43,7 @@ struct Arena {
         for (int i = 0; i < 1500 && (i < 450 || s.enemies_paused()); ++i) s.tick();
         david = s.primary_actor()->handle;
         s.vars().set_object_field(david, GameVars::kCharacterStats, 28, 1000000);
-        h = cs->spawn_enemy(119, 0, kSpawn, 0);
+        h = cs->spawn_enemy(119, 0, spawn_at, 0);
         s.mutable_actor(david)->position = david_at;
         s.tick();
     }
@@ -100,7 +96,7 @@ SILVER_TEST_DATA(combat_impboss_data) {
 // Nah bei David: Zustand 2, nach 25 Takten der Stampf (10), die Erdwelle trifft, dann wieder 2.
 SILVER_TEST_DATA(combat_impboss_near) {
     const GameData data(game_dir);
-    Arena w(data, kSpawn + Vec3{0, 0, 300});
+    Arena w(data, spawn_at + Vec3{0, 0, 300});
     check(w.h != 0, "fyimpboss angelegt");
     if (!w.h) return;
     check(w.s.actor(w.h)->handle_id == 1703936, "Figurnummer 1703936 (Skript: is_char_handle_in_level)");
@@ -116,7 +112,7 @@ SILVER_TEST_DATA(combat_impboss_near) {
 // Weit weg: er geht hin, schlägt zu, steht erschöpft und schwach (Animation pfew), stampft nach 150 Takten.
 SILVER_TEST_DATA(combat_impboss_smash) {
     const GameData data(game_dir);
-    Arena w(data, kFar);
+    Arena w(data, far_at);
     check(w.h != 0, "fyimpboss angelegt");
     if (!w.h) return;
     std::vector<int32_t> seen;
@@ -148,7 +144,7 @@ SILVER_TEST_DATA(combat_impboss_smash) {
 // Steht David höher als er: hingehen, 45 Takte, spucken (Zustand 21, 22), die Säurekugel fliegt.
 SILVER_TEST_DATA(combat_impboss_spit) {
     const GameData data(game_dir);
-    Arena w(data, kSpawn + Vec3{0, 0, 300});
+    Arena w(data, spawn_at + Vec3{0, 0, 300});
     check(w.h != 0, "fyimpboss angelegt");
     if (!w.h) return;
     w.s.mutable_actor(w.david)->position.y += 100;
@@ -166,7 +162,7 @@ SILVER_TEST_DATA(combat_impboss_spit) {
 // Spielstand: Zustand und Zähler bleiben, danach läuft er weiter.
 SILVER_TEST_DATA(combat_impboss_save) {
     const GameData data(game_dir);
-    Arena w(data, kFar);
+    Arena w(data, far_at);
     check(w.h != 0, "fyimpboss angelegt");
     if (!w.h) return;
     check(w.until(3, 20) > 0, "er geht los");
