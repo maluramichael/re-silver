@@ -136,6 +136,7 @@ void CombatSystem::attach(GameSession& session) {
     rend_ = {};
     drake_ = {};
     apoc_ = {};
+    dragade_ = {};
     plague_ = {};
     shaman_ = {};
     tarra_ = {};
@@ -414,6 +415,7 @@ void CombatSystem::room_entered() {
     if (rend_.handle && !actor(rend_.handle)) rend_ = {};
     if (drake_.handle && !actor(drake_.handle)) drake_ = {}, thaw();
     if (apoc_.handle && !actor(apoc_.handle)) apoc_ = {};
+    if (dragade_.handle && !actor(dragade_.handle)) dragade_ = {};
     if (plague_.handle && !actor(plague_.handle)) plague_ = {};
     if (shaman_.handle && !actor(shaman_.handle)) shaman_ = {};
     if (tarra_.handle && !actor(tarra_.handle)) tarra_ = {};
@@ -877,6 +879,7 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
         frozen(v) || plague_untouchable(va.handle) || lying(va.handle) || firel_untouchable(va.handle))
         return r;
     if (va.handle == apoc_.handle) apoc_.hit = true;  // bricht den laufenden Angriff ab
+    if (va.handle == dragade_.handle) dragade_.hit = true;
     r.valid = true;
     // Figuren ohne Werte (unsichtbare Gegner) bekommen 1 Lebenspunkt, damit sie besiegbar sind (eigene Regel aus
     // game/damage.h).
@@ -923,7 +926,7 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
         return r;
     }
     if (va.handle == plague_.handle && code >= 20) return r;  // Merker 0x10000
-    if (tarra_steady(va.handle) || firel_steady(va.handle)) return r;
+    if (tarra_steady(va.handle) || firel_steady(va.handle) || dragade_steady(va.handle)) return r;
     if (rend) {
         if (!animate || !rend_stunned(va.handle) || code >= 20) return r;
         rend_.flinched = true;  // beendet die Betäubung
@@ -1137,6 +1140,7 @@ void CombatSystem::tick() {
     ice_dragon_tick();
     drake_tick();
     apoc_tick();
+    dragade_tick();
     plague_tick();
     shaman_tick();
     tarra_tick();

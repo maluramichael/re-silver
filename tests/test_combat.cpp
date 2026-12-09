@@ -946,7 +946,9 @@ SILVER_TEST_DATA(combat_dragade_descends) {
     check(ticks > 600 && !a.cs->intro_running(), fmt("Auftritt nach %.0f Takten vorbei", ticks));
     check(std::find(states.begin(), states.end(), 4) != states.end(), "Zustand 4 gemeldet");
     check(std::fabs(a.s.actor(h)->position.y - ground) < 1, "wieder unten");
-    check(a.s.input_system() == 1 && a.cs->fighter(h)->ai, "Spieler führt, KI an");
+    int32_t after = 0;
+    a.cs->script_call(101, ask, 2, after);
+    check(a.s.input_system() == 1 && after == 24, "Spieler führt, danach 200 Takte Pause (Zustand 24)");
 }
 
 // 209: ein Geschoss jenseits der Schwelle; 287: Kamerafahrt mit festem Tempo, bis das Ziel im Fenster liegt.

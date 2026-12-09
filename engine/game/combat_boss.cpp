@@ -12,7 +12,7 @@
 //      Todesbild und verlässt den Raum (Zustände 0x18 bis 0x1a), darauf wartet das Skript auch.
 //   16 dragade (0x4533a0): 1200 über seinem Platz, 600 Takte je 2 herab, Landung, Eingabe 2, Feuer, Abheben,
 //      Feueratem auf fjag, Eingabe 1.
-// Die Luftangriffe von apocalypse führt combat_apoc.cpp. Nicht gebaut: die Flugangriffe von dragade und die
+// Die Luftangriffe von apocalypse führt combat_apoc.cpp, den Kampf von dragade combat_dragade.cpp. Nicht gebaut: die
 // eigenen Angriffe und der Tod von angus (er bewacht in der Exe die Tür, 0x455590, Todesrückruf 0x4555e0). Den
 // Kampf des Eisdrachen führt combat_drake.cpp.
 #include <algorithm>
@@ -40,7 +40,7 @@ struct BossStep {
         Input,   // a: set_input_system
         Breath,  // a: Platz; bei Bild 32 stirbt fjag (Geschoss 0x2d)
         Freeze,  // der nächste Gefährte vereist
-        End,
+        End,     // a: 1 = dragade, combat_dragade.cpp führt ihn weiter
     };
     Op op;
     int32_t a = 0;
@@ -101,23 +101,15 @@ const S kApocalypseSecondLife[] = {
 };
 
 const S kDragadeEntry[] = {
-    {S::Rise, 1200},
-    {S::State, 1},
-    {S::Sink, 600},
-    {S::State, 2},
-    {S::Anim, kAnimLand},
-    {S::State, 6},
-    {S::Talked},
-    {S::Input, 2},
-    {S::State, 3},
-    {S::Anim, kAnimFire},
-    {S::State, 4},
-    {S::Anim, kAnimTakeOff},
-    {S::State, 7},
-    {S::Breath, kAnimAirFire},
-    {S::State, 8},
-    {S::Input, 1},
-    {S::End},
+    {S::Rise, 1200},      {S::State, 1},
+    {S::Sink, 600},       {S::State, 2},
+    {S::Anim, kAnimLand}, {S::State, 6},
+    {S::Talked},          {S::Input, 2},
+    {S::State, 3},        {S::Anim, kAnimFire},
+    {S::State, 4},        {S::Anim, kAnimTakeOff},
+    {S::State, 7},        {S::Breath, kAnimAirFire},
+    {S::State, 8},        {S::Input, 1},
+    {S::End, 1},
 };
 
 const S kIceDragonEntry[] = {
@@ -195,7 +187,7 @@ bool CombatSystem::boss_released(Fighter& f, Actor& a) {
     const int kind = boss_kind(f);
     if (!kind || a.dead) return false;
     if (boss_.handle != a.handle) {
-        if (f.ai) return false;  // schon frei: kein zweiter Auftritt
+        if (f.ai || dragade_.handle == a.handle) return false;  // schon frei: kein zweiter Auftritt
         boss_start(f, a, kind == kAiApocalypse ? kApocalypseEntry : kDragadeEntry);
     }
     return true;
@@ -243,6 +235,10 @@ bool CombatSystem::boss_state(const Fighter& f, const Actor& a, int32_t& state) 
     }
     if (f.behaviour == kAiIceDragon) {
         state = drake_.handle == a.handle ? drake_.state : 0;
+        return true;
+    }
+    if (dragade_.handle == a.handle) {
+        state = dragade_.state;
         return true;
     }
     if (boss_kind(f) != kAiDragade) return false;
@@ -348,6 +344,8 @@ void CombatSystem::boss_tick() {
                     drake_.state = 4, drake_.count = 0;  // eigene KI ab hier
                 else if (boss_kind(*f) == kAiApocalypse)
                     apoc_start(*f, *a, f->second_life);
+                else if (st.a == 1)
+                    dragade_start(*f, *a);  // End mit 1: combat_dragade.cpp führt ihn weiter
                 else
                     f->ai = true;
                 log_line("Takt %lld: Auftritt des Endgegners vorbei", (long long)s_->tick_);

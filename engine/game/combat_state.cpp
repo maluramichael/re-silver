@@ -15,7 +15,7 @@ namespace {
 
 // 2: zweites Leben, 3: angehaltene Gegner (201), 4: Feuerdämon bleibt am Platz, 5: Liste aus, 6: Feuerdämon kämpft, 133
 // läuft
-constexpr uint32_t kCombatStateVersion = 16;  // 7: Fighter::behaviour, 8: Geschosse, Schussziel, 9: Sprünge
+constexpr uint32_t kCombatStateVersion = 17;  // 7: Fighter::behaviour, 8: Geschosse, Schussziel, 9: Sprünge
 
 class Out {
 public:
@@ -176,6 +176,10 @@ void CombatSystem::write_state(std::vector<uint8_t>& out) const {
         o.u32(uint32_t(list->size()));
         for (const Vec3& v : *list) o.f32(v.x), o.f32(v.y), o.f32(v.z);
     }
+    // Fassung 17: dragade im Flug.
+    const DragadeRun& g17 = dragade_;
+    for (const int32_t v : {g17.handle, g17.state, g17.count, g17.wait, g17.cool, g17.perch}) o.i32(v);
+    o.f32(g17.speed), o.f32(g17.last), o.f32(g17.goal.x), o.f32(g17.goal.y), o.f32(g17.goal.z), o.b(g17.hit);
 }
 
 void CombatSystem::read_state(ByteView view, bool apply) {
@@ -340,6 +344,17 @@ void CombatSystem::read_state(ByteView view, bool apply) {
             for (Vec3& v : *list) v.x = in.f32(), v.y = in.f32(), v.z = in.f32();
         }
     }
+    DragadeRun dragade;
+    if (version >= 17) {
+        for (int32_t* v :
+             {&dragade.handle, &dragade.state, &dragade.count, &dragade.wait, &dragade.cool, &dragade.perch})
+            *v = in.i32();
+        dragade.speed = in.f32(), dragade.last = in.f32();
+        dragade.goal.x = in.f32(), dragade.goal.y = in.f32(), dragade.goal.z = in.f32();
+        dragade.hit = in.b();
+        if (dragade.perch < -1 || dragade.perch > 3 || dragade.count < 0 || dragade.wait < 0)
+            throw std::runtime_error("Kampf im Spielstand: dragade außerhalb seiner Grenzen");
+    }
     if (in.remaining() != 0) throw std::runtime_error("Kampf im Spielstand: Daten hinter dem Zustand");
     if (!apply) return;
     rng_ = rng;
@@ -350,6 +365,7 @@ void CombatSystem::read_state(ByteView view, bool apply) {
     rend_ = r;
     drake_ = drake;
     apoc_ = apoc;
+    dragade_ = dragade;
     plague_ = plague;
     shaman_ = shaman;
     tarra_ = tarra;

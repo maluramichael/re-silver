@@ -297,7 +297,7 @@ Auftritte und zweites Leben (Karte 3479, `game/combat_boss.cpp`, je Auftritt ein
 - dragade (`0x4533a0`), belegt: 1200 über seinem Platz, 600 Takte je 2 herab, Landung, nach dem Dialog Eingabe 2, Feuer, Abheben, Feueratem auf fjag (Figurnummer 0x2f0000), Eingabe 1. `get_char_state_value` meldet die Zustände 1, 2, 6, 3, 4, 7, 8; spires/window wartet auf 4. Test `combat_dragade_descends`, dazu `story_boss_dragade`.
 - Animationsplätze (belegt an den Figurenskripten): 38 Tod, 57 Abheben, 58 Landen, 59 Feuer, 131 Feuer aus der Luft; beim Fliegen steht apocalypse im Bild apocfly (`0x6b7f80`).
 
-Vermutet oder vereinfacht: Fluggeschwindigkeit 32 je Takt (der Wert steht in den Bahnen, die Einheit ist angenommen); während eines Auftritts ist der Endgegner unverwundbar (die Exe setzt das Merkbit 0x8000000 nur in Teilen davon); der Feueratem tötet fjag ohne Geschoss; dragade kämpft nach dem Auftritt wie ein gewöhnlicher Gegner. Eine mit `create_char` oder `create_enemy` angelegte Figur mit Vorsilbe `h` tritt der Gruppe bei (s_throne holt Sekune).
+Vermutet oder vereinfacht: Fluggeschwindigkeit 32 je Takt (der Wert steht in den Bahnen, die Einheit ist angenommen); während eines Auftritts ist der Endgegner unverwundbar (die Exe setzt das Merkbit 0x8000000 nur in Teilen davon); der Feueratem tötet fjag ohne Geschoss. Eine mit `create_char` oder `create_enemy` angelegte Figur mit Vorsilbe `h` tritt der Gruppe bei (s_throne holt Sekune).
 
 Dazu die Skriptfunktionen des Finales:
 
@@ -306,7 +306,7 @@ Dazu die Skriptfunktionen des Finales:
 - 209 (`0x478630`): 1, wenn ein Geschoss jenseits der Schwelle ist (Prüfung wie 138); palace/s_throne lässt Silver so ausweichen, viele Räume nutzen es neben 138 als Auslöser. Zauber und Pfeile zählen.
 - 287, 288 (`0x501b60`, `0x501bf0`): Kamerafahrt zu einer Lage bzw. hinter einer Figur her, Höchsttempo in 16.16 Pixeln je Takt, Ende im mittleren Fenster von 240 Pixeln. Ohne die Beschleunigung des Originals. Test `combat_projectile_line_and_pan`.
 
-Ebenfalls offen: die Flugangriffe von dragade (Zustand 5 ff.) und die Kamera, die apocalypse beim zweiten Flug folgt.
+Ebenfalls offen: die Kamera, die apocalypse beim zweiten Flug folgt. Was dragade nach dem Auftritt tut, steht unten ("dragade im Flug").
 
 ### apocalypse in der Luft (Karte 3583)
 
@@ -321,6 +321,22 @@ Umsetzung `engine/game/combat_apoc.cpp`, Zustandsnummern der Exe. Belegt an `0x4
 Vermutet oder vereinfacht: im Kampf am Boden führt ihn die KI der Engine; das Loch ist eine einzige Fläche mit Satz 54 statt der acht Geschosse; Schläge und Loch treffen nur die Heldenliste; Hände 80 neben ihm auf halber Höhe; Drehen sofort.
 
 Nicht gebaut: der Bodenschlag (Zustand 0xd, Effekt `misc` 20, Satz 56; sein Auslöser, Figurenzustand 0x22, ist offen), die Bilder der Löcher und Schläge, der Todesablauf 0x1b bis 0x1d. Spielstand: Kampfzustand 12. Test `combat_apocalypse_air`.
+
+### dragade im Flug (Karte 3583)
+
+Umsetzung `engine/game/combat_dragade.cpp`, Zustandsnummern der Exe (Funktion `0x4533a0`, Sprungtabelle `0x45446c` mit 31 Zuständen, `get_char_state_value` meldet sie). Belegt an der Exe und an den Daten:
+
+- Nach dem Auftritt (Zustand 8, Eingabe 1) wartet er in Zustand 24 gut 200 Takte, dann gilt Zustand 5. Er schwebt (Stehbild `dracofly`, Pfad `0x6b7e8c`) und kennt vier Sitzplätze (`0x6b7e5c`): (-10685, 601, 2784), (-10030, 601, 989), (-10185, 601, 4470), (-8913, 601, 2779); der erste ist sein Platz in spires/window. Der vierte ist nie Ziel.
+- Zustand 5: nach 60 Takten wählt er den Sitz allein aus den ganzzahligen Abständen zu den vier Sitzen (nicht nach David): ist Sitz 0 der nächste, fliegt er zu dem von Sitz 1 und 2, der weiter weg liegt; ist 1 der nächste, zu 2; ist 2 der nächste, zu 1; sonst zu 0. Liegt das Ziel höchstens 300 entfernt, bleibt er und zielt gleich (Zustand 9). Im Spiel pendelt er so zwischen den Sitzen 1 und 2.
+- 13: Drehen zum Ziel, 4 Grad je Takt, genau ab 2 Grad (die Exe rechnet in 1/256 Grad: `0x400`, `0x200`, `0x16800`). 14: Sturzflug, Animation 88 (`drgswoop`) oder zwischen den Sitzen 1 und 2 (der Zielsitz hat Abstand unter 300 zum anderen) Animation 143 (`drgswoo2`), beide 65 Bilder. Die Bewegung kommt aus der Lagespur des Knotens 0 (erschlossen: kein Zustand schreibt die Lage, und die Strecken passen): 30,32 und 55,24 je Bild, zusammen etwa 1940 und 3535; die Sitze liegen 1911 (0 nach 1), 1759 (0 nach 2) und 3484 (1 nach 2) auseinander. 29 und 30 enden bei Bild 27 bzw. 11, 15 wartet das Ende der Animation ab und zählt einen Flug mehr.
+- 9 und 10: Zielen auf David, 2 Grad je Takt, fertig unter 4 Grad. Ist der Flugzähler genau 6 und David höchstens 500 entfernt (`0x49f860`: Kugel um den Punkt mit seiner Höhe), folgt der Schlag, sonst Animation 131 (`drfirair`). 11: bei Bild 32 schießt er aus dem Knoten 8 eine Kugel der Geschossart 45 (Satz 52 in `damage.sct`: Säure, Grundwert Geschoss 20 und Fläche 6, Tempo 35; der Aufruf `0x473ea0` trägt 45 Grad und die Liste 3, gelesen als Zielwahl im Kegel, Deutung vermutet). 12: nach dem Ende wartet er 60 Takte (Zähler) und fliegt weiter.
+- Treffer (`0x454750`, nur in den Zuständen 10 bis 13): ändert sich sein Zähler (Objekt + 0x3c) bei gesetztem Merker 0x10 (Objekt + 0x138), löst das nur aus, wenn die Sperre von 500 Takten abgelaufen ist; dann Animation 21 (`drhitair`), Zustand 23 und der Schlag. In allen anderen Zuständen zuckt er nicht.
+- Schlag (25 bis 28): Animation 64 (`dragslam`, 106 Bilder), bei Bild 69 der Effekt `misc` 29 (`[0x6dacfc] + 0x74`) in der Mitte der Knoten 34 und 38: Säure, Satz 64 (Grundwert Fläche 45, Wörter 5 und 6: 150 und 900), dann Stehbild `dracob` (`0x6b7ea4`), Abheben (Animation 57, Stehbild `dracofly`) und zurück zu 5. In diesen Zuständen zieht er sich (gelesen an `0x453421` und `0x4546c0`) mit höchstens 5 je Takt und Achse zum nächsten der drei ersten Sitze.
+- Tod (Rückruf `0x454540`): Zustände 16 bis 22, Landung (Animation 58), Todesanimation 38, ein Effekt aus `[0x6dacf8] + 0x20`, zuletzt ein Aufruf von `0x48b370` (Deutung als Entfernen vermutet).
+
+Vermutet oder vereinfacht: Der Sturzflug folgt der Wurzelbewegung der Animation, hält aber am Sitz an (die Strecke ist etwas länger als der Abstand); die Wartebedingung in 14 (die Exe läuft nur in den ersten 17 Bildern der Schwebeanimation weiter) fehlt. Die Kugel fliegt gerade auf Davids Brust, aus zwei Dritteln der Körperhöhe statt aus dem Knoten 8, Säure mit dem Bild der Säurekugel. Der Schlag ist ein Rechteck vor ihm (150 zu jeder Seite, 900 lang, nur die Heldenliste), die Deutung der Wörter 5 und 6 und des Einschlagpunkts ist offen; der Satz hat das Element Säure. Die Streuung des Schlags kommt aus dem Takt, nicht aus dem Würfel des Kampfs (eigene Wahl): ein Wurf mehr verschiebt jeden späteren Kampf des Durchspiel-Laufs (docs/durchspielen.md). Im Spielstand gilt Kampfzustand 17 (ältere Stände bleiben lesbar), die Sperre läuft mit.
+
+Nicht gebaut: das Verschieben zum Sitz in den Schlagzuständen (ohne Lagespur der Animation steht er ohnehin still), die Merkbits `0x200000` an der Figur (Zustand 9 bis 14) und `0x800000` am Objekt, ein Gegenstand der Nummer `0x53`, den `0x454680` bei einem Treffer erzeugt (höchstens vier, nur solange `+0x1bc` gesetzt ist; Deutung offen), und der Todesablauf 16 bis 22 (die Engine spielt die Todesanimation 38 gleich). Tests `combat_dragade_air` und `combat_dragade_hit`.
 
 ## Feuerdämon (Karte 3502)
 
@@ -473,8 +489,6 @@ Diese Figur kämpft mit der eigenen KI der Engine.
 | Art | Figur, Funktion | Stand |
 |---|---|---|
 | 3 | `fyimpboss` (gno/libarea5, Typ 119), `0x4570e0` | nicht nachgebaut. Ghidra hat dort keine Funktion angelegt; `dumpbin /disasm /range:0x4570e0,0x457a00` liest sie: Zustand in KI-Block + 0x1ac, Zustände 0 bis 12, 20 bis 22 und 31 mit eigenem Code (Byte-Tabelle `0x457890`, Sprungziele `0x457848`), dazu Hilfsfunktionen ab `0x4578b0`. Nur angelesen. Kein Raum der Durchspiel-Routen legt ihn an. |
-
-Ebenfalls offen: die Luftangriffe von dragade (oben).
 
 Angriffslust (`ai_level`): `chartemp.sct` führt je Gegnertyp die KI-Art, bei einer Art einen Wert und Paare bis -1, dann Verhaltensmodule [Nummer, Wert, Paare, -1] bis -1 (Exe `0x451900`). Die Stufe ist der Wert von Modul 7. Vorher las die Engine das erste Paar mit Schlüssel 7 und bekam bei Art 14 die Sprungwahrscheinlichkeit (40, 50, 100) und bei `fplguebos` 75. Test `gamedata_enemies`.
 

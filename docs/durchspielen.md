@@ -88,6 +88,8 @@ Solange ein Raum zu ist, greift der Testfahrer den nächsten erreichbaren Gegner
 
 Der Kampf-Bot bleibt an Gegnern hängen, die er nicht erreicht (Galerie in spires/steproom, Schützen in rain/cld_rd_3). Die Routen schalten ihn dort ab und zaubern.
 
+Der Lauf hängt am Würfel des Kampfs (`CombatSystem::roll`, ein Strom für alles): ein einziger Wurf mehr in einem früheren Kampf kippt später einen anderen. Gemessen am 09.12.2026 (Karte #3583, dragade): mit der alten KI von dragade (gewöhnlicher Gegner) und n - 1 zusätzlichen Würfen beim Ende des Auftritts in spires/window bleibt der Lauf bei n = 1, 2, 4, 6, 8 grün und fällt bei n = 3, 5, 7 in 23_chains; mit dem Schlag von dragade und einem Wurf mehr fiel er in 25_grabung (David stirbt gegen die Pestgegner). Wer Kampfzahlen ändert, prüft deshalb den ganzen Lauf; der Schlag von dragade würfelt darum nicht mit.
+
 Die Taverne nimmt David das Schwert aus der Hand (`char_remove_magic_and_weapons` in rain/tavern01), die Routen legen es mit `equip 16` wieder an (ob 125 es dort seit dem Bau von selbst zurückgibt, ist nicht geprüft).
 
 ## Behobene Hänger

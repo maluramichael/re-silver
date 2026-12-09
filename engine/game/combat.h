@@ -363,6 +363,11 @@ private:
     void apoc_start(Fighter& f, Actor& a, bool second_life);
     void apoc_tick();
     void apoc_blast(const Vec3& at, int record, const Actor& boss);
+    // dragade im Flug (engine/game/combat_dragade.cpp).
+    void dragade_start(Fighter& f, Actor& a);
+    void dragade_tick();
+    void dragade_slam(const Actor& boss);
+    bool dragade_steady(int32_t handle) const;
     // fn_2 auf einen Endgegner: sein Auftritt beginnt, true wenn es einer ist.
     bool boss_released(Fighter& f, Actor& a);
     // Er stirbt: true, wenn er noch ein Leben hat.
@@ -444,6 +449,14 @@ private:
         bool second = false, hit = false;
     };
     ApocRun apoc_;
+    struct DragadeRun {
+        int32_t handle = 0;                                            // dragade nach dem Auftritt, 0 keiner
+        int32_t state = 0, count = 0, wait = 0, cool = 0, perch = -1;  // Zustand der Exe, Flüge, Wartezähler, Sperre
+        float speed = 0, last = 0;  // Wurzelbewegung je Bild und letztes Bild des Sturzflugs
+        Vec3 goal{};
+        bool hit = false;
+    };
+    DragadeRun dragade_;
     struct PlagueRun {
         int32_t handle = 0;  // Figur mit KI-Art 12, 0 keine
         int32_t state = 0, wave = 0, generator = 0, count = 0;
