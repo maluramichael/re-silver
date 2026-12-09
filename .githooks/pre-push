@@ -1,22 +1,13 @@
 #!/bin/sh
-# 0. common/hooks/re-history (Handbuch 33): keine Merge-Commits, nichts Privates in Texten und Dateien. Liest die
-#    Refs von stdin, prüft sie und startet den Hook mit denselben Refs neu, damit die folgenden Schritte sie lesen können.
-if [ -z "$RE_HISTORY_DONE" ]; then
-  rules="$(cd "$(dirname "$0")" && pwd)/../common/hooks/re-history"
-  if [ ! -f "$rules" ]; then echo "pre-push: $rules fehlt: pwsh -File tools/sync-common.ps1" >&2; exit 1; fi
-  refs=$(cat)
-  printf '%s\n' "$refs" | sh "$rules" push "$1" || exit 1
-  printf '%s\n' "$refs" | RE_HISTORY_DONE=1 sh "$0" "$@"
-  exit $?
-fi
-# Vor jedem Push (also am Ende einer Welle) müssen Fortschritts-Chart und Galerie zum Stand passen und die
-# Codeprüfung bestehen.
+# Vor jedem Push (also am Ende einer Welle) müssen Fortschritts-Chart und Galerie zum Stand passen.
 # Vorlage: re-playbook/templates/.githooks/pre-push (nach re-stta .githooks/pre-push, 8df74ef). HANDBUCH.md Abschnitte
-# 16, 21 und 26. Einschalten je Klon, mit dem absoluten Pfad des Hauptarbeitsbaums, damit auch Worktrees auf altem
-# Stand die Hooks haben:  git config core.hooksPath "<hauptbaum>/.githooks"
+# 16 und 21. Einschalten je Klon, mit dem absoluten Pfad des Hauptarbeitsbaums, damit auch Worktrees auf altem Stand
+# die Hooks haben:  git config core.hooksPath "<hauptbaum>/.githooks"
 # Der lokale Pfad verdeckt den globalen des Benutzers (commit-msg, git lfs): beide Hooks reichen deshalb weiter, und
-# die eigenen Schritte lesen nicht von stdin (dort stehen die Refs für den globalen pre-push).
+# auf stdin stehen die Refs, deshalb liest Schritt 0
+# sie einmal und reicht sie weiter. Die übrigen Schritte lesen nicht von stdin.
 #
+# 0. common/hooks/re-history: keine Merge-Commits, keine privaten Angaben in Commit-Texten (Abschnitt 33).
 # 1. Gibt es einen vollen Testlauf mit Spieldaten (.local/bin/test-results.json ohne übersprungene Fälle), übernimmt
 #    tools/progress.py --record ihn nach progress/results.json und progress/verlauf.csv.
 # 2. tools/progress.py schreibt Chart, docs/progress.md und den README-Block neu (nur aus eingecheckten Dateien).
@@ -24,10 +15,14 @@ fi
 # 4. tools/shots.ps1 -Check: Galerie im README passt zu docs/images/shots.txt, alle Bilder da. Die Bilder selbst
 #    erzeugt tools/shots.ps1 (braucht Spieldaten), das gehört zum Ende jeder Welle, die etwas Sichtbares ändert.
 # 5. tools/check.ps1: Format, Lint der geänderten Dateien, Tests mit AddressSanitizer (Abschnitt 26).
-#    RE_CHECK_SKIP=1 git push überspringt das, nur wenn der Rechner gerade nicht bauen darf.
-#    Solange es den Format-Commit nicht gibt (kein Hash in .git-blame-ignore-revs), schlüge der Schritt "format" an
-#    jeder Datei an. Bis dahin laufen nur tidy und asan, dazu die Prüfung von common/ (die sonst in "format" steckt).
-#    Wer den Format-Commit einträgt, schaltet damit den ganzen Lauf ein; hier ist dann nichts zu ändern.
+# 6. tools/sauber.py --gate: keine Datei schlechter als .sauber-basis.json, neue Dateien sauber (Abschnitt 35,
+#    code/08-pruefungen.md). clang-tidy nur über die geänderten .cpp.
+#    RE_CHECK_SKIP=1 git push überspringt 5 und 6, nur wenn der Rechner gerade nicht bauen darf; die CI prüft 5
+#    trotzdem, 6 nicht (sauber.py läuft nur hier).
+rules="$(cd "$(dirname "$0")" && pwd)/../common/hooks/re-history"
+if [ ! -f "$rules" ]; then echo "pre-push: $rules fehlt: pwsh -File tools/sync-common.ps1" >&2; exit 1; fi
+refs=$(cat)
+printf '%s\n' "$refs" | sh "$rules" push "$1" || exit 1
 cd "$(git rev-parse --show-toplevel)" || exit 1
 if [ -f tools/progress.py ] && grep -q -- '--record' tools/progress.py; then
   uv run --no-project python -I tools/progress.py --record < /dev/null > /dev/null 2>&1 || uv run --no-project python -I tools/progress.py < /dev/null > /dev/null
@@ -44,13 +39,24 @@ if [ -f tools/shots.ps1 ] && [ -f docs/images/shots.txt ]; then
   pwsh -NoProfile -File tools/shots.ps1 -Check < /dev/null >&2 || { echo "pre-push: Galerie veraltet (pwsh -File tools/shots.ps1)" >&2; exit 1; }
 fi
 if [ -f tools/check.ps1 ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
-  if grep -qE '^[0-9a-f]{40}' .git-blame-ignore-revs 2> /dev/null; then
-    pwsh -NoProfile -File tools/check.ps1 < /dev/null >&2 || { echo "pre-push: tools/check.ps1 fehlgeschlagen" >&2; exit 1; }
+  # Git startet den Hook je Push-Adresse neu (origin mit zwei Push-Adressen): ein sauberer, schon geprüfter Baum läuft
+  # nicht zweimal (re-sacredgold f95bd69). Mit uncommitteten Änderungen wird immer geprüft und nichts gemerkt.
+  tree=""
+  # Inhalt vergleichen, nicht den Status (siehe oben: progress.py hat eben Dateien neu geschrieben).
+  git diff --quiet HEAD && [ -z "$(git ls-files --others --exclude-standard)" ] && tree=$(git rev-parse 'HEAD^{tree}')
+  if [ -n "$tree" ] && [ "$(cat .local/check-passed.txt 2>/dev/null)" = "$tree" ]; then
+    echo "pre-push: dieser Stand ist schon geprüft" >&2
   else
-    pwsh -NoProfile -File tools/sync-common.ps1 -Check < /dev/null >&2 || { echo "pre-push: common/ weicht ab (pwsh -File tools/sync-common.ps1)" >&2; exit 1; }
-    pwsh -NoProfile -File tools/check.ps1 -Only tidy,asan < /dev/null >&2 || { echo "pre-push: tools/check.ps1 fehlgeschlagen" >&2; exit 1; }
+    pwsh -NoProfile -File tools/check.ps1 < /dev/null >&2 || { echo "pre-push: tools/check.ps1 fehlgeschlagen" >&2; exit 1; }
+    if [ -f tools/sauber.py ]; then
+      uv run --no-project python -I tools/sauber.py --gate < /dev/null >&2 || { echo "pre-push: tools/sauber.py --gate: Funde oben abbauen (code/06-aufraeumen.md)" >&2; exit 1; }
+    fi
+    if [ -n "$tree" ]; then mkdir -p .local && echo "$tree" > .local/check-passed.txt; fi
   fi
 fi
 global=$(git config --global --path core.hooksPath)
-if [ -n "$global" ] && [ -x "$global/pre-push" ]; then exec "$global/pre-push" "$@"; fi
+if [ -n "$global" ] && [ -x "$global/pre-push" ]; then
+  if [ -n "$refs" ]; then printf '%s\n' "$refs"; fi | "$global/pre-push" "$@"
+  exit $?
+fi
 exit 0
