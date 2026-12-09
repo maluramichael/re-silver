@@ -281,7 +281,7 @@ int run_app() {
             const std::string a = process_argv()[i];
             unattended = unattended || a == "-quit" || a == "-quit-tick" || a == "-headless" || a == "-showcase";
         }
-        if (!unattended) show_error_box("silver", e.what());
+        if (!unattended) show_error_box("silver.exe", e.what());
         return 1;
     }
 }

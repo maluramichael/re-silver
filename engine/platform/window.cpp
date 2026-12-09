@@ -46,6 +46,10 @@ bool background_mode() {
     return re::background_mode("SILVER_BACKGROUND");
 }
 
+void show_error_box(const char* title, const char* text) {
+    MessageBoxA(nullptr, text, title, MB_ICONERROR);
+}
+
 Window::Window(const std::string& title, int client_width, int client_height, const RECT* tile) {
     enable_dpi_awareness_once();
     HINSTANCE inst = GetModuleHandleA(nullptr);
