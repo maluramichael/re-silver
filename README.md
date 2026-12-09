@@ -83,11 +83,16 @@ Bugs, questions, ideas: come to the [Discord](https://malura.de/go/discord?ref=r
 - A launcher with every setting: window mode, scaling, borders, modern or classic controls, sound, skipping the intro movies, developer switches.
 - Alt+Enter, integer or smooth scaling and black borders at any resolution.
 - 20 save slots with preview images.
+- Mods: replace game files and run Lua scripts that react to the game, managed in the launcher's Mods tab. Off in original mode. See [docs/modding.md](docs/modding.md).
 
 | | |
 |---|---|
 | ![Launcher](docs/images/launcher-spiel.png) | ![Launcher graphics](docs/images/launcher-grafik.png) |
 | Launcher, game settings | Launcher, graphics settings |
+| ![Launcher mods](docs/images/launcher-mods.png) | |
+| Launcher, Mods tab: tick boxes, order, conflicts, a mod that needs a newer Lua API in red | |
+| ![A Lua mod in the game](docs/images/mods-room-hint.png) | |
+| The example mod `docs/examples/room-hint`: its text on top of the game, drawn with the game's font | |
 
 <img src="docs/images/icon.png" width="64" align="left" alt="re-silver icon">
 

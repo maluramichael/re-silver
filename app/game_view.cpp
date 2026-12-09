@@ -569,11 +569,12 @@ void GameView::draw(Surface& s, const InputFrame& in, bool overlay) {
     m.items_ui.set_room_white(m.renderer->brightest());
     if (!overlay) return;
     const bool inventory = m.items_ui.inventory_open();
-    if (!inventory) draw_combat_overlay(s, g);                 // Lebensbalken über Gegnern im Kampf (app/game_combat.h)
-    if (m.mods) draw_mod_texts(s, m.assets, m.mods->texts());  // ui.text der Mods, mit der Schrift des Spiels
+    if (!inventory) draw_combat_overlay(s, g);  // Lebensbalken über Gegnern im Kampf (app/game_combat.h)
     if (!inventory && g.combat()) ui::draw_level_up(s, m.assets, g.combat()->level_up_left());
     const ui::PartyView pv = m.party(energy_always_);
     if (!inventory) m.hud.draw(s, pv, in.ui.time);
+    if (m.mods)
+        draw_mod_texts(s, m.assets, m.mods->texts());  // ui.text der Mods: über Szene und HUD, unter den Fenstern
     m.items_ui.draw(s, g, pv, in.ui.time);
     m.dialog_view.draw(s, g);
     const Hover hv = g.dialog().blocks_input() ? Hover() : m.input->hover();

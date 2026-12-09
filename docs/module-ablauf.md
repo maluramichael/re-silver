@@ -207,6 +207,20 @@ Alle re-Nachbauten haben ein gleich aufgebautes Menü für die Einstellungen im 
 
 **Nicht belegt:** das Verhalten von F10 und der Maus im Fenster auf XP (nur Windows 11 geprüft, die Fensternachrichten sind dieselben); Hover und Klicks mit echter Maus (die Tests schicken Nachrichten, keine Hardwareeingabe); Mausrad.
 
+## Mods (`engine/mods/`, `docs/modding.md`, Karte 3773)
+
+Mods ändern Dateien und Logik, ohne dass der Spielordner angefasst wird. Beschreibung für Mod-Autoren und die Lua-Schnittstelle: `docs/modding.md` (englisch, mit Versionen).
+
+- **Laden** (`run_game`, nach den Einstellungen): `ModSet::load(<exe>/mods, LoadMode)`. `LoadMode::Original` (Einstellung `originalmodus`) lädt nichts, weder Dateien noch Lua. Ohne `mods/load_order.txt`, ohne aktive Zeile oder ohne Ordner läuft das Spiel ohne Mods (belegt: `mods_default_is_no_mods`). Die Entscheidung gilt für diesen Start, ein Umschalten im internen Menü wirkt erst beim nächsten.
+- **Dateien**: `GameData::set_overlay` bekommt die Tabelle "Pfad relativ zum Spielordner, klein, mit `/`" auf die Datei im Mod-Ordner; `GameData::path` und `root_path` (`fixed.pal`, `options.pal`) schlagen dort zuerst nach. Ohne Overlay bleibt alles bit-gleich (`mods_overlay_priority`). Ein Mod ersetzt eine Datei oder liefert eine neue; Verzeichnislisten (`find`, `list_rooms`) kommen nur aus dem Spielordner. Konflikte (zwei aktive Mods, dieselbe Datei) meldet `silver.log` und der Launcher; die oberste Zeile gewinnt (`mods_conflicts`).
+- **Lua**: `GameView::use_mods` legt `SessionMods` an, wenn ein aktiver Mod ein `script` hat. Je Takt in `GameView::update`: Tasten (`on_key`, nur die freien Tasten ohne die Menütaste) vor dem ersten Takt, nach jedem `GameSession::tick` die Ereignisse (`on_room_enter` über `room_changes`, Kampfereignisse des Takts, `on_tick`). Lua läuft nie mitten im Takt und nie aus Kampf oder Skript heraus; Änderungen gehen über `apply_heal`, `apply_damage`, `ItemSystem::give` und `GameVars`. Texte (`ui.text`) gelten bis zum nächsten Takt und werden in `GameView::draw` über der Szene mit der Spielschrift gezeichnet.
+- **Zufall und Takt**: jeder Mod hat eine eigene Folge (`engine.random`, aus `GameSession::seed()` und der Mod-Nummer), die Folge der Ereignisse hängt nur vom Spielablauf ab, nie von der Uhr oder dem Bildtakt. Belegt: ein Mod, der nur liest, ändert den Zustand nach 300 Takten nicht (`mods_session_idle_mod_keeps_the_game_identical`, `state_hash`).
+- **Nicht gespeichert**: Lua-Zustand steht nicht im Spielstand; nach Laden oder neuem Spiel beginnt jeder Mod neu mit `on_game_start`.
+- **Zuschauen und Aufnahmen**: `-showcase` läuft ohne Mods (die Takte sind die des Durchspiel-Tests) und nennt die aktiven im Log; Läufe mit `-input` und alle anderen Läufe über `run_game` schreiben die Liste (`Mods: ...`) in `silver.log`.
+- **Setup**: `mods\` bleibt bei der Deinstallation stehen (`docs/installer.md`).
+- **Launcher**: Reiter Mods (`launcher/mods_tab.cpp`, `docs/launcher.md`), schreibt `load_order.txt`.
+- Offen: Lua-Mods auf Windows XP nicht geprüft (kein Testgerät mit XP verfügbar), `ui.text` kennt nur die Schrift `font` in der Standardfarbe, Mods können keine Dateien in `GameData`-Listen ergänzen (`find`).
+
 ## Eingabefolge (`engine/game/input_script.h`)
 
 `-input "folge"` oder `-input @datei`. Befehle sind durch `;` oder Zeilenende getrennt, Werte durch `,`; Zeilen, die mit `#` beginnen, sind Kommentare. Koordinaten in 640 x 480. Zeitbasis sind Logiktakte zu 1/30 s ab Programmstart; der Zähler läuft auch, während die Spiellogik steht (Menü, Film, Weltkarte). In Klammern die Dauer, der folgende Befehl wirkt erst danach.

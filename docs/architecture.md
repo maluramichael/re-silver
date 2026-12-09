@@ -8,7 +8,7 @@ Build constraints (`CMakeLists.txt`): 32-bit, toolset `v141_xp`, C++17, static r
 
 | Directory | Output | Links | Purpose |
 |---|---|---|---|
-| `engine/` | `silver_engine` (static lib) | `anvil::core`, gdi32, user32, dsound (macOS: `anvil::sdl`) | Everything reusable |
+| `engine/` | `silver_engine` (static lib) | `anvil::core`, `anvil::lua` (private), gdi32, user32, dsound (macOS: `anvil::sdl`) | Everything reusable |
 | `app/` | `silver.exe` | engine | Window loops, drawing the game, developer viewers |
 | `launcher/` | `re-silver-launcher.exe` | engine, `silver_setup_check`, `silver_launcher_logic` | Settings and start options |
 | `setup/` | `re-silver-setup.exe` | `silver_setup_check` only | Per-user installer; embeds `silver.exe` and the launcher, no game files |
@@ -21,6 +21,7 @@ Build constraints (`CMakeLists.txt`): 32-bit, toolset `v141_xp`, C++17, static r
 ## Layers
 
 ```
+7  mods
 6  game
 5  video
 4  audio      scene
@@ -45,7 +46,10 @@ A module includes only modules in lower rows, and today only these:
 | `audio` | core, assets, platform | WAV decoding, software mixer, DirectSound device, sound table | `audio_device.h`, `mixer.h` |
 | `scene` | core, assets, gfx, gamedata, ui | Pre-rendered room plus 3D figures, occlusion, shadows, effects | `room_scene.h` |
 | `video` | core, assets, audio | Smacker, AVI and Motion JPEG decoding, movie audio and clock | `smacker.h`, `converted_video.h` |
+| `mods` | core, assets, game | Mods (`docs/modding.md`): mod folders, `load_order.txt`, `mod.ini` and the file overlay (`mod_set.h`), one Lua machine per mod with the Lua API and events (`mod_scripts.h`, `mod_api.h`), and the glue to a running session (`session_mods.h`). Only here is Lua linked (`anvil::lua`: Lua 5.4 and the manifest reader) | `mod_set.h`, `session_mods.h` |
 | `game` | core, assets, script, world, gamedata, ui, audio, scene, video | Game state and simulation, script API, savegames, settings, the internal in-game menu (F10: table in `settings_menu.h`, keys and state in `internal_menu.h`), game sound, input scripts, autopilot, playthrough route driver | `game_session.h`, `command.h`, `sinks.h` |
+
+`mods` sits above `game` because Lua mods read and change the session through its interfaces (`apply_heal`, `apply_damage`, `ItemSystem::give`); `game` never includes it and never calls Lua. The application hooks the two together: `GameView::use_mods` (`app/game_view.cpp`) calls `mods::SessionMods::after_tick` after each logic tick and draws the mods' text overlay. The file overlay itself is a plain map inside `GameData` (`assets`), filled from `mods::ModSet::overlay()` before the first read, so `assets` knows nothing about mods.
 
 The layering is a convention. All of `engine/` is one library with `engine/` as its include root, so the compiler accepts any include. Check new includes against the table. `game` does not include `gfx` or `platform` directly and should stay that way. Its edges to `ui`, `audio`, `scene` and `video` are narrow; do not widen them.
 
@@ -138,6 +142,10 @@ ScriptVm  ->  call_game_function  ->  GameApi virtual method
 
 `GameApi` has one virtual method per script function (0 to 312). `GameApiImpl` (`engine/game/game_api_impl.cpp`, with parts in `story_api.cpp` and `magic_api.cpp`) overrides the implemented ones and acts on the session, `DialogRunner`, `Story`, `MagicSystem`, `Generators` or the `ItemSink`. Calls without an override reach `GameApiImpl::unhandled`, which handles the character command lists (263, 277), then offers the call to `CombatSink::script_call`, then falls back to `NullApi`. `NullApi` counts the call and returns a default. `-game` logs these counters when it ends. The catalogue of functions is `docs/funktionen.tsv`.
 
+## Mods
+
+Details for authors are in `docs/modding.md`. Flow: `run_game` (`app/game_shell.cpp`) loads `mods::ModSet` from `<exe>/mods/load_order.txt` (nothing in original mode), puts `ModSet::overlay()` into `GameData::set_overlay` before any file is read, and gives every new `GameView` the set (`use_mods`). A `GameView` creates a `SessionMods` only if an active mod has a script. Without active mods nothing in the session, the tick loop or the drawing changes, so a run gives the same ticks as before (`playthrough`, seed 1). `-showcase` runs without mods and logs the active ones. The launcher (Mods tab, `launcher/mods_tab.cpp`) reads and writes `load_order.txt` with the same `mod_set.h` functions.
+
 ## Savegames and settings
 
 Code: `engine/game/savegame.h` and `.cpp`. The format is the project's own, not the original one.
@@ -168,6 +176,7 @@ New `.cpp` and `.h` files are picked up by a glob anywhere under `engine/`, and 
 | A Win32 call | `engine/core` (files, log), `engine/platform` (window, input), `engine/audio` (sound); not `engine/game` | It must exist on XP SP3 |
 | A setting | `engine/game/settings.*` | A control in `launcher/launcher.cpp` and a row in `kIniKeys` (`launcher/launcher_logic.cpp`) in the same commit |
 | A start option | The `parse_options` of the mode in `app/` | Unknown options are errors. Game options need `-shell`, `-game` or `-load` to reach the game parser. Add a row to `kDevSwitches` (`launcher/launcher_logic.cpp`) or an exemption; `launcher_covers_engine` fails otherwise. Mark a one-shot switch with `once` and add it to `launcher_one_shot_switches` |
+| A Lua event or function for mods | `kModEvents` (`mods/mod_scripts.h`) and the emit in `mod_scripts.cpp`, or `api_functions()` in `mods/mod_api.cpp`; a row in `docs/modding.md` in the same commit (`mods_interface_*` fails otherwise). Only add, never rename; a break needs a new `kLuaApiVersion` |
 | A test | `tests/test_*.cpp`, `SILVER_TEST` or `SILVER_TEST_DATA` | Name the case in `progress/features.txt` if it proves a feature. Cases must be repeatable (the leak build runs each twice) |
 | Code the other re-implementations need too | Not here: it belongs in anvil | Add it to anvil, tag it, then `tools/anvil_bump.py` |
 

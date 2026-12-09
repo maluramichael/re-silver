@@ -11,6 +11,8 @@ Anlass: Tester sollen re-silver ausprobieren können, ohne selbst zu bauen. Vorb
 3. Installieren nach `%LOCALAPPDATA%\Programs\re-silver`: `re-silver.exe`, Kopie des Setups (für die Deinstallation), Verknüpfung im Startmenü (`re-silver`) und auf Wunsch auf dem Desktop, Apps-Eintrag unter `HKCU\...\Uninstall\re-silver`. Die Verknüpfung startet `re-silver.exe -shell -data "<Silver-Ordner>"`, Verknüpfung und Apps-Eintrag zeigen das Icon aus `re-silver.exe` (siehe unten).
 4. Deinstallieren (Knopf im Setup oder Apps-Eintrag): Programm, Verknüpfungen, `silver.log` und Apps-Eintrag weg. `saves\` und `silver.ini` bleiben, dann bleibt auch der Ordner. Die Kopie des Setups löscht sich über ein verstecktes `cmd`, das so lange versucht, die Datei zu löschen, bis das Setup beendet ist (`setup/self_delete.*`, Test `setup_self_delete_waits_for_lock`; höchstens etwa 10 Minuten), egal wie lange die Abschlussmeldung offen bleibt.
 
+`mods\` neben der Exe gehört dem Spieler (Mods und `load_order.txt`, `docs/modding.md`): das Setup legt dort nie etwas an und löscht nie etwas, die Deinstallation entfernt nur die oben genannten Dateien einzeln (feste Namen, kein Durchlaufen von Ordnern) und den Installationsordner selbst nur, wenn er leer ist (`RemoveDirectoryW`, `rd` ohne `/s`). Dann bleibt der Ordner samt `mods\` stehen, wie bei `saves\`. Belegt am Quelltext durch den Test `mods_setup_keeps_the_mods_folder`, der `uninstall` in `setup/setup.cpp` und `setup/self_delete.cpp` liest; das Setup selbst lief dazu nicht.
+
 Still für Tests: `re-silver-setup.exe /S /game <ordner> [/desktop] [/force]` und `/S /uninstall`. Exitcodes 0 ok, 1 Fehler, 2 unbekannte Fassung ohne `/force`, 3 keine Spieldaten. Protokoll immer in `%TEMP%\re-silver-setup.log`.
 
 ## Entscheidungen
