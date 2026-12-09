@@ -13,6 +13,14 @@ bot off
 wait 600
 free 9000
 have 6
+# Vor den Pestgegnern essen, was im Rucksack liegt.
+eat
+go haven/path
+free 9000
+# Die Pestmänner in haven/path zaubern auf die Gruppe: aus der Ferne mit Feuer, sonst kommt David nicht zum Schlagen.
+bot on
+cast 0 fplguemen 20000
+bot off
 go haven/pathend
 free 9000
 wait 600

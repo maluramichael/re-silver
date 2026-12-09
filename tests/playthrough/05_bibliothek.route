@@ -21,7 +21,8 @@ look
 go gno/goingdwn
 free
 look
-# Zum Aufzug gehen.
+# Zum Aufzug gehen, vorher essen, was im Rucksack liegt.
+eat
 walk -1475 5955 -700
 room gno/boilarea 3000
 free

@@ -26,9 +26,18 @@ public:
     // Einmal vor jedem Takt der Session.
     void step(GameSession& s);
 
+    // Ausweichen wie ein Spieler, der den Schwung eines Gegners sieht: holt ein Gegner in Reichweite aus und trifft
+    // gleich, gibt der Held den Befehl "Ausweichen" (Handbuch S. 7). true: ein Treffer steht bevor, der Held schlägt
+    // jetzt nicht zu (ein Hieb legte ihn für sein ganzes Ausholen fest) und weicht aus, sobald es Zeit ist. Nur wenn
+    // der Held steht (kein Hieb, kein Treffer); der Kampf-Bot und die Angriffsbefehle des Routenfahrers rufen es vor
+    // jedem Schlag.
+    bool dodge_swing(GameSession& s);
+
 private:
     uint32_t serial_ = 0;
-    int same_ = 0;  // Schritte, seit sich der Dialog zuletzt geändert hat
+    int64_t defend_since_ = -1;  // seit wann der Held ununterbrochen abwehrt (dodge_swing)
+    int64_t grace_until_ = 0;    // bis dahin schlägt er zu, ohne abzuwehren
+    int same_ = 0;               // Schritte, seit sich der Dialog zuletzt geändert hat
 };
 
 }  // namespace silver::game

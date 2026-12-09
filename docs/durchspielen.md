@@ -1,6 +1,6 @@
 # Durchspiel-Lauf
 
-Regel (07.12.2026): "Niemand darf schummeln, alles mit realen Mitteln, damit die komplette Logik getestet wird. RPGs kann man gern im God-Mode spielen." Also: Heilen ist erlaubt und markiert, alles andere (Wege, Rätsel, Schlüssel, Dialoge, Raumwechsel) läuft über Spielerbefehle. Kein Raumsprung, kein gesetztes Flag, kein geschenkter Gegenstand. Klickflächen (`zone`) gelten nur, wenn kein Dialog die Eingabe sperrt und die Fläche im Bild liegt; sonst läuft der Held erst hin.
+Regel (07.12.2026): "Niemand darf schummeln, alles mit realen Mitteln, damit die komplette Logik getestet wird. RPGs kann man gern im God-Mode spielen." Heilen wäre erlaubt, wenn es markiert und gezählt wird, der Lauf braucht es nicht mehr (Abschnitt "Hilfen", Karte #3823). Alles andere (Wege, Rätsel, Schlüssel, Dialoge, Raumwechsel) läuft über Spielerbefehle. Kein Raumsprung, kein gesetztes Flag, kein geschenkter Gegenstand. Klickflächen (`zone`) gelten nur, wenn kein Dialog die Eingabe sperrt und die Fläche im Bild liegt; sonst läuft der Held erst hin.
 
 Ein Test spielt das Spiel vom neuen Spiel an in Spielreihenfolge durch, nur mit Handlungen, die auch ein Spieler hat: laufen, Ausgang benutzen, ansprechen, Klickfläche, Gegenstand benutzen und ausrüsten, kämpfen, Dialog beantworten. Kein `debug_goto`, keine gesetzten Skriptvariablen. Karte #3297, Stand 07.12.2026.
 
@@ -8,11 +8,15 @@ Ein Test spielt das Spiel vom neuen Spiel an in Spielreihenfolge durch, nur mit 
 
 ```
 SILVER_BACKGROUND=1 .local/bin/silver_test.exe "C:/GOG Games/Silver" playthrough
+SILVER_BACKGROUND=1 .local/bin/silver_test.exe "C:/GOG Games/Silver" playthrough_seeds
 ```
+
+`playthrough_seeds` spielt den ganzen Lauf mit den Startwerten 1 bis 5 des Zufalls (Spielstände im Speicher, je rund 20 Sekunden) und verlangt für jeden den Abspann und null Hilfen. Wie alle Tests mit Spieldaten wird er ohne sie übersprungen.
 
 - Routenfahrer `engine/game/playthrough.{h,cpp}`, Test `tests/test_playthrough.cpp`, Route je Abschnitt in `tests/playthrough/NN_name.route` (der Test liest sie zur Laufzeit, Änderungen an der Route brauchen für ihn keinen Neubau). Neue Befehle stehen in `Playthrough::command`, neue Abschnitte in `playthrough_sections`.
 - Nach jedem Abschnitt liegt ein Spielstand in `.local/playthrough/NN_name.sav`, der Test lädt ihn gleich wieder. Das Protokoll der Engine steht in `.local/playthrough/playthrough.log`.
-- `SILVER_PLAY_FROM=<abschnitt>` beginnt beim Spielstand davor, `SILVER_PLAY_TO=<abschnitt>` hört dort auf.
+- `SILVER_PLAY_FROM=<abschnitt>` beginnt beim Spielstand davor, `SILVER_PLAY_TO=<abschnitt>` hört dort auf. `SILVER_PLAY_SEED=<n>` wählt den Startwert des Zufalls (Vorgabe 1) und legt die Spielstände in `.local/playthrough/seed<n>/` ab, damit sich die Läufe nicht überschreiben.
+- Der Startwert (`GameSession::set_seed`, Schalter `-autopilot-seed <n>` bei `silver.exe -autopilot` und `-showcase`, im Launcher auf dem Reiter Developer "Random seed") gilt ab dem neuen Spiel für den Würfel des Kampfs (`CombatSystem::rng_`), den der Magie (`MagicSystem::rng_`), die Würfel der Gegnergeneratoren und die Wahl der Befehlslisten (`CharScripts::roll`). Der Vorgabewert 1 lässt alle bei ihren festen Anfangswerten (`seed_salt()` ist 0), sein Lauf ist also derselbe wie vor dem Schalter. Eine geladene Spielstand-Datei bringt ihre Würfelstände selbst mit.
 - `load <abschnitt>` in einer Route macht beim Spielstand jenes Abschnitts weiter (Zweig), `cast <kugel> <figur>` zaubert auf alle passenden Figuren, `door <n>` klickt den Ausgang an; an einem Schloss wartet der Fahrer, bis der Held dort aufgeschlossen hat.
 - Der Befehl `look` in der Route gibt Figuren, Ausgänge, Klickflächen, Rucksack und nicht umgesetzte Skriptfunktionen aus, bei einem Hänger passiert das von selbst.
 
@@ -33,7 +37,7 @@ Dieselbe Route mit demselben Fahrer im Fenster (`app/showcase.cpp`, re-playbook 
 
 ## Stand
 
-Der Lauf geht vom neuen Spiel in einer Linie bis zum Ende: `end_game` in outro/e_onship (etwa Takt 339.000), Abspann-Bildschirm, Hauptmenü (`ShellFlow`; den Bildschirm selbst prüft `credits_screen`, der Lauf zeigt ihn nicht). Er braucht rund 20 Sekunden. Alle Schritte 1 bis 37 des Lösungswegs (`docs/loesungsweg.md`) außer dem unnötigen Schritt 25.
+Der Lauf geht vom neuen Spiel in einer Linie bis zum Ende: `end_game` in outro/e_onship (je nach Startwert um Takt 340.000 bis 350.000), Abspann-Bildschirm, Hauptmenü (`ShellFlow`; den Bildschirm selbst prüft `credits_screen`, der Lauf zeigt ihn nicht). Er braucht rund 20 Sekunden. Alle Schritte 1 bis 37 des Lösungswegs (`docs/loesungsweg.md`) außer dem unnötigen Schritt 25.
 
 | Abschnitt | Inhalt | endet in |
 |---|---|---|
@@ -72,13 +76,44 @@ Der Lauf geht vom neuen Spiel in einer Linie bis zum Ende: `end_game` in outro/e
 | 33_thronsaal | s_room_3, s_circle, s_link, Auftritt im Thronsaal | palace/s_throne |
 | 34_finale | Silver, Nemesis, Apocalypse, Weg durch outro, Abspann | outro/e_onship |
 
+## Startwerte
+
+Karte #3823: der Lauf mit den Startwerten 1 bis 5 des Zufalls bis zum Abspann, null Hilfen (Test `playthrough_seeds`, einzeln `SILVER_PLAY_SEED=<n>` mit dem Test `playthrough`). Takt am Ende, gemessen am 10.12.2026 an der GOG-Fassung 1.23:
+
+| Startwert | Takt am Ende | Hilfen |
+|---|---|---|
+| 1 (Vorgabe) | 348294 | 0 |
+| 2 | 346218 | 0 |
+| 3 | 344534 | 0 |
+| 4 | 346646 | 0 |
+| 5 | 351806 | 0 |
+
+Die Takte ändern sich mit jeder Änderung an Kampf, Magie, Generatoren oder Route (vor der Karte: 353926 für den Vorgabewert). Ein Stand, der den Vorgabewert nicht ändert, ändert auch den Takt nicht (belegt: mit dem Schalter, aber Vorgabe 1 endete der Lauf wie vorher im Takt 353926, bevor die Kampftaktik und die Routen geändert wurden).
+
+## Messungen (Karte #3823)
+
+Vor der Karte, 10.12.2026, Startwerte 1 bis 5 mit der alten Taktik (nur Schlagen): 1 und 2 grün mit je einer Heilung (gno/screen2 und screen4), 3 und 4 fielen in 05_bibliothek (David geht mit 26 von 96 Lebenspunkten in den Hinterhalt der Imps in gno/entrance: die Soldaten in verdante/barabott und exbarrac nehmen ihm 50 bis 70 Punkte, bis zur Stufe nach dem Feuerdämon heilt nichts außer Essen), 5 in 25_grabung (`take 63`: die Pestgegner waren nicht besiegt). Der Vorgabewert 1 endete dabei im Takt 353926, wie vor dem Schalter.
+
+Danach, nach Taktik, Truhen-Wiederholung, `eat` und den Routenänderungen (Startwert 1 bis 20, je ganzer Lauf, null Hilfen): 19 von 20 grün, Takte 342790 bis 351806. Rot ist Startwert 9: David stirbt in 06_keller am Feuerdämon (am Eingang von gno/screen6 69 von 96 Lebenspunkte). Dessen Feuerbälle gehen durch `take_damage`, Ausweichen und Schild helfen nicht (`docs/module-kampf.md`), und mehr als 96 Lebenspunkte hat David erst nach der Stufe, die das Skript nach dem Dämon setzt. Offen, der Lauf ist dort vom Würfel abhängig.
+
+Wo die anderen Läufe fielen und was daran geändert wurde (alles belegt am Lauf, jeweils neu gemessen):
+
+- 25_grabung: die Pestgegner in haven/path töteten bei den Startwerten 13 und 15 die Gruppe, solange nur der Blocker-Schlag gegen sie lief. Die Route zaubert dort jetzt Feuer (`cast 0 fplguemen`), danach waren die Teilläufe dieses Abschnitts aus den Ständen aller 16 Startwerte grün. Mit der Änderung fiel Startwert 5 einmal beim Pestboss in haven/pathend (`take 63` ohne Schlüssel, Jug und Cagen tot); seit `eat` vor dem Abschnitt ist er grün.
+- 23_chains, chains/arches: nach der Spülung steigt ein zweiter Schütze (`fgroad`) auf den Balkon. Die Route zaubert jetzt auch danach (`cast 0 fgroad`); ein Held, der dort auf einem Punkt stehen blieb (siehe `docs/module-kampf.md`, Wiederholung des Angriffsklicks), erschoss die Schützen nie.
+- 05_bibliothek: die Truhe mit dem Gold in gno/gnostair öffnete sich nicht, wenn ein Treffer David unterwegs unterbrach (Startwert 1); der Fahrer klickt sie jetzt bis zu viermal an. Ohne dieses Gold hatte David nach der Dublone nur 20 Gold, und 13_faehre meldete "die Glocke schwingt nicht" (`ring 3`); dass der Alte den Glockencode deshalb nicht verkaufte, ist vermutet (30 Gold, nicht an seinem Skript nachgeprüft).
+- Teilläufe mit `SILVER_PLAY_FROM` würfeln anders als der volle Lauf (Taktzähler des Autopiloten): wer eine Route ändert, glaubt es erst am vollen Lauf.
+
 ## Weg
 
 Weltkarte: sie reist nur zu besuchten Räumen. Die Routen laufen deshalb beim ersten Besuch zu Fuß.
 
 ## Hilfen
 
-Einzige Hilfe ist Heilen (`heal on`, in der Route als "HILFE" gekennzeichnet), und es steht nur noch in 06_keller. Der Fahrer isst zuerst und heilt nur, wenn nichts mehr zu essen da ist. Im vollen Lauf (07.12.2026) ist das eine Heilung, in gno/screen4. Gegner wurden nicht entfernt, keine Skriptvariable gesetzt; wie oft geheilt wurde, gibt der Test am Ende aus. Ob sich die letzte Heilung durch gekauftes Essen oder einen Zauber ersetzen lässt, ist nicht versucht.
+Keine (Karte #3823, 10.12.2026, Ziel null): der Lauf heilt nicht mehr, setzt nichts, schenkt nichts und springt nirgends hin. Das letzte Heilen (`heal on` in 06_keller, eine Heilung je Lauf in gno/screen2 oder screen4) ist aus der Route, der Test verlangt `helps() == 0`. Eine Einschränkung gehört neben die Null: das Ausweichen verhindert den ganzen Schaden einer Hiebanimation (eigene Regel der Engine, nicht an der Exe belegt, `docs/module-kampf.md`); wäre das Fenster im Original kürzer, kämen Treffer durch, und der Lauf müsste neu gemessen werden. Der Befehl `heal` bleibt im Fahrer, damit ein künftiger Lauf eine Hilfe zählen und nennen kann; keine Route benutzt ihn. Nach dem Lauf gibt der Test eine Zeile "Hilfe: n-mal geheilt in <Raum>" nur aus, wenn es doch eine gab.
+
+Was an die Stelle der Heilung trat, alles mit Spielerbefehlen: der Fahrer isst vor schweren Kämpfen, was im Rucksack liegt (`eat`, nur Davids eigenes Essen, in 05_bibliothek, 06_keller vor dem Feuerdämon und 25_grabung vor den Pestgegnern), kämpft wie ein Spieler, der den Schwung der Gegner sieht (weicht aus, statt nur zu schlagen, `docs/module-kampf.md`, "Der Autopilot im Kampf"), klickt eine Truhe noch einmal an, wenn ein Treffer ihn unterwegs unterbrach, und schickt sich beim Angriff auf einen Blocker nicht alle 8 Takte neu los. Der Fahrer zaubert in 23_chains und 25_grabung gegen Schützen, die nur ein Zauber trifft (`cast`).
+
+Überleveln geht nicht, geprüft für die Karte: Silver hat keine Erfahrungspunkte der Helden, Stufen kommen nur aus `set_char_lvl` an festen Stellen der Handlung (Belege in `docs/module-kampf.md`). Gold hat David bis zur Truhe in gno/gnostair nicht (belegt am Lauf: "Gold 0" in `look` bis 05_bibliothek; der Händler in verdante/exbarrac steht da, aber David kann nichts kaufen; die Beute der Generatoren, Befehl 10, ist nicht umgesetzt), also gibt es auch kein gekauftes Essen vor dem Keller. David startet deshalb mit seinen 96 Lebenspunkten durch Verdante, Haven und den Keller, bis das Skript nach dem Feuerdämon die Stufe setzt (136 Lebenspunkte, voll).
 
 Teilläufe mit `SILVER_PLAY_FROM` können anders ausgehen als der volle Lauf: der Taktzähler des Autopiloten, `bot` und `heal` stehen nicht im Spielstand. Maßgeblich ist der volle Lauf.
 
@@ -88,7 +123,7 @@ Solange ein Raum zu ist, greift der Testfahrer den nächsten erreichbaren Gegner
 
 Der Kampf-Bot bleibt an Gegnern hängen, die er nicht erreicht (Galerie in spires/steproom, Schützen in rain/cld_rd_3). Die Routen schalten ihn dort ab und zaubern.
 
-Der Lauf hängt am Würfel des Kampfs (`CombatSystem::roll`, ein Strom für alles): ein einziger Wurf mehr in einem früheren Kampf kippt später einen anderen. Gemessen am 09.12.2026 (Karte #3583, dragade): mit der alten KI von dragade (gewöhnlicher Gegner) und n - 1 zusätzlichen Würfen beim Ende des Auftritts in spires/window bleibt der Lauf bei n = 1, 2, 4, 6, 8 grün und fällt bei n = 3, 5, 7 in 23_chains; mit dem Schlag von dragade und einem Wurf mehr fiel er in 25_grabung (David stirbt gegen die Pestgegner). Wer Kampfzahlen ändert, prüft deshalb den ganzen Lauf; der Schlag von dragade würfelt darum nicht mit.
+Der Lauf hing am Würfel des Kampfs (`CombatSystem::roll`, ein Strom für alles): ein einziger Wurf mehr in einem früheren Kampf kippte später einen anderen. Gemessen am 09.12.2026 (Karte #3583, dragade): mit der alten KI von dragade (gewöhnlicher Gegner) und n - 1 zusätzlichen Würfen beim Ende des Auftritts in spires/window blieb der Lauf bei n = 1, 2, 4, 6, 8 grün und fiel bei n = 3, 5, 7 in 23_chains. Seit Karte #3823 läuft er mit fünf Startwerten (Tabelle "Startwerte"), die Ausfälle der anderen sind in "Messungen" unten; wer Kampfzahlen ändert, prüft deshalb weiter den ganzen Lauf mit mehreren Startwerten (`playthrough_seeds`), nicht nur mit dem Vorgabewert.
 
 Die Taverne nimmt David das Schwert aus der Hand (`char_remove_magic_and_weapons` in rain/tavern01), die Routen legen es mit `equip 16` wieder an (ob 125 es dort seit dem Bau von selbst zurückgibt, ist nicht geprüft).
 
@@ -167,7 +202,7 @@ Vermutet oder vereinfacht: Aussehen des Blitzes (Zacken, Farben); die Exe stellt
 - verdante/swamp3: Truhe geplündert, ob der Endkampf dort vollständig abläuft, ist nicht geprüft.
 - winter/ice_tomb: die Effekte über dem Sarg laufen weiter (303 fehlt).
 - monarea/gallery1 und gallery2: Gefährten gehen mit in die Rückblende, 241 (Durchsichtigkeit) und der Blitz von 179 fehlen.
-- Der Lauf hängt am Würfel: eine kleine Änderung an Kampf oder Route verschiebt alle späteren Kämpfe. Knapp ist chains/bigroom7 (die Gruppe kann an den fgroad sterben), 17_kloster geht deshalb weiter den Umweg über die Wache.
+- Der Lauf hängt noch ein wenig am Würfel: 19 von 20 Startwerten laufen bis zum Abspann (Abschnitt "Messungen"), Startwert 9 fällt am Feuerdämon. Knapp sind außerdem der Dämon selbst, chains/bigroom7 (die Gruppe kann an den fgroad sterben, 17_kloster geht deshalb weiter den Umweg über die Wache) und die Pestgegner in 25_grabung.
 - rain/inwiztow: 85 (`char_use_item_type`) und 231 (`char_cast_at_pos`) fehlen, Othias zaubert nicht sichtbar.
 - Befehlslisten: Opcode 34 braucht 149 (Figurenton, nicht umgesetzt), Opcode 27 spielt nur das Sprungbild und versetzt die Figur nicht.
 - Eine Kugel im Rucksack wird jetzt der Magie gemeldet (eigene Lösung); abgegebene Kugeln (97, 142) bleiben bekannt.

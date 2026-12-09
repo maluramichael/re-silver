@@ -143,8 +143,9 @@ void Playthrough::tick() {
     if (s.has_room() && s.room().name != last_room_) {
         last_room_ = s.room().name;
         unhandled_at_entry_ = s.unhandled_counts();
-        say("     > %s (Variante %d, Zustand %d, Takt %lld)\n", last_room_.c_str(), s.room().variant,
-            int(state_of(last_room_)), (long long)s.ticks());
+        const Actor* hero = s.primary_actor();
+        say("     > %s (Variante %d, Zustand %d, Takt %lld, David %d/%d)\n", last_room_.c_str(), s.room().variant,
+            int(state_of(last_room_)), (long long)s.ticks(), hero ? int(hero->hp) : 0, hero ? int(hero->hp_max) : 0);
     }
     if (on_tick) on_tick();
 }
@@ -166,6 +167,33 @@ bool Playthrough::eat(const Actor& a) {
         if (i && i->kind == ItemKind::Food && items_.use(s, a.handle, it->uid)) return true;
     }
     return false;
+}
+
+// Das Essen, das die Leiste von `a` füllt, ohne mehr als die Hälfte zu verschwenden: das größte, das ganz hineinpasst.
+const ItemInstance* Playthrough::best_food(const Actor& a) const {
+    const int missing = a.hp_max - a.hp;
+    const ItemInstance* best = nullptr;
+    int best_heal = 0;
+    for (const ItemInstance* it : items_.hero_items(ItemSystem::hero_key(a))) {
+        const ItemInfo* i = items_.info(it->type);
+        const int heal = i && i->kind == ItemKind::Food ? i->value_a : 0;
+        if (heal <= 0 || heal / 2 > missing) continue;
+        if (!best || (heal <= missing && (best_heal > missing || heal > best_heal))) best = it, best_heal = heal;
+    }
+    return best;
+}
+
+// Wie ein Spieler vor einem schweren Kampf: essen, was die Leiste füllt. Das Essen ist Davids eigenes (gefunden oder
+// gekauft), nichts wird geschenkt.
+bool Playthrough::eat_up() {
+    for (const PartyMember& m : s.party())
+        for (int round = 0; round < 30; ++round) {
+            const Actor* a = s.actor(m.handle);
+            const ItemInstance* food = a && !a->dead ? best_food(*a) : nullptr;
+            if (!food || !items_.use(s, a->handle, food->uid)) break;
+            if (!until_free()) return false;
+        }
+    return true;
 }
 
 bool Playthrough::dead() const {
@@ -265,7 +293,10 @@ int Playthrough::first_step(const std::string& target, const std::set<std::pair<
 // Solange ein Gegner zu erreichen ist, ist der Raum zu: wie ein Spieler hingehen und ihn schlagen.
 void Playthrough::attack_blocker() {
     const Actor* p = s.primary_actor();
-    if (!p || !free_now() || s.ticks() % 8 != 0) return;
+    if (!p || !free_now() || ap_.dodge_swing(s) || s.ticks() % 8 != 0) return;
+    // Ein neuer Angriffsklick setzt den Weg neu (walk_to springt auf dessen ersten Punkt zurück): wer unterwegs ist,
+    // wird nicht alle 8 Takte erneut losgeschickt, sonst kommt er nie an.
+    if (p->moving()) return;
     const Actor* best = nullptr;
     float best_d = 1e30f;
     for (const Actor* a : s.foes()) {
@@ -403,19 +434,32 @@ bool Playthrough::loot() {
     std::vector<int32_t> chests;
     for (const auto& kv : s.actors())
         if (!kv.second.hero && kv.second.prefix('b') && items_.chest_closed(s, kv.first)) chests.push_back(kv.first);
-    for (int32_t c : chests) {
+    for (const int32_t c : chests) {
         if (!until_free()) return false;
-        const Actor* p = s.primary_actor();
-        if (!p || !s.actor(c)) continue;
-        if (!items_.request_loot(s, p->handle, c)) {
-            say("     Truhe verschlossen (Schlüssel %d)\n", items_.chest_key(s, c));
-            continue;
-        }
-        s.submit(Command::move_to(s.actor(c)->position, true));
-        if (!until([&] { return !items_.chest_closed(s, c); }, 900)) say("     Truhe nicht erreichbar\n");
+        if (!s.primary_actor() || !s.actor(c)) continue;
+        if (!open_chest(c)) return false;
         for (int i = 0; i < 200; ++i) tick();
     }
     return take(-1);
+}
+
+// Eine Truhe öffnen. Ein Treffer unterwegs bricht Gehbefehl und Öffnen ab: wie ein Spieler noch einmal anklicken.
+// false nur, wenn der Held stirbt.
+bool Playthrough::open_chest(int32_t chest) {
+    for (int attempt = 0; attempt < 4; ++attempt) {
+        if (attempt && !until_free()) return false;
+        const Actor* p = s.primary_actor();
+        if (!p || !s.actor(chest)) return true;
+        if (!items_.request_loot(s, p->handle, chest)) {
+            say("     Truhe verschlossen (Schlüssel %d)\n", items_.chest_key(s, chest));
+            return true;
+        }
+        s.submit(Command::move_to(s.actor(chest)->position, true));
+        if (until([&] { return !items_.chest_closed(s, chest); }, 900)) return true;
+        if (dead()) return false;
+    }
+    say("     Truhe nicht erreichbar\n");
+    return true;
 }
 
 bool Playthrough::talk(const std::string& id) {
@@ -552,6 +596,7 @@ bool Playthrough::command(const std::string& line) {
     if (verb == "loot") return loot();
     if (verb == "equip") return equip(n);
     if (verb == "use") return use(n);
+    if (verb == "eat") return eat_up();  // essen, bis die Leiste voll ist (vor einem schweren Kampf)
     if (verb == "buy") {
         const int32_t trader = items_.trader_near(s, 100000);
         const Actor* p = s.primary_actor();
@@ -567,7 +612,8 @@ bool Playthrough::command(const std::string& line) {
             [&] {
                 const Actor* x = s.actor(h);
                 if (!x || x->dead) return true;
-                if (free_now() && ap_.n % 4 == 0) s.submit(Command::act(Command::Action::Slash, h));
+                if (free_now() && !ap_.dodge_swing(s) && ap_.n % 4 == 0)
+                    s.submit(Command::act(Command::Action::Slash, h));
                 return false;
             },
             max_or(b, 6000));

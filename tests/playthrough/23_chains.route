@@ -59,6 +59,8 @@ bot off
 free
 zone 18
 wait 900
+# Nach der Spülung steigt ein zweiter Schütze auf den Balkon: wieder mit Zauber, bevor er David den Weg verstellt.
+cast 0 fgroad 9000
 free 20000
 go chains/bigroom1
 go chains/chain

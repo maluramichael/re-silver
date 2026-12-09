@@ -64,6 +64,8 @@ private:
     void tick();
     void survive();
     bool eat(const Actor& a);
+    bool eat_up();
+    const ItemInstance* best_food(const Actor& a) const;
     bool dead() const;
     bool until(const std::function<bool()>& pred, int max);
     bool free_now() const;
@@ -80,6 +82,7 @@ private:
     bool use(int type);
     bool take(int type);
     bool loot();
+    bool open_chest(int32_t chest);
     bool talk(const std::string& id);
     bool hostile_left() const;
     bool fight(int max);

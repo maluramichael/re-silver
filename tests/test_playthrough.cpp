@@ -139,6 +139,12 @@ SILVER_TEST_DATA(playthrough) {
     const GameData data(game_dir);
     Run p(data);
     p.route.save_dir = out;
+    const std::string seed = env("SILVER_PLAY_SEED");
+    if (!seed.empty()) {  // eigener Ordner je Startwert, sonst überschreiben sich die Spielstände der Läufe
+        p.s.set_seed(uint32_t(std::strtoul(seed.c_str(), nullptr, 10)));
+        p.route.save_dir = out + "/seed" + seed;
+        CreateDirectoryA(p.route.save_dir.c_str(), nullptr);
+    }
     const std::string from = env("SILVER_PLAY_FROM"), to = env("SILVER_PLAY_TO");
     bool started = from.empty();
     std::string previous;
@@ -166,11 +172,35 @@ SILVER_TEST_DATA(playthrough) {
     }
     for (const auto& kv : p.route.heals())
         std::printf("     Hilfe: %d-mal geheilt in %s\n", kv.second, kv.first.c_str());
-    // Die Hilfen dürfen nicht still wachsen: genau die eine Heilung in 06_keller (docs/durchspielen.md).
-    check(p.route.helps() <= 1, "höchstens eine Heilung als Hilfe, hier " + num(p.route.helps()));
+    // Keine Hilfe: kein Heilen, nichts gesetzt oder geschenkt (docs/durchspielen.md, Abschnitt "Hilfen").
+    check(p.route.helps() == 0, "keine Hilfe, hier " + num(p.route.helps()));
     std::printf("     Skriptfunktionen ohne Umsetzung:");
     for (const auto& kv : p.s.unhandled_counts()) std::printf(" %u(x%llu)", kv.first, (unsigned long long)kv.second);
     std::printf("\n");
     check(p.s.vm().stats().aborted == 0, "kein Skriptabbruch im letzten Raum");
     log_open(out + "/playthrough-end.log");  // Protokoll schließen, spätere Fälle schreiben nicht hinein
+}
+
+// Der ganze Lauf mit den Startwerten 1 bis 5 des Zufalls (docs/durchspielen.md, silver.exe -autopilot-seed): er hängt
+// nicht an einem einzigen Würfelverlauf. Spielstände im Speicher, Ende im Abspann, keine Hilfe. Ein Lauf braucht
+// rund 20 Sekunden. Mit gesetztem SILVER_PLAY_SEED wählt der Aufrufer den Startwert selbst (Test playthrough), dann
+// entfällt dieser hier.
+SILVER_TEST_DATA(playthrough_seeds) {
+    if (!env("SILVER_PLAY_SEED").empty()) return;
+    const GameData data(game_dir);
+    for (uint32_t seed = 1; seed <= 5; ++seed) {
+        Run p(data);
+        p.s.set_seed(seed);
+        p.route.print = [](const std::string&) {};
+        std::string failure;
+        for (const std::string& section : playthrough_sections())
+            if (failure.empty() && !p.route.run(section, route_text(section)))
+                failure = p.route.failure().empty() ? section + ": " + p.route.error() : p.route.failure();
+        const bool ended = p.s.story().ended() && p.credits.completed == 1;
+        std::printf("   Startwert %u: Takt %lld, Hilfen %d%s\n", seed, (long long)p.s.ticks(), p.route.helps(),
+                    failure.empty() ? "" : (", " + failure).c_str());
+        check(failure.empty() && ended && p.route.helps() == 0,
+              "Startwert " + num(seed) + ": bis zum Abspann, Takt " + num(p.s.ticks()) + ", Hilfen " +
+                  num(p.route.helps()) + (failure.empty() ? "" : ", " + failure));
+    }
 }
