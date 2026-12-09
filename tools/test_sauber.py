@@ -1,0 +1,132 @@
+"""Selbsttest für sauber.py: jede Textregel schlägt an der eingebauten Stelle an, sauberer Code bleibt still,
+die Sperrklinke wird bei einem neuen Fund rot. Aufruf: uv run python -m unittest templates/tools/test_sauber.py
+"""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import sauber  # noqa: E402
+
+CHECK_PS1 = '$Arch = "x64"\n$Folders = "engine|tests"\n$Extensions = "c|cpp|h"\n'
+
+CLEAN = """\
+#pragma once
+#include "core/bytes.h"
+
+namespace game {
+
+// Patrouille wie im Original (0x41A3F0): alle 31 Ticks umdrehen.
+constexpr int kPatrolTurnTicks = 30;
+constexpr int kWindowBytes = 0x1000;  // runder Wert, steht auch in other.cpp
+
+struct Door {
+    bool open = false;
+};
+
+}  // namespace game
+"""
+
+DIRTY = """\
+#include "scene/view.h"
+#include <utility>
+constexpr int kAmmoCounts = 0x2345;
+// draw_shadow(actor);
+// TODO: besser machen
+// ------------------------
+float countdown_time = 0;
+std::pair<int, int> find_slot(int id);
+void f() { draw(sprite, true, false); }
+"""
+# Zeilen in DIRTY: 1 Schicht, 3 Konstante, 4 auskommentiert, 5 TODO, 6 Banner, 7 float, 8 pair, 9 bool
+
+OTHER = "constexpr int kAmmo = 0x2345;\nconstexpr int kWindow = 0x1000;\nconstexpr int kWindowToo = 0x1000;\n"
+
+BLOCK = "".join(f"int step_{i} = compute({i});\n" for i in range(8))
+
+
+def git(repo: Path, *args: str) -> None:
+    subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
+
+
+class SauberTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = Path(self.tmp.name)
+        self.write("tools/check.ps1", CHECK_PS1)
+        self.write("engine/game/door.h", CLEAN)
+        self.write("engine/game/dirty.h", DIRTY)
+        self.write("engine/core/other.cpp", OTHER)
+        self.write("engine/core/a.cpp", BLOCK)
+        self.write("engine/core/b.cpp", BLOCK)
+        self.write("engine/core/bytes.h", "#pragma once\n")
+        self.write("engine/scene/view.h", "#pragma once\n")
+        git(self.repo, "init", "-q")
+        git(self.repo, "add", ".")
+        self.old_layers = sauber.LAYERS
+        sauber.LAYERS = ["core", "game", "scene"]
+
+    def tearDown(self) -> None:
+        sauber.LAYERS = self.old_layers
+        self.tmp.cleanup()
+
+    def write(self, path: str, text: str) -> None:
+        (self.repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (self.repo / path).write_text(text, encoding="utf-8")
+
+    def run_sauber(self, *args: str) -> int:
+        with contextlib.redirect_stdout(io.StringIO()):
+            return sauber.main(["--repo", str(self.repo), "--only", "text", *args])
+
+    def findings(self) -> set[tuple[str, int, str]]:
+        files = sauber.git_lines(self.repo, "ls-files")
+        return {(f.file, f.line, f.rule) for f in sauber.text_checks(self.repo, [f for f in files if f.startswith("engine/")])}
+
+    def test_every_rule_fires_where_planted(self) -> None:
+        expected = {
+            ("engine/game/dirty.h", 1, "sauber-schicht"),
+            ("engine/game/dirty.h", 4, "sauber-auskommentiert"),
+            ("engine/game/dirty.h", 5, "sauber-todo"),
+            ("engine/game/dirty.h", 6, "sauber-banner"),
+            ("engine/game/dirty.h", 7, "sauber-zeit-float"),
+            ("engine/game/dirty.h", 8, "sauber-paar-rueckgabe"),
+            ("engine/game/dirty.h", 9, "sauber-bool-argument"),
+            ("engine/game/dirty.h", 3, "sauber-konstante-doppelt"),  # other.cpp kommt zuerst
+            ("engine/core/b.cpp", 1, "sauber-doppelt"),
+        }
+        self.assertEqual(expected, self.findings())
+
+    def test_clean_file_and_round_constants_stay_quiet(self) -> None:
+        found = self.findings()
+        self.assertFalse([f for f in found if f[0] == "engine/game/door.h"])
+        self.assertFalse([f for f in found if f[0] == "engine/core/other.cpp"])
+
+    def test_german_sentence_with_semicolon_is_not_code(self) -> None:
+        self.assertEqual([], sauber.check_comment("x.cpp", 1, "Kein Befehl springt zurück; alle nach $1856;"))
+        self.assertEqual([], sauber.check_comment("x.cpp", 1, "3001:06=33;3002:06=00;"))
+
+    def test_gate_blocks_new_findings_only(self) -> None:
+        self.assertEqual(1, self.run_sauber("--gate"))  # ohne Basis kein stilles Grün
+        self.assertEqual(0, self.run_sauber("--update"))
+        self.assertEqual(0, self.run_sauber("--gate"))
+        self.write("engine/game/door.h", CLEAN + "// TODO: noch einer\n")
+        self.assertEqual(1, self.run_sauber("--gate"))
+        self.assertEqual(1, self.run_sauber("--update"))  # Basis darf nicht steigen
+        self.assertEqual(0, self.run_sauber("--update", "--force"))
+
+    def test_update_keeps_rules_of_checks_that_did_not_run(self) -> None:
+        basis = {"a.cpp|readability-function-size": 2, "a.cpp|sauber-todo": 1}
+        now = sauber.counts([])
+        self.assertEqual({"a.cpp|readability-function-size": 2},
+                         sauber.updated_basis(now, basis, ran_text=True, ran_tidy=False))
+
+
+if __name__ == "__main__":
+    unittest.main()
