@@ -4,6 +4,9 @@ Test build. No compiler needed, but you need your own copy of Silver.
 
 - Boss fights have their own behavior now, read from the original: Rend, the ice dragon (flights, attacks, freezing your companions), Apocalypse (air attacks), the rat god, Tarasque and more. Enemies also use element weaknesses and immunities like the original.
 - Teleporting enemies teleport, and enemy aggression follows the original behavior module.
+- Internal menu on F10 (settings, key bindings, mouse control), usable in the game window without the launcher.
+- Mods: a Mods tab in the launcher turns mods on and off, sets their order and shows conflicts. Mods can replace game files or add Lua logic, see `docs/modding.md` and the example mod.
+- The automated play-through now reaches the credits from every tested start without any helper.
 - LICENSE and NOTICE (Apache-2.0, credit required, see NOTICE) are part of the setup and attached to this release.
 
 ## What you need
