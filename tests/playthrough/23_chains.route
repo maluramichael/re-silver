@@ -65,7 +65,11 @@ free 20000
 go chains/bigroom1
 go chains/chain
 free 9000
+# Fuge kämpft gegen die Gefährten; sind sie tot, schlägt David selbst zu.
+bot on
 wait 900
+fight 20000
+bot off
 free 20000
 take 68
 go chains/mosslink

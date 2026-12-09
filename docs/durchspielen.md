@@ -11,7 +11,7 @@ SILVER_BACKGROUND=1 .local/bin/silver_test.exe "C:/GOG Games/Silver" playthrough
 SILVER_BACKGROUND=1 .local/bin/silver_test.exe "C:/GOG Games/Silver" playthrough_seeds
 ```
 
-`playthrough_seeds` spielt den ganzen Lauf mit den Startwerten 1 bis 5 des Zufalls (Spielstände im Speicher, je rund 20 Sekunden) und verlangt für jeden den Abspann und null Hilfen. Wie alle Tests mit Spieldaten wird er ohne sie übersprungen.
+`playthrough_seeds` spielt den ganzen Lauf mit den Startwerten 1 bis 10 des Zufalls (Spielstände im Speicher, je rund 20 Sekunden, `SILVER_PLAY_SEEDS=<n>` für mehr) und verlangt für jeden den Abspann und null Hilfen. Wie alle Tests mit Spieldaten wird er ohne sie übersprungen.
 
 - Routenfahrer `engine/game/playthrough.{h,cpp}`, Test `tests/test_playthrough.cpp`, Route je Abschnitt in `tests/playthrough/NN_name.route` (der Test liest sie zur Laufzeit, Änderungen an der Route brauchen für ihn keinen Neubau). Neue Befehle stehen in `Playthrough::command`, neue Abschnitte in `playthrough_sections`.
 - Nach jedem Abschnitt liegt ein Spielstand in `.local/playthrough/NN_name.sav`, der Test lädt ihn gleich wieder. Das Protokoll der Engine steht in `.local/playthrough/playthrough.log`.
@@ -78,17 +78,32 @@ Der Lauf geht vom neuen Spiel in einer Linie bis zum Ende: `end_game` in outro/e
 
 ## Startwerte
 
-Karte #3823: der Lauf mit den Startwerten 1 bis 5 des Zufalls bis zum Abspann, null Hilfen (Test `playthrough_seeds`, einzeln `SILVER_PLAY_SEED=<n>` mit dem Test `playthrough`). Takt am Ende, gemessen am 10.12.2026 an der GOG-Fassung 1.23:
+Karten #3823 und #3842: der Lauf mit den Startwerten 1 bis 20 des Zufalls bis zum Abspann, null Hilfen. Der Test `playthrough_seeds` spielt 1 bis 10 (`SILVER_PLAY_SEEDS=20` bis 20), einzeln `SILVER_PLAY_SEED=<n>` mit dem Test `playthrough`. Takt am Ende, gemessen am 11.12.2026 an der GOG-Fassung 1.23 (Test `playthrough_seeds` mit `SILVER_PLAY_SEEDS=20`):
 
 | Startwert | Takt am Ende | Hilfen |
 |---|---|---|
-| 1 (Vorgabe) | 348294 | 0 |
-| 2 | 346218 | 0 |
-| 3 | 344534 | 0 |
-| 4 | 346646 | 0 |
-| 5 | 351806 | 0 |
+| 1 (Vorgabe) | 347330 | 0 |
+| 2 | 344846 | 0 |
+| 3 | 345226 | 0 |
+| 4 | 349522 | 0 |
+| 5 | 350718 | 0 |
+| 6 | 347510 | 0 |
+| 7 | 345310 | 0 |
+| 8 | 349332 | 0 |
+| 9 | 345876 | 0 |
+| 10 | 347758 | 0 |
+| 11 | 345878 | 0 |
+| 12 | 346226 | 0 |
+| 13 | 347516 | 0 |
+| 14 | 344718 | 0 |
+| 15 | 343122 | 0 |
+| 16 | 345426 | 0 |
+| 17 | 344250 | 0 |
+| 18 | 341874 | 0 |
+| 19 | 347034 | 0 |
+| 20 | 347242 | 0 |
 
-Die Takte ändern sich mit jeder Änderung an Kampf, Magie, Generatoren oder Route (vor der Karte: 353926 für den Vorgabewert). Ein Stand, der den Vorgabewert nicht ändert, ändert auch den Takt nicht (belegt: mit dem Schalter, aber Vorgabe 1 endete der Lauf wie vorher im Takt 353926, bevor die Kampftaktik und die Routen geändert wurden).
+Dazu liefen die Startwerte 21 bis 35 einzeln durch (alle grün, null Hilfen). Die Takte ändern sich mit jeder Änderung an Kampf, Magie, Generatoren, Autopilot oder Route (vor der Karte #3823: 353926 für den Vorgabewert). Ein Stand, der den Vorgabewert nicht ändert, ändert auch den Takt nicht (belegt: mit dem Schalter, aber Vorgabe 1 endete der Lauf wie vorher im Takt 353926, bevor die Kampftaktik und die Routen geändert wurden).
 
 ## Messungen (Karte #3823)
 
@@ -102,6 +117,17 @@ Wo die anderen Läufe fielen und was daran geändert wurde (alles belegt am Lauf
 - 23_chains, chains/arches: nach der Spülung steigt ein zweiter Schütze (`fgroad`) auf den Balkon. Die Route zaubert jetzt auch danach (`cast 0 fgroad`); ein Held, der dort auf einem Punkt stehen blieb (siehe `docs/module-kampf.md`, Wiederholung des Angriffsklicks), erschoss die Schützen nie.
 - 05_bibliothek: die Truhe mit dem Gold in gno/gnostair öffnete sich nicht, wenn ein Treffer David unterwegs unterbrach (Startwert 1); der Fahrer klickt sie jetzt bis zu viermal an. Ohne dieses Gold hatte David nach der Dublone nur 20 Gold, und 13_faehre meldete "die Glocke schwingt nicht" (`ring 3`); dass der Alte den Glockencode deshalb nicht verkaufte, ist vermutet (30 Gold, nicht an seinem Skript nachgeprüft).
 - Teilläufe mit `SILVER_PLAY_FROM` würfeln anders als der volle Lauf (Taktzähler des Autopiloten): wer eine Route ändert, glaubt es erst am vollen Lauf.
+
+## Messungen (Karte #3842)
+
+Ausgangslage: von den Startwerten 1 bis 20 fiel 9 in 06_keller am Feuerdämon (Held tot, Lauf von #3823). Gemessen und geändert, nur im Autopiloten und in den Routen, die Regeln der Engine sind unverändert (Einzelheiten und Belege in `docs/module-kampf.md`, "Feuerdämon im Durchspiel-Lauf"):
+
+- Beim Angriff auf ein Ziel (`attack`) zählt für das Ausweichen nur der Schwung des Ziels. Vorher hielten Imps (1 bis 2 Lebenspunkte je Biss) David vom Hieb auf den Dämon ab. Allein das brachte 18 von 20 Startwerten durch 06_keller (9 und 10 rot).
+- Der Held tritt geraden Feuerbällen seitlich aus dem Weg (`Autopilot::sidestep`): 19 von 20.
+- Er schlägt zuerst die Imps in 200 Einheiten Nähe, die seinen Hieb aufs Ziel unterbrechen (`Playthrough::harasser`): 20 von 20, danach 50 von 50 (Startwerte 1 bis 50 bis `06_keller`).
+- Vollläufe: danach fiel Startwert 10 in 23_chains (`take 68`, Jug und Cagen waren tot, Fuge lebte, David schlug nicht selbst zu). Die Route lässt David dort mit dem Kampf-Bot auf Fuge los (`bot on`, `fight`): Startwerte 1 bis 35 laufen im Vollauf bis zum Abspann, alle ohne Hilfe.
+- Die Taktik hängt wie die von #3823 an zwei eigenen Regeln der Engine: Ausweichen verhindert den Schaden einer Hiebanimation, und ein gerader Feuerball trifft nur, wer beim Einschlag am Zielpunkt steht. Sie ändern sich nicht mit dem Startwert, wären aber im Original zu prüfen.
+- Knapp bleibt der Dämon weiter: Startwert 9 überlebte ihn zunächst mit einem Lebenspunkt, bevor die Imps zuerst fielen.
 
 ## Weg
 
@@ -202,7 +228,7 @@ Vermutet oder vereinfacht: Aussehen des Blitzes (Zacken, Farben); die Exe stellt
 - verdante/swamp3: Truhe geplündert, ob der Endkampf dort vollständig abläuft, ist nicht geprüft.
 - winter/ice_tomb: die Effekte über dem Sarg laufen weiter (303 fehlt).
 - monarea/gallery1 und gallery2: Gefährten gehen mit in die Rückblende, 241 (Durchsichtigkeit) und der Blitz von 179 fehlen.
-- Der Lauf hängt noch ein wenig am Würfel: 19 von 20 Startwerten laufen bis zum Abspann (Abschnitt "Messungen"), Startwert 9 fällt am Feuerdämon. Knapp sind außerdem der Dämon selbst, chains/bigroom7 (die Gruppe kann an den fgroad sterben, 17_kloster geht deshalb weiter den Umweg über die Wache) und die Pestgegner in 25_grabung.
+- Der Lauf hängt noch ein wenig am Würfel: die Startwerte 1 bis 35 laufen bis zum Abspann (Abschnitte "Messungen"). Knapp sind außerdem der Dämon selbst, chains/bigroom7 (die Gruppe kann an den fgroad sterben, 17_kloster geht deshalb weiter den Umweg über die Wache) und die Pestgegner in 25_grabung.
 - rain/inwiztow: 85 (`char_use_item_type`) und 231 (`char_cast_at_pos`) fehlen, Othias zaubert nicht sichtbar.
 - Befehlslisten: Opcode 34 braucht 149 (Figurenton, nicht umgesetzt), Opcode 27 spielt nur das Sprungbild und versetzt die Figur nicht.
 - Eine Kugel im Rucksack wird jetzt der Magie gemeldet (eigene Lösung); abgegebene Kugeln (97, 142) bleiben bekannt.

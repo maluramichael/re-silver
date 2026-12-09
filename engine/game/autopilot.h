@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -31,10 +32,13 @@ public:
     // jetzt nicht zu (ein Hieb legte ihn für sein ganzes Ausholen fest) und weicht aus, sobald es Zeit ist. Nur wenn
     // der Held steht (kein Hieb, kein Treffer); der Kampf-Bot und die Angriffsbefehle des Routenfahrers rufen es vor
     // jedem Schlag.
-    bool dodge_swing(GameSession& s);
+    // only != 0: nur dessen Schwung zählt (der Held hat ein Ziel und lässt sich von Schwächeren nicht aufhalten).
+    bool dodge_swing(GameSession& s, int32_t only = 0);
 
 private:
     uint32_t serial_ = 0;
+    bool sidestep(GameSession& s);
+    std::set<int32_t> evaded_;   // Geschosse, denen der Held schon ausgewichen ist
     int64_t defend_since_ = -1;  // seit wann der Held ununterbrochen abwehrt (dodge_swing)
     int64_t grace_until_ = 0;    // bis dahin schlägt er zu, ohne abzuwehren
     int same_ = 0;               // Schritte, seit sich der Dialog zuletzt geändert hat

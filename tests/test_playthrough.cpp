@@ -181,14 +181,15 @@ SILVER_TEST_DATA(playthrough) {
     log_open(out + "/playthrough-end.log");  // Protokoll schließen, spätere Fälle schreiben nicht hinein
 }
 
-// Der ganze Lauf mit den Startwerten 1 bis 5 des Zufalls (docs/durchspielen.md, silver.exe -autopilot-seed): er hängt
+// Der ganze Lauf mit den Startwerten 1 bis 10 des Zufalls (docs/durchspielen.md, silver.exe -autopilot-seed): er hängt
 // nicht an einem einzigen Würfelverlauf. Spielstände im Speicher, Ende im Abspann, keine Hilfe. Ein Lauf braucht
 // rund 20 Sekunden. Mit gesetztem SILVER_PLAY_SEED wählt der Aufrufer den Startwert selbst (Test playthrough), dann
 // entfällt dieser hier.
 SILVER_TEST_DATA(playthrough_seeds) {
     if (!env("SILVER_PLAY_SEED").empty()) return;
     const GameData data(game_dir);
-    for (uint32_t seed = 1; seed <= 5; ++seed) {
+    const std::string last = env("SILVER_PLAY_SEEDS");  // mehr Startwerte lokal: SILVER_PLAY_SEEDS=20
+    for (uint32_t seed = 1; seed <= (last.empty() ? 10u : uint32_t(std::strtoul(last.c_str(), nullptr, 10))); ++seed) {
         Run p(data);
         p.s.set_seed(seed);
         p.route.print = [](const std::string&) {};

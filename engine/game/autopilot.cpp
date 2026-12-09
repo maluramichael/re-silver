@@ -1,8 +1,11 @@
 #include "game/autopilot.h"
 
+#include <cmath>
+
 #include "game/combat.h"
 #include "game/dialog_runner.h"
 #include "game/game_session.h"
+#include "game/magic.h"
 #include "game/story.h"
 
 namespace silver::game {
@@ -57,7 +60,7 @@ constexpr int kGrace = 90;
 
 // true: ein Gegner in Reichweite holt aus. Dann schlägt der Held nicht zu (ein Hieb legte ihn für sein ganzes Ausholen
 // fest, der Treffer träfe ihn) und weicht aus, sobald der Treffer bevorsteht.
-bool defend(GameSession& s) {
+bool defend(GameSession& s, int32_t only) {
     const CombatSystem* cs = s.combat();
     const Actor* h = s.primary_actor();
     const Fighter* hf = cs && h ? cs->fighter(h->handle) : nullptr;
@@ -65,6 +68,7 @@ bool defend(GameSession& s) {
     if (hf->phase == Phase::Dodge) return true;  // das Ausweichen läuft: zählt zur Abwehr am Stück
     if (hf->phase != Phase::Idle && hf->phase != Phase::Shield) return false;
     for (const Actor* foe : s.foes()) {
+        if (only && foe->handle != only) continue;
         const Fighter* f = cs->fighter(foe->handle);
         if (!f || f->phase != Phase::Attack || f->hit_done) continue;
         const float dx = foe->position.x - h->position.x, dz = foe->position.z - h->position.z;
@@ -79,9 +83,10 @@ bool defend(GameSession& s) {
 
 // Wer nur abwehrt, gewinnt nie: zwei Imps holen abwechselnd aus, ohne dass je eine Pause bliebe, und Fledermäuse im
 // Takt der Ausweichanimation. Nach kMaxDefend Takten Abwehr am Stück schlägt der Held kGrace Takte lang zu.
-bool Autopilot::dodge_swing(GameSession& s) {
+bool Autopilot::dodge_swing(GameSession& s, int32_t only) {
+    if (sidestep(s)) return true;
     const int64_t now = s.ticks();
-    if (now < grace_until_ || !defend(s)) {
+    if (now < grace_until_ || !defend(s, only)) {
         defend_since_ = -1;
         return false;
     }
@@ -90,6 +95,40 @@ bool Autopilot::dodge_swing(GameSession& s) {
     defend_since_ = -1;
     grace_until_ = now + kGrace;
     return false;
+}
+
+// Ein gerader Feuerball (Dämon in gno/screen6) fliegt auf die Stelle, an der der Held beim Abschuss stand, und trifft
+// den, der beim Einschlag dort steht (MagicSystem::hit, eigene Regel der Engine). Wie ein Spieler tritt der Held
+// seitlich aus dem Weg, sobald er den Ball sieht, und wartet, bis er eingeschlagen ist. Verfolgende Bälle (Ziel
+// gesetzt) trifft er so nicht.
+bool Autopilot::sidestep(GameSession& s) {
+    constexpr float kDanger = 150, kStep = 220, kWatch = 400;
+    constexpr bool kRun = true;  // Seitenschritt im Lauf
+    const Actor* h = s.primary_actor();
+    const CombatSystem* cs = s.combat();
+    const Fighter* hf = cs && h ? cs->fighter(h->handle) : nullptr;
+    if (!hf || h->dead) return false;
+    bool waiting = false;
+    for (const Projectile& p : s.magic().projectiles()) {
+        if (p.power <= 0 || p.target || p.beam) continue;
+        const float dx = h->position.x - p.dest.x, dz = h->position.z - p.dest.z;
+        if (dx * dx + dz * dz > kWatch * kWatch) continue;
+        waiting = true;
+        if (evaded_.count(p.handle) || dx * dx + dz * dz > kDanger * kDanger) continue;
+        // Mitten im Hieb oder getroffen geht es nicht: im nächsten Takt wieder versuchen.
+        if (hf->phase != Phase::Idle && hf->phase != Phase::Shield && hf->phase != Phase::Dodge) continue;
+        const float vx = p.dest.x - p.pos.x, vz = p.dest.z - p.pos.z, len = std::sqrt(vx * vx + vz * vz);
+        if (len < 1) continue;
+        for (const float side : {1.0f, -1.0f}) {
+            const Vec3 to{h->position.x - vz / len * kStep * side, h->position.y,
+                          h->position.z + vx / len * kStep * side};
+            if (!s.room().mesh.find_path(h->position, to).found) continue;
+            s.submit(Command::move_to(to, kRun));
+            evaded_.insert(p.handle);
+            break;
+        }
+    }
+    return waiting;
 }
 
 }  // namespace silver::game

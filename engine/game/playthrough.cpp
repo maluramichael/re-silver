@@ -476,6 +476,21 @@ bool Playthrough::talk(const std::string& id) {
     return fail("kein Dialog mit " + id);
 }
 
+// Ein schwacher Gegner (höchstens 5 Lebenspunkte, ein Imp) in Schlagweite unterbricht mit jedem Treffer den Hieb auf
+// das eigentliche Ziel: wie ein Spieler schlägt der Held ihn zuerst, sonst das Ziel.
+int32_t Playthrough::harasser(int32_t target) const {
+    const Actor* p = s.primary_actor();
+    if (!p) return target;
+    int32_t best = target;
+    float best_d = 200 * 200;
+    for (const Actor* a : s.foes()) {
+        const float dx = a->position.x - p->position.x, dz = a->position.z - p->position.z;
+        if (a->handle != target && a->hp_max <= 5 && dx * dx + dz * dz < best_d)
+            best = a->handle, best_d = dx * dx + dz * dz;
+    }
+    return best;
+}
+
 bool Playthrough::hostile_left() const {
     const Actor* p = s.primary_actor();
     return p && s.combat() && s.combat()->nearest_hostile(p->handle, 100000, 0, true) != 0;
@@ -612,8 +627,9 @@ bool Playthrough::command(const std::string& line) {
             [&] {
                 const Actor* x = s.actor(h);
                 if (!x || x->dead) return true;
-                if (free_now() && !ap_.dodge_swing(s) && ap_.n % 4 == 0)
-                    s.submit(Command::act(Command::Action::Slash, h));
+                const int32_t goal = harasser(h);
+                if (free_now() && !ap_.dodge_swing(s, goal) && ap_.n % 4 == 0)
+                    s.submit(Command::act(Command::Action::Slash, goal));
                 return false;
             },
             max_or(b, 6000));
