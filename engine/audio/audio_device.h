@@ -33,6 +33,10 @@ namespace silver {
 
 class GameData;
 
+// Offline (Aufnahme, app/showcase_record.h): keine Ausgabe und kein Faden, den Mischer zieht allein der Aufrufer,
+// sonst nähme der Faden ihm Tonproben weg.
+enum class AudioOutput : uint8_t { Device, Offline };
+
 class AudioDevice : public SoundOutput {
 public:
     // Dateien ab dieser Größe werden gestreamt statt ganz dekodiert (sound/: 54 Dateien ab 256 KB, Musik und
@@ -40,9 +44,9 @@ public:
     static constexpr size_t kStreamBytes = 256 * 1024;
 
     // `window`: Fenster für SetCooperativeLevel (nullptr: Desktop). Der Puffer spielt mit DSBCAPS_GLOBALFOCUS
-    // auch ohne Fokus. Wirft nie wegen fehlender Hardware. `offline` (Aufnahme, app/showcase_record.h): keine Ausgabe
-    // und kein Faden, den Mischer zieht allein der Aufrufer, sonst nähme der Faden ihm Tonproben weg.
-    AudioDevice(HWND window, const GameData& data, uint32_t rate = Mixer::kDefaultRate, bool offline = false);
+    // auch ohne Fokus. Wirft nie wegen fehlender Hardware.
+    AudioDevice(HWND window, const GameData& data, uint32_t rate = Mixer::kDefaultRate,
+                AudioOutput output = AudioOutput::Device);
     ~AudioDevice();
     AudioDevice(const AudioDevice&) = delete;
     AudioDevice& operator=(const AudioDevice&) = delete;

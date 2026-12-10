@@ -53,6 +53,14 @@ struct Options {
     double quit_after = 0;
 };
 
+// Kachel aus "x,y,breite,höhe".
+RECT parse_tile(const std::string& v) {
+    int x = 0, y = 0, w = 0, h = 0;
+    if (std::sscanf(v.c_str(), "%d,%d,%d,%d", &x, &y, &w, &h) != 4 || w < 1 || h < 1)
+        throw std::runtime_error("-showcase-window braucht x,y,breite,höhe: " + v);
+    return {x, y, x + w, y + h};
+}
+
 Options parse_options() {
     Options o;
     for (int i = 1; i < process_argc(); ++i) {
@@ -64,11 +72,7 @@ Options parse_options() {
         if (a == "-showcase" || a == "-background")
             continue;
         else if (a == "-showcase-window") {
-            int x = 0, y = 0, w = 0, h = 0;
-            const std::string v = next();
-            if (std::sscanf(v.c_str(), "%d,%d,%d,%d", &x, &y, &w, &h) != 4 || w < 1 || h < 1)
-                throw std::runtime_error("-showcase-window braucht x,y,breite,höhe: " + v);
-            o.tile = {x, y, x + w, y + h};
+            o.tile = parse_tile(next());
             o.tile_given = true;
         } else if (a == "-showcase-speed")
             o.speed = std::max(1, std::atoi(next().c_str()));
@@ -154,7 +158,8 @@ int run_showcase() {
     std::unique_ptr<AudioDevice> device;
     const bool recording = !opt.record.empty();
     if (recording || (opt.sound && !opt.mute)) {
-        device.reset(new AudioDevice(win.handle(), data, Mixer::kDefaultRate, recording));
+        device = std::make_unique<AudioDevice>(win.handle(), data, Mixer::kDefaultRate,
+                                               recording ? AudioOutput::Offline : AudioOutput::Device);
         apply_audio_settings(Settings(), *device);  // Vorgaben, nie silver.ini
     }
 
@@ -182,7 +187,8 @@ int run_showcase() {
     Surface video(recording ? kVideoW : 1, recording ? kVideoH : 1);
     long long small_rooms = 0;  // Bilder aus Räumen, die nur 640 Pixel breit sind
     if (recording)
-        recorder.reset(new ShowcaseRecorder(opt.record, kVideoW, kVideoH, kTicksPerSecond, device->mixer().rate()));
+        recorder = std::make_unique<ShowcaseRecorder>(
+            opt.record, VideoFormat{kVideoW, kVideoH, kTicksPerSecond, device->mixer().rate()});
 
     const double start = now_seconds();
     auto wall = [&]() { return now_seconds() - start; };
@@ -222,7 +228,7 @@ int run_showcase() {
     // wartet an manchen Stellen minutenlang (Tür, die erst ein Skript öffnet). Die Takte bleiben dieselben wie im Test,
     // nur Uhr und Zeichnen fallen weg.
     // Die Aufnahme (1x, ohne Einblendung) schneidet Leerlauf ab der zehnten Sekunde heraus.
-    const int kIdleAfter = (recording ? 10 : 5) * kTicksPerSecond;
+    const int idle_after = (recording ? 10 : 5) * kTicksPerSecond;
     constexpr int kIdleFrame = 30;
     int idle = 0;
     long long skipped = 0, health = 0;
@@ -237,7 +243,7 @@ int run_showcase() {
         if (h) stood = h->position;
         health = hp;
         idle = still ? idle + 1 : 0;
-        return idle > kIdleAfter;
+        return idle > idle_after;
     };
     // Je Takt ein Bild; die Uhr bremst nur, Rückstand (Laden, Fenster gezogen) wird nicht nachgeholt.
     route.on_tick = [&]() {

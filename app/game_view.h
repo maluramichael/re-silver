@@ -52,7 +52,7 @@ public:
     void follow();
     void reset_view();
     // Raum und Figuren, mit HUD und Mauszeiger, wenn `overlay`.
-    void draw(Surface& s, const game::InputFrame& in, bool overlay);
+    void draw(Surface& s, const game::InputFrame& in, bool overlay = true);
     // Wie draw mit Oberfläche, aber im Breitbild (game/wide_camera.h) und in der Größe von hd (16:9): Hintergrund
     // vergrößert, Figuren in voller Auflösung, Effekte und Oberfläche darüber. Die Logik merkt
     // nichts davon. Gibt die Breite des Ausschnitts zurück (640 = kleiner Raum), 0 ohne Raum.

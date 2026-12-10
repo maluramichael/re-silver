@@ -1,5 +1,6 @@
 #include "showcase_record.h"
 
+#include <cstdio>
 #include <stdexcept>
 
 #include "audio/mixer.h"
@@ -58,20 +59,20 @@ std::string ffmpeg_command(const std::string& args, const std::string& log) {
 
 }  // namespace
 
-ShowcaseRecorder::ShowcaseRecorder(const std::string& path, int width, int height, int fps, uint32_t rate)
+ShowcaseRecorder::ShowcaseRecorder(const std::string& path, const VideoFormat& format)
     : path_(path),
       video_(path + ".video.mkv"),
       audio_(path + ".audio.s16le"),
       log_(path + ".ffmpeg.log"),
-      samples_(size_t(rate / uint32_t(fps)) * 2),
-      rate_(rate) {
+      samples_(size_t(format.rate / uint32_t(format.fps)) * 2),
+      rate_(format.rate),
+      pcm_(audio_, std::ios::binary) {
     std::remove(log_.c_str());
-    const std::string args = "-f rawvideo -pixel_format bgr0 -video_size " + std::to_string(width) + "x" +
-                             std::to_string(height) + " -framerate " + std::to_string(fps) +
+    const std::string args = "-f rawvideo -pixel_format bgr0 -video_size " + std::to_string(format.width) + "x" +
+                             std::to_string(format.height) + " -framerate " + std::to_string(format.fps) +
                              " -i - -c:v libx264 -preset fast -crf 18 -threads 12"
                              " -pix_fmt yuv420p " +
                              quoted(video_);
-    pcm_ = std::fopen(audio_.c_str(), "wb");
     if (!pcm_) throw std::runtime_error("Aufnahme: kann nicht schreiben: " + audio_);
 #ifdef _WIN32
     process_ = start_ffmpeg(args, log_, &pipe_);
@@ -104,7 +105,7 @@ void ShowcaseRecorder::frame(const Surface& screen, Mixer& mixer) {
         throw std::runtime_error("Aufnahme: ffmpeg nimmt keine Bilder mehr an, siehe " + log_);
 #endif
     mixer.render(samples_.data(), samples_.size() / 2);
-    if (std::fwrite(samples_.data(), sizeof(int16_t), samples_.size(), pcm_) != samples_.size())
+    if (!pcm_.write(reinterpret_cast<const char*>(samples_.data()), samples_.size() * sizeof(int16_t)))
         throw std::runtime_error("Aufnahme: Platte voll? " + audio_);
     ++frames_;
 }
@@ -114,8 +115,7 @@ void ShowcaseRecorder::skip(Mixer& mixer) {
 }
 
 void ShowcaseRecorder::close_video() {
-    if (pcm_) std::fclose(pcm_);
-    pcm_ = nullptr;
+    pcm_.close();
     if (!pipe_) return;
 #ifdef _WIN32
     CloseHandle(pipe_);

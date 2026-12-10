@@ -93,8 +93,7 @@ public:
     }
 
     // Für draw_hd: dieselbe Szene zusätzlich vergrößert nach hd, und s ohne Effekte und Oberfläche nach plain.
-    Surface* hd = nullptr;
-    Surface* plain = nullptr;
+    void set_targets(Surface* hd, Surface* plain) { hd_ = hd, plain_ = plain; }
 
     void draw(Surface& s, const GameSession& g, GameItemsUi* items = nullptr) {
         advance(g);
@@ -130,14 +129,18 @@ public:
         if (items) items->add_ground(g, list);  // Gegenstände am Boden
         magic_.add_models(g, list);
         scene_->draw(s, g.scroll_x(), g.scroll_y(), list);
-        if (hd) {
-            scene_->draw(*hd, g.scroll_x(), g.scroll_y(), list, SceneOptions(), float(hd->width()) / float(s.width()));
-            *plain = s;
+        if (hd_) {
+            scene_->draw(*hd_, g.scroll_x(), g.scroll_y(), list, SceneOptions(),
+                         float(hd_->width()) / float(s.width()));
+            *plain_ = s;
         }
         magic_.draw(s, *scene_, g);
     }
 
 private:
+    Surface* hd_ = nullptr;
+    Surface* plain_ = nullptr;
+
     void sync(const GameSession& g) {
         if (scene_ && room_ == g.room().name && changes_ == g.room_changes()) return;
         room_ = g.room().name;
@@ -561,6 +564,32 @@ void GameView::follow() {
     m.after_ticks();
 }
 
+namespace {
+
+// Die Fenster sind für 640x480 gesetzt: in einem anderen Ausschnitt (draw_hd) waagrecht mittig und am unteren Rand.
+// Bei 640x480 ändert sich nichts. draw zeichnet auf ein 640x480-Bild, das vorher den Ausschnitt darunter bekommt.
+template <class Draw>
+void draw_anchored(Surface& s, const Draw& draw) {
+    const int dx = (s.width() - 640) / 2, dy = s.height() - 480;
+    Surface t(640, 480);
+    auto copy = [&](bool back) {
+        for (int y = std::max(0, -dy); y < std::min(480, s.height() - dy); ++y)
+            for (int x = std::max(0, -dx); x < std::min(640, s.width() - dx); ++x) {
+                uint32_t& screen = s.pixels()[size_t(y + dy) * s.width() + x + dx];
+                uint32_t& window = t.pixels()[size_t(y) * 640 + x];
+                if (back)
+                    screen = window;
+                else
+                    window = screen;
+            }
+    };
+    copy(false);
+    draw(t);
+    copy(true);
+}
+
+}  // namespace
+
 void GameView::draw(Surface& s, const InputFrame& in, bool overlay) {
     Impl& m = *impl_;
     GameSession& g = m.session;
@@ -587,26 +616,7 @@ void GameView::draw(Surface& s, const InputFrame& in, bool overlay) {
     if (m.mods)
         draw_mod_texts(s, m.assets, m.mods->texts());  // ui.text der Mods: über Szene und HUD, unter den Fenstern
     m.items_ui.draw(s, g, pv, in.ui.time);
-    if (g.dialog().blocks_input()) {
-        // Die Fenster sind für 640x480 gesetzt: in einem anderen Ausschnitt (draw_hd) waagrecht mittig und am unteren
-        // Rand. Bei 640x480 ändert sich nichts.
-        const int dx = (s.width() - 640) / 2, dy = s.height() - 480;
-        Surface t(640, 480);
-        auto copy = [&](bool back) {
-            for (int y = std::max(0, -dy); y < std::min(480, s.height() - dy); ++y)
-                for (int x = std::max(0, -dx); x < std::min(640, s.width() - dx); ++x) {
-                    uint32_t& screen = s.pixels()[size_t(y + dy) * s.width() + x + dx];
-                    uint32_t& window = t.pixels()[size_t(y) * 640 + x];
-                    if (back)
-                        screen = window;
-                    else
-                        window = screen;
-                }
-        };
-        copy(false);
-        m.dialog_view.draw(t, g);
-        copy(true);
-    }
+    if (g.dialog().blocks_input()) draw_anchored(s, [&](Surface& window) { m.dialog_view.draw(window, g); });
     const Hover hv = g.dialog().blocks_input() ? Hover() : m.input->hover();
     m.cursor.set_kind(hv.kind == Hover::Kind::Talk          ? ui::MouseCursor::Talk
                       : hv.kind == Hover::Kind::Enemy       ? ui::MouseCursor::Attack
@@ -639,9 +649,9 @@ int GameView::draw_hd(Surface& hd, const InputFrame& in) {
     int sy = std::max(0, std::min(int(std::lround(m.wide_y)), room.height - size.height));
     Surface low(size.width, size.height), plain(size.width, size.height);
     g.swap_view(view, sx, sy);
-    m.renderer->hd = &hd, m.renderer->plain = &plain;
-    draw(low, in, true);
-    m.renderer->hd = nullptr, m.renderer->plain = nullptr;
+    m.renderer->set_targets(&hd, &plain);
+    draw(low, in);
+    m.renderer->set_targets(nullptr, nullptr);
     g.swap_view(view, sx, sy);
     // Effekte und Oberfläche: was sich von der reinen Szene unterscheidet, vergrößert darüber.
     std::vector<int> columns;
