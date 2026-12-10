@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <stdexcept>
 
 #include "gfx/rasterizer.h"
@@ -37,32 +38,6 @@ uint32_t mix_color(uint32_t a, uint32_t b, uint32_t w) {
     const uint32_t rb = ((a & 0xff00ff) * (256 - w) + (b & 0xff00ff) * w) >> 8;
     const uint32_t g = ((a & 0x00ff00) * (256 - w) + (b & 0x00ff00) * w) >> 8;
     return (rb & 0xff00ff) | (g & 0x00ff00);
-}
-
-// Hintergrund ab (scroll_x, scroll_y) um zoom vergrößert auf ganz s, bilinear aus den vier nächsten Pixeln.
-void blit_zoomed(Surface& s, const IndexedImage& img, const uint32_t* palette, int scroll_x, int scroll_y, float zoom) {
-    struct Tap {
-        int a, b;
-        uint32_t w;
-    };
-    auto tap = [zoom](int out, int scroll, int size) {
-        const float at = std::max(0.0f, (float(out) + 0.5f) / zoom - 0.5f + float(scroll));
-        const int a = std::min(int(at), size - 1);
-        return Tap{a, std::min(a + 1, size - 1), uint32_t((at - float(int(at))) * 256.0f)};
-    };
-    std::vector<Tap> columns;
-    for (int x = 0; x < s.width(); ++x) columns.push_back(tap(x, scroll_x, img.width));
-    for (int y = 0; y < s.height(); ++y) {
-        const Tap row = tap(y, scroll_y, img.height);
-        const uint8_t* top = &img.pixels[size_t(row.a) * img.width];
-        const uint8_t* bottom = &img.pixels[size_t(row.b) * img.width];
-        uint32_t* dst = s.pixels() + size_t(y) * s.width();
-        for (int x = 0; x < s.width(); ++x) {
-            const Tap c = columns[size_t(x)];
-            dst[x] = mix_color(mix_color(palette[top[c.a]], palette[top[c.b]], c.w),
-                               mix_color(palette[bottom[c.a]], palette[bottom[c.b]], c.w), row.w);
-        }
-    }
 }
 
 // Hintergrundpixel unter dem Ausgabepixel (ohne Scroll).
@@ -192,6 +167,51 @@ bool RoomScene::default_position(Vec3& out) const {
     return best >= 0 || largest_floor_center(g, out);
 }
 
+// Hintergrund ab (scroll_x, scroll_y) um zoom vergrößert auf ganz s, bilinear aus den vier nächsten Pixeln.
+void RoomScene::blit_zoomed(Surface& s, int scroll_x, int scroll_y, float zoom) const {
+    struct Tap {
+        int a, b;
+        uint32_t w;
+    };
+    auto tap = [zoom](int out, int scroll, int size) {
+        const float at = std::max(0.0f, (float(out) + 0.5f) / zoom - 0.5f + float(scroll));
+        const int a = std::min(int(at), size - 1);
+        return Tap{a, std::min(a + 1, size - 1), uint32_t((at - float(int(at))) * 256.0f)};
+    };
+    const IndexedImage& img = pak_.background.image;
+    const size_t pixels = size_t(s.width()) * s.height();
+    const bool fresh = zoomed_.scroll_x != scroll_x || zoomed_.scroll_y != scroll_y || zoomed_.zoom != zoom ||
+                       zoomed_.out.size() != pixels || zoomed_.source.size() != img.pixels.size();
+    if (fresh) {
+        zoomed_.scroll_x = scroll_x, zoomed_.scroll_y = scroll_y, zoomed_.zoom = zoom;
+        zoomed_.out.resize(pixels);
+        zoomed_.source = img.pixels;
+    }
+    std::vector<char> changed(size_t(img.height), fresh ? 1 : 0);
+    if (!fresh)
+        for (int y = 0; y < img.height; ++y) {
+            const size_t at = size_t(y) * img.width;
+            if (std::memcmp(&img.pixels[at], &zoomed_.source[at], size_t(img.width)) == 0) continue;
+            std::memcpy(&zoomed_.source[at], &img.pixels[at], size_t(img.width));
+            changed[size_t(y)] = 1;
+        }
+    std::vector<Tap> columns;
+    for (int x = 0; x < s.width(); ++x) columns.push_back(tap(x, scroll_x, img.width));
+    for (int y = 0; y < s.height(); ++y) {
+        const Tap row = tap(y, scroll_y, img.height);
+        if (!changed[size_t(row.a)] && !changed[size_t(row.b)]) continue;
+        const uint8_t* top = &img.pixels[size_t(row.a) * img.width];
+        const uint8_t* bottom = &img.pixels[size_t(row.b) * img.width];
+        uint32_t* dst = zoomed_.out.data() + size_t(y) * s.width();
+        for (int x = 0; x < s.width(); ++x) {
+            const Tap& c = columns[size_t(x)];
+            dst[x] = mix_color(mix_color(palette_[top[c.a]], palette_[top[c.b]], c.w),
+                               mix_color(palette_[bottom[c.a]], palette_[bottom[c.b]], c.w), row.w);
+        }
+    }
+    std::memcpy(s.pixels(), zoomed_.out.data(), pixels * sizeof(uint32_t));
+}
+
 void RoomScene::draw_shadow(Surface& s, int scroll_x, int scroll_y, const SceneActor& a, float strength,
                             float zoom, SceneStats& st) const {
     if (shadow_.size <= 0 || !a.model) return;
@@ -244,11 +264,11 @@ void RoomScene::draw_shadow(Surface& s, int scroll_x, int scroll_y, const SceneA
 SceneStats RoomScene::draw(Surface& s, int scroll_x, int scroll_y, const std::vector<SceneActor>& actors,
                            const SceneOptions& opt, float zoom) const {
     SceneStats st;
-    s.clear(0);
-    if (zoom == 1.0f)
+    if (zoom == 1.0f) {
+        s.clear(0);
         s.blit(pak_.background.image, pak_.background.palette, -scroll_x, -scroll_y);
-    else
-        blit_zoomed(s, pak_.background.image, palette_, scroll_x, scroll_y, zoom);
+    } else
+        blit_zoomed(s, scroll_x, scroll_y, zoom);
     if (actors.empty()) return st;
 
     if (opt.shadows)

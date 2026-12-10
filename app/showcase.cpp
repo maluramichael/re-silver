@@ -195,10 +195,14 @@ int run_showcase() {
         shot_done = true;
     };
     // Aufnahme: Breitbild in 1920x1080 mit dem Schritt des Fahrers oben rechts.
+    Surface banner(960, 540);  // Einblendung in halber Videogröße, doppelt eingesetzt
     auto record = [&](const std::vector<std::string>& lines) {
         in.ui.time = double(ticks) / kTicksPerSecond;
-        small_rooms +=
-            view.draw_hd(video, in, [&](Surface& low) { ui::draw_showcase_banner(low, assets, lines); }) == 640;
+        small_rooms += view.draw_hd(video, in) == 640;
+        const ui::Rect box = ui::draw_showcase_banner(banner, assets, lines);
+        for (int y = 2 * box.y; y < 2 * box.bottom(); ++y)
+            for (int x = 2 * box.x; x < 2 * box.right(); ++x)
+                video.pixels()[size_t(y) * kVideoW + x] = banner.pixels()[size_t(y / 2) * 960 + x / 2];
         recorder->frame(video, device->mixer());
     };
     auto show = [&](const std::vector<std::string>& lines) {

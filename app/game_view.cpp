@@ -587,7 +587,26 @@ void GameView::draw(Surface& s, const InputFrame& in, bool overlay) {
     if (m.mods)
         draw_mod_texts(s, m.assets, m.mods->texts());  // ui.text der Mods: über Szene und HUD, unter den Fenstern
     m.items_ui.draw(s, g, pv, in.ui.time);
-    m.dialog_view.draw(s, g);
+    if (g.dialog().blocks_input()) {
+        // Die Fenster sind für 640x480 gesetzt: in einem anderen Ausschnitt (draw_hd) waagrecht mittig und am unteren
+        // Rand. Bei 640x480 ändert sich nichts.
+        const int dx = (s.width() - 640) / 2, dy = s.height() - 480;
+        Surface t(640, 480);
+        auto copy = [&](bool back) {
+            for (int y = std::max(0, -dy); y < std::min(480, s.height() - dy); ++y)
+                for (int x = std::max(0, -dx); x < std::min(640, s.width() - dx); ++x) {
+                    uint32_t& screen = s.pixels()[size_t(y + dy) * s.width() + x + dx];
+                    uint32_t& window = t.pixels()[size_t(y) * 640 + x];
+                    if (back)
+                        screen = window;
+                    else
+                        window = screen;
+                }
+        };
+        copy(false);
+        m.dialog_view.draw(t, g);
+        copy(true);
+    }
     const Hover hv = g.dialog().blocks_input() ? Hover() : m.input->hover();
     m.cursor.set_kind(hv.kind == Hover::Kind::Talk          ? ui::MouseCursor::Talk
                       : hv.kind == Hover::Kind::Enemy       ? ui::MouseCursor::Attack
@@ -601,7 +620,7 @@ void GameView::draw(Surface& s, const InputFrame& in, bool overlay) {
     m.cursor.draw(s, m.assets.palette(), in.ui.mouse_x, in.ui.mouse_y);
 }
 
-int GameView::draw_hd(Surface& hd, const InputFrame& in, const std::function<void(Surface&)>& top) {
+int GameView::draw_hd(Surface& hd, const InputFrame& in) {
     Impl& m = *impl_;
     GameSession& g = m.session;
     hd.clear(0);
@@ -624,12 +643,14 @@ int GameView::draw_hd(Surface& hd, const InputFrame& in, const std::function<voi
     draw(low, in, true);
     m.renderer->hd = nullptr, m.renderer->plain = nullptr;
     g.swap_view(view, sx, sy);
-    if (top) top(low);
     // Effekte und Oberfläche: was sich von der reinen Szene unterscheidet, vergrößert darüber.
+    std::vector<int> columns;
+    for (int column = 0; column < hd.width(); ++column) columns.push_back(column * low.width() / hd.width());
     for (int y = 0; y < hd.height(); ++y) {
         const size_t row = size_t(y * low.height() / hd.height()) * low.width();
+        if (std::equal(low.pixels() + row, low.pixels() + row + low.width(), plain.pixels() + row)) continue;
         for (int column = 0; column < hd.width(); ++column) {
-            const size_t i = row + size_t(column * low.width() / hd.width());
+            const size_t i = row + size_t(columns[size_t(column)]);
             if (low.pixels()[i] != plain.pixels()[i]) hd.pixels()[size_t(y) * hd.width() + column] = low.pixels()[i];
         }
     }

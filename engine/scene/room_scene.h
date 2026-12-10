@@ -117,6 +117,16 @@ private:
     CameraProjection proj_;
     uint32_t palette_[256] = {};
     ShadowBlob shadow_;
+    // Vergrößerter Hintergrund des letzten Bilds (zoom > 1): neu gerechnet werden nur Zeilen, deren Vorlage sich
+    // geändert hat (Raumanimationen), oder alles nach einem Ausschnittwechsel.
+    struct ZoomCache {
+        int scroll_x = 0, scroll_y = 0;
+        float zoom = 0;
+        std::vector<uint8_t> source;
+        std::vector<uint32_t> out;
+    };
+    void blit_zoomed(Surface& s, int scroll_x, int scroll_y, float zoom) const;
+    mutable ZoomCache zoomed_;
     std::vector<float> geom_depth_;  // 1/z der Raumgeometrie je Hintergrundpixel, 0 = keine Fläche
 };
 
