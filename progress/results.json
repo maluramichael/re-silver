@@ -3,6 +3,7 @@
   "animations",
   "audio_ima_reference",
   "audio_mixer",
+  "audio_offline",
   "audio_sound_table",
   "audio_stream_vs_clip",
   "audio_wav_all",
@@ -239,6 +240,7 @@
   "scene_projection_synthetic",
   "scene_rooms",
   "scene_shadow_sprite",
+  "scene_zoom",
   "script_albert",
   "script_boilarea",
   "script_checksum_known",
@@ -310,6 +312,7 @@
   "vm_function_table",
   "vm_randomize_int_excludes_upper",
   "vm_wait_and_vars",
+  "wide_camera",
   "world_graph_reachability"
  ],
  "progress": {}
