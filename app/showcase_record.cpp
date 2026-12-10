@@ -68,7 +68,7 @@ ShowcaseRecorder::ShowcaseRecorder(const std::string& path, int width, int heigh
     const std::string args =
         "-f rawvideo -pixel_format bgr0 -video_size " + std::to_string(width) + "x" + std::to_string(height) +
         " -framerate " + std::to_string(fps) +
-        " -i - -vf scale=1440:1080:flags=bicubic,pad=1920:1080:240:0 -c:v libx264 -preset medium -crf 18 -threads 8"
+        " -i - -c:v libx264 -preset fast -crf 18 -threads 12"
         " -pix_fmt yuv420p " +
         quoted(video_);
     pcm_ = std::fopen(audio_.c_str(), "wb");

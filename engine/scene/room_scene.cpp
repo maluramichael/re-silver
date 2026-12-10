@@ -32,6 +32,44 @@ uint32_t room_color(const ColorCube& cube, const uint32_t* palette, uint32_t c, 
     return palette[cube.lookup(uint8_t(std::min(255, r)), uint8_t(std::min(255, g)), uint8_t(std::min(255, b)))];
 }
 
+// Mischt zwei Farben 0x00RRGGBB, w von 0 (a) bis 256 (b).
+uint32_t mix_color(uint32_t a, uint32_t b, uint32_t w) {
+    const uint32_t rb = ((a & 0xff00ff) * (256 - w) + (b & 0xff00ff) * w) >> 8;
+    const uint32_t g = ((a & 0x00ff00) * (256 - w) + (b & 0x00ff00) * w) >> 8;
+    return (rb & 0xff00ff) | (g & 0x00ff00);
+}
+
+// Hintergrund ab (scroll_x, scroll_y) um zoom vergrößert auf ganz s, bilinear aus den vier nächsten Pixeln.
+void blit_zoomed(Surface& s, const IndexedImage& img, const uint32_t* palette, int scroll_x, int scroll_y, float zoom) {
+    struct Tap {
+        int a, b;
+        uint32_t w;
+    };
+    auto tap = [zoom](int out, int scroll, int size) {
+        const float at = std::max(0.0f, (float(out) + 0.5f) / zoom - 0.5f + float(scroll));
+        const int a = std::min(int(at), size - 1);
+        return Tap{a, std::min(a + 1, size - 1), uint32_t((at - float(int(at))) * 256.0f)};
+    };
+    std::vector<Tap> columns;
+    for (int x = 0; x < s.width(); ++x) columns.push_back(tap(x, scroll_x, img.width));
+    for (int y = 0; y < s.height(); ++y) {
+        const Tap row = tap(y, scroll_y, img.height);
+        const uint8_t* top = &img.pixels[size_t(row.a) * img.width];
+        const uint8_t* bottom = &img.pixels[size_t(row.b) * img.width];
+        uint32_t* dst = s.pixels() + size_t(y) * s.width();
+        for (int x = 0; x < s.width(); ++x) {
+            const Tap c = columns[size_t(x)];
+            dst[x] = mix_color(mix_color(palette[top[c.a]], palette[top[c.b]], c.w),
+                               mix_color(palette[bottom[c.a]], palette[bottom[c.b]], c.w), row.w);
+        }
+    }
+}
+
+// Hintergrundpixel unter dem Ausgabepixel (ohne Scroll).
+int unzoomed(int out, float zoom) {
+    return int(std::floor((float(out) + 0.5f) / zoom));
+}
+
 }  // namespace
 
 ShadowBlob make_shadow_blob(const IndexedImage& img, int index) {
@@ -155,7 +193,7 @@ bool RoomScene::default_position(Vec3& out) const {
 }
 
 void RoomScene::draw_shadow(Surface& s, int scroll_x, int scroll_y, const SceneActor& a, float strength,
-                            SceneStats& st) const {
+                            float zoom, SceneStats& st) const {
     if (shadow_.size <= 0 || !a.model) return;
     float diameter = a.shadow_diameter;
     if (diameter <= 0) {
@@ -173,16 +211,16 @@ void RoomScene::draw_shadow(Surface& s, int scroll_x, int scroll_y, const SceneA
         if (!project(c, px, py, d)) return;
         x0 = std::min(x0, px), x1 = std::max(x1, px), y0 = std::min(y0, py), y1 = std::max(y1, py);
     }
-    const int ix0 = std::max(0, int(std::floor(x0)) - scroll_x),
-              ix1 = std::min(s.width() - 1, int(std::ceil(x1)) - scroll_x);
-    const int iy0 = std::max(0, int(std::floor(y0)) - scroll_y),
-              iy1 = std::min(s.height() - 1, int(std::ceil(y1)) - scroll_y);
+    const int ix0 = std::max(0, int(std::floor((x0 - float(scroll_x)) * zoom))),
+              ix1 = std::min(s.width() - 1, int(std::ceil((x1 - float(scroll_x)) * zoom)));
+    const int iy0 = std::max(0, int(std::floor((y0 - float(scroll_y)) * zoom))),
+              iy1 = std::min(s.height() - 1, int(std::ceil((y1 - float(scroll_y)) * zoom)));
     const float f = proj_.focal_px;
     uint32_t* px = s.pixels();
     for (int y = iy0; y <= iy1; ++y)
         for (int x = ix0; x <= ix1; ++x) {
             // Sehstrahl durch die Pixelmitte (Umkehrung von CameraProjection::project), Schnitt mit der Bodenebene.
-            const float bx = float(x + scroll_x) + 0.5f, by = float(y + scroll_y) + 0.5f;
+            const float bx = (float(x) + 0.5f) / zoom + float(scroll_x), by = (float(y) + 0.5f) / zoom + float(scroll_y);
             const float a_r = -(bx - proj_.cx) / f, a_u = -(by - proj_.cy) / f;
             const Vec3 dir = proj_.forward + proj_.right * a_r + proj_.up * a_u;
             if (std::fabs(dir.y) < 1e-6f) continue;
@@ -196,7 +234,7 @@ void RoomScene::draw_shadow(Surface& s, int scroll_x, int scroll_y, const SceneA
             if (u < 0 || v < 0 || u >= shadow_.size || v >= shadow_.size) continue;
             const int level = shadow_.level[size_t(v) * shadow_.size + u];
             if (!level) continue;
-            if (!visible(x + scroll_x, y + scroll_y, t - kShadowBias)) continue;
+            if (!visible(unzoomed(x, zoom) + scroll_x, unzoomed(y, zoom) + scroll_y, t - kShadowBias)) continue;
             uint32_t& p = px[size_t(y) * s.width() + x];
             p = room_color(data_.colors, palette_, p, 1.0f - strength * float(level) / 8.0f);
             ++st.shadow_pixels;
@@ -204,21 +242,25 @@ void RoomScene::draw_shadow(Surface& s, int scroll_x, int scroll_y, const SceneA
 }
 
 SceneStats RoomScene::draw(Surface& s, int scroll_x, int scroll_y, const std::vector<SceneActor>& actors,
-                           const SceneOptions& opt) const {
+                           const SceneOptions& opt, float zoom) const {
     SceneStats st;
     s.clear(0);
-    s.blit(pak_.background.image, pak_.background.palette, -scroll_x, -scroll_y);
+    if (zoom == 1.0f)
+        s.blit(pak_.background.image, pak_.background.palette, -scroll_x, -scroll_y);
+    else
+        blit_zoomed(s, pak_.background.image, palette_, scroll_x, scroll_y, zoom);
     if (actors.empty()) return st;
 
     if (opt.shadows)
         for (const SceneActor& a : actors)
-            if (a.shadow) draw_shadow(s, scroll_x, scroll_y, a, opt.shadow_strength, st);
+            if (a.shadow) draw_shadow(s, scroll_x, scroll_y, a, opt.shadow_strength, zoom, st);
 
     // Alle Figuren in ein eigenes Bild mit gemeinsamem Z-Puffer (Figuren verdecken sich untereinander richtig),
     // danach Pixel für Pixel gegen die Lagen des Hintergrunds übertragen.
     Surface fig(s.width(), s.height());
     Rasterizer r(fig);
-    r.set_projection(proj_.focal_px, proj_.cx - float(scroll_x), proj_.cy - float(scroll_y), kNear);
+    r.set_projection(proj_.focal_px * zoom, (proj_.cx - float(scroll_x)) * zoom, (proj_.cy - float(scroll_y)) * zoom,
+                     kNear);
     const Mat4 w2c = world_to_camera();
     for (const SceneActor& a : actors) {
         if (!a.model) continue;
@@ -239,7 +281,8 @@ SceneStats RoomScene::draw(Surface& s, int scroll_x, int scroll_y, const std::ve
             const size_t i = size_t(y) * s.width() + x;
             if (depth[i] <= 0) continue;
             ++st.figure_pixels;
-            if (opt.occlusion && !visible(x + scroll_x, y + scroll_y, 1.0f / depth[i])) {
+            if (opt.occlusion &&
+                !visible(unzoomed(x, zoom) + scroll_x, unzoomed(y, zoom) + scroll_y, 1.0f / depth[i])) {
                 ++st.hidden_pixels;
                 continue;
             }

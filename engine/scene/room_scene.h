@@ -102,11 +102,14 @@ public:
     // Zeichnet den Hintergrund ab Ausschnitt (scroll_x, scroll_y) auf s, dann die Schatten, dann die Figuren mit
     // Z-Puffer untereinander und Verdeckung durch den Hintergrund. Figurenfarben über die Raumpalette (Indizes 1 bis
     // 119 sind dort gleich fixed.pal, belegt in docs/module-figuren.md).
+    // zoom > 1 (Aufnahme in 1920x1080): s ist um diesen Faktor größer als der Ausschnitt. Der Hintergrund wird bilinear
+    // vergrößert, Figuren und Schatten werden in der vollen Auflösung gerechnet.
     SceneStats draw(Surface& s, int scroll_x, int scroll_y, const std::vector<SceneActor>& actors,
-                    const SceneOptions& opt = SceneOptions()) const;
+                    const SceneOptions& opt = SceneOptions(), float zoom = 1.0f) const;
 
 private:
-    void draw_shadow(Surface& s, int scroll_x, int scroll_y, const SceneActor& a, float strength, SceneStats& st) const;
+    void draw_shadow(Surface& s, int scroll_x, int scroll_y, const SceneActor& a, float strength, float zoom,
+                     SceneStats& st) const;
 
     const RoomPak& pak_;
     const RoomData& data_;

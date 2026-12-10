@@ -12,7 +12,7 @@ class Surface;
 // Aufnahme des Schaufensters (-showcase-record <datei.mp4>): je Takt ein Bild an ffmpeg (aus dem PATH) und genau die
 // Tonproben dieses Takts aus dem Mischer, also unabhängig davon, wie schnell gerechnet wird. Das Bild geht über die
 // Standardeingabe nach <datei>.video.mkv (übersteht einen Abbruch), der Ton roh nach <datei>.audio.s16le; finish()
-// setzt beides zur MP4 zusammen und räumt auf. 4:3 als Pillarbox in 1920x1080. Meldungen: <datei>.ffmpeg.log.
+// setzt beides zur MP4 zusammen und räumt auf. Meldungen: <datei>.ffmpeg.log.
 class ShowcaseRecorder {
 public:
     ShowcaseRecorder(const std::string& path, int width, int height, int fps, uint32_t rate);

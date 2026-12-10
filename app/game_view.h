@@ -1,4 +1,5 @@
 #pragma once
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -53,6 +54,10 @@ public:
     void reset_view();
     // Raum und Figuren, mit HUD und Mauszeiger, wenn `overlay`.
     void draw(Surface& s, const game::InputFrame& in, bool overlay);
+    // Wie draw mit Oberfläche, aber im Breitbild (game/wide_camera.h) und in der Größe von hd (16:9): Hintergrund
+    // vergrößert, Figuren in voller Auflösung, Effekte und Oberfläche darüber. top zeichnet im Ausschnitt dazu. Die
+    // Logik merkt nichts davon. Gibt die Breite des Ausschnitts zurück (640 = kleiner Raum), 0 ohne Raum.
+    int draw_hd(Surface& hd, const game::InputFrame& in, const std::function<void(Surface&)>& top);
     void set_energy_bars(bool always) { energy_always_ = always; }
     // Einstellung Dialog (Settings::Dialogue::subtitles() und speech()): wirkt auf die Dialoge der Session und auf das
     // Dialogfenster, auch nach Laden und neuem Spiel.

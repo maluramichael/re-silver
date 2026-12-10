@@ -178,8 +178,11 @@ int run_showcase() {
     in.ui.mouse_x = in.ui.mouse_y = -1000;  // kein Zeiger im Bild
 
     std::unique_ptr<ShowcaseRecorder> recorder;
+    constexpr int kVideoW = 1920, kVideoH = 1080;
+    Surface video(recording ? kVideoW : 1, recording ? kVideoH : 1);
+    long long small_rooms = 0;  // Bilder aus Räumen, die nur 640 Pixel breit sind
     if (recording)
-        recorder.reset(new ShowcaseRecorder(opt.record, out_w, out_h, kTicksPerSecond, device->mixer().rate()));
+        recorder.reset(new ShowcaseRecorder(opt.record, kVideoW, kVideoH, kTicksPerSecond, device->mixer().rate()));
 
     const double start = now_seconds();
     auto wall = [&]() { return now_seconds() - start; };
@@ -187,16 +190,20 @@ int run_showcase() {
     double base_time = 0;
     bool shot_done = opt.shot.empty();
     auto take_shot = [&]() {
-        screen.save_bmp(opt.shot);
+        (recording ? video : screen).save_bmp(opt.shot);
         log_line("Bild gespeichert: %s (Schaufenster, Takt %lld)", opt.shot.c_str(), ticks);
         shot_done = true;
     };
-    auto draw = [&]() {
+    // Aufnahme: Breitbild in 1920x1080 mit dem Schritt des Fahrers oben rechts.
+    auto record = [&](const std::vector<std::string>& lines) {
         in.ui.time = double(ticks) / kTicksPerSecond;
-        view.draw(screen, in, true);
+        small_rooms +=
+            view.draw_hd(video, in, [&](Surface& low) { ui::draw_showcase_banner(low, assets, lines); }) == 640;
+        recorder->frame(video, device->mixer());
     };
     auto show = [&](const std::vector<std::string>& lines) {
-        draw();
+        in.ui.time = double(ticks) / kTicksPerSecond;
+        view.draw(screen, in, true);
         ui::draw_showcase_banner(screen, assets, lines);
         win.present(screen);
     };
@@ -240,7 +247,7 @@ int run_showcase() {
             if (skip)
                 ++skipped, recorder->skip(device->mixer());
             else
-                draw(), recorder->frame(screen, device->mixer());
+                record(route.status(total));
             if (shot) take_shot();
             if (ticks == opt.quit_tick || expired()) throw Closed();
             return;
@@ -274,10 +281,9 @@ int run_showcase() {
                         "Hilfen: " + std::to_string(route.helps())};
         if (last.empty()) last = {route.finished()};
         for (const std::string& line : last) log_line("Schaufenster: %s (Takt %lld)", line.c_str(), ticks);
-        if (recorder) {  // 5 s auf dem letzten Bild
-            draw();
-            for (int i = 0; i < 5 * kTicksPerSecond; ++i) recorder->frame(screen, device->mixer());
-        } else
+        if (recorder)  // 5 s auf dem letzten Bild
+            for (int i = 0; i < 5 * kTicksPerSecond; ++i) record(last);
+        else
             show(last);
         if (!shot_done) take_shot();
         // Nach dem Ende kEndHold Sekunden stehen lassen, ein Abbruch oder -showcase-hold bleibt bis zum Schließen; im
@@ -293,8 +299,9 @@ int run_showcase() {
     }
     if (recorder) {
         recorder->finish();
-        log_line("Aufnahme: %s, %lld Bilder, %lld Takte, davon %lld Leerlauf herausgeschnitten", opt.record.c_str(),
-                 recorder->frames(), ticks, skipped);
+        log_line("Aufnahme: %s, %lld Bilder (%lld aus 640 Pixel breiten Räumen), %lld Takte, davon %lld Leerlauf "
+                 "herausgeschnitten",
+                 opt.record.c_str(), recorder->frames(), small_rooms, ticks, skipped);
     }
     return 0;
 }

@@ -42,6 +42,7 @@
 #include "ui/hud.h"
 #include "ui/ui_assets.h"
 #include "video/smacker.h"
+#include "game/wide_camera.h"
 
 namespace silver {
 
@@ -91,6 +92,10 @@ public:
         return best;
     }
 
+    // Für draw_hd: dieselbe Szene zusätzlich vergrößert nach hd, und s ohne Effekte und Oberfläche nach plain.
+    Surface* hd = nullptr;
+    Surface* plain = nullptr;
+
     void draw(Surface& s, const GameSession& g, GameItemsUi* items = nullptr) {
         advance(g);
         std::vector<SceneActor> list;
@@ -125,6 +130,10 @@ public:
         if (items) items->add_ground(g, list);  // Gegenstände am Boden
         magic_.add_models(g, list);
         scene_->draw(s, g.scroll_x(), g.scroll_y(), list);
+        if (hd) {
+            scene_->draw(*hd, g.scroll_x(), g.scroll_y(), list, SceneOptions(), float(hd->width()) / float(s.width()));
+            *plain = s;
+        }
         magic_.draw(s, *scene_, g);
     }
 
@@ -363,6 +372,8 @@ struct GameView::Impl {
     std::unique_ptr<GameAudio> audio;
     CombatBot bot;  // vor der Session: sie bekommt ihn als DialogSink
     GameSession session;
+    std::string wide_room;  // draw_hd: Raum und nachgeführter Ausschnitt
+    float wide_y = 0;
     ui::UiAssets assets;
     ui::Hud hud;
     ui::MouseCursor cursor;
@@ -588,6 +599,41 @@ void GameView::draw(Surface& s, const InputFrame& in, bool overlay) {
     m.items_ui.draw_cursor(s, in.ui.mouse_x, in.ui.mouse_y);
     m.cursor.update(in.ui.time);
     m.cursor.draw(s, m.assets.palette(), in.ui.mouse_x, in.ui.mouse_y);
+}
+
+int GameView::draw_hd(Surface& hd, const InputFrame& in, const std::function<void(Surface&)>& top) {
+    Impl& m = *impl_;
+    GameSession& g = m.session;
+    hd.clear(0);
+    if (!g.has_room()) return 0;
+    const auto& room = g.room();
+    const WideView size = wide_view(room.width, room.height);
+    float x = 0, feet = -1, depth = 0;
+    if (const Actor* hero = g.primary_actor()) room.projection.project(hero->position, x, feet, depth);
+    const float want = float(wide_scroll_y(g.scroll_y(), room.height, size.height, feet));
+    // Weich nachführen, im neuen Raum sofort.
+    m.wide_y = m.wide_room == room.name ? m.wide_y + (want - m.wide_y) * 0.1f : want;
+    m.wide_room = room.name;
+    Viewport view;
+    view.width = size.width, view.height = size.height;
+    int sx = wide_scroll_x(g.scroll_x(), room.width, size.width);
+    int sy = std::max(0, std::min(int(std::lround(m.wide_y)), room.height - size.height));
+    Surface low(size.width, size.height), plain(size.width, size.height);
+    g.swap_view(view, sx, sy);
+    m.renderer->hd = &hd, m.renderer->plain = &plain;
+    draw(low, in, true);
+    m.renderer->hd = nullptr, m.renderer->plain = nullptr;
+    g.swap_view(view, sx, sy);
+    if (top) top(low);
+    // Effekte und Oberfläche: was sich von der reinen Szene unterscheidet, vergrößert darüber.
+    for (int y = 0; y < hd.height(); ++y) {
+        const size_t row = size_t(y * low.height() / hd.height()) * low.width();
+        for (int column = 0; column < hd.width(); ++column) {
+            const size_t i = row + size_t(column * low.width() / hd.width());
+            if (low.pixels()[i] != plain.pixels()[i]) hd.pixels()[size_t(y) * hd.width() + column] = low.pixels()[i];
+        }
+    }
+    return size.width;
 }
 
 }  // namespace silver

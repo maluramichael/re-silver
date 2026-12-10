@@ -258,6 +258,12 @@ public:
     CharacterLibrary& characters() { return chars_; }
 
     // Ausschnitt (linke obere Ecke in Hintergrundpixeln). Folgt dem primären Helden, Skripte können erzwingen.
+    // Nur zum Zeichnen (game/wide_camera.h): anderen Ausschnitt einsetzen und danach mit demselben Aufruf zurück.
+    void swap_view(Viewport& view, int& scroll_x, int& scroll_y) {
+        std::swap(view_, view);
+        std::swap(scroll_x_, scroll_x);
+        std::swap(scroll_y_, scroll_y);
+    }
     int scroll_x() const { return scroll_x_; }
     int scroll_y() const { return scroll_y_; }
 
