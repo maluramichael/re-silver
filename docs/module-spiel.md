@@ -48,7 +48,7 @@ Feste Logiktaktrate 30 je Sekunde (`kTicksPerSecond`, belegt an der Original-Exe
 - Belegt (Karte 3365, Rennen zu langsam): 30 Takte je Sekunde. In der GOG-Exe (silver.exe 1.23, SHA-256 0fa0b607...) ruft die Hauptschleife (0x4a9f90) je Durchlauf einmal die Zustandsmaschine `FUN_004a7f30` (ein Zustand je Aufruf, keine Zeitschritte) und dann `FUN_004a7720` (Zeichnen). Das wartet nach dem Tausch der Bilder auf die Mindestzeit je Bild `DAT_006bcbb0`, Startwert 0x21 = 33 ms (also höchstens 30,3 Bilder je Sekunde); ein Schalter der Befehlszeile (Text bei 0x6af6f8) setzt sie auf 0. Vorher stand hier 20 Takte je Sekunde (vermutet), alles lief um ein Drittel zu langsam. Folge: `walk.anm` legt 228 Einheiten in 30 Bildern zurück, David ist 231 groß, also 228 Einheiten je Sekunde (ein Körper je Sekunde), Laufen 20,5 je Takt = 616 je Sekunde. Offen: ob das Original auf langsamen Rechnern weniger Takte schafft (ja, ohne Zeitausgleich, vermutet) und ob einzelne Zustände eigene Zeitgeber haben. Test `game_speed_per_second`. Die Raumanimationen (SMK) laufen mit ihrer eigenen Bildrate aus dem Kopf, gerechnet in Takten. Die Raumanimationen (SMK) laufen mit ihrer eigenen Bildrate aus dem Kopf, gerechnet in Takten.
 - Folgerung: Raumgeräusche in `boilarea` Skript 4 kommen alle 100 bis 200 Takte, also alle 5 bis 10 s (plausibel, nicht geprüft).
 
-Die Ansicht rechnet die Logik nach der Uhr (höchstens 10 Takte nachholen) und zeichnet so oft wie möglich. Mit Eingabefolge oder Speed-Schaltern läuft genau ein Takt je Schritt (reproduzierbar, Uhr nur zum Bremsen; `docs/module-ablauf.md`, Zeitquelle).
+Die Ansicht rechnet die Logik nach der Uhr (höchstens 10 Takte nachholen) und zeichnet so oft wie möglich. Mit Eingabefolge oder Speed-Schaltern läuft genau ein Takt je Schritt (reproduzierbar, Uhr nur zum Bremsen; `docs/ablauf/speed-modus.md`, Zeitquelle).
 
 ## Figuren (`Actor`)
 
@@ -125,7 +125,7 @@ silver.exe ... -input "wait,0.5;click,200,330;wait,1;shot,a.bmp;dclick,480,330;m
 
 - Zeichnen: eigenes Raumarchiv für die Darstellung (die Raumanimationen werden in den Hintergrund geschrieben, Farben über den Farbwürfel auf die Raumpalette, dann zeichnet `RoomScene` Figuren mit Verdeckung darüber), Figuren aus CHR und ANM, Pose aus dem Animationsbild der Logik, Schatten. HUD aus `ui::Hud` (Porträts: David `c_ports` 2, Sekune 3, Jug 4 wie in der Oberflächen-Demo, vermutet), Mauszeiger Pfeil, Ausgang (Bild 11), gesperrter Ausgang (Bild 10).
 - Ton: `game::GameAudio` (`AudioSink`) über `AudioDevice` und `sound/sfxdefs.sct` (Wort 3 als Lautstärke, 100 = voll, vermutet), Musik über `play_music` (Vorspann und Schleife, `docs/module-ton.md`).
-- Eingabefolge `-input` (auch `@datei`): Befehle und Zeitbasis in `docs/module-ablauf.md`, Abschnitt Eingabefolge.
+- Eingabefolge `-input` (auch `@datei`): Befehle und Zeitbasis in `docs/ablauf/speed-modus.md`, Abschnitt Eingabefolge.
 - Log (`silver.log`): Ausgänge mit Lage im Bild, Figuren mit Modell und Lage beim Betreten, jeder Befehl, Raumwechsel, am Ende Zähler der bedienten, an Platzhalter gegebenen und unbekannten Skriptfunktionen.
 
 ## Bildbelege
@@ -150,11 +150,3 @@ Belegt (Test oder Daten): Startraum davhouse mit `room_state` 1 aus levels.sct i
 Vermutet: Wörter der Raumtabelle als Anfangswerte der Raumfelder; Bedeutung der bedienten Funktionen nach Katalog (Tabelle oben); Rückgabe von `play_bgm`; Wiederholen bei `play_2d_anim`; Lautstärke in sfxdefs Wort 3; Porträtwahl.
 
 Offen: Startraum in der Exe und was davor läuft; echte Figurnummern (charstat.sct, engine/gamedata); Nullrichtung und Drehsinn der Gradzahlen in `create_char`; Bedeutung von Eingabesystem 2 und 4, `set_scene_overwrite_act`, Funktion 13, 19, 106, 288; Merker (viertes Argument) von `play_2d_anim`; Umweg in gno/boilarea; Lauf auf dem XP-Testrechner (in der Werkstatt).
-
-## Nächste Schritte
-
-1. engine/gamedata anbinden (Spieldaten liegen vor, `docs/module-spieldaten.md`): `resolve_animations` und die Figurnummern ersetzen, `CombatSink::enemy_character` mit der Gegnertabelle füllen.
-2. Dialoge: erledigt (`docs/module-dialoge.md`); Skript 1 läuft während des Dialogs weiter, Eingabesystem 4.
-3. Kampf: erledigt und mit Dialogen, Gegenständen, Magie und Spielstand zusammengeführt, `docs/module-kampf.md` (Figuren aus engine/gamedata, Übungskampf in davhouse mit echten Dialogen bis zum Skriptende, ein Weg für Schaden, Heilung und Tod, Ausrüstung der Helden aus dem Rucksack, Kampfzustand im Spielstand Version 5, Spielablauf mit Lebensbalken, Angriffszeiger, Steuerschema aus den Einstellungen und Game Over). Offen dort: Gegnergeneratoren, KI-Tabellen.
-4. Gegenstände, Kreismenü und Inventar an `ItemSink`: erledigt, `docs/module-gegenstaende.md`.
-5. Modernes Steuerschema und Breitbild nach den Vorbereitungen oben.
