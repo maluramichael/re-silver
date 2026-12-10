@@ -65,12 +65,11 @@ ShowcaseRecorder::ShowcaseRecorder(const std::string& path, int width, int heigh
       samples_(size_t(rate / uint32_t(fps)) * 2),
       rate_(rate) {
     std::remove(log_.c_str());
-    const std::string args =
-        "-f rawvideo -pixel_format bgr0 -video_size " + std::to_string(width) + "x" + std::to_string(height) +
-        " -framerate " + std::to_string(fps) +
-        " -i - -c:v libx264 -preset fast -crf 18 -threads 12"
-        " -pix_fmt yuv420p " +
-        quoted(video_);
+    const std::string args = "-f rawvideo -pixel_format bgr0 -video_size " + std::to_string(width) + "x" +
+                             std::to_string(height) + " -framerate " + std::to_string(fps) +
+                             " -i - -c:v libx264 -preset fast -crf 18 -threads 12"
+                             " -pix_fmt yuv420p " +
+                             quoted(video_);
     pcm_ = std::fopen(audio_.c_str(), "wb");
     if (!pcm_) throw std::runtime_error("Aufnahme: kann nicht schreiben: " + audio_);
 #ifdef _WIN32

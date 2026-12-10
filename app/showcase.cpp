@@ -47,7 +47,7 @@ struct Options {
     bool mute = false;
     uint32_t seed = 1;  // -autopilot-seed
     std::string shot;
-    std::string record;  // -showcase-record
+    std::string record;        // -showcase-record
     long long shot_tick = -1;  // ohne: -shot nimmt das Schlussbild
     long long quit_tick = -1;
     double quit_after = 0;
@@ -303,9 +303,10 @@ int run_showcase() {
     }
     if (recorder) {
         recorder->finish();
-        log_line("Aufnahme: %s, %lld Bilder (%lld aus 640 Pixel breiten Räumen), %lld Takte, davon %lld Leerlauf "
-                 "herausgeschnitten",
-                 opt.record.c_str(), recorder->frames(), small_rooms, ticks, skipped);
+        log_line(
+            "Aufnahme: %s, %lld Bilder (%lld aus 640 Pixel breiten Räumen), %lld Takte, davon %lld Leerlauf "
+            "herausgeschnitten",
+            opt.record.c_str(), recorder->frames(), small_rooms, ticks, skipped);
     }
     return 0;
 }

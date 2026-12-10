@@ -33,6 +33,7 @@
 #include "game/magic_input.h"
 #include "game/savegame.h"
 #include "game/story.h"
+#include "game/wide_camera.h"
 #include "gamedata/game_database.h"
 #include "gfx/surface.h"
 #include "magic_view.h"
@@ -42,7 +43,6 @@
 #include "ui/hud.h"
 #include "ui/ui_assets.h"
 #include "video/smacker.h"
-#include "game/wide_camera.h"
 
 namespace silver {
 

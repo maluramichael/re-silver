@@ -16,8 +16,8 @@
 
 #include "assets/dialog.h"
 #include "assets/game_data.h"
-#include "audio/audio_device.h"
 #include "assets/script.h"
+#include "audio/audio_device.h"
 #include "audio/mixer.h"
 #include "audio/sound_table.h"
 #include "audio/wave.h"

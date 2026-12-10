@@ -212,8 +212,8 @@ void RoomScene::blit_zoomed(Surface& s, int scroll_x, int scroll_y, float zoom) 
     std::memcpy(s.pixels(), zoomed_.out.data(), pixels * sizeof(uint32_t));
 }
 
-void RoomScene::draw_shadow(Surface& s, int scroll_x, int scroll_y, const SceneActor& a, float strength,
-                            float zoom, SceneStats& st) const {
+void RoomScene::draw_shadow(Surface& s, int scroll_x, int scroll_y, const SceneActor& a, float strength, float zoom,
+                            SceneStats& st) const {
     if (shadow_.size <= 0 || !a.model) return;
     float diameter = a.shadow_diameter;
     if (diameter <= 0) {
@@ -240,7 +240,8 @@ void RoomScene::draw_shadow(Surface& s, int scroll_x, int scroll_y, const SceneA
     for (int y = iy0; y <= iy1; ++y)
         for (int x = ix0; x <= ix1; ++x) {
             // Sehstrahl durch die Pixelmitte (Umkehrung von CameraProjection::project), Schnitt mit der Bodenebene.
-            const float bx = (float(x) + 0.5f) / zoom + float(scroll_x), by = (float(y) + 0.5f) / zoom + float(scroll_y);
+            const float bx = (float(x) + 0.5f) / zoom + float(scroll_x),
+                        by = (float(y) + 0.5f) / zoom + float(scroll_y);
             const float a_r = -(bx - proj_.cx) / f, a_u = -(by - proj_.cy) / f;
             const Vec3 dir = proj_.forward + proj_.right * a_r + proj_.up * a_u;
             if (std::fabs(dir.y) < 1e-6f) continue;

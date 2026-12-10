@@ -12,9 +12,9 @@ namespace silver {
 //   -showcase-speed   1 = Echtzeit (30 Takte je Sekunde), jeder Takt wird gezeichnet
 //   -showcase-sound   Ton an (sonst stumm; ab Tempo 2 ist der Spielton immer stumm, game/game_audio.h)
 //   -showcase-hold    nach "fertig" offen bleiben (sonst schließt das Fenster nach 10 s; ein Abbruch bleibt immer)
-//   -showcase-record datei.mp4  Video 1920x1080 im Breitbild mit Ton und Schritt, in 1x (showcase_record.h; ffmpeg im PATH)
-//   -autopilot-seed n  Startwert des Zufalls (Vorgabe 1), um die Route gegen anderes Würfeln zu prüfen
-//   -mute  -shot datei.bmp [-shot-tick n]  -quit-tick n  -quit s    wie beim Spiel (Prüfen im Hintergrund)
+//   -showcase-record datei.mp4  Video 1920x1080 im Breitbild mit Ton und Schritt, in 1x (showcase_record.h; ffmpeg im
+//   PATH) -autopilot-seed n  Startwert des Zufalls (Vorgabe 1), um die Route gegen anderes Würfeln zu prüfen -mute
+//   -shot datei.bmp [-shot-tick n]  -quit-tick n  -quit s    wie beim Spiel (Prüfen im Hintergrund)
 bool showcase_requested();
 int run_showcase();
 
