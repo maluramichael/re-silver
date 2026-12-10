@@ -1,6 +1,6 @@
 # Architecture
 
-re-silver reads the data files of an installed copy of Silver (1999) and runs the game with its own code. This page is a map of the source tree. Details and evidence for each subsystem are in the German `docs/module-*.md` files and in the header comments, which are also German.
+re-silver reads the data files of an installed copy of Silver (1999) and runs the game with its own code. This page is a map of the source tree. Details and evidence for each subsystem are in the German `docs/module-*.md` files and in the header comments, which are also German. [README.md](README.md) in this folder indexes all docs.
 
 Build constraints (`CMakeLists.txt`): 32-bit, toolset `v141_xp`, C++17, static runtime, `/W4 /WX`, Windows XP as the minimum. `/Zc:threadSafeInit-` is set, so do not rely on thread-safe initialization of local statics.
 

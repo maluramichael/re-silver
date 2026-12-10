@@ -19,6 +19,7 @@ Lokales (Rechner, Pfade, Board, Testrechner, gemeinsames Handbuch) steht in `CLA
 | | |
 |---|---|
 | Spieldaten (nur lesen) | eigene GOG-Fassung 1.23 deutsch (Build 22789), Ordner steht als `game_dir` in `.local/machine.json`, wird nicht kopiert |
+| Doku-Index | `docs/README.md` (eine Zeile je Datei; ein Thema je Datei, unter etwa 300 Zeilen) |
 | Plan, Quellen, Formate | `docs/xp-build.md`, Formate `docs/formate.md` |
 | Engine | `engine/` (Bibliothek: `core`, `assets`, `gfx`, `platform`), `app/` (silver.exe), `tests/` (silver_test.exe) |
 | Bauen und testen | `pwsh -File tools/build.ps1` (CMake, VS 2022, `-A Win32 -T v141_xp`) → `.local/bin/`, danach läuft der Test gegen `game_dir` |
