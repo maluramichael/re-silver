@@ -27,6 +27,7 @@
 #include "mods/mod_set.h"
 #include "platform/window.h"
 #include "re/mem_limit.h"
+#include "showcase_record.h"
 #include "ui/showcase_banner.h"
 #include "ui/ui_assets.h"
 
@@ -46,6 +47,7 @@ struct Options {
     bool mute = false;
     uint32_t seed = 1;  // -autopilot-seed
     std::string shot;
+    std::string record;  // -showcase-record
     long long shot_tick = -1;  // ohne: -shot nimmt das Schlussbild
     long long quit_tick = -1;
     double quit_after = 0;
@@ -78,6 +80,8 @@ Options parse_options() {
             o.data = next();
         else if (a == "-mute")
             o.mute = true;
+        else if (a == "-showcase-record")
+            o.record = next();
         else if (a == "-autopilot-seed")
             o.seed = uint32_t(std::strtoul(next().c_str(), nullptr, 10));
         else if (a == "-shot")
@@ -92,6 +96,7 @@ Options parse_options() {
             throw std::runtime_error("unbekannte Option für das Schaufenster: " + a);
     }
     if (o.data.empty()) o.data = exe_directory();
+    if (!o.record.empty()) o.speed = 1;  // ab Tempo 2 wäre der Spielton stumm
     return o;
 }
 
@@ -147,8 +152,9 @@ int run_showcase() {
     Window win("Silver (re-silver) Schaufenster", out_w, out_h, &opt.tile);
     win.set_presentation(false, true);  // das Bild füllt die Kachel, Seitenverhältnis bleibt
     std::unique_ptr<AudioDevice> device;
-    if (opt.sound && !opt.mute) {
-        device.reset(new AudioDevice(win.handle(), data));
+    const bool recording = !opt.record.empty();
+    if (recording || (opt.sound && !opt.mute)) {
+        device.reset(new AudioDevice(win.handle(), data, Mixer::kDefaultRate, recording));
         apply_audio_settings(Settings(), *device);  // Vorgaben, nie silver.ini
     }
 
@@ -171,6 +177,10 @@ int run_showcase() {
     in.output_w = out_w, in.output_h = out_h;
     in.ui.mouse_x = in.ui.mouse_y = -1000;  // kein Zeiger im Bild
 
+    std::unique_ptr<ShowcaseRecorder> recorder;
+    if (recording)
+        recorder.reset(new ShowcaseRecorder(opt.record, out_w, out_h, kTicksPerSecond, device->mixer().rate()));
+
     const double start = now_seconds();
     auto wall = [&]() { return now_seconds() - start; };
     long long ticks = 0, base_tick = 0;
@@ -181,9 +191,12 @@ int run_showcase() {
         log_line("Bild gespeichert: %s (Schaufenster, Takt %lld)", opt.shot.c_str(), ticks);
         shot_done = true;
     };
-    auto show = [&](const std::vector<std::string>& lines) {
+    auto draw = [&]() {
         in.ui.time = double(ticks) / kTicksPerSecond;
         view.draw(screen, in, true);
+    };
+    auto show = [&](const std::vector<std::string>& lines) {
+        draw();
         ui::draw_showcase_banner(screen, assets, lines);
         win.present(screen);
     };
@@ -197,7 +210,9 @@ int run_showcase() {
     // Leerlauf (der Held steht, niemand verliert Lebenspunkte, kein Dialog, kein Film) wird vorgespult: der Fahrer
     // wartet an manchen Stellen minutenlang (Tür, die erst ein Skript öffnet). Die Takte bleiben dieselben wie im Test,
     // nur Uhr und Zeichnen fallen weg.
-    constexpr int kIdleAfter = 5 * kTicksPerSecond, kIdleFrame = 30;
+    // Die Aufnahme (1x, ohne Einblendung) schneidet Leerlauf ab der zehnten Sekunde heraus.
+    const int kIdleAfter = (recording ? 10 : 5) * kTicksPerSecond;
+    constexpr int kIdleFrame = 30;
     int idle = 0;
     long long skipped = 0, health = 0;
     Vec3 stood;
@@ -221,6 +236,15 @@ int run_showcase() {
         // Im Hintergrund sieht niemand zu: gezeichnet wird nur das Bild, das aufgenommen wird.
         const bool shot = !shot_done && ticks == opt.shot_tick;
         const bool skip = idling();
+        if (recorder) {
+            if (skip)
+                ++skipped, recorder->skip(device->mixer());
+            else
+                draw(), recorder->frame(screen, device->mixer());
+            if (shot) take_shot();
+            if (ticks == opt.quit_tick || expired()) throw Closed();
+            return;
+        }
         if (shot || (!background_mode() && (!skip || ticks % kIdleFrame == 0))) {
             std::vector<std::string> lines = route.status(total);
             if (skip) lines.push_back("wartet, spult vor");
@@ -250,7 +274,11 @@ int run_showcase() {
                         "Hilfen: " + std::to_string(route.helps())};
         if (last.empty()) last = {route.finished()};
         for (const std::string& line : last) log_line("Schaufenster: %s (Takt %lld)", line.c_str(), ticks);
-        show(last);
+        if (recorder) {  // 5 s auf dem letzten Bild
+            draw();
+            for (int i = 0; i < 5 * kTicksPerSecond; ++i) recorder->frame(screen, device->mixer());
+        } else
+            show(last);
         if (!shot_done) take_shot();
         // Nach dem Ende kEndHold Sekunden stehen lassen, ein Abbruch oder -showcase-hold bleibt bis zum Schließen; im
         // Hintergrund sieht niemand zu.
@@ -262,6 +290,11 @@ int run_showcase() {
         }
     } catch (const Closed&) {
         log_line("Schaufenster beendet nach %lld Takten, davon %lld vorgespult", ticks, skipped);
+    }
+    if (recorder) {
+        recorder->finish();
+        log_line("Aufnahme: %s, %lld Bilder, %lld Takte, davon %lld Leerlauf herausgeschnitten", opt.record.c_str(),
+                 recorder->frames(), ticks, skipped);
     }
     return 0;
 }

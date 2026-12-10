@@ -20,6 +20,14 @@ SILVER_BACKGROUND=1 .local/bin/silver_test.exe "C:/GOG Games/Silver" playthrough
 - `load <abschnitt>` in einer Route macht beim Spielstand jenes Abschnitts weiter (Zweig), `cast <kugel> <figur>` zaubert auf alle passenden Figuren, `door <n>` klickt den Ausgang an; an einem Schloss wartet der Fahrer, bis der Held dort aufgeschlossen hat.
 - Der Befehl `look` in der Route gibt Figuren, Ausgänge, Klickflächen, Rucksack und nicht umgesetzte Skriptfunktionen aus, bei einem Hänger passiert das von selbst.
 
+## Video aufnehmen (Karte #3887)
+
+```
+.local/bin/silver.exe -data "C:/GOG Games/Silver" -showcase -showcase-record D:/videos/silver.mp4
+```
+
+Derselbe Lauf unsichtbar als MP4 (1920x1080, 4:3 mit schwarzen Rändern, 30 Bilder je Sekunde, AAC-Ton), ohne Einblendung. `ffmpeg` muss im PATH sein. Je Takt gehen ein Bild und genau die 1470 Tonproben dieses Takts an ffmpeg (`app/showcase_record.cpp`), Bild und Ton bleiben also gleich lang, egal wie schnell gerechnet wird. Leerlauf wird ab der zehnten Sekunde herausgeschnitten (Bedingung wie unten beim Schaufenster), Filme entfallen, am Ende steht 5 Sekunden das letzte Bild. Während der Aufnahme liegen `<datei>.video.mkv` und `<datei>.audio.s16le` daneben und bleiben bei einem Fehler liegen.
+
 ## Zusehen (Schaufenster, Karte #3551)
 
 ```

@@ -40,8 +40,9 @@ public:
     static constexpr size_t kStreamBytes = 256 * 1024;
 
     // `window`: Fenster für SetCooperativeLevel (nullptr: Desktop). Der Puffer spielt mit DSBCAPS_GLOBALFOCUS
-    // auch ohne Fokus. Wirft nie wegen fehlender Hardware.
-    AudioDevice(HWND window, const GameData& data, uint32_t rate = Mixer::kDefaultRate);
+    // auch ohne Fokus. Wirft nie wegen fehlender Hardware. `offline` (Aufnahme, app/showcase_record.h): keine Ausgabe und
+    // kein Faden, den Mischer zieht allein der Aufrufer, sonst nähme der Faden ihm Tonproben weg.
+    AudioDevice(HWND window, const GameData& data, uint32_t rate = Mixer::kDefaultRate, bool offline = false);
     ~AudioDevice();
     AudioDevice(const AudioDevice&) = delete;
     AudioDevice& operator=(const AudioDevice&) = delete;

@@ -35,8 +35,9 @@ void check(HRESULT hr, const char* what) {
 
 }  // namespace
 
-AudioDevice::AudioDevice(HWND window, const GameData& data, uint32_t rate) : data_(data), mixer_(rate) {
+AudioDevice::AudioDevice(HWND window, const GameData& data, uint32_t rate, bool offline) : data_(data), mixer_(rate) {
     QueryPerformanceFrequency(&qpc_freq_);
+    if (offline) return;
     try {
         // Hintergrundmodus (platform/window.h): Testläufe bleiben still, der Mischer läuft wie ohne Tonausgabe weiter.
         if (background_mode()) throw std::runtime_error("Hintergrundmodus");

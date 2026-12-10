@@ -16,12 +16,14 @@
 
 #include "assets/dialog.h"
 #include "assets/game_data.h"
+#include "audio/audio_device.h"
 #include "assets/script.h"
 #include "audio/mixer.h"
 #include "audio/sound_table.h"
 #include "audio/wave.h"
 #include "check.h"
 #include "core/file.h"
+#include "platform/clock.h"
 
 using namespace silver;
 using silver::test::check;
@@ -200,6 +202,19 @@ SILVER_TEST_DATA(audio_ima_reference) {
               fmt("%s gleich audioop (%u Kanäle, %u Hz, %zu Punkte, 0x%08x)", r.rel, clip->channels, clip->rate,
                   clip->frames(), h));
     }
+}
+
+// Aufnahme (app/showcase_record.h): ohne Ausgabe und ohne Faden darf nichts außer dem Aufrufer den Mischer ziehen.
+SILVER_TEST_DATA(audio_offline) {
+    GameData data(game_dir);
+    AudioDevice device(nullptr, data, Mixer::kDefaultRate, true);
+    const SoundHandle h = device.play("sound/hoot.wav");
+    sleep_ms(1500);  // länger als der Ton
+    std::vector<int16_t> out(2 * 44100);
+    const bool still = device.playing(h);
+    device.mixer().render(out.data(), out.size() / 2);
+    check(still && std::any_of(out.begin(), out.end(), [](int16_t s) { return s != 0; }),
+          "offline: der Ton wartet auf den Aufrufer und beginnt dann");
 }
 
 // Mischer ohne Gerät: Summe, Begrenzung, Schleife, Ende, Panorama, Kategorien, Umrechnung der Abtastrate.

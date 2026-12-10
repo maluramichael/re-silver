@@ -9,7 +9,8 @@
 
 namespace silver {
 
-AudioDevice::AudioDevice(HWND, const GameData& data, uint32_t rate) : data_(data), mixer_(rate) {
+AudioDevice::AudioDevice(HWND, const GameData& data, uint32_t rate, bool offline) : data_(data), mixer_(rate) {
+    if (offline) return;
     out_.reset(new re::sdl::AudioOutput(
         mixer_.rate(), [this](int16_t* stereo_frames, size_t frames) { mixer_.render(stereo_frames, frames); },
         "SILVER_BACKGROUND"));
@@ -24,7 +25,7 @@ AudioDevice::~AudioDevice() {
 }
 
 double AudioDevice::latency_seconds() const {
-    return out_->latency_seconds();
+    return out_ ? out_->latency_seconds() : 0.0;
 }
 
 uint64_t AudioDevice::frames_written() const {

@@ -36,6 +36,7 @@ const DevSwitch kDevSwitches[] = {
     {L"-showcase-hold", L"showcase_hold", DevSwitch::Flag, DevSwitch::Developer, L"keep open", false, true},
     {L"-showcase-window", L"showcase_window", DevSwitch::Value, DevSwitch::Developer, L"Tile", false, true},
     {L"-showcase-speed", L"showcase_speed", DevSwitch::Value, DevSwitch::Developer, L"Speed", false, true},
+    {L"-showcase-record", L"showcase_record", DevSwitch::Value, DevSwitch::Developer, L"Record MP4", false, true},
     // Reiter Start state: womit ein Spiel beginnt
     {L"-arrive", L"arrive", DevSwitch::Value, DevSwitch::Start, L"Arrive by exit", false},
     {L"-state", L"state", DevSwitch::Value, DevSwitch::Start, L"Room state", false},

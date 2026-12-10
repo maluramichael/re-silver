@@ -176,7 +176,7 @@ int run() {
     for (int i = 1; i < process_argc(); ++i) {
         const std::string a = process_argv()[i];
         if (a == "-shot" || a == "-quit" || a == "-quit-tick" || a == "-headless" || a == "-input" ||
-            a == "-background")
+            a == "-background" || a == "-showcase-record")
             set_process_env("SILVER_BACKGROUND", "1");
     }
     if (showcase_requested()) return run_showcase();  // -showcase (app/showcase.h)

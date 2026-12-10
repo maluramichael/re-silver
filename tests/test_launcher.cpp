@@ -172,6 +172,7 @@ SILVER_TEST(launcher_one_shot_switches) {
                                              L"-showcase-sound",
                                              L"-showcase-window",
                                              L"-showcase-speed",
+                                             L"-showcase-record",
                                              L"-showcase-hold"};
     std::set<std::wstring> once;
     for (size_t i = 0; i < kDevSwitchCount; ++i)
