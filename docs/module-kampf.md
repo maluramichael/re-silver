@@ -274,7 +274,7 @@ Offen: Gruppe der Angriffstabelle je Waffe; Wörter 3, 7 bis 9 der Angriffssätz
 
 | Abschnitt | Datei |
 |---|---|
-| Endkämpfe (Karte 3293) | `docs/kampf/bosse.md` |
+| Endkämpfe (Karte 3293), darin apocalypse in der Luft und dragade im Flug | `docs/kampf/bosse.md` |
 | Feuerdämon (Karte 3502) | `docs/kampf/bosse.md` |
 | Ende eines Bosskampfs (308) | `docs/kampf/bosse.md` |
 | Gegner nach einem Endgegner (133) | `docs/kampf/bosse.md` |

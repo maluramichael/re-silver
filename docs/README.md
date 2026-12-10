@@ -1,6 +1,6 @@
 # Doku-Index
 
-Eine Zeile je Datei. Suchen: `grep -rn <begriff> docs/`. Die Doku ist deutsch, `architecture.md` und `progress.md` sind englisch. Pfade wie `docs/catalog/`, `docs/sct/` oder `docs/console/` in den Modul-Docs meinen das fremde Repo silver-sct, nicht diesen Ordner.
+Eine Zeile je Datei. Suchen: `grep -rn <begriff> docs/`. Die Doku ist deutsch, `architecture.md`, `modding.md` und `progress.md` sind englisch. Pfade wie `docs/catalog/`, `docs/sct/` oder `docs/console/` in den Modul-Docs meinen das fremde Repo silver-sct, nicht diesen Ordner.
 
 ## Überblick und Plan
 
