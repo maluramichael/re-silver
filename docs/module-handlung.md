@@ -106,7 +106,7 @@ silver.exe ... -shell -input "...;goto,gebiet/raum,n;var,wort,wert;map;..."
 | story_map | Karte, Reise |
 | story_savegame | Spielstand exakt |
 | story_shell | Ablauf mit Skriptfilm und Abspann-Bildschirm |
-| story_final_battles | palace/s_throne bis zum Abspann ohne Werkzeug (`docs/module-kampf.md`, Endkämpfe) |
+| story_final_battles | palace/s_throne bis zum Abspann ohne Werkzeug (`docs/kampf/bosse.md`, Endkämpfe) |
 | story_boss_dragade | spires/window: nach dem Auftritt führt der Spieler wieder |
 
 ## Wege durch die Handlung (Probe-Übergänge, Test `story_probes`)
