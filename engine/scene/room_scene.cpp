@@ -196,6 +196,7 @@ void RoomScene::blit_zoomed(Surface& s, int scroll_x, int scroll_y, float zoom) 
             changed[size_t(y)] = 1;
         }
     std::vector<Tap> columns;
+    columns.reserve(size_t(s.width()));
     for (int x = 0; x < s.width(); ++x) columns.push_back(tap(x, scroll_x, img.width));
     for (int y = 0; y < s.height(); ++y) {
         const Tap row = tap(y, scroll_y, img.height);

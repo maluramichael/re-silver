@@ -3,6 +3,7 @@
 #include <stdexcept>
 
 #include "audio/mixer.h"
+#include "core/log.h"
 #include "gfx/surface.h"
 #include "platform/os.h"
 
@@ -83,7 +84,8 @@ ShowcaseRecorder::ShowcaseRecorder(const std::string& path, int width, int heigh
 ShowcaseRecorder::~ShowcaseRecorder() {
     try {
         finish();
-    } catch (const std::exception&) {  // Abbruch mit anderem Fehler: der gilt
+    } catch (const std::exception& e) {  // Abbruch mit anderem Fehler: der gilt
+        log_line("%s", e.what());
     }
 }
 

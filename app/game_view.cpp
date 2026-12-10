@@ -645,6 +645,7 @@ int GameView::draw_hd(Surface& hd, const InputFrame& in) {
     g.swap_view(view, sx, sy);
     // Effekte und Oberfläche: was sich von der reinen Szene unterscheidet, vergrößert darüber.
     std::vector<int> columns;
+    columns.reserve(size_t(hd.width()));
     for (int column = 0; column < hd.width(); ++column) columns.push_back(column * low.width() / hd.width());
     for (int y = 0; y < hd.height(); ++y) {
         const size_t row = size_t(y * low.height() / hd.height()) * low.width();
