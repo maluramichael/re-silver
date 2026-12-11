@@ -104,9 +104,16 @@ re-silver has its own icon with a red "re" badge, on the exe, the window, the ta
 | ![Setup](docs/images/setup.png) | ![Setup with an unknown version](docs/images/setup-unknown-version.png) |
 | The setup found a GOG installation of Silver | An unknown version: the setup shows the hashes to report and asks before installing |
 
+## Requirements to play
+
+- Windows XP SP3 (32-bit) or newer.
+- Your own installed copy of Silver (tested with the German GOG release 1.23).
+
+No compiler is needed: use the setup from the releases page. Every build checks the setup for x86, subsystem and OS version 5.1 and imports that exist on Windows XP SP3 ([tools/xp_check.py](tools/xp_check.py)). That is a static check, the current build has not been run on XP hardware yet.
+
 ## Building
 
-Requires Visual Studio 2022 with the v141 toolset and "C++ Windows XP Support for VS 2017 (v141)".
+Building is done on Windows 10 or 11, it does not work on Windows XP itself. Requires Visual Studio 2022 with the v141 toolset and "C++ Windows XP Support for VS 2017 (v141)".
 
 ```
 pwsh -File tools/build.ps1 -Game "<path to installed Silver>"

@@ -11,7 +11,7 @@ Test build. No compiler needed, but you need your own copy of Silver.
 
 ## What you need
 
-- Windows 10 or 11 (Windows XP SP3 should work too but is not tested with this setup).
+- Windows XP SP3 (32-bit) or newer. XP is checked statically (version and imports of the setup), this build has not been run on XP hardware.
 - Silver installed on your PC. Tested with the German GOG release 1.23. Other versions (English, CD) may work, the setup tells you if your copy is unknown.
 
 ## Install
