@@ -99,4 +99,8 @@ std::wstring find_gog_dir() {
     return buf;
 }
 
+bool is_full_path(const std::wstring& p) {
+    return p.size() >= 3 && ((p[1] == L':' && (p[2] == L'\\' || p[2] == L'/')) || (p[0] == L'\\' && p[1] == L'\\'));
+}
+
 }  // namespace silver::setup

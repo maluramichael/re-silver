@@ -102,6 +102,12 @@ jobs:
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.PROJECT }}-portable
+          path: .local/bin/${{ env.PROJECT }}-*-portable.zip
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: test-results
@@ -121,5 +127,5 @@ jobs:
           $noteArgs = @("--generate-notes")
           if (Test-Path $notes) { $noteArgs = @("--notes-file", $notes) }
           # LICENSE und NOTICE als eigene Assets: Apache-2.0 verlangt beide bei jeder Weitergabe (re-nfsu).
-          gh release create $env:GITHUB_REF_NAME ".local/bin/$env:PROJECT-setup.exe" LICENSE NOTICE --title "$env:PROJECT $version" @noteArgs
+          gh release create $env:GITHUB_REF_NAME ".local/bin/$env:PROJECT-setup.exe" ".local/bin/$env:PROJECT-$version-portable.zip" LICENSE NOTICE --title "$env:PROJECT $version" @noteArgs
           if ($LASTEXITCODE -ne 0) { throw "gh release create fehlgeschlagen" }

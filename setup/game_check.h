@@ -27,4 +27,8 @@ std::string sha256_file(const std::wstring& path);
 // Ordner einer GOG-Installation aus der Registry (GOG.com\Games\1207659041, "path"), sonst leer.
 std::wstring find_gog_dir();
 
+// Ein Zielordner muss ein voller Pfad sein (Laufwerk "C:\..." oder "\\Server\..."): ein relativer hinge vom Startordner
+// des Setups ab.
+bool is_full_path(const std::wstring& p);
+
 }  // namespace silver::setup

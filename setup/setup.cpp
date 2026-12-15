@@ -1,9 +1,12 @@
 // re-silver-setup.exe: installiert re-silver für Tester ohne Build-Umgebung (docs/installer.md).
 //   re-silver-setup.exe                         Fenster: Silver-Ordner wählen, Installieren, Deinstallieren
-//   re-silver-setup.exe /S /game <ordner> [/desktop] [/force]   still installieren (/force: auch unbekannte Fassung)
+//   re-silver-setup.exe /S /game <ordner> [/dir <ordner>] [/desktop] [/force]   still installieren
+//                                  (/dir: Zielordner statt %LOCALAPPDATA%\Programs\re-silver, /force: auch unbekannte
+//                                  Fassung)
 //   re-silver-setup.exe /S /uninstall           still deinstallieren
 // Exitcodes still: 0 ok, 1 Fehler, 2 unbekannte Fassung ohne /force, 3 keine Spieldaten im Ordner.
-// Installiert wird nur für den angemeldeten Benutzer nach %LOCALAPPDATA%\Programs\re-silver, ohne Adminrechte:
+// Installiert wird nur für den angemeldeten Benutzer, vorbelegt nach %LOCALAPPDATA%\Programs\re-silver (oder dorthin,
+// wo die letzte Installation liegt), ohne Adminrechte:
 // re-silver.exe schreibt silver.log, silver.ini und saves\ neben sich, das muss beschreibbar sein. Der Ordner des
 // Spiels wird nur gelesen, er darf auch unter Program Files liegen. Protokoll: %TEMP%\re-silver-setup.log.
 #include <windows.h>
@@ -58,7 +61,7 @@ std::wstring folder(int csidl) {
     return buf;
 }
 
-std::wstring install_dir() {
+std::wstring default_dir() {
     return folder(CSIDL_LOCAL_APPDATA) + L"\\Programs\\re-silver";
 }
 std::wstring start_menu_dir() {
@@ -98,6 +101,12 @@ std::wstring reg_get(const wchar_t* name) {
     LONG r = RegQueryValueExW(key, name, nullptr, &type, reinterpret_cast<BYTE*>(buf), &size);
     RegCloseKey(key);
     return r == ERROR_SUCCESS && type == REG_SZ ? buf : L"";
+}
+
+// Wo die letzte Installation liegt (Apps-Eintrag), sonst der Standardordner.
+std::wstring registered_dir() {
+    const std::wstring dir = reg_get(L"InstallLocation");
+    return dir.empty() ? default_dir() : dir;
 }
 
 bool write_payload(const std::wstring& path, int id = IDR_PAYLOAD) {
@@ -143,9 +152,14 @@ void reg_set(HKEY key, const wchar_t* name, DWORD value) {
     RegSetValueExW(key, name, 0, REG_DWORD, reinterpret_cast<const BYTE*>(&value), sizeof(value));
 }
 
-// Installiert re-silver für den Spielordner game. Fehlertext in err.
-bool install(const std::wstring& game, bool desktop, std::wstring& err) {
-    const std::wstring dir = install_dir();
+// Installiert re-silver für den Spielordner game nach target. Fehlertext in err.
+bool install(const std::wstring& game, const std::wstring& target, bool desktop, std::wstring& err) {
+    std::wstring dir = target;
+    while (dir.size() > 3 && dir.back() == L'\\') dir.pop_back();
+    if (!is_full_path(dir)) {
+        err = L"Choose a full folder path for the installation (for example C:\\Games\\re-silver).";
+        return false;
+    }
     note(L"Installieren nach " + dir + L", Spiel " + game);
     if (SHCreateDirectoryExW(nullptr, dir.c_str(), nullptr) != ERROR_SUCCESS && !exists(dir)) {
         err = L"Could not create " + dir + L".";
@@ -209,7 +223,7 @@ bool install(const std::wstring& game, bool desktop, std::wstring& err) {
 
 // Entfernt Programm, Verknüpfungen und Apps-Eintrag. saves\ und silver.ini bleiben (Spielstände des Spielers).
 bool uninstall(std::wstring& err) {
-    const std::wstring dir = install_dir();
+    const std::wstring dir = registered_dir();
     note(L"Deinstallieren aus " + dir);
     const std::wstring exe = dir + L"\\" + kExeName;
     if (exists(exe) && !DeleteFileW(exe.c_str())) {
@@ -263,7 +277,7 @@ void refresh(HWND dlg) {
     const GameCheck c = check_game_dir(dir);
     SetDlgItemTextW(dlg, IDC_STATUS, status_text(c, dir).c_str());
     EnableWindow(GetDlgItem(dlg, IDOK), c.state != GameState::Missing);
-    EnableWindow(GetDlgItem(dlg, IDC_UNINSTALL), exists(install_dir() + L"\\" + kExeName));
+    EnableWindow(GetDlgItem(dlg, IDC_UNINSTALL), exists(registered_dir() + L"\\" + kExeName));
 }
 
 void browse(HWND dlg) {
@@ -278,8 +292,21 @@ void browse(HWND dlg) {
     CoTaskMemFree(pidl);
 }
 
+void browse_target(HWND dlg) {
+    BROWSEINFOW bi = {};
+    bi.hwndOwner = dlg;
+    bi.lpszTitle = L"Choose the folder to install re-silver to";
+    bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
+    PIDLIST_ABSOLUTE pidl = SHBrowseForFolderW(&bi);
+    if (!pidl) return;
+    wchar_t path[MAX_PATH];
+    if (SHGetPathFromIDListW(pidl, path)) SetDlgItemTextW(dlg, IDC_DIR, path);
+    CoTaskMemFree(pidl);
+}
+
 void on_install(HWND dlg) {
     const std::wstring game = dialog_text(dlg, IDC_GAME);
+    const std::wstring target = dialog_text(dlg, IDC_DIR);
     const GameCheck c = check_game_dir(game);
     note(L"Prüfung " + game + L": silver.exe " + widen(c.exe_sha256.c_str()) + L", global.eng " +
          widen(c.text_sha256.c_str()));
@@ -291,7 +318,7 @@ void on_install(HWND dlg) {
                     L"re-silver Setup", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES)
         return;
     std::wstring err;
-    if (!install(game, IsDlgButtonChecked(dlg, IDC_DESKTOP) == BST_CHECKED, err)) {
+    if (!install(game, target, IsDlgButtonChecked(dlg, IDC_DESKTOP) == BST_CHECKED, err)) {
         note(L"Fehler: " + err);
         MessageBoxW(dlg, err.c_str(), L"re-silver Setup", MB_OK | MB_ICONERROR);
         return;
@@ -303,15 +330,15 @@ void on_install(HWND dlg) {
                      L" or the desktop shortcut.\n\nStart re-silver now?")
                         .c_str(),
                     L"re-silver Setup", MB_YESNO | MB_ICONINFORMATION) == IDYES) {
-        ShellExecuteW(dlg, nullptr, (install_dir() + L"\\" + kLauncherName).c_str(), nullptr, install_dir().c_str(),
-                      SW_SHOWNORMAL);
+        const std::wstring dir = registered_dir();
+        ShellExecuteW(dlg, nullptr, (dir + L"\\" + kLauncherName).c_str(), nullptr, dir.c_str(), SW_SHOWNORMAL);
         EndDialog(dlg, 0);
     }
 }
 
 void on_uninstall(HWND dlg) {
     if (MessageBoxW(dlg,
-                    (L"Remove re-silver? Your save games in " + install_dir() +
+                    (L"Remove re-silver? Your save games in " + registered_dir() +
                      L"\\saves are kept.\n\nSilver itself is not touched.")
                         .c_str(),
                     L"re-silver Setup", MB_YESNO | MB_ICONQUESTION) != IDYES)
@@ -334,8 +361,7 @@ INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             std::wstring game = reg_get(L"SilverDir");
             if (game.empty()) game = find_gog_dir();
             SetDlgItemTextW(dlg, IDC_GAME, game.c_str());
-            SetDlgItemTextW(dlg, IDC_TARGET,
-                            (L"re-silver will be installed for you only, to " + install_dir()).c_str());
+            SetDlgItemTextW(dlg, IDC_DIR, registered_dir().c_str());
             CheckDlgButton(dlg, IDC_DESKTOP, BST_CHECKED);
             refresh(dlg);
             return TRUE;
@@ -347,6 +373,9 @@ INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
                     return TRUE;
                 case IDC_BROWSE:
                     browse(dlg);
+                    return TRUE;
+                case IDC_DIRBROWSE:
+                    browse_target(dlg);
                     return TRUE;
                 case IDOK:
                     on_install(dlg);
@@ -367,14 +396,22 @@ INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
     return FALSE;
 }
 
-int run_quiet(const std::wstring& game, bool desktop, bool force, bool remove) {
+// Kommandozeile des Setups.
+struct QuietArgs {
+    std::wstring game, target;  // /game, /dir
+    bool desktop = false, force = false, remove = false;
+};
+
+int run_quiet(const QuietArgs& a) {
     std::wstring err;
-    if (remove) return uninstall(err) ? 0 : (note(L"Fehler: " + err), 1);
+    const std::wstring& game = a.game;
+    if (a.remove) return uninstall(err) ? 0 : (note(L"Fehler: " + err), 1);
     const GameCheck c = check_game_dir(game);
     note(L"Prüfung " + game + L": " + status_text(c, game));
     if (c.state == GameState::Missing) return 3;
-    if (c.state == GameState::Unknown && !force) return 2;
-    if (!install(game, desktop, err)) return (note(L"Fehler: " + err), 1);
+    if (c.state == GameState::Unknown && !a.force) return 2;
+    if (!install(game, a.target.empty() ? registered_dir() : a.target, a.desktop, err))
+        return (note(L"Fehler: " + err), 1);
     return 0;
 }
 
@@ -384,27 +421,28 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
     CoInitialize(nullptr);
     int argc = 0;
     wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    std::wstring game;
-    bool desktop = false, force = false, remove = false;
+    QuietArgs args;
     for (int i = 1; i < argc; ++i) {
         const std::wstring a = argv[i];
         if (lstrcmpiW(a.c_str(), L"/S") == 0)
             g_quiet = true;
         else if (lstrcmpiW(a.c_str(), L"/uninstall") == 0)
-            remove = true;
+            args.remove = true;
         else if (lstrcmpiW(a.c_str(), L"/desktop") == 0)
-            desktop = true;
+            args.desktop = true;
         else if (lstrcmpiW(a.c_str(), L"/force") == 0)
-            force = true;
+            args.force = true;
         else if (lstrcmpiW(a.c_str(), L"/game") == 0 && i + 1 < argc)
-            game = trimmed(argv[++i]);
+            args.game = trimmed(argv[++i]);
+        else if (lstrcmpiW(a.c_str(), L"/dir") == 0 && i + 1 < argc)
+            args.target = trimmed(argv[++i]);
     }
     LocalFree(static_cast<HLOCAL>(argv));
     note(L"re-silver-setup " + widen(RESILVER_VERSION) + L" gestartet");
     int rc = 0;
     if (g_quiet) {
-        rc = run_quiet(game, desktop, force, remove);
-    } else if (remove) {
+        rc = run_quiet(args);
+    } else if (args.remove) {
         HWND none = nullptr;
         on_uninstall(none);
     } else {

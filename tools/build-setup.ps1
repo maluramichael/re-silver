@@ -41,6 +41,21 @@ if ($Full) {
 	if ($LASTEXITCODE -ne 0) { throw "$TestExe mit Spieldaten fehlgeschlagen" }
 }
 
+# Portable Fassung: dieselben Exes wie im Setup als Zip zum Entpacken (Launcher, Steam Deck), ohne Registry und Startmenü.
+$vtag = if ($Version -match '^\d') { $Version } else { "dev" }
+$zip = Join-Path $bin "$Project-$vtag-portable.zip"
+$stage = Join-Path $repo ".local/portable/$Project"
+Remove-Item (Split-Path $stage) -Recurse -Force -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force $stage | Out-Null
+Copy-Item (Join-Path $bin "silver.exe") (Join-Path $stage "re-silver.exe")
+Copy-Item (Join-Path $bin "re-silver-launcher.exe") $stage
+Copy-Item (Join-Path $repo "LICENSE") (Join-Path $stage "LICENSE.txt")
+Copy-Item (Join-Path $repo "NOTICE") (Join-Path $stage "NOTICE.txt")
+Copy-Item (Join-Path $repo "setup/portable-readme.txt") (Join-Path $stage "README.txt")
+Remove-Item $zip -ErrorAction SilentlyContinue
+Compress-Archive -Path $stage -DestinationPath $zip
+Write-Host "Portable: $zip"
+
 $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
 Write-Host "Setup $Version`: $setup"
 Write-Host "SHA256 $hash"

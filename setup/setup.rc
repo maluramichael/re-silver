@@ -5,7 +5,7 @@
 1 RT_MANIFEST "setup.manifest"
 1 ICON "../app/silver.ico"
 
-IDD_SETUP DIALOGEX 0, 0, 300, 186
+IDD_SETUP DIALOGEX 0, 0, 300, 204
 STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
 CAPTION "re-silver Setup"
 FONT 9, "Segoe UI", 400, 0, 1
@@ -15,9 +15,11 @@ BEGIN
     EDITTEXT        IDC_GAME, 12, 46, 222, 14, ES_AUTOHSCROLL
     PUSHBUTTON      "Browse...", IDC_BROWSE, 240, 45, 48, 16
     LTEXT           "", IDC_STATUS, 12, 66, 276, 50
-    LTEXT           "", IDC_TARGET, 12, 120, 276, 20
-    AUTOCHECKBOX    "Create a desktop shortcut", IDC_DESKTOP, 12, 144, 276, 12
-    PUSHBUTTON      "Uninstall", IDC_UNINSTALL, 12, 164, 64, 16
-    DEFPUSHBUTTON   "Install", IDOK, 160, 164, 64, 16
-    PUSHBUTTON      "Close", IDCANCEL, 228, 164, 60, 16
+    LTEXT           "Install re-silver to (for you only, no admin rights needed):", -1, 12, 120, 276, 10
+    EDITTEXT        IDC_DIR, 12, 132, 222, 14, ES_AUTOHSCROLL
+    PUSHBUTTON      "Browse...", IDC_DIRBROWSE, 240, 131, 48, 16
+    AUTOCHECKBOX    "Create a desktop shortcut", IDC_DESKTOP, 12, 156, 276, 12
+    PUSHBUTTON      "Uninstall", IDC_UNINSTALL, 12, 182, 64, 16
+    DEFPUSHBUTTON   "Install", IDOK, 160, 182, 64, 16
+    PUSHBUTTON      "Close", IDCANCEL, 228, 182, 60, 16
 END

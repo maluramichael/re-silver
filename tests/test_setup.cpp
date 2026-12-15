@@ -64,6 +64,17 @@ SILVER_TEST_DATA(setup_game_check) {
           "Spielverzeichnis als GOG 1.23 deutsch erkannt (silver.exe " + c.exe_sha256 + ")");
 }
 
+// Karte 4030: Zielordner des Setups (/dir und Feld im Fenster) muss ein voller Pfad sein.
+SILVER_TEST(setup_target_folder_is_full_path) {
+    check(is_full_path(L"C:\\Games\\re-silver"), "Laufwerkspfad ist voll");
+    check(is_full_path(L"D:/Games"), "auch mit Schrägstrich");
+    check(is_full_path(L"\\\\server\\share\\re-silver"), "Netzpfad ist voll");
+    check(!is_full_path(L""), "leer ist nicht voll");
+    check(!is_full_path(L"re-silver"), "relativer Name ist nicht voll");
+    check(!is_full_path(L"C:re-silver"), "Laufwerk ohne Wurzel ist nicht voll");
+    check(!is_full_path(L"..\\x"), "relativ mit .. ist nicht voll");
+}
+
 // Karte 3460: Die Datei ist 4 s gesperrt (wie die laufende Setup-Exe hinter der Abschlussmeldung) und verschwindet
 // danach samt Ordner.
 SILVER_TEST(setup_self_delete_waits_for_lock) {

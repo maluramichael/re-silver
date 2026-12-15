@@ -11,6 +11,8 @@ Test build. No compiler needed, but you need your own copy of Silver.
 
 ## What you need
 
+- Two ways to get it: the setup (`re-silver-setup.exe`, with a choice of install folder) or `re-silver-<version>-portable.zip` to extract anywhere (see Install).
+
 - Windows XP SP3 (32-bit) or newer. XP is checked statically (version and imports of the setup), this build has not been run on XP hardware.
 - Silver installed on your PC. Tested with the German GOG release 1.23. Other versions (English, CD) may work, the setup tells you if your copy is unknown.
 
@@ -18,8 +20,10 @@ Test build. No compiler needed, but you need your own copy of Silver.
 
 1. Download `re-silver-setup.exe` below and run it. Windows may show "Windows protected your PC" because the file is not signed: click "More info", then "Run anyway".
 2. The setup looks for a GOG installation of Silver. If it doesn't find yours, click "Browse..." and choose the folder that contains `silver.exe` and the `silver` subfolder.
-3. Click "Install". re-silver goes to `%LOCALAPPDATA%\Programs\re-silver`, for your user only, no admin rights. Your Silver installation is only read, never changed.
+3. Click "Install". re-silver goes to the folder shown under "Install re-silver to" (default `%LOCALAPPDATA%\Programs\re-silver`, change it with "Browse..."), for your user only, no admin rights. Your Silver installation is only read, never changed.
 4. Start "re-silver" from the Start menu or the desktop shortcut and press Play in the launcher.
+
+**Without the setup:** extract `re-silver-<version>-portable.zip` anywhere you can write to and start `re-silver-launcher.exe`. Pick your Silver folder on the Game tab, press Play. Saves and settings stay in the extracted folder; nothing is written to the registry.
 
 ![Setup with a GOG installation found](https://raw.githubusercontent.com/maluramichael/re-silver/master/docs/images/setup.png)
 
