@@ -250,6 +250,7 @@
   "settings_ini",
   "setup_game_check",
   "setup_self_delete_waits_for_lock",
+  "setup_target_folder_is_full_path",
   "shell_pages",
   "shell_save_load_cycle",
   "shell_startup",
