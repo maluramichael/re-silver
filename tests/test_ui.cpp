@@ -564,6 +564,16 @@ SILVER_TEST_DATA(ui_dialog_hint) {
     check(
         p.is_hint() && p.page_count() == 1 && p.current_page().lines.size() >= 2 && p.current_page().lines.size() <= 4,
         "Hinweis: eine Seite mit zwei bis vier Zeilen (" + std::to_string(p.current_page().lines.size()) + ")");
+    // Ein langer Hinweis (Übung "attack", fünf Zeilen) bleibt eine Seite und wird ganz gezeigt, ohne Blättern.
+    DialogScript lang = sc;
+    lang.steps[0].text = std::string(
+        "Halten Sie die STRG-Taste gedrueckt, bewegen Sie den Cursor in die gewuenschte Angriffsrichtung, und klicken "
+        "Sie die LINKE Maustaste. Die Spielfigur dreht sich daraufhin in die jeweilige Richtung und fuehrt den "
+        "Angriff aus.");
+    DialogPanel q(assets);
+    q.start(lang);
+    check(q.page_count() == 1 && q.current_page().lines.size() >= 5,
+          "langer Hinweis: eine Seite mit allen Zeilen (" + std::to_string(q.current_page().lines.size()) + ")");
     Surface s(640, 480);
     s.clear(0);
     p.draw(s);

@@ -98,7 +98,8 @@ void DialogPanel::enter_step() {
     }
     const Font& font = assets_.font("font");
     const bool hint = is_hint();
-    const int max_lines = hint ? 4 : std::max(1, kText.h / font.line_height());
+    // Ein Hinweis steht ganz im Kasten oben (Kasten wächst mit); nur ein Gespräch blättert in Seiten zum Textfeld.
+    const int max_lines = hint ? kHintMaxLines : std::max(1, kText.h / font.line_height());
     for (const TextPage& p : layout_text(font, st.text, hint ? kHintText.w : kText.w)) {
         // Seiten, die nicht ins Feld passen, weiter teilen
         for (size_t i = 0; i < p.lines.size(); i += size_t(max_lines)) {

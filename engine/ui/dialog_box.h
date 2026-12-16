@@ -84,6 +84,7 @@ public:
     // Hinweiskasten oben (Höhe je nach Zeilenzahl, höchstens vier Zeilen) und Porträt oben rechts.
     static constexpr Rect kHint{20, 10, 600, 0};
     static constexpr Rect kHintText{36, 22, 568, 0};
+    static constexpr int kHintMaxLines = 12;  // Kasten bis etwa die halbe Bildhöhe, längere Hinweise blättern
     static constexpr int kPortraitX = 604, kPortraitY = 50;  // Mitte des Bilds (bigports 0: Rahmen 52x80)
     Rect yes_rect() const { return {kBox.right() - 96, kBox.bottom() - 34, 36, 30}; }
     Rect no_rect() const { return {kBox.right() - 52, kBox.bottom() - 34, 36, 30}; }
