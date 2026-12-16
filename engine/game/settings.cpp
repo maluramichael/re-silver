@@ -309,6 +309,7 @@ ui::MenuSettings to_menu(const Settings& s) {
     m.auto_change_weapons = s.auto_change_weapons;
     m.dialogue = int(s.dialogue);
     m.left_hand_mouse = s.left_hand_mouse;
+    m.modern_controls = s.controls == Settings::ControlScheme::Modern;
     m.sfx_volume = s.sfx_volume, m.music_volume = s.music_volume, m.speech_volume = s.speech_volume;
     return m;
 }
@@ -320,6 +321,7 @@ void from_menu(Settings& s, const ui::MenuSettings& m) {
     s.auto_change_weapons = m.auto_change_weapons;
     s.dialogue = Settings::Dialogue(((m.dialogue % 3) + 3) % 3);
     s.left_hand_mouse = m.left_hand_mouse;
+    s.controls = m.modern_controls ? Settings::ControlScheme::Modern : Settings::ControlScheme::Classic;
     s.sfx_volume = std::max(0, std::min(100, m.sfx_volume));
     s.music_volume = std::max(0, std::min(100, m.music_volume));
     s.speech_volume = std::max(0, std::min(100, m.speech_volume));

@@ -22,6 +22,7 @@ enum ButtonId {
     kAutoWeapons,
     kDialogue,
     kLeftHand,
+    kControls,
     kYes,
     kNo
 };
@@ -62,6 +63,25 @@ std::string MainMenu::dialogue_text() const {
     return assets_.strings().get(keys[settings_.dialogue % 3]);
 }
 
+void MainMenu::build_prefs() {
+    const UiStrings& t = assets_.strings();
+    sliders_.emplace_back(kBright, 470, 120, 100, settings_.brightness);
+    slider_labels_.push_back(t.get("BRIGHT"));
+    const int x = 390, w = 160, h = 28;
+    int y = 150;
+    auto row = [&](int id, std::string label) {
+        buttons_.emplace_back(id, Rect{x, y, w, h}, std::move(label));
+        y += 36;
+    };
+    row(kAutoClose, on_off(settings_.menu_auto_close));
+    row(kEnergy, t.get(settings_.energy_always ? "ALWAYS" : "BATTLES"));
+    row(kAutoWeapons, on_off(settings_.auto_change_weapons));
+    row(kDialogue, dialogue_text());
+    row(kLeftHand, on_off(settings_.left_hand_mouse));
+    row(kControls, settings_.modern_controls ? "Modern" : "Klassisch");
+    buttons_.emplace_back(kBack, Rect{240, 390, 160, 30}, t.get("BACK"));
+}
+
 void MainMenu::build() {
     const UiStrings& t = assets_.strings();
     buttons_.clear();
@@ -93,23 +113,9 @@ void MainMenu::build() {
             column(150, 34, {{kPrefs, "PREFS"}, {kSound, "SOUND"}, {kKeys, "CON_KEY"}, {kBack, "BACK"}});
             buttons_[2].set_enabled(false);  // Tastaturbelegung: noch nicht nachgebaut
             break;
-        case Page::Prefs: {
-            sliders_.emplace_back(kBright, 470, 120, 100, settings_.brightness);
-            slider_labels_.push_back(t.get("BRIGHT"));
-            const int x = 390, w = 160, h = 28;
-            int y = 150;
-            auto row = [&](int id, std::string label) {
-                buttons_.emplace_back(id, Rect{x, y, w, h}, std::move(label));
-                y += 36;
-            };
-            row(kAutoClose, on_off(settings_.menu_auto_close));
-            row(kEnergy, t.get(settings_.energy_always ? "ALWAYS" : "BATTLES"));
-            row(kAutoWeapons, on_off(settings_.auto_change_weapons));
-            row(kDialogue, dialogue_text());
-            row(kLeftHand, on_off(settings_.left_hand_mouse));
-            buttons_.emplace_back(kBack, Rect{240, 380, 160, 30}, t.get("BACK"));
+        case Page::Prefs:
+            build_prefs();
             break;
-        }
         case Page::Sound:
             sliders_.emplace_back(kSfx, 450, 170, 100, settings_.sfx_volume);
             sliders_.emplace_back(kMusic, 450, 220, 100, settings_.music_volume);
@@ -207,10 +213,13 @@ MenuAction MainMenu::update(const UiInput& in) {
         case kLeftHand:
             settings_.left_hand_mouse = !settings_.left_hand_mouse;
             break;
+        case kControls:
+            settings_.modern_controls = !settings_.modern_controls;
+            break;
         default:
             break;
     }
-    if (fired >= kAutoClose && fired <= kLeftHand) {
+    if (fired >= kAutoClose && fired <= kControls) {
         act.kind = MenuAction::SettingsChanged;
         int sel = saves_.selected();
         build();
@@ -254,6 +263,7 @@ void MainMenu::draw(Surface& s) const {
             title(t.get("PREFS"), 50);
             const char* labels[] = {"MENU_SET", "ENERGY", "AUTO_RAN", "DIALOGUE", "LFTMOUSE"};
             for (int i = 0; i < 5; ++i) sys.draw(s, normal, 100, 150 + i * 36 + 6, t.get(labels[i]));
+            sys.draw(s, normal, 100, 150 + 5 * 36 + 6, "Steuerung");  // Zusatz von re-silver, kein Text der ENG
             break;
         }
         case Page::Sound:

@@ -413,6 +413,17 @@ SILVER_TEST(settings_ini) {
     check(back.brightness == 70 && back.dialogue == Settings::Dialogue::Speech && back.music_volume == 35 &&
               back.left_hand_mouse,
           "Optionsmenü hin und zurück");
+    Settings mod;
+    mod.controls = Settings::ControlScheme::Modern;
+    ui::MenuSettings mm = to_menu(mod);
+    Settings mod_back;
+    from_menu(mod_back, mm);
+    mm.modern_controls = false;
+    Settings classic_back;
+    from_menu(classic_back, mm);
+    check(!mm.modern_controls && mod_back.controls == Settings::ControlScheme::Modern &&
+              classic_back.controls == Settings::ControlScheme::Classic,
+          "Steuerschema im Optionsmenü hin und zurück");
 
     const std::string path = temp_dir("test_silver.ini");
     save_settings(path, s);

@@ -465,6 +465,33 @@ SILVER_TEST_DATA(ui_menu) {
     check(menu.page() == MainMenu::Page::Main, "Esc geht zurück");
 }
 
+// Karte #3299: Zeile "Steuerung" auf der Einstellungsseite (klassisch/modern), Klick schaltet um und meldet
+// SettingsChanged.
+SILVER_TEST_DATA(ui_menu_controls) {
+    const GameData data(game_dir);
+    const UiAssets assets(data);
+    MainMenu menu(assets);
+    menu.open(MainMenu::Page::Prefs);
+    const Button* row = nullptr;
+    for (const Button& b : menu.buttons())
+        if (b.label() == "Klassisch") row = &b;
+    check(row != nullptr && !menu.settings().modern_controls, "Einstellungen: Zeile Steuerung zeigt Klassisch");
+    if (!row) return;
+    const Rect r = row->rect();
+    UiInput in = mouse_at(r.x + r.w / 2, r.y + r.h / 2);
+    in.left_down = in.left_pressed = true;
+    menu.update(in);
+    in.left_down = in.left_pressed = false;
+    in.left_released = true;
+    const MenuAction a = menu.update(in);
+    bool modern_row = false;
+    for (const Button& b : menu.buttons()) modern_row = modern_row || b.label() == "Modern";
+    check(a.kind == MenuAction::SettingsChanged && menu.settings().modern_controls && modern_row,
+          "Klick schaltet auf Modern und meldet die Änderung");
+    Surface s(640, 480);
+    menu.draw(s);  // Seite mit sechs Zeilen und Zurück-Knopf zeichnet ohne Ausnahme
+}
+
 SILVER_TEST_DATA(ui_hud_bars) {
     check(health_bar_frame(1.0) == 23 && health_bar_frame(0.5) == 25 && health_bar_frame(0.1) == 27,
           "Leben grün bis dunkelrot");

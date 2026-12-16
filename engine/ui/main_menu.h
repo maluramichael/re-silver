@@ -22,6 +22,8 @@ struct MenuSettings {
     int dialogue = 2;                                               // DIALOGUE: 0 COM_TEXT, 1 COM_SPE, 2 COM_D&S
     bool left_hand_mouse = false;                                   // LFTMOUSE
     int sfx_volume = 100, music_volume = 100, speech_volume = 100;  // SFX_VOL, MUS_VOL, SPEC_VOL; ganz links = aus
+    bool modern_controls =
+        false;  // eigene Zeile "Steuerung" (nicht im Original): klassisch oder modern (WASD, Aktionstasten)
 };
 
 // Ein Spielstand in der Liste "Laden" (die Spiellogik liefert sie; leer heißt freier Platz, Text EMPTY).
@@ -62,6 +64,7 @@ public:
 
 private:
     void build();
+    void build_prefs();
     std::string on_off(bool v) const;
     std::string dialogue_text() const;
 

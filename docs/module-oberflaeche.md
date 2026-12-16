@@ -80,7 +80,7 @@ Hintergrund `levels/menu.raw`. Die Texte stehen in `global.eng`, Ereignis MENU: 
 - Hauptmenü: START "Neues Spiel", LOAD "Laden", OPTIONS "Optionen", QUIT "Spiel beenden" (Handbuch S. 4 nennt START und LOAD).
 - Laden: Liste der Spielstände (EMPTY "<Leer>"), LOAD, BACK.
 - Optionen: PREFS "Einstellungen", SOUND, CON_KEY "Tastatur konfigurieren" (noch ohne Inhalt), BACK.
-- Einstellungen (Handbuch S. 5): BRIGHT (Schieber), MENU_SET, ENERGY (ALWAYS/BATTLES), AUTO_RAN, DIALOGUE (COM_TEXT, COM_SPE, COM_D&S), LFTMOUSE.
+- Einstellungen (Handbuch S. 5): BRIGHT (Schieber), MENU_SET, ENERGY (ALWAYS/BATTLES), AUTO_RAN, DIALOGUE (COM_TEXT, COM_SPE, COM_D&S), LFTMOUSE. Dazu eine eigene sechste Zeile "Steuerung" (Klassisch oder Modern, Karte #3299, nicht im Original, ohne ENG-Text; schaltet `Settings::controls` und wirkt sofort wie `steuerung=` in silver.ini; `-controls modern` auf der Kommandozeile bleibt davor; im Original-Modus gilt immer klassisch). Test `ui_menu_controls`.
 - Sound: SFX_VOL, MUS_VOL, SPEC_VOL als Schieber.
 - Beenden: SURE "Sind Sie sicher?", YES, NO.
 
