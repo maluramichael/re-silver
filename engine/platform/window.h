@@ -109,6 +109,7 @@ private:
     static LRESULT CALLBACK window_proc(HWND, UINT, WPARAM, LPARAM);
     LRESULT handle_message(UINT, WPARAM, LPARAM);
     void place(DWORD style, int x, int y, int w, int h);
+    void reveal(bool show);
     void enter_exclusive();
     void restore_display();
     void release_mouse();
@@ -118,6 +119,7 @@ private:
     int width_ = 0;
     int height_ = 0;
     bool closed_ = false;
+    bool revealed_ = false;  // Hintergrundfenster: vom Benutzer über die Taskleiste auf den Bildschirm geholt
     bool keys_[256] = {};
     int mouse_x_ = 0;
     int mouse_y_ = 0;

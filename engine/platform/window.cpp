@@ -2,6 +2,7 @@
 
 #include <windowsx.h>
 
+#include <algorithm>
 #include <cstring>
 #include <stdexcept>
 
@@ -330,7 +331,40 @@ LRESULT CALLBACK Window::window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) 
     return DefWindowProcA(hwnd, msg, wp, lp);
 }
 
+// Hintergrundfenster (minimiert, außerhalb aller Bildschirme) auf den Hauptbildschirm holen oder wieder wegschicken,
+// ohne den Fokus selbst zu nehmen (re-playbook Abschnitt 18, "Hintergrundfenster aufrufbar"). Hinein über die
+// Fensterlage, denn das Fenster ist minimiert; hinaus erst nach außen schieben, dann minimieren: Windows holt die
+// Lage eines minimierten Fensters sonst auf den Bildschirm zurück.
+void Window::reveal(bool show) {
+    revealed_ = show;
+    if (!show) {
+        SetWindowPos(hwnd_, HWND_BOTTOM, re::kBackgroundPos, re::kBackgroundPos, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+        ShowWindow(hwnd_, SW_SHOWMINNOACTIVE);
+        return;
+    }
+    WINDOWPLACEMENT wp = {};
+    wp.length = sizeof(wp);
+    RECT area = {};
+    if (!GetWindowPlacement(hwnd_, &wp) || !SystemParametersInfoA(SPI_GETWORKAREA, 0, &area, 0)) return;
+    const int w = wp.rcNormalPosition.right - wp.rcNormalPosition.left;
+    const int h = wp.rcNormalPosition.bottom - wp.rcNormalPosition.top;
+    const int x = (std::max)(area.left, area.left + (area.right - area.left - w) / 2);
+    const int y = (std::max)(area.top, area.top + (area.bottom - area.top - h) / 2);
+    wp.rcNormalPosition = {x, y, x + w, y + h};
+    wp.showCmd = SW_SHOWNOACTIVATE;
+    SetWindowPlacement(hwnd_, &wp);
+}
+
 LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
+    // Wer das Hintergrundfenster in der Taskleiste anklickt, will zusehen; Schließen schickt es wieder weg, der Lauf
+    // geht weiter.
+    if (background_mode() && !tiled_) {
+        const bool restore = !revealed_ && msg == WM_SYSCOMMAND && (wp & 0xFFF0) == SC_RESTORE;
+        if (restore || (revealed_ && msg == WM_CLOSE)) {
+            reveal(restore);
+            return 0;
+        }
+    }
     switch (msg) {
         case WM_CLOSE:
             closed_ = true;

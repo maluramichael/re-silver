@@ -8,6 +8,7 @@
 // Moduswechsel (nur CDS_TEST). Geprüft wird also die Entscheidung, und dass nichts systemweit geändert wurde.
 #include <windows.h>
 
+#include <cstdio>
 #include <cstdlib>
 #include <string>
 #include <vector>
@@ -298,6 +299,30 @@ SILVER_TEST(display_background_never_foreground) {
     }
     check(never, "Vordergrund nie bei diesem Prozess (10 Proben)");
     check(IsIconic(w.handle()) != FALSE, "Fenster minimiert");
+}
+
+// Karte 3749: Ein Klick auf das Taskleistensymbol (SC_RESTORE) holt das Hintergrundfenster auf den Hauptbildschirm,
+// ohne den Vordergrund zu nehmen; Schließen schickt es zurück, ohne den Lauf zu beenden.
+SILVER_TEST(display_background_reveal) {
+    background_on();
+    Window w("re-silver test", 320, 240);
+    check(IsIconic(w.handle()) && !MonitorFromWindow(w.handle(), MONITOR_DEFAULTTONULL), "Start: minimiert, außerhalb");
+    SendMessageA(w.handle(), WM_SYSCOMMAND, SC_RESTORE, 0);
+    RECT r = {};
+    GetWindowRect(w.handle(), &r);
+    check(!IsIconic(w.handle()) && MonitorFromWindow(w.handle(), MONITOR_DEFAULTTONULL),
+          "Taskleistenklick: sichtbar auf einem Bildschirm, Lage " + str(r));
+    DWORD pid = 0;
+    GetWindowThreadProcessId(GetForegroundWindow(), &pid);
+    check(pid != GetCurrentProcessId(), "ohne den Vordergrund zu nehmen");
+    SendMessageA(w.handle(), WM_CLOSE, 0, 0);
+    check(w.pump_messages(), "Schließen beendet den Lauf nicht");
+    GetWindowRect(w.handle(), &r);
+    check(IsIconic(w.handle()) && !MonitorFromWindow(w.handle(), MONITOR_DEFAULTTONULL),
+          std::string("Schließen: wieder minimiert und außerhalb, minimiert ") +
+              (IsIconic(w.handle()) ? "ja" : "nein") + ", Lage " + str(r));
+    SendMessageA(w.handle(), WM_CLOSE, 0, 0);
+    check(!w.pump_messages(), "ohne Aufruf beendet Schließen den Lauf wie vorher");
 }
 
 // 11. Schaufenster (silver.exe -showcase-window): Außenmaß genau die Kachel, versteckt ohne Fokus, nicht dauerhaft

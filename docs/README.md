@@ -57,6 +57,7 @@ Eine Zeile je Datei. Suchen: `grep -rn <begriff> docs/`. Die Doku ist deutsch, `
 | Datei | Inhalt |
 |---|---|
 | `durchspielen.md` | Durchspiel-Lauf: Aufruf, Stand, Startwerte, Weg, Hilfen, Offen |
+| `anspielen.md` | tools/try.ps1 (Stellen direkt anspielen), Hintergrundfenster per Taskleiste holen |
 | `loesungsweg.md` | Lösungsweg vom neuen Spiel bis zum Abspann in Spielreihenfolge |
 | `archiv/durchspielen-verlauf.md` | Verlauf: Messungen und behobene Hänger |
 
