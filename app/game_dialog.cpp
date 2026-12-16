@@ -126,7 +126,7 @@ bool GameDialogView::shows_text(const GameSession& g) const {
 void GameDialogView::draw(Surface& s, const GameSession& g) const {
     const DialogRunner& d = g.dialog();
     if (!d.blocks_input() || !d.line()) return;
-    if (shows_text(g)) panel_.draw(s);
+    panel_.draw(s, shows_text(g) ? ui::DialogPanel::Subtitles::Show : ui::DialogPanel::Subtitles::Hide);
     if (d.phase() != DialogPhase::ChooseHeroes && d.phase() != DialogPhase::Trade) return;
 
     const Palette& pal = assets_.palette();

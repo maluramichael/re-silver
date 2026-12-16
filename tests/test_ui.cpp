@@ -489,7 +489,7 @@ SILVER_TEST_DATA(ui_hud_bars) {
 // Die Sprechernamen müssen so in den Dialogdaten stehen, und das Porträtfeld muss sich gegenüber einem Sprecher
 // ohne Bild ändern.
 SILVER_TEST_DATA(ui_dialog_portraits) {
-    GameData data(game_dir);
+    const GameData data(game_dir);
     UiAssets assets(data);
     auto draw_line = [&](const std::string& speaker) {
         DialogPanel p(assets);
@@ -511,12 +511,71 @@ SILVER_TEST_DATA(ui_dialog_portraits) {
             for (const DialogReply& r : e.dialog.replies) lines += r.character == who;
         const Surface s = draw_line(who);
         int changed = 0;
-        for (int y = DialogPanel::kBox.y; y < DialogPanel::kBox.y + DialogPanel::kBox.h; ++y)
-            for (int x = 24; x < 76; ++x) changed += s.pixels()[y * 640 + x] != none.pixels()[y * 640 + x];
+        // oben rechts (Original, Karte #3560): Bild 52x80 mit Name darunter
+        for (int y = 0; y < 100; ++y)
+            for (int x = 570; x < 640; ++x) changed += s.pixels()[y * 640 + x] != none.pixels()[y * 640 + x];
         check(lines > 0 && changed > 1000, std::string(who) + ": " + std::to_string(lines) +
-                                               " Zeilen in den Dialogdaten, Porträt zeichnet " +
+                                               " Zeilen in den Dialogdaten, Porträt oben rechts zeichnet " +
                                                std::to_string(changed) + " Pixel");
     }
+    // Untertitel aus: Porträt bleibt, das Textfeld unten fehlt
+    {
+        DialogPanel p(assets);
+        DialogScript sc;
+        DialogStep st;
+        st.speaker = "DAVID";
+        st.text = "Test";
+        sc.steps.push_back(st);
+        p.start(sc);
+        Surface with(640, 480), without(640, 480);
+        with.clear(0);
+        without.clear(0);
+        p.draw(with, DialogPanel::Subtitles::Show);
+        p.draw(without, DialogPanel::Subtitles::Hide);
+        int box_with = 0, box_without = 0, top_same = 0;
+        for (int y = DialogPanel::kBox.y; y < DialogPanel::kBox.bottom(); ++y)
+            for (int x = DialogPanel::kBox.x; x < DialogPanel::kBox.right(); ++x) {
+                box_with += with.pixels()[y * 640 + x] != 0;
+                box_without += without.pixels()[y * 640 + x] != 0;
+            }
+        for (int y = 0; y < 100; ++y)
+            for (int x = 570; x < 640; ++x) top_same += with.pixels()[y * 640 + x] == without.pixels()[y * 640 + x];
+        check(box_with > 1000 && box_without == 0 && top_same == 100 * 70,
+              "ohne Untertitel: Porträt bleibt, Textfeld fehlt (" + std::to_string(box_with) + "/" +
+                  std::to_string(box_without) + ")");
+    }
+}
+
+// Karte #3559: Hinweise (Ereignis SYSTEM) im dunkelblauen Kasten oben, ohne Porträt und ohne Feld unten.
+SILVER_TEST_DATA(ui_dialog_hint) {
+    const GameData data(game_dir);
+    const UiAssets assets(data);
+    DialogPanel p(assets);
+    DialogScript sc;
+    sc.event = "SYSTEM";
+    DialogStep st;
+    st.speaker = "GRANDAD";
+    st.text =
+        "Halten Sie gleichzeitig die STRG- und die LINKE Maustaste gedr\xfc"
+        "ckt, und bewegen Sie den Cursor in "
+        "einer schnellen Vertikalbewegung nach OBEN.";
+    sc.steps.push_back(st);
+    p.start(sc);
+    check(
+        p.is_hint() && p.page_count() == 1 && p.current_page().lines.size() >= 2 && p.current_page().lines.size() <= 4,
+        "Hinweis: eine Seite mit zwei bis vier Zeilen (" + std::to_string(p.current_page().lines.size()) + ")");
+    Surface s(640, 480);
+    s.clear(0);
+    p.draw(s);
+    const auto at = [&](int x, int y) { return s.pixels()[y * 640 + x]; };
+    check(at(DialogPanel::kHint.x + 8, DialogPanel::kHint.y + 8) != 0, "Hinweis: Kasten oben links gef\xfcllt");
+    check(at(DialogPanel::kHint.x, DialogPanel::kHint.y) == 0, "Hinweis: Ecke abgerundet");
+    int bottom = 0, right_of_box = 0;
+    for (int y = DialogPanel::kBox.y; y < 480; ++y)
+        for (int x = 0; x < 640; ++x) bottom += at(x, y) != 0;
+    for (int y = 0; y < 120; ++y)
+        for (int x = DialogPanel::kHint.right(); x < 640; ++x) right_of_box += at(x, y) != 0;
+    check(bottom == 0 && right_of_box == 0, "Hinweis: weder Feld unten noch Porträt oben rechts");
 }
 
 // Karte 3296: eine Zuordnung Figur -> Porträt (c_ports.spr) für Leiste und Dialog; Sekune hatte in der Leiste Viviennes

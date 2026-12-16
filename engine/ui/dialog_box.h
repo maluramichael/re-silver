@@ -58,9 +58,12 @@ struct DialogAction {
     bool yes = false;  // bei Answer
 };
 
-// Dialogfenster: unten ein dunkles Feld, links das Porträt (falls bekannt), Text in font.spr in der Farbe des
-// Sprechers, Seite für Seite. Linke Taste oder Leertaste blättert weiter (Handbuch S. 15); bei einer Frage
-// erscheinen Ja/Nein. Lage und Schrift: eigene Wahl (vermutet).
+// Dialogfenster: oben rechts das Porträt des Sprechers mit dem Namen darunter (Original, Karte #3560), unten ein
+// dunkles Feld mit dem Text in font.spr in der Farbe des Sprechers (der Untertitel, im Original nicht da, abschaltbar),
+// Seite für Seite. Linke Taste oder Leertaste blättert weiter (Handbuch S. 15); bei einer Frage erscheinen Ja/Nein.
+// Hinweise des Ereignisses SYSTEM (Übungskampf: "Halten Sie gleichzeitig die STRG- ...", Karte #3559) stehen im
+// Original in einem dunkelblauen Kasten mit hellem, abgerundetem Rand oben über der Szene, ohne Porträt. Lage und
+// Schrift beider Teile nach der Beschreibung des Originalbilds, Maße vermutet.
 class DialogPanel {
 public:
     explicit DialogPanel(const UiAssets& assets);
@@ -77,7 +80,11 @@ public:
     void set_portrait(const std::string& speaker, int frame);
 
     static constexpr Rect kBox{20, 340, 600, 128};
-    static constexpr Rect kText{86, 352, 522, 104};
+    static constexpr Rect kText{36, 352, 568, 104};
+    // Hinweiskasten oben (Höhe je nach Zeilenzahl, höchstens vier Zeilen) und Porträt oben rechts.
+    static constexpr Rect kHint{20, 10, 600, 0};
+    static constexpr Rect kHintText{36, 22, 568, 0};
+    static constexpr int kPortraitX = 604, kPortraitY = 50;  // Mitte des Bilds (bigports 0: Rahmen 52x80)
     Rect yes_rect() const { return {kBox.right() - 96, kBox.bottom() - 34, 36, 30}; }
     Rect no_rect() const { return {kBox.right() - 52, kBox.bottom() - 34, 36, 30}; }
 
@@ -87,7 +94,13 @@ public:
     // Einen Schritt weiter wie ein Klick (für -dialog und Tests).
     DialogAction advance();
     DialogAction answer(bool yes);
-    void draw(Surface& s) const;
+    // Subtitles::Hide: nur Porträt und Name (Untertitel aus). Hinweise zeigen immer ihren Kasten.
+    enum class Subtitles { Show, Hide };
+    void draw(Surface& s, Subtitles subtitles = Subtitles::Show) const;
+    // Ist das Ereignis ein Hinweis (SYSTEM)?
+    bool is_hint() const;
+    // Name unter dem Porträt: der Sprecher in Versalien, soweit das Original einen deutschen kennt.
+    static std::string display_name(const std::string& speaker);
 
 private:
     void enter_step();
