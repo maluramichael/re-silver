@@ -58,6 +58,14 @@ struct ModelFile {
     Model model;
 };
 
+// Auswahlring unter einer Gruppenfigur (Karte #3561, nach der Beschreibung des Originalbilds, vermutet): grün beim
+// gesteuerten Helden, blau bei den anderen der Gruppe, sonst keiner.
+uint32_t party_ring(const GameSession& g, int32_t handle) {
+    for (size_t i = 0; i < g.party().size(); ++i)
+        if (g.party()[i].handle == handle) return int(i) == g.primary() ? 0x40d050u : 0x4070f0u;
+    return 0;
+}
+
 struct AnimPlayer {
     std::unique_ptr<MappedFile> file;
     std::unique_ptr<SmackerDecoder> dec;
@@ -108,6 +116,7 @@ public:
             sa.model = m;
             sa.position = a.position;
             sa.yaw_deg = a.yaw;
+            sa.ring_color = party_ring(g, a.handle);
             const Animation* an = a.anim.empty() ? nullptr : anim(a.anim);
             if (an && !an->other_layout) {
                 std::vector<AnimSample> samples = sample_animation(*an, m->nodes.size(), a.frame);

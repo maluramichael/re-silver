@@ -8,7 +8,7 @@ Startet `silver.exe` an der Stelle, um die es geht, ohne Menü, mit echter Maus 
 
 ```
 pwsh -File tools/try.ps1                  Liste, Nummer eingeben
-pwsh -File tools/try.ps1 keller           direkt starten (Raum gno/boilarea)
+pwsh -File tools/try.ps1 keller           direkt starten (-game gno/boilarea)
 pwsh -File tools/try.ps1 keller -Shot     unsichtbar, ein Bild unter .local/shots/try-keller.bmp, dann Ende
 pwsh -File tools/try.ps1 keller -Shot -Card 3749   das Bild zusätzlich nach ~/.claude/screenshots/re-silver/3749/
 pwsh -File tools/try.ps1 alle             alle Stellen gleichzeitig

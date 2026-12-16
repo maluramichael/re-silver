@@ -36,6 +36,9 @@ struct SceneActor {
     std::vector<SceneAttachment> attachments;
     bool shadow = true;
     float shadow_diameter = 0;  // in Raumeinheiten; 0 = Breite der Figur (x-Ausdehnung der Hülle)
+    // Auswahlring auf dem Boden (Gruppenfiguren, Karte #3561): Farbe 0xRRGGBB, 0 = keiner. Der Ring ist um ein Fünftel
+    // weiter als der Schatten. Farben und Maße nach der Beschreibung des Originalbilds, vermutet.
+    uint32_t ring_color = 0;
 };
 
 // Schatten aus sprites/shadow.spr: ein Bild 256 x 128 (Art "roh") mit 8 runden Flecken zu 64 x 64. Die Werte sind
@@ -108,8 +111,26 @@ public:
                     const SceneOptions& opt = SceneOptions(), float zoom = 1.0f) const;
 
 private:
-    void draw_shadow(Surface& s, int scroll_x, int scroll_y, const SceneActor& a, float strength, float zoom,
-                     SceneStats& st) const;
+    // Ausschnitt und Vergrößerung des Bilds, auf das gezeichnet wird.
+    struct GroundView {
+        int scroll_x = 0, scroll_y = 0, width = 0, height = 0;
+        float zoom = 1.0f;
+    };
+    // Bildausschnitt (Pixel) eines Quadrats mit Seite 2 * half auf der Bodenebene um center; false, wenn eine Ecke
+    // hinter der Kamera liegt.
+    struct GroundBox {
+        int x0 = 0, y0 = 0, x1 = -1, y1 = -1;
+    };
+    // Punkt der Bodenebene unter einem Pixel und seine Kameratiefe; ok = false oberhalb des Horizonts.
+    struct GroundHit {
+        bool ok = false;
+        Vec3 point;
+        float depth = 0;
+    };
+    void draw_shadow(Surface& s, const GroundView& v, const SceneActor& a, float strength, SceneStats& st) const;
+    void draw_ring(Surface& s, const GroundView& v, const SceneActor& a) const;
+    bool ground_box(const GroundView& v, const Vec3& center, float half, GroundBox& out) const;
+    GroundHit ground_hit(const GroundView& v, int x, int y, float floor_y) const;
 
     const RoomPak& pak_;
     const RoomData& data_;

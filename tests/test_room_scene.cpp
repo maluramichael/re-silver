@@ -420,3 +420,42 @@ SILVER_TEST_DATA(scene_figure_colors) {
     check(total == rooms_n * 119 && rooms_n == 20, "Farbwürfel für alle Figurenfarben in 20 Räumen abgefragt");
     std::printf("     %zu von %zu Figurenfarben kommen über den Farbwürfel unverändert zurück\n", same, total);
 }
+
+// Karte #3561: der Auswahlring (SceneActor::ring_color) färbt Bodenpixel um die Figur in seiner Farbe, ohne Ring bleibt
+// das Bild unverändert, ein grüner und ein blauer Ring unterscheiden sich.
+SILVER_TEST_DATA(scene_selection_ring) {
+    const GameData gd(game_dir);
+    LoadedModel david;
+    load_model(gd, "chars/david/david.chr", david);
+    LoadedRoom room;
+    load_room(gd, "haven/h_camptp", room);
+    const RoomScene scene(room.pak, room.data);
+    SceneActor a;
+    a.model = &david.model;
+    a.pose = model_rest_pose(david.model);
+    a.shadow_diameter = 500;  // der Standplatz liegt weit hinten, ein kleiner Ring bliebe unter 10 Pixeln
+    check(scene.default_position(a.position), "h_camptp hat einen Standplatz");
+    float fx = 0, fy = 0, fd = 0;
+    scene.project(a.position, fx, fy, fd);
+    const int sx = std::max(0, std::min(int(fx) - 320, scene.width() - 640));
+    const int sy = std::max(0, std::min(int(fy) - 240, scene.height() - 480));
+    Surface plain(640, 480), green(640, 480), blue(640, 480);
+    scene.draw(plain, sx, sy, {a});
+    a.ring_color = 0x40d050;
+    scene.draw(green, sx, sy, {a});
+    a.ring_color = 0x4070f0;
+    scene.draw(blue, sx, sy, {a});
+    size_t changed = 0, differ = 0, outside = 0;
+    for (int y = 0; y < 480; ++y)
+        for (int x = 0; x < 640; ++x) {
+            const size_t i = size_t(y) * 640 + x;
+            changed += plain.pixels()[i] != green.pixels()[i];
+            differ += green.pixels()[i] != blue.pixels()[i];
+            // weit weg von der Figur ändert der Ring nichts
+            outside += (std::abs(x - (int(fx) - sx)) > 200 || std::abs(y - (int(fy) - sy)) > 120) &&
+                       plain.pixels()[i] != green.pixels()[i];
+        }
+    check(changed > 150 && differ > 150 && outside == 0,
+          fmt("Ring zeichnet %.0f Pixel, grün gegen blau %.0f, außerhalb %.0f", double(changed), double(differ),
+              double(outside)));
+}

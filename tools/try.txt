@@ -1,8 +1,8 @@
 # Frisch Gebautes direkt anspielen: tools/try.ps1. Eine Zeile je Stelle, Neues Merkmal gebaut: hier eine Zeile dazu.
 # name|Beschreibung|Schalter von silver.exe (ohne -data)
 start|Neues Spiel von vorn, ohne Menü|-game
-haus|Davids Haus im Vorspiel|-room verdante/davhouse
-lager|Rebellenlager bei Haven|-room haven/h_camptp
-keller|Kampf im Keller von Gno (Feuerdämon)|-room gno/boilarea
-kampfbot|Kampf im Keller, David kämpft selbst|-room gno/boilarea -combat-bot
-dock|Anlegestelle von Rain (Überfahrt)|-room rain/to_dock
+haus|Davids Haus im Vorspiel|-game verdante/davhouse
+lager|Rebellenlager mit drei Helden (Auswahlringe)|-game haven/h_camptp -hero chiaro -hero jug
+keller|Kampf im Keller von Gno (Feuerdämon)|-game gno/boilarea
+kampfbot|Kampf im Keller, David kämpft selbst|-game gno/boilarea -combat-bot
+dock|Anlegestelle von Rain (Überfahrt)|-game rain/to_dock
