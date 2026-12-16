@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <iterator>
 #include <sstream>
 
 #include "audio/audio_device.h"
@@ -84,6 +85,18 @@ const char* filter_name(Settings::Filter f) {
     return "pixel";
 }
 
+// "taste_<aktion>=<name>": setzt die Belegung; false, wenn der Schlüssel keine Aktion benennt. "keine" löst die Taste.
+bool parse_key_binding(KeyBindings& keys, const std::string& key, const std::string& val, bool& ok) {
+    for (int i = 0; i < kKeyActionCount; ++i) {
+        if (key != action_ini_name(KeyAction(i))) continue;
+        const int vk = lower(val) == "keine" ? 0 : binding_key_code(val);
+        ok = vk != 0 || lower(val) == "keine";
+        if (ok) keys.vk[i] = vk;
+        return true;
+    }
+    return false;
+}
+
 }  // namespace
 
 bool Settings::operator==(const Settings& o) const {
@@ -91,7 +104,7 @@ bool Settings::operator==(const Settings& o) const {
            auto_change_weapons == o.auto_change_weapons && dialogue == o.dialogue &&
            left_hand_mouse == o.left_hand_mouse && sfx_volume == o.sfx_volume && music_volume == o.music_volume &&
            speech_volume == o.speech_volume && skip_intro == o.skip_intro && save_anywhere == o.save_anywhere &&
-           controls == o.controls && menu_key == o.menu_key && developer_tabs == o.developer_tabs &&
+           controls == o.controls && menu_key == o.menu_key && keys == o.keys && developer_tabs == o.developer_tabs &&
            original_mode == o.original_mode && window_scale == o.window_scale && fullscreen == o.fullscreen &&
            fullscreen_exclusive == o.fullscreen_exclusive && integer_scaling == o.integer_scaling &&
            blur_borders == o.blur_borders && output_width == o.output_width && output_height == o.output_height &&
@@ -225,6 +238,8 @@ Settings parse_settings(const std::string& text, std::vector<std::string>* warni
                 s.filter = Settings::Filter::Edge;
             else
                 ok = false;
+        } else if (parse_key_binding(s.keys, key, val, ok)) {
+            // Tastenbelegung, Wert geprüft
         } else {
             warn("Zeile " + std::to_string(line_no) + ": unbekannter Schlüssel " + key);
             continue;
@@ -271,6 +286,12 @@ std::string format_settings(const Settings& s) {
     o << "steuerung=" << (s.controls == Settings::ControlScheme::Modern ? "modern" : "klassisch") << "\r\n";
     o << "; menuetaste: Taste des internen Menüs (F4, F9 bis F12, Insert, Home, End, Pause)\r\n";
     o << "menuetaste=" << key_name(s.menu_key) << "\r\n";
+    o << "; taste_*: Belegung der Tasten (Optionen > Tastatur konfigurieren), Name wie A, 5, F6, Space, Tab, Up; keine "
+         "= frei\r\n";
+    for (int i = 0; i < kKeyActionCount; ++i) {
+        const std::string name = binding_key_name(s.keys.vk[i]);
+        o << action_ini_name(KeyAction(i)) << "=" << (name.empty() ? "keine" : name) << "\r\n";
+    }
     o << "[anzeige]\r\n";
     o << "; fenster_faktor=0: größter Faktor, der auf den Bildschirm passt. Alt+Enter schaltet das Vollbild um.\r\n";
     o << "fenster_faktor=" << s.window_scale << "\r\n";
@@ -310,6 +331,7 @@ ui::MenuSettings to_menu(const Settings& s) {
     m.dialogue = int(s.dialogue);
     m.left_hand_mouse = s.left_hand_mouse;
     m.modern_controls = s.controls == Settings::ControlScheme::Modern;
+    m.keys.assign(std::begin(s.keys.vk), std::end(s.keys.vk));
     m.sfx_volume = s.sfx_volume, m.music_volume = s.music_volume, m.speech_volume = s.speech_volume;
     return m;
 }
@@ -322,9 +344,22 @@ void from_menu(Settings& s, const ui::MenuSettings& m) {
     s.dialogue = Settings::Dialogue(((m.dialogue % 3) + 3) % 3);
     s.left_hand_mouse = m.left_hand_mouse;
     s.controls = m.modern_controls ? Settings::ControlScheme::Modern : Settings::ControlScheme::Classic;
+    if (m.keys.size() == size_t(kKeyActionCount)) std::copy(m.keys.begin(), m.keys.end(), s.keys.vk);
     s.sfx_volume = std::max(0, std::min(100, m.sfx_volume));
     s.music_volume = std::max(0, std::min(100, m.music_volume));
     s.speech_volume = std::max(0, std::min(100, m.speech_volume));
+}
+
+ui::KeyRows menu_key_rows() {
+    ui::KeyRows r;
+    const KeyBindings defaults;
+    for (int i = 0; i < kKeyActionCount; ++i) {
+        r.labels.push_back(action_label(KeyAction(i)));
+        r.defaults.push_back(defaults.vk[i]);
+    }
+    r.name = [](int vk) { return binding_key_name(vk); };
+    r.bindable = [](int vk) { return bindable_key(vk); };
+    return r;
 }
 
 float volume_gain(int percent) {

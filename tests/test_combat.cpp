@@ -616,6 +616,26 @@ SILVER_TEST_DATA(combat_input_classic) {
     check(cmds.size() == 1 && cmds[0].target_actor == g, "Strg plus Klick auf den Gegner: Hieb mit Ziel");
 }
 
+// Karte #3386: belegte Tasten gelten, die alten nicht mehr.
+SILVER_TEST_DATA(combat_input_rebound) {
+    const GameData data(game_dir);
+    const Arena a(data);
+    ModernInput in;
+    KeyBindings k;
+    k.assign(KeyAction::Forward, 'I');
+    k.assign(KeyAction::Lunge, 'W');
+    in.set_keys(k);
+    std::vector<Command> out;
+    InputFrame f;
+    f.key_down['W'] = true;
+    in.update(f, a.s, out);
+    check(out.empty(), "W bewegt nach der Umbelegung nicht mehr");
+    f.key_down['W'] = false;
+    f.key_down['I'] = true;
+    in.update(f, a.s, out);
+    check(out.size() == 1 && out[0].kind == Command::Kind::MoveDir, "I bewegt jetzt vorwärts");
+}
+
 // Modernes Schema: WASD relativ zur Kamera, Aktionstasten mit automatischem Ziel.
 SILVER_TEST_DATA(combat_input_modern) {
     GameData data(game_dir);

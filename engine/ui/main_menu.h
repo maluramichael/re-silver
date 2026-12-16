@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "assets/image.h"
+#include "ui/key_rows.h"
 #include "ui/ui_assets.h"
 #include "ui/widgets.h"
 
@@ -22,6 +23,7 @@ struct MenuSettings {
     int dialogue = 2;                                               // DIALOGUE: 0 COM_TEXT, 1 COM_SPE, 2 COM_D&S
     bool left_hand_mouse = false;                                   // LFTMOUSE
     int sfx_volume = 100, music_volume = 100, speech_volume = 100;  // SFX_VOL, MUS_VOL, SPEC_VOL; ganz links = aus
+    std::vector<int> keys;  // Tastenbelegung (Virtual-Key-Codes) in der Reihenfolge von MainMenu::set_key_rows
     bool modern_controls =
         false;  // eigene Zeile "Steuerung" (nicht im Original): klassisch oder modern (WASD, Aktionstasten)
 };
@@ -45,7 +47,7 @@ struct MenuAction {
 // systfont.spr.
 class MainMenu {
 public:
-    enum class Page { Main, Load, Options, Prefs, Sound, ConfirmQuit };
+    enum class Page { Main, Load, Options, Prefs, Sound, Keys, ConfirmQuit };
 
     explicit MainMenu(const UiAssets& assets);
 
@@ -54,6 +56,9 @@ public:
     void set_save_slots(std::vector<SaveSlot> slots);
     Page page() const { return page_; }
     void open(Page p);
+    // Seite "Tastatur konfigurieren" (Karte #3386): Beschriftungen je Aktion, Vorgabetasten, Name einer Taste, ob eine
+    // Taste belegbar ist. Ohne Aufruf bleibt der Eintrag im Optionsmenü gesperrt.
+    void set_key_rows(KeyRows rows);
     // false: Seiten über dem laufenden Spiel zeichnen statt über dem Titelbild (Optionen im Spielmenü).
     void set_show_title(bool on) { show_title_ = on; }
 
@@ -65,6 +70,11 @@ public:
 private:
     void build();
     void build_prefs();
+    void build_keys();
+    MenuAction capture_key(const UiInput& in);
+    void on_button(int fired, MenuAction& act);
+    bool toggle_setting(int id);
+    void draw_widgets(Surface& s) const;
     std::string on_off(bool v) const;
     std::string dialogue_text() const;
 
@@ -78,6 +88,8 @@ private:
     std::vector<std::string> slider_labels_;
     ListBox saves_;
     bool show_title_ = true;
+    KeyRows key_rows_;
+    int capture_ = -1;  // Zeile der Seite Tasten, die auf eine Taste wartet
 };
 
 }  // namespace silver::ui

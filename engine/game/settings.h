@@ -2,13 +2,15 @@
 #include <string>
 #include <vector>
 
+#include "game/key_bindings.h"
 #include "game/key_names.h"
 
 namespace silver {
 class AudioDevice;
 namespace ui {
 struct MenuSettings;
-}
+struct KeyRows;
+}  // namespace ui
 }  // namespace silver
 
 namespace silver::game {
@@ -41,6 +43,7 @@ struct Settings {
     // Internes Menü (game/internal_menu.h): Taste (Virtual-Key-Code, silver.ini: Name wie "F10", game/key_names.h) und
     // Entwicklerreiter darin, nur mit Haken im Launcher (Reiter Developer).
     int menu_key = kDefaultMenuKey;
+    KeyBindings keys;  // wählbare Tasten der Steuerung (Optionen > Tastatur konfigurieren, silver.ini taste_*)
     bool developer_tabs = false;
     int window_scale = 0;     // Fenster = Ausgabe x Faktor, 0 = größter, der auf die Arbeitsfläche passt
     bool fullscreen = false;  // Vollbild beim Start, Alt+Enter schaltet um und speichert (docs/module-anzeige.md)
@@ -78,6 +81,8 @@ std::string default_settings_path();  // <exe>/silver.ini
 
 // Abgleich mit dem Optionsmenü (ui::MainMenu).
 ui::MenuSettings to_menu(const Settings& s);
+// Seite "Tastatur konfigurieren" des Optionsmenüs: Aktionen, Vorgaben, Tastennamen (Karte #3386).
+ui::KeyRows menu_key_rows();
 void from_menu(Settings& s, const ui::MenuSettings& m);
 
 // Lautstärke 0..100 als Faktor. Quadratisch (eigene Wahl): ein Schieber in der Mitte klingt etwa halb so laut.

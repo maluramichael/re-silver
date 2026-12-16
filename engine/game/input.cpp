@@ -147,11 +147,11 @@ int32_t talk_actor_at(const GameSession& s, int bg_x, int bg_y) {
 void ClassicInput::update(const InputFrame& in, const GameSession& s, std::vector<Command>& out) {
     hover_ = Hover();
     const ui::UiInput& u = in.ui;
-    if (u.key('1')) out.push_back(Command::select_hero(0, in.alt));
-    if (u.key('2')) out.push_back(Command::select_hero(1, in.alt));
-    if (u.key('3')) out.push_back(Command::select_hero(2, in.alt));
-    if (u.key(0xde)) out.push_back(Command::simple(Command::Kind::SelectAll));  // VK_OEM_7 (')
-    if (u.key(ui::kKeyTab)) out.push_back(Command::simple(Command::Kind::CycleHero));
+    if (u.key(keys()[KeyAction::Hero1])) out.push_back(Command::select_hero(0, in.alt));
+    if (u.key(keys()[KeyAction::Hero2])) out.push_back(Command::select_hero(1, in.alt));
+    if (u.key(keys()[KeyAction::Hero3])) out.push_back(Command::select_hero(2, in.alt));
+    if (u.key(keys()[KeyAction::SelectAll])) out.push_back(Command::simple(Command::Kind::SelectAll));
+    if (u.key(keys()[KeyAction::CycleHero])) out.push_back(Command::simple(Command::Kind::CycleHero));
     if (!s.has_room()) return;
 
     int bx = 0, by = 0;

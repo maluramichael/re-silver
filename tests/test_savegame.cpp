@@ -353,6 +353,30 @@ SILVER_TEST_DATA(savegame_room_anim_order) {
     check(order(b) == drawn, "nach dem Laden dieselbe Zeichenreihenfolge: " + order(b));
 }
 
+// Karte #3386: Tastenbelegung (Vorgaben = bisherige Tasten, Tausch bei doppelter Taste, silver.ini hin und zurück).
+SILVER_TEST(settings_key_bindings) {
+    KeyBindings k;
+    check(k[KeyAction::Hero1] == '1' && k[KeyAction::Forward] == 'W' && k[KeyAction::Dodge] == 0x20 &&
+              k[KeyAction::SelectAll] == 0xde && k[KeyAction::CycleHero] == 0x09,
+          "Vorgaben sind die bisherigen Tasten");
+    k.assign(KeyAction::Slash, 'W');  // W hatte "Vorwärts": die bekommt das J der Aktion Schlag
+    check(k[KeyAction::Slash] == 'W' && k[KeyAction::Forward] == 'J',
+          "doppelte Taste: die andere Aktion bekommt die alte");
+    Settings s;
+    s.keys = k;
+    s.keys.vk[int(KeyAction::Shield)] = 0;
+    std::vector<std::string> w;
+    const Settings back = parse_settings(format_settings(s), &w);
+    check(back.keys == s.keys && w.empty(), "Belegung hin und zurück (auch unbelegt)");
+    w.clear();
+    const Settings bad = parse_settings("taste_held1=Nirgendwo\ntaste_schild=F6\n", &w);
+    check(bad.keys[KeyAction::Hero1] == '1' && bad.keys[KeyAction::Shield] == 0x75 && w.size() == 1,
+          "unbekannter Tastenname gemeldet, gültiger gesetzt");
+    check(binding_key_code("space") == 0x20 && binding_key_code("f12") == 0x7b && binding_key_name('Q') == "Q" &&
+              !bindable_key(0x1b) && !bindable_key(0x10),
+          "Tastennamen und belegbare Tasten");
+}
+
 SILVER_TEST(settings_ini) {
     Settings s;
     check(s.dialogue == Settings::Dialogue::Both && s.subtitles() && s.speech(), "Vorgaben: Text und Sprache");

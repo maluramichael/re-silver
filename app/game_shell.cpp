@@ -313,8 +313,10 @@ int run_game() {
 
     ui::UiAssets assets(data);
     ui::MainMenu menu(assets);
+    menu.set_key_rows(menu_key_rows());
     menu.set_settings(to_menu(settings));
     ui::MainMenu options(assets);  // Optionen im Spiel: dieselben Seiten über dem Spiel
+    options.set_key_rows(menu_key_rows());
     options.set_show_title(false);
     ui::GameMenu game_menu(assets);
     ui::SaveLoadPage page(assets);
@@ -412,6 +414,7 @@ int run_game() {
         if (game) game->set_energy_bars(settings.energy_always);
         if (game) game->set_dialogue(settings.subtitles(), settings.speech());
         if (game) game->set_modern_controls(opt.controls == "modern" || settings.modern_controls(), opt.magic_modern);
+        if (game) game->set_key_bindings(settings.keys);
         flow.set_save_allowed(settings.save_allowed());
         win.set_presentation(settings.integer_scaling, settings.blur_borders);
         const WindowMode fullscreen_kind =

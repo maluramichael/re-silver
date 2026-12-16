@@ -2,6 +2,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include "game/key_bindings.h"
 
 namespace silver {
 
@@ -65,6 +66,8 @@ public:
     // F1 bis F3) oder modern (ModernInput: W/A/S/D, Aktionstasten; Magie 1 bis 8, Q, E). magic_modern (-magic-modern):
     // nur die Magie modern.
     void set_modern_controls(bool modern, bool magic_modern = false);
+    // Belegung der wählbaren Tasten (Optionen > Tastatur konfigurieren).
+    void set_key_bindings(const game::KeyBindings& keys);
     // Autopilot (app/game_combat.h, -combat-bot): spielt David durch den Übungskampf.
     void set_combat_bot(bool on);
     // Durchklicken (game/autopilot.h, -autopilot): Dialoge, Fragen, Gefährtenwahl, Händler, Weltkarte. Filme

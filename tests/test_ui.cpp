@@ -492,6 +492,50 @@ SILVER_TEST_DATA(ui_menu_controls) {
     menu.draw(s);  // Seite mit sechs Zeilen und Zurück-Knopf zeichnet ohne Ausnahme
 }
 
+// Karte #3386: Seite "Tastatur konfigurieren": Zeile anklicken, Taste drücken, Esc bricht ab, Standard stellt zurück.
+SILVER_TEST_DATA(ui_menu_keys) {
+    const GameData data(game_dir);
+    const UiAssets assets(data);
+    MainMenu menu(assets);
+    KeyRows rows;
+    rows.labels = {"Eins", "Zwei"};
+    rows.defaults = {'1', '2'};
+    rows.name = [](int vk) { return std::string(1, char(vk)); };
+    rows.bindable = [](int vk) { return vk != kKeyEscape; };
+    menu.set_key_rows(rows);
+    MenuSettings st = menu.settings();
+    st.keys = {'1', '2'};
+    menu.set_settings(st);
+    menu.open(MainMenu::Page::Options);
+    check(menu.buttons()[2].enabled(), "Tastatur konfigurieren ist mit Zeilen freigeschaltet");
+    menu.open(MainMenu::Page::Keys);
+    auto click = [&](size_t i) {
+        const Rect r = menu.buttons()[i].rect();
+        UiInput in = mouse_at(r.x + r.w / 2, r.y + r.h / 2);
+        in.left_down = in.left_pressed = true;
+        menu.update(in);
+        in.left_down = in.left_pressed = false;
+        in.left_released = true;
+        return menu.update(in);
+    };
+    click(0);
+    check(menu.buttons()[0].label() == "Eins:  ...", "Klick auf die Zeile wartet auf eine Taste");
+    UiInput esc;
+    esc.key_pressed[kKeyEscape] = true;
+    menu.update(esc);
+    check(menu.page() == MainMenu::Page::Keys && menu.settings().keys[0] == '1', "Esc bricht das Warten ab");
+    click(1);
+    UiInput k;
+    k.key_pressed['1'] = true;  // die Taste der ersten Zeile: Tausch
+    const MenuAction a = menu.update(k);
+    check(a.kind == MenuAction::SettingsChanged && menu.settings().keys[1] == '1' && menu.settings().keys[0] == '2',
+          "Taste gewählt: gespeichert, die andere Zeile bekommt die alte");
+    click(2);  // Standard
+    check(menu.settings().keys[0] == '1' && menu.settings().keys[1] == '2', "Standard stellt die Vorgaben wieder her");
+    Surface s(640, 480);
+    menu.draw(s);
+}
+
 SILVER_TEST_DATA(ui_hud_bars) {
     check(health_bar_frame(1.0) == 23 && health_bar_frame(0.5) == 25 && health_bar_frame(0.1) == 27,
           "Leben grün bis dunkelrot");

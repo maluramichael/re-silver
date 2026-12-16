@@ -198,10 +198,10 @@ void ModernInput::update(const InputFrame& in, const GameSession& s, std::vector
     Vec3 right, forward;
     camera_ground_axes(s, right, forward);
     float mx = 0, mz = 0;
-    if (in.key_down['W']) mx += forward.x, mz += forward.z;
-    if (in.key_down['S']) mx -= forward.x, mz -= forward.z;
-    if (in.key_down['D']) mx += right.x, mz += right.z;
-    if (in.key_down['A']) mx -= right.x, mz -= right.z;
+    if (in.key_down[keys()[KeyAction::Forward]]) mx += forward.x, mz += forward.z;
+    if (in.key_down[keys()[KeyAction::Back]]) mx -= forward.x, mz -= forward.z;
+    if (in.key_down[keys()[KeyAction::Right]]) mx += right.x, mz += right.z;
+    if (in.key_down[keys()[KeyAction::Left]]) mx -= right.x, mz -= right.z;
     const float len = std::sqrt(mx * mx + mz * mz);
     if (len > 0.001f) {
         out.push_back(Command::move_dir({mx / len, 0, mz / len}, in.shift));
@@ -219,15 +219,15 @@ void ModernInput::update(const InputFrame& in, const GameSession& s, std::vector
 
     // Aktionstasten mit automatischem Ziel.
     auto act = [&](Command::Action a) { out.push_back(Command::act(a, target_)); };
-    if (u.key('J')) act(Command::Action::Slash);
-    if (u.key('U')) act(Command::Action::SwipeLeft);
-    if (u.key('O')) act(Command::Action::SwipeRight);
-    if (u.key('I')) act(Command::Action::Lunge);
-    if (u.key('K')) act(Command::Action::Backslash);
-    if (u.key('L')) act(Command::Action::Special);
-    if (u.key('F')) act(Command::Action::Ranged);
-    if (u.key(ui::kKeySpace)) act(Command::Action::Dodge);
-    if (in.key_down['E']) act(Command::Action::Shield);
+    if (u.key(keys()[KeyAction::Slash])) act(Command::Action::Slash);
+    if (u.key(keys()[KeyAction::SwipeLeft])) act(Command::Action::SwipeLeft);
+    if (u.key(keys()[KeyAction::SwipeRight])) act(Command::Action::SwipeRight);
+    if (u.key(keys()[KeyAction::Lunge])) act(Command::Action::Lunge);
+    if (u.key(keys()[KeyAction::Backslash])) act(Command::Action::Backslash);
+    if (u.key(keys()[KeyAction::Special])) act(Command::Action::Special);
+    if (u.key(keys()[KeyAction::Ranged])) act(Command::Action::Ranged);
+    if (u.key(keys()[KeyAction::Dodge])) act(Command::Action::Dodge);
+    if (in.key_down[keys()[KeyAction::Shield]]) act(Command::Action::Shield);
 }
 
 }  // namespace silver::game

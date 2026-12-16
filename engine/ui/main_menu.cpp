@@ -23,7 +23,9 @@ enum ButtonId {
     kDialogue,
     kLeftHand,
     kControls,
-    kYes,
+    kKeysReset,
+    kKeyRow0,  // bis kKeyRow0 + Zahl der Aktionen
+    kYes = kKeyRow0 + 64,
     kNo
 };
 enum SliderId { kBright = 1, kSfx, kMusic, kSpeech };
@@ -51,7 +53,50 @@ void MainMenu::set_save_slots(std::vector<SaveSlot> slots) {
 
 void MainMenu::open(Page p) {
     page_ = p;
+    capture_ = -1;
     build();
+}
+
+void MainMenu::set_key_rows(KeyRows rows) {
+    key_rows_ = std::move(rows);
+    build();
+}
+
+void MainMenu::build_keys() {
+    const UiStrings& t = assets_.strings();
+    const int rows_per_column = 9;
+    for (size_t i = 0; i < key_rows_.labels.size() && i < settings_.keys.size(); ++i) {
+        const int col = int(i) / rows_per_column, row = int(i) % rows_per_column;
+        const std::string key = int(i) == capture_ ? "..." : key_rows_.name(settings_.keys[i]);
+        buttons_.emplace_back(kKeyRow0 + int(i), Rect{20 + col * 310, 80 + row * 30, 300, 26},
+                              key_rows_.labels[i] + ":  " + (key.empty() ? "-" : key));
+    }
+    buttons_.emplace_back(kKeysReset, Rect{140, 390, 170, 30}, "Standard");
+    buttons_.emplace_back(kBack, Rect{330, 390, 170, 30}, t.get("BACK"));
+}
+
+// Wartet eine Zeile auf eine Taste: Esc bricht ab, jede belegbare Taste wird zugewiesen (eine andere Aktion mit dieser
+// Taste bekommt die bisherige, Tausch).
+MenuAction MainMenu::capture_key(const UiInput& in) {
+    MenuAction act;
+    if (in.key(kKeyEscape)) {
+        capture_ = -1;
+        build();
+        return act;
+    }
+    for (int vk = 1; vk < 256; ++vk) {
+        if (!in.key(vk) || !key_rows_.bindable(vk)) continue;
+        std::vector<int>& k = settings_.keys;
+        const int old = k[size_t(capture_)];
+        for (size_t i = 0; i < k.size(); ++i)
+            if (int(i) != capture_ && k[i] == vk) k[i] = old;
+        k[size_t(capture_)] = vk;
+        capture_ = -1;
+        build();
+        act.kind = MenuAction::SettingsChanged;
+        break;
+    }
+    return act;
 }
 
 std::string MainMenu::on_off(bool v) const {
@@ -111,10 +156,13 @@ void MainMenu::build() {
         }
         case Page::Options:
             column(150, 34, {{kPrefs, "PREFS"}, {kSound, "SOUND"}, {kKeys, "CON_KEY"}, {kBack, "BACK"}});
-            buttons_[2].set_enabled(false);  // Tastaturbelegung: noch nicht nachgebaut
+            buttons_[2].set_enabled(key_rows_.name != nullptr);
             break;
         case Page::Prefs:
             build_prefs();
+            break;
+        case Page::Keys:
+            build_keys();
             break;
         case Page::Sound:
             sliders_.emplace_back(kSfx, 450, 170, 100, settings_.sfx_volume);
@@ -130,11 +178,99 @@ void MainMenu::build() {
     }
 }
 
+bool MainMenu::toggle_setting(int id) {
+    switch (id) {
+        case kAutoClose:
+            settings_.menu_auto_close = !settings_.menu_auto_close;
+            break;
+        case kEnergy:
+            settings_.energy_always = !settings_.energy_always;
+            break;
+        case kAutoWeapons:
+            settings_.auto_change_weapons = !settings_.auto_change_weapons;
+            break;
+        case kDialogue:
+            settings_.dialogue = (settings_.dialogue + 1) % 3;
+            break;
+        case kLeftHand:
+            settings_.left_hand_mouse = !settings_.left_hand_mouse;
+            break;
+        case kControls:
+            settings_.modern_controls = !settings_.modern_controls;
+            break;
+        default:
+            return false;
+    }
+    return true;
+}
+
+void MainMenu::on_button(int fired, MenuAction& act) {
+    switch (fired) {
+        case kStart:
+            act.kind = MenuAction::NewGame;
+            break;
+        case kLoad:
+            open(Page::Load);
+            break;
+        case kOptions:
+            open(Page::Options);
+            break;
+        case kQuit:
+            open(Page::ConfirmQuit);
+            break;
+        case kBack:
+            open(page_ == Page::Prefs || page_ == Page::Sound || page_ == Page::Keys ? Page::Options : Page::Main);
+            break;
+        case kKeys:
+            open(Page::Keys);
+            break;
+        case kKeysReset:
+            settings_.keys = key_rows_.defaults;
+            build();
+            act.kind = MenuAction::SettingsChanged;
+            break;
+        case kPrefs:
+            open(Page::Prefs);
+            break;
+        case kSound:
+            open(Page::Sound);
+            break;
+        case kYes:
+            act.kind = MenuAction::Quit;
+            break;
+        case kNo:
+            open(Page::Main);
+            break;
+        case kLoadSlot: {
+            int sel = saves_.selected();
+            if (sel >= 0 && size_t(sel) < slots_.size() && slots_[size_t(sel)].used) {
+                act.kind = MenuAction::Load;
+                act.slot = sel;
+            }
+            break;
+        }
+        default:
+            if (toggle_setting(fired)) break;
+            if (fired >= kKeyRow0 && fired < kKeyRow0 + 64) {
+                capture_ = fired - kKeyRow0;
+                build();
+            }
+            break;
+    }
+    if (fired >= kAutoClose && fired <= kControls) {
+        act.kind = MenuAction::SettingsChanged;
+        int sel = saves_.selected();
+        build();
+        saves_.set_selected(sel);
+    }
+}
+
 MenuAction MainMenu::update(const UiInput& in) {
     MenuAction act;
+    if (page_ == Page::Keys && capture_ >= 0) return capture_key(in);
     const bool back = in.key(kKeyEscape) || in.right_pressed;
     if (back && page_ != Page::Main) {
-        open(page_ == Page::Prefs || page_ == Page::Sound ? Page::Options : Page::Main);
+        open(page_ == Page::Prefs || page_ == Page::Sound || page_ == Page::Keys ? Page::Options : Page::Main);
         return act;
     }
     for (Slider& s : sliders_) {
@@ -162,70 +298,26 @@ MenuAction MainMenu::update(const UiInput& in) {
     for (Button& b : buttons_)
         if (b.update(in)) fired = b.id();
     if (page_ == Page::Load && in.key(kKeyReturn)) fired = kLoadSlot;
-    switch (fired) {
-        case kStart:
-            act.kind = MenuAction::NewGame;
-            break;
-        case kLoad:
-            open(Page::Load);
-            break;
-        case kOptions:
-            open(Page::Options);
-            break;
-        case kQuit:
-            open(Page::ConfirmQuit);
-            break;
-        case kBack:
-            open(page_ == Page::Prefs || page_ == Page::Sound ? Page::Options : Page::Main);
-            break;
-        case kPrefs:
-            open(Page::Prefs);
-            break;
-        case kSound:
-            open(Page::Sound);
-            break;
-        case kYes:
-            act.kind = MenuAction::Quit;
-            break;
-        case kNo:
-            open(Page::Main);
-            break;
-        case kLoadSlot: {
-            int sel = saves_.selected();
-            if (sel >= 0 && size_t(sel) < slots_.size() && slots_[size_t(sel)].used) {
-                act.kind = MenuAction::Load;
-                act.slot = sel;
-            }
-            break;
-        }
-        case kAutoClose:
-            settings_.menu_auto_close = !settings_.menu_auto_close;
-            break;
-        case kEnergy:
-            settings_.energy_always = !settings_.energy_always;
-            break;
-        case kAutoWeapons:
-            settings_.auto_change_weapons = !settings_.auto_change_weapons;
-            break;
-        case kDialogue:
-            settings_.dialogue = (settings_.dialogue + 1) % 3;
-            break;
-        case kLeftHand:
-            settings_.left_hand_mouse = !settings_.left_hand_mouse;
-            break;
-        case kControls:
-            settings_.modern_controls = !settings_.modern_controls;
-            break;
-        default:
-            break;
-    }
-    if (fired >= kAutoClose && fired <= kControls) {
-        act.kind = MenuAction::SettingsChanged;
-        int sel = saves_.selected();
-        build();
-        saves_.set_selected(sel);
-    }
+    on_button(fired, act);
     return act;
+}
+
+void MainMenu::draw_widgets(Surface& s) const {
+    const Font& big = assets_.font("font");
+    const Font& sys = assets_.font("systfont");
+    const Palette& normal = assets_.text_palette(TextColor::Grey);
+    const Palette& hot = assets_.text_palette(TextColor::Brown);
+    for (size_t i = 0; i < sliders_.size(); ++i) {
+        const Slider& sl = sliders_[i];
+        sys.draw(s, normal, 100, sl.rect().y + (sl.rect().h - sys.line_height()) / 2, slider_labels_[i]);
+        sl.draw(s, assets_.sprites("slider"), assets_.palette());
+    }
+    for (const Button& b : buttons_) {
+        if ((page_ == Page::Prefs && b.id() != kBack) || (page_ == Page::Keys && b.id() >= kKeyRow0))
+            shade_rect(s, b.rect(), 0x302010, 120);
+        b.draw_text(s, page_ == Page::Prefs || page_ == Page::Load || page_ == Page::Keys ? sys : big,
+                    b.enabled() ? normal : assets_.text_palette(TextColor::Purple1), hot);
+    }
 }
 
 void MainMenu::draw(Surface& s) const {
@@ -269,22 +361,16 @@ void MainMenu::draw(Surface& s) const {
         case Page::Sound:
             title(t.get("SOUND"), 90);
             break;
+        case Page::Keys:
+            title(t.get("CON_KEY"), 20);
+            break;
         case Page::ConfirmQuit:
             title(t.get("SURE"), 200);
             break;
         case Page::Main:
             break;
     }
-    for (size_t i = 0; i < sliders_.size(); ++i) {
-        const Slider& sl = sliders_[i];
-        sys.draw(s, normal, 100, sl.rect().y + (sl.rect().h - sys.line_height()) / 2, slider_labels_[i]);
-        sl.draw(s, assets_.sprites("slider"), assets_.palette());
-    }
-    for (const Button& b : buttons_) {
-        if (page_ == Page::Prefs && b.id() != kBack) shade_rect(s, b.rect(), 0x302010, 120);
-        b.draw_text(s, page_ == Page::Prefs || page_ == Page::Load ? sys : big,
-                    b.enabled() ? normal : assets_.text_palette(TextColor::Purple1), hot);
-    }
+    draw_widgets(s);
 }
 
 }  // namespace silver::ui

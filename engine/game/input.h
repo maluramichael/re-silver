@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "game/command.h"
+#include "game/key_bindings.h"
 #include "ui/ui_input.h"
 
 namespace silver::game {
@@ -38,9 +39,15 @@ public:
     virtual ~InputScheme() = default;
     virtual void update(const InputFrame& in, const GameSession& s, std::vector<Command>& out) = 0;
     virtual Hover hover() const { return hover_; }
+    // Belegung der wählbaren Tasten (Karte #3386); Vorgabe sind die bisherigen Tasten.
+    void set_keys(const KeyBindings& k) { keys_ = k; }
+    const KeyBindings& keys() const { return keys_; }
 
 protected:
     Hover hover_;
+
+private:
+    KeyBindings keys_;
 };
 
 // Klassische Steuerung nach Handbuch S. 6: Linksklick auf den Boden geht, Doppelklick läuft, Klick auf das

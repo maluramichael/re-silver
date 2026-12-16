@@ -359,6 +359,7 @@ struct GameView::Impl {
     }
     void make_input() {
         input.reset(modern ? static_cast<InputScheme*>(new ModernInput) : new ClassicInput);
+        input->set_keys(keys);
         magic_input.reset(
             new MagicInput(modern || magic_modern ? MagicInput::Scheme::Modern : MagicInput::Scheme::Classic));
     }
@@ -399,6 +400,7 @@ struct GameView::Impl {
     bool autopilot_on = false;
     bool modern = false;
     bool magic_modern = false;
+    game::KeyBindings keys;      // wählbare Tasten, an jedes neue Eingabeschema weitergegeben
     GameMapOverlay map_overlay;  // Weltkarte (docs/module-handlung.md)
     std::string last_room;
     int64_t dead_ticks = 0;                   // Takte seit dem Tod der Gruppe
@@ -490,6 +492,11 @@ void GameView::set_modern_controls(bool modern, bool magic_modern) {
     impl_->magic_modern = magic_modern;
     impl_->make_input();
     log_line("Steuerung: %s", modern ? "modern" : "klassisch");
+}
+
+void GameView::set_key_bindings(const game::KeyBindings& keys) {
+    impl_->keys = keys;
+    if (impl_->input) impl_->input->set_keys(keys);
 }
 
 void GameView::set_dialogue(bool subtitles, bool speech) {
