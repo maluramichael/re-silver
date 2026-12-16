@@ -34,7 +34,7 @@ constexpr int kKeyActionCount = int(KeyAction::Count);
 
 // Belegung: Virtual-Key-Code je Aktion, 0 = unbelegt.
 struct KeyBindings {
-    int vk[kKeyActionCount];
+    int vk[kKeyActionCount] = {};
     KeyBindings();
     int operator[](KeyAction a) const { return vk[int(a)]; }
     bool operator==(const KeyBindings& o) const;
