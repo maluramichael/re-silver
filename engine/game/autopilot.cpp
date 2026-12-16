@@ -1,6 +1,7 @@
 #include "game/autopilot.h"
 
 #include <cmath>
+#include <sstream>
 
 #include "game/combat.h"
 #include "game/dialog_runner.h"
@@ -9,6 +10,21 @@
 #include "game/story.h"
 
 namespace silver::game {
+
+std::string Autopilot::state() const {
+    std::ostringstream o;
+    o << n << ' ' << serial_ << ' ' << same_ << ' ' << defend_since_ << ' ' << grace_until_ << ' ' << evaded_.size();
+    for (const int32_t h : evaded_) o << ' ' << h;
+    return o.str();
+}
+
+void Autopilot::restore(const std::string& line) {
+    std::istringstream in(line);
+    size_t count = 0;
+    evaded_.clear();
+    in >> n >> serial_ >> same_ >> defend_since_ >> grace_until_ >> count;
+    for (int32_t h = 0; count-- && in >> h;) evaded_.insert(h);
+}
 
 void Autopilot::step(GameSession& s) {
     if (auto_movies && !s.story().movie().empty()) {

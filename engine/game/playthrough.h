@@ -108,7 +108,10 @@ private:
     std::map<uint32_t, uint64_t> unhandled_at_entry_;
     std::map<std::pair<std::string, int>, std::vector<std::pair<int, std::string>>> exit_cache_;
     std::map<std::string, std::vector<uint8_t>> memory_;  // Spielstände ohne save_dir
-    mutable std::string pending_;                         // angefangene Ausgabezeile
+    std::map<std::string, std::string> driver_memory_;    // Zustand des Fahrers dazu (driver_state)
+    std::string driver_state() const;
+    void restore_driver(const std::string& text);
+    mutable std::string pending_;  // angefangene Ausgabezeile
 };
 
 }  // namespace silver::game

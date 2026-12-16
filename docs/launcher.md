@@ -29,6 +29,7 @@ Stand 09.12.2026. `re-silver-launcher.exe` (Quelle `launcher/`) ist das Fenster,
 | Developer | Developer tabs in the in-game menu | `entwicklerreiter` in silver.ini: der Reiter Dev im internen Menü (Kampfbot, Autopilot); nie im Original-Modus, auch mit Haken nicht |
 | Developer | Haken | `-combat-bot`, `-autopilot`, `-mute`, `-background`, `-headless` |
 | Developer | Random seed | `-autopilot-seed`: Startwert des Zufalls für `-autopilot` und `-showcase` (Vorgabe 1), Einmal-Schalter |
+| Developer | Run from / to | `-autopilot-from <abschnitt>`, `-autopilot-to <abschnitt>`, `-autopilot-saves <ordner>`: nur für `-showcase`, der Lauf beginnt beim Spielstand des Abschnitts davor und hört nach `to` auf (`docs/durchspielen.md`), Einmal-Schalter |
 | Developer | Eingabe und Aufnahme | `-input`, `-shot`, `-shot-at`, `-quit`, `-shot-tick`, `-quit-tick`, `-speed`, `-scale`, `-controls` |
 | Developer | Zusehen | `-showcase`, `-showcase-sound`, `-showcase-hold`, `-showcase-window` (x,y,b,h), `-showcase-speed`, `-showcase-record` (MP4-Datei), `-showcase-tempo` (Videogeschwindigkeit): der Durchspiel-Lauf im Fenster oder als Video (`docs/durchspielen.md`). Mit `-showcase` gehen nur Spielordner, `-mute`, `-autopilot-seed` und diese Schalter mit |
 | Developer | Schnappschüsse und Ablage | `-snapshot-tick`, `-load`, `-snapshot`, `-snapshot-dir`, `-saves`, `-ini` |

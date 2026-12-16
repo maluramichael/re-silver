@@ -27,6 +27,12 @@ public:
     // Einmal vor jedem Takt der Session.
     void step(GameSession& s);
 
+    // Was der Fahrer außerhalb des Spielstands mitführt (Schrittzähler, Dialogzähler, Ausweich- und Abwehrmerker) als
+    // eine Zeile Text. Der Durchspiel-Lauf legt sie neben jeden Spielstand, damit ein Lauf ab diesem Stand denselben
+    // Verlauf hat wie der volle (Karte 3983). `movies` gehört nicht dazu.
+    std::string state() const;
+    void restore(const std::string& line);
+
     // Ausweichen wie ein Spieler, der den Schwung eines Gegners sieht: holt ein Gegner in Reichweite aus und trifft
     // gleich, gibt der Held den Befehl "Ausweichen" (Handbuch S. 7). true: ein Treffer steht bevor, der Held schlägt
     // jetzt nicht zu (ein Hieb legte ihn für sein ganzes Ausholen fest) und weicht aus, sobald es Zeit ist. Nur wenn

@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <functional>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -48,6 +49,8 @@ struct Options {
     uint32_t seed = 1;  // -autopilot-seed
     std::string shot;
     std::string record;        // -showcase-record
+    std::string from, to;      // -autopilot-from / -autopilot-to: Abschnitte des Laufs (Karte 3983)
+    std::string saves;         // -autopilot-saves: Ordner der Spielstände der Abschnitte
     double tempo = 1.0;        // -showcase-tempo: Geschwindigkeit des Videos, die Logik läuft unverändert
     long long shot_tick = -1;  // ohne: -shot nimmt das Schlussbild
     long long quit_tick = -1;
@@ -60,6 +63,25 @@ RECT parse_tile(const std::string& v) {
     if (std::sscanf(v.c_str(), "%d,%d,%d,%d", &x, &y, &w, &h) != 4 || w < 1 || h < 1)
         throw std::runtime_error("-showcase-window braucht x,y,breite,höhe: " + v);
     return {x, y, x + w, y + h};
+}
+
+// Schalter für Aufnahme und Teillauf; false: kennt er nicht.
+bool take_run_option(Options& o, const std::string& a, const std::function<std::string()>& next) {
+    if (a == "-showcase-record")
+        o.record = next();
+    else if (a == "-showcase-tempo")
+        o.tempo = std::max(1.0, std::atof(next().c_str()));
+    else if (a == "-autopilot-from")
+        o.from = next();
+    else if (a == "-autopilot-to")
+        o.to = next();
+    else if (a == "-autopilot-saves")
+        o.saves = next();
+    else if (a == "-autopilot-seed")
+        o.seed = uint32_t(std::strtoul(next().c_str(), nullptr, 10));
+    else
+        return false;
+    return true;
 }
 
 Options parse_options() {
@@ -85,12 +107,8 @@ Options parse_options() {
             o.data = next();
         else if (a == "-mute")
             o.mute = true;
-        else if (a == "-showcase-record")
-            o.record = next();
-        else if (a == "-showcase-tempo")
-            o.tempo = std::max(1.0, std::atof(next().c_str()));
-        else if (a == "-autopilot-seed")
-            o.seed = uint32_t(std::strtoul(next().c_str(), nullptr, 10));
+        else if (take_run_option(o, a, next))
+            continue;
         else if (a == "-shot")
             o.shot = next();
         else if (a == "-shot-tick")
@@ -103,6 +121,8 @@ Options parse_options() {
             throw std::runtime_error("unbekannte Option für das Schaufenster: " + a);
     }
     if (o.data.empty()) o.data = exe_directory();
+    // Wie die Tests: .local/playthrough neben .local/bin.
+    if (o.saves.empty()) o.saves = path_join(path_join(exe_directory(), ".."), "playthrough");
     if (!o.record.empty()) o.speed = 1;  // ab Tempo 2 wäre der Spielton stumm
     return o;
 }
@@ -123,6 +143,25 @@ std::string embedded_route(const std::string& section) {
     return std::string(bytes.begin(), bytes.end());
 }
 #endif
+
+// Welche Abschnitte der Lauf spielt (-autopilot-from / -autopilot-to, Karte 3983).
+struct SectionSpan {
+    size_t first = 0, stop = 0;
+    bool partial = false;
+};
+
+SectionSpan section_span(const Options& opt, const std::vector<std::string>& sections) {
+    auto index = [&](const std::string& name) {
+        const auto it = std::find(sections.begin(), sections.end(), name);
+        if (it == sections.end()) throw std::runtime_error("Abschnitt unbekannt: " + name);
+        return size_t(it - sections.begin());
+    };
+    SectionSpan span;
+    span.first = opt.from.empty() ? 0 : index(opt.from);
+    span.stop = opt.to.empty() ? sections.size() : index(opt.to) + 1;
+    span.partial = !opt.from.empty() || !opt.to.empty();
+    return span;
+}
 
 struct Closed {};  // Fenster zu, Esc oder Ende aus den Schaltern: bricht den Lauf mitten in einer Handlung ab
 
@@ -179,6 +218,11 @@ int run_showcase() {
     GameSession& session = view.session();
     session.set_seed(opt.seed);
     Playthrough route(data, session, view.items());
+    const std::vector<std::string>& sections = playthrough_sections();
+    const SectionSpan span = section_span(opt, sections);
+    route.save_dir =
+        span.partial ? opt.saves : "";  // Teilläufe: Stände als Dateien, ein späterer Lauf macht dort weiter
+    if (span.partial) make_directory(opt.saves);
     const ui::UiAssets assets(data);
     Surface screen(out_w, out_h);
     InputFrame in;
@@ -303,8 +347,9 @@ int run_showcase() {
     try {
         std::vector<std::string> last;
         bool ok = true;
-        const std::vector<std::string>& sections = playthrough_sections();
-        for (size_t i = 0; i < sections.size() && last.empty(); ++i)
+        if (span.first > 0 && !route.load(sections[span.first - 1]))
+            last = {"Abbruch: " + route.error(), "Hilfen: " + std::to_string(route.helps())};
+        for (size_t i = span.first; i < span.stop && last.empty(); ++i)
             if (ok = route.run(sections[i], routes[i]); !ok)
                 last = {"Abbruch: " + (route.failure().empty() ? route.error() : route.failure()),
                         "Hilfen: " + std::to_string(route.helps())};

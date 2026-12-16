@@ -205,3 +205,42 @@ SILVER_TEST_DATA(playthrough_seeds) {
                   num(p.route.helps()) + (failure.empty() ? "" : ", " + failure));
     }
 }
+
+// Karte 3983: Ein Lauf ab dem Spielstand eines Abschnitts verläuft wie der volle (docs/durchspielen.md,
+// -autopilot-from): derselbe Takt und derselbe Raum am Ende jedes weiteren Abschnitts, und der Spielstand dahinter ist
+// byteweise gleich. Vorher fehlte dem Fahrer nach dem Laden der Takt- und Ausweichzustand, 06_keller endete 47 Takte
+// früher.
+SILVER_TEST_DATA(playthrough_resume_equals_full) {
+    const std::string dir = std::string(SILVER_SOURCE_DIR) + "/.local/playthrough-resume";
+    make_directory(std::string(SILVER_SOURCE_DIR) + "/.local");
+    make_directory(dir);
+    const GameData data(game_dir);
+    const std::vector<std::string>& sections = playthrough_sections();
+    constexpr size_t kFrom = 3, kTo = 5;  // ab 04_gno weiter über 05_bibliothek bis 06_keller
+
+    struct End {
+        long long tick;
+        std::string room;
+    };
+    std::vector<End> full;
+    {
+        Run a(data);
+        a.route.print = [](const std::string&) {};
+        a.route.save_dir = dir;
+        for (size_t i = 0; i <= kTo; ++i) {
+            if (!a.route.run(sections[i], route_text(sections[i]))) return check(false, a.route.error());
+            full.push_back({a.s.ticks(), a.s.room().name});
+        }
+    }
+    Run b(data);
+    b.route.print = [](const std::string&) {};
+    b.route.save_dir = dir;
+    if (!b.route.load(sections[kFrom])) return check(false, b.route.error());
+    check(b.s.ticks() == full[kFrom].tick, "Stand von " + sections[kFrom] + " geladen, Takt " + num(b.s.ticks()));
+    for (size_t i = kFrom + 1; i <= kTo; ++i) {
+        const bool ok = b.route.run(sections[i], route_text(sections[i]));
+        check(ok, sections[i] + " ab dem Spielstand gespielt " + b.route.error());
+        check(b.s.ticks() == full[i].tick && b.s.room().name == full[i].room,
+              sections[i] + ": Takt " + num(b.s.ticks()) + " statt " + num(full[i].tick) + " im vollen Lauf");
+    }
+}

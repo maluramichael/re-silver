@@ -738,26 +738,54 @@ void Playthrough::look() const {
 bool Playthrough::save(const std::string& section) {
     if (!until([&] { return can_save(s) && free_now(); }, 6000)) return fail("Speichern nicht möglich");
     SaveGame g = capture_save(s, "Durchspielen");
-    if (save_dir.empty())
+    const std::string driver = driver_state();
+    if (save_dir.empty()) {
         memory_[section] = std::move(g.session);
-    else
+        driver_memory_[section] = driver;
+    } else {
         write_save_file(save_dir + "/" + section + ".sav", g);
+        write_file(save_dir + "/" + section + ".driver", std::vector<uint8_t>(driver.begin(), driver.end()));
+    }
     return load(section);
+}
+
+// Neben dem Spielstand, was der Fahrer selbst mitführt: Zähler des Autopiloten, geübter Handgriff, Hilfe. Ohne das
+// verliefe ein Lauf ab dem Stand anders als der volle (Karte 3983, tests/test_playthrough.cpp).
+std::string Playthrough::driver_state() const {
+    return ap_.state() + "\n" + lesson_ + "\n" + (help_ ? "1" : "0") + "\n";
+}
+
+void Playthrough::restore_driver(const std::string& text) {
+    std::istringstream in(text);
+    std::string line, help;
+    std::getline(in, line);
+    ap_.restore(line);
+    std::getline(in, lesson_);
+    std::getline(in, help);
+    help_ = help == "1";
 }
 
 bool Playthrough::load(const std::string& section) {
     std::vector<uint8_t> state;
+    std::string driver;
     if (save_dir.empty()) {
         const auto it = memory_.find(section);
         if (it == memory_.end()) return fail("Spielstand " + section + " fehlt");
         state = it->second;
+        driver = driver_memory_[section];
     } else {
         const std::string path = save_dir + "/" + section + ".sav";
         if (!file_exists(path)) return fail("Spielstand " + path + " fehlt");
         state = read_save_file(path).session;
+        const std::string side = save_dir + "/" + section + ".driver";
+        if (file_exists(side)) {
+            const std::vector<uint8_t> bytes = read_file(side);
+            driver.assign(bytes.begin(), bytes.end());
+        }
     }
     if (before_load) before_load();
     load_session(s, {state.data(), state.size()});
+    if (!driver.empty()) restore_driver(driver);
     last_room_ = s.room().name;
     return true;
 }

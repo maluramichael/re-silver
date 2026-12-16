@@ -80,7 +80,9 @@ SILVER_TEST(launcher_command_line) {
     watch.dev[L"-showcase"] = L"1";
     watch.dev[L"-showcase-speed"] = L"4";
     watch.dev[L"-autopilot-seed"] = L"3";
-    check(build_command_line(watch) == L"-showcase -data \"C:\\g\" -autopilot-seed 3 -mute -showcase-speed 4",
+    watch.dev[L"-autopilot-from"] = L"06_keller";
+    check(build_command_line(watch) ==
+              L"-showcase -data \"C:\\g\" -autopilot-seed 3 -autopilot-from 06_keller -mute -showcase-speed 4",
           "Zusehen ohne Startzustand, Aufnahme und weitere Schalter");
     Prefs now;
     now.new_game = true;
@@ -152,29 +154,19 @@ SILVER_TEST(launcher_covers_engine) {
 
 // Einmal-Schalter (re-playbook Abschnitt 11): gelten für diesen Start, stehen nie in launcher.ini.
 SILVER_TEST(launcher_one_shot_switches) {
-    const std::set<std::wstring> expected = {L"-combat-bot",
-                                             L"-autopilot",
-                                             L"-autopilot-seed",
-                                             L"-background",
-                                             L"-headless",
-                                             L"-input",
-                                             L"-shot",
-                                             L"-shot-at",
-                                             L"-quit",
-                                             L"-shot-tick",
-                                             L"-quit-tick",
-                                             L"-speed",
-                                             L"-load",
-                                             L"-snapshot",
-                                             L"-snapshot-tick",
-                                             L"-snapshot-dir",
-                                             L"-showcase",
-                                             L"-showcase-sound",
-                                             L"-showcase-window",
-                                             L"-showcase-speed",
-                                             L"-showcase-record",
-                                             L"-showcase-tempo",
-                                             L"-showcase-hold"};
+    const std::set<std::wstring> expected = {L"-combat-bot",     L"-autopilot",
+                                             L"-autopilot-seed", L"-autopilot-from",
+                                             L"-autopilot-to",   L"-autopilot-saves",
+                                             L"-background",     L"-headless",
+                                             L"-input",          L"-shot",
+                                             L"-shot-at",        L"-quit",
+                                             L"-shot-tick",      L"-quit-tick",
+                                             L"-speed",          L"-load",
+                                             L"-snapshot",       L"-snapshot-tick",
+                                             L"-snapshot-dir",   L"-showcase",
+                                             L"-showcase-sound", L"-showcase-window",
+                                             L"-showcase-speed", L"-showcase-record",
+                                             L"-showcase-tempo", L"-showcase-hold"};
     std::set<std::wstring> once;
     for (size_t i = 0; i < kDevSwitchCount; ++i)
         if (kDevSwitches[i].once) once.insert(kDevSwitches[i].sw);
