@@ -33,7 +33,7 @@ namespace silver {
 
 class GameData;
 
-// Offline (Aufnahme, app/showcase_record.h): keine Ausgabe und kein Faden, den Mischer zieht allein der Aufrufer,
+// Offline (Aufnahme, app/showcase.cpp): keine Ausgabe und kein Faden, den Mischer zieht allein der Aufrufer,
 // sonst nähme der Faden ihm Tonproben weg.
 enum class AudioOutput : uint8_t { Device, Offline };
 

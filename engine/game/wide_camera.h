@@ -1,5 +1,5 @@
 #pragma once
-// Breitbild für die Aufnahme (app/showcase_record.h): ein 16:9-Ausschnitt nur zum Zeichnen. Das Sichtfenster der Logik
+// Breitbild für die Aufnahme (app/showcase.cpp): ein 16:9-Ausschnitt nur zum Zeichnen. Das Sichtfenster der Logik
 // bleibt 640x480 (Takte und Zustand wie im Test). 179 Räume haben nur 640x480 Hintergrund (README), dort zeigt der
 // Ausschnitt 640x360 und folgt senkrecht dem Helden, größere Räume zeigen mehr Breite (bis 853x480). Nie Ränder.
 #include <algorithm>

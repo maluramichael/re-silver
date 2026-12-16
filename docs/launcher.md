@@ -30,7 +30,7 @@ Stand 09.12.2026. `re-silver-launcher.exe` (Quelle `launcher/`) ist das Fenster,
 | Developer | Haken | `-combat-bot`, `-autopilot`, `-mute`, `-background`, `-headless` |
 | Developer | Random seed | `-autopilot-seed`: Startwert des Zufalls für `-autopilot` und `-showcase` (Vorgabe 1), Einmal-Schalter |
 | Developer | Eingabe und Aufnahme | `-input`, `-shot`, `-shot-at`, `-quit`, `-shot-tick`, `-quit-tick`, `-speed`, `-scale`, `-controls` |
-| Developer | Zusehen | `-showcase`, `-showcase-sound`, `-showcase-hold`, `-showcase-window` (x,y,b,h), `-showcase-speed`, `-showcase-record` (MP4-Datei): der Durchspiel-Lauf im Fenster oder als Video (`docs/durchspielen.md`). Mit `-showcase` gehen nur Spielordner, `-mute`, `-autopilot-seed` und diese Schalter mit |
+| Developer | Zusehen | `-showcase`, `-showcase-sound`, `-showcase-hold`, `-showcase-window` (x,y,b,h), `-showcase-speed`, `-showcase-record` (MP4-Datei), `-showcase-tempo` (Videogeschwindigkeit): der Durchspiel-Lauf im Fenster oder als Video (`docs/durchspielen.md`). Mit `-showcase` gehen nur Spielordner, `-mute`, `-autopilot-seed` und diese Schalter mit |
 | Developer | Schnappschüsse und Ablage | `-snapshot-tick`, `-load`, `-snapshot`, `-snapshot-dir`, `-saves`, `-ini` |
 | Developer | More switches | unverändert angehängt |
 | Start state | Room, Start in the game | `-game gebiet/raum` bzw. `-game` statt des Spielablaufs (Raum nur aus Buchstaben, Ziffern, `_`) |

@@ -204,7 +204,7 @@ SILVER_TEST_DATA(audio_ima_reference) {
     }
 }
 
-// Aufnahme (app/showcase_record.h): ohne Ausgabe und ohne Faden darf nichts außer dem Aufrufer den Mischer ziehen.
+// Aufnahme (app/showcase.cpp): ohne Ausgabe und ohne Faden darf nichts außer dem Aufrufer den Mischer ziehen.
 SILVER_TEST_DATA(audio_offline) {
     const GameData data(game_dir);
     AudioDevice device(nullptr, data, Mixer::kDefaultRate, AudioOutput::Offline);

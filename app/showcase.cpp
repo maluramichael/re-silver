@@ -27,7 +27,7 @@
 #include "mods/mod_set.h"
 #include "platform/window.h"
 #include "re/mem_limit.h"
-#include "showcase_record.h"
+#include "re/video_recorder.h"
 #include "ui/showcase_banner.h"
 #include "ui/ui_assets.h"
 
@@ -48,6 +48,7 @@ struct Options {
     uint32_t seed = 1;  // -autopilot-seed
     std::string shot;
     std::string record;        // -showcase-record
+    double tempo = 1.0;        // -showcase-tempo: Geschwindigkeit des Videos, die Logik läuft unverändert
     long long shot_tick = -1;  // ohne: -shot nimmt das Schlussbild
     long long quit_tick = -1;
     double quit_after = 0;
@@ -86,6 +87,8 @@ Options parse_options() {
             o.mute = true;
         else if (a == "-showcase-record")
             o.record = next();
+        else if (a == "-showcase-tempo")
+            o.tempo = std::max(1.0, std::atof(next().c_str()));
         else if (a == "-autopilot-seed")
             o.seed = uint32_t(std::strtoul(next().c_str(), nullptr, 10));
         else if (a == "-shot")
@@ -182,13 +185,19 @@ int run_showcase() {
     in.output_w = out_w, in.output_h = out_h;
     in.ui.mouse_x = in.ui.mouse_y = -1000;  // kein Zeiger im Bild
 
-    std::unique_ptr<ShowcaseRecorder> recorder;
+    re::VideoRecorder recorder;
+    re::VideoPacer pacer(opt.tempo);
+    std::vector<int16_t> sound;  // Ton eines Bildes, Stereo
     constexpr int kVideoW = 1920, kVideoH = 1080;
     Surface video(recording ? kVideoW : 1, recording ? kVideoH : 1);
     long long small_rooms = 0;  // Bilder aus Räumen, die nur 640 Pixel breit sind
-    if (recording)
-        recorder = std::make_unique<ShowcaseRecorder>(
-            opt.record, VideoFormat{kVideoW, kVideoH, kTicksPerSecond, device->mixer().rate()});
+    if (recording) {
+        re::VideoFormat format;
+        format.width = kVideoW, format.height = kVideoH, format.fps = kTicksPerSecond;
+        format.audio_rate = int(device->mixer().rate());
+        format.pixels = "bgr0";
+        if (!recorder.open(opt.record, format)) throw std::runtime_error("Aufnahme: " + recorder.error());
+    }
 
     const double start = now_seconds();
     auto wall = [&]() { return now_seconds() - start; };
@@ -209,7 +218,15 @@ int run_showcase() {
         for (int y = 2 * box.y; y < 2 * box.bottom(); ++y)
             for (int x = 2 * box.x; x < 2 * box.right(); ++x)
                 video.pixels()[size_t(y) * kVideoW + x] = banner.pixels()[size_t(y / 2) * 960 + x / 2];
-        recorder->frame(video, device->mixer());
+        sound.resize(recorder.samples_due() * 2);
+        device->mixer().render(sound.data(), sound.size() / 2);
+        if (!recorder.frame(video.pixels(), size_t(kVideoW) * kVideoH * 4, sound.data()))
+            throw std::runtime_error("Aufnahme: " + recorder.error());
+    };
+    // Takt ohne Bild (Leerlauf, Tempo): der Ton läuft im Mischer weiter und wird verworfen.
+    auto drop_sound = [&]() {
+        sound.resize(recorder.samples_due() * 2);
+        device->mixer().render(sound.data(), sound.size() / 2);
     };
     auto show = [&](const std::vector<std::string>& lines) {
         in.ui.time = double(ticks) / kTicksPerSecond;
@@ -253,11 +270,13 @@ int run_showcase() {
         // Im Hintergrund sieht niemand zu: gezeichnet wird nur das Bild, das aufgenommen wird.
         const bool shot = !shot_done && ticks == opt.shot_tick;
         const bool skip = idling();
-        if (recorder) {
+        if (recording) {
             if (skip)
-                ++skipped, recorder->skip(device->mixer());
-            else
+                ++skipped, drop_sound();
+            else if (pacer.step())
                 record(route.status(total));
+            else
+                drop_sound();
             if (shot) take_shot();
             if (ticks == opt.quit_tick || expired()) throw Closed();
             return;
@@ -291,7 +310,7 @@ int run_showcase() {
                         "Hilfen: " + std::to_string(route.helps())};
         if (last.empty()) last = {route.finished()};
         for (const std::string& line : last) log_line("Schaufenster: %s (Takt %lld)", line.c_str(), ticks);
-        if (recorder)  // 5 s auf dem letzten Bild
+        if (recording)  // 5 s auf dem letzten Bild
             for (int i = 0; i < 5 * kTicksPerSecond; ++i) record(last);
         else
             show(last);
@@ -307,12 +326,12 @@ int run_showcase() {
     } catch (const Closed&) {
         log_line("Schaufenster beendet nach %lld Takten, davon %lld vorgespult", ticks, skipped);
     }
-    if (recorder) {
-        recorder->finish();
+    if (recording) {
+        if (!recorder.finish()) throw std::runtime_error("Aufnahme: " + recorder.error());
         log_line(
             "Aufnahme: %s, %lld Bilder (%lld aus 640 Pixel breiten Räumen), %lld Takte, davon %lld Leerlauf "
             "herausgeschnitten",
-            opt.record.c_str(), recorder->frames(), small_rooms, ticks, skipped);
+            opt.record.c_str(), recorder.frames(), small_rooms, ticks, skipped);
     }
     return 0;
 }
