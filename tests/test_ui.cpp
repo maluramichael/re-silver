@@ -556,6 +556,16 @@ SILVER_TEST_DATA(ui_hud_bars) {
     check(a.kind == HudAction::SelectHero && a.hero == 1, "Klick aufs Porträt wählt den Helden");
 }
 
+// Karte #3560: deutsche Sprechernamen aus global.eng, in Versalien.
+SILVER_TEST_DATA(ui_dialog_speaker_names) {
+    const GameData data(game_dir);
+    const UiAssets assets(data);
+    const DialogPanel names(assets);
+    check(names.display_name("GRANDAD") == "GROSSVATER" && names.display_name("chronicl") == "SCHREIBER" &&
+              names.display_name("REBEL") == "REBELL" && names.display_name("VIVIENNE") == "VIVIENNE",
+          "Sprechernamen aus global.eng, sonst der Name der ENG");
+}
+
 // #3364: Opa und Jennifer haben im Dialog ein Porträt (Zuordnung nach Ansicht, vermutet; DialogPanel vorbelegt).
 // Die Sprechernamen müssen so in den Dialogdaten stehen, und das Porträtfeld muss sich gegenüber einem Sprecher
 // ohne Bild ändern.

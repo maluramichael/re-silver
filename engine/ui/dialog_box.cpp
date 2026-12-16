@@ -168,11 +168,21 @@ bool DialogPanel::is_hint() const {
     return equals_nocase(script_.event, "SYSTEM");
 }
 
-std::string DialogPanel::display_name(const std::string& speaker) {
-    std::string up;
-    for (const char c : speaker) up += char(c >= 'a' && c <= 'z' ? c - 32 : c);
-    if (up == "GRANDAD") return "GROSSVATER";  // Originalbild, deutsche Fassung (Karte #3560); andere: Name der ENG
-    return up;
+std::string DialogPanel::display_name(const std::string& speaker) const {
+    auto upper = [](const std::string& text) {
+        std::string out;
+        for (const char ch : text) {
+            const unsigned char c = static_cast<unsigned char>(ch);
+            if (c == 0xdf)
+                out += "SS";
+            else  // a bis z und die Kleinbuchstaben mit Zeichen (0xe0 bis 0xfe ohne 0xf7) liegen 32 über den großen
+                out += char((c >= 'a' && c <= 'z') || (c >= 0xe0 && c <= 0xfe && c != 0xf7) ? c - 32 : c);
+        }
+        return out;
+    };
+    const std::string key = upper(speaker);
+    const UiStrings& t = assets_.strings();
+    return t.has(key) ? upper(t.get(key)) : key;
 }
 
 namespace {

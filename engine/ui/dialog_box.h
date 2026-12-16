@@ -100,8 +100,9 @@ public:
     void draw(Surface& s, Subtitles subtitles = Subtitles::Show) const;
     // Ist das Ereignis ein Hinweis (SYSTEM)?
     bool is_hint() const;
-    // Name unter dem Porträt: der Sprecher in Versalien, soweit das Original einen deutschen kennt.
-    static std::string display_name(const std::string& speaker);
+    // Name unter dem Porträt: der Text aus global.eng zum Sprecher (GRANDAD: Großvater), sonst der Name der ENG, in
+    // Versalien (Latin-1, ß als SS).
+    std::string display_name(const std::string& speaker) const;
 
 private:
     void enter_step();
