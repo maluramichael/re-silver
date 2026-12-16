@@ -61,8 +61,10 @@ std::wstring folder(int csidl) {
     return buf;
 }
 
+// Leer, wenn LOCALAPPDATA nicht zu ermitteln ist: nie relativ zur Laufwerkswurzel installieren (#3291).
 std::wstring default_dir() {
-    return folder(CSIDL_LOCAL_APPDATA) + L"\\Programs\\re-silver";
+    const std::wstring base = folder(CSIDL_LOCAL_APPDATA);
+    return base.empty() ? L"" : base + L"\\Programs\\re-silver";
 }
 std::wstring start_menu_dir() {
     return folder(CSIDL_PROGRAMS) + L"\\re-silver";
@@ -225,6 +227,10 @@ bool install(const std::wstring& game, const std::wstring& target, bool desktop,
 bool uninstall(std::wstring& err) {
     const std::wstring dir = registered_dir();
     note(L"Deinstallieren aus " + dir);
+    if (!is_full_path(dir)) {
+        err = L"The install folder is unknown. Remove re-silver under Apps and features.";
+        return false;
+    }
     const std::wstring exe = dir + L"\\" + kExeName;
     if (exists(exe) && !DeleteFileW(exe.c_str())) {
         err = L"Could not remove " + exe + L". Is re-silver still running? Close it and try again.";
