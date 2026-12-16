@@ -359,6 +359,10 @@ SILVER_TEST(settings_key_bindings) {
     check(k[KeyAction::Hero1] == '1' && k[KeyAction::Forward] == 'W' && k[KeyAction::Dodge] == 0x20 &&
               k[KeyAction::SelectAll] == 0xde && k[KeyAction::CycleHero] == 0x09,
           "Vorgaben sind die bisherigen Tasten");
+    check(k[KeyAction::Magic1] == 0x70 && k[KeyAction::Magic3] == 0x72 && k[KeyAction::Shots1] == 0x74 &&
+              k[KeyAction::ShotsAll] == 0x77 && k[KeyAction::LastWeapon] == '7' && k[KeyAction::LastRanged] == '9' &&
+              k[KeyAction::Map] == 'M',
+          "Vorgaben der rechten Hand nach Handbuch S. 14: F1 bis F3, F5 bis F8, 7 bis 9, M");
     k.assign(KeyAction::Slash, 'W');  // W hatte "Vorwärts": die bekommt das J der Aktion Schlag
     check(k[KeyAction::Slash] == 'W' && k[KeyAction::Forward] == 'J',
           "doppelte Taste: die andere Aktion bekommt die alte");

@@ -6,15 +6,27 @@ namespace silver::game {
 
 // Tasten der Steuerung, die der Spieler belegen kann (Karte #3386, Optionen > Tastatur konfigurieren).
 // Belegt: global.eng kennt die Beschriftung CON_KEY "Tastatur konfigurieren" und Tastennamen (F1 bis F15, Ziffernblock,
-// Pfeile, Strg, Alt usw.) sowie Aktionsnamen (HERO1 bis 3, FND_TARG, LST_WEAP ...). Wie das Original-Menü aussieht und
-// welche Tasten es vorbelegt, ist nicht belegt; die Liste hier sind die Tasten, die re-silver heute auswertet, mit
-// ihrer bisherigen Belegung als Vorgabe (eigene Wahl).
+// Pfeile, Strg, Alt usw.) sowie Aktionsnamen (HERO1 bis 3, MAGIC1 bis 3, MISSILE1 bis 4, LST_WEAP, LST_MAGI, LST_RANG,
+// MAP ...), das Handbuch S. 14 nennt die Vorgaben dazu (rechte Hand: 1 bis 3, F1 bis F3, F5 bis F8, 7 bis 9, M).
+// Wie die Menüseite des Originals aussieht, ist nicht belegt. Die Liste sind die Tasten, die re-silver auswertet;
+// Alle wählen, Nächster Held und die modernen Tasten haben eigene Vorgaben.
 enum class KeyAction : int {
     Hero1,
     Hero2,
     Hero3,
     SelectAll,
     CycleHero,
+    Magic1,
+    Magic2,
+    Magic3,
+    Shots1,
+    Shots3,
+    Shots5,
+    ShotsAll,
+    LastWeapon,
+    LastMagic,
+    LastRanged,
+    Map,
     Forward,
     Back,
     Left,

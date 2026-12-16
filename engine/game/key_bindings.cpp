@@ -35,6 +35,18 @@ constexpr ActionInfo kActions[kKeyActionCount] = {
      "N\xe4"
      "chster Held",
      0x09},
+    // Namen aus global.eng (MAGIC1 bis 3, MISSILE1 bis 4, LST_WEAP, LST_MAGI, LST_RANG, MAP), Vorgaben Handbuch S. 14.
+    {"magie1", "Magie Level 1", 0x70},
+    {"magie2", "Magie Level 2", 0x71},
+    {"magie3", "Magie Level 3", 0x72},
+    {"geschoss1", "Wurfgescho\xdf 1", 0x74},
+    {"geschoss2", "Wurfgescho\xdf 2", 0x75},
+    {"geschoss3", "Wurfgescho\xdf 3", 0x76},
+    {"geschoss4", "Wurfgescho\xdf 4", 0x77},
+    {"letzte_waffe", "Vorige Waffe", '7'},
+    {"letzter_zauber", "Voriger Zauber", '8'},
+    {"letzte_fernwaffe", "Vorige Fernwaffe", '9'},
+    {"karte", "Karte", 'M'},
     {"vorwaerts", "Vorw\xe4rts (modern)", 'W'},
     {"rueckwaerts",
      "R\xfc"

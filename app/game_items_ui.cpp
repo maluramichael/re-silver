@@ -299,8 +299,9 @@ bool GameItemsUi::update_world(InputFrame& in, GameSession& g) {
     // Schnelltasten (Handbuch S. 14): 7 letzte Waffe, 8 letzte Magie, 9 letzte Fernwaffe in die Hand.
     if (const Actor* p = g.primary_actor()) {
         const std::string hero = ItemSystem::hero_key(*p);
-        const std::pair<int, EquipSlot> keys[] = {
-            {'7', EquipSlot::Weapon}, {'8', EquipSlot::Orb}, {'9', EquipSlot::Ranged}};
+        const std::pair<int, EquipSlot> keys[] = {{keys_[game::KeyAction::LastWeapon], EquipSlot::Weapon},
+                                                  {keys_[game::KeyAction::LastMagic], EquipSlot::Orb},
+                                                  {keys_[game::KeyAction::LastRanged], EquipSlot::Ranged}};
         for (const auto& k : keys)
             if (u.key(k.first) && items_.equipped(hero, k.second)) items_.state().active[hero] = int(k.second);
     }

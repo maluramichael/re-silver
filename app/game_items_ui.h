@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "game/items_system.h"
+#include "game/key_bindings.h"
 #include "ui/hud.h"
 #include "ui/inventory.h"
 #include "ui/pie_menu.h"
@@ -55,12 +56,14 @@ public:
     bool window_open() const { return pie_open_ || inventory_open_ || trade_.valid(); }
     // Das Inventar füllt das Bild: keine Leiste darunter, die Welt steht wie im Original.
     bool inventory_open() const { return inventory_open_; }
-    void set_room_white(int sum) { room_white_ = sum; }  // hellste Farbe der Raumpalette, fürs Entfärben
+    void set_keys(const game::KeyBindings& k) { keys_ = k; }  // vorige Waffen (Karte #3386)
+    void set_room_white(int sum) { room_white_ = sum; }       // hellste Farbe der Raumpalette, fürs Entfärben
     // Handelsfenster offen? Der Dialog (DialogPhase::Trade) ruft open_trade und, sobald das hier false wird,
     // close_trade.
     bool trade_open() const { return trade_.valid(); }
 
 private:
+    game::KeyBindings keys_;
     struct ModelFile;
     const Model* model(const std::string& rel);
     const Animation* spin_anim();

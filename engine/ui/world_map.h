@@ -50,6 +50,7 @@ public:
     int location_at(int x, int y) const;
     Rect label_rect(int i) const;  // in Kartenpixeln
 
+    void set_close_key(int vk) { close_key_ = vk; }  // Taste, die die Karte auch schließt (Vorgabe M)
     MapAction update(const UiInput& in);
     void draw(Surface& s) const;
 
@@ -62,6 +63,7 @@ private:
     std::vector<bool> visited_;
     int sx_ = 0, sy_ = 0;
     int hover_ = -1;
+    int close_key_ = 'M';
 };
 
 }  // namespace silver::ui

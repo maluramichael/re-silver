@@ -28,11 +28,13 @@ public:
     // true: Karte offen, die Eingabe gehört ihr (kein Takt in diesem Bild).
     bool update(const game::InputFrame& in, game::GameSession& g);
     bool is_open() const { return open_; }
+    void set_key(int vk);  // Taste "Karte" (Karte #3386)
     void draw(Surface& s) const;
 
 private:
     std::unique_ptr<ui::WorldMap> map_;
     bool open_ = false;
+    int key_ = 'M';
 };
 
 // Klick auf eine Klickfläche des Raums: setzt global_zone_type (game/story.h). Vor dem Eingabeschema aufrufen; der

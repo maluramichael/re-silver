@@ -634,6 +634,21 @@ SILVER_TEST_DATA(combat_input_rebound) {
     f.key_down['I'] = true;
     in.update(f, a.s, out);
     check(out.size() == 1 && out[0].kind == Command::Kind::MoveDir, "I bewegt jetzt vorwärts");
+
+    // Schusszahl (klassisch): umgelegt von F5 auf F9.
+    ClassicInput classic;
+    k = KeyBindings();
+    k.assign(KeyAction::Shots1, 0x78);
+    classic.set_keys(k);
+    InputFrame shots;
+    shots.ui.key_pressed[0x74] = true;
+    out.clear();
+    classic.update(shots, a.s, out);
+    check(out.empty(), "F5 setzt nach der Umbelegung keine Schusszahl mehr");
+    shots.ui.key_pressed[0x74] = false;
+    shots.ui.key_pressed[0x78] = true;
+    classic.update(shots, a.s, out);
+    check(out.size() == 1 && out[0].kind == Command::Kind::SetShots, "F9 setzt sie");
 }
 
 // Modernes Schema: WASD relativ zur Kamera, Aktionstasten mit automatischem Ziel.

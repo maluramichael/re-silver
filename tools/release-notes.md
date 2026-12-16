@@ -8,7 +8,7 @@ This is the first release with a portable zip and a selectable install folder.
 - **Install folder:** the setup now lets you choose where re-silver goes (`/dir` for silent installs).
 - **Dialogs like the original:** the speaker's portrait and name at the top right, hints in the blue box at the top, long hints are no longer cut off.
 - **Selection rings** under your party: green for the hero you control, blue for the others.
-- **Keyboard configuration:** Options has a new page to rebind 18 keys (heroes and the modern movement and combat keys). Spell and weapon keys F1 to F8 are fixed.
+- **Keyboard configuration:** Options has a new page to rebind 29 keys (heroes, spell levels F1 to F3, shot counts F5 to F8, previous weapons, map and the modern movement and combat keys).
 - **Classic or modern controls** can now be switched in the game's options menu.
 - The new controls row and the key page are labelled in German for now.
 

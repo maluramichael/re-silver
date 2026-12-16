@@ -24,11 +24,16 @@ GameMapOverlay::GameMapOverlay(const ui::UiAssets& assets) {
 
 GameMapOverlay::~GameMapOverlay() = default;
 
+void GameMapOverlay::set_key(int vk) {
+    key_ = vk;
+    if (map_) map_->set_close_key(vk);
+}
+
 bool GameMapOverlay::update(const InputFrame& in, GameSession& g) {
     if (!map_ || !g.has_room()) return false;
     if (!open_) {
         const bool asked = g.story().take_map_request();
-        const bool key = in.ui.key(ui::kKeyM) && g.story().map_available() && !g.dialog().active();
+        const bool key = in.ui.key(key_) && g.story().map_available() && !g.dialog().active();
         if (!asked && !key) return false;
         open_ = true;
         map_->set_visited(g.story().visited_places());

@@ -71,7 +71,7 @@ MapAction WorldMap::update(const UiInput& in) {
     if (in.key(kKeyDown)) dy += 16;
     if (dx || dy) set_scroll(sx_ + dx, sy_ + dy);
     hover_ = location_at(in.mouse_x, in.mouse_y);
-    if (in.right_pressed || in.key(kKeyEscape) || in.key(kKeyM)) return {MapAction::Close};
+    if (in.right_pressed || in.key(kKeyEscape) || in.key(close_key_)) return {MapAction::Close};
     if (in.left_pressed && hover_ >= 0) return {MapAction::Travel, hover_};
     return {};
 }

@@ -359,9 +359,15 @@ struct GameView::Impl {
     }
     void make_input() {
         input.reset(modern ? static_cast<InputScheme*>(new ModernInput) : new ClassicInput);
-        input->set_keys(keys);
         magic_input.reset(
             new MagicInput(modern || magic_modern ? MagicInput::Scheme::Modern : MagicInput::Scheme::Classic));
+        apply_keys();
+    }
+    void apply_keys() {
+        if (input) input->set_keys(keys);
+        if (magic_input) magic_input->set_keys(keys);
+        items_ui.set_keys(keys);
+        map_overlay.set_key(keys[game::KeyAction::Map]);
     }
     // Neuer Raum ins Protokoll, Darstellung auf den Takt der Session.
     void after_ticks() {
@@ -496,7 +502,7 @@ void GameView::set_modern_controls(bool modern, bool magic_modern) {
 
 void GameView::set_key_bindings(const game::KeyBindings& keys) {
     impl_->keys = keys;
-    if (impl_->input) impl_->input->set_keys(keys);
+    impl_->apply_keys();
 }
 
 void GameView::set_dialogue(bool subtitles, bool speech) {

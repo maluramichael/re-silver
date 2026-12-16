@@ -8,7 +8,6 @@
 namespace silver::game {
 
 namespace {
-constexpr int kKeyF1 = 0x70;
 constexpr int kKeyQ = 0x51;
 constexpr int kKeyE = 0x45;
 constexpr int kMouseRanged = 34;  // ui::MouseCursor::RangedMagic
@@ -69,7 +68,7 @@ bool MagicInput::update(const InputFrame& in, const GameSession& s, std::vector<
     const Actor* p = s.primary_actor();
     if (!p) return false;
     for (int k = 0; k < 3; ++k)
-        if (in.ui.key(kKeyF1 + k)) out.push_back(Command::select_orb(-1, k));
+        if (in.ui.key(keys_.vk[int(KeyAction::Magic1) + k])) out.push_back(Command::select_orb(-1, k));
     if (scheme_ == Scheme::Modern) {
         for (int k = 0; k < kOrbCount; ++k)
             if (in.ui.key('1' + k)) out.push_back(Command::select_orb(k));
@@ -82,7 +81,7 @@ bool MagicInput::update(const InputFrame& in, const GameSession& s, std::vector<
         }
         return false;
     }
-    if (in.ui.key('8')) out.push_back(Command::select_orb(-2));
+    if (in.ui.key(keys_[KeyAction::LastMagic])) out.push_back(Command::select_orb(-2));
     if (!in.ctrl || s.magic().equipped(p->handle) < 0) return false;
     const int32_t under = actor_at(s, in, in.ui.mouse_x, in.ui.mouse_y);
     const bool self = under == p->handle;

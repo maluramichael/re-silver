@@ -30,6 +30,7 @@ public:
     explicit MagicInput(Scheme s = Scheme::Classic) : scheme_(s) {}
     void set_scheme(Scheme s) { scheme_ = s; }
     Scheme scheme() const { return scheme_; }
+    void set_keys(const KeyBindings& k) { keys_ = k; }  // Magiestufen und voriger Zauber (Karte #3386)
 
     // Hängt Befehle an out. Rückgabe true: der Linksklick dieses Bilds gehört der Magie (nicht weiterreichen).
     bool update(const InputFrame& in, const GameSession& s, std::vector<Command>& out);
@@ -43,6 +44,7 @@ public:
 
 private:
     Scheme scheme_;
+    KeyBindings keys_;
     int cursor_ = -1;
 };
 

@@ -1,5 +1,7 @@
 #include "ui/main_menu.h"
 
+#include <algorithm>
+
 #include "assets/game_data.h"
 #include "core/file.h"
 #include "gfx/surface.h"
@@ -64,11 +66,13 @@ void MainMenu::set_key_rows(KeyRows rows) {
 
 void MainMenu::build_keys() {
     const UiStrings& t = assets_.strings();
-    const int rows_per_column = 9;
+    // Zwei Spalten; die Zeilenhöhe schrumpft, bis alle Aktionen zwischen Titel und Knöpfen Platz haben.
+    const int rows_per_column = std::max(1, (int(key_rows_.labels.size()) + 1) / 2);
+    const int step = std::min(30, 315 / rows_per_column);
     for (size_t i = 0; i < key_rows_.labels.size() && i < settings_.keys.size(); ++i) {
         const int col = int(i) / rows_per_column, row = int(i) % rows_per_column;
         const std::string key = int(i) == capture_ ? "..." : key_rows_.name(settings_.keys[i]);
-        buttons_.emplace_back(kKeyRow0 + int(i), Rect{20 + col * 310, 80 + row * 30, 300, 26},
+        buttons_.emplace_back(kKeyRow0 + int(i), Rect{20 + col * 310, 68 + row * step, 300, step - 2},
                               key_rows_.labels[i] + ":  " + (key.empty() ? "-" : key));
     }
     buttons_.emplace_back(kKeysReset, Rect{140, 390, 170, 30}, "Standard");
