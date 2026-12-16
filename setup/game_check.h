@@ -27,6 +27,10 @@ std::string sha256_file(const std::wstring& path);
 // Ordner einer GOG-Installation aus der Registry (GOG.com\Games\1207659041, "path"), sonst leer.
 std::wstring find_gog_dir();
 
+// Spielordner für re-silver.exe ohne -data: der Ordner der Exe, wenn dort fixed.pal liegt, sonst "game" aus der
+// launcher.ini daneben, sonst gog_dir (find_gog_dir). Passt nichts, bleibt es der Ordner der Exe.
+std::wstring pick_game_dir(const std::wstring& exe_dir, const std::wstring& gog_dir);
+
 // Ein Zielordner muss ein voller Pfad sein (Laufwerk "C:\..." oder "\\Server\..."): ein relativer hinge vom Startordner
 // des Setups ab.
 bool is_full_path(const std::wstring& p);

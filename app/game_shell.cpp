@@ -44,6 +44,9 @@
 #include "ui/main_menu.h"
 #include "ui/ui_assets.h"
 #include "video_view.h"
+#ifdef _WIN32
+#include "game_check.h"
+#endif
 
 namespace silver {
 
@@ -81,6 +84,22 @@ struct Options {
     bool magic_modern = false;
     std::string controls;  // -controls classic|modern: überschreibt "steuerung" aus silver.ini
 };
+
+// Ohne -data: neben der Exe, sonst launcher.ini oder GOG (setup/game_check.h, Karte 4030). macOS: neben dem Programm.
+std::string default_data_dir() {
+#ifdef _WIN32
+    std::string exe = exe_directory();
+    wchar_t wide[MAX_PATH] = {};
+    MultiByteToWideChar(CP_ACP, 0, exe.c_str(), -1, wide, MAX_PATH);
+    const std::wstring dir = setup::pick_game_dir(wide, setup::find_gog_dir());
+    if (dir == wide) return exe;
+    char narrow[MAX_PATH] = {};
+    WideCharToMultiByte(CP_ACP, 0, dir.c_str(), -1, narrow, MAX_PATH, nullptr, nullptr);
+    return narrow;
+#else
+    return exe_directory();
+#endif
+}
 
 Options parse_options() {
     Options o;
@@ -173,7 +192,7 @@ Options parse_options() {
     if (o.snapshot_tick >= 0 && o.snapshot.empty())
         throw std::runtime_error("-snapshot-tick braucht -snapshot datei.sav");
     if (o.shot_tick >= 0 && o.shot.empty()) throw std::runtime_error("-shot-tick braucht -shot datei.bmp");
-    if (o.data.empty()) o.data = exe_directory();
+    if (o.data.empty()) o.data = default_data_dir();
     if (o.saves.empty()) o.saves = SaveStore::default_dir();
     if (o.ini.empty()) o.ini = default_settings_path();
     return o;

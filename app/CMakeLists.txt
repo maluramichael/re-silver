@@ -14,7 +14,7 @@ if(WIN32)
   configure_file(${CMAKE_CURRENT_BINARY_DIR}/routes.rc.new ${CMAKE_CURRENT_BINARY_DIR}/routes.rc COPYONLY)
   set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/routes.rc PROPERTIES OBJECT_DEPENDS "${SILVER_ROUTES}")
   add_executable(silver WIN32 ${SILVER_APP_SOURCES} silver.rc ${CMAKE_CURRENT_BINARY_DIR}/routes.rc)
-  target_link_libraries(silver PRIVATE silver_engine)
+  target_link_libraries(silver PRIVATE silver_engine silver_setup_check)  # GOG-Ordner für Start ohne -data
   set_target_properties(silver PROPERTIES LINK_FLAGS "/SUBSYSTEM:WINDOWS,5.01")
 else()
   # macOS: Routen als Dateien neben dem Programm (routes/<abschnitt>.route), showcase.cpp liest sie von dort.

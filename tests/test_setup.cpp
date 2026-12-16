@@ -64,6 +64,32 @@ SILVER_TEST_DATA(setup_game_check) {
           "Spielverzeichnis als GOG 1.23 deutsch erkannt (silver.exe " + c.exe_sha256 + ")");
 }
 
+// Karte 4030: re-silver.exe ohne -data aus dem Zip oder der Installation (dort liegen keine Spieldaten) nimmt den
+// Ordner, den der Launcher in launcher.ini gemerkt hat, sonst die GOG-Installation.
+SILVER_TEST(setup_pick_game_dir) {
+    wchar_t tmp[MAX_PATH];
+    GetTempPathW(MAX_PATH, tmp);
+    const std::wstring root = std::wstring(tmp) + L"re-silver-test-pick";
+    const std::wstring exe = root + L"\\exe", ini_game = root + L"\\game", gog = root + L"\\gog";
+    for (const std::wstring& d : {root, exe, ini_game, gog}) CreateDirectoryW(d.c_str(), nullptr);
+    write(gog + L"\\fixed.pal", "x");
+
+    check(pick_game_dir(exe, L"") == exe, "nichts gefunden: Ordner der Exe, die Fehlermeldung nennt ihn");
+    check(pick_game_dir(exe, gog) == gog, "ohne launcher.ini: GOG");
+    write(exe + L"\\launcher.ini", "[launcher]\r\n");
+    WritePrivateProfileStringW(L"launcher", L"game", ini_game.c_str(), (exe + L"\\launcher.ini").c_str());
+    check(pick_game_dir(exe, gog) == gog, "Ordner aus launcher.ini ohne Spieldaten zählt nicht");
+    write(ini_game + L"\\fixed.pal", "x");
+    check(pick_game_dir(exe, gog) == ini_game, "Ordner aus launcher.ini geht vor GOG");
+    write(exe + L"\\fixed.pal", "x");
+    check(pick_game_dir(exe, gog) == exe, "Spieldaten neben der Exe gehen vor");
+
+    for (const std::wstring& f :
+         {exe + L"\\fixed.pal", exe + L"\\launcher.ini", ini_game + L"\\fixed.pal", gog + L"\\fixed.pal"})
+        DeleteFileW(f.c_str());
+    for (const std::wstring& d : {exe, ini_game, gog, root}) RemoveDirectoryW(d.c_str());
+}
+
 // Karte 4030: Zielordner des Setups (/dir und Feld im Fenster) muss ein voller Pfad sein.
 SILVER_TEST(setup_target_folder_is_full_path) {
     check(is_full_path(L"C:\\Games\\re-silver"), "Laufwerkspfad ist voll");

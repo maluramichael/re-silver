@@ -17,6 +17,8 @@ written to the registry or the Start menu.
 
 Without the launcher (for example from another launcher):
   re-silver.exe -data "<Silver folder>"
+Without -data, re-silver.exe takes the folder you saved in the launcher, then a GOG
+installation.
 
 Steam Deck (not tested yet): in Desktop Mode add re-silver.exe as a non-Steam game, force a
 Proton version under Properties > Compatibility, and put -data "Z:\home\deck\...\Silver"

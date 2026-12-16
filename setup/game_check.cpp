@@ -99,6 +99,14 @@ std::wstring find_gog_dir() {
     return buf;
 }
 
+std::wstring pick_game_dir(const std::wstring& exe_dir, const std::wstring& gog_dir) {
+    wchar_t ini[MAX_PATH] = {};
+    GetPrivateProfileStringW(L"launcher", L"game", L"", ini, MAX_PATH, join(exe_dir, L"launcher.ini").c_str());
+    for (const std::wstring& dir : {exe_dir, std::wstring(ini), gog_dir})
+        if (!dir.empty() && is_file(join(dir, kRequired[0]))) return dir;
+    return exe_dir;
+}
+
 bool is_full_path(const std::wstring& p) {
     return p.size() >= 3 && ((p[1] == L':' && (p[2] == L'\\' || p[2] == L'/')) || (p[0] == L'\\' && p[1] == L'\\'));
 }
