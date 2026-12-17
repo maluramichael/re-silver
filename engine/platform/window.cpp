@@ -8,6 +8,7 @@
 
 #include "gfx/surface.h"
 #include "gfx/viewport.h"
+#include "platform/present_d3d9_win32.h"
 #include "re/background.h"
 
 namespace silver {
@@ -101,6 +102,7 @@ Window::Window(const std::string& title, int client_width, int client_height, co
 }
 
 Window::~Window() {
+    d3d_.reset();  // vor dem Fenster
     release_mouse();
     restore_display();
     if (hwnd_) DestroyWindow(hwnd_);
@@ -128,9 +130,38 @@ bool Window::pump_messages() {
     return !closed_;
 }
 
+void Window::set_output(bool direct3d, bool smooth) {
+    smooth_ = smooth;
+    if (want_d3d_ == direct3d) return;
+    want_d3d_ = direct3d;
+    d3d_tried_ = false;
+    d3d_note_.clear();
+    d3d_.reset();
+}
+
+std::string Window::output_info() const {
+    if (d3d_) return "Direct3D 9, " + d3d_->adapter();
+    return d3d_note_.empty() ? "GDI" : "GDI (" + d3d_note_ + ")";
+}
+
 void Window::present(const Surface& s) {
     if (IsIconic(hwnd_)) return;
     src_w_ = s.width(), src_h_ = s.height();
+    if (want_d3d_ && !d3d_tried_) {
+        d3d_tried_ = true;
+        if (background_mode()) {
+            d3d_note_ = "Hintergrundmodus";
+        } else {
+            d3d_ = D3d9Presenter::create(hwnd_, d3d_note_);
+        }
+    }
+    if (d3d_) {
+        const ViewRect r = fit_view(s.width(), s.height(), width_, height_, integer_);
+        if (d3d_->present(s, r, width_, height_, smooth_)) return;
+        if (!d3d_->failed()) return;  // gerade nicht möglich (Bildschirm gesperrt, Gerät verloren): nächstes Bild
+        d3d_note_ = "Direct3D 9: " + d3d_->error();
+        d3d_.reset();
+    }
     HDC dc = GetDC(hwnd_);
     present_surface(dc, width_, height_, s, integer_, blur_, backdrop_);
     ReleaseDC(hwnd_, dc);

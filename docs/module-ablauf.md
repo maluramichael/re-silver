@@ -146,7 +146,9 @@ Handbuch S. 5: alle Einstellungen werden automatisch gespeichert; die Engine sch
 | `entwicklerreiter` | ja/nein, Vorgabe nein | Reiter Dev im internen Menü, nur mit Haken im Launcher und nie im Original-Modus (`Settings::menu_developer`) |
 | `seitenverhaeltnis` | 4:3, 16:9, 16:10; Vorgabe 4:3 | Spielansicht im Breitbild (`docs/module-anzeige.md`) |
 | `scharf` | aus, auto, 2, 3, 4; Vorgabe aus | Szene in Ausgabeauflösung gerastert (`docs/module-anzeige.md`) |
-| `aufloesung` (z. B. 1920x1080), `filter` (pixel, glatt, kanten) | | vorbereitet für Meilenstein 9, ohne Wirkung |
+| `ausgabe` | gdi, d3d9; Vorgabe gdi | Anzeige per GDI oder Direct3D 9 (`docs/module-anzeige.md`) |
+| `filter` | pixel, glatt; Vorgabe pixel | glatt: bilinear beim Skalieren, nur mit `ausgabe=d3d9`; `kanten` ohne Wirkung |
+| `aufloesung` (z. B. 1920x1080) | | vorbereitet für Meilenstein 9, ohne Wirkung |
 
 Eine Schwierigkeitsstufe gibt es im Original nicht (belegt: weder Handbuch S. 5 noch die Menütexte in global.eng nennen eine). Unbekannte Schlüssel und unlesbare Werte werden übergangen und ins Log geschrieben, Werte auf ihren Bereich geklemmt (Test `settings_ini`).
 

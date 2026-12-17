@@ -83,6 +83,7 @@ struct Options {
     bool combat_bot = false;   // -combat-bot: Autopilot im Spiel (app/game_combat.h), für Bildbelege
     bool magic_modern = false;
     std::string controls;  // -controls classic|modern: überschreibt "steuerung" aus silver.ini
+    std::string output;    // -output gdi|d3d9: überschreibt "ausgabe" aus silver.ini
     int sharp = 0;         // -sharp 2..4|auto: überschreibt "scharf" aus silver.ini (Szene in Ausgabeauflösung)
 };
 
@@ -160,6 +161,8 @@ Options parse_options() {
             o.autopilot = true;
         else if (a == "-autopilot-seed")
             o.seed = uint32_t(std::strtoul(next().c_str(), nullptr, 10));
+        else if (a == "-output")
+            o.output = next();
         else if (a == "-sharp") {
             const std::string v = next();
             o.sharp = v == "auto" ? -1 : std::atoi(v.c_str());
@@ -295,6 +298,7 @@ int run_game() {
     Settings settings = persist ? load_settings(opt.ini, &warnings) : Settings();
     for (const std::string& w : warnings) log_line("%s: %s", opt.ini.c_str(), w.c_str());
     if ((opt.sharp >= 2 && opt.sharp <= 4) || opt.sharp == -1) settings.sharp = std::max(opt.sharp, 0);
+    if (opt.output == "gdi" || opt.output == "d3d9") settings.direct3d = opt.output == "d3d9";
     if (opt.controls == "modern")
         settings.controls = Settings::ControlScheme::Modern;
     else if (opt.controls == "classic")
@@ -324,6 +328,7 @@ int run_game() {
     if (!opt.direct) win.set_escape_closes(false);  // -game: Esc beendet
     // Anzeige aus silver.ini (docs/module-anzeige.md); Alt+Enter schaltet um, gespeichert unten im Spielbild.
     win.set_presentation(settings.integer_scaling, settings.blur_borders);
+    win.set_output(settings.direct3d, settings.filter == Settings::Filter::Smooth);
     win.set_content_size(settings.view_max_width(), out_h);
     win.set_cursor_hidden(true);  // das Spiel zeichnet seinen Zeiger selbst (ui::MouseCursor, GameView::draw)
     win.set_fullscreen_kind(settings.fullscreen_exclusive ? WindowMode::Exclusive : WindowMode::Borderless);
@@ -372,6 +377,7 @@ int run_game() {
     SavePreview preview;  // Bild des Spiels beim Öffnen des Spielmenüs, für den nächsten Spielstand
 
     Surface screen(out_w, out_h), shown(out_w, out_h);
+    bool output_logged = false;
     unsigned char lut[256];
     brightness_table(settings.brightness, lut);
 
@@ -441,6 +447,7 @@ int run_game() {
         if (game) game->set_key_bindings(settings.keys);
         flow.set_save_allowed(settings.save_allowed());
         win.set_presentation(settings.integer_scaling, settings.blur_borders);
+        win.set_output(settings.direct3d, settings.filter == Settings::Filter::Smooth);
         const WindowMode fullscreen_kind =
             settings.fullscreen_exclusive ? WindowMode::Exclusive : WindowMode::Borderless;
         win.set_fullscreen_kind(fullscreen_kind);
@@ -930,6 +937,7 @@ int run_game() {
         if (!opt.headless) {
             render(last_in);
             win.present(shown);
+            if (!output_logged) output_logged = true, log_line("Ausgabe: %s", win.output_info().c_str());
         }
 
         if (!shot_done && wall >= opt.shot_at) {

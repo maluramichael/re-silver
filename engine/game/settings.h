@@ -58,7 +58,10 @@ struct Settings {
         return aspect == Aspect::Wide16x9 ? 854 : 768;
     }
     Aspect aspect = Aspect::Classic4x3;  // Spielansicht: breite Räume zeigen mehr (view_max_width)
-    Filter filter = Filter::Pixel;       // vorbereitet
+    // Direct3D 9 zeigt das Bild nur an und skaliert es auf der Grafikkarte (platform/present_d3d9_win32.h); Vorgabe
+    // GDI. filter Smooth: bilinear statt Punkt, nur mit Direct3D (GDI streckt immer als Punkt), Edge wirkt nicht.
+    bool direct3d = false;
+    Filter filter = Filter::Pixel;
     // Szene in Ausgabeauflösung: Faktor 1 (aus) bis 4. Figuren, Boden und Schatten werden mit dem Faktor gerastert
     // statt vergrößert (GameView::draw_sharp), der Hintergrund bleibt das vorgerenderte Bild. Im Original-Modus aus.
     // 0 = automatisch: der Faktor folgt der Fensterhöhe (sharp_factor(client_height)).

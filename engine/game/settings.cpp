@@ -108,7 +108,7 @@ bool Settings::operator==(const Settings& o) const {
            original_mode == o.original_mode && window_scale == o.window_scale && fullscreen == o.fullscreen &&
            fullscreen_exclusive == o.fullscreen_exclusive && integer_scaling == o.integer_scaling &&
            blur_borders == o.blur_borders && output_width == o.output_width && output_height == o.output_height &&
-           aspect == o.aspect && filter == o.filter && sharp == o.sharp;
+           aspect == o.aspect && filter == o.filter && sharp == o.sharp && direct3d == o.direct3d;
 }
 
 Settings parse_settings(const std::string& text, std::vector<std::string>* warnings) {
@@ -238,6 +238,14 @@ Settings parse_settings(const std::string& text, std::vector<std::string>* warni
                 s.sharp = l[0] - '0';
             else
                 ok = false;
+        } else if (key == "ausgabe") {
+            const std::string l = lower(val);
+            if (l == "gdi")
+                s.direct3d = false;
+            else if (l == "d3d9")
+                s.direct3d = true;
+            else
+                ok = false;
         } else if (key == "filter") {
             const std::string l = lower(val);
             if (l == "pixel")
@@ -320,6 +328,9 @@ std::string format_settings(const Settings& s) {
           : s.sharp > 1 ? std::to_string(s.sharp)
                         : std::string("aus"))
       << "\r\n";
+    o << "; ausgabe=gdi|d3d9: Direct3D 9 skaliert auf der Grafikkarte (ohne Gerät bleibt es bei GDI); "
+         "filter=pixel|glatt\r\n";
+    o << "ausgabe=" << (s.direct3d ? "d3d9" : "gdi") << "\r\n";
     o << "filter=" << filter_name(s.filter) << "\r\n";
     return o.str();
 }

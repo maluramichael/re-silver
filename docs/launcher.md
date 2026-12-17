@@ -23,6 +23,7 @@ Stand 09.12.2026. `re-silver-launcher.exe` (Quelle `launcher/`) ist das Fenster,
 | Graphics | Window mode (Fenster, randlos, Vollbild mit Moduswechsel) | `fullscreen`, `fullscreen_exclusive` |
 | Graphics | Window size, whole-number scaling, blurred borders | `window_scale`, `integer_scaling`, `blur_borders` |
 | Graphics | Picture aspect (4:3, 16:9, 16:10) and sharp figures (off, automatic, 2x to 4x) | `seitenverhaeltnis`, `scharf` |
+| Graphics | Output (GDI, Direct3D 9) and scaling (sharp pixels, smooth: Direct3D 9 only) | `ausgabe`, `filter` |
 | Controls | Classic oder Modern | `steuerung` |
 | Controls | Menu key (Auswahlfeld: F4, F9 bis F12, Insert, Home, End, Pause) | `menuetaste` in silver.ini, Vorgabe F10: Taste des internen Menüs im Spiel (`docs/module-ablauf.md`, Abschnitt Internes Menü); Esc bleibt das Spielmenü des Originals. Die Liste ist genau die Menge, die das Menü selbst beim Binden annimmt, eine dort gebundene Taste geht also nie beim Speichern verloren |
 | Sound | Effects, Music, Speech | Lautstärken 0 bis 100 |

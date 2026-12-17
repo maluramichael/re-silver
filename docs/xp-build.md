@@ -85,7 +85,7 @@ Breitbild und 4K:
 - Breitbild: Räume mit größerem Hintergrund als 640x480 (129 von 308 PAK, `docs/formate.md`) zeigen mehr vom Raum statt zu scrollen; schmalere Räume stehen mittig mit Rand (wählbar: Rand, leicht gezoomt). Die Hintergründe sind fest vorgerendert, mehr Bild als im PAK gibt es nicht.
 - Scharfe Figuren: 3D-Figuren werden in Ausgabeauflösung gerastert (Kamera skaliert), nur der Hintergrund und die Verdeckungsmasken werden hochskaliert. Filter für den Hintergrund wählbar (Pixel, glatt, eigener Kantenfilter); keine fremden Filter mit unpassender Lizenz.
 - Oberfläche an den Bildrändern verankert und ganzzahlig skaliert (Sprites 2x, 3x), Schriften ebenso.
-- Ausgabe: GDI reicht bis etwa 1080p; für 4K wahlweise Direct3D 9 (auf XP vorhanden) zum Hochskalieren und Anzeigen, GDI als Rückfall. Auf XP-Hardware ist 4K kaum zu erwarten, dieselbe Exe läuft aber auch auf aktuellen Windows-Rechnern.
+- Ausgabe: GDI reicht bis etwa 1080p; für 4K wahlweise Direct3D 9 (auf XP vorhanden) zum Hochskalieren und Anzeigen, GDI als Rückfall. Umgesetzt (`ausgabe=d3d9`, `docs/module-anzeige.md`): Direct3D 9 zeigt nur an und skaliert auf der Grafikkarte, gerechnet wird weiter in Software; Vorgabe bleibt GDI. Auf XP-Hardware ist 4K kaum zu erwarten, dieselbe Exe läuft aber auch auf aktuellen Windows-Rechnern.
 - Vorarbeit ab jetzt: Logik und Szene ohne feste 640x480, Sichtfenster und Ausgabeauflösung als Parameter.
 
 ### Meilenstein 10: Koop (Planskizze, erst ganz am Ende)

@@ -52,6 +52,8 @@ enum Id {
     IDC_BLUR,
     IDC_ASPECT,
     IDC_SHARP,
+    IDC_OUTPUT,
+    IDC_FILTER,
     IDC_SFX,
     IDC_MUSIC,
     IDC_SPEECH,
@@ -231,7 +233,12 @@ void build_controls() {
     combo(1, IDC_SHARP, 120, 162, 300,
           {L"Off", L"Automatic: follows the window height", L"2x: render characters at double resolution",
            L"3x: triple resolution", L"4x: quadruple resolution"});
-    label(1, L"Alt+Enter switches window and fullscreen in the game and is saved.", 12, 198, 470);
+    label(1, L"Output:", 12, 198, 100);
+    combo(1, IDC_OUTPUT, 120, 194, 300,
+          {L"GDI (works everywhere)", L"Direct3D 9: the graphics card scales (borders black)"});
+    label(1, L"Scaling:", 12, 230, 100);
+    combo(1, IDC_FILTER, 120, 226, 300, {L"Sharp pixels", L"Smooth (Direct3D 9 only)"});
+    label(1, L"Alt+Enter switches window and fullscreen in the game and is saved.", 12, 262, 470);
     // Reiter 2: Steuerung
     label(2, L"Controls:", 12, 16, 100);
     combo(2, IDC_CONTROLS, 120, 12, 220, {L"Classic (manual, Ctrl and mouse)", L"Modern (WASD and action keys)"});
@@ -318,6 +325,8 @@ void settings_to_controls() {
     set_check(IDC_INTEGER, s.integer_scaling);
     combo_set(IDC_ASPECT, int(s.aspect));
     combo_set(IDC_SHARP, s.sharp == 0 ? 1 : s.sharp > 1 ? s.sharp : 0);
+    combo_set(IDC_OUTPUT, s.direct3d ? 1 : 0);
+    combo_set(IDC_FILTER, s.filter == Settings::Filter::Smooth ? 1 : 0);
     set_check(IDC_BLUR, s.blur_borders);
     slider_set(IDC_SFX, s.sfx_volume);
     slider_set(IDC_MUSIC, s.music_volume);
@@ -347,6 +356,8 @@ void controls_to_settings() {
     s.aspect = Settings::Aspect(std::max(0, combo_sel(IDC_ASPECT)));
     const int sharp_sel = std::max(0, combo_sel(IDC_SHARP));
     s.sharp = sharp_sel == 0 ? 1 : sharp_sel == 1 ? 0 : sharp_sel;
+    s.direct3d = combo_sel(IDC_OUTPUT) == 1;
+    s.filter = combo_sel(IDC_FILTER) == 1 ? Settings::Filter::Smooth : Settings::Filter::Pixel;
     s.blur_borders = checked(IDC_BLUR);
     s.sfx_volume = slider(IDC_SFX);
     s.music_volume = slider(IDC_MUSIC);

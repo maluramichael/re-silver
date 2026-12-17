@@ -11,6 +11,7 @@
 namespace silver {
 
 class Surface;
+class D3d9Presenter;
 
 // Fenster, randlos (Popup in Monitorgröße) oder exklusives Vollbild (Bildschirmmodus gewechselt).
 #ifdef _WIN32
@@ -70,6 +71,11 @@ public:
     bool take_mode_changed();
     // integer: ganzzahlig vergrößern (sonst einpassen); blur: Ränder unscharf (sonst schwarz).
     void set_presentation(bool integer, bool blur_borders) { integer_ = integer, blur_ = blur_borders; }
+    // Ausgabe: Direct3D 9 (nur anzeigen und auf der Grafikkarte skalieren, smooth: bilinear statt Punkt) oder GDI. Ohne
+    // Gerät, im Hintergrundmodus und bei Fehlern bleibt es bei GDI. Direct3D füllt Ränder schwarz (kein blur_borders).
+    void set_output(bool direct3d, bool smooth);
+    // Womit zuletzt gezeigt wurde, für das Protokoll: "GDI", "Direct3D 9, <Karte>" oder "GDI (Grund)".
+    std::string output_info() const;
 
     // ---- Maus ----
     // Maus im Bild halten (ClipCursor), solange want gilt, das Fenster vorne ist und (im Fenstermodus) seit der
@@ -139,6 +145,9 @@ private:
     bool blur_ = true;
     int src_w_ = 0, src_h_ = 0;  // zuletzt gezeigtes Bild
     std::vector<uint32_t> backdrop_;
+    bool want_d3d_ = false, smooth_ = false, d3d_tried_ = false;
+    std::unique_ptr<D3d9Presenter> d3d_;
+    std::string d3d_note_;  // warum GDI, wenn Direct3D gewünscht war
 
     bool cursor_hidden_ = false;
     bool active_ = false;
@@ -175,6 +184,8 @@ public:
     void set_fullscreen_kind(WindowMode m) { win_->set_fullscreen_kind(m); }
     bool take_mode_changed() { return win_->take_mode_changed(); }
     void set_presentation(bool integer, bool blur_borders) { win_->set_presentation(integer, blur_borders); }
+    void set_output(bool, bool) {}  // SDL zeichnet selbst über die Grafikkarte
+    std::string output_info() const { return "SDL"; }
 
     void set_mouse_confined(bool want) { win_->set_mouse_confined(want); }
     void set_cursor_hidden(bool hidden) { win_->set_cursor_hidden(hidden); }

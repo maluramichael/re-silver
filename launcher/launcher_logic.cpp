@@ -29,6 +29,7 @@ const DevSwitch kDevSwitches[] = {
     {L"-scale", L"scale", DevSwitch::Value, DevSwitch::Developer, L"Window factor", false},
     {L"-controls", L"controls", DevSwitch::Value, DevSwitch::Developer, L"classic/modern", false},
     {L"-sharp", L"sharp", DevSwitch::Value, DevSwitch::Developer, L"Sharp figures 2 to 4", false},
+    {L"-output", L"output", DevSwitch::Value, DevSwitch::Developer, L"gdi/d3d9", false},
     {L"-snapshot-tick", L"snapshot_tick", DevSwitch::Value, DevSwitch::Developer, L"at tick", false, true},
     {L"-load", L"load", DevSwitch::Value, DevSwitch::Developer, L"Load snapshot", true, true},
     {L"-snapshot", L"snapshot", DevSwitch::Value, DevSwitch::Developer, L"Write snapshot", true, true},
@@ -134,7 +135,8 @@ const Covered kIniKeys[] = {
     {"aufloesung", nullptr},  // in der Engine nur vorbereitet, ohne Wirkung
     {"seitenverhaeltnis", "aspect"},
     {"scharf", "sharp"},
-    {"filter", nullptr},  // ebenso
+    {"ausgabe", "direct3d"},
+    {"filter", "filter"},
 };
 
 // Regeln von CommandLineToArgvW und der CRT: Backslashes vor einem Anführungszeichen (auch dem schließenden) zählen
