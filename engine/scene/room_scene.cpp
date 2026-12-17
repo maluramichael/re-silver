@@ -281,20 +281,22 @@ void RoomScene::draw_shadow(Surface& s, const GroundView& v, const SceneActor& a
 
 // Dünner Ring auf dem Boden um den Fußpunkt (Auswahlring der Gruppe). Gleiche Abbildung auf die Bodenebene und gleiche
 // Verdeckung wie beim Schatten; die Kanten sind über einen halben Pixel weich.
-void RoomScene::draw_ring(Surface& s, const GroundView& v, const SceneActor& a) const {
-    if (!a.model) return;
-    const float radius = ground_diameter(a) * 0.6f;
-    const float floor_y = a.position.y + 0.5f;
+void RoomScene::draw_ring(Surface& s, const GroundView& v, const Ring& ring) const {
+    const Vec3& center = ring.center;
+    const float radius = ring.radius;
+    const float floor_y = center.y + 0.5f;
     GroundBox box;
-    if (!ground_box(v, {a.position.x, floor_y, a.position.z}, radius, box)) return;
+    if (!ground_box(v, {center.x, floor_y, center.z}, radius, box)) return;
     const float half_width = 0.045f;  // Hälfte der Ringdicke in Radien
     uint32_t* px = s.pixels();
     for (int y = box.y0; y <= box.y1; ++y)
         for (int x = box.x0; x <= box.x1; ++x) {
             const GroundHit h = ground_hit(v, x, y, floor_y);
             if (!h.ok) continue;
-            const float dx = (h.point.x - a.position.x) / radius, dz = (h.point.z - a.position.z) / radius;
-            const float edge = half_width - std::fabs(std::sqrt(dx * dx + dz * dz) - (1.0f - half_width));
+            const float dx = (h.point.x - center.x) / radius, dz = (h.point.z - center.z) / radius;
+            const float r = std::sqrt(dx * dx + dz * dz);
+            float edge = half_width - std::fabs(r - (1.0f - half_width));
+            edge = std::max(edge, ring.dot - r);
             const float alpha = std::min(1.0f, std::max(0.0f, edge / 0.02f));
             if (alpha <= 0.0f ||
                 !visible(unzoomed(x, v.zoom) + v.scroll_x, unzoomed(y, v.zoom) + v.scroll_y, h.depth - kShadowBias))
@@ -302,7 +304,7 @@ void RoomScene::draw_ring(Surface& s, const GroundView& v, const SceneActor& a) 
             uint32_t& p = px[size_t(y) * s.width() + x];
             uint32_t out = p & 0xff000000u;
             for (int shift = 0; shift <= 16; shift += 8) {
-                const float under = float((p >> shift) & 0xff), over = float((a.ring_color >> shift) & 0xff);
+                const float under = float((p >> shift) & 0xff), over = float((ring.color >> shift) & 0xff);
                 out |= uint32_t(under + (over - under) * alpha) << shift;
             }
             p = out;
@@ -317,14 +319,15 @@ SceneStats RoomScene::draw(Surface& s, int scroll_x, int scroll_y, const std::ve
         s.blit(pak_.background.image, pak_.background.palette, -scroll_x, -scroll_y);
     } else
         blit_zoomed(s, scroll_x, scroll_y, zoom);
+    const GroundView ground{scroll_x, scroll_y, s.width(), s.height(), zoom};
+    if (opt.target_diameter > 0) draw_ring(s, ground, {opt.target, opt.target_diameter * 0.5f, 0x4070f0, 0.2f});
     if (actors.empty()) return st;
 
-    const GroundView ground{scroll_x, scroll_y, s.width(), s.height(), zoom};
     if (opt.shadows)
         for (const SceneActor& a : actors)
             if (a.shadow) draw_shadow(s, ground, a, opt.shadow_strength, st);
     for (const SceneActor& a : actors)
-        if (a.ring_color) draw_ring(s, ground, a);
+        if (a.ring_color && a.model) draw_ring(s, ground, {a.position, ground_diameter(a) * 0.6f, a.ring_color});
 
     // Alle Figuren in ein eigenes Bild mit gemeinsamem Z-Puffer (Figuren verdecken sich untereinander richtig),
     // danach Pixel für Pixel gegen die Lagen des Hintergrunds übertragen.

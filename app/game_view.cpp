@@ -137,10 +137,13 @@ public:
         }
         if (items) items->add_ground(g, list);  // Gegenstände am Boden
         magic_.add_models(g, list);
-        scene_->draw(s, g.scroll_x(), g.scroll_y(), list);
+        SceneOptions opt;
+        // Laufziel nur beim Klicklauf: Tasten (move_dir) setzen keinen Weg.
+        const Actor* h = g.primary_actor();
+        if (h && !h->path.empty() && !g.dialog().blocks_input()) opt.target = h->path.back(), opt.target_diameter = 60;
+        scene_->draw(s, g.scroll_x(), g.scroll_y(), list, opt);
         if (hd_) {
-            scene_->draw(*hd_, g.scroll_x(), g.scroll_y(), list, SceneOptions(),
-                         float(hd_->width()) / float(s.width()));
+            scene_->draw(*hd_, g.scroll_x(), g.scroll_y(), list, opt, float(hd_->width()) / float(s.width()));
             *plain_ = s;
         }
         magic_.draw(s, *scene_, g);

@@ -57,6 +57,10 @@ struct SceneOptions {
     bool occlusion = true;         // Verdeckung durch die Lagen aus Abschnitt 3
     bool shadows = true;           // Schattenflecken auf dem Boden
     float shadow_strength = 0.5f;  // Abdunklung in der Mitte (vermutet, siehe docs/module-szene.md)
+    // Laufziel (Karte #3561): blauer Ring mit Punkt am Boden, Durchmesser 0 = keiner. Nach der Beschreibung des
+    // Originalbilds; Größe, Farbe und wann er steht, sind vermutet.
+    Vec3 target;
+    float target_diameter = 0;
 };
 
 struct SceneStats {
@@ -128,7 +132,13 @@ private:
         float depth = 0;
     };
     void draw_shadow(Surface& s, const GroundView& v, const SceneActor& a, float strength, SceneStats& st) const;
-    void draw_ring(Surface& s, const GroundView& v, const SceneActor& a) const;
+    struct Ring {
+        Vec3 center;
+        float radius = 0;
+        uint32_t color = 0;
+        float dot = 0;  // Punkt in der Mitte, Radius in Ringradien
+    };
+    void draw_ring(Surface& s, const GroundView& v, const Ring& ring) const;
     bool ground_box(const GroundView& v, const Vec3& center, float half, GroundBox& out) const;
     GroundHit ground_hit(const GroundView& v, int x, int y, float floor_y) const;
 

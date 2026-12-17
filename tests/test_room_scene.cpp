@@ -455,6 +455,17 @@ SILVER_TEST_DATA(scene_selection_ring) {
             outside += (std::abs(x - (int(fx) - sx)) > 200 || std::abs(y - (int(fy) - sy)) > 120) &&
                        plain.pixels()[i] != green.pixels()[i];
         }
+    // Laufziel: Ring mit Punkt in der Mitte, auch ohne Figuren.
+    SceneOptions opt;
+    opt.target = a.position, opt.target_diameter = 500;
+    Surface bare(640, 480), target(640, 480);
+    scene.draw(bare, sx, sy, {});
+    scene.draw(target, sx, sy, {}, opt);
+    size_t marked = 0;
+    for (size_t i = 0; i < size_t(640) * 480; ++i) marked += bare.pixels()[i] != target.pixels()[i];
+    const size_t middle = size_t(int(fy) - sy) * 640 + size_t(int(fx) - sx);
+    check(marked > 150 && bare.pixels()[middle] != target.pixels()[middle],
+          fmt("Laufziel: %.0f Pixel, Punkt in der Mitte", double(marked)));
     check(changed > 150 && differ > 150 && outside == 0,
           fmt("Ring zeichnet %.0f Pixel, grün gegen blau %.0f, außerhalb %.0f", double(changed), double(differ),
               double(outside)));
