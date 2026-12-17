@@ -123,7 +123,7 @@ Register with `engine.register_handler(name, function)`. Other names are an erro
 | `on_tick` | `tick` | After every logic tick, 30 per second. `tick` counts ticks of the session |
 | `on_enemy_killed` | `id` (the enemy's id, for example `"fsgrunt"`) | An enemy died |
 | `on_hero_hit` | `id`, `damage` | A hero lost hit points to a hit (`damage` is what was taken off) |
-| `on_hero_died` | `id` | A hero's hit points reached 0 |
+| `on_hero_died` | `id` | A hero went down: killed, or knocked unconscious by a lethal hit (with no enemy in the room a hero just keeps 1 hit point and this does not fire) |
 | `on_key` | `name` (`"F4"`) | A key the game does not use was pressed, see Keys |
 
 Events are sent after a tick, never in the middle of a fight or a script, so a handler may change the game state without disturbing the tick that just ran. Hits and kills are reported for the tick they happened in; damage a mod causes itself arrives as an event on the next tick.

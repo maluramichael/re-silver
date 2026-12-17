@@ -100,6 +100,11 @@ void CombatSystem::knock_out(Fighter& f, Actor& a) {
     play_lying(f, a, kAnimFaint);
     sound_death(f, a);
     log_line("Takt %lld: %s ist bewusstlos", (long long)s_->tick_, a.id.c_str());
+    // Für Mods ist ein bewusstloser Held gefallen wie ein toter (docs/modding.md, on_hero_died).
+    if (a.hero) {
+        event(CombatEvent::HeroDeath, 0, a.handle, 0, 0);
+        if (on_hero_died) on_hero_died(a.handle);
+    }
     if (a.hero || grandad(a)) hero_fell(a);
 }
 

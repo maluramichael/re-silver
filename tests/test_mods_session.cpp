@@ -122,6 +122,8 @@ engine.register_handler("on_hero_hit", function(id, dmg) engine.log("hit") end)
 )");
     SessionMods sm(set, r.s, &r.items, 0x79);
     sm.start();
+    // Nur mit einem Gegner im Raum geht der Held zu Boden, sonst behält er 1 Lebenspunkt (Exe 0x4bb3a0).
+    check(r.s.combat()->spawn_enemy(156, 0, r.s.primary_actor()->position, 0) != 0, "Gegner im Raum");
     apply_damage(r.s, r.s.primary_actor()->handle, DamageInfo{0, 100000, 0, DamageKind::Script});
     run(r, sm, 1);
     check(joined(sm.scripts().output()) == "M: hit|M: died|",
