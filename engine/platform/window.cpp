@@ -9,6 +9,7 @@
 #include "gfx/surface.h"
 #include "gfx/viewport.h"
 #include "platform/present_d3d9_win32.h"
+#include "platform/quiet.h"
 #include "re/background.h"
 
 namespace silver {
@@ -49,7 +50,7 @@ bool background_mode() {
 }
 
 void show_error_box(const char* title, const char* text) {
-    MessageBoxA(nullptr, text, title, MB_ICONERROR);
+    quiet::message(nullptr, text, title, MB_ICONERROR);
 }
 
 Window::Window(const std::string& title, int client_width, int client_height, const RECT* tile) {
@@ -93,10 +94,10 @@ Window::Window(const std::string& title, int client_width, int client_height, co
     } else if (background_mode()) {
         // Minimiert und ohne Fokus (der Rechner wird nebenher benutzt). present zeichnet dann nicht, -shot liest das
         // Surface.
-        ShowWindow(hwnd_, SW_SHOWMINNOACTIVE);
+        quiet::show(hwnd_, SW_SHOWMINNOACTIVE);
         planned_rect_ = outer;  // gedachte Lage auf dem Bildschirm, Ausgang für die vorgemerkten Wechsel
     } else {
-        ShowWindow(hwnd_, SW_SHOW);
+        quiet::show(hwnd_, SW_SHOW);
     }
     UpdateWindow(hwnd_);
 }
@@ -252,7 +253,7 @@ void Window::set_mode(WindowMode m) {
     const bool dry = background_mode();
     if (m == mode_) return;
     release_mouse();
-    if (IsIconic(hwnd_) && !dry) ShowWindow(hwnd_, SW_RESTORE);
+    if (IsIconic(hwnd_) && !dry) quiet::show(hwnd_, SW_RESTORE);
     if (mode_ == WindowMode::Windowed) {
         if (dry)
             windowed_rect_ = planned_rect_;
@@ -389,7 +390,7 @@ void Window::reveal(bool show) {
     revealed_ = show;
     if (!show) {
         SetWindowPos(hwnd_, HWND_BOTTOM, re::kBackgroundPos, re::kBackgroundPos, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
-        ShowWindow(hwnd_, SW_SHOWMINNOACTIVE);
+        quiet::show(hwnd_, SW_SHOWMINNOACTIVE);
         return;
     }
     WINDOWPLACEMENT wp = {};
@@ -438,7 +439,7 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
                 armed_ = false;
                 if (mode_ == WindowMode::Exclusive && !switching_ && !background_mode()) {
                     restore_display();
-                    ShowWindow(hwnd_, SW_MINIMIZE);
+                    quiet::show(hwnd_, SW_MINIMIZE);
                 }
             } else if (!HIWORD(wp) || background_mode()) {
                 armed_ = mode_ != WindowMode::Windowed;

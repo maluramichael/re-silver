@@ -13,7 +13,6 @@
 // Zeile in kDevSwitches (launcher_logic.cpp); tests/test_launcher.cpp prüft beides gegen die Quellen der Engine.
 #include <windows.h>
 #include <commctrl.h>
-#include <re/background.h>
 #include <shellapi.h>
 #include <shlobj.h>
 
@@ -29,6 +28,7 @@
 #include "game_check.h"
 #include "launcher_logic.h"
 #include "mods_tab.h"
+#include "platform/quiet.h"
 
 using namespace silver;
 using namespace silver::launcher;
@@ -311,7 +311,7 @@ void build_controls() {
 
 void show_page(int n) {
     for (size_t i = 0; i < g.pages.size(); ++i)
-        for (HWND c : g.pages[i]) ShowWindow(c, int(i) == n ? SW_SHOWNA : SW_HIDE);
+        for (HWND c : g.pages[i]) silver::quiet::show(c, int(i) == n ? SW_SHOWNA : SW_HIDE);
 }
 
 // ---- Werte zwischen Einstellungen und Bedienelementen -----------------------------------------------------------
@@ -441,7 +441,8 @@ void save_all() {
     controls_to_prefs();
     save_settings(narrow(g.ini_path), g.settings);
     write_ini(g.prefs_path, g.prefs);
-    if (!g.mods_tab.save()) MessageBoxW(g.wnd, L"Could not write mods\\load_order.txt.", L"re-silver", MB_ICONWARNING);
+    if (!g.mods_tab.save())
+        silver::quiet::message(g.wnd, L"Could not write mods\\load_order.txt.", L"re-silver", MB_ICONWARNING);
 }
 
 void play() {
@@ -449,17 +450,18 @@ void play() {
     std::wstring exe = g.exe_dir + L"\\re-silver.exe";
     if (!exists(exe)) exe = g.exe_dir + L"\\silver.exe";
     if (!exists(exe)) {
-        MessageBoxW(g.wnd, L"re-silver.exe was not found next to the launcher.", L"re-silver", MB_ICONERROR);
+        silver::quiet::message(g.wnd, L"re-silver.exe was not found next to the launcher.", L"re-silver", MB_ICONERROR);
         return;
     }
     Prefs p = g.prefs;
     if (p.room.size() && !valid_room(p.room)) {
-        MessageBoxW(g.wnd, L"The start room must look like gno/boilarea.", L"re-silver", MB_ICONWARNING);
+        silver::quiet::message(g.wnd, L"The start room must look like gno/boilarea.", L"re-silver", MB_ICONWARNING);
         return;
     }
     std::wstring cmd = L"\"" + exe + L"\" " + build_command_line(p);
     STARTUPINFOW si = {};
     si.cb = sizeof(si);
+    if (g.background) si.dwFlags = STARTF_USESHOWWINDOW, si.wShowWindow = SW_HIDE;
     PROCESS_INFORMATION pi = {};
     std::vector<wchar_t> buf(cmd.begin(), cmd.end());
     buf.push_back(0);
@@ -468,7 +470,7 @@ void play() {
         CloseHandle(pi.hProcess);
         PostMessageW(g.wnd, WM_CLOSE, 0, 0);
     } else {
-        MessageBoxW(g.wnd, L"Could not start re-silver.", L"re-silver", MB_ICONERROR);
+        silver::quiet::message(g.wnd, L"Could not start re-silver.", L"re-silver", MB_ICONERROR);
     }
 }
 
@@ -606,7 +608,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
             g.autoplay = true;
     }
     // Wie das Spiel: SILVER_BACKGROUND und ein Bildbeleg (-shot) zeigen kein Fenster auf dem Bildschirm.
-    g.background = g.background || !g.shot.empty() || re::background_mode("SILVER_BACKGROUND");
+    g.background = g.background || !g.shot.empty() || silver::quiet::on();
+    if (g.background) silver::quiet::enter();  // gilt auch für das Spiel, das -play startet
     wchar_t self[MAX_PATH] = {};
     GetModuleFileNameW(nullptr, self, MAX_PATH);
     g.exe_dir = dir_of(self);
@@ -669,7 +672,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
     g.select = std::max(0, std::min(kPages - 1, g.select));
     TabCtrl_SetCurSel(g.tab, g.select);
     show_page(g.select);
-    ShowWindow(g.wnd, g.background ? SW_SHOWNOACTIVATE : SW_SHOW);
+    silver::quiet::show(g.wnd, g.background ? SW_SHOWNOACTIVATE : SW_SHOW);
     SetTimer(g.wnd, 1, 400, nullptr);
 
     MSG msg;

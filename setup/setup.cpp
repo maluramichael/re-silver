@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "game_check.h"
+#include "platform/quiet.h"
 #include "resource.h"
 #include "self_delete.h"
 
@@ -318,24 +319,25 @@ void on_install(HWND dlg) {
          widen(c.text_sha256.c_str()));
     if (c.state == GameState::Missing) return;
     if (c.state == GameState::Unknown &&
-        MessageBoxW(dlg,
-                    L"This version of Silver is unknown to re-silver. It may not start or may show wrong texts.\n\n"
-                    L"Install anyway?",
-                    L"re-silver Setup", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES)
+        silver::quiet::message(
+            dlg,
+            L"This version of Silver is unknown to re-silver. It may not start or may show wrong texts.\n\n"
+            L"Install anyway?",
+            L"re-silver Setup", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES)
         return;
     std::wstring err;
     if (!install(game, target, IsDlgButtonChecked(dlg, IDC_DESKTOP) == BST_CHECKED, err)) {
         note(L"Fehler: " + err);
-        MessageBoxW(dlg, err.c_str(), L"re-silver Setup", MB_OK | MB_ICONERROR);
+        silver::quiet::message(dlg, err.c_str(), L"re-silver Setup", MB_OK | MB_ICONERROR);
         return;
     }
     refresh(dlg);
-    if (MessageBoxW(dlg,
-                    (L"re-silver " + widen(RESILVER_VERSION) +
-                     L" is installed. Start it from the Start menu (re-silver)"
-                     L" or the desktop shortcut.\n\nStart re-silver now?")
-                        .c_str(),
-                    L"re-silver Setup", MB_YESNO | MB_ICONINFORMATION) == IDYES) {
+    if (silver::quiet::message(dlg,
+                               (L"re-silver " + widen(RESILVER_VERSION) +
+                                L" is installed. Start it from the Start menu (re-silver)"
+                                L" or the desktop shortcut.\n\nStart re-silver now?")
+                                   .c_str(),
+                               L"re-silver Setup", MB_YESNO | MB_ICONINFORMATION) == IDYES) {
         const std::wstring dir = registered_dir();
         ShellExecuteW(dlg, nullptr, (dir + L"\\" + kLauncherName).c_str(), nullptr, dir.c_str(), SW_SHOWNORMAL);
         EndDialog(dlg, 0);
@@ -343,18 +345,18 @@ void on_install(HWND dlg) {
 }
 
 void on_uninstall(HWND dlg) {
-    if (MessageBoxW(dlg,
-                    (L"Remove re-silver? Your save games in " + registered_dir() +
-                     L"\\saves are kept.\n\nSilver itself is not touched.")
-                        .c_str(),
-                    L"re-silver Setup", MB_YESNO | MB_ICONQUESTION) != IDYES)
+    if (silver::quiet::message(dlg,
+                               (L"Remove re-silver? Your save games in " + registered_dir() +
+                                L"\\saves are kept.\n\nSilver itself is not touched.")
+                                   .c_str(),
+                               L"re-silver Setup", MB_YESNO | MB_ICONQUESTION) != IDYES)
         return;
     std::wstring err;
     if (!uninstall(err)) {
-        MessageBoxW(dlg, err.c_str(), L"re-silver Setup", MB_OK | MB_ICONERROR);
+        silver::quiet::message(dlg, err.c_str(), L"re-silver Setup", MB_OK | MB_ICONERROR);
         return;
     }
-    MessageBoxW(dlg, L"re-silver has been removed.", L"re-silver Setup", MB_OK | MB_ICONINFORMATION);
+    silver::quiet::message(dlg, L"re-silver has been removed.", L"re-silver Setup", MB_OK | MB_ICONINFORMATION);
     EndDialog(dlg, 0);
 }
 
@@ -444,6 +446,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
             args.target = trimmed(argv[++i]);
     }
     LocalFree(static_cast<HLOCAL>(argv));
+    silver::quiet::no_error_dialogs();
     note(L"re-silver-setup " + widen(RESILVER_VERSION) + L" gestartet");
     int rc = 0;
     if (g_quiet) {
@@ -452,7 +455,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
         HWND none = nullptr;
         on_uninstall(none);
     } else {
-        DialogBoxW(inst, MAKEINTRESOURCEW(IDD_SETUP), nullptr, dialog_proc);
+        silver::quiet::dialog(inst, MAKEINTRESOURCEW(IDD_SETUP), dialog_proc);
     }
     note(L"Ende, Code " + std::to_wstring(rc));
     CoUninitialize();

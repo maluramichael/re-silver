@@ -18,7 +18,7 @@ bool background_mode() {
 }
 
 void show_error_box(const char* title, const char* text) {
-    re::sdl::show_error_box(title, text);
+    if (!background_mode()) re::sdl::show_error_box(title, text);
 }
 
 Window::Window(const std::string& title, int client_width, int client_height, const RECT* tile)

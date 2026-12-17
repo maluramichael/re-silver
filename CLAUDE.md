@@ -13,6 +13,7 @@ Lokales (Rechner, Pfade, Board, Testrechner, gemeinsames Handbuch) steht in `CLA
 - Fremden Code nur lesen, nichts kopieren (silvie ist GPL-3.0, silver-sct ohne Lizenz). Formatwissen sauber nachbauen, Herkunft im Code-Kommentar oder in `docs/` nennen. Nichts aus fremden Klonen ausführen (silver-sct enthält Exes).
 - Belegt (an echten Dateien geprüft, steht im Test) und vermutet immer trennen.
 - Python nur über `uv run --no-project python -I`.
+- silver.exe, Launcher und Setup nie direkt starten, auch nicht zum Ausprobieren im Terminal: immer über `tools/hidden.py`. Neue Fenster, Meldungen und Dialoge nur über `engine/platform/quiet.h` (Test `quiet_windows_and_starts`).
 
 ## Pfade
 
@@ -26,7 +27,7 @@ Lokales (Rechner, Pfade, Board, Testrechner, gemeinsames Handbuch) steht in `CLA
 | macOS (nativ, SDL2) | `sh tools/build-mac.sh -t` (clang, `brew install cmake sdl2`) → `.local/bin-mac/`, Aufbau und Stand `docs/macos.md`. Spieldaten wie oben, aber `fixed.pal` und `silver.exe` müssen neben `silver/` liegen. Plattformcode nur in `*_sdl`, `*_posix` (dünne Adapter auf `anvil::sdl`); `engine/platform/os.h` reicht unter Windows `windows.h` durch, der Windows-Pfad bleibt unverändert (vor dem Push auf Windows bauen) |
 | Gemeinsamer Code | anvil (`github.com/maluramichael/anvil`, Log, Testrahmen, Skalierung, SDL-Schicht), per FetchContent auf festem Tag `vX.Y.Z` in `CMakeLists.txt`, nie auf master; Tag heben mit `uv run --no-project python -I tools/anvil_bump.py --to latest --cmd "sh tools/build-mac.sh -t"` (Windows: `--cmd "pwsh -File tools/build.ps1"`, ohne `--cmd` läuft nur ctest und das Spiel hat keins), lokal live mit `-DFETCHCONTENT_SOURCE_DIR_ANVIL=<pfad>` (macOS: `ANVIL_DIR=<pfad> sh tools/build-mac.sh -t`). Nichts davon im Repo ändern, Änderungen gehören nach anvil |
 | Release für Tester | `pwsh -File tools/release.ps1 -Version x.y.z -DryRun`, dann ohne `-DryRun`: setzt das Tag `vx.y.z` und pusht es; `.github/workflows/build.yml` baut das Setup und legt das Release an (Text `tools/release-notes.md`, englisch). Lokal derselbe Build: `pwsh -File tools/build-setup.ps1 [-Full]`. Nach jeder großen Welle |
-| Starten | `.local/bin/silver.exe -data "<game_dir>" -room gno/boilarea [-shot bild.bmp -shot-at 2 -quit 4]` |
+| Starten | `uv run --no-project python -I tools/hidden.py --timeout 60 .local/bin/silver.exe -data "<game_dir>" -room gno/boilarea -shot bild.bmp -shot-at 2 -quit 4`; sichtbar nur zum Anspielen von Hand: `tools/try.ps1` |
 | Eigene ältere Funde | `classes/silver.CT`, `classes/silver.reclass` (Speicher der Original-Exe), `patches/window_mode` (d3d9-Proxy 2018) |
 
 ## graphify

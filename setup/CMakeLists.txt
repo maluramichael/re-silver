@@ -17,4 +17,5 @@ add_dependencies(re_silver_setup silver re_silver_launcher)
 set_target_properties(re_silver_setup PROPERTIES OUTPUT_NAME re-silver-setup
                       LINK_FLAGS "/SUBSYSTEM:WINDOWS,5.01 /MANIFEST:NO /ENTRY:wWinMainCRTStartup")
 target_compile_definitions(re_silver_setup PRIVATE UNICODE _UNICODE RESILVER_VERSION="${SILVER_VERSION}")
-target_link_libraries(re_silver_setup PRIVATE silver_setup_check shell32 ole32 user32)
+target_include_directories(re_silver_setup PRIVATE ${CMAKE_SOURCE_DIR}/engine)  # platform/quiet.h
+target_link_libraries(re_silver_setup PRIVATE silver_setup_check anvil::core shell32 ole32 user32)

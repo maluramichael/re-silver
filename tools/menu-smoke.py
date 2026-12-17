@@ -32,6 +32,9 @@ from pathlib import Path
 
 from PIL import Image
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hidden  # noqa: E402
+
 REPO = Path(__file__).resolve().parent.parent
 WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP = 0x100, 0x101, 0x104, 0x105
 WM_MOUSEMOVE, WM_LBUTTONDOWN, WM_LBUTTONUP = 0x200, 0x201, 0x202
@@ -125,7 +128,7 @@ class Run:
         args = [str(exe), "-shell", "-data", str(game), "-skipintro", "-mute", "-scale", "1",
                 "-shot", str(self.bmp), "-shot-at", str(SHOT_AT), "-quit", str(QUIT_AT)]
         self.saved_log = None
-        self.proc = subprocess.Popen(args, env=env, cwd=exe.parent)
+        self.proc = hidden.popen(args, env=env, show=hidden.SW_SHOWMINNOACTIVE, cwd=exe.parent)
         self.driver = Driver(find_window(self.proc.pid))
         assert user32.IsIconic(self.driver.hwnd), "das Fenster sollte minimiert sein"
         assert user32.GetForegroundWindow() != self.driver.hwnd, "das Fenster sollte nicht vorn sein"

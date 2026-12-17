@@ -36,9 +36,8 @@ try {
 			$shot = Join-Path $Out "$($case.name)-$($mode.name).bmp"
 			if (Test-Path $shot) { Remove-Item $shot }
 			$all = @("-data", $Game, "-mute", "-shot", $shot, "-shot-tick", $case.tick, "-quit-tick", $case.tick) + $case.args + $mode.args
-			$line = ($all | ForEach-Object { if ("$_" -match '[\s;]') { "`"$_`"" } else { "$_" } }) -join " "
-			$p = Start-Process -FilePath $exe -ArgumentList $line -PassThru
-			if (-not $p.WaitForExit(600000)) { $p.Kill(); throw "$($case.name) $($mode.name): läuft nicht zu Ende" }
+			& uv run --no-project python -I (Join-Path $PSScriptRoot "hidden.py") --timeout 600 $exe @all
+			if ($LASTEXITCODE -eq 124) { throw "$($case.name) $($mode.name): läuft nicht zu Ende" }
 			if (-not (Test-Path $shot)) { throw "$($case.name) $($mode.name): kein Bild, siehe $log" }
 			$hashes[$mode.name] = (Get-FileHash $shot -Algorithm SHA256).Hash
 			$time = (Select-String -Path $log -Pattern "s Spielzeit in" | Select-Object -Last 1).Line

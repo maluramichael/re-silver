@@ -16,6 +16,9 @@
 #include "platform/args.h"
 #include "platform/clock.h"
 #include "platform/os.h"
+#ifdef _WIN32
+#include "platform/quiet.h"
+#endif
 
 #include <cstdio>
 #include <cstdlib>
@@ -179,6 +182,9 @@ int run() {
             a == "-background" || a == "-showcase-record")
             set_process_env("SILVER_BACKGROUND", "1");
     }
+#ifdef _WIN32
+    quiet::no_error_dialogs();
+#endif
     if (showcase_requested()) return run_showcase();  // -showcase (app/showcase.h)
     if (game_requested()) return run_game();          // -shell, -game, ohne Ansicht (app/game_shell.h)
     if (ui_view_requested()) return run_ui_view();    // -menu, -ui-demo, -dialog, -font, -map (app/ui_views.h)
