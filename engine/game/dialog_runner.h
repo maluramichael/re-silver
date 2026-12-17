@@ -94,8 +94,11 @@ public:
     // ---- Zustand für Darstellung und Tests ----
     DialogPhase phase() const { return phase_; }
     bool active() const { return phase_ != DialogPhase::None; }
-    // Spielereingabe gesperrt (Eingabesystem 4): Dialog läuft und steht nicht an einem BREAK.
-    bool blocks_input() const { return phase_ != DialogPhase::None && phase_ != DialogPhase::Break; }
+    // Spielereingabe gesperrt (Eingabesystem 4): Dialog läuft, steht nicht an einem BREAK und ist kein Hinweis.
+    bool blocks_input() const { return phase_ != DialogPhase::None && phase_ != DialogPhase::Break && !hint(); }
+    // Hinweis (Ereignis SYSTEM, die Übungen in davhouse): steht oben, sperrt nichts und lässt sich nicht
+    // wegklicken; das Skript räumt ihn mit 210 weg (Karte #3559, Exe 0x49d489 und 0x4a07d0).
+    bool hint() const;
     const ui::DialogScript& script() const { return script_; }
     size_t step() const { return step_; }
     const ui::DialogStep* line() const;  // aktuelle Antwort, sonst nullptr

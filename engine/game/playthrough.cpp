@@ -119,14 +119,14 @@ bool Playthrough::fail(const std::string& why) {
 // ---- Ein Takt wie am Rechner: Dialoge weiterklicken, Übungen ausführen, im Notfall essen oder heilen ----
 void Playthrough::tick() {
     const DialogRunner& d = s.dialog();
-    if (d.active() && lower_ascii(d.script().event) == "system") {
+    if (d.hint()) {
         lesson_ = lower_ascii(d.script().trigger);
         if (lesson_.compare(0, 2, "l_") == 0) lesson_ = lesson_.substr(2);
     } else if (d.active()) {
         lesson_.clear();
     }
     ap_.step(s);
-    if (!lesson_.empty() && !d.active() && s.input_system() == 1 && ap_.n % 45 == 0) {
+    if (!lesson_.empty() && !d.blocks_input() && s.input_system() == 1 && ap_.n % 45 == 0) {
         static const std::map<std::string, Command::Action> kLessons = {
             {"attack", Command::Action::Slash},       {"lunge", Command::Action::Lunge},
             {"swipe_r", Command::Action::SwipeRight}, {"swiper", Command::Action::SwipeRight},
@@ -136,7 +136,7 @@ void Playthrough::tick() {
         if (it != kLessons.end()) s.submit(Command::act(it->second));
     }
     // Schild eine Weile halten, dann loslassen (davhouse wartet auf beides).
-    if (lesson_ == "shield" && !d.active() && s.input_system() == 1 && ap_.n % 90 < 30)
+    if (lesson_ == "shield" && !d.blocks_input() && s.input_system() == 1 && ap_.n % 90 < 30)
         s.submit(Command::act(Command::Action::Shield));
     survive();
     s.tick();

@@ -184,6 +184,10 @@ int32_t DialogRunner::speech_duration(const std::string& rel) {
 // ---------------------------------------------------------------------------------------------------------
 // Ablauf
 
+bool DialogRunner::hint() const {
+    return active() && trim_upper(script_.event) == "SYSTEM";
+}
+
 bool DialogRunner::start(const std::string& event, const std::string& trigger) {
     const Source* src = source_for(event, trigger);
     if (!src) {
@@ -207,7 +211,7 @@ bool DialogRunner::start(const std::string& event, const std::string& trigger) {
     }
     folder_ = src->folder;
     saved_input_ = s_.input_system_;
-    s_.input_system_ = 4;
+    if (trim_upper(script_.event) != "SYSTEM") s_.input_system_ = 4;
     break_ = 0;
     step_ = 0;
     phase_ = DialogPhase::Line;
@@ -297,8 +301,9 @@ void DialogRunner::finish_line() {
 void DialogRunner::finish() {
     stop_speech();
     const std::string ev = script_.event;
+    // Ein Hinweis hat das Eingabesystem nicht angefasst; was das Skript inzwischen gesetzt hat, bleibt.
+    if (!hint()) s_.input_system_ = saved_input_;
     phase_ = DialogPhase::None;
-    s_.input_system_ = saved_input_;
     candidates_.clear();
     partner_ = 0;
     ++serial_;
@@ -332,7 +337,7 @@ void DialogRunner::tick() {
             begin_talk();
         }
     }
-    if (phase_ != DialogPhase::Line || !auto_advance_ || speech_ticks_ <= 0) return;
+    if (phase_ != DialogPhase::Line || !auto_advance_ || speech_ticks_ <= 0 || hint()) return;
     // Vor INTERUPT keine Pause (vermutet: der nächste Sprecher fällt ins Wort).
     int pause = kPauseTicks;
     if (step_ + 1 < script_.steps.size() && script_.steps[step_ + 1].kind == ui::DialogStep::Action &&
@@ -398,11 +403,11 @@ std::string DialogRunner::talk_event(int32_t actor, std::string* trigger) const 
 }
 
 bool DialogRunner::can_talk(int32_t actor) const {
-    return !talk_event(actor).empty();
+    return !hint() && !talk_event(actor).empty();
 }
 
 void DialogRunner::talk(int32_t actor) {
-    if (blocks_input() || !s_.actor(actor)) return;
+    if (blocks_input() || hint() || !s_.actor(actor)) return;  // sonst ersetzt ein Gespräch den Übungshinweis
     pending_talk_ = actor;
     Actor* p = s_.find(s_.party().empty() ? 0 : s_.party()[size_t(s_.primary())].handle);
     const Actor* npc = s_.actor(actor);
@@ -434,6 +439,7 @@ void DialogRunner::begin_talk() {
 }
 
 void DialogRunner::next() {
+    if (hint()) return;
     if (phase_ == DialogPhase::Line)
         finish_line();
     else if (phase_ == DialogPhase::Trade)

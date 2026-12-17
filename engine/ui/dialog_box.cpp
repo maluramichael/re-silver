@@ -51,7 +51,8 @@ std::vector<std::string> dialog_events(const Dialog& d) {
     return out;
 }
 
-DialogPanel::DialogPanel(const UiAssets& assets) : assets_(assets) {
+DialogPanel::DialogPanel(const UiAssets& assets)
+    : assets_(assets), hint_font_(assets.sprites("systfont"), Font::Charset::Direct, 1, 12) {
     // Porträts in bigports.spr nach Ansicht der Bilder gewählt (vermutet, docs/module-oberflaeche.md). Weder
     // charstat.sct (Felder, handle_names_p) noch die Kürzelliste nennen eine Bildnummer; die Zuordnung des Originals
     // ist offen. DAVID 1: blonder Held wie auf der Packung. GRANDAD 14: graues Haar, grauer Bart wie das Modell
@@ -100,7 +101,7 @@ void DialogPanel::enter_step() {
     const bool hint = is_hint();
     // Ein Hinweis steht ganz im Kasten oben (Kasten wächst mit); nur ein Gespräch blättert in Seiten zum Textfeld.
     const int max_lines = hint ? kHintMaxLines : std::max(1, kText.h / font.line_height());
-    for (const TextPage& p : layout_text(font, st.text, hint ? kHintText.w : kText.w)) {
+    for (const TextPage& p : layout_text(hint ? hint_font_ : font, st.text, hint ? kHintText.w : kText.w)) {
         // Seiten, die nicht ins Feld passen, weiter teilen
         for (size_t i = 0; i < p.lines.size(); i += size_t(max_lines)) {
             TextPage part;
@@ -187,20 +188,20 @@ std::string DialogPanel::display_name(const std::string& speaker) const {
 
 namespace {
 
-// Rechteck mit abgerundeten Ecken (zwei Pixel Rand, Ecken um zwei Pixel abgeschnitten).
-void rounded_frame(Surface& s, const Rect& r, uint32_t color) {
-    for (int t = 0; t < 2; ++t) {
-        shade_rect(s, {r.x + 3, r.y + t, r.w - 6, 1}, color, 256);
-        shade_rect(s, {r.x + 3, r.bottom() - 1 - t, r.w - 6, 1}, color, 256);
-        shade_rect(s, {r.x + t, r.y + 3, 1, r.h - 6}, color, 256);
-        shade_rect(s, {r.right() - 1 - t, r.y + 3, 1, r.h - 6}, color, 256);
+// Kasten mit Rand von einem Pixel und Ecken von etwa 6 Pixeln Radius (Exe 0x4d9760).
+void hint_box(Surface& s, const Rect& r, uint32_t fill, uint32_t edge) {
+    static constexpr int kInset[] = {4, 2, 1, 1};
+    const auto inset = [&](int row) {
+        const int d = std::min(row, r.h - 1 - row);
+        return d >= 0 && d < 4 ? kInset[d] : 0;
+    };
+    for (int row = 0; row < r.h; ++row) {
+        const int in = inset(row);
+        shade_rect(s, {r.x + in, r.y + row, r.w - 2 * in, 1}, edge, 256);
+        if (row == 0 || row == r.h - 1) continue;
+        const int inner = std::max({in + 1, inset(row - 1), inset(row + 1)});
+        shade_rect(s, {r.x + inner, r.y + row, r.w - 2 * inner, 1}, fill, 256);
     }
-    for (const int sx : {0, 1})
-        for (const int sy : {0, 1}) {
-            const int x0 = sx ? r.right() - 3 : r.x + 2, y0 = sy ? r.bottom() - 3 : r.y + 2;
-            shade_rect(s, {x0, y0, 1, 1}, color, 256);
-            shade_rect(s, {sx ? x0 - 1 : x0 + 1, sy ? y0 - 1 : y0 + 1, 1, 1}, color, 256);
-        }
 }
 
 }  // namespace
@@ -211,17 +212,13 @@ void DialogPanel::draw(Surface& s, Subtitles subtitles) const {
     const Palette& pal = assets_.palette();
     const Font& font = assets_.font("font");
     if (is_hint()) {
-        const Rect box{kHint.x, kHint.y, kHint.w,
-                       std::max<int>(1, int(current_page().lines.size())) * font.line_height() + 24};
-        // Füllung ohne die Ecken, sie gehören dem abgerundeten Rand
-        shade_rect(s, {box.x + 3, box.y, box.w - 6, box.h}, 0x0a1a4a, 236);
-        shade_rect(s, {box.x, box.y + 3, 3, box.h - 6}, 0x0a1a4a, 236);
-        shade_rect(s, {box.right() - 3, box.y + 3, 3, box.h - 6}, 0x0a1a4a, 236);
-        rounded_frame(s, box, 0xa8b8e0);
-        int y = kHintText.y;
+        const int lines = int(current_page().lines.size());
+        const Rect box{kHint.x, kHint.y, kHint.w, std::max(kHint.h, lines * kHintLine + 16)};
+        hint_box(s, box, 0x13132f, 0xd7d7d7);  // Palette 76 und 15 aus fixed.pal
+        int y = box.y + (box.h - lines * kHintLine) / 2;
         for (const std::string& line : current_page().lines) {
-            font.draw(s, assets_.text_palette(TextColor::Grey), kHintText.x, y, line);
-            y += font.line_height();
+            hint_font_.draw(s, assets_.text_palette(TextColor::Grey), kHintText.x, y, line);
+            y += kHintLine;
         }
         return;
     }

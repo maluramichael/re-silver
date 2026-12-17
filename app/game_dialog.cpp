@@ -120,12 +120,12 @@ bool GameDialogView::update(const ui::UiInput& in, const GameSession& g, std::ve
 
 bool GameDialogView::shows_text(const GameSession& g) const {
     const DialogRunner& d = g.dialog();
-    return subtitles_ || d.phase() != DialogPhase::Line || d.speech_ticks() <= 0;
+    return subtitles_ || d.phase() != DialogPhase::Line || d.speech_ticks() <= 0 || d.hint();  // Hinweis: immer Text
 }
 
 void GameDialogView::draw(Surface& s, const GameSession& g) const {
     const DialogRunner& d = g.dialog();
-    if (!d.blocks_input() || !d.line()) return;
+    if ((!d.blocks_input() && !d.hint()) || !d.line()) return;
     panel_.draw(s, shows_text(g) ? ui::DialogPanel::Subtitles::Show : ui::DialogPanel::Subtitles::Hide);
     if (d.phase() != DialogPhase::ChooseHeroes && d.phase() != DialogPhase::Trade) return;
 

@@ -638,7 +638,8 @@ void GameView::draw(Surface& s, const InputFrame& in, bool overlay) {
     if (m.mods)
         draw_mod_texts(s, m.assets, m.mods->texts());  // ui.text der Mods: über Szene und HUD, unter den Fenstern
     m.items_ui.draw(s, g, pv, in.ui.time);
-    if (g.dialog().blocks_input()) draw_anchored(s, [&](Surface& window) { m.dialog_view.draw(window, g); });
+    if (g.dialog().blocks_input() || g.dialog().hint())
+        draw_anchored(s, [&](Surface& window) { m.dialog_view.draw(window, g); });
     const Hover hv = g.dialog().blocks_input() ? Hover() : m.input->hover();
     m.cursor.set_kind(hv.kind == Hover::Kind::Talk          ? ui::MouseCursor::Talk
                       : hv.kind == Hover::Kind::Enemy       ? ui::MouseCursor::Attack

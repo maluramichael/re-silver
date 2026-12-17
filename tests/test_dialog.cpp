@@ -637,3 +637,25 @@ SILVER_TEST_DATA(dialog_speech_setting) {
         }
     }
 }
+
+// Karte 3559: der Übungshinweis (SYSTEM) sperrt nichts, bleibt stehen und verschwindet nur mit 210 (davhouse räumt
+// jeden selbst weg und wartet nie auf das Schließen).
+SILVER_TEST_DATA(dialog_system_hint) {
+    const GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("gno/boilintr");
+    DialogRunner& d = s.dialog();
+    d.enter_room("verdante/davhouse");
+    for (const char* trigger : {"attack", "l_attack", "lunge", "l_lunge", "swipe_r", "l_swiper", "swipe_l", "l_swipel",
+                                "turn", "l_turn", "dodge", "l_dodge", "shield", "l_shield"}) {
+        const std::string tr = trigger;
+        const int32_t input = s.input_system();
+        check(d.start("SYSTEM", tr) && d.hint() && d.script().steps.size() == 1, "eine Zeile: " + tr);
+        check(!d.blocks_input() && s.input_system() == input, "Eingabe bleibt frei: " + tr);
+        d.next();
+        for (int i = 0; i < 1000; ++i) d.tick();
+        check(d.hint(), "Klick und Zeit lassen ihn stehen: " + tr);
+        d.abort();
+        check(!d.active() && s.input_system() == input, "210 räumt ihn weg: " + tr);
+    }
+}

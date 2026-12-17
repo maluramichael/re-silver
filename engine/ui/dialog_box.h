@@ -81,10 +81,13 @@ public:
 
     static constexpr Rect kBox{20, 340, 600, 128};
     static constexpr Rect kText{36, 352, 568, 104};
-    // Hinweiskasten oben (Höhe je nach Zeilenzahl, höchstens vier Zeilen) und Porträt oben rechts.
-    static constexpr Rect kHint{20, 10, 600, 0};
-    static constexpr Rect kHintText{36, 22, 568, 0};
-    static constexpr int kHintMaxLines = 12;  // Kasten bis etwa die halbe Bildhöhe, längere Hinweise blättern
+    // Hinweiskasten oben und Porträt oben rechts.
+    // Maße der Exe (0x4a2540): 515 breit, 121 hoch für fünf Zeilen zu 21, Text ab x 79 und 480 breit. Die Exe nimmt
+    // ohne language.txt 96 (vier Zeilen), die deutschen Übungen brauchen fünf (welche Höhe zeigt, ist vermutet).
+    static constexpr Rect kHint{64, 8, 515, 121};
+    static constexpr Rect kHintText{79, 8, 480, 121};
+    static constexpr int kHintLine = 21;
+    static constexpr int kHintMaxLines = 12;                 // andere Sprachen: der Kasten wächst, geblättert wird nie
     static constexpr int kPortraitX = 604, kPortraitY = 50;  // Mitte des Bilds (bigports 0: Rahmen 52x80)
     Rect yes_rect() const { return {kBox.right() - 96, kBox.bottom() - 34, 36, 30}; }
     Rect no_rect() const { return {kBox.right() - 52, kBox.bottom() - 34, 36, 30}; }
@@ -108,6 +111,7 @@ private:
     void enter_step();
 
     const UiAssets& assets_;
+    Font hint_font_;  // systfont mit 1 Pixel Abstand und Leerzeichen 11+1 wie die Exe (0x49ee00)
     DialogScript script_;
     bool active_ = false;
     size_t step_ = 0;

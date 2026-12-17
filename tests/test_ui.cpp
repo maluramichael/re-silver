@@ -661,6 +661,10 @@ SILVER_TEST_DATA(ui_dialog_hint) {
     const auto at = [&](int x, int y) { return s.pixels()[y * 640 + x]; };
     check(at(DialogPanel::kHint.x + 8, DialogPanel::kHint.y + 8) != 0, "Hinweis: Kasten oben links gef\xfcllt");
     check(at(DialogPanel::kHint.x, DialogPanel::kHint.y) == 0, "Hinweis: Ecke abgerundet");
+    const auto edge = at(DialogPanel::kHint.x + 100, DialogPanel::kHint.y);
+    check(edge != 0 && edge != at(DialogPanel::kHint.x + 8, DialogPanel::kHint.y + 8), "Hinweis: Rand hebt sich ab");
+    check(q.current_page().lines.size() * DialogPanel::kHintLine + 16 <= size_t(DialogPanel::kHint.h),
+          "Hinweis: fünf Zeilen passen in den Kasten der Exe");
     int bottom = 0, right_of_box = 0;
     for (int y = DialogPanel::kBox.y; y < 480; ++y)
         for (int x = 0; x < 640; ++x) bottom += at(x, y) != 0;
