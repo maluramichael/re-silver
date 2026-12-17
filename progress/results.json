@@ -95,6 +95,7 @@
   "game_room_scripts",
   "game_speed_per_second",
   "game_walk",
+  "game_walk_ordered",
   "gamedata_anim_tables",
   "gamedata_char_scripts",
   "gamedata_damage_formula",
