@@ -39,7 +39,7 @@ room-hint
 - `# <folder>` is a mod that is switched off. The launcher writes it that way.
 - Only folder names directly under `mods/` count (no paths, no `..`). Blank lines, repeated lines and names of folders that do not exist are ignored.
 - No file, no active line, a missing `mods/` folder: the game runs without mods. A new folder in `mods/` does nothing until it is ticked in the launcher or added to the file.
-- **Original mode** (`originalmodus=ja` in `silver.ini`, the launcher's *Original mode* tick) loads nothing: no files and no Lua. The choice is made when the game starts.
+- **Original mode** (`original_mode=ja` in `silver.ini`, the launcher's *Original mode* tick) loads nothing: no files and no Lua. The choice is made when the game starts.
 
 ## mod.ini
 
@@ -156,7 +156,7 @@ A wrong argument (a string where a number is needed) is an error and stops the m
 
 ## Keys
 
-`on_key` is sent for keys the game itself does not use: `F4`, `F9`, `F11`, `F12`, `Insert`, `Home`, `End`, `Pause`. The key chosen for the internal menu (`menuetaste` in `silver.ini`, default `F10`) never goes to mods. The event comes before the first tick of the frame the key was pressed in.
+`on_key` is sent for keys the game itself does not use: `F4`, `F9`, `F11`, `F12`, `Insert`, `Home`, `End`, `Pause`. The key chosen for the internal menu (`menu_key` in `silver.ini`, default `F10`) never goes to mods. The event comes before the first tick of the frame the key was pressed in.
 
 ## Host functions (always there)
 

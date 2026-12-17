@@ -22,50 +22,51 @@ constexpr NamedKey kNamed[] = {
 // Beschriftungen in Latin-1 (Schrift der Oberfläche, wie die Texte aus global.eng).
 struct ActionInfo {
     const char* ini;
+    const char* old;  // deutscher Name bis 0.12.2, wird weiter gelesen
     const char* label;
     int def;
 };
 
 constexpr ActionInfo kActions[kKeyActionCount] = {
-    {"held1", "Held 1 w\xe4hlen", '1'},
-    {"held2", "Held 2 w\xe4hlen", '2'},
-    {"held3", "Held 3 w\xe4hlen", '3'},
-    {"alle", "Alle w\xe4hlen", 0xde},
-    {"naechster_held",
+    {"hero1", "held1", "Held 1 w\xe4hlen", '1'},
+    {"hero2", "held2", "Held 2 w\xe4hlen", '2'},
+    {"hero3", "held3", "Held 3 w\xe4hlen", '3'},
+    {"all_heroes", "alle", "Alle w\xe4hlen", 0xde},
+    {"next_hero", "naechster_held",
      "N\xe4"
      "chster Held",
      0x09},
     // Namen aus global.eng (MAGIC1 bis 3, MISSILE1 bis 4, LST_WEAP, LST_MAGI, LST_RANG, MAP), Vorgaben Handbuch S. 14.
-    {"magie1", "Magie Level 1", 0x70},
-    {"magie2", "Magie Level 2", 0x71},
-    {"magie3", "Magie Level 3", 0x72},
-    {"geschoss1", "Wurfgescho\xdf 1", 0x74},
-    {"geschoss2", "Wurfgescho\xdf 2", 0x75},
-    {"geschoss3", "Wurfgescho\xdf 3", 0x76},
-    {"geschoss4", "Wurfgescho\xdf 4", 0x77},
-    {"letzte_waffe", "Vorige Waffe", '7'},
-    {"letzter_zauber", "Voriger Zauber", '8'},
-    {"letzte_fernwaffe", "Vorige Fernwaffe", '9'},
-    {"karte", "Karte", 'M'},
-    {"vorwaerts", "Vorw\xe4rts (modern)", 'W'},
-    {"rueckwaerts",
+    {"magic1", "magie1", "Magie Level 1", 0x70},
+    {"magic2", "magie2", "Magie Level 2", 0x71},
+    {"magic3", "magie3", "Magie Level 3", 0x72},
+    {"missile1", "geschoss1", "Wurfgescho\xdf 1", 0x74},
+    {"missile2", "geschoss2", "Wurfgescho\xdf 2", 0x75},
+    {"missile3", "geschoss3", "Wurfgescho\xdf 3", 0x76},
+    {"missile4", "geschoss4", "Wurfgescho\xdf 4", 0x77},
+    {"last_weapon", "letzte_waffe", "Vorige Waffe", '7'},
+    {"last_spell", "letzter_zauber", "Voriger Zauber", '8'},
+    {"last_ranged", "letzte_fernwaffe", "Vorige Fernwaffe", '9'},
+    {"map", "karte", "Karte", 'M'},
+    {"forward", "vorwaerts", "Vorw\xe4rts (modern)", 'W'},
+    {"back", "rueckwaerts",
      "R\xfc"
      "ckw\xe4rts (modern)",
      'S'},
-    {"links", "Links (modern)", 'A'},
-    {"rechts", "Rechts (modern)", 'D'},
-    {"schlag", "Schlag (modern)", 'J'},
-    {"schwung_links", "Schwung links (modern)", 'U'},
-    {"schwung_rechts", "Schwung rechts (modern)", 'O'},
-    {"ausfall", "Ausfall (modern)", 'I'},
-    {"rueckhand",
+    {"left", "links", "Links (modern)", 'A'},
+    {"right", "rechts", "Rechts (modern)", 'D'},
+    {"slash", "schlag", "Schlag (modern)", 'J'},
+    {"swing_left", "schwung_links", "Schwung links (modern)", 'U'},
+    {"swing_right", "schwung_rechts", "Schwung rechts (modern)", 'O'},
+    {"thrust", "ausfall", "Ausfall (modern)", 'I'},
+    {"backhand", "rueckhand",
      "R\xfc"
      "ckhand (modern)",
      'K'},
-    {"spezial", "Spezialangriff (modern)", 'L'},
-    {"fernkampf", "Fernkampf (modern)", 'F'},
-    {"ausweichen", "Ausweichen (modern)", 0x20},
-    {"schild", "Schild (modern)", 'E'},
+    {"special", "spezial", "Spezialangriff (modern)", 'L'},
+    {"ranged", "fernkampf", "Fernkampf (modern)", 'F'},
+    {"dodge", "ausweichen", "Ausweichen (modern)", 0x20},
+    {"shield", "schild", "Schild (modern)", 'E'},
 };
 
 bool same(const std::string& a, const std::string& b) {
@@ -99,7 +100,11 @@ std::string action_label(KeyAction a) {
 }
 
 std::string action_ini_name(KeyAction a) {
-    return std::string("taste_") + kActions[int(a)].ini;
+    return std::string("key_") + kActions[int(a)].ini;
+}
+
+std::string action_old_ini_name(KeyAction a) {
+    return std::string("taste_") + kActions[int(a)].old;
 }
 
 std::string binding_key_name(int vk) {

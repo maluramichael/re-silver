@@ -27,7 +27,7 @@ Stand 02.12.2026, GOG-Fassung 1.23 deutsch. Der Ablauf legt sich um das Spiel (`
 | Credits | Abspann-Bildschirm (`ui::Credits`, unten); Esc, Leertaste, Eingabe oder Klick bricht ab | MainMenu |
 | Quit | Programmende | |
 
-Speichern beim Chronisten: sein Raumskript ruft 302, die Spielschleife öffnet mit `open_chronicler_save()` die Speichern-Seite und kehrt danach ins Spiel zurück (Handbuch S. 4, `docs/module-dialoge.md` "Chronist"). Zusätzlich erlaubt die Einstellung `speichern_ueberall` (Vorgabe ja) das Speichern im Spielmenü; das ist eine Abweichung vom Original.
+Speichern beim Chronisten: sein Raumskript ruft 302, die Spielschleife öffnet mit `open_chronicler_save()` die Speichern-Seite und kehrt danach ins Spiel zurück (Handbuch S. 4, `docs/module-dialoge.md` "Chronist"). Zusätzlich erlaubt die Einstellung `save_anywhere` (Vorgabe ja) das Speichern im Spielmenü; das ist eine Abweichung vom Original.
 
 Gruppe besiegt: `GameView::party_dead()` meldet den Tod aller Helden aus dem Kampf (`CombatSystem::party_dead`, 40 Takte nach dem Tod des letzten, damit die Todesanimation zu sehen ist; eigene Wahl), dann geht der Ablauf nach GameOver. Rückfall `party_defeated(session)`: alle Helden tot (`Actor::dead`) oder mit bekannten Werten ohne Lebenspunkte. Handbuch S. 16 Hinweis e sagt, der Großvater greife ein, wenn David dem Tod nahe ist; wie das Original den Tod der Gruppe zeigt, ist offen.
 
@@ -129,26 +129,28 @@ Belegt (Test `savegame_exact`): vier Läufe (neues Spiel in davhouse mit Stand b
 
 Handbuch S. 5: alle Einstellungen werden automatisch gespeichert; die Engine schreibt silver.ini bei jeder Änderung im Optionsmenü. Eigene einfache Datei, Schlüssel in ASCII:
 
+Schlüssel und Werte sind seit Karte 3333 englisch. Eine `silver.ini` mit den deutschen Namen bis 0.12.2 wird weiter gelesen und beim nächsten Schreiben umgestellt (`engine/game/settings.cpp`, `kRenamed`; Test `settings_ini_german_keys`); steht beides in der Datei, gilt der neue Name.
+
 | Schlüssel | Wert | Herkunft |
 |---|---|---|
-| `helligkeit` | 0 bis 100, 50 unverändert | Handbuch S. 5 (BRIGHT); Umsetzung als Gamma 2 bis 0,5 vor der Ausgabe, eigene Wahl |
-| `menue_auto_schliessen` | ja/nein | MENU_SET (Kreismenü, noch ohne Wirkung) |
-| `energieanzeige_immer` | ja/nein | ENERGY: Immer/Kampf, wirkt auf die Leiste |
-| `waffenwechsel_automatisch` | ja/nein | AUTO_RAN (noch ohne Wirkung) |
-| `dialog` | text, sprache, beides | DIALOGUE, Vorgabe sprache wie in der Exe (`.data` 0x6c8078 = COM_SPE); Hinweise und Zeilen mit Ja/Nein, Gefährtenwahl oder Händler zeigen immer Text; `Settings::subtitles()` und `speech()` für den Dialog-Baustein |
-| `linkshaender_maus` | ja/nein | LFTMOUSE: tauscht die Maustasten; die andere Tastenbelegung (Handbuch S. 14, Spalte "Left Hand Keys") ist offen |
-| `lautstaerke_effekte`, `_musik`, `_sprache` | 0 bis 100 | SFX_VOL, MUS_VOL, SPEC_VOL; an die Kategorien des Mischers, quadratisch (eigene Wahl), 0 ist aus |
-| `intro` | ja/nein | eigene: Logo und Intro beim Start |
-| `speichern_ueberall` | ja/nein | eigene: Speichern im Spielmenü statt nur beim Chronisten |
-| `steuerung` | klassisch, modern | auch im Optionsmenü unter Einstellungen (Zeile "Steuerung"); wirkt im Spiel (`GameView::set_modern_controls`): klassisch `ClassicInput` mit Strg-Gesten und Magie per Strg plus Klick, modern `ModernInput` (W/A/S/D, Aktionstasten, `docs/module-kampf.md`) und Magie auf 1 bis 8, Q, E; `-controls classic|modern` überschreibt |
-| `menuetaste` | Name: F4, F9 bis F12, Insert, Home, End, Pause; Vorgabe `F10` (F1 bis F3 und F5 bis F8 gehören im klassischen Schema dem Spiel, belegt in `engine/game/magic_input.cpp` und `combat_input.cpp`) | Taste des internen Menüs (unten), `game/key_names.h`; einstellbar im Menü selbst und im Launcher |
-| `taste_held1` bis `taste_schild` (29 Aktionen, Namen in `engine/game/key_bindings.cpp`) | Tastenname (A, 5, F6, Space, Tab, Up ...) oder `keine` | Tastenbelegung, Optionen > Tastatur konfigurieren (Karte #3386); Vorgabe sind die bisher festen Tasten, `engine/game/key_bindings.cpp`. Zauber auf F1 bis F3 und Schusszahl auf F5 bis F8 sind belegbar |
-| `entwicklerreiter` | ja/nein, Vorgabe nein | Reiter Dev im internen Menü, nur mit Haken im Launcher und nie im Original-Modus (`Settings::menu_developer`) |
-| `seitenverhaeltnis` | 4:3, 16:9, 16:10; Vorgabe 4:3 | Spielansicht im Breitbild (`docs/module-anzeige.md`) |
-| `scharf` | aus, auto, 2, 3, 4; Vorgabe aus | Szene in Ausgabeauflösung gerastert (`docs/module-anzeige.md`) |
-| `ausgabe` | gdi, d3d9; Vorgabe gdi | Anzeige per GDI oder Direct3D 9 (`docs/module-anzeige.md`) |
-| `filter` | pixel, glatt; Vorgabe pixel | glatt: bilinear beim Skalieren, nur mit `ausgabe=d3d9`; `kanten` ohne Wirkung |
-| `aufloesung` (z. B. 1920x1080) | | vorbereitet für Meilenstein 9, ohne Wirkung |
+| `brightness` | 0 bis 100, 50 unverändert | Handbuch S. 5 (BRIGHT); Umsetzung als Gamma 2 bis 0,5 vor der Ausgabe, eigene Wahl |
+| `menu_auto_close` | yes/no | MENU_SET (Kreismenü, noch ohne Wirkung) |
+| `energy_bar_always` | yes/no | ENERGY: Immer/Kampf, wirkt auf die Leiste |
+| `auto_weapon_change` | yes/no | AUTO_RAN (noch ohne Wirkung) |
+| `dialogue` | text, speech, both | DIALOGUE, Vorgabe speech wie in der Exe (`.data` 0x6c8078 = COM_SPE); Hinweise und Zeilen mit Ja/Nein, Gefährtenwahl oder Händler zeigen immer Text; `Settings::subtitles()` und `speech()` für den Dialog-Baustein |
+| `left_handed_mouse` | yes/no | LFTMOUSE: tauscht die Maustasten; die andere Tastenbelegung (Handbuch S. 14, Spalte "Left Hand Keys") ist offen |
+| `sfx_volume`, `music_volume`, `speech_volume` | 0 bis 100 | SFX_VOL, MUS_VOL, SPEC_VOL; an die Kategorien des Mischers, quadratisch (eigene Wahl), 0 ist aus |
+| `skip_intro` | yes/no, Vorgabe yes | eigene: Logo und Intro beim Start überspringen |
+| `save_anywhere` | yes/no | eigene: Speichern im Spielmenü statt nur beim Chronisten |
+| `controls` | classic, modern | auch im Optionsmenü unter Einstellungen (Zeile "Steuerung"); wirkt im Spiel (`GameView::set_modern_controls`): klassisch `ClassicInput` mit Strg-Gesten und Magie per Strg plus Klick, modern `ModernInput` (W/A/S/D, Aktionstasten, `docs/module-kampf.md`) und Magie auf 1 bis 8, Q, E; `-controls classic|modern` überschreibt |
+| `menu_key` | Name: F4, F9 bis F12, Insert, Home, End, Pause; Vorgabe `F10` (F1 bis F3 und F5 bis F8 gehören im klassischen Schema dem Spiel, belegt in `engine/game/magic_input.cpp` und `combat_input.cpp`) | Taste des internen Menüs (unten), `game/key_names.h`; einstellbar im Menü selbst und im Launcher |
+| `key_held1` bis `key_shield` (29 Aktionen, Namen in `engine/game/key_bindings.cpp`) | Tastenname (A, 5, F6, Space, Tab, Up ...) oder `none` | Tastenbelegung, Optionen > Tastatur konfigurieren (Karte #3386); Vorgabe sind die bisher festen Tasten, `engine/game/key_bindings.cpp`. Zauber auf F1 bis F3 und Schusszahl auf F5 bis F8 sind belegbar |
+| `developer_tabs` | yes/no, Vorgabe no | Reiter Dev im internen Menü, nur mit Haken im Launcher und nie im Original-Modus (`Settings::menu_developer`) |
+| `aspect` | 4:3, 16:9, 16:10; Vorgabe 4:3 | Spielansicht im Breitbild (`docs/module-anzeige.md`) |
+| `sharp` | off, auto, 2, 3, 4; Vorgabe off | Szene in Ausgabeauflösung gerastert (`docs/module-anzeige.md`) |
+| `renderer` | gdi, d3d9; Vorgabe gdi | Anzeige per GDI oder Direct3D 9 (`docs/module-anzeige.md`) |
+| `filter` | pixel, smooth; Vorgabe pixel | smooth: bilinear beim Skalieren, nur mit `renderer=d3d9`; `edge` ohne Wirkung |
+| `width`, `height` (z. B. 1920 und 1080) | | vorbereitet für Meilenstein 9, ohne Wirkung |
 
 Eine Schwierigkeitsstufe gibt es im Original nicht (belegt: weder Handbuch S. 5 noch die Menütexte in global.eng nennen eine). Unbekannte Schlüssel und unlesbare Werte werden übergangen und ins Log geschrieben, Werte auf ihren Bereich geklemmt (Test `settings_ini`).
 
@@ -163,12 +165,12 @@ silver.exe ... -shell -input "wait,2;click,320,353;wait,4;key,esc;click,320,174;
 Spielablauf und `-game` laufen durch dieselbe Schleife und dasselbe `GameView` (bis 06.12.2026 hatte `-game` eine eigene Schleife und eine eigene `-input`-Sprache). `-game` unterscheidet sich nur darin: sofort im Spiel ohne Menüs, `silver.ini` wird nicht gelesen, Esc beendet, der Tod der Gruppe führt nicht nach Game Over, nach dem Abspann endet das Programm. Probe beim Umbau: bei gleichen Takten liefern alter und neuer Build bytegleiche Bilder (boilarea, davhouse, Kreismenü).
 
 - Startfilme (Karte 3431): Firmenlogo `intro/info.avi` und Intro `intro/intro.avi` werden standardmäßig übersprungen (silver.ini `[ablauf]` `skipintro=ja`, Vorgabe). `skipintro=nein` oder `-playintro` lässt sie wie im Original laufen, `-skipintro` (alt: `-no-intro`) überspringt sie trotz ini; `-playintro` schlägt `-skipintro`, beide schlagen die Datei (`skip_startup_movies`, Test `settings_ini`). Esc, Leertaste, Eingabe oder Klick beendet jeden laufenden Film, auch Titelfilm und Abspann. Der alte Schlüssel `intro=` wird ignoriert. Das Optionsmenü bleibt wie im Original (nur die Seiten aus dem Handbuch S. 5), eine Zeile dafür gibt es nicht.
-- `-controls` überschreibt `steuerung` aus silver.ini; `-combat-bot` lässt den Autopiloten des Kampfs David spielen (Bildbelege, `docs/module-kampf.md`). Mit `-no-intro` läuft der Titelfilm noch: der erste Klick überspringt ihn, erst der zweite trifft das Hauptmenü (`wait,1;click,320,353;wait,1;click,320,353` startet ein neues Spiel).
+- `-controls` überschreibt `controls` aus silver.ini; `-combat-bot` lässt den Autopiloten des Kampfs David spielen (Bildbelege, `docs/module-kampf.md`). Mit `-no-intro` läuft der Titelfilm noch: der erste Klick überspringt ihn, erst der zweite trifft das Hauptmenü (`wait,1;click,320,353;wait,1;click,320,353` startet ein neues Spiel).
 - Log (`silver.log`): jeder Zustandswechsel mit Takt, Filme, Speichern und Laden mit Raum und Takt, am Ende Zähler der Skriptfunktionen.
 
 ## Internes Menü (F10, `engine/game/internal_menu.h`)
 
-Alle re-Nachbauten haben ein gleich aufgebautes Menü für die Einstellungen im laufenden Spiel (re-playbook Abschnitt 37, Gerüst `re/menu.h` aus anvil: Reiter, Zeilen als Tabelle, Navigation, Werte). Esc bleibt das Spielmenü des Originals, daran ändert das Menü nichts. Die Menütaste ist F10 und einstellbar (silver.ini `menuetaste`, Zeile "Menu key" im Reiter Controls des Menüs, Auswahl im Reiter Controls des Launchers). Sie öffnet und schließt das Menü im Spiel und in den Menüs und Filmen des Ablaufs; auf Seiten wie Laden und Speichern wirkt sie auch, denn jede Taste der Auswahl ist dort unbelegt.
+Alle re-Nachbauten haben ein gleich aufgebautes Menü für die Einstellungen im laufenden Spiel (re-playbook Abschnitt 37, Gerüst `re/menu.h` aus anvil: Reiter, Zeilen als Tabelle, Navigation, Werte). Esc bleibt das Spielmenü des Originals, daran ändert das Menü nichts. Die Menütaste ist F10 und einstellbar (silver.ini `menu_key`, Zeile "Menu key" im Reiter Controls des Menüs, Auswahl im Reiter Controls des Launchers). Sie öffnet und schließt das Menü im Spiel und in den Menüs und Filmen des Ablaufs; auf Seiten wie Laden und Speichern wirkt sie auch, denn jede Taste der Auswahl ist dort unbelegt.
 
 | Teil | Datei | Aufgabe |
 |---|---|---|
@@ -199,7 +201,7 @@ Alle re-Nachbauten haben ein gleich aufgebautes Menü für die Einstellungen im 
 
 **Nie offen** im Hintergrundmodus, mit `-autopilot`, `-combat-bot`, `-input` und `-headless` (`MenuRun`, `internal_menu_allowed`; re-playbook Abschnitte 18 und 30: ein bedientes Menü zählt dort als Hilfe). **Ausnahme nur für Tests:** die Umgebungsvariable `SILVER_MENU_TEST=1` (`internal_menu_test_switch`, `MenuRun::test_switch`) lässt das Menü im Hintergrundmodus zu, damit sich F10 im unsichtbaren Fenster prüfen lässt; Autopilot, Kampfbot, Eingabefolge und kopflos bleiben gesperrt, auch mit ihr. Eine Umgebungsvariable und kein Startschalter, also kein Feld im Launcher (`docs/launcher.md`); `tools/menu-smoke.py` und die Tests `menu_window_*` setzen sie. Läufe ohne Tastendruck der Menütaste ändert es nicht: bei geschlossenem Menü reicht `update` die Eingabe unverändert durch. Belegt an einem `-input`-Lauf der ganzen Schleife (`key,f10` tut nichts, Esc öffnet weiter das Spielmenü des Originals) und am Durchspiel-Test, der unverändert im Takt 353926 endet (er läuft über den Routenfahrer, nicht über `run_game`, belegt also nur die Spiellogik).
 
-**Original-Modus** (`originalmodus=ja`): das Menü ist erreichbar, zeigt aber nur die Einstellungen, keinen Entwicklerreiter. Der Reiter Dev (kurz, damit alle Reiter in das Fenster passen) erscheint nur, wenn im Launcher auf dem Reiter Developer "Developer tabs in the in-game menu" gesetzt ist (`entwicklerreiter=ja`) und der Original-Modus aus ist. Seine Zeilen gelten nur für den laufenden Lauf und stehen nicht in silver.ini; es sind genau die zwei Funktionen, die die Engine schon hat: `GameView::set_combat_bot` und `GameView::set_autopilot`. Der Autopilot des Menüs wirkt im `GameView` (Dialoge, Fragen, Gefährtenwahl, Händler, Weltkarte); Filme und Abspann überspringt weiter nur `-autopilot` auf der Kommandozeile. Cheats (Unverwundbarkeit, Heilen, Raumsprung) gibt es in der Engine nicht, deshalb auch keine Zeilen dafür.
+**Original-Modus** (`original_mode=ja`): das Menü ist erreichbar, zeigt aber nur die Einstellungen, keinen Entwicklerreiter. Der Reiter Dev (kurz, damit alle Reiter in das Fenster passen) erscheint nur, wenn im Launcher auf dem Reiter Developer "Developer tabs in the in-game menu" gesetzt ist (`developer_tabs=ja`) und der Original-Modus aus ist. Seine Zeilen gelten nur für den laufenden Lauf und stehen nicht in silver.ini; es sind genau die zwei Funktionen, die die Engine schon hat: `GameView::set_combat_bot` und `GameView::set_autopilot`. Der Autopilot des Menüs wirkt im `GameView` (Dialoge, Fragen, Gefährtenwahl, Händler, Weltkarte); Filme und Abspann überspringt weiter nur `-autopilot` auf der Kommandozeile. Cheats (Unverwundbarkeit, Heilen, Raumsprung) gibt es in der Engine nicht, deshalb auch keine Zeilen dafür.
 
 **Saves.** "Load game" und "Save game" öffnen die vorhandenen Seiten (`ui::SaveLoadPage`) über den `ShellFlow`: aus dem Spiel wie Esc zum Spielmenü, von dort die Seite; Zurück führt ins Spielmenü. Laden geht im Spiel, im Spielmenü, im Hauptmenü und nach dem Tod der Gruppe; Speichern nur im Spiel und im Spielmenü, mit `Settings::save_allowed` und `can_save`. Wo es nicht geht, zeigt die Zeile "(not here)" und tut nichts. Bei `-game` fehlen beide (dort gibt es kein Spielmenü).
 
@@ -216,7 +218,7 @@ Alle re-Nachbauten haben ein gleich aufgebautes Menü für die Einstellungen im 
 
 Mods ändern Dateien und Logik, ohne dass der Spielordner angefasst wird. Beschreibung für Mod-Autoren und die Lua-Schnittstelle: `docs/modding.md` (englisch, mit Versionen).
 
-- **Laden** (`run_game`, nach den Einstellungen): `ModSet::load(<exe>/mods, LoadMode)`. `LoadMode::Original` (Einstellung `originalmodus`) lädt nichts, weder Dateien noch Lua. Ohne `mods/load_order.txt`, ohne aktive Zeile oder ohne Ordner läuft das Spiel ohne Mods (belegt: `mods_default_is_no_mods`). Die Entscheidung gilt für diesen Start, ein Umschalten im internen Menü wirkt erst beim nächsten.
+- **Laden** (`run_game`, nach den Einstellungen): `ModSet::load(<exe>/mods, LoadMode)`. `LoadMode::Original` (Einstellung `original_mode`) lädt nichts, weder Dateien noch Lua. Ohne `mods/load_order.txt`, ohne aktive Zeile oder ohne Ordner läuft das Spiel ohne Mods (belegt: `mods_default_is_no_mods`). Die Entscheidung gilt für diesen Start, ein Umschalten im internen Menü wirkt erst beim nächsten.
 - **Dateien**: `GameData::set_overlay` bekommt die Tabelle "Pfad relativ zum Spielordner, klein, mit `/`" auf die Datei im Mod-Ordner; `GameData::path` und `root_path` (`fixed.pal`, `options.pal`) schlagen dort zuerst nach. Ohne Overlay bleibt alles bit-gleich (`mods_overlay_priority`). Ein Mod ersetzt eine Datei oder liefert eine neue; Verzeichnislisten (`find`, `list_rooms`) kommen nur aus dem Spielordner. Konflikte (zwei aktive Mods, dieselbe Datei) meldet `silver.log` und der Launcher; die oberste Zeile gewinnt (`mods_conflicts`).
 - **Lua**: `GameView::use_mods` legt `SessionMods` an, wenn ein aktiver Mod ein `script` hat. Je Takt in `GameView::update`: Tasten (`on_key`, nur die freien Tasten ohne die Menütaste) vor dem ersten Takt, nach jedem `GameSession::tick` die Ereignisse (`on_room_enter` über `room_changes`, Kampfereignisse des Takts, `on_tick`). Lua läuft nie mitten im Takt und nie aus Kampf oder Skript heraus; Änderungen gehen über `apply_heal`, `apply_damage`, `ItemSystem::give` und `GameVars`. Texte (`ui.text`) gelten bis zum nächsten Takt und werden in `GameView::draw` über der Szene mit der Spielschrift gezeichnet.
 - **Zufall und Takt**: jeder Mod hat eine eigene Folge (`engine.random`, aus `GameSession::seed()` und der Mod-Nummer), die Folge der Ereignisse hängt nur vom Spielablauf ab, nie von der Uhr oder dem Bildtakt. Belegt: ein Mod, der nur liest, ändert den Zustand nach 300 Takten nicht (`mods_session_idle_mod_keeps_the_game_identical`, `state_hash`).
@@ -263,7 +265,7 @@ Belegt: Spielstände stellen den Zustand exakt wieder her (gleiche Befehle danac
 
 Vermutet: Reihenfolge der Startfilme; Einträge des Spielmenüs; Gruppe besiegt als Menü mit Laden.
 
-Offen: Zahl der Plätze im Original; Format und Ort der Originalstände; wie das Original den Tod der Gruppe zeigt; wo es die Bilder des Abspanns hinlegt; ob das Intro jedes Mal läuft; Tastenbelegung der Linkshändermaus; ob `speichern_ueberall` ab Werk aus sein soll (wie das Original); Musik im Hauptmenü (keine gefunden, die Engine spielt keine).
+Offen: Zahl der Plätze im Original; Format und Ort der Originalstände; wie das Original den Tod der Gruppe zeigt; wo es die Bilder des Abspanns hinlegt; ob das Intro jedes Mal läuft; Tastenbelegung der Linkshändermaus; ob `save_anywhere` ab Werk aus sein soll (wie das Original); Musik im Hauptmenü (keine gefunden, die Engine spielt keine).
 
 ## Ausgelagerte Abschnitte
 

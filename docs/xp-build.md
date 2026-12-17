@@ -41,7 +41,7 @@ Abhängigkeiten nur von oben nach unten: `app` → `game` → `scene`, `world`, 
 | Ort | Inhalt |
 |---|---|
 | `engine/core/` | `bytes.h` (ByteView, ByteReader), `file` (lesen, schreiben, MappedFile), `rnc` (RNC ProPack), `log` |
-| `engine/assets/` | `game_data` (Spielverzeichnis, Dateisuche, Raumliste), `image` (Palette, RAW), `room_pak` (PAK), `room_data` (Verdeckung, Geometrie, Kamera, Farbwürfel; `docs/module-room.md`), `sprite_sheet` (SPR), `dialog` (ENG), `model` (CHR), `animation` (ANM/AN2; `docs/module-figuren.md`), `script` (SCT; `docs/module-script.md`) |
+| `engine/assets/` | `game_data` (Spielverzeichnis, Dateisuche, Raumliste), `image` (Palette, RAW), `room_pak` (PAK), `room_data` (Verdeckung, Geometrie, Kamera, Farbwürfel; `docs/module-room.md`), `sprite_sheet` (SPR), `dialogue` (ENG), `model` (CHR), `animation` (ANM/AN2; `docs/module-figuren.md`), `script` (SCT; `docs/module-script.md`) |
 | `engine/gfx/` | `surface` (Bildspeicher, 8-Bit-Bild mit Palette zeichnen, BMP speichern), `rasterizer` (Dreiecke mit Z-Puffer und Textur), `math3d.h`, `model_draw` (Skelettlage, CHR zeichnen) |
 | `engine/platform/` | `window` (Win32-Fenster, Tasten, Maus, Ausgabe per GDI) |
 | `engine/world/` | Laufdaten, NavMesh mit Wegsuche, Mausklick auf den Boden, Ausgänge, Zonen- und Raumtabelle, Ankunftspunkte (`docs/module-navigation.md`) |
@@ -85,7 +85,7 @@ Breitbild und 4K:
 - Breitbild: Räume mit größerem Hintergrund als 640x480 (129 von 308 PAK, `docs/formate.md`) zeigen mehr vom Raum statt zu scrollen; schmalere Räume stehen mittig mit Rand (wählbar: Rand, leicht gezoomt). Die Hintergründe sind fest vorgerendert, mehr Bild als im PAK gibt es nicht.
 - Scharfe Figuren: 3D-Figuren werden in Ausgabeauflösung gerastert (Kamera skaliert), nur der Hintergrund und die Verdeckungsmasken werden hochskaliert. Filter für den Hintergrund wählbar (Pixel, glatt, eigener Kantenfilter); keine fremden Filter mit unpassender Lizenz.
 - Oberfläche an den Bildrändern verankert und ganzzahlig skaliert (Sprites 2x, 3x), Schriften ebenso.
-- Ausgabe: GDI reicht bis etwa 1080p; für 4K wahlweise Direct3D 9 (auf XP vorhanden) zum Hochskalieren und Anzeigen, GDI als Rückfall. Umgesetzt (`ausgabe=d3d9`, `docs/module-anzeige.md`): Direct3D 9 zeigt nur an und skaliert auf der Grafikkarte, gerechnet wird weiter in Software; Vorgabe bleibt GDI. Auf XP-Hardware ist 4K kaum zu erwarten, dieselbe Exe läuft aber auch auf aktuellen Windows-Rechnern.
+- Ausgabe: GDI reicht bis etwa 1080p; für 4K wahlweise Direct3D 9 (auf XP vorhanden) zum Hochskalieren und Anzeigen, GDI als Rückfall. Umgesetzt (`renderer=d3d9`, `docs/module-anzeige.md`): Direct3D 9 zeigt nur an und skaliert auf der Grafikkarte, gerechnet wird weiter in Software; Vorgabe bleibt GDI. Auf XP-Hardware ist 4K kaum zu erwarten, dieselbe Exe läuft aber auch auf aktuellen Windows-Rechnern.
 - Vorarbeit ab jetzt: Logik und Szene ohne feste 640x480, Sichtfenster und Ausgabeauflösung als Parameter.
 
 ### Meilenstein 10: Koop (Planskizze, erst ganz am Ende)

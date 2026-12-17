@@ -148,7 +148,7 @@ SILVER_TEST(launcher_covers_engine) {
     check(fresh.size() == 1 && fresh[0] == "-neuer-schalter" && !switch_covered(fresh[0]),
           "Gegenprobe: unbekannter Schalter gilt als nicht abgedeckt");
     check(ini_keys("else if (key == \"neuer_wert\") set_int(s.x, 0, 1);") == std::vector<std::string>{"neuer_wert"} &&
-              !ini_key_covered("neuer_wert", launcher) && !ini_key_covered("helligkeit", "kein Bedienelement"),
+              !ini_key_covered("neuer_wert", launcher) && !ini_key_covered("brightness", "kein Bedienelement"),
           "Gegenprobe: unbekannter Schlüssel und fehlendes Feld fallen auf");
 }
 

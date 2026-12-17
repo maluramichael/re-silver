@@ -16,19 +16,19 @@ Stand 09.12.2026. `re-silver-launcher.exe` (Quelle `launcher/`) ist das Fenster,
 | Reiter | Element | Wirkung |
 |---|---|---|
 | Game | Silver folder, Browse | `-data`, Prüfung wie im Setup (`check_game_dir`) |
-| Game | Skip the intro movies | `skipintro` in silver.ini (Vorgabe an) |
-| Game | Original mode | `originalmodus` in silver.ini: Speichern nur beim Chronisten, Startfilme laufen, klassische Steuerung; die eigenen Werte bleiben gespeichert (Karte 3520, `Settings::save_allowed`, `intro_skipped`, `modern_controls`). `-controls` und `-skipintro` auf der Kommandozeile gehen vor |
-| Game | Allow saving anywhere | `speichern_ueberall` |
+| Game | Skip the intro movies | `skip_intro` in silver.ini (Vorgabe an) |
+| Game | Original mode | `original_mode` in silver.ini: Speichern nur beim Chronisten, Startfilme laufen, klassische Steuerung; die eigenen Werte bleiben gespeichert (Karte 3520, `Settings::save_allowed`, `intro_skipped`, `modern_controls`). `-controls` und `-skipintro` auf der Kommandozeile gehen vor |
+| Game | Allow saving anywhere | `save_anywhere` |
 | Game | Energy bars, Auto weapon change, Pie menu closes, Left hand mouse, Dialogue, Brightness | die Optionen aus dem Handbuch S. 5 (silver.ini) |
 | Graphics | Window mode (Fenster, randlos, Vollbild mit Moduswechsel) | `fullscreen`, `fullscreen_exclusive` |
 | Graphics | Window size, whole-number scaling, blurred borders | `window_scale`, `integer_scaling`, `blur_borders` |
-| Graphics | Picture aspect (4:3, 16:9, 16:10) and sharp figures (off, automatic, 2x to 4x) | `seitenverhaeltnis`, `scharf` |
-| Graphics | Output (GDI, Direct3D 9) and scaling (sharp pixels, smooth: Direct3D 9 only) | `ausgabe`, `filter` |
-| Controls | Classic oder Modern | `steuerung` |
-| Controls | Menu key (Auswahlfeld: F4, F9 bis F12, Insert, Home, End, Pause) | `menuetaste` in silver.ini, Vorgabe F10: Taste des internen Menüs im Spiel (`docs/module-ablauf.md`, Abschnitt Internes Menü); Esc bleibt das Spielmenü des Originals. Die Liste ist genau die Menge, die das Menü selbst beim Binden annimmt, eine dort gebundene Taste geht also nie beim Speichern verloren |
+| Graphics | Picture aspect (4:3, 16:9, 16:10) and sharp figures (off, automatic, 2x to 4x) | `aspect`, `sharp` |
+| Graphics | Output (GDI, Direct3D 9) and scaling (sharp pixels, smooth: Direct3D 9 only) | `renderer`, `filter` |
+| Controls | Classic oder Modern | `controls` |
+| Controls | Menu key (Auswahlfeld: F4, F9 bis F12, Insert, Home, End, Pause) | `menu_key` in silver.ini, Vorgabe F10: Taste des internen Menüs im Spiel (`docs/module-ablauf.md`, Abschnitt Internes Menü); Esc bleibt das Spielmenü des Originals. Die Liste ist genau die Menge, die das Menü selbst beim Binden annimmt, eine dort gebundene Taste geht also nie beim Speichern verloren |
 | Sound | Effects, Music, Speech | Lautstärken 0 bis 100 |
 | Mods | Liste aller Ordner unter `mods\` neben der Exe, Haken je Mod, Move up/down, Reload | `mods\load_order.txt` (ein Ordner je Zeile, oben gewinnt, `# <ordner>` aus), geschrieben von "Save" und "Play" über `mods::save_load_order` (`engine/mods/mod_set.h`, Tests `mods_scan_and_save`, `mods_load_order_format`). Es gibt keine ini-Einstellung und keinen Schalter dafür, ein neuer Mod-Ordner erscheint in der Liste, ohne dass die Engine geändert wird. Gelesen werden `mod.ini` (Name, Version, Autor, Beschreibung) und die Konflikte (zwei angehakte Mods mit derselben Datei, wie sie die Engine beim Start berechnet, über `ModSet::build` mit den noch nicht gespeicherten Haken); Mods mit zu neuer `min_engine` oder `api` stehen rot als "Not loadable" mit dem Grund darunter ("needs Lua API 2 (this is 1)"). Im Original-Modus (Reiter Game) ist die Liste grau, die Knöpfe sind aus und ein Hinweis steht unter "Conflicts": die Engine lädt dann keine Mods (`docs/modding.md`) |
-| Developer | Developer tabs in the in-game menu | `entwicklerreiter` in silver.ini: der Reiter Dev im internen Menü (Kampfbot, Autopilot); nie im Original-Modus, auch mit Haken nicht |
+| Developer | Developer tabs in the in-game menu | `developer_tabs` in silver.ini: der Reiter Dev im internen Menü (Kampfbot, Autopilot); nie im Original-Modus, auch mit Haken nicht |
 | Developer | Haken | `-combat-bot`, `-autopilot`, `-mute`, `-background`, `-headless` |
 | Developer | Random seed | `-autopilot-seed`: Startwert des Zufalls für `-autopilot` und `-showcase` (Vorgabe 1), Einmal-Schalter |
 | Developer | Run from / to | `-autopilot-from <abschnitt>`, `-autopilot-to <abschnitt>`, `-autopilot-saves <ordner>`: nur für `-showcase`, der Lauf beginnt beim Spielstand des Abschnitts davor und hört nach `to` auf (`docs/durchspielen.md`), Einmal-Schalter |

@@ -169,9 +169,9 @@ SILVER_TEST(shell_transitions) {
     f.saved();
     expect(f, State::Playing, "", "Chronist: nach dem Speichern weiter");
     const bool allowed = f.save_allowed();
-    f.set_save_allowed(false);  // speichern_ueberall=nein: nur noch beim Chronisten
+    f.set_save_allowed(false);  // save_anywhere=no: nur noch beim Chronisten
     f.open_chronicler_save();
-    expect(f, State::GameSave, "", "Chronist: Speichern-Seite auch ohne speichern_ueberall");
+    expect(f, State::GameSave, "", "Chronist: Speichern-Seite auch ohne save_anywhere");
     f.back();
     f.set_save_allowed(allowed);
 

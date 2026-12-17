@@ -55,9 +55,11 @@ struct KeyBindings {
     void assign(KeyAction a, int key);
 };
 
-// Beschriftung der Aktion im Menü (deutsch, eigene Wahl) und Schlüssel in silver.ini ("taste_<name>").
+// Beschriftung der Aktion im Menü (deutsch, eigene Wahl) und Schlüssel in silver.ini ("key_<name>", bis 0.12.2
+// "taste_<name>").
 std::string action_label(KeyAction a);
 std::string action_ini_name(KeyAction a);
+std::string action_old_ini_name(KeyAction a);
 // Name einer Taste: Buchstaben, Ziffern, F1 bis F12, Leertaste, Pfeile, Tab usw. Leer, wenn die Taste keinen Namen hat.
 std::string binding_key_name(int vk);
 // Umkehrung ohne Beachtung der Groß- und Kleinschreibung; 0 für unbekannt.

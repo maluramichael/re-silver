@@ -511,7 +511,7 @@ int run_game() {
         open_page(saving ? ui::SaveLoadPage::Mode::Save : ui::SaveLoadPage::Mode::Load);
     };
     // Beim Chronisten (Skriptfunktion 302): Seite "Speichern", danach zurück ins Spiel. Gilt auch ohne
-    // speichern_ueberall.
+    // save_anywhere.
     auto chronicler_save = [&](const InputFrame& in) {
         capture_preview(in);
         flow.open_chronicler_save();

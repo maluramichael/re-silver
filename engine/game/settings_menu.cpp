@@ -13,29 +13,29 @@ using re::menu::Entry;
 using re::menu::Kind;
 using re::menu::Menu;
 
-constexpr const char* kDialogueNames[] = {"text", "sprache", "beides"};
-constexpr const char* kControlNames[] = {"klassisch", "modern"};
+constexpr const char* kDialogueNames[] = {"text", "speech", "both"};
+constexpr const char* kControlNames[] = {"classic", "modern"};
 
 constexpr int kVolumeStep = 10;
 constexpr int kBrightnessStep = 5;
 
 // Reihenfolge: je Reiter von oben nach unten.
 constexpr Entry kEntries[] = {
-    {"energy_always", "Game", Kind::Toggle, "optionen", "energieanzeige_immer", 1},
-    {"auto_weapon", "Game", Kind::Toggle, "optionen", "waffenwechsel_automatisch", 1},
-    {"menu_auto_close", "Game", Kind::Toggle, "optionen", "menue_auto_schliessen", 0},
-    {"dialogue", "Game", Kind::Choice, "optionen", "dialog", 1, 0, 2, 1, kDialogueNames},
-    {"left_hand_mouse", "Game", Kind::Toggle, "optionen", "linkshaender_maus", 0},
-    {"control_scheme", "Game", Kind::Choice, "steuerung", "steuerung", 0, 0, 1, 1, kControlNames},
-    {"save_anywhere", "Game", Kind::Toggle, "ablauf", "speichern_ueberall", 1},
-    {"brightness", "Graphics", Kind::Number, "optionen", "helligkeit", 50, 0, 100, kBrightnessStep},
-    {"fullscreen", "Graphics", Kind::Toggle, "anzeige", "vollbild", 0},
-    {"integer_scaling", "Graphics", Kind::Toggle, "anzeige", "skalierung", 1},
-    {"blur_borders", "Graphics", Kind::Toggle, "anzeige", "raender", 1},
-    {"sfx_volume", "Sound", Kind::Number, "ton", "lautstaerke_effekte", 100, 0, 100, kVolumeStep},
-    {"music_volume", "Sound", Kind::Number, "ton", "lautstaerke_musik", 100, 0, 100, kVolumeStep},
-    {"speech_volume", "Sound", Kind::Number, "ton", "lautstaerke_sprache", 100, 0, 100, kVolumeStep},
-    {"menu_key", "Controls", Kind::Key, "steuerung", "menuetaste", kDefaultMenuKey},
+    {"energy_always", "Game", Kind::Toggle, "options", "energy_bar_always", 1},
+    {"auto_weapon", "Game", Kind::Toggle, "options", "auto_weapon_change", 1},
+    {"menu_auto_close", "Game", Kind::Toggle, "options", "menu_auto_close", 0},
+    {"dialogue", "Game", Kind::Choice, "options", "dialogue", 1, 0, 2, 1, kDialogueNames},
+    {"left_hand_mouse", "Game", Kind::Toggle, "options", "left_handed_mouse", 0},
+    {"control_scheme", "Game", Kind::Choice, "controls", "controls", 0, 0, 1, 1, kControlNames},
+    {"save_anywhere", "Game", Kind::Toggle, "flow", "save_anywhere", 1},
+    {"brightness", "Graphics", Kind::Number, "options", "brightness", 50, 0, 100, kBrightnessStep},
+    {"fullscreen", "Graphics", Kind::Toggle, "display", "window", 0},
+    {"integer_scaling", "Graphics", Kind::Toggle, "display", "integer_scale", 1},
+    {"blur_borders", "Graphics", Kind::Toggle, "display", "borders", 1},
+    {"sfx_volume", "Sound", Kind::Number, "sound", "sfx_volume", 100, 0, 100, kVolumeStep},
+    {"music_volume", "Sound", Kind::Number, "sound", "music_volume", 100, 0, 100, kVolumeStep},
+    {"speech_volume", "Sound", Kind::Number, "sound", "speech_volume", 100, 0, 100, kVolumeStep},
+    {"menu_key", "Controls", Kind::Key, "controls", "menu_key", kDefaultMenuKey},
     {"load_game", "Saves", Kind::Action},
     {"save_game", "Saves", Kind::Action},
     // Entwicklerzeilen: nur Funktionen, die die Engine schon hat (GameView::set_combat_bot, set_autopilot).
@@ -56,11 +56,11 @@ constexpr Label kLabels[] = {
     {"menu_auto_close", "Pie menu closes"},
     {"dialogue", "Dialogue"},
     {"text", "Text"},
-    {"sprache", "Speech"},
-    {"beides", "Text and speech"},
+    {"speech", "Speech"},
+    {"both", "Text and speech"},
     {"left_hand_mouse", "Left hand mouse"},
     {"control_scheme", "Control scheme"},
-    {"klassisch", "Classic"},
+    {"classic", "Classic"},
     {"modern", "Modern"},
     {"save_anywhere", "Save anywhere"},
     {"brightness", "Brightness"},

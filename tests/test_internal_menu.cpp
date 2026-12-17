@@ -252,7 +252,7 @@ SILVER_TEST(menu_not_allowed) {
 SILVER_TEST(menu_key_ini) {
     const Settings def;
     check(def.menu_key == kF10 && key_name(kF10) == "F10", "Vorgabe F10");
-    check(format_settings(def).find("menuetaste=F10\r\n") != std::string::npos, "silver.ini nennt die Taste mit Namen");
+    check(format_settings(def).find("menu_key=F10\r\n") != std::string::npos, "silver.ini nennt die Taste mit Namen");
     std::string broken;
     for (const int vk : menu_key_choices()) {
         Settings s;
@@ -277,7 +277,7 @@ SILVER_TEST(menu_key_ini) {
     Settings dev;
     dev.developer_tabs = true;
     check(!Settings().developer_tabs && parse_settings(format_settings(dev)).developer_tabs &&
-              format_settings(dev).find("entwicklerreiter=ja\r\n") != std::string::npos,
+              format_settings(dev).find("developer_tabs=yes\r\n") != std::string::npos,
           "Haken für die Entwicklerreiter: Vorgabe aus, steht in silver.ini");
 }
 

@@ -56,7 +56,7 @@ public:
 
     // ---- Anzeige ----
     // Größter ganzzahliger Faktor, mit dem ein Fenster für src_w x src_h samt Rahmen auf die Arbeitsfläche passt
-    // (mindestens 1). Für fenster_faktor=0 (automatisch).
+    // (mindestens 1). Für window_scale=0 (automatisch).
     static int fitting_scale(int src_w, int src_h);
     void set_mode(WindowMode m);
     // Größe des Bildes, das present zeigen wird (vor dem ersten present; danach gilt das zuletzt gezeigte). Das

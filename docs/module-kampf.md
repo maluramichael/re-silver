@@ -203,7 +203,7 @@ Zahlen (eigene Wahl, das Handbuch nennt keine): Schwung ab 24 Pixel Mausweg, Spe
 
 ### Modern (Meilenstein 9, erste Fassung)
 
-`silver.exe -game -controls modern`, im Spielablauf `steuerung=modern` in silver.ini. W/A/S/D bewegt relativ zur Raumkamera (Achsen `right` und `forward` aus PAK-Abschnitt 5 in die Bodenebene gelegt, `Command::MoveDir`, Gleiten über `NavMesh::slide`), Umschalt rennt; Hineinlaufen in eine Ausgangsschwelle (90 Einheiten) geht hinaus. Aktionstasten mit automatischem Ziel (nächster Feind im Kegel ±70 Grad bis 700, T wechselt): J Schlag, U Schwung links, O Schwung rechts, I Ausfall, K Rückhand, L Spezial, Leertaste Ausweichen, E halten Schild, F Fernkampf. Maus und Tasten des klassischen Schemas bleiben nutzbar. Belegung eigene Wahl, frei änderbar erst mit dem Optionsmenü (Meilenstein 9). Test `combat_input_modern`: W bewegt David im Bild nach oben, J trifft den Grunt im Blickkegel.
+`silver.exe -game -controls modern`, im Spielablauf `controls=modern` in silver.ini. W/A/S/D bewegt relativ zur Raumkamera (Achsen `right` und `forward` aus PAK-Abschnitt 5 in die Bodenebene gelegt, `Command::MoveDir`, Gleiten über `NavMesh::slide`), Umschalt rennt; Hineinlaufen in eine Ausgangsschwelle (90 Einheiten) geht hinaus. Aktionstasten mit automatischem Ziel (nächster Feind im Kegel ±70 Grad bis 700, T wechselt): J Schlag, U Schwung links, O Schwung rechts, I Ausfall, K Rückhand, L Spezial, Leertaste Ausweichen, E halten Schild, F Fernkampf. Maus und Tasten des klassischen Schemas bleiben nutzbar. Belegung eigene Wahl, frei änderbar erst mit dem Optionsmenü (Meilenstein 9). Test `combat_input_modern`: W bewegt David im Bild nach oben, J trifft den Grunt im Blickkegel.
 
 ### Eingabesystem
 
@@ -243,7 +243,7 @@ Belegt im Test `savegame_combat_midfight`: in gno/boilarea zwei Grunts mit KI, D
 
 ## Spielablauf (`GameView`)
 
-Das echte Spiel (`-shell`, `app/game_shell.cpp` über `GameView` in `app/game_view.cpp`) hat jetzt dieselben Kampfteile wie `-game`: Lebensbalken über Gegnern (`draw_combat_overlay`), Schwertzeiger über Gegnern (`Hover::Kind::Enemy`), Steuerschema aus den Einstellungen (`steuerung=klassisch|modern` in silver.ini, `Settings::controls`, `docs/module-ablauf.md`; `-controls` überschreibt) mit `ClassicInput` oder `ModernInput` und passendem `MagicInput`, gehaltene Tasten (`InputFrame::key_down`) für W/A/S/D, Tod der Gruppe nach Game Over (siehe Tod), Autopilot mit `-combat-bot`.
+Das echte Spiel (`-shell`, `app/game_shell.cpp` über `GameView` in `app/game_view.cpp`) hat jetzt dieselben Kampfteile wie `-game`: Lebensbalken über Gegnern (`draw_combat_overlay`), Schwertzeiger über Gegnern (`Hover::Kind::Enemy`), Steuerschema aus den Einstellungen (`controls=classic|modern` in silver.ini, `Settings::controls`, `docs/module-ablauf.md`; `-controls` überschreibt) mit `ClassicInput` oder `ModernInput` und passendem `MagicInput`, gehaltene Tasten (`InputFrame::key_down`) für W/A/S/D, Tod der Gruppe nach Game Over (siehe Tod), Autopilot mit `-combat-bot`.
 
 ## Bildbelege
 
