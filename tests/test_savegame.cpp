@@ -383,7 +383,7 @@ SILVER_TEST(settings_key_bindings) {
 
 SILVER_TEST(settings_ini) {
     Settings s;
-    check(s.dialogue == Settings::Dialogue::Both && s.subtitles() && s.speech(), "Vorgaben: Text und Sprache");
+    check(s.dialogue == Settings::Dialogue::Speech && !s.subtitles() && s.speech(), "Vorgabe: Sprache wie im Original");
     s.brightness = 70;
     s.menu_auto_close = true;
     s.energy_always = false;

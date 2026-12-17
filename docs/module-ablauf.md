@@ -135,14 +135,14 @@ Handbuch S. 5: alle Einstellungen werden automatisch gespeichert; die Engine sch
 | `menue_auto_schliessen` | ja/nein | MENU_SET (Kreismenü, noch ohne Wirkung) |
 | `energieanzeige_immer` | ja/nein | ENERGY: Immer/Kampf, wirkt auf die Leiste |
 | `waffenwechsel_automatisch` | ja/nein | AUTO_RAN (noch ohne Wirkung) |
-| `dialog` | text, sprache, beides | DIALOGUE; `Settings::subtitles()` und `speech()` für den Dialog-Baustein |
+| `dialog` | text, sprache, beides | DIALOGUE, Vorgabe sprache wie in der Exe (`.data` 0x6c8078 = COM_SPE); Hinweise und Zeilen mit Ja/Nein, Gefährtenwahl oder Händler zeigen immer Text; `Settings::subtitles()` und `speech()` für den Dialog-Baustein |
 | `linkshaender_maus` | ja/nein | LFTMOUSE: tauscht die Maustasten; die andere Tastenbelegung (Handbuch S. 14, Spalte "Left Hand Keys") ist offen |
 | `lautstaerke_effekte`, `_musik`, `_sprache` | 0 bis 100 | SFX_VOL, MUS_VOL, SPEC_VOL; an die Kategorien des Mischers, quadratisch (eigene Wahl), 0 ist aus |
 | `intro` | ja/nein | eigene: Logo und Intro beim Start |
 | `speichern_ueberall` | ja/nein | eigene: Speichern im Spielmenü statt nur beim Chronisten |
-| `steuerung` | klassisch, modern | auch im Optionsmenü unter Einstellungen (Zeile "Steuerung"); wirkt im Spiel (`GameView::set_modern_controls`): klassisch `ClassicInput` mit Strg-Gesten und Magie per Strg plus Klick, modern `ModernInput` (W/A/S/D, Aktionstasten, `docs/module-kampf.md`) und Magie auf 1 bis 8, Q, E; `-controls classic|modern` überschreibt; noch nicht im Optionsmenü |
+| `steuerung` | klassisch, modern | auch im Optionsmenü unter Einstellungen (Zeile "Steuerung"); wirkt im Spiel (`GameView::set_modern_controls`): klassisch `ClassicInput` mit Strg-Gesten und Magie per Strg plus Klick, modern `ModernInput` (W/A/S/D, Aktionstasten, `docs/module-kampf.md`) und Magie auf 1 bis 8, Q, E; `-controls classic|modern` überschreibt |
 | `menuetaste` | Name: F4, F9 bis F12, Insert, Home, End, Pause; Vorgabe `F10` (F1 bis F3 und F5 bis F8 gehören im klassischen Schema dem Spiel, belegt in `engine/game/magic_input.cpp` und `combat_input.cpp`) | Taste des internen Menüs (unten), `game/key_names.h`; einstellbar im Menü selbst und im Launcher |
-| `taste_held1` bis `taste_schild` (18 Stück: `held1`..`held3`, `alle`, `naechster_held`, `vorwaerts`, `rueckwaerts`, `links`, `rechts`, `schlag`, `schwung_links`, `schwung_rechts`, `ausfall`, `rueckhand`, `spezial`, `fernkampf`, `ausweichen`, `schild`) | Tastenname (A, 5, F6, Space, Tab, Up ...) oder `keine` | Tastenbelegung, Optionen > Tastatur konfigurieren (Karte #3386); Vorgabe sind die bisher festen Tasten, `engine/game/key_bindings.cpp`. Die Tasten F1 bis F8 für Zauber und Waffen bleiben fest |
+| `taste_held1` bis `taste_schild` (29 Aktionen, Namen in `engine/game/key_bindings.cpp`) | Tastenname (A, 5, F6, Space, Tab, Up ...) oder `keine` | Tastenbelegung, Optionen > Tastatur konfigurieren (Karte #3386); Vorgabe sind die bisher festen Tasten, `engine/game/key_bindings.cpp`. Zauber auf F1 bis F3 und Schusszahl auf F5 bis F8 sind belegbar |
 | `entwicklerreiter` | ja/nein, Vorgabe nein | Reiter Dev im internen Menü, nur mit Haken im Launcher und nie im Original-Modus (`Settings::menu_developer`) |
 | `fenster_faktor`, `vollbild`, `aufloesung` (z. B. 1920x1080), `seitenverhaeltnis` (4:3, 16:9, 16:10), `filter` (pixel, glatt, kanten) | | vorbereitet für Meilenstein 9; heute wirkt nur `fenster_faktor` |
 

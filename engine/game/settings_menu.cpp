@@ -24,7 +24,7 @@ constexpr Entry kEntries[] = {
     {"energy_always", "Game", Kind::Toggle, "optionen", "energieanzeige_immer", 1},
     {"auto_weapon", "Game", Kind::Toggle, "optionen", "waffenwechsel_automatisch", 1},
     {"menu_auto_close", "Game", Kind::Toggle, "optionen", "menue_auto_schliessen", 0},
-    {"dialogue", "Game", Kind::Choice, "optionen", "dialog", 2, 0, 2, 1, kDialogueNames},
+    {"dialogue", "Game", Kind::Choice, "optionen", "dialog", 1, 0, 2, 1, kDialogueNames},
     {"left_hand_mouse", "Game", Kind::Toggle, "optionen", "linkshaender_maus", 0},
     {"control_scheme", "Game", Kind::Choice, "steuerung", "steuerung", 0, 0, 1, 1, kControlNames},
     {"save_anywhere", "Game", Kind::Toggle, "ablauf", "speichern_ueberall", 1},

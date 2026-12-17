@@ -30,7 +30,7 @@ struct Settings {
     bool menu_auto_close = false;                                   // MENU_SET
     bool energy_always = true;                                      // ENERGY: Immer / Kampf
     bool auto_change_weapons = true;                                // AUTO_RAN
-    Dialogue dialogue = Dialogue::Both;                             // DIALOGUE: Untertitel = Text oder beides
+    Dialogue dialogue = Dialogue::Speech;                           // DIALOGUE, Vorgabe wie in der Exe (0x6c8078)
     bool left_hand_mouse = false;                                   // LFTMOUSE: Maustasten getauscht
     int sfx_volume = 100, music_volume = 100, speech_volume = 100;  // 0..100, ganz links = aus (Handbuch S. 5)
 

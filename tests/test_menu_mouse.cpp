@@ -206,14 +206,14 @@ SILVER_TEST_DATA(menu_mouse_click_rows) {
               "Klick auf Zeile " + std::to_string(n) + " wählt und schaltet sie");
     }
     const Settings& s = rig.settings;
-    check(!s.energy_always && !s.auto_change_weapons && s.menu_auto_close && s.dialogue == Settings::Dialogue::Text &&
+    check(!s.energy_always && !s.auto_change_weapons && s.menu_auto_close && s.dialogue == Settings::Dialogue::Both &&
               s.left_hand_mouse && s.controls == Settings::ControlScheme::Modern && !s.save_anywhere,
           "jede der sieben Zeilen hat auf ihren Klick reagiert (Schalter umgelegt, Auswahlen weiter)");
     rig.click(rig.row(3));
-    check(s.dialogue == Settings::Dialogue::Speech, "Auswahl: Klick schaltet weiter");
+    check(s.dialogue == Settings::Dialogue::Text, "Auswahl: Klick schaltet weiter");
     rig.click(rig.row(3));
     rig.click(rig.row(3));
-    check(s.dialogue == Settings::Dialogue::Text, "Auswahl: ringsum");
+    check(s.dialogue == Settings::Dialogue::Both, "Auswahl: ringsum");
 
     rig.to_tab(1);  // Graphics: Helligkeit, Zahl in Fünferschritten
     check(rig.menu.tab() == 1 && rig.menu.row() == 0, "Reiter Graphics, erste Zeile");

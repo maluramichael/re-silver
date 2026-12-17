@@ -120,7 +120,9 @@ bool GameDialogView::update(const ui::UiInput& in, const GameSession& g, std::ve
 
 bool GameDialogView::shows_text(const GameSession& g) const {
     const DialogRunner& d = g.dialog();
-    return subtitles_ || d.phase() != DialogPhase::Line || d.speech_ticks() <= 0 || d.hint();  // Hinweis: immer Text
+    // Immer Text: Hinweise und Zeilen mit Ja/Nein, Gefährtenwahl oder Händler dahinter (Exe: $+?).
+    return subtitles_ || d.phase() != DialogPhase::Line || d.speech_ticks() <= 0 || d.hint() ||
+           (d.line() && d.line()->prompt);
 }
 
 void GameDialogView::draw(Surface& s, const GameSession& g) const {

@@ -20,7 +20,7 @@ struct MenuSettings {
     bool menu_auto_close = false;                                   // MENU_SET
     bool energy_always = true;                                      // ENERGY: ALWAYS oder BATTLES
     bool auto_change_weapons = true;                                // AUTO_RAN
-    int dialogue = 2;                                               // DIALOGUE: 0 COM_TEXT, 1 COM_SPE, 2 COM_D&S
+    int dialogue = 1;                                               // DIALOGUE: 0 COM_TEXT, 1 COM_SPE, 2 COM_D&S
     bool left_hand_mouse = false;                                   // LFTMOUSE
     int sfx_volume = 100, music_volume = 100, speech_volume = 100;  // SFX_VOL, MUS_VOL, SPEC_VOL; ganz links = aus
     std::vector<int> keys;  // Tastenbelegung (Virtual-Key-Codes) in der Reihenfolge von MainMenu::set_key_rows
