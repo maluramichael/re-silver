@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -60,8 +61,13 @@ struct Settings {
     Filter filter = Filter::Pixel;       // vorbereitet
     // Szene in Ausgabeauflösung: Faktor 1 (aus) bis 4. Figuren, Boden und Schatten werden mit dem Faktor gerastert
     // statt vergrößert (GameView::draw_sharp), der Hintergrund bleibt das vorgerenderte Bild. Im Original-Modus aus.
+    // 0 = automatisch: der Faktor folgt der Fensterhöhe (sharp_factor(client_height)).
     int sharp = 1;
-    int sharp_factor() const { return original_mode ? 1 : sharp; }
+    int sharp_factor(int client_height = 480) const {
+        if (original_mode) return 1;
+        if (sharp > 0) return sharp;
+        return std::clamp((client_height + 240) / 480, 1, 4);  // gerundet auf ein Vielfaches von 480
+    }
 
     // Was wirklich gilt: im Original-Modus Speichern nur beim Chronisten, Startfilme, klassische Steuerung.
     bool save_allowed() const { return save_anywhere && !original_mode; }

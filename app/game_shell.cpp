@@ -83,7 +83,7 @@ struct Options {
     bool combat_bot = false;   // -combat-bot: Autopilot im Spiel (app/game_combat.h), für Bildbelege
     bool magic_modern = false;
     std::string controls;  // -controls classic|modern: überschreibt "steuerung" aus silver.ini
-    int sharp = 0;         // -sharp 2..4: überschreibt "scharf" aus silver.ini (Szene in Ausgabeauflösung)
+    int sharp = 0;         // -sharp 2..4|auto: überschreibt "scharf" aus silver.ini (Szene in Ausgabeauflösung)
 };
 
 // Ohne -data: neben der Exe, sonst launcher.ini oder GOG (setup/game_check.h, Karte 4030). macOS: neben dem Programm.
@@ -160,9 +160,10 @@ Options parse_options() {
             o.autopilot = true;
         else if (a == "-autopilot-seed")
             o.seed = uint32_t(std::strtoul(next().c_str(), nullptr, 10));
-        else if (a == "-sharp")
-            o.sharp = std::atoi(next().c_str());
-        else if (a == "-controls")
+        else if (a == "-sharp") {
+            const std::string v = next();
+            o.sharp = v == "auto" ? -1 : std::atoi(v.c_str());
+        } else if (a == "-controls")
             o.controls = next();
         else if (a == "-background")
             continue;  // wirkt über SILVER_BACKGROUND (app/main.cpp)
@@ -293,7 +294,7 @@ int run_game() {
     const bool persist = opt.ini_given || (!opt.direct && !background_mode());
     Settings settings = persist ? load_settings(opt.ini, &warnings) : Settings();
     for (const std::string& w : warnings) log_line("%s: %s", opt.ini.c_str(), w.c_str());
-    if (opt.sharp >= 2 && opt.sharp <= 4) settings.sharp = opt.sharp;
+    if ((opt.sharp >= 2 && opt.sharp <= 4) || opt.sharp == -1) settings.sharp = std::max(opt.sharp, 0);
     if (opt.controls == "modern")
         settings.controls = Settings::ControlScheme::Modern;
     else if (opt.controls == "classic")
@@ -454,7 +455,7 @@ int run_game() {
     };
     // Faktor, in dem die Szene gerastert wird (Settings::sharp): nur im laufenden Spiel ohne internes Menü.
     auto sharp_factor = [&]() {
-        return game && flow.state() == State::Playing && !imenu.is_open() ? settings.sharp_factor() : 1;
+        return game && flow.state() == State::Playing && !imenu.is_open() ? settings.sharp_factor(win.height()) : 1;
     };
     auto settings_changed = [&](const ui::MenuSettings& m) {
         from_menu(settings, m);

@@ -232,6 +232,8 @@ Settings parse_settings(const std::string& text, std::vector<std::string>* warni
             const std::string l = lower(val);
             if (l == "aus")
                 s.sharp = 1;
+            else if (l == "auto")
+                s.sharp = 0;
             else if (l == "2" || l == "3" || l == "4")
                 s.sharp = l[0] - '0';
             else
@@ -313,7 +315,11 @@ std::string format_settings(const Settings& s) {
     o << "seitenverhaeltnis=" << aspect_name(s.aspect) << "\r\n";
     o << "; scharf=aus|2|3|4: Figuren in 2- bis 4-facher Auflösung rastern statt vergrößern (nie im "
          "Original-Modus)\r\n";
-    o << "scharf=" << (s.sharp > 1 ? std::to_string(s.sharp) : std::string("aus")) << "\r\n";
+    o << "scharf="
+      << (s.sharp == 0  ? std::string("auto")
+          : s.sharp > 1 ? std::to_string(s.sharp)
+                        : std::string("aus"))
+      << "\r\n";
     o << "filter=" << filter_name(s.filter) << "\r\n";
     return o.str();
 }

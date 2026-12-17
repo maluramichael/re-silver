@@ -36,8 +36,14 @@ SILVER_TEST(wide_camera_play) {
     std::vector<std::string> warnings;
     check(parse_settings("scharf=2\n", &warnings).sharp == 2 && warnings.empty(), "scharf=2 gelesen");
     check(parse_settings("scharf=7\n", &warnings).sharp == 1 && !warnings.empty(), "scharf=7: Warnung, Vorgabe bleibt");
+    sharp.sharp = 0;
+    check(parse_settings(format_settings(sharp)).sharp == 0 && parse_settings("scharf=auto\n").sharp == 0,
+          "scharf=auto gespeichert und gelesen");
+    check(sharp.sharp_factor(480) == 1 && sharp.sharp_factor(720) == 2 && sharp.sharp_factor(1080) == 2 &&
+              sharp.sharp_factor(1440) == 3 && sharp.sharp_factor(2160) == 4 && sharp.sharp_factor(4320) == 4,
+          "auto: Fensterhöhe geteilt durch 480, gerundet, 1 bis 4");
     sharp.original_mode = true;
-    check(sharp.sharp_factor() == 1, "Original-Modus: nie scharf");
+    check(sharp.sharp_factor(2160) == 1, "Original-Modus: nie scharf, auch nicht automatisch");
 }
 
 SILVER_TEST(wide_camera) {

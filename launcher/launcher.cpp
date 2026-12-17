@@ -228,9 +228,9 @@ void build_controls() {
     combo(1, IDC_ASPECT, 120, 130, 300,
           {L"4:3 (original)", L"16:9: wide rooms show more", L"16:10: wide rooms show more"});
     label(1, L"Sharp figures:", 12, 166, 100);
-    combo(
-        1, IDC_SHARP, 120, 162, 300,
-        {L"Off", L"2x: render characters at double resolution", L"3x: triple resolution", L"4x: quadruple resolution"});
+    combo(1, IDC_SHARP, 120, 162, 300,
+          {L"Off", L"Automatic: follows the window height", L"2x: render characters at double resolution",
+           L"3x: triple resolution", L"4x: quadruple resolution"});
     label(1, L"Alt+Enter switches window and fullscreen in the game and is saved.", 12, 198, 470);
     // Reiter 2: Steuerung
     label(2, L"Controls:", 12, 16, 100);
@@ -317,7 +317,7 @@ void settings_to_controls() {
     combo_set(IDC_SCALE, s.window_scale < 0 ? 0 : s.window_scale > 4 ? 4 : s.window_scale);
     set_check(IDC_INTEGER, s.integer_scaling);
     combo_set(IDC_ASPECT, int(s.aspect));
-    combo_set(IDC_SHARP, s.sharp > 1 ? s.sharp - 1 : 0);
+    combo_set(IDC_SHARP, s.sharp == 0 ? 1 : s.sharp > 1 ? s.sharp : 0);
     set_check(IDC_BLUR, s.blur_borders);
     slider_set(IDC_SFX, s.sfx_volume);
     slider_set(IDC_MUSIC, s.music_volume);
@@ -345,7 +345,8 @@ void controls_to_settings() {
     s.window_scale = std::max(0, combo_sel(IDC_SCALE));
     s.integer_scaling = checked(IDC_INTEGER);
     s.aspect = Settings::Aspect(std::max(0, combo_sel(IDC_ASPECT)));
-    s.sharp = std::max(0, combo_sel(IDC_SHARP)) + 1;
+    const int sharp_sel = std::max(0, combo_sel(IDC_SHARP));
+    s.sharp = sharp_sel == 0 ? 1 : sharp_sel == 1 ? 0 : sharp_sel;
     s.blur_borders = checked(IDC_BLUR);
     s.sfx_volume = slider(IDC_SFX);
     s.music_volume = slider(IDC_MUSIC);
