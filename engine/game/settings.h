@@ -58,6 +58,10 @@ struct Settings {
     }
     Aspect aspect = Aspect::Classic4x3;  // Spielansicht: breite Räume zeigen mehr (view_max_width)
     Filter filter = Filter::Pixel;       // vorbereitet
+    // Szene in Ausgabeauflösung: Faktor 1 (aus) bis 4. Figuren, Boden und Schatten werden mit dem Faktor gerastert
+    // statt vergrößert (GameView::draw_sharp), der Hintergrund bleibt das vorgerenderte Bild. Im Original-Modus aus.
+    int sharp = 1;
+    int sharp_factor() const { return original_mode ? 1 : sharp; }
 
     // Was wirklich gilt: im Original-Modus Speichern nur beim Chronisten, Startfilme, klassische Steuerung.
     bool save_allowed() const { return save_anywhere && !original_mode; }

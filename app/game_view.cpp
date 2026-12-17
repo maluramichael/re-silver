@@ -101,7 +101,9 @@ public:
     }
 
     // Für draw_hd: dieselbe Szene zusätzlich vergrößert nach hd, und s ohne Effekte und Oberfläche nach plain.
-    void set_targets(Surface* hd, Surface* plain) { hd_ = hd, plain_ = plain; }
+    void set_targets(Surface* hd, Surface* plain) { hd_ = hd, plain_ = plain, hd_drawn_ = false; }
+    // Hat draw die Szene nach hd gezeichnet? (Nicht bei Weltkarte und ohne Raum.)
+    bool hd_drawn() const { return hd_drawn_; }
 
     void draw(Surface& s, const GameSession& g, GameItemsUi* items = nullptr) {
         advance(g);
@@ -145,6 +147,7 @@ public:
         if (hd_) {
             scene_->draw(*hd_, g.scroll_x(), g.scroll_y(), list, opt, float(hd_->width()) / float(s.width()));
             *plain_ = s;
+            hd_drawn_ = true;
         }
         magic_.draw(s, *scene_, g);
     }
@@ -152,6 +155,7 @@ public:
 private:
     Surface* hd_ = nullptr;
     Surface* plain_ = nullptr;
+    bool hd_drawn_ = false;
 
     void sync(const GameSession& g) {
         if (scene_ && room_ == g.room().name && changes_ == g.room_changes()) return;
@@ -672,6 +676,22 @@ void draw_anchored(Surface& s, const Draw& draw) {
     copy(true);
 }
 
+// Effekte und Oberfläche: was sich von der reinen Szene (plain) unterscheidet, vergrößert über hd (ganzzahlig, ohne
+// Filter). Ist plain leer (schwarz), kommt das ganze Bild low hinein.
+void merge_changed(Surface& hd, const Surface& low, const Surface& plain) {
+    std::vector<int> columns;
+    columns.reserve(size_t(hd.width()));
+    for (int column = 0; column < hd.width(); ++column) columns.push_back(column * low.width() / hd.width());
+    for (int y = 0; y < hd.height(); ++y) {
+        const size_t row = size_t(y * low.height() / hd.height()) * low.width();
+        if (std::equal(low.pixels() + row, low.pixels() + row + low.width(), plain.pixels() + row)) continue;
+        for (int column = 0; column < hd.width(); ++column) {
+            const size_t i = row + size_t(columns[size_t(column)]);
+            if (low.pixels()[i] != plain.pixels()[i]) hd.pixels()[size_t(y) * hd.width() + column] = low.pixels()[i];
+        }
+    }
+}
+
 }  // namespace
 
 void GameView::draw(Surface& s, const InputFrame& in, bool overlay) {
@@ -737,19 +757,24 @@ int GameView::draw_hd(Surface& hd, const InputFrame& in) {
     draw(low, in);
     m.renderer->set_targets(nullptr, nullptr);
     g.swap_view(view, sx, sy);
-    // Effekte und Oberfläche: was sich von der reinen Szene unterscheidet, vergrößert darüber.
-    std::vector<int> columns;
-    columns.reserve(size_t(hd.width()));
-    for (int column = 0; column < hd.width(); ++column) columns.push_back(column * low.width() / hd.width());
-    for (int y = 0; y < hd.height(); ++y) {
-        const size_t row = size_t(y * low.height() / hd.height()) * low.width();
-        if (std::equal(low.pixels() + row, low.pixels() + row + low.width(), plain.pixels() + row)) continue;
-        for (int column = 0; column < hd.width(); ++column) {
-            const size_t i = row + size_t(columns[size_t(column)]);
-            if (low.pixels()[i] != plain.pixels()[i]) hd.pixels()[size_t(y) * hd.width() + column] = low.pixels()[i];
-        }
-    }
+    merge_changed(hd, low, plain);
     return size.width;
+}
+
+void GameView::draw_sharp(Surface& hd, int factor, const InputFrame& in) {
+    const Impl& m = *impl_;
+    const int w = hd.width() / factor, h = hd.height() / factor;
+    Surface low(w, h), plain(w, h);
+    m.renderer->set_targets(&hd, &plain);
+    draw(low, in);
+    const bool scene = m.renderer->hd_drawn();
+    m.renderer->set_targets(nullptr, nullptr);
+    if (scene)
+        merge_changed(hd, low, plain);
+    else {  // Weltkarte, kein Raum: das ganze Bild vergrößert
+        hd.clear(0);
+        merge_changed(hd, low, Surface(w, h));
+    }
 }
 
 }  // namespace silver

@@ -62,6 +62,10 @@ public:
     // vergrößert, Figuren in voller Auflösung, Effekte und Oberfläche darüber. Die Logik merkt
     // nichts davon. Gibt die Breite des Ausschnitts zurück (640 = kleiner Raum), 0 ohne Raum.
     int draw_hd(Surface& hd, const game::InputFrame& in);
+    // Spielansicht mit Oberfläche wie draw, aber die Szene in `factor`-facher Auflösung: hd ist factor mal so breit
+    // und hoch wie die Spielansicht (play_width x 480). Hintergrund vergrößert (ganzzahlig), Figuren, Schatten und
+    // Ringe in voller Auflösung gerastert, Effekte, Oberfläche und Zeiger darüber vergrößert. Settings::sharp.
+    void draw_sharp(Surface& hd, int factor, const game::InputFrame& in);
     void set_energy_bars(bool always) { energy_always_ = always; }
     // Einstellung Dialog (Settings::Dialogue::subtitles() und speech()): wirkt auf die Dialoge der Session und auf das
     // Dialogfenster, auch nach Laden und neuem Spiel.

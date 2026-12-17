@@ -108,7 +108,7 @@ bool Settings::operator==(const Settings& o) const {
            original_mode == o.original_mode && window_scale == o.window_scale && fullscreen == o.fullscreen &&
            fullscreen_exclusive == o.fullscreen_exclusive && integer_scaling == o.integer_scaling &&
            blur_borders == o.blur_borders && output_width == o.output_width && output_height == o.output_height &&
-           aspect == o.aspect && filter == o.filter;
+           aspect == o.aspect && filter == o.filter && sharp == o.sharp;
 }
 
 Settings parse_settings(const std::string& text, std::vector<std::string>* warnings) {
@@ -228,6 +228,14 @@ Settings parse_settings(const std::string& text, std::vector<std::string>* warni
                 s.aspect = Settings::Aspect::Wide16x10;
             else
                 ok = false;
+        } else if (key == "scharf") {
+            const std::string l = lower(val);
+            if (l == "aus")
+                s.sharp = 1;
+            else if (l == "2" || l == "3" || l == "4")
+                s.sharp = l[0] - '0';
+            else
+                ok = false;
         } else if (key == "filter") {
             const std::string l = lower(val);
             if (l == "pixel")
@@ -303,6 +311,9 @@ std::string format_settings(const Settings& s) {
     o << "raender=" << (s.blur_borders ? "unscharf" : "schwarz") << "\r\n";
     o << "aufloesung=" << s.output_width << "x" << s.output_height << "\r\n";
     o << "seitenverhaeltnis=" << aspect_name(s.aspect) << "\r\n";
+    o << "; scharf=aus|2|3|4: Figuren in 2- bis 4-facher Auflösung rastern statt vergrößern (nie im "
+         "Original-Modus)\r\n";
+    o << "scharf=" << (s.sharp > 1 ? std::to_string(s.sharp) : std::string("aus")) << "\r\n";
     o << "filter=" << filter_name(s.filter) << "\r\n";
     return o.str();
 }

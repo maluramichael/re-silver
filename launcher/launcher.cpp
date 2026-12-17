@@ -51,6 +51,7 @@ enum Id {
     IDC_INTEGER,
     IDC_BLUR,
     IDC_ASPECT,
+    IDC_SHARP,
     IDC_SFX,
     IDC_MUSIC,
     IDC_SPEECH,
@@ -226,7 +227,11 @@ void build_controls() {
     label(1, L"Picture:", 12, 134, 100);
     combo(1, IDC_ASPECT, 120, 130, 300,
           {L"4:3 (original)", L"16:9: wide rooms show more", L"16:10: wide rooms show more"});
-    label(1, L"Alt+Enter switches window and fullscreen in the game and is saved.", 12, 166, 470);
+    label(1, L"Sharp figures:", 12, 166, 100);
+    combo(
+        1, IDC_SHARP, 120, 162, 300,
+        {L"Off", L"2x: render characters at double resolution", L"3x: triple resolution", L"4x: quadruple resolution"});
+    label(1, L"Alt+Enter switches window and fullscreen in the game and is saved.", 12, 198, 470);
     // Reiter 2: Steuerung
     label(2, L"Controls:", 12, 16, 100);
     combo(2, IDC_CONTROLS, 120, 12, 220, {L"Classic (manual, Ctrl and mouse)", L"Modern (WASD and action keys)"});
@@ -312,6 +317,7 @@ void settings_to_controls() {
     combo_set(IDC_SCALE, s.window_scale < 0 ? 0 : s.window_scale > 4 ? 4 : s.window_scale);
     set_check(IDC_INTEGER, s.integer_scaling);
     combo_set(IDC_ASPECT, int(s.aspect));
+    combo_set(IDC_SHARP, s.sharp > 1 ? s.sharp - 1 : 0);
     set_check(IDC_BLUR, s.blur_borders);
     slider_set(IDC_SFX, s.sfx_volume);
     slider_set(IDC_MUSIC, s.music_volume);
@@ -339,6 +345,7 @@ void controls_to_settings() {
     s.window_scale = std::max(0, combo_sel(IDC_SCALE));
     s.integer_scaling = checked(IDC_INTEGER);
     s.aspect = Settings::Aspect(std::max(0, combo_sel(IDC_ASPECT)));
+    s.sharp = std::max(0, combo_sel(IDC_SHARP)) + 1;
     s.blur_borders = checked(IDC_BLUR);
     s.sfx_volume = slider(IDC_SFX);
     s.music_volume = slider(IDC_MUSIC);

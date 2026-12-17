@@ -83,6 +83,7 @@ struct Options {
     bool combat_bot = false;   // -combat-bot: Autopilot im Spiel (app/game_combat.h), für Bildbelege
     bool magic_modern = false;
     std::string controls;  // -controls classic|modern: überschreibt "steuerung" aus silver.ini
+    int sharp = 0;         // -sharp 2..4: überschreibt "scharf" aus silver.ini (Szene in Ausgabeauflösung)
 };
 
 // Ohne -data: neben der Exe, sonst launcher.ini oder GOG (setup/game_check.h, Karte 4030). macOS: neben dem Programm.
@@ -159,6 +160,8 @@ Options parse_options() {
             o.autopilot = true;
         else if (a == "-autopilot-seed")
             o.seed = uint32_t(std::strtoul(next().c_str(), nullptr, 10));
+        else if (a == "-sharp")
+            o.sharp = std::atoi(next().c_str());
         else if (a == "-controls")
             o.controls = next();
         else if (a == "-background")
@@ -290,6 +293,7 @@ int run_game() {
     const bool persist = opt.ini_given || (!opt.direct && !background_mode());
     Settings settings = persist ? load_settings(opt.ini, &warnings) : Settings();
     for (const std::string& w : warnings) log_line("%s: %s", opt.ini.c_str(), w.c_str());
+    if (opt.sharp >= 2 && opt.sharp <= 4) settings.sharp = opt.sharp;
     if (opt.controls == "modern")
         settings.controls = Settings::ControlScheme::Modern;
     else if (opt.controls == "classic")
@@ -448,6 +452,10 @@ int run_game() {
         return game && flow.state() == State::Playing && !imenu.is_open() ? game->play_width(settings.view_max_width())
                                                                           : out_w;
     };
+    // Faktor, in dem die Szene gerastert wird (Settings::sharp): nur im laufenden Spiel ohne internes Menü.
+    auto sharp_factor = [&]() {
+        return game && flow.state() == State::Playing && !imenu.is_open() ? settings.sharp_factor() : 1;
+    };
     auto settings_changed = [&](const ui::MenuSettings& m) {
         from_menu(settings, m);
         apply_settings();
@@ -600,7 +608,9 @@ int run_game() {
         const double t = in.ui.time;
         bool menu_cursor = true;
         const int width = view_width();
-        if (screen.width() != width) screen = Surface(width, out_h), shown = Surface(width, out_h);
+        const int factor = sharp_factor();
+        if (screen.width() != width * factor || screen.height() != out_h * factor)
+            screen = Surface(width * factor, out_h * factor), shown = Surface(width * factor, out_h * factor);
         switch (ds) {
             case State::Movie:
                 screen.clear(0);
@@ -621,7 +631,10 @@ int run_game() {
                 page.draw(screen);
                 break;
             case State::Playing:
-                if (game) game->draw(screen, in, !imenu.is_open());
+                if (game && factor > 1)
+                    game->draw_sharp(screen, factor, in);
+                else if (game)
+                    game->draw(screen, in, !imenu.is_open());
                 menu_cursor = false;
                 break;
             case State::GameMenu:

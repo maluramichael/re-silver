@@ -397,6 +397,7 @@ SILVER_TEST(settings_ini) {
     s.output_width = 1920, s.output_height = 1080;
     s.aspect = Settings::Aspect::Wide16x9;
     s.filter = Settings::Filter::Smooth;
+    s.sharp = 3;
     s.menu_key = 0x73, s.developer_tabs = true;  // internes Menü: F4, Entwicklerreiter (tests/test_internal_menu.cpp)
     std::vector<std::string> w;
     const Settings r = parse_settings(format_settings(s), &w);

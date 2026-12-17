@@ -28,6 +28,7 @@ const DevSwitch kDevSwitches[] = {
     {L"-speed", L"speed", DevSwitch::Value, DevSwitch::Developer, L"Speed factor", false, true},
     {L"-scale", L"scale", DevSwitch::Value, DevSwitch::Developer, L"Window factor", false},
     {L"-controls", L"controls", DevSwitch::Value, DevSwitch::Developer, L"classic/modern", false},
+    {L"-sharp", L"sharp", DevSwitch::Value, DevSwitch::Developer, L"Sharp figures 2 to 4", false},
     {L"-snapshot-tick", L"snapshot_tick", DevSwitch::Value, DevSwitch::Developer, L"at tick", false, true},
     {L"-load", L"load", DevSwitch::Value, DevSwitch::Developer, L"Load snapshot", true, true},
     {L"-snapshot", L"snapshot", DevSwitch::Value, DevSwitch::Developer, L"Write snapshot", true, true},
@@ -132,6 +133,7 @@ const Covered kIniKeys[] = {
     {"intro", nullptr},       // alter Schlüssel, wird ignoriert
     {"aufloesung", nullptr},  // in der Engine nur vorbereitet, ohne Wirkung
     {"seitenverhaeltnis", "aspect"},
+    {"scharf", "sharp"},
     {"filter", nullptr},  // ebenso
 };
 

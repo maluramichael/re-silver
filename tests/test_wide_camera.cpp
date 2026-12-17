@@ -27,6 +27,17 @@ SILVER_TEST(wide_camera_play) {
     check(s.view_max_width() == 854, "16:9");
     s.original_mode = true;
     check(s.view_max_width() == 640, "Original-Modus bleibt 4:3");
+
+    // Szene in Ausgabeauflösung (Settings::sharp, silver.ini scharf=): Vorgabe aus, 2 bis 4, Original-Modus immer 1.
+    Settings sharp;
+    check(sharp.sharp_factor() == 1 && parse_settings(format_settings(sharp)).sharp == 1, "scharf: Vorgabe aus");
+    sharp.sharp = 4;
+    check(sharp.sharp_factor() == 4 && parse_settings(format_settings(sharp)).sharp == 4, "scharf=4 gespeichert");
+    std::vector<std::string> warnings;
+    check(parse_settings("scharf=2\n", &warnings).sharp == 2 && warnings.empty(), "scharf=2 gelesen");
+    check(parse_settings("scharf=7\n", &warnings).sharp == 1 && !warnings.empty(), "scharf=7: Warnung, Vorgabe bleibt");
+    sharp.original_mode = true;
+    check(sharp.sharp_factor() == 1, "Original-Modus: nie scharf");
 }
 
 SILVER_TEST(wide_camera) {
