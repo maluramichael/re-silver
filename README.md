@@ -85,6 +85,8 @@ Bugs, questions, ideas: come to the [Discord](https://malura.de/go/discord?ref=r
 
 - A launcher with every setting: window mode, scaling, borders, modern or classic controls, sound, skipping the intro movies, developer switches.
 - Alt+Enter, integer or smooth scaling and black borders at any resolution.
+- Widescreen (16:9 or 16:10, launcher Graphics tab): wide rooms show more of the scene instead of scrolling. Original mode stays 4:3.
+- A blue ring marks the spot you clicked while your hero walks there.
 - 20 save slots with preview images.
 - Mods: replace game files and run Lua scripts that react to the game, managed in the launcher's Mods tab. Off in original mode. See [docs/modding.md](docs/modding.md).
 
@@ -92,6 +94,8 @@ Bugs, questions, ideas: come to the [Discord](https://malura.de/go/discord?ref=r
 |---|---|
 | ![Launcher](docs/images/launcher-spiel.png) | ![Launcher graphics](docs/images/launcher-grafik.png) |
 | Launcher, game settings | Launcher, graphics settings |
+| ![Widescreen camp](docs/images/widescreen-camp.png) | ![Walk target ring](docs/images/walk-target-ring.png) |
+| 16:9: the camp shows more of the scene | The blue ring at the click target |
 | ![Launcher mods](docs/images/launcher-mods.png) | |
 | Launcher, Mods tab: tick boxes, order, conflicts, a mod that needs a newer Lua API in red | |
 | ![A Lua mod in the game](docs/images/mods-room-hint.png) | |
