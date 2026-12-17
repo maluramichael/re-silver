@@ -8,6 +8,7 @@
 //   SILVER_PLAY_TO=<abschnitt>     danach aufhören
 #include <cstdio>
 #include <cstdlib>
+#include <numeric>
 #include <string>
 #include <vector>
 
@@ -181,15 +182,20 @@ SILVER_TEST_DATA(playthrough) {
     log_open(out + "/playthrough-end.log");  // Protokoll schließen, spätere Fälle schreiben nicht hinein
 }
 
-// Der ganze Lauf mit den Startwerten 1 bis 10 des Zufalls (docs/durchspielen.md, silver.exe -autopilot-seed): er hängt
-// nicht an einem einzigen Würfelverlauf. Spielstände im Speicher, Ende im Abspann, keine Hilfe. Ein Lauf braucht
+// Der ganze Lauf mit den Startwerten 1 bis 10 und 22 des Zufalls (docs/durchspielen.md, silver.exe -autopilot-seed): er
+// hängt nicht an einem einzigen Würfelverlauf. Spielstände im Speicher, Ende im Abspann, keine Hilfe. Ein Lauf braucht
 // rund 20 Sekunden. Mit gesetztem SILVER_PLAY_SEED wählt der Aufrufer den Startwert selbst (Test playthrough), dann
 // entfällt dieser hier.
 SILVER_TEST_DATA(playthrough_seeds) {
     if (!env("SILVER_PLAY_SEED").empty()) return;
     const GameData data(game_dir);
     const std::string last = env("SILVER_PLAY_SEEDS");  // mehr Startwerte lokal: SILVER_PLAY_SEEDS=20
-    for (uint32_t seed = 1; seed <= (last.empty() ? 10u : uint32_t(std::strtoul(last.c_str(), nullptr, 10))); ++seed) {
+    const uint32_t upto = last.empty() ? 10u : uint32_t(std::strtoul(last.c_str(), nullptr, 10));
+    std::vector<uint32_t> seeds(upto);
+    std::iota(seeds.begin(), seeds.end(), 1u);
+    // Karte 4085: bei 22 blockierten zwei Imps in gno/gotolift den Helden 12000 Takte in der Abwehr.
+    if (upto < 22) seeds.push_back(22);
+    for (const uint32_t seed : seeds) {
         Run p(data);
         p.s.set_seed(seed);
         p.route.print = [](const std::string&) {};

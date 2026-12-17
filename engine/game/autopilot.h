@@ -44,10 +44,11 @@ public:
 private:
     uint32_t serial_ = 0;
     bool sidestep(GameSession& s);
-    std::set<int32_t> evaded_;   // Geschosse, denen der Held schon ausgewichen ist
-    int64_t defend_since_ = -1;  // seit wann der Held ununterbrochen abwehrt (dodge_swing)
-    int64_t grace_until_ = 0;    // bis dahin schlägt er zu, ohne abzuwehren
-    int same_ = 0;               // Schritte, seit sich der Dialog zuletzt geändert hat
+    std::set<int32_t> evaded_;                 // Geschosse, denen der Held schon ausgewichen ist
+    int64_t defend_since_ = -1;                // seit wann der Held ununterbrochen abwehrt (dodge_swing)
+    int64_t grace_until_ = 0;                  // bis dahin schlägt er zu, ohne abzuwehren
+    int64_t guard_from_ = 0, guard_last_ = 0;  // Abwehr seit dem letzten eigenen Hieb (dodge_swing)
+    int same_ = 0;                             // Schritte, seit sich der Dialog zuletzt geändert hat
 };
 
 }  // namespace silver::game

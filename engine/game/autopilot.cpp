@@ -73,6 +73,8 @@ constexpr float kRange = 350;   // Mitte zu Mitte: weiter holt kein Nahkämpfer 
 constexpr int kLead = 4;        // Takte vor dem Treffer, so viele braucht der Befehl bis in die Ausweichanimation
 constexpr int kMaxDefend = 80;  // Takte Abwehr am Stück, dann schlägt der Held eine Weile zu
 constexpr int kGrace = 90;
+constexpr int kStalled = 600;   // Takte Abwehr ohne eigenen Hieb, dann lässt er sie eine Weile
+constexpr int kNewFight = 100;  // so lange keine Abwehr: die Zählung beginnt neu
 
 // true: ein Gegner in Reichweite holt aus. Dann schlägt der Held nicht zu (ein Hieb legte ihn für sein ganzes Ausholen
 // fest, der Treffer träfe ihn) und weicht aus, sobald der Treffer bevorsteht.
@@ -102,12 +104,21 @@ bool defend(GameSession& s, int32_t only) {
 bool Autopilot::dodge_swing(GameSession& s, int32_t only) {
     if (sidestep(s)) return true;
     const int64_t now = s.ticks();
+    // Vor der Abwehr: mitten im eigenen Hieb wehrt er nicht ab, der zählt aber.
+    const Actor* h = s.primary_actor();
+    const Fighter* hf = h && s.combat() ? s.combat()->fighter(h->handle) : nullptr;
+    if (hf && hf->phase == Phase::Attack) guard_from_ = now;
     if (now < grace_until_ || !defend(s, only)) {
         defend_since_ = -1;
         return false;
     }
     if (defend_since_ < 0) defend_since_ = now;
-    if (now - defend_since_ <= kMaxDefend) return true;
+    // Zwei Imps holen abwechselnd aus: die Lücken sind zu kurz für kMaxDefend und fallen nie auf den Takt, an dem der
+    // Fahrer angreift (8er bzw. 4er). Ohne diese Grenze schlug der Held nie mehr zu (Startwert 22).
+    if (now - guard_last_ > kNewFight) guard_from_ = now;
+    guard_last_ = now;
+    if (now - defend_since_ <= kMaxDefend && now - guard_from_ < kStalled) return true;
+    guard_from_ = now;
     defend_since_ = -1;
     grace_until_ = now + kGrace;
     return false;
