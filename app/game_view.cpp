@@ -415,6 +415,20 @@ struct GameView::Impl {
     int64_t dead_ticks = 0;                   // Takte seit dem Tod der Gruppe
     std::unique_ptr<mods::SessionMods> mods;  // Lua-Mods, nur mit Skripten (use_mods)
     bool starting = false;                    // start() läuft: load() meldet den Beginn nicht selbst
+    // Zeiger nach dem, was unter der Maus liegt; Magie und Gegenstände haben Vorrang. in: Maus in Bildpixeln.
+    void draw_pointer(Surface& s, const InputFrame& in) {
+        const Hover hv = session.dialog().blocks_input() ? Hover() : input->hover();
+        cursor.set_kind(hv.kind == Hover::Kind::Talk          ? ui::MouseCursor::Talk
+                        : hv.kind == Hover::Kind::Enemy       ? ui::MouseCursor::Attack
+                        : hv.kind == Hover::Kind::Exit        ? ui::MouseCursor::Exit
+                        : hv.kind == Hover::Kind::ExitBlocked ? ui::MouseCursor::ExitBlocked
+                                                              : ui::MouseCursor::Arrow);
+        if (magic_input->cursor() >= 0) cursor.set_kind(magic_input->cursor());
+        if (items_ui.cursor_kind() >= 0) cursor.set_kind(items_ui.cursor_kind());
+        items_ui.draw_cursor(s, in.ui.mouse_x, in.ui.mouse_y);
+        cursor.update(in.ui.time);
+        cursor.draw(s, assets.palette(), in.ui.mouse_x, in.ui.mouse_y);
+    }
     void restart_mods() const {
         if (mods && session.has_room()) mods->start();
     }
@@ -536,6 +550,48 @@ bool GameView::party_dead() const {
     return cs && cs->party_dead() && impl_->dead_ticks >= kGameOverDelayTicks;
 }
 
+int GameView::play_width(int max_w) const {
+    const Impl& m = *impl_;
+    if (!m.session.has_room() || m.map_overlay.is_open() || m.items_ui.inventory_open() || m.items_ui.trade_open())
+        return 640;
+    return play_view_width(m.session.room().width, max_w);
+}
+
+namespace {
+
+// Ist das Bild breiter als das Sichtfenster der Logik, gilt der breitere Ausschnitt, solange dieses Objekt lebt: zum
+// Zeichnen und für die Maus, nie für die Takte.
+class WideSwap {
+public:
+    WideSwap(GameSession& g, int width) : g_(g), on_(g.has_room() && width > g.viewport().width) {
+        if (!on_) return;
+        view_.width = width, view_.height = g.viewport().height;
+        x_ = wide_scroll_x(g.scroll_x(), g.room().width, width), y_ = g.scroll_y();
+        g_.swap_view(view_, x_, y_);
+    }
+    ~WideSwap() {
+        if (on_) g_.swap_view(view_, x_, y_);
+    }
+    WideSwap(const WideSwap&) = delete;
+    WideSwap& operator=(const WideSwap&) = delete;
+    WideSwap(WideSwap&&) = delete;
+    WideSwap& operator=(WideSwap&&) = delete;
+
+private:
+    GameSession& g_;
+    bool on_;
+    Viewport view_;
+    int x_ = 0, y_ = 0;
+};
+
+// Im breiten Bild steht die Oberfläche mittig: die Maus in ihren Koordinaten, die Welt zählt ui_dx wieder dazu.
+void center_ui(InputFrame& in) {
+    in.ui_dx = std::max(0, in.output_w - 640) / 2;
+    in.ui.mouse_x -= in.ui_dx;
+}
+
+}  // namespace
+
 void GameView::update(const InputFrame& frame, int ticks) {
     Impl& m = *impl_;
     GameSession& g = m.session;
@@ -543,6 +599,8 @@ void GameView::update(const InputFrame& frame, int ticks) {
     // Weltkarte offen: kein Takt (docs/module-handlung.md). Film aus einem Skript: die Logik steht von selbst.
     if (m.autopilot_on) g.story().take_map_request();  // die Karte hielte den Lauf an
     if (m.map_overlay.update(in, g)) return;
+    std::unique_ptr<WideSwap> wide(new WideSwap(g, frame.output_w));
+    center_ui(in);
     if (!m.items_ui.window_open()) story_click_zones(in, g);
     // Reihenfolge: Dialog zuerst (docs/module-dialoge.md), dann Gegenstände (Kreismenü, Inventar, Handel verbrauchen
     // die Eingabe; Klick auf Gegenstände im Raum), dann Porträts (Handbuch S. 6: Klick auf einen Helden), dann die
@@ -566,6 +624,7 @@ void GameView::update(const InputFrame& frame, int ticks) {
         log_line("Takt %lld: Befehl %s", (long long)g.ticks(), describe(c).c_str());
         g.submit(c);
     }
+    wide.reset();                                // die Takte laufen mit dem Sichtfenster des Originals
     if (m.items_ui.inventory_open()) ticks = 0;  // Exe 0x4f4810: eigene Schleife, kein Spieltakt
     if (m.mods) m.mods->keys(frame.ui.key_pressed);
     for (int i = 0; i < ticks; ++i) {
@@ -630,30 +689,29 @@ void GameView::draw(Surface& s, const InputFrame& in, bool overlay) {
         m.cursor.draw(s, m.assets.palette(), in.ui.mouse_x, in.ui.mouse_y);
         return;
     }
+    const WideSwap wide(g, s.width());
     m.renderer->draw(s, g, &m.items_ui);
     m.items_ui.set_room_white(m.renderer->brightest());
     if (!overlay) return;
     const bool inventory = m.items_ui.inventory_open();
     if (!inventory) draw_combat_overlay(s, g);  // Lebensbalken über Gegnern im Kampf (app/game_combat.h)
-    if (!inventory && g.combat()) ui::draw_level_up(s, m.assets, g.combat()->level_up_left());
     const ui::PartyView pv = m.party(energy_always_);
-    if (!inventory) m.hud.draw(s, pv, in.ui.time);
-    if (m.mods)
-        draw_mod_texts(s, m.assets, m.mods->texts());  // ui.text der Mods: über Szene und HUD, unter den Fenstern
-    m.items_ui.draw(s, g, pv, in.ui.time);
+    auto draw_ui = [&](Surface& ui) {
+        if (!inventory && g.combat()) ui::draw_level_up(ui, m.assets, g.combat()->level_up_left());
+        if (!inventory) m.hud.draw(ui, pv, in.ui.time);
+        if (m.mods)
+            draw_mod_texts(ui, m.assets, m.mods->texts());  // ui.text der Mods: über Szene und HUD, unter den Fenstern
+        m.items_ui.draw(ui, g, pv, in.ui.time);
+    };
+    // Breitbild: die für 640x480 gesetzte Oberfläche mittig. Die 360 Zeilen der Aufnahme (draw_hd) bleiben, wie sie
+    // sind, sonst fiele die Leiste oben heraus.
+    if (s.width() > 640 && s.height() == 480)
+        draw_anchored(s, draw_ui);
+    else
+        draw_ui(s);
     if (g.dialog().blocks_input() || g.dialog().hint())
         draw_anchored(s, [&](Surface& window) { m.dialog_view.draw(window, g); });
-    const Hover hv = g.dialog().blocks_input() ? Hover() : m.input->hover();
-    m.cursor.set_kind(hv.kind == Hover::Kind::Talk          ? ui::MouseCursor::Talk
-                      : hv.kind == Hover::Kind::Enemy       ? ui::MouseCursor::Attack
-                      : hv.kind == Hover::Kind::Exit        ? ui::MouseCursor::Exit
-                      : hv.kind == Hover::Kind::ExitBlocked ? ui::MouseCursor::ExitBlocked
-                                                            : ui::MouseCursor::Arrow);
-    if (m.magic_input->cursor() >= 0) m.cursor.set_kind(m.magic_input->cursor());
-    if (m.items_ui.cursor_kind() >= 0) m.cursor.set_kind(m.items_ui.cursor_kind());
-    m.items_ui.draw_cursor(s, in.ui.mouse_x, in.ui.mouse_y);
-    m.cursor.update(in.ui.time);
-    m.cursor.draw(s, m.assets.palette(), in.ui.mouse_x, in.ui.mouse_y);
+    m.draw_pointer(s, in);
 }
 
 int GameView::draw_hd(Surface& hd, const InputFrame& in) {

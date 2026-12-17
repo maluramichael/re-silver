@@ -16,6 +16,12 @@ inline WideView wide_view(int room_w, int room_h) {
     return w * 9 > h * 16 ? WideView{h * 16 / 9, h} : WideView{w, w * 9 / 16};
 }
 
+// Spielen im Breitbild (Karte #3299): Höhe immer 480, Breite so weit der Hintergrund reicht, höchstens max_w. Räume
+// mit 640 Breite bleiben 4:3, das Fenster füllt die Ränder.
+inline int play_view_width(int room_w, int max_w) {
+    return std::max(640, std::min(max_w, room_w));
+}
+
 // Waagrecht: Mitte wie das Original-Bild (scroll_x + 320), am Raumrand angehalten.
 inline int wide_scroll_x(int scroll_x, int room_w, int view_w) {
     return std::max(0, std::min(scroll_x + 320 - view_w / 2, room_w - view_w));

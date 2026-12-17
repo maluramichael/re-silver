@@ -144,7 +144,8 @@ Handbuch S. 5: alle Einstellungen werden automatisch gespeichert; die Engine sch
 | `menuetaste` | Name: F4, F9 bis F12, Insert, Home, End, Pause; Vorgabe `F10` (F1 bis F3 und F5 bis F8 gehören im klassischen Schema dem Spiel, belegt in `engine/game/magic_input.cpp` und `combat_input.cpp`) | Taste des internen Menüs (unten), `game/key_names.h`; einstellbar im Menü selbst und im Launcher |
 | `taste_held1` bis `taste_schild` (29 Aktionen, Namen in `engine/game/key_bindings.cpp`) | Tastenname (A, 5, F6, Space, Tab, Up ...) oder `keine` | Tastenbelegung, Optionen > Tastatur konfigurieren (Karte #3386); Vorgabe sind die bisher festen Tasten, `engine/game/key_bindings.cpp`. Zauber auf F1 bis F3 und Schusszahl auf F5 bis F8 sind belegbar |
 | `entwicklerreiter` | ja/nein, Vorgabe nein | Reiter Dev im internen Menü, nur mit Haken im Launcher und nie im Original-Modus (`Settings::menu_developer`) |
-| `fenster_faktor`, `vollbild`, `aufloesung` (z. B. 1920x1080), `seitenverhaeltnis` (4:3, 16:9, 16:10), `filter` (pixel, glatt, kanten) | | vorbereitet für Meilenstein 9; heute wirkt nur `fenster_faktor` |
+| `seitenverhaeltnis` | 4:3, 16:9, 16:10; Vorgabe 4:3 | Spielansicht im Breitbild (`docs/module-anzeige.md`) |
+| `aufloesung` (z. B. 1920x1080), `filter` (pixel, glatt, kanten) | | vorbereitet für Meilenstein 9, ohne Wirkung |
 
 Eine Schwierigkeitsstufe gibt es im Original nicht (belegt: weder Handbuch S. 5 noch die Menütexte in global.eng nennen eine). Unbekannte Schlüssel und unlesbare Werte werden übergangen und ins Log geschrieben, Werte auf ihren Bereich geklemmt (Test `settings_ini`).
 

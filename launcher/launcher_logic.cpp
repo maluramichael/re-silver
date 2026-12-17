@@ -129,10 +129,10 @@ const Covered kIniKeys[] = {
     {"vollbild_exklusiv", "fullscreen_exclusive"},
     {"skalierung", "integer_scaling"},
     {"raender", "blur_borders"},
-    {"intro", nullptr},              // alter Schlüssel, wird ignoriert
-    {"aufloesung", nullptr},         // in der Engine nur vorbereitet, ohne Wirkung
-    {"seitenverhaeltnis", nullptr},  // ebenso
-    {"filter", nullptr},             // ebenso
+    {"intro", nullptr},       // alter Schlüssel, wird ignoriert
+    {"aufloesung", nullptr},  // in der Engine nur vorbereitet, ohne Wirkung
+    {"seitenverhaeltnis", "aspect"},
+    {"filter", nullptr},  // ebenso
 };
 
 // Regeln von CommandLineToArgvW und der CRT: Backslashes vor einem Anführungszeichen (auch dem schließenden) zählen

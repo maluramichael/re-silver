@@ -65,7 +65,7 @@ std::string describe(const Command& c) {
 void output_to_background(const GameSession& s, const InputFrame& in, int x, int y, int& bx, int& by) {
     const Viewport& v = s.viewport();
     const int ow = in.output_w > 0 ? in.output_w : v.width, oh = in.output_h > 0 ? in.output_h : v.height;
-    bx = s.scroll_x() + x * v.width / ow;
+    bx = s.scroll_x() + (x + in.ui_dx) * v.width / ow;
     by = s.scroll_y() + y * v.height / oh;
 }
 

@@ -50,9 +50,14 @@ struct Settings {
     bool fullscreen_exclusive = false;            // Vollbild mit Wechsel des Bildschirmmodus statt randlos
     bool integer_scaling = true;                  // ganzzahlig vergrößern (gfx/viewport.h), sonst einpassen
     bool blur_borders = true;                     // Ränder unscharf, sonst schwarz
-    int output_width = 640, output_height = 480;  // vorbereitet (Breitbild, 4K)
-    Aspect aspect = Aspect::Classic4x3;           // vorbereitet
-    Filter filter = Filter::Pixel;                // vorbereitet
+    int output_width = 640, output_height = 480;  // vorbereitet (4K)
+    // Breiteste Spielansicht bei 480 Zeilen: 640 bei 4:3 und im Original-Modus, sonst nach Seitenverhältnis.
+    int view_max_width() const {
+        if (original_mode || aspect == Aspect::Classic4x3) return 640;
+        return aspect == Aspect::Wide16x9 ? 854 : 768;
+    }
+    Aspect aspect = Aspect::Classic4x3;  // Spielansicht: breite Räume zeigen mehr (view_max_width)
+    Filter filter = Filter::Pixel;       // vorbereitet
 
     // Was wirklich gilt: im Original-Modus Speichern nur beim Chronisten, Startfilme, klassische Steuerung.
     bool save_allowed() const { return save_anywhere && !original_mode; }

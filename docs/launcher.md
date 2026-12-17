@@ -46,7 +46,7 @@ Was die Schalter tun: `docs/module-ablauf.md` und `app/game_shell.h`.
 - Umgebungsvariablen sind keine Startschalter und brauchen kein Feld: `SILVER_BACKGROUND` (setzen `-shot`, `-quit`, `-input`, `-headless`, `-background`) und `SILVER_MENU_TEST` (nur Tests: lässt das interne Menü im Hintergrundmodus zu, `docs/module-ablauf.md`). Der Test `launcher_covers_engine` sieht nur `== "-name"` und `key == "..."`, `launcher_one_shot_switches` nur `kDevSwitches`, beide bleiben davon unberührt.
 - Der Test `launcher_covers_engine` liest alle `== "-name"` in `app/*.cpp` und alle `key == "..."` in `engine/game/settings.cpp` und wird rot, wenn etwas weder ein Bedienelement noch eine Ausnahme mit Grund hat (Betrachter-Modi, vorbereitete Schlüssel ohne Wirkung). Gegenprobe im selben Test.
 
-Noch ohne Bedienelement, weil es die Einstellung in der Engine noch nicht gibt: Auflösung und Seitenverhältnis (in `Settings` nur vorbereitet), Filter.
+Noch ohne Bedienelement, weil es die Einstellung in der Engine noch nicht gibt: Auflösung (in `Settings` nur vorbereitet), Filter. Das Seitenverhältnis steht auf dem Reiter Grafik (`docs/module-anzeige.md`, Breitbild).
 
 ## Prüfen
 

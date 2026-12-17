@@ -8,6 +8,7 @@
 #include "assets/room_pak.h"
 #include "check.h"
 #include "core/file.h"
+#include "game/settings.h"
 #include "game/wide_camera.h"
 #include "gfx/surface.h"
 #include "scene/room_scene.h"
@@ -15,6 +16,18 @@
 using namespace silver;
 using namespace silver::game;
 using silver::test::check;
+
+SILVER_TEST(wide_camera_play) {
+    check(play_view_width(640, 854) == 640 && play_view_width(800, 854) == 800 && play_view_width(960, 854) == 854 &&
+              play_view_width(960, 768) == 768 && play_view_width(960, 640) == 640,
+          "Spielbreite: so weit der Hintergrund reicht, nie schmaler als 640");
+    Settings s;
+    check(s.view_max_width() == 640, "Vorgabe 4:3");
+    s.aspect = Settings::Aspect::Wide16x9;
+    check(s.view_max_width() == 854, "16:9");
+    s.original_mode = true;
+    check(s.view_max_width() == 640, "Original-Modus bleibt 4:3");
+}
 
 SILVER_TEST(wide_camera) {
     const WideView small = wide_view(640, 480), big = wide_view(960, 1280), flat = wide_view(992, 480);

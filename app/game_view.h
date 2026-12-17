@@ -52,6 +52,10 @@ public:
     // jedem Takt nachführen (Raumanimationen, Dialogfenster), und sie vor dem Laden eines Stands neu aufbauen.
     void follow();
     void reset_view();
+    // Breite der Spielansicht (Höhe 480) im Breitbild bis max_w: 640 ohne Raum, bei schmalem Raum und solange
+    // Inventar, Handel oder Weltkarte das Bild füllen. update und draw richten sich nach InputFrame::output_w bzw. der
+    // Breite des Bildes, die Logik tickt unverändert mit 640.
+    int play_width(int max_w) const;
     // Raum und Figuren, mit HUD und Mauszeiger, wenn `overlay`.
     void draw(Surface& s, const game::InputFrame& in, bool overlay = true);
     // Wie draw mit Oberfläche, aber im Breitbild (game/wide_camera.h) und in der Größe von hd (16:9): Hintergrund

@@ -310,16 +310,16 @@ int run_game() {
         log_line("silver.exe Ablauf, Daten %s, Spielstände %s, Einstellungen %s", data.root().c_str(),
                  opt.saves.c_str(), opt.ini.c_str());
 
-    const int out_w = 640, out_h = 480;  // Ausgabe; Breitbild später (settings.output_width/height vorbereitet)
+    const int out_w = 640, out_h = 480;  // Menüs, Filme, Seiten; das Spiel darf breiter sein (Settings::aspect)
     const int scale = opt.scale > 0               ? opt.scale
                       : opt.direct                ? 1
                       : settings.window_scale > 0 ? settings.window_scale
-                                                  : Window::fitting_scale(out_w, out_h);
-    Window win("Silver (re-silver)", out_w * scale, out_h * scale);
+                                                  : Window::fitting_scale(settings.view_max_width(), out_h);
+    Window win("Silver (re-silver)", settings.view_max_width() * scale, out_h * scale);
     if (!opt.direct) win.set_escape_closes(false);  // -game: Esc beendet
     // Anzeige aus silver.ini (docs/module-anzeige.md); Alt+Enter schaltet um, gespeichert unten im Spielbild.
     win.set_presentation(settings.integer_scaling, settings.blur_borders);
-    win.set_content_size(out_w, out_h);
+    win.set_content_size(settings.view_max_width(), out_h);
     win.set_cursor_hidden(true);  // das Spiel zeichnet seinen Zeiger selbst (ui::MouseCursor, GameView::draw)
     win.set_fullscreen_kind(settings.fullscreen_exclusive ? WindowMode::Exclusive : WindowMode::Borderless);
     if (settings.fullscreen)
@@ -442,6 +442,11 @@ int run_game() {
         if (settings.fullscreen != (win.mode() != WindowMode::Windowed))
             win.set_mode(settings.fullscreen ? fullscreen_kind : WindowMode::Windowed);
         persist_settings();
+    };
+    // Breite des Bildes: im Spiel die Spielansicht (Breitbild), sonst 640.
+    auto view_width = [&]() {
+        return game && flow.state() == State::Playing && !imenu.is_open() ? game->play_width(settings.view_max_width())
+                                                                          : out_w;
     };
     auto settings_changed = [&](const ui::MenuSettings& m) {
         from_menu(settings, m);
@@ -594,6 +599,8 @@ int run_game() {
         const State ds = flow.state();
         const double t = in.ui.time;
         bool menu_cursor = true;
+        const int width = view_width();
+        if (screen.width() != width) screen = Surface(width, out_h), shown = Surface(width, out_h);
         switch (ds) {
             case State::Movie:
                 screen.clear(0);
@@ -673,7 +680,7 @@ int run_game() {
         for (int step = 0; step < steps && running; ++step) {
             // ---- Eingabe ----
             InputFrame in;
-            in.output_w = out_w, in.output_h = out_h;
+            in.output_w = view_width(), in.output_h = out_h;
             std::string typed;
             std::vector<InputEvent> events;
             std::vector<std::string> shots;

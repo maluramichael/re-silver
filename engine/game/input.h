@@ -18,6 +18,7 @@ struct InputFrame {
     ui::UiInput ui;
     bool alt = false, ctrl = false, shift = false;
     int output_w = 640, output_h = 480;
+    int ui_dx = 0;  // Breitbild: ui.mouse_x ist um so viel verschoben (Oberfläche mittig), die Welt zählt es dazu
     bool key_down[256] = {};  // gehaltene Tasten (Virtual-Key-Codes), für das moderne Schema (WASD, Schild)
 };
 
