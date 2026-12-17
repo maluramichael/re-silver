@@ -21,6 +21,30 @@ std::string hr_text(const char* what, HRESULT hr) {
     return buf;
 }
 
+struct Clip {
+    bool visible = false;
+    RECT src = {}, dst = {};
+};
+
+// Das Zielrechteck darf nicht über die Fläche ragen (ganzzahlig vergrößert werden Ränder abgeschnitten, x und y
+// negativ): auf die Fläche kürzen und das Quellrechteck im selben Verhältnis mitnehmen. visible false: nichts zu
+// zeigen.
+Clip clip_to_window(const SIZE& image, const ViewRect& r, const SIZE& client) {
+    Clip c;
+    const int x0 = std::max(r.x, 0), y0 = std::max(r.y, 0);
+    const int x1 = std::min(r.x + r.w, static_cast<int>(client.cx));
+    const int y1 = std::min(r.y + r.h, static_cast<int>(client.cy));
+    if (x1 <= x0 || y1 <= y0) return c;
+    const auto map = [](int v, int origin, int span, LONG size) {
+        return static_cast<LONG>(static_cast<long long>(v - origin) * size / span);
+    };
+    c.visible = true;
+    c.dst = {x0, y0, x1, y1};
+    c.src = {map(x0, r.x, r.w, image.cx), map(y0, r.y, r.h, image.cy), map(x1, r.x, r.w, image.cx),
+             map(y1, r.y, r.h, image.cy)};
+    return c;
+}
+
 }  // namespace
 
 struct D3d9Presenter::Impl {
@@ -40,6 +64,8 @@ struct D3d9Presenter::Impl {
     Impl() = default;
     Impl(const Impl&) = delete;
     Impl& operator=(const Impl&) = delete;
+    Impl(Impl&&) = delete;
+    Impl& operator=(Impl&&) = delete;
     ~Impl() {
         drop_surfaces();
         release(dev);
@@ -72,6 +98,18 @@ struct D3d9Presenter::Impl {
         if (hr == D3D_OK) return true;
         if (hr == D3DERR_DEVICENOTRESET) return reset();
         return false;  // D3DERR_DEVICELOST: warten
+    }
+
+    // Quellbild in die Fläche im Grafikspeicher bringen (Systemspeicher beschreiben, dann UpdateSurface).
+    bool upload_image(const Surface& s) {
+        D3DLOCKED_RECT lr = {};
+        if (!ok(upload->LockRect(&lr, nullptr, 0), "LockRect")) return false;
+        const size_t row = static_cast<size_t>(s.width()) * 4;
+        for (int y = 0; y < s.height(); ++y)
+            std::memcpy(static_cast<char*>(lr.pBits) + static_cast<size_t>(y) * static_cast<size_t>(lr.Pitch),
+                        s.pixels() + static_cast<size_t>(y) * static_cast<size_t>(s.width()), row);
+        upload->UnlockRect();
+        return ok(dev->UpdateSurface(upload, nullptr, gpu, nullptr), "UpdateSurface");
     }
 
     // Nach bestandenem TestCooperativeLevel ist jeder Fehler außer DEVICELOST endgültig (zu wenig Grafikspeicher,
@@ -185,34 +223,23 @@ const std::string& D3d9Presenter::adapter() const {
     return d_->adapter;
 }
 
-bool D3d9Presenter::present(const Surface& s, const ViewRect& r, int client_w, int client_h, bool smooth) {
+bool D3d9Presenter::present(const Surface& s, const ViewRect& r, const SIZE& client, bool smooth) {
     Impl& d = *d_;
+    const int client_w = static_cast<int>(client.cx), client_h = static_cast<int>(client.cy);
     if (d.failed || client_w <= 0 || client_h <= 0 || r.w <= 0 || r.h <= 0) return false;
     if (!d.usable() || !d.ensure_backbuffer(client_w, client_h) || !d.ensure_source(s.width(), s.height()))
         return false;
-    D3DLOCKED_RECT lr = {};
-    if (!d.ok(d.upload->LockRect(&lr, nullptr, 0), "LockRect")) return false;
-    const size_t row = static_cast<size_t>(s.width()) * 4;
-    for (int y = 0; y < s.height(); ++y)
-        std::memcpy(static_cast<char*>(lr.pBits) + static_cast<size_t>(y) * static_cast<size_t>(lr.Pitch),
-                    s.pixels() + static_cast<size_t>(y) * static_cast<size_t>(s.width()), row);
-    d.upload->UnlockRect();
-    if (!d.ok(d.dev->UpdateSurface(d.upload, nullptr, d.gpu, nullptr), "UpdateSurface")) return false;
+    if (!d.upload_image(s)) return false;
     IDirect3DSurface9* back = nullptr;
     if (!d.ok(d.dev->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &back), "GetBackBuffer")) return false;
-    // Das Zielrechteck darf nicht über die Fläche ragen (ganzzahlig vergrößert werden Ränder abgeschnitten, x und y
-    // negativ): auf die Fläche kürzen und das Quellrechteck im selben Verhältnis mitnehmen.
-    const int x0 = std::max(r.x, 0), y0 = std::max(r.y, 0);
-    const int x1 = std::min(r.x + r.w, client_w), y1 = std::min(r.y + r.h, client_h);
+    const SIZE image = {s.width(), s.height()};
+    const Clip clip = clip_to_window(image, r, client);
     HRESULT st = D3D_OK;  // leeres Ziel (Fenster zu klein): nichts zu zeigen, kein Fehler
-    if (x1 > x0 && y1 > y0) {
-        const RECT dst = {x0, y0, x1, y1};
-        const RECT src = {static_cast<LONG>(static_cast<long long>(x0 - r.x) * s.width() / r.w),
-                          static_cast<LONG>(static_cast<long long>(y0 - r.y) * s.height() / r.h),
-                          static_cast<LONG>(static_cast<long long>(x1 - r.x) * s.width() / r.w),
-                          static_cast<LONG>(static_cast<long long>(y1 - r.y) * s.height() / r.h)};
-        if (x0 > 0 || y0 > 0 || x1 < client_w || y1 < client_h) d.dev->ColorFill(back, nullptr, D3DCOLOR_XRGB(0, 0, 0));
-        st = d.dev->StretchRect(d.gpu, &src, back, &dst, smooth && d.linear_ok ? D3DTEXF_LINEAR : D3DTEXF_POINT);
+    if (clip.visible) {
+        const RECT& dst = clip.dst;
+        if (dst.left > 0 || dst.top > 0 || dst.right < client_w || dst.bottom < client_h)
+            d.dev->ColorFill(back, nullptr, D3DCOLOR_XRGB(0, 0, 0));
+        st = d.dev->StretchRect(d.gpu, &clip.src, back, &dst, smooth && d.linear_ok ? D3DTEXF_LINEAR : D3DTEXF_POINT);
     }
     back->Release();
     if (!d.ok(st, "StretchRect")) return false;

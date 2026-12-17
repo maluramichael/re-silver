@@ -157,7 +157,7 @@ void Window::present(const Surface& s) {
     }
     if (d3d_) {
         const ViewRect r = fit_view(s.width(), s.height(), width_, height_, integer_);
-        if (d3d_->present(s, r, width_, height_, smooth_)) return;
+        if (d3d_->present(s, r, SIZE{width_, height_}, smooth_)) return;
         if (!d3d_->failed()) return;  // gerade nicht möglich (Bildschirm gesperrt, Gerät verloren): nächstes Bild
         d3d_note_ = "Direct3D 9: " + d3d_->error();
         d3d_.reset();

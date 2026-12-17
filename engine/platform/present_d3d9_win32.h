@@ -23,11 +23,13 @@ public:
     ~D3d9Presenter();
     D3d9Presenter(const D3d9Presenter&) = delete;
     D3d9Presenter& operator=(const D3d9Presenter&) = delete;
+    D3d9Presenter(D3d9Presenter&&) = delete;
+    D3d9Presenter& operator=(D3d9Presenter&&) = delete;
 
-    // Zeigt s in r (aus fit_view, darf über den Rand ragen) im Fenster der Größe client_w x client_h, Rest schwarz.
+    // Zeigt s in r (aus fit_view, darf über den Rand ragen) im Fenster der Größe client, Rest schwarz.
     // smooth: bilinear, sonst Punkt (Pixel bleiben Pixel). false: nichts gezeigt, entweder gerade nicht möglich
     // (minimiert, Bildschirm gesperrt, Gerät verloren, dann weiter versuchen) oder dauerhaft (failed()).
-    bool present(const Surface& s, const ViewRect& r, int client_w, int client_h, bool smooth);
+    bool present(const Surface& s, const ViewRect& r, const SIZE& client, bool smooth);
     // Inhalt der Zeichenfläche nach dem letzten present (Größe des Fensters), für Tests.
     bool read_back(Surface& out);
 
