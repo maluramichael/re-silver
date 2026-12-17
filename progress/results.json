@@ -62,6 +62,7 @@
   "dialog_question",
   "dialog_script_events",
   "dialog_speech_setting",
+  "dialog_system_hint",
   "dialogs",
   "display_alt_enter",
   "display_background_never_foreground",
@@ -254,6 +255,7 @@
   "settings_ini",
   "settings_key_bindings",
   "setup_game_check",
+  "setup_pick_game_dir",
   "setup_self_delete_waits_for_lock",
   "setup_target_folder_is_full_path",
   "shell_pages",
@@ -289,6 +291,7 @@
   "ui_anim_programs",
   "ui_dialog_hint",
   "ui_dialog_portraits",
+  "ui_dialog_speaker_names",
   "ui_dialog_structure",
   "ui_eng_charset",
   "ui_font_coverage",
@@ -322,6 +325,7 @@
   "vm_randomize_int_excludes_upper",
   "vm_wait_and_vars",
   "wide_camera",
+  "wide_camera_play",
   "world_graph_reachability"
  ],
  "progress": {}
