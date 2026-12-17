@@ -45,12 +45,24 @@ Rule program_rule() {
              {"setup/setup.cpp", "ShellExecuteW(dlg", "Launcher nach der Installation, nur aus dem Dialog"}}};
 }
 
+// Start über eine Funktion (erste Zeile) oder als Befehl: PowerShell-Aufrufoperator, Zeile, die mit dem Programm
+// beginnt, `run:` in der CI.
 Rule starter_rule() {
-    return {R"(Start-Process|&\s*\$exe\b|Popen\s*\(|subprocess\.(run|call|check_call|check_output)\s*\()"
-            R"(|CreateProcess[AW]?\s*\(|ShellExecute\w*\s*\(|WinExec\s*\(|\bsystem\s*\(|_w?spawn\w*\s*\()",
-            {{"tools/hidden.py", "", "der Helfer"},
-             {"tools/try.ps1", "Start-Process -FilePath $exe", "Anspielen von Hand, mit Absicht sichtbar"},
-             {".github/workflows/build.yml", "Start-Process -FilePath cmd.exe", "vs_installer, kein Spiel"}}};
+    return {
+        R"(Start-Process|Popen\s*\(|subprocess\.(run|call|check_call|check_output)\s*\(|os\.(startfile|popen|exec\w*))"
+        R"(|CreateProcess[AW]?\s*\(|ShellExecute\w*\s*\(|WinExec\s*\(|\bsystem\s*\(|_w?spawn\w*\s*\(|\bsaps\b)"
+        R"(|(^|[=;{|])\s*&\s*[$"'(])"
+        R"(|(^\s*|run:\s*)("[^"]*\.exe"|'[^']*\.exe'|"\$\w+"|[\w.$/\\{}-]+\.exe)\s+-)",
+        {{"tools/hidden.py", "", "der Helfer"},
+         {"tools/try.ps1", "Start-Process -FilePath $exe", "Anspielen von Hand, mit Absicht sichtbar"},
+         {".github/workflows/build.yml", "Start-Process -FilePath cmd.exe", "vs_installer, kein Spiel"},
+         {".github/workflows/build.yml", "vswhere.exe", "Visual Studio suchen"},
+         {"tools/build.ps1", "check-names.ps1", "Skript"},
+         {"tools/build.ps1", "silver_test.exe", "Testprogramm, schützt sich selbst"},
+         {"tools/build-setup.ps1", "build.ps1", "Skript"},
+         {"tools/build-setup.ps1", "$TestExe", "Testprogramm"},
+         {"tools/convert-videos.ps1", "& $Ffmpeg", "ffmpeg"},
+         {"tools/convert-videos.ps1", "& $ffprobe", "ffprobe"}}};
 }
 
 // Dateien in tools/ und tests/, die eines der Programme nennen.
@@ -114,6 +126,10 @@ SILVER_TEST(quiet_windows_and_starts) {
     check(findings("tools/x.ps1", "$p = Start-Process -FilePath silver.exe\n", starts).size() == 1 &&
               findings("tools/x.py", "subprocess.Popen([exe])\n", starts).size() == 1,
           "Probe: roher Start fällt auf");
+    for (const char* line : {"& $game -shot x.bmp", "$o = & \".local/bin/silver.exe\" -quit 4",
+                             "\"$W/.local/bin/silver.exe\" -shot x", ".local\\bin\\silver.exe -shot x",
+                             "\"$exe\" -shot x", "os.startfile(exe)", "      run: .local/bin/silver.exe -quit 4"})
+        check(findings("tools/x.ps1", line, starts).size() == 1, std::string("Probe: fällt auf: ") + line);
     check(findings("app/x.cpp", "    MessageBoxW(wnd, L\"a\", L\"b\", MB_OK);\n    ShowWindow(h, SW_SHOW);\n", shows)
                   .size() == 2,
           "Probe: nackte Meldung und nacktes ShowWindow fallen auf");
