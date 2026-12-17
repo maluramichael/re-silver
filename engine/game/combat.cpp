@@ -959,8 +959,7 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
         if (!animate || !rend_stunned(va.handle) || code >= 20) return r;
         rend_.flinched = true;  // beendet die Betäubung
     }
-    // Die Exe lässt eine Figur höchstens alle 11 Takte zucken (0x496ee9).
-    if (!animate || (v.phase == Phase::Hit && s_->tick_ - v.phase_start < 11)) return r;
+    if (!animate) return r;
     // Trefferanimation nach der Richtung des Angreifers: 21 HitFace (vorn), 65 HitBack, 66 HitL, 67 HitR
     // (gen_anim.sct, Aktion vermutet nach den Namen). Ohne Angreifer von vorn.
     const float from = aa ? wrap180(yaw_to(va.position, aa->position, va.yaw) - va.yaw) : 0.0f;
