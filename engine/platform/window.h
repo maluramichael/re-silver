@@ -72,10 +72,13 @@ public:
     // integer: ganzzahlig vergrößern (sonst einpassen); blur: Ränder unscharf (sonst schwarz).
     void set_presentation(bool integer, bool blur_borders) { integer_ = integer, blur_ = blur_borders; }
     // Ausgabe: Direct3D 9 (nur anzeigen und auf der Grafikkarte skalieren, smooth: bilinear statt Punkt) oder GDI. Ohne
-    // Gerät, im Hintergrundmodus und bei Fehlern bleibt es bei GDI. Direct3D füllt Ränder schwarz (kein blur_borders).
+    // Gerät und bei Fehlern bleibt es bei GDI. Direct3D füllt Ränder schwarz (kein blur_borders). Im Hintergrundmodus
+    // zeigt Direct3D in ein verborgenes Fenster der gleichen Größe: nichts erscheint, read_presented liest das Bild.
     void set_output(bool direct3d, bool smooth);
     // Womit zuletzt gezeigt wurde, für das Protokoll: "GDI", "Direct3D 9, <Karte>" oder "GDI (Grund)".
     std::string output_info() const;
+    // Was Direct3D zuletzt gezeigt hat, in Fenstergröße (GetRenderTargetData). false unter GDI.
+    bool read_presented(Surface& out);
 
     // ---- Maus ----
     // Maus im Bild halten (ClipCursor), solange want gilt, das Fenster vorne ist und (im Fenstermodus) seit der
@@ -146,8 +149,12 @@ private:
     int src_w_ = 0, src_h_ = 0;  // zuletzt gezeigtes Bild
     std::vector<uint32_t> backdrop_;
     bool want_d3d_ = false, smooth_ = false, d3d_tried_ = false;
+    HWND output_window();
+    bool present_direct3d(const Surface& s);
     std::unique_ptr<D3d9Presenter> d3d_;
-    std::string d3d_note_;  // warum GDI, wenn Direct3D gewünscht war
+    HWND probe_ = nullptr;    // Hintergrundmodus: Ziel für Direct3D, nie gezeigt
+    bool presented_ = false;  // das letzte Bild kam über Direct3D an
+    std::string d3d_note_;    // warum GDI, wenn Direct3D gewünscht war
 
     bool cursor_hidden_ = false;
     bool active_ = false;
@@ -186,6 +193,7 @@ public:
     void set_presentation(bool integer, bool blur_borders) { win_->set_presentation(integer, blur_borders); }
     void set_output(bool, bool) {}  // SDL zeichnet selbst über die Grafikkarte
     std::string output_info() const { return "SDL"; }
+    bool read_presented(Surface&) { return false; }
 
     void set_mouse_confined(bool want) { win_->set_mouse_confined(want); }
     void set_cursor_hidden(bool hidden) { win_->set_cursor_hidden(hidden); }

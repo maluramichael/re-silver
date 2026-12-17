@@ -21,28 +21,16 @@ std::string hr_text(const char* what, HRESULT hr) {
     return buf;
 }
 
-struct Clip {
-    bool visible = false;
-    RECT src = {}, dst = {};
+// Schon transformierter Eckpunkt (Bildschirmkoordinaten) mit Texturkoordinate.
+struct Vertex {
+    float x, y, z, rhw, u, v;
 };
+constexpr DWORD kVertexFormat = D3DFVF_XYZRHW | D3DFVF_TEX1;
 
-// Das Zielrechteck darf nicht über die Fläche ragen (ganzzahlig vergrößert werden Ränder abgeschnitten, x und y
-// negativ): auf die Fläche kürzen und das Quellrechteck im selben Verhältnis mitnehmen. visible false: nichts zu
-// zeigen.
-Clip clip_to_window(const SIZE& image, const ViewRect& r, const SIZE& client) {
-    Clip c;
-    const int x0 = std::max(r.x, 0), y0 = std::max(r.y, 0);
-    const int x1 = std::min(r.x + r.w, static_cast<int>(client.cx));
-    const int y1 = std::min(r.y + r.h, static_cast<int>(client.cy));
-    if (x1 <= x0 || y1 <= y0) return c;
-    const auto map = [](int v, int origin, int span, LONG size) {
-        return static_cast<LONG>(static_cast<long long>(v - origin) * size / span);
-    };
-    c.visible = true;
-    c.dst = {x0, y0, x1, y1};
-    c.src = {map(x0, r.x, r.w, image.cx), map(y0, r.y, r.h, image.cy), map(x1, r.x, r.w, image.cx),
-             map(y1, r.y, r.h, image.cy)};
-    return c;
+UINT next_pow2(UINT v) {
+    UINT p = 1;
+    while (p < v) p *= 2;
+    return p;
 }
 
 }  // namespace
@@ -53,9 +41,11 @@ struct D3d9Presenter::Impl {
     IDirect3DDevice9* dev = nullptr;
     HWND hwnd = nullptr;
     D3DPRESENT_PARAMETERS pp = {};
-    IDirect3DSurface9* upload = nullptr;  // Systemspeicher, Größe des Quellbilds
-    IDirect3DSurface9* gpu = nullptr;     // Grafikspeicher, gleiche Größe: UpdateSurface-Ziel, dann StretchRect
+    IDirect3DTexture9* upload = nullptr;  // Systemspeicher, Quellbild
+    IDirect3DTexture9* gpu = nullptr;     // Grafikspeicher, gleiche Größe: daraus wird gezeichnet
     int src_w = 0, src_h = 0;
+    UINT tex_w = 0, tex_h = 0;
+    bool pow2 = false;  // alte Karten: nur Texturgrößen aus Zweierpotenzen
     UINT max_w = 0, max_h = 0;
     bool linear_ok = false;
     bool failed = false;
@@ -100,20 +90,69 @@ struct D3d9Presenter::Impl {
         return false;  // D3DERR_DEVICELOST: warten
     }
 
-    // Quellbild in die Fläche im Grafikspeicher bringen (Systemspeicher beschreiben, dann UpdateSurface).
+    // Quellbild in die Textur im Grafikspeicher bringen (Systemspeicher beschreiben, dann UpdateTexture).
     bool upload_image(const Surface& s) {
         D3DLOCKED_RECT lr = {};
-        if (!ok(upload->LockRect(&lr, nullptr, 0), "LockRect")) return false;
-        const size_t row = static_cast<size_t>(s.width()) * 4;
-        for (int y = 0; y < s.height(); ++y)
-            std::memcpy(static_cast<char*>(lr.pBits) + static_cast<size_t>(y) * static_cast<size_t>(lr.Pitch),
-                        s.pixels() + static_cast<size_t>(y) * static_cast<size_t>(s.width()), row);
-        upload->UnlockRect();
-        return ok(dev->UpdateSurface(upload, nullptr, gpu, nullptr), "UpdateSurface");
+        if (!ok(upload->LockRect(0, &lr, nullptr, 0), "LockRect")) return false;
+        const size_t w = static_cast<size_t>(s.width()), h = static_cast<size_t>(s.height());
+        const size_t pitch = static_cast<size_t>(lr.Pitch);
+        char* bits = static_cast<char*>(lr.pBits);
+        // Ist die Textur größer (Zweierpotenz), letzte Spalte und Zeile wiederholen: sonst mischt "glatt" am rechten
+        // und unteren Rand ungeschriebene Texel hinein.
+        const bool wider = tex_w > w;
+        for (size_t y = 0; y < h; ++y) {
+            char* row = bits + y * pitch;
+            std::memcpy(row, s.pixels() + y * w, w * 4);
+            if (wider) std::memcpy(row + w * 4, row + (w - 1) * 4, 4);
+        }
+        if (tex_h > h) std::memcpy(bits + h * pitch, bits + (h - 1) * pitch, (w + (wider ? 1 : 0)) * 4);
+        upload->UnlockRect(0);
+        return ok(dev->UpdateTexture(upload, gpu), "UpdateTexture");
+    }
+
+    void read_caps(const D3DCAPS9& caps) {
+        linear_ok = (caps.TextureFilterCaps & D3DPTFILTERCAPS_MINFLINEAR) != 0 &&
+                    (caps.TextureFilterCaps & D3DPTFILTERCAPS_MAGFLINEAR) != 0;
+        pow2 = (caps.TextureCaps & D3DPTEXTURECAPS_POW2) != 0 &&
+               (caps.TextureCaps & D3DPTEXTURECAPS_NONPOW2CONDITIONAL) == 0;
+    }
+
+    // Zustände je Bild: ein Reset setzt sie zurück.
+    void set_states(D3DTEXTUREFILTERTYPE filter) const {
+        dev->SetRenderState(D3DRS_LIGHTING, FALSE);
+        dev->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
+        dev->SetRenderState(D3DRS_ZENABLE, D3DZB_FALSE);
+        dev->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
+        dev->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+        dev->SetSamplerState(0, D3DSAMP_MINFILTER, filter);
+        dev->SetSamplerState(0, D3DSAMP_MAGFILTER, filter);
+        dev->SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+        dev->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+    }
+
+    // Die Textur als Rechteck r zeichnen (ragt es über den Rand, schneidet die Karte ab), Rest schwarz. Die halbe
+    // Pixelverschiebung legt Pixelmitte auf Texelmitte: ganzzahlig vergrößert trifft jeder Pixel genau sein Quellpixel
+    // (StretchRect tat das nicht: auf einer RTX 3090 wanderte das Bild bis zum rechten Rand um 3 Pixel).
+    bool draw(const ViewRect& r, bool smooth) {
+        const float x0 = static_cast<float>(r.x) - 0.5f, y0 = static_cast<float>(r.y) - 0.5f;
+        const float x1 = x0 + static_cast<float>(r.w), y1 = y0 + static_cast<float>(r.h);
+        const float u = static_cast<float>(src_w) / static_cast<float>(tex_w);
+        const float v = static_cast<float>(src_h) / static_cast<float>(tex_h);
+        const Vertex quad[4] = {{x0, y0, 0, 1, 0, 0}, {x1, y0, 0, 1, u, 0}, {x0, y1, 0, 1, 0, v}, {x1, y1, 0, 1, u, v}};
+        set_states(smooth && linear_ok ? D3DTEXF_LINEAR : D3DTEXF_POINT);
+        if (!ok(dev->Clear(0, nullptr, D3DCLEAR_TARGET, D3DCOLOR_XRGB(0, 0, 0), 1.0f, 0), "Clear") ||
+            !ok(dev->BeginScene(), "BeginScene"))
+            return false;
+        dev->SetTexture(0, gpu);
+        dev->SetFVF(kVertexFormat);
+        const HRESULT hr = dev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, quad, sizeof(Vertex));
+        dev->SetTexture(0, nullptr);  // sonst hielte das Gerät die Textur über ein Reset
+        dev->EndScene();
+        return ok(hr, "DrawPrimitiveUP");
     }
 
     // Nach bestandenem TestCooperativeLevel ist jeder Fehler außer DEVICELOST endgültig (zu wenig Grafikspeicher,
-    // StretchRect nicht möglich ...): sonst bliebe das Fenster eingefroren, statt auf GDI zu wechseln.
+    // Zeichnen nicht möglich ...): sonst bliebe das Fenster eingefroren, statt auf GDI zu wechseln.
     bool ok(HRESULT hr, const char* what) {
         if (SUCCEEDED(hr)) return true;
         if (hr != D3DERR_DEVICELOST) fail(hr_text(what, hr));
@@ -130,16 +169,19 @@ struct D3d9Presenter::Impl {
     bool ensure_source(int w, int h) {
         if (gpu && src_w == w && src_h == h) return true;
         drop_surfaces();
-        if (static_cast<UINT>(w) > max_w || static_cast<UINT>(h) > max_h) {
+        const UINT need_w = pow2 ? next_pow2(static_cast<UINT>(w)) : static_cast<UINT>(w);
+        const UINT need_h = pow2 ? next_pow2(static_cast<UINT>(h)) : static_cast<UINT>(h);
+        if (need_w > max_w || need_h > max_h) {
             fail("Bild " + std::to_string(w) + "x" + std::to_string(h) + " ist größer als die Grafikkarte erlaubt (" +
                  std::to_string(max_w) + "x" + std::to_string(max_h) + ")");
             return false;
         }
-        const UINT uw = static_cast<UINT>(w), uh = static_cast<UINT>(h);
-        if (!ok(dev->CreateOffscreenPlainSurface(uw, uh, D3DFMT_X8R8G8B8, D3DPOOL_SYSTEMMEM, &upload, nullptr),
-                "Systemspeicherfläche") ||
-            !ok(dev->CreateOffscreenPlainSurface(uw, uh, D3DFMT_X8R8G8B8, D3DPOOL_DEFAULT, &gpu, nullptr),
-                "Fläche im Grafikspeicher")) {
+        tex_w = pow2 ? next_pow2(static_cast<UINT>(w)) : static_cast<UINT>(w);
+        tex_h = pow2 ? next_pow2(static_cast<UINT>(h)) : static_cast<UINT>(h);
+        if (!ok(dev->CreateTexture(tex_w, tex_h, 1, 0, D3DFMT_X8R8G8B8, D3DPOOL_SYSTEMMEM, &upload, nullptr),
+                "Textur im Systemspeicher") ||
+            !ok(dev->CreateTexture(tex_w, tex_h, 1, 0, D3DFMT_X8R8G8B8, D3DPOOL_DEFAULT, &gpu, nullptr),
+                "Textur im Grafikspeicher")) {
             drop_surfaces();
             return false;
         }
@@ -197,9 +239,8 @@ std::unique_ptr<D3d9Presenter> D3d9Presenter::create(HWND hwnd, std::string& err
     }
     d.max_w = caps.MaxTextureWidth;
     d.max_h = caps.MaxTextureHeight;
-    d.linear_ok = (caps.StretchRectFilterCaps & D3DPTFILTERCAPS_MINFLINEAR) != 0 &&
-                  (caps.StretchRectFilterCaps & D3DPTFILTERCAPS_MAGFLINEAR) != 0;
-    // Nur 32 Bit je Pixel: das Quellbild ist X8R8G8B8, StretchRect und read_back setzen es auch für das Ziel voraus.
+    d.read_caps(caps);
+    // Nur 32 Bit je Pixel: das Quellbild ist X8R8G8B8, read_back setzt es auch für das Ziel voraus.
     IDirect3DSurface9* back = nullptr;
     D3DSURFACE_DESC desc = {};
     if (SUCCEEDED(d.dev->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &back))) {
@@ -230,19 +271,7 @@ bool D3d9Presenter::present(const Surface& s, const ViewRect& r, const SIZE& cli
     if (!d.usable() || !d.ensure_backbuffer(client_w, client_h) || !d.ensure_source(s.width(), s.height()))
         return false;
     if (!d.upload_image(s)) return false;
-    IDirect3DSurface9* back = nullptr;
-    if (!d.ok(d.dev->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &back), "GetBackBuffer")) return false;
-    const SIZE image = {s.width(), s.height()};
-    const Clip clip = clip_to_window(image, r, client);
-    HRESULT st = D3D_OK;  // leeres Ziel (Fenster zu klein): nichts zu zeigen, kein Fehler
-    if (clip.visible) {
-        const RECT& dst = clip.dst;
-        if (dst.left > 0 || dst.top > 0 || dst.right < client_w || dst.bottom < client_h)
-            d.dev->ColorFill(back, nullptr, D3DCOLOR_XRGB(0, 0, 0));
-        st = d.dev->StretchRect(d.gpu, &clip.src, back, &dst, smooth && d.linear_ok ? D3DTEXF_LINEAR : D3DTEXF_POINT);
-    }
-    back->Release();
-    if (!d.ok(st, "StretchRect")) return false;
+    if (!d.draw(r, smooth)) return false;
     // Present scheitert mit D3DERR_DEVICELOST, solange der Bildschirm gesperrt ist: nicht gezeigt, aber nicht kaputt.
     return d.ok(d.dev->Present(nullptr, nullptr, nullptr, nullptr), "Present");
 }

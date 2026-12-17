@@ -378,6 +378,12 @@ int run_game() {
 
     Surface screen(out_w, out_h), shown(out_w, out_h);
     bool output_logged = false;
+    // Bildbeleg: unter Direct3D 9 das, was die Ausgabe zeigt (Fenstergröße), sonst das Spielbild.
+    auto save_shot = [&](const std::string& f) {
+        if (!opt.headless) win.present(shown);
+        Surface out(1, 1);
+        (win.read_presented(out) ? out : shown).save_bmp(f);
+    };
     unsigned char lut[256];
     brightness_table(settings.brightness, lut);
 
@@ -927,7 +933,7 @@ int run_game() {
             if (opt.quit_tick == (long long)clock.tick()) running = false;
             if (!shots.empty()) render(in);
             for (const std::string& f : shots) {
-                shown.save_bmp(f);
+                save_shot(f);
                 log_line("Bild gespeichert: %s (%s, Takt %llu%s%s)", f.c_str(), state_name(flow.state()),
                          (unsigned long long)clock.tick(), game ? ", " : "",
                          game && game->session().has_room() ? game->session().room().name.c_str() : "");
@@ -942,7 +948,7 @@ int run_game() {
 
         if (!shot_done && wall >= opt.shot_at) {
             if (opt.headless) render(last_in);
-            shown.save_bmp(opt.shot);
+            save_shot(opt.shot);
             log_line("Bild gespeichert: %s", opt.shot.c_str());
             shot_done = true;
         }

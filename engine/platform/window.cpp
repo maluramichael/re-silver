@@ -105,6 +105,7 @@ Window::~Window() {
     d3d_.reset();  // vor dem Fenster
     release_mouse();
     restore_display();
+    if (probe_) DestroyWindow(probe_);
     if (hwnd_) DestroyWindow(hwnd_);
 }
 
@@ -144,24 +145,42 @@ std::string Window::output_info() const {
     return d3d_note_.empty() ? "GDI" : "GDI (" + d3d_note_ + ")";
 }
 
-void Window::present(const Surface& s) {
-    if (IsIconic(hwnd_)) return;
-    src_w_ = s.width(), src_h_ = s.height();
+bool Window::read_presented(Surface& out) {
+    return d3d_ && presented_ && d3d_->read_back(out);
+}
+
+// Direct3D-Ziel: im Hintergrundmodus ist das Spielfenster minimiert, dann ein eigenes Fenster außerhalb aller
+// Bildschirme, das nie gezeigt wird und weder Fokus noch Eintrag in der Taskleiste bekommt.
+HWND Window::output_window() {
+    if (!background_mode()) return hwnd_;
+    if (!probe_)
+        probe_ =
+            CreateWindowExA(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, "STATIC", "", WS_POPUP, re::kBackgroundPos,
+                            re::kBackgroundPos, width_, height_, nullptr, nullptr, GetModuleHandleA(nullptr), nullptr);
+    return probe_;
+}
+
+// true: Direct3D ist zuständig (auch wenn gerade nichts ankam), false: GDI zeichnet.
+bool Window::present_direct3d(const Surface& s) {
+    presented_ = false;
     if (want_d3d_ && !d3d_tried_) {
         d3d_tried_ = true;
-        if (background_mode()) {
-            d3d_note_ = "Hintergrundmodus";
-        } else {
-            d3d_ = D3d9Presenter::create(hwnd_, d3d_note_);
-        }
+        d3d_ = D3d9Presenter::create(output_window(), d3d_note_);
     }
-    if (d3d_) {
-        const ViewRect r = fit_view(s.width(), s.height(), width_, height_, integer_);
-        if (d3d_->present(s, r, SIZE{width_, height_}, smooth_)) return;
-        if (!d3d_->failed()) return;  // gerade nicht möglich (Bildschirm gesperrt, Gerät verloren): nächstes Bild
-        d3d_note_ = "Direct3D 9: " + d3d_->error();
-        d3d_.reset();
-    }
+    if (!d3d_) return false;
+    const ViewRect r = fit_view(s.width(), s.height(), width_, height_, integer_);
+    presented_ = d3d_->present(s, r, SIZE{width_, height_}, smooth_);
+    if (presented_ || !d3d_->failed()) return true;  // Bildschirm gesperrt, Gerät verloren: nächstes Bild
+    d3d_note_ = "Direct3D 9: " + d3d_->error();
+    d3d_.reset();
+    return false;
+}
+
+void Window::present(const Surface& s) {
+    // Minimiert zeigt nur Direct3D im Hintergrundmodus etwas (ins verborgene Fenster, Tests und Bildbelege).
+    if (IsIconic(hwnd_) && !(want_d3d_ && background_mode())) return;
+    src_w_ = s.width(), src_h_ = s.height();
+    if (present_direct3d(s) || IsIconic(hwnd_)) return;
     HDC dc = GetDC(hwnd_);
     present_surface(dc, width_, height_, s, integer_, blur_, backdrop_);
     ReleaseDC(hwnd_, dc);
