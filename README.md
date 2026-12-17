@@ -85,6 +85,7 @@ Bugs, questions, ideas: come to the [Discord](https://malura.de/go/discord?ref=r
 
 - A launcher with every setting: window mode, scaling, borders, modern or classic controls, sound, skipping the intro movies, developer switches.
 - Alt+Enter, integer or smooth scaling and black borders at any resolution.
+- A free output resolution: pick a screen mode or type your own (window size and exclusive fullscreen mode).
 - Widescreen (16:9 or 16:10, launcher Graphics tab): wide rooms show more of the scene instead of scrolling. Original mode stays 4:3.
 - Sharp figures (off, automatic, 2x to 4x): characters, shadows and selection rings are drawn at the output resolution instead of being enlarged, up to 4K.
 - A blue ring marks the spot you clicked while your hero walks there.
