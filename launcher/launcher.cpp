@@ -4,12 +4,14 @@
 // neben der Exe (Einmal-Schalter nicht, DevSwitch::once).
 //   re-silver-launcher.exe                       Fenster
 //   re-silver-launcher.exe -background           Fenster minimiert, ohne Fokus (Tests)
+//   (ebenso bei SILVER_BACKGROUND=1 und mit -shot)
 //   re-silver-launcher.exe -select <n>           Reiter n (0 bis 6) öffnen
 //   re-silver-launcher.exe -shot <datei.bmp>     Fensterinhalt (PrintWindow) speichern
 //   re-silver-launcher.exe -quit <s>             nach s Sekunden beenden
 //   re-silver-launcher.exe -play                 wie "Spielen" nach dem Start
 // Jede neue Einstellung der Engine bekommt hier im selben Commit ein Bedienelement, jeder neue Startschalter eine
 // Zeile in kDevSwitches (launcher_logic.cpp); tests/test_launcher.cpp prüft beides gegen die Quellen der Engine.
+#include <re/background.h>
 #include <windows.h>
 #include <commctrl.h>
 #include <shellapi.h>
@@ -603,6 +605,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
         else if (a == L"-play")
             g.autoplay = true;
     }
+    // Wie das Spiel: SILVER_BACKGROUND und ein Bildbeleg (-shot) zeigen kein Fenster auf dem Bildschirm.
+    g.background = g.background || !g.shot.empty() || re::background_mode("SILVER_BACKGROUND");
     wchar_t self[MAX_PATH] = {};
     GetModuleFileNameW(nullptr, self, MAX_PATH);
     g.exe_dir = dir_of(self);
