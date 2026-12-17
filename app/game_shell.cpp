@@ -468,8 +468,10 @@ int run_game() {
     };
     auto capture_preview = [&](const InputFrame& in) {
         if (!game) return;
-        game->draw(screen, in, false);
-        preview = make_preview(screen.pixels(), screen.width(), screen.height());
+        // In Spielgröße zeichnen, nicht auf screen: das ist im scharfen Spiel (Faktor über 1) größer.
+        Surface frame(view_width(), out_h);
+        game->draw(frame, in, false);
+        preview = make_preview(frame.pixels(), frame.width(), frame.height());
     };
     // Was die Zeilen "Load game" und "Save game" des internen Menüs jetzt dürfen (nicht bei -game: dort gibt es kein
     // Spielmenü).

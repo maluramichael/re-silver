@@ -1,9 +1,10 @@
 re-silver is a new engine for Silver (Spiral House / Infogrames, 1999). Test build. No compiler needed, but you need your own copy of Silver.
 
-This release renders characters sharp at high resolutions, up to 4K.
+This release fixes the save game preview picture when sharp figures are on. Sharp figures (new in 0.11.0) render characters at high resolutions, up to 4K.
 
 ## What's new
 
+- **Fix:** with sharp figures switched on, the preview picture of a new save game was mostly black (only a small corner of the game showed). It now shows the whole game picture.
 - **Sharp figures:** in the launcher (Graphics tab, "Sharp figures") choose Automatic or 2x to 4x. Characters, their shadows and the selection rings are then drawn at the full output resolution instead of being enlarged, so edges stay clean on a big window or at 4K. The background is still the original pre-rendered picture, enlarged. Automatic follows the window height. The interface and the mouse pointer are enlarged in whole steps and stay blocky. It is off by default, costs speed on slow PCs, and Original mode ignores it.
 - It works with widescreen (Graphics tab, "Picture": 16:9 or 16:10): 16:9 at factor 4 gives a 3416 x 1920 picture.
 
