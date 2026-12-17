@@ -432,6 +432,28 @@ SILVER_TEST_DATA(combat_reach) {
 }
 
 // Schaden bis zum Tod: Todesanimation, zählt nicht mehr, verschwindet nach der Liegezeit.
+// Der schnelle Hieb lässt den Getroffenen nicht zucken, der Ausfall schon (Exe 0x4bc59f).
+SILVER_TEST_DATA(combat_flinch) {
+    GameData data(game_dir);
+    for (const Command::Action action : {Command::Action::Slash, Command::Action::Lunge}) {
+        Arena a(data);
+        a.cs->set_fixed_rolls(true);
+        const int32_t g = a.spawn(180);
+        check(g != 0, "Grunt angelegt");
+        if (!g) return;
+        a.s.submit(Command::act(action, g));
+        bool flinched = false;
+        for (int i = 0; i < 60; ++i) {
+            a.run(1);
+            const Fighter* f = a.cs->fighter(g);
+            flinched = flinched || (f && f->phase == Phase::Hit);
+        }
+        const bool quick = action == Command::Action::Slash;
+        check(a.count(CombatEvent::Hit, a.david().handle) == 1 && flinched != quick,
+              quick ? "schneller Hieb: Treffer ohne Zucken" : "Ausfall: Treffer mit Zucken");
+    }
+}
+
 SILVER_TEST_DATA(combat_death) {
     GameData data(game_dir);
     Arena a(data);

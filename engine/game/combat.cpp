@@ -863,7 +863,9 @@ void CombatSystem::resolve_hit(Fighter& f, Actor& a) {
         // Wie die Exe (0x4bb3a0): jeder Hieb in Reichweite trifft, ohne Würfel und ohne Rüstung.
         const rules::MeleeHit m = melee_hit(f, a, *va);
         const double r = fixed_rolls_ ? 0.5 : roll(), crit = fixed_rolls_ ? 0.99 : roll();
-        apply_hit(*v, *va, a.handle, a.position, rules::melee_damage(stats(a), w, m, {r, crit}), f.code, true, false,
+        apply_hit(*v, *va, a.handle, a.position, rules::melee_damage(stats(a), w, m, {r, crit}), f.code,
+                  // Zucken wie die Exe (0x4bc59f): nicht beim schnellen Hieb (28) und nicht bei Codes bis 5.
+                  f.code != attack_code::kQuick && f.code > 5, false,
                   w ? w->element : rules::kElementFist, false);
     }
 }
