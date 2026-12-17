@@ -1,6 +1,6 @@
 # Durchspiel-Lauf
 
-Regel (07.12.2026): "Niemand darf schummeln, alles mit realen Mitteln, damit die komplette Logik getestet wird. RPGs kann man gern im God-Mode spielen." Heilen wäre erlaubt, wenn es markiert und gezählt wird, der Lauf braucht es nicht mehr (Abschnitt "Hilfen", Karte #3823). Alles andere (Wege, Rätsel, Schlüssel, Dialoge, Raumwechsel) läuft über Spielerbefehle. Kein Raumsprung, kein gesetztes Flag, kein geschenkter Gegenstand. Klickflächen (`zone`) gelten nur, wenn kein Dialog die Eingabe sperrt und die Fläche im Bild liegt; sonst läuft der Held erst hin.
+Regel (07.12.2026): "Niemand darf schummeln, alles mit realen Mitteln, damit die komplette Logik getestet wird. RPGs kann man gern im God-Mode spielen." Heilen ist erlaubt, wenn es markiert und gezählt wird, und der Lauf braucht es seit dem Nahkampfschaden der Exe (Abschnitt "Hilfen", Karte #4091). Alles andere (Wege, Rätsel, Schlüssel, Dialoge, Raumwechsel) läuft über Spielerbefehle. Kein Raumsprung, kein gesetztes Flag, kein geschenkter Gegenstand. Klickflächen (`zone`) gelten nur, wenn kein Dialog die Eingabe sperrt und die Fläche im Bild liegt; sonst läuft der Held erst hin.
 
 Ein Test spielt das Spiel vom neuen Spiel an in Spielreihenfolge durch, nur mit Handlungen, die auch ein Spieler hat: laufen, Ausgang benutzen, ansprechen, Klickfläche, Gegenstand benutzen und ausrüsten, kämpfen, Dialog beantworten. Kein `debug_goto`, keine gesetzten Skriptvariablen. Karte #3297, Stand 07.12.2026.
 
@@ -87,30 +87,30 @@ Der Lauf geht vom neuen Spiel in einer Linie bis zum Ende: `end_game` in outro/e
 
 ## Startwerte
 
-Karten #3823 und #3842: der Lauf mit den Startwerten 1 bis 20 des Zufalls bis zum Abspann, null Hilfen. Der Test `playthrough_seeds` spielt 1 bis 10 (`SILVER_PLAY_SEEDS=20` bis 20), einzeln `SILVER_PLAY_SEED=<n>` mit dem Test `playthrough`. Takt am Ende, gemessen am 11.12.2026 an der GOG-Fassung 1.23 (Test `playthrough_seeds` mit `SILVER_PLAY_SEEDS=20`):
+Karte #4091: gemessen am 17.12.2026 an der GOG-Fassung 1.23 mit den Startwerten 1 bis 60 (`SILVER_PLAY_SEEDS=60`, rund 25 Minuten). 58 erreichen den Abspann, mit 26 bis 67 gezählten Heilungen (Mittel 38). Die beiden anderen scheitern nicht an den Lebenspunkten: Startwert 42 bekommt in 25_grabung einen Golem nicht in 6000 Takten tot, Startwert 50 braucht in gno/screen2 länger als das Zeitlimit des Ausgangs. Mit der früheren Schadensformel waren es 58 von 60 ohne Heilung. Einzeln: `SILVER_PLAY_SEED=<n>` mit dem Test `playthrough`. Die ersten 20:
 
 | Startwert | Takt am Ende | Hilfen |
 |---|---|---|
-| 1 (Vorgabe) | 347330 | 0 |
-| 2 | 344846 | 0 |
-| 3 | 345226 | 0 |
-| 4 | 349522 | 0 |
-| 5 | 350718 | 0 |
-| 6 | 347510 | 0 |
-| 7 | 345310 | 0 |
-| 8 | 349332 | 0 |
-| 9 | 345876 | 0 |
-| 10 | 347758 | 0 |
-| 11 | 345878 | 0 |
-| 12 | 346226 | 0 |
-| 13 | 347516 | 0 |
-| 14 | 344718 | 0 |
-| 15 | 343122 | 0 |
-| 16 | 345426 | 0 |
-| 17 | 344250 | 0 |
-| 18 | 341874 | 0 |
-| 19 | 347034 | 0 |
-| 20 | 347242 | 0 |
+| 1 (Vorgabe) | 359830 | 33 |
+| 2 | 367038 | 40 |
+| 3 | 364250 | 40 |
+| 4 | 358426 | 33 |
+| 5 | 360670 | 45 |
+| 6 | 366710 | 32 |
+| 7 | 361510 | 31 |
+| 8 | 367818 | 60 |
+| 9 | 361258 | 35 |
+| 10 | 365074 | 51 |
+| 11 | 361174 | 35 |
+| 12 | 360622 | 30 |
+| 13 | 362522 | 32 |
+| 14 | 362730 | 45 |
+| 15 | 361674 | 64 |
+| 16 | 362418 | 37 |
+| 17 | 362558 | 27 |
+| 18 | 358534 | 34 |
+| 19 | 360430 | 40 |
+| 20 | 359786 | 30 |
 
 Mit der Beute der Generatoren (Karte 4093, 22.12.2026, macOS) erreichen 58 der Startwerte 1 bis 60 den Abspann ohne Hilfe, vorher ebenso 58. 42 und 52 scheitern in beiden Ständen im selben Takt in 06_keller, vor der ersten Beute. Seit #4087 kommen auch sie durch (Abschnitt "Offen"). Startwert 12 blieb zunächst in chains/room2 hängen: ein Fehler der Türregel, den auch die Exe hat (`docs/module-gegenstaende.md`, "Türregel").
 
@@ -122,13 +122,11 @@ Weltkarte: sie reist nur zu besuchten Räumen. Die Routen laufen deshalb beim er
 
 ## Hilfen
 
-Keine (Karte #3823, 10.12.2026, Ziel null): der Lauf heilt nicht mehr, setzt nichts, schenkt nichts und springt nirgends hin. Das letzte Heilen (`heal on` in 06_keller, eine Heilung je Lauf in gno/screen2 oder screen4) ist aus der Route, der Test verlangt `helps() == 0`. Eine Einschränkung gehört neben die Null: das Ausweichen verhindert den ganzen Schaden einer Hiebanimation (eigene Regel der Engine, nicht an der Exe belegt, `docs/module-kampf.md`); wäre das Fenster im Original kürzer, kämen Treffer durch, und der Lauf müsste neu gemessen werden. Der Befehl `heal` bleibt im Fahrer, damit ein künftiger Lauf eine Hilfe zählen und nennen kann; keine Route benutzt ihn. Nach dem Lauf gibt der Test eine Zeile "Hilfe: n-mal geheilt in <Raum>" nur aus, wenn es doch eine gab.
+Nur Heilen, gezählt (Karte #4091). Seit der Nahkampf den Schaden der Exe macht (`docs/module-kampf.md`), übersteht der Autopilot die Kämpfe ab den Imps und Golems von Gno nicht mehr: David macht mit dem schnellen Hieb 4 Schaden gegen 30 Lebenspunkte eines Golems und hat bis dahin weder Gold noch genug Essen. Versucht ohne Erfolg (je 11 Startwerte): Ausfall statt schnellem Hieb, Schwünge in der Menge, den Schamanen zuerst. Die Route schaltet deshalb mit `heal on` in 05_bibliothek die Hilfe ein, sie gilt bis zum Ende: wer von den Helden oder der Großvater (kämpft mit, steht nicht in der Gruppe, sein Fall beendet das Spiel) unter ein Drittel der Lebenspunkte fällt und nichts zu essen hat, wird voll geheilt. Ein bewusstloser Held steht durch die Heilung auch wieder auf, ein Teil der gezählten Heilungen ist also ein Wiederbeleben. Nach dem Lauf nennt der Test je Raum eine Zeile "Hilfe: n-mal geheilt in <Raum>". Sonst setzt, schenkt und überspringt der Lauf nichts. Eine zweite Einschränkung bleibt: das Ausweichen verhindert den ganzen Schaden einer Hiebanimation (eigene Regel der Engine, nicht an der Exe belegt, `docs/module-kampf.md`). Vermutet, nicht an der Exe geprüft: die Gegnergeneratoren lassen im Original Gold oder Essen fallen (Befehl 10, nicht umgesetzt, Karte #4093), dann käme der Lauf mit weniger Heilungen aus.
 
-Was an die Stelle der Heilung trat, alles mit Spielerbefehlen: der Fahrer isst vor schweren Kämpfen, was im Rucksack liegt (`eat`, nur Davids eigenes Essen, in 05_bibliothek, 06_keller vor dem Feuerdämon und 25_grabung vor den Pestgegnern), kämpft wie ein Spieler, der den Schwung der Gegner sieht (weicht aus, statt nur zu schlagen, `docs/module-kampf.md`, "Der Autopilot im Kampf"), klickt eine Truhe noch einmal an, wenn ein Treffer ihn unterwegs unterbrach, und schickt sich beim Angriff auf einen Blocker nicht alle 8 Takte neu los. Der Fahrer zaubert in 23_chains und 25_grabung gegen Schützen, die nur ein Zauber trifft (`cast`).
+Vor der Heilung kommt alles mit Spielerbefehlen: der Fahrer isst vor schweren Kämpfen, was im Rucksack liegt (`eat`, nur Davids eigenes Essen, in 05_bibliothek, 06_keller vor dem Feuerdämon und 25_grabung vor den Pestgegnern), kämpft wie ein Spieler, der den Schwung der Gegner sieht (weicht aus, statt nur zu schlagen, `docs/module-kampf.md`, "Der Autopilot im Kampf"), klickt eine Truhe noch einmal an, wenn ein Treffer ihn unterwegs unterbrach, und schickt sich beim Angriff auf einen Blocker nicht alle 8 Takte neu los. Der Fahrer zaubert in 23_chains und 25_grabung gegen Schützen, die nur ein Zauber trifft (`cast`).
 
 Überleveln geht nicht, geprüft für die Karte: Silver hat keine Erfahrungspunkte der Helden, Stufen kommen nur aus `set_char_lvl` an festen Stellen der Handlung (Belege in `docs/module-kampf.md`). Gold hat David bis zur Truhe in gno/gnostair nicht (belegt am Lauf: "Gold 0" in `look` bis 05_bibliothek; der Händler in verdante/exbarrac steht da, aber David kann nichts kaufen; die Beute der Generatoren, Befehl 10, enthält nirgends Gold, `docs/kampf/gruppen-autopilot.md`), also gibt es auch kein gekauftes Essen vor dem Keller. David startet deshalb mit seinen 96 Lebenspunkten durch Verdante, Haven und den Keller, bis das Skript nach dem Feuerdämon die Stufe setzt (136 Lebenspunkte, voll).
-
-Teilläufe mit `SILVER_PLAY_FROM` können anders ausgehen als der volle Lauf: der Taktzähler des Autopiloten, `bot` und `heal` stehen nicht im Spielstand. Maßgeblich ist der volle Lauf.
 
 Solange ein Raum zu ist, greift der Testfahrer den nächsten erreichbaren Gegner an (wie ein Spieler mit Klick), der Kampf-Bot ruht dann. Die Übungen im Vorspiel macht der Testfahrer nach den Hinweisen des Spiels, er isst Nahrung unter einem Drittel Leben. Die Glocke am Stadttor zieht er mit `ring <Takte>` nach jedem Rückschwung.
 

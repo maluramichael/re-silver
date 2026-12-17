@@ -30,6 +30,7 @@ wait 600
 # Die Golems belegen die Gegnerplätze (höchstens 8), die zweite Welle braucht Platz. Gegen die Zauber der
 # Pestmänner hilft ein Feuerzauber, sonst kommt David nicht zum Schlagen.
 bot off
+cast 0 fplguemen 20000
 attack fgolem
 attack fgolem
 attack fgolem

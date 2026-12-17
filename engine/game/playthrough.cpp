@@ -156,11 +156,16 @@ void Playthrough::tick() {
 
 void Playthrough::survive() {
     if (!s.combat()) return;
-    for (const PartyMember& m : s.party()) {
-        const Actor* a = s.actor(m.handle);
+    std::vector<int32_t> mine;
+    for (const PartyMember& m : s.party()) mine.push_back(m.handle);
+    // Der Großvater kämpft mit, steht aber nicht in der Gruppe, und fällt er, ist das Spiel aus (Exe 0x47F6A6).
+    if (const Actor* g = help_ ? find_actor("hgrandad.") : nullptr) mine.push_back(g->handle);
+    for (const int32_t who : mine) {
+        const Actor* a = s.actor(who);
         if (!a || a->dead || a->hp * 3 >= a->hp_max) continue;
-        if (ap_.n % 30 != 0 || eat(*a) || !help_) continue;
-        s.combat()->heal(m.handle, a->hp_max);
+        // Ohne Hilfe alle 30 Takte essen. Mit Hilfe jeden Takt: drei Wachen schlagen den Großvater in 4 Takten nieder.
+        if ((!help_ && ap_.n % 30 != 0) || eat(*a) || !help_) continue;
+        s.combat()->heal(who, a->hp_max);
         ++heals_[s.room().name];
     }
 }

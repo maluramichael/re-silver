@@ -1,4 +1,7 @@
 # Bibliothek von Gno: über die Treppe in den Hof, mit Tyronis zum Aufzug in den Keller.
+# Gezählte Hilfe von hier bis zum Ende: mit dem Schaden der Exe übersteht der Autopilot die Kämpfe ab den Imps und
+# Golems von Gno sonst nicht (docs/durchspielen.md, "Hilfen").
+heal on
 loot
 go gno/gnostair
 free
