@@ -170,11 +170,11 @@ Das Original ist nicht belegbar: das Handbuch beschreibt nur die Bedienung, die 
 |---|---|---|
 | Bildrate | 20 Bilder/s | vermutet (`docs/module-figuren.md`) |
 | Gehen, Laufen | Weg je Zyklus / Bilder x 20: David 152 und 411 Einheiten/s; ohne Laufanimation doppelt | Weg belegt, Rest vermutet bzw. eigene Regel |
-| Trefferchance | 75 % + (DEX Angreifer - DEX Verteidiger) / 2 - ARMOUR_CLASS / 4, zwischen 10 und 95 % (David gegen Grunt 86 %) | eigene Regel |
-| Nahkampfschaden | Waffenwert der Angriffsart (Hieb, Rückhand, von oben: 0; Schwung links 1, rechts 2; Ausfall und Spezial 3) + STRENGTH / 10, Streuung 80 bis 120 %, Spezial x 3 (Handbuch S. 8 "devastating"), ohne Waffe 3 | Waffenwerte vermutet, Rechnung eigene Regel |
+| Trefferchance | jeder Hieb in Reichweite trifft, Geschosse ohne Würfel | belegt (`docs/module-kampf.md`) |
+| Nahkampfschaden | Formel der Exe aus STRENGTH, Stufe und Waffenwert (`docs/module-kampf.md`, "Schaden eines Hiebs") | belegt |
 | Fernkampf | Formel der Exe aus damage.sct, RANGED und Stufe (`docs/module-kampf.md`) | belegt |
 | Zauber | Formel der Exe aus damage.sct, WISDOM und Stufe; Kosten aus Wort 20 | Schaden belegt (Flächensätze vermutet), Kosten vermutet |
-| Rüstung | Hiebe: Schaden x 100 / (100 + ARMOUR_CLASS); Geschosse und Zauber ohne Rüstung | eigene Regel; ohne Rüstung belegt |
+| Rüstung | Hiebe, Geschosse und Zauber ohne Rüstung | belegt |
 | Schild | fängt Treffer ganz ab und verliert so viele Stärkepunkte; bei 0 bricht er, der Rest kommt durch | Handbuch S. 11, Stärke vermutet aus Wort 20 |
 | Ausweichen | kein Schaden während der Ausweichanimation | Handbuch S. 7, eigene Regel |
 | Magie | erholt sich mit 0,5 + 0,02 x WISDOM Punkten/s (David 1,0) | Handbuch S. 13 "slowly recharges", Zahlen eigene Regel |

@@ -265,6 +265,48 @@ SILVER_TEST_DATA(gamedata_spells) {
           "Leben und Zeit ohne Einträge in damage.sct");
 }
 
+// Nahkampf wie die Exe (0x4967e0). Erwartungen von Hand gerechnet, kleinster und größter Wurf ohne kritischen Treffer.
+SILVER_TEST(gamedata_melee_damage) {
+    ItemInfo sword;
+    sword.id = 16, sword.type = 1, sword.has_damage = true;
+    sword.damage[0] = 7, sword.damage[1] = 5, sword.damage[2] = 5, sword.damage[3] = 10;
+    sword.raw[21] = 16;
+    CharStats s;
+    rules::MeleeHit h;
+    auto hits = [&](const ItemInfo* w, int lo, int hi, const char* what, double crit = 0.99) {
+        const int a = rules::melee_damage(s, w, h, {0.0, crit}), b = rules::melee_damage(s, w, h, {0.999, crit});
+        check(a == lo && b == hi, std::string(what) + ": " + str(a) + " bis " + str(b));
+    };
+    s.level = 1, s.strength = 46, h.base_strength = 46;
+    h.code = 10, hits(&sword, 6, 7, "David, Kurzschwert, Ausfall (Platz 3 = 10): 6 bis 7");
+    h.code = 28, hits(&sword, 4, 4, "David, Kurzschwert, schneller Hieb (Platz 0 = 7): 4");
+    h.code = 10, h.pref_class = 0x30000, h.pref_item = 16;
+    hits(&sword, 9, 11, "Lieblingswaffe mal 1,7: 9 bis 11");
+    h.pref_class = -1, h.pref_item = -1;
+    h.code = 28, hits(nullptr, 3, 3, "David ohne Waffe: 4 % der Grundstärke, mindestens 1 Punkt Streuung");
+    h.code = 20, hits(&sword, 6, 7, "Spezial 20: fester Wert 10, Mindeststufe 1");
+    s.level = 3, sword.raw[21] = 2, s.strength = 78;
+    h.code = 10, hits(&sword, 7, 8, "über der Waffengrenze 2: Grundstärke 46 x 1,3 und Stufe 2");
+    h.victim_weak = 0x200000, sword.element = 0x200000;
+    hits(&sword, 8, 10, "Waffe gegen eine Schwäche: Grenze zählt nicht, Stufe 3 mit Stärke 78");
+
+    s.level = 1, s.strength = 30, h = rules::MeleeHit{};
+    h.base_strength = 30, h.foe = true, h.pref_class = 0x10000;
+    h.code = 10, hits(nullptr, 10, 13, "Golem (Faustkämpfer), Code 10: 10 bis 13");
+    h.code = 12, hits(nullptr, 6, 7, "Golem, Code 12: 6 bis 7");
+    h.code = 10;
+    check(rules::melee_damage(s, nullptr, h, {0.999, 0.02}) == 22, "Gegner kritisch bei Wurf 3 von 100: mal 1,72");
+    check(rules::melee_damage(s, nullptr, h, {0.999, 0.04}) == 13, "Gegner bei Wurf 5 nicht kritisch");
+    h.foe = false;
+    check(rules::melee_damage(s, nullptr, h, {0.999, 0.04}) == 24, "Held kritisch bei Wurf 5 von 100: mal 1,85");
+
+    // Spezial 27 (Mindeststufe 10) auf Stufe 1: nur Gegner werden anteilig schwächer.
+    s.level = 1, s.strength = 46, h = rules::MeleeHit{}, h.base_strength = 46, h.code = 27;
+    hits(&sword, 47, 69, "Held, Spezial 27 unter der Mindeststufe: voll");
+    h.foe = true;
+    hits(&sword, 6, 7, "Gegner, Spezial 27 auf Stufe 1: ein Zehntel");
+}
+
 // Schaden von Geschossen und Zaubern wie die Exe (0x495c10, 0x4958f0). Erwartungen von Hand gerechnet, jeweils
 // kleinster und größter Wurf.
 SILVER_TEST_DATA(gamedata_damage_formula) {
@@ -276,6 +318,11 @@ SILVER_TEST_DATA(gamedata_damage_formula) {
         const int b = rules::shot_damage(t[size_t(rec)], magic, s, foe, 0.999, base, cap);
         check(a == lo && b == hi, std::string(what) + ": " + str(a) + " bis " + str(b));
     };
+    // Nahkampf teilt durch die Stufe aus Wort 21: keine Handwaffe darf 0 haben.
+    for (int id = 0; const ItemInfo* it = db.item(id); ++id)
+        if (it->type == 1 || it->type == 7)
+            check(it->raw[21] >= 1 && it->raw[21] <= 16,
+                  "Gegenstand " + str(id) + " Stufengrenze " + str(it->raw[21]) + " in 1 bis 16");
     s.level = 1, s.ranged = 40;
     shot(34, false, false, 10, 13, "Langbogen Stufe 1, RANGED 40: 10 bis 13");
     s.level = 8, s.ranged = 999;
@@ -338,7 +385,6 @@ SILVER_TEST_DATA(gamedata_enemies) {
 SILVER_TEST(gamedata_rules) {
     CharStats a, d;
     a.dexterity = 34, a.strength = 46, d.dexterity = 10, d.armour = 6;
-    check(rules::hit_chance(a, d) == 75 + 12 - 1, "Trefferchance 86 % für David gegen sgrunt");
     int pts = 40;
     check(rules::shield_absorb(pts, 15) == 0 && pts == 25, "Schild fängt 15 ab, bleibt 25");
     check(rules::shield_absorb(pts, 30) == 5 && pts == 0, "Schild bricht, 5 kommen durch");
@@ -346,9 +392,6 @@ SILVER_TEST(gamedata_rules) {
     ItemInfo sword;
     sword.has_damage = true;
     sword.damage[0] = 7, sword.damage[1] = 5, sword.damage[2] = 5, sword.damage[3] = 10;
-    check(rules::melee_damage(a, &sword, rules::AttackKind::Lunge, 0.5) == 14 &&
-              rules::melee_damage(a, nullptr, rules::AttackKind::Quick, 0.5) == 7,
-          "Ausfall mit Kurzschwert 14, Faust 7 (Mitte der Streuung)");
     check(rules::orb_level(0) == 0 && rules::orb_level(20) == 1 && rules::orb_level(60) == 2,
           "Kugelstufen nach Einsätzen");
     check(rules::xp_for_level(1) == 0 && rules::xp_for_level(2) == 200, "Erfahrung je Stufe");

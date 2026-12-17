@@ -1,7 +1,7 @@
 // Spielstand des Kampfs (game/savegame.cpp, Spielstand Version 5): alles aus CombatSystem, was die Logik bestimmt.
 // Nicht dabei: Fighter::info (ergibt sich aus der Figur bzw. dem Gegnertyp neu), events_ (Protokoll für Tests und
 // Darstellung, wirkt nicht auf den Ablauf), default_weapons_ (Zwischenspeicher aus den Figurenskripten), die Rückrufe
-// on_hero_died/on_party_dead (setzt die Ansicht) und always_hit_ (Prüfhilfe). Die Figurenfelder (hp, shield, hold,
+// on_hero_died/on_party_dead (setzt die Ansicht) und fixed_rolls_ (Prüfhilfe). Die Figurenfelder (hp, shield, hold,
 // dead, engaged) speichert SaveAccess mit den Figuren.
 // Feldfolge fest, little-endian wie x86; read wirft bei zu kurzen oder unplausiblen Daten, ohne etwas zu ändern.
 #include <map>

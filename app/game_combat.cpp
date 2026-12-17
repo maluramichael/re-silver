@@ -176,7 +176,7 @@ void CombatBot::update(GameSession& g, std::vector<Command>& out) {
 std::string combat_summary(const GameSession& g) {
     const CombatSystem* cs = g.combat();
     if (!cs) return "Kampf: kein CombatSystem";
-    int swings = 0, hits = 0, misses = 0, blocked = 0, dodged = 0, deaths = 0, damage = 0;
+    int swings = 0, hits = 0, blocked = 0, dodged = 0, deaths = 0, damage = 0;
     for (const CombatEvent& e : cs->events()) {
         switch (e.kind) {
             case CombatEvent::Swing:
@@ -184,9 +184,6 @@ std::string combat_summary(const GameSession& g) {
                 break;
             case CombatEvent::Hit:
                 ++hits, damage += e.damage;
-                break;
-            case CombatEvent::Miss:
-                ++misses;
                 break;
             case CombatEvent::Blocked:
                 ++blocked;
@@ -203,8 +200,8 @@ std::string combat_summary(const GameSession& g) {
     }
     char buf[256];
     std::snprintf(buf, sizeof(buf),
-                  "Kampf: %d Angriffe, %d Treffer (%d Schaden), %d daneben, %d abgewehrt, %d ausgewichen, %d Tote%s",
-                  swings, hits, damage, misses, blocked, dodged, deaths, cs->party_dead() ? ", Gruppe tot" : "");
+                  "Kampf: %d Angriffe, %d Treffer (%d Schaden), %d abgewehrt, %d ausgewichen, %d Tote%s", swings, hits,
+                  damage, blocked, dodged, deaths, cs->party_dead() ? ", Gruppe tot" : "");
     return buf;
 }
 

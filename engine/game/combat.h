@@ -146,7 +146,7 @@ struct Shot {
 
 // Ereignis für Protokoll, Tests und Darstellung.
 struct CombatEvent {
-    enum Kind : uint8_t { Swing, Hit, Miss, Blocked, Dodged, Death, HeroDeath, PartyDead };
+    enum Kind : uint8_t { Swing, Hit, Blocked, Dodged, Death, HeroDeath, PartyDead };
     Kind kind = Swing;
     int64_t tick = 0;
     int32_t attacker = 0, target = 0;
@@ -219,8 +219,8 @@ public:
     // Ausrüstung von außen (Gegenstände-Baustein, Tests). Schild: Stärke aus ItemInfo::value_a (vermutet).
     void equip(int32_t handle, int item);
     void unequip(int32_t handle, int item);
-    // Zielgenaue Schadensrechnung von außen (Tests): Zufall wird nicht gezogen, Treffer sicher.
-    void set_always_hit(bool v) { always_hit_ = v; }
+    // Nur Tests: Hiebe mit festen Würfen (Mitte der Streuung, nie kritisch).
+    void set_fixed_rolls(bool v) { fixed_rolls_ = v; }
 
     // Schaden und Heilung von außen (game/damage.h: Magie, Skripte, Fallen). Derselbe Weg wie ein Nahkampftreffer:
     // Lebenspunkte, Merker "getroffen" (character_combat_p + 60), Trefferzähler, der Getroffene wird aufmerksam,
@@ -269,6 +269,7 @@ private:
     bool start_ranged(Fighter& f, Actor& a, int32_t target);
     void start_dodge(Fighter& f, Actor& a, int slot);
     void raise_shield(Fighter& f, Actor& a, int ticks);
+    rules::MeleeHit melee_hit(const Fighter& f, const Actor& a, const Actor& victim) const;
     void resolve_hit(Fighter& f, Actor& a);
     // from: von dort kommt der Treffer (Schild nur nach vorn).
     void apply_hit(Fighter& victim, Actor& va, int32_t source, const Vec3& from, int damage, int32_t code,
@@ -414,7 +415,7 @@ private:
     int32_t next_shot_ = 1;
     uint32_t rng_ = 0x51a7e5u;
     bool party_dead_ = false;
-    bool always_hit_ = false;
+    bool fixed_rolls_ = false;
     struct BossRun {
         int32_t handle = 0;  // Figur, deren Auftritt läuft
         const BossStep* step = nullptr;

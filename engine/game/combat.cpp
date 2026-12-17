@@ -335,7 +335,8 @@ void CombatSystem::init_fighter(Fighter& f, Actor& a) {
         set_stat(a, 32, s.magic);
         set_stat(a, 44, s.armour);
         // Element-Masken aus Skript 0 der Figur (rules::ElementMasks).
-        for (uint32_t offset : {108u, 112u, 116u, 168u}) {
+        // + 0xd8 und + 0xdc: Lieblings-Waffenklasse und Lieblingswaffe (Nahkampf, 0x4967e0).
+        for (uint32_t offset : {108u, 112u, 116u, 168u, 216u, 220u}) {
             int32_t mask = 0;
             if (f.info)
                 for (const ObjectField& field : f.info->fields)
@@ -827,6 +828,18 @@ void CombatSystem::attack_at(int32_t attacker, int32_t target, int action, const
 // ---------------------------------------------------------------------------------------------------------
 // Treffer
 
+rules::MeleeHit CombatSystem::melee_hit(const Fighter& f, const Actor& a, const Actor& victim) const {
+    rules::MeleeHit m;
+    m.code = f.code;
+    m.base_strength = f.info && f.info->has_stats ? f.info->stats.strength : stat(a, 8);
+    // Ohne Feld gilt die Vorgabe der Exe, -1 (0x488800).
+    if (const int32_t c = stat(a, 216)) m.pref_class = c;
+    if (const int32_t i = stat(a, 220)) m.pref_item = i;
+    m.victim_weak = uint32_t(stat(victim, 116));
+    m.foe = side(a.handle) == Side::Foe;
+    return m;
+}
+
 void CombatSystem::resolve_hit(Fighter& f, Actor& a) {
     f.hit_done = true;
     if (f.phase == Phase::Ranged) {
@@ -847,13 +860,11 @@ void CombatSystem::resolve_hit(Fighter& f, Actor& a) {
         Fighter* v = get(h);
         Actor* va = actor(h);
         if (!v || !va) continue;
-        const CharStats as = stats(a), vs = stats(*va);
-        if (!always_hit_ && roll() * 100.0 >= rules::hit_chance(as, vs)) {
-            event(CombatEvent::Miss, a.handle, h, f.code, 0);
-            continue;
-        }
-        apply_hit(*v, *va, a.handle, a.position, rules::melee_damage(as, w, f.kind, always_hit_ ? 0.5 : roll()), f.code,
-                  true, true, w ? w->element : rules::kElementFist, false);
+        // Wie die Exe (0x4bb3a0): jeder Hieb in Reichweite trifft, ohne Würfel und ohne Rüstung.
+        const rules::MeleeHit m = melee_hit(f, a, *va);
+        const double r = fixed_rolls_ ? 0.5 : roll(), crit = fixed_rolls_ ? 0.99 : roll();
+        apply_hit(*v, *va, a.handle, a.position, rules::melee_damage(stats(a), w, m, {r, crit}), f.code, true, false,
+                  w ? w->element : rules::kElementFist, false);
     }
 }
 

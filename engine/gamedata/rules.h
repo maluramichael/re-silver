@@ -34,23 +34,27 @@ float run_speed(const CharacterInfo& c);
 // wehren ab; S. 11: Schilde verlieren mit jedem abgefangenen Angriff Stärkepunkte und zerbrechen.
 enum class AttackKind { Quick, SwipeLeft, SwipeRight, Lunge, Back, Overhead, Special };
 
-constexpr int kHitBase = 75;          // Prozent Trefferchance bei gleicher Geschicklichkeit
-constexpr int kHitDexDivisor = 2;     // je 2 Punkte DEXTERITY Unterschied 1 Prozent
-constexpr int kHitArmourDivisor = 4;  // je 4 Punkte ARMOUR_CLASS 1 Prozent weniger
-constexpr int kHitMin = 10, kHitMax = 95;
-constexpr int kStrengthDivisor = 10;                  // Bonus = STRENGTH / 10 (David 46 -> +4)
 constexpr int kRangedDivisor = 10;                    // Fernkampfbonus = RANGED / 10
-constexpr int kUnarmedDamage = 3;                     // Faustschlag ohne Waffe
 constexpr int kArmourScale = 100;                     // Schaden x 100 / (100 + ARMOUR_CLASS)
-constexpr int kSpecialMultiplier = 3;                 // Spezialangriff: dreifacher Ausfallschaden ("devastating", S. 8)
 constexpr int kVarianceMin = 80, kVarianceMax = 120;  // Prozent Streuung
 
 // Index in ItemInfo::damage für eine Angriffsart (vermutet, siehe ItemInfo::damage).
-int damage_slot(AttackKind k);
-// Trefferchance in Prozent für Nah- und Fernkampf.
-int hit_chance(const CharStats& attacker, const CharStats& defender);
-// Schaden vor Rüstung. weapon darf nullptr sein (unbewaffnet). roll in [0, 1) für die Streuung.
-int melee_damage(const CharStats& attacker, const ItemInfo* weapon, AttackKind kind, double roll);
+// Was neben Werten und Waffe in einen Nahkampftreffer eingeht (Objekt und character_stats_p der Exe).
+struct MeleeHit {
+    int code = 10;             // Angriffscode 10 bis 31 (combat + 0x2c)
+    int base_strength = 0;     // STRENGTH der Stufe 1 (+ 0xac)
+    int32_t pref_class = -1;   // + 0xd8: Lieblings-Waffenklasse, 0x10000 = Fäuste
+    int32_t pref_item = -1;    // + 0xdc: Lieblingswaffe (Gegenstandsnummer)
+    uint32_t victim_weak = 0;  // + 0x74 des Opfers
+    bool foe = false;  // Angreifer ist Gegner (Merker 8): seltener kritisch, Spezial unter Mindeststufe anteilig
+};
+// Schaden eines Hiebs, belegt an der Exe (0x4967e0, docs/module-kampf.md). Ohne Trefferwürfel und ohne Rüstung.
+// Zwei Würfe in [0, 1): Streuung und kritischer Treffer.
+struct MeleeRolls {
+    double roll = 0, crit = 0;
+};
+// weapon darf nullptr sein.
+int melee_damage(const CharStats& attacker, const ItemInfo* weapon, const MeleeHit& hit, MeleeRolls dice);
 // Eigene Regel, nur noch für Geschossarten ohne direkten Schaden in damage.sct (Mondmine, Zahn): ihre Explosion ist
 // nicht gebaut.
 int ranged_damage(const CharStats& attacker, int base_damage, double roll);

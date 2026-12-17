@@ -16,25 +16,6 @@ float run_speed(const CharacterInfo& c) {
     return walk_speed(c) * kRunFallback;
 }
 
-int damage_slot(AttackKind k) {
-    switch (k) {
-        case AttackKind::SwipeLeft:
-            return 1;
-        case AttackKind::SwipeRight:
-            return 2;
-        case AttackKind::Lunge:
-        case AttackKind::Special:
-            return 3;
-        default:
-            return 0;  // Hieb, Rückhand, Hieb von oben
-    }
-}
-
-int hit_chance(const CharStats& a, const CharStats& d) {
-    int c = kHitBase + (a.dexterity - d.dexterity) / kHitDexDivisor - d.armour / kHitArmourDivisor;
-    return std::max(kHitMin, std::min(kHitMax, c));
-}
-
 namespace {
 int vary(int damage, double roll) {
     roll = std::max(0.0, std::min(0.999999, roll));
@@ -42,13 +23,6 @@ int vary(int damage, double roll) {
     return std::max(1, damage * pct / 100);
 }
 }  // namespace
-
-int melee_damage(const CharStats& a, const ItemInfo* weapon, AttackKind kind, double roll) {
-    int base = kUnarmedDamage;
-    if (weapon && weapon->has_damage) base = weapon->damage[damage_slot(kind)];
-    if (kind == AttackKind::Special) base *= kSpecialMultiplier;
-    return vary(base + a.strength / kStrengthDivisor, roll);
-}
 
 int ranged_damage(const CharStats& a, int base_damage, double roll) {
     return vary(std::max(1, base_damage) + a.ranged / kRangedDivisor, roll);
@@ -103,6 +77,71 @@ int area_damage(const std::vector<int32_t>& rec, const CharStats& s, double roll
     float v = float(rec[3] ? s.strength : s.wisdom) / kDamageDivisor[n] * base;
     if (n < rec[0]) v = std::max(1.0f, v * (float(n) / float(rec[0])));
     return int(spread_damage(v, roll));
+}
+
+namespace {
+
+// v x (1 + rate)^(level - 1), in float wie die Exe.
+float grown(float v, int level, double rate) {
+    for (int i = 1; i < level; ++i) v = float(double(v) * rate + double(v));
+    return v;
+}
+
+// Waffenklasse der Figur (0x48dfa0): sie muss zur Lieblingsklasse passen (+ 0xd8).
+int32_t weapon_class(const ItemInfo& w) {
+    if (w.raw[5] == 2 && w.type != 6 && w.type != 16) return w.raw[7] ? 0x40000 : 0x20000;
+    return w.type == 1 || w.type == 7 ? 0x30000 : 0x10000;
+}
+
+// Welche der vier Zahlen der Waffe ein Angriffscode nimmt (Sprungtabelle 0x496e3c).
+int melee_slot(int code) {
+    if (code == 10 || code == 11 || code == 29) return 3;
+    if ((code >= 12 && code <= 15) || code == 30 || code == 31) return 1;
+    return code == 16 || code == 17 ? 2 : 0;
+}
+
+// Hieb mit Nahkampfwaffe (Typ 1 und 7) vor den gemeinsamen Schritten.
+float armed_swing(const CharStats& a, const ItemInfo& w, const MeleeHit& h) {
+    int level = a.level;
+    float str = float(a.strength);
+    // Über der Grenze der Waffe (Wort 21) zählt die Grenze, mit der Grundstärke; außer die Waffe trifft eine Schwäche.
+    if (!(w.element & h.victim_weak) && w.raw[21] < a.level)
+        level = w.raw[21], str = grown(float(h.base_strength), damage_level(level), 0.3);
+    level = damage_level(level);
+    float value = float(w.damage[melee_slot(h.code)]);
+    int need = 0;
+    if (h.code >= 20 && h.code <= 27) {  // Spezialangriffe: feste Werte mit Mindeststufe
+        static constexpr float kValue[8] = {10, 20, 30, 40, 50, 60, 70, 100};
+        static constexpr int kNeed[8] = {1, 2, 3, 6, 7, 9, 10, 10};
+        value = kValue[h.code - 20], need = kNeed[h.code - 20];
+    }
+    float d = str / kDamageDivisor[level] * grown(value, level, 0.2) * 0.5f;
+    if (weapon_class(w) == h.pref_class && w.id == h.pref_item) d = float(double(d) * 1.7);
+    if (h.foe && need > a.level) d = std::max(1.0f, float(a.level) / float(need) * d);
+    return d;
+}
+
+float bare_swing(const CharStats& a, const MeleeHit& h) {
+    double share = 0.04;
+    if (h.pref_class == 0x10000 && h.pref_item == -1) {  // Faustkämpfer, z. B. Golems
+        const int c = h.code;
+        share = c == 10 || c == 11 || c == 29 ? 0.5 : (c >= 12 && c <= 17) || c == 30 || c == 31 ? 0.25 : 0.3;
+    }
+    const int level = damage_level(a.level);
+    return float(a.strength) / kDamageDivisor[level] * grown(float(h.base_strength * share), level, 0.2);
+}
+
+}  // namespace
+
+int melee_damage(const CharStats& a, const ItemInfo* w, const MeleeHit& h, MeleeRolls dice) {
+    const float swing = w && (w->type == 1 || w->type == 7) ? armed_swing(a, *w, h) : bare_swing(a, h);
+    // Die Streuung ist 40 % des Hiebs (mindestens 1), der feste Anteil 80 % des vollen Hiebs (0x496da2).
+    const int spread = int(std::max(1.0f, float(double(swing) * 0.4)));
+    const double roll = std::max(0.0, std::min(0.999999, dice.roll));
+    float dmg = float(double(1 + int(roll * spread)) + double(swing) * 0.8);
+    const int r = 1 + int(std::max(0.0, std::min(0.999999, dice.crit)) * 100);
+    if (r <= (h.foe ? 3 : 5)) dmg = float(double(dmg) * (h.foe ? 1.72 : 1.85));
+    return int(std::lround(dmg));
 }
 
 int apply_armour(int damage, const CharStats& d) {
@@ -190,15 +229,12 @@ std::vector<std::string> describe(const GameDatabase& db) {
         const CharacterInfo* grunt = db.character("sgrunt");
         const ItemInfo* sword = db.item(16);
         if (grunt && sword) {
-            std::snprintf(buf, sizeof(buf),
-                          "Beispiel David (DEX %d, STR %d) mit %s gegen sgrunt (DEX %d, AC %d, HP %d): Treffer %d %%, "
-                          "Ausfall %d bis %d Schaden vor Rüstung, %d nach Rüstung (Mitte)",
-                          david->stats.dexterity, david->stats.strength, sword->model_name.c_str(),
-                          grunt->stats.dexterity, grunt->stats.armour, grunt->stats.hp,
-                          hit_chance(david->stats, grunt->stats),
-                          melee_damage(david->stats, sword, AttackKind::Lunge, 0.0),
-                          melee_damage(david->stats, sword, AttackKind::Lunge, 0.99),
-                          apply_armour(melee_damage(david->stats, sword, AttackKind::Lunge, 0.5), grunt->stats));
+            MeleeHit h;
+            h.code = 10, h.base_strength = david->stats.strength;  // Ausfall
+            std::snprintf(buf, sizeof(buf), "Beispiel David (STR %d) mit %s: Ausfall %d bis %d Schaden (sgrunt HP %d)",
+                          david->stats.strength, sword->model_name.c_str(),
+                          melee_damage(david->stats, sword, h, {0.0, 0.99}),
+                          melee_damage(david->stats, sword, h, {0.999, 0.99}), grunt->stats.hp);
             out.push_back(buf);
         }
         std::snprintf(buf, sizeof(buf), "David: Magie %d, Erholung %.2f Punkte/s", david->stats.magic,

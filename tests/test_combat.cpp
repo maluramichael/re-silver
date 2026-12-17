@@ -289,7 +289,7 @@ SILVER_TEST_DATA(combat_attack_around_basin) {
     }
     check(demon != 0 && !s.hidden(demon), "Dämon da, der Spieler führt");
     if (!demon) return;
-    cs->set_always_hit(true);
+    cs->set_fixed_rolls(true);
     const int32_t david = s.primary_actor()->handle;
     for (int i = 0; i < 160; ++i) cs->heal(david, 1000), s.tick();
     const int before = s.actor(demon)->hp;
@@ -356,7 +356,7 @@ SILVER_TEST_DATA(combat_data) {
 SILVER_TEST_DATA(combat_reach) {
     GameData data(game_dir);
     Arena a(data);
-    a.cs->set_always_hit(true);
+    a.cs->set_fixed_rolls(true);
     const int32_t near = a.spawn(180);
     check(near != 0, "Grunt angelegt");
     if (!near) return;
@@ -365,12 +365,12 @@ SILVER_TEST_DATA(combat_reach) {
     a.s.submit(Command::act(Command::Action::Slash, near));
     a.run(40);
     const CharStats ds = a.cs->database()->character("david")->stats;
-    const CharStats gs = a.cs->database()->character("sgrunt")->stats;
-    const int expect =
-        rules::apply_armour(rules::melee_damage(ds, a.cs->database()->item(16), rules::AttackKind::Quick, 0.5), gs);
+    rules::MeleeHit mh;
+    mh.code = attack_code::kQuick, mh.base_strength = ds.strength;
+    const int expect = rules::melee_damage(ds, a.cs->database()->item(16), mh, {0.5, 0.99});
     g = a.s.actor(near);
     check(g && hp0 - g->hp == expect,
-          fmt("Treffer aus 180: Schaden %.0f, erwartet %.0f (Kurzschwert 7 + STR 46/10, Rüstung 6)",
+          fmt("Treffer aus 180: Schaden %.0f, erwartet %.0f (0x4967e0: STR 46, Kurzschwert, keine Rüstung)",
               g ? hp0 - g->hp : -1, expect));
     check(a.count(CombatEvent::Hit, a.david().handle) == 1, "ein Treffer");
     const Fighter* gf = a.cs->fighter(near);
@@ -381,7 +381,7 @@ SILVER_TEST_DATA(combat_reach) {
 
     // Knapp außer Reichweite (das 1,05-fache): der Klick auf den Grunt geht erst heran, statt in die Luft zu schlagen.
     Arena e(data);
-    e.cs->set_always_hit(true);
+    e.cs->set_fixed_rolls(true);
     const CharacterInfo* gi = e.cs->database()->character("sgrunt");
     const float radius = std::max(30.0f, std::max(gi->width, gi->depth) * 0.5f);
     const float just_out = e.cs->melee_reach(e.david().handle) * 1.05f + radius;
@@ -404,7 +404,7 @@ SILVER_TEST_DATA(combat_reach) {
 
     // Außer Reichweite: 600 Einheiten vor David, Hieb ins Leere.
     Arena b(data);
-    b.cs->set_always_hit(true);
+    b.cs->set_fixed_rolls(true);
     const int32_t far = b.spawn(600);
     const int hpf = b.s.actor(far)->hp;
     b.s.submit(Command::act(Command::Action::Slash, 0));
@@ -416,7 +416,7 @@ SILVER_TEST_DATA(combat_reach) {
     // Hinter David in Reichweite: der schnelle Hieb trifft nur vorn (±50 Grad), der Hieb nach hinten (Rückhand,
     // Drehung um 180 Grad) trifft.
     Arena c(data);
-    c.cs->set_always_hit(true);
+    c.cs->set_fixed_rolls(true);
     c.spawn(180, 180);
     const float yaw0 = c.david().yaw;
     Command q = Command::act(Command::Action::Slash, 0);
@@ -435,7 +435,7 @@ SILVER_TEST_DATA(combat_reach) {
 SILVER_TEST_DATA(combat_death) {
     GameData data(game_dir);
     Arena a(data);
-    a.cs->set_always_hit(true);
+    a.cs->set_fixed_rolls(true);
     const int32_t g = a.spawn(180);
     check(a.cs->enemies_alive() == 1, "ein lebender Feind (get_num_of_enemies)");
     int swings = 0;
@@ -456,7 +456,7 @@ SILVER_TEST_DATA(combat_death) {
 SILVER_TEST_DATA(combat_defense) {
     GameData data(game_dir);
     Arena a(data);
-    a.cs->set_always_hit(true);
+    a.cs->set_fixed_rolls(true);
     a.cs->equip(a.david().handle, 48);  // Holzschild (woodshld, davhouse Schildübung)
     const int sh0 = a.david().shield;
     check(sh0 > 0, fmt("Holzschild: Stärke %.0f (Wort 20)", sh0));
@@ -478,7 +478,7 @@ SILVER_TEST_DATA(combat_defense) {
           fmt("keine Lebenspunkte verloren, Schild %.0f -> %.0f", sh0, a.david().shield));
 
     Arena b(data);
-    b.cs->set_always_hit(true);
+    b.cs->set_fixed_rolls(true);
     const int32_t g2 = b.spawn(170);
     b.cs->attack(g2, b.david().handle, 0);
     int dodges = 0;
@@ -700,7 +700,7 @@ SILVER_TEST_DATA(combat_input_modern) {
     for (const Command& c : out)
         slash |= c.kind == Command::Kind::Action && c.action == Command::Action::Slash && c.target_actor == g;
     check(slash, "J: schneller Hieb auf das Ziel");
-    a.cs->set_always_hit(true);
+    a.cs->set_fixed_rolls(true);
     for (const Command& c : out) a.s.submit(c);
     a.run(30);
     check(a.s.actor(g)->hp < a.s.actor(g)->hp_max, "modern: Treffer am Grunt");
