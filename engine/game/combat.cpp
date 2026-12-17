@@ -865,8 +865,7 @@ void CombatSystem::resolve_hit(Fighter& f, Actor& a) {
         const double r = fixed_rolls_ ? 0.5 : roll(), crit = fixed_rolls_ ? 0.99 : roll();
         apply_hit(*v, *va, a.handle, a.position, rules::melee_damage(stats(a), w, m, {r, crit}), f.code,
                   // Zucken wie die Exe (0x4bc59f): nicht beim schnellen Hieb (28) und nicht bei Codes bis 5.
-                  f.code != attack_code::kQuick && f.code > 5, false,
-                  w ? w->element : rules::kElementFist, false);
+                  f.code != attack_code::kQuick && f.code > 5, false, w ? w->element : rules::kElementFist, false);
     }
 }
 
@@ -1040,6 +1039,12 @@ void CombatSystem::release(Fighter& f, Actor& a) {
 
 // Primärer Held tot oder bewusstlos: der nächste stehende wird primär (eigene Wahl). Steht keiner mehr, ist die
 // Gruppe besiegt (Exe 0x48a030, 0x4bf190).
+// Der Großvater (Figurnummer 393216) mit Merker 0x20000, wie ihn die Exe sucht (0x48a030).
+bool CombatSystem::grandad(const Actor& a) const {
+    const Fighter* f = fighter(a.handle);
+    return (uint32_t(a.handle_id) & 0xffff0000U) == 0x60000U && f && (f->type & kTypeNeutral) != 0;
+}
+
 void CombatSystem::hero_fell(const Actor& a) {
     int alive = -1;
     for (size_t i = 0; i < s_->party_.size(); ++i) {
@@ -1049,14 +1054,21 @@ void CombatSystem::hero_fell(const Actor& a) {
             break;
         }
     }
-    if (alive < 0) {
+    // Exe 0x47f6a6: liegt ein Held bewusstlos, geht es weiter, solange der Großvater steht. Fällt er selbst, ist das
+    // Spiel verloren, auch wenn David noch steht.
+    bool stands = false;
+    for (const auto& kv : fighters_) {
+        const Actor* g = actor(kv.first);
+        stands = stands || (g && grandad(*g) && !g->dead && !downed(g->handle));
+    }
+    if (grandad(a) || (alive < 0 && (a.dead || !stands))) {
         if (!party_dead_) {
             party_dead_ = true;
             event(CombatEvent::PartyDead, 0, 0, 0, 0);
             log_line("Takt %lld: die Gruppe ist tot", (long long)s_->tick_);
             if (on_party_dead) on_party_dead();
         }
-    } else if (is_primary(a.handle)) {
+    } else if (alive >= 0 && is_primary(a.handle)) {
         s_->primary_ = alive;
         s_->party_[size_t(alive)].selected = true;
     }

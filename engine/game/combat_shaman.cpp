@@ -100,7 +100,7 @@ void CombatSystem::knock_out(Fighter& f, Actor& a) {
     play_lying(f, a, kAnimFaint);
     sound_death(f, a);
     log_line("Takt %lld: %s ist bewusstlos", (long long)s_->tick_, a.id.c_str());
-    if (a.hero) hero_fell(a);
+    if (a.hero || grandad(a)) hero_fell(a);
 }
 
 void CombatSystem::play_lying(Fighter& f, Actor& a, int slot) {

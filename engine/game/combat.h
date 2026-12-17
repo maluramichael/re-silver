@@ -290,6 +290,7 @@ private:
     void kill(Fighter& f, Actor& a);
     void release(Fighter& f, Actor& a);
     void hero_fell(const Actor& a);
+    bool grandad(const Actor& a) const;
     // Verhaltensmodule der Exe (14 je Figur, Tabelle 0x6b64b0) an- oder ausschalten. Hier zählen Modul 0 (Ziele
     // wahrnehmen, 0x468620) als Fighter::ai und Modul 13 (Befehlsliste, 0x467ea0) als !Fighter::list_off.
     void set_modules(Fighter& f, Actor& a, uint32_t mask, bool on);

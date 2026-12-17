@@ -434,7 +434,7 @@ SILVER_TEST_DATA(combat_reach) {
 // Schaden bis zum Tod: Todesanimation, zählt nicht mehr, verschwindet nach der Liegezeit.
 // Der schnelle Hieb lässt den Getroffenen nicht zucken, der Ausfall schon (Exe 0x4bc59f).
 SILVER_TEST_DATA(combat_flinch) {
-    GameData data(game_dir);
+    const GameData data(game_dir);
     for (const Command::Action action : {Command::Action::Slash, Command::Action::Lunge}) {
         Arena a(data);
         a.cs->set_fixed_rolls(true);
@@ -501,6 +501,20 @@ SILVER_TEST_DATA(combat_knocked_out) {
     a.cs->take_damage(g, hit);
     a.run(2);
     check(!a.cs->downed(david) && a.david().hp == 1, "Gegner weg: er steht mit 1 Lebenspunkt auf");
+
+    // Mit dem Großvater (Gegnertyp 98, Typ wie nach dem Übungskampf) geht es weiter (Exe 0x47f6a6).
+    Arena b(data);
+    const int32_t old_man = b.cs->spawn_enemy(98, 0, ahead(b.david(), 150, 90), 0);
+    int32_t r = 0;
+    const int32_t type[] = {old_man, 0x00620004};
+    b.cs->script_call(15, type, 2, r);
+    b.spawn(180);
+    b.cs->take_damage(b.david().handle, hit);
+    b.run(2);
+    check(b.cs->downed(b.david().handle) && !b.cs->party_dead(), "Großvater steht: David liegt, es geht weiter");
+    b.cs->take_damage(old_man, hit);
+    b.run(2);
+    check(b.cs->party_dead(), "fällt auch der Großvater, ist es verloren");
 }
 
 // Schild fängt ab, Ausweichen verhindert Schaden.
