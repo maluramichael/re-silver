@@ -11,9 +11,9 @@
 //   re-silver-launcher.exe -play                 wie "Spielen" nach dem Start
 // Jede neue Einstellung der Engine bekommt hier im selben Commit ein Bedienelement, jeder neue Startschalter eine
 // Zeile in kDevSwitches (launcher_logic.cpp); tests/test_launcher.cpp prüft beides gegen die Quellen der Engine.
-#include <re/background.h>
 #include <windows.h>
 #include <commctrl.h>
+#include <re/background.h>
 #include <shellapi.h>
 #include <shlobj.h>
 
