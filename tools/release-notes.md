@@ -1,8 +1,12 @@
 re-silver is a new engine for Silver (Spiral House / Infogrames, 1999). Test build. No compiler needed, but you need your own copy of Silver.
 
-This release adds a Direct3D 9 output. Sharp figures (0.11.0) render characters at high resolutions, up to 4K.
+This release fixes the optional Direct3D 9 output from 0.12.0. If you use the default GDI output, nothing changes for you.
 
 ## What's new
+
+- **Direct3D 9: picture offset fixed:** in 0.12.0 the scaled picture could drift by up to 3 screen pixels towards the right and bottom edges (seen on an NVIDIA card). At whole-number scaling it now matches the GDI output pixel for pixel. The new drawing path is not tested on Windows XP or on old graphics cards.
+
+## Since 0.11.0
 
 - **Direct3D 9 output (optional):** in the launcher (Graphics tab, "Output") choose Direct3D 9 instead of GDI. The graphics card then scales the picture to your window, which also allows a smooth scaling filter ("Scaling": Smooth). The game is still computed in software, so do not expect more speed: on a 4K window the output step took about 4 ms with GDI and 3.4 ms with Direct3D 9 on the test PC. Without DirectX 9, a graphics device, a 32-bit desktop or enough texture size the game falls back to GDI by itself; the line "Ausgabe:" in `silver.log` says which one is used. Borders are black with Direct3D 9. Off by default. Not tested on Windows XP or on old graphics cards yet.
 - **Sharp figures:** in the launcher (Graphics tab, "Sharp figures") choose Automatic or 2x to 4x. Characters, their shadows and the selection rings are then drawn at the full output resolution instead of being enlarged, so edges stay clean on a big window or at 4K. The background is still the original pre-rendered picture, enlarged. Automatic follows the window height. The interface and the mouse pointer are enlarged in whole steps and stay blocky. It is off by default, costs speed on slow PCs, and Original mode ignores it.
@@ -38,7 +42,7 @@ If your copy of Silver is a version the setup doesn't know, it shows two hashes 
 
 ## Portable
 
-1. Extract `re-silver-0.11.0-portable.zip` to a folder you can write to (not into the Silver folder, not into Program Files).
+1. Extract `re-silver-0.12.1-portable.zip` to a folder you can write to (not into the Silver folder, not into Program Files).
 2. Start `re-silver-launcher.exe`, pick your Silver folder on the Game tab, press Play.
 
 Saves and settings stay in the extracted folder.
