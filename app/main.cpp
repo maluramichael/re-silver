@@ -274,13 +274,10 @@ static int run_app() {
         return run();
     } catch (const std::exception& e) {
         log_line("Fehler: %s", e.what());
-        // Mit -quit, -quit-tick oder -headless läuft die Exe unbeaufsichtigt (Bildbelege, XP-Testrechner): kein Dialog,
-        // der den Lauf aufhält.
-        bool unattended = false;
-        for (int i = 1; i < process_argc(); ++i) {
-            const std::string a = process_argv()[i];
-            unattended = unattended || a == "-quit" || a == "-quit-tick" || a == "-headless" || a == "-showcase";
-        }
+        // Unbeaufsichtigt (Hintergrundmodus: -shot, -quit, -input, SILVER_BACKGROUND ..., oder -showcase): kein Dialog,
+        // der den Lauf aufhält oder beim Arbeiten aufgeht.
+        bool unattended = background_mode();
+        for (int i = 1; i < process_argc(); ++i) unattended = unattended || std::string(process_argv()[i]) == "-showcase";
         if (!unattended) show_error_box("silver.exe", e.what());
         return 1;
     }
