@@ -63,6 +63,7 @@ struct Actor {
     float yaw = 0;           // Grad, 0 = Blick nach +z, 90 = nach +x (Konvention der Szene)
     std::vector<Vec3> path;  // Wegpunkte (Bodenpunkte), path_index = nächster
     size_t path_index = 0;
+    bool ordered = false;  // Weg kommt aus einem Klick des Spielers (Laufziel-Ring)
     bool fly = false;      // gerade Linie ohne Laufnetz (fly_to_pos)
     bool running = false;  // set_char_running / set_char_walking, Klick: Doppelklick
     ActorState state = ActorState::Standing;

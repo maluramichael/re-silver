@@ -544,3 +544,30 @@ SILVER_TEST_DATA(game_doors_atro_queen) {
     check((s.door_flags(0) & GameVars::kDoorOpen) != 0, "nach ihrem Tod setzt die Engine Merker 2");
     check(s.input_system() == 1, "die Torszene ist durchgelaufen, der Spieler ist am Zug");
 }
+
+// Karte 3561: der Zielring gilt nur für angeklickte Wege, nicht wenn ein Skript den Helden führt.
+SILVER_TEST_DATA(game_walk_ordered) {
+    const GameData data(game_dir);
+    GameSession script(data);
+    script.start_in("verdante/davhouse");  // das Vorspiel lässt David zum Großvater laufen
+    bool walked = false, marked = false;
+    for (int i = 0; i < 300; ++i) {
+        script.tick();
+        const Actor* h = script.primary_actor();
+        if (!h || h->path.empty()) continue;
+        walked = true;
+        marked = marked || h->ordered;
+    }
+    check(walked && !marked, "Skript führt den Helden: kein Ring");
+
+    GameSession s(data);
+    s.start_in("haven/h_camptp");
+    for (int i = 0; i < 60; ++i) s.tick();
+    const Actor* h = s.primary_actor();
+    check(h != nullptr, "h_camptp hat einen Helden");
+    if (!h) return;
+    const bool run = false;
+    s.submit(Command::move_to(h->position, run));
+    s.tick();
+    check(s.primary_actor()->ordered, "Klick: Weg vom Spieler");
+}

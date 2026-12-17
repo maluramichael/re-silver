@@ -326,6 +326,7 @@ float GameSession::speed(const Actor& a) const {
 bool GameSession::walk_to(Actor& a, const Vec3& target, bool straight) {
     a.path.clear();
     a.path_index = 0;
+    a.ordered = false;
     a.fly = straight;
     a.one_shot = false;
     a.pending_unlock = -1;  // jeder neue Gehauftrag ersetzt den Befehl 6 der Exe (0x4b17d0 schreibt 1 darüber)
@@ -488,6 +489,7 @@ void GameSession::apply(const Command& c) {
             p->pending_exit = -1;
             p->running = c.run;
             walk_to(*p, c.target);
+            p->ordered = true;
             break;
         case Command::Kind::MoveDir:
             if (!p) break;
