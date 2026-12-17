@@ -27,6 +27,8 @@ enum : int32_t {
 constexpr float kNear = 500, kFleeDistance = 1200;
 constexpr int kPause = 100, kReviveAt = 22;
 constexpr int kAnimDie = 38, kAnimRevive = 96, kAnimGetUp = 113;
+// gen_anim: unc_fall, unc_pant, unc_up.
+constexpr int kAnimFaint = 72, kAnimPant = 73, kAnimWake = 74;
 constexpr int kAiShaman = 13;
 // object_p + 32: Merker "kann liegen bleiben"; object_p + 24: Merker "liegt" (wie in der Exe).
 constexpr uint32_t kClassOffset = 32, kFlagsOffset = 24;
@@ -74,30 +76,60 @@ bool CombatSystem::falls_lying(Fighter& f, Actor& a) {
     f.hp_seen = a.hp;
     s_->vars_.set_object_field(a.handle, GameVars::kObject, kFlagsOffset,
                                s_->vars_.object_field(a.handle, GameVars::kObject, kFlagsOffset) | kLying);
-    f.forced = f.target = 0;
-    f.pending_action = 0;
-    a.engaged = 0;
-    a.follow = 0;
-    a.waypoints.clear();
-    for (auto& kv : fighters_) {
-        if (kv.second.forced == a.handle) kv.second.forced = 0;
-        if (kv.second.target == a.handle) kv.second.target = 0;
-        if (Actor* o = actor(kv.first))
-            if (o->engaged == a.handle) o->engaged = 0;
-    }
-    const AnimEntry* e = move_entry(f, kAnimDie);
-    if (const AnimInfo* info = e && a.set ? s_->chars_.anim_file(e->file) : nullptr)
-        play_combat_anim(f, a, info->path, info->frames, Phase::Dying, true);
+    release(f, a);
+    play_lying(f, a, kAnimDie);
     log_line("Takt %lld: %s bleibt liegen (Tod %d)", (long long)s_->tick_, a.id.c_str(), int(deaths));
     return true;
 }
 
-void CombatSystem::get_up(Fighter& f, Actor& a) {
+bool CombatSystem::spared(const Fighter& f, const Actor& a) {
+    return a.hero || (f.type & kTypeNeutral) != 0;
+}
+
+bool CombatSystem::downed(int32_t handle) const {
+    const Actor* a = actor(handle);
+    const Fighter* f = fighter(handle);
+    return a && f && !a->dead && spared(*f, *a) && lying(handle);
+}
+
+// Bewusstlos statt tot, solange Gegner im Raum sind (Exe 0x47f600).
+void CombatSystem::knock_out(Fighter& f, Actor& a) {
+    s_->vars_.set_object_field(a.handle, GameVars::kObject, kFlagsOffset,
+                               s_->vars_.object_field(a.handle, GameVars::kObject, kFlagsOffset) | kLying);
+    release(f, a);
+    play_lying(f, a, kAnimFaint);
+    sound_death(f, a);
+    log_line("Takt %lld: %s ist bewusstlos", (long long)s_->tick_, a.id.c_str());
+    if (a.hero) hero_fell(a);
+}
+
+void CombatSystem::play_lying(Fighter& f, Actor& a, int slot) {
+    const AnimEntry* e = move_entry(f, slot);
+    if (const AnimInfo* info = e && a.set ? s_->chars_.anim_file(e->file) : nullptr)
+        play_combat_anim(f, a, info->path, info->frames, Phase::Dying, true);
+    else
+        f.phase = Phase::Dying, f.phase_start = s_->tick_, f.phase_frames = 1;
+}
+
+// Liegende Helden: aufstehen, sobald kein Gegner mehr da ist oder sie geheilt wurden (0x481ed0), sonst keuchen.
+void CombatSystem::downed_tick() {
+    const bool fight = !s_->foes().empty();
+    for (auto& kv : fighters_) {
+        Actor* a = actor(kv.first);
+        if (!a || !downed(kv.first)) continue;
+        if (!fight || a->hp > 1)
+            get_up(kv.second, *a, kAnimWake);
+        else if (s_->tick_ - kv.second.phase_start >= kv.second.phase_frames)
+            play_lying(kv.second, *a, kAnimPant);
+    }
+}
+
+void CombatSystem::get_up(Fighter& f, Actor& a, int slot) {
     s_->vars_.set_object_field(a.handle, GameVars::kObject, kFlagsOffset,
                                s_->vars_.object_field(a.handle, GameVars::kObject, kFlagsOffset) & ~kLying);
     a.hold = false;
     f.phase = Phase::Idle;
-    const AnimEntry* e = move_entry(f, kAnimGetUp);
+    const AnimEntry* e = move_entry(f, slot);
     if (const AnimInfo* info = e && a.set ? s_->chars_.anim_file(e->file) : nullptr)
         play_combat_anim(f, a, info->path, info->frames, Phase::Hit, false);
     log_line("Takt %lld: %s steht wieder auf (Leben %d)", (long long)s_->tick_, a.id.c_str(), a.hp);
@@ -108,7 +140,7 @@ void CombatSystem::shaman_tick() {
     const bool alive = shaman_alive();
     for (auto& kv : fighters_)
         if (Actor* g = actor(kv.first))
-            if (!alive && !g->dead && lying(kv.first)) get_up(kv.second, *g);
+            if (!alive && !g->dead && lying(kv.first) && !spared(kv.second, *g)) get_up(kv.second, *g, kAnimGetUp);
 
     if (!shaman_.handle) return;
     Fighter* f = get(shaman_.handle);
@@ -182,7 +214,8 @@ void CombatSystem::shaman_tick() {
                     (script_field(kv.second, GameVars::kObject, kClassOffset) & kRevivable) == 0)
                     continue;
                 ++revivable;
-                if (lying(kv.first) && gap(*a, *g) < nearest_d) nearest = kv.first, nearest_d = gap(*a, *g);
+                if (lying(kv.first) && !spared(kv.second, *g) && gap(*a, *g) < nearest_d)
+                    nearest = kv.first, nearest_d = gap(*a, *g);
             }
             if (!revivable) {
                 // Niemand mehr zu beleben: er zeigt sich und kämpft (die KI der Engine).
@@ -227,7 +260,7 @@ void CombatSystem::shaman_tick() {
         case kCast:
             if (s_->tick_ - r.since < kReviveAt) break;
             if (corpse)
-                if (Fighter* g = get(r.corpse)) get_up(*g, *corpse);
+                if (Fighter* g = get(r.corpse)) get_up(*g, *corpse, kAnimGetUp);
             to(kCastEnd);
             break;
         case kCastEnd:

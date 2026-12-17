@@ -197,6 +197,8 @@ public:
     bool strikes(int32_t a, int32_t b) const;
     int32_t enemies_alive() const;  // Liste 'f': get_num_of_enemies (0x506700), Auslöser der Generatoren (0x4c8060)
     bool party_dead() const { return party_dead_; }
+    // Bewusstlos (Held oder Neutraler, liegt mit 1 Lebenspunkt): kein Ziel, keine Befehle.
+    bool downed(int32_t handle) const;
     // Nächster Gegner von `from` innerhalb `max_dist`, im Kegel ±cone_deg um die Blickrichtung (0 = ohne Kegel).
     // active_only: nur Gegner, die selbst handeln (KI an, char_attack oder bemerkt); angehaltene (fn_1, freeze_enemy)
     // zählen dann nicht, damit Gefährten keine Zwischenszene stören.
@@ -286,6 +288,8 @@ private:
     DamageResult book_damage(Fighter& v, Actor& va, int32_t source, int amount, int32_t code, bool animate,
                              uint32_t element = 0, bool physical = false);
     void kill(Fighter& f, Actor& a);
+    void release(Fighter& f, Actor& a);
+    void hero_fell(const Actor& a);
     // Verhaltensmodule der Exe (14 je Figur, Tabelle 0x6b64b0) an- oder ausschalten. Hier zählen Modul 0 (Ziele
     // wahrnehmen, 0x468620) als Fighter::ai und Modul 13 (Befehlsliste, 0x467ea0) als !Fighter::list_off.
     void set_modules(Fighter& f, Actor& a, uint32_t mask, bool on);
@@ -349,7 +353,11 @@ private:
     bool shaman_busy(int32_t handle) const;
     bool lying(int32_t handle) const;
     bool falls_lying(Fighter& f, Actor& a);
-    void get_up(Fighter& f, Actor& a);
+    void get_up(Fighter& f, Actor& a, int slot);
+    static bool spared(const Fighter& f, const Actor& a);
+    void knock_out(Fighter& f, Actor& a);
+    void play_lying(Fighter& f, Actor& a, int slot);
+    void downed_tick();
     void shaman_tick();
     // Rattengott und Tarasque (engine/game/combat_tarra.cpp): außerhalb des Nahkampfs ruht die KI der Engine.
     bool tarra_kind(const Fighter& f) const;

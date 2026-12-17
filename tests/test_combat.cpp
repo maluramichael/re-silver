@@ -452,6 +452,35 @@ SILVER_TEST_DATA(combat_death) {
     check(a.s.actor(g) == nullptr, "nach Todesanimation und Liegezeit aus dem Raum");
 }
 
+// Tödlicher Treffer auf einen Helden: 1 Lebenspunkt, mit Gegnern im Raum bewusstlos (Exe 0x4bb3a0, 0x47f600).
+SILVER_TEST_DATA(combat_knocked_out) {
+    const GameData data(game_dir);
+    Arena a(data);
+    const int32_t david = a.david().handle;
+    DamageInfo hit;
+    hit.amount = 10000;
+    a.cs->take_damage(david, hit);
+    a.run(2);
+    check(a.david().hp == 1 && !a.david().dead && !a.cs->downed(david), "ohne Gegner bleibt er mit 1 stehen");
+
+    const int32_t g = a.spawn(180);
+    a.cs->take_damage(david, hit);
+    a.run(30);
+    check(a.david().hp == 1 && !a.david().dead && a.cs->downed(david), "mit Gegner liegt er bewusstlos");
+    check(!a.cs->take_damage(david, hit).valid, "den Liegenden trifft nichts");
+    check(a.cs->party_dead(), "keiner steht mehr: Gruppe besiegt");
+
+    a.cs->heal(david, 5);
+    a.run(2);
+    check(!a.cs->downed(david), "geheilt steht er auf");
+    a.run(60);
+    a.cs->take_damage(david, hit);
+    check(a.cs->downed(david), "wieder am Boden");
+    a.cs->take_damage(g, hit);
+    a.run(2);
+    check(!a.cs->downed(david) && a.david().hp == 1, "Gegner weg: er steht mit 1 Lebenspunkt auf");
+}
+
 // Schild fängt ab, Ausweichen verhindert Schaden.
 SILVER_TEST_DATA(combat_defense) {
     GameData data(game_dir);

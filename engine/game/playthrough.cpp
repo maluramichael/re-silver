@@ -202,7 +202,7 @@ bool Playthrough::eat_up() {
 
 bool Playthrough::dead() const {
     const Actor* p = s.primary_actor();
-    return p && p->dead;
+    return p && (p->dead || (s.combat() && s.combat()->party_dead()));
 }
 
 // Takte, bis pred wahr ist. false: Zeit um, Held tot oder Spiel zu Ende.

@@ -388,7 +388,7 @@ void GameSession::update_actor(Actor& a) {
     const Actor* lead = nullptr;
     float keep = 0;
     // Gefährten folgen dem primären Helden (Handbuch S. 6), Skriptfiguren über char_follow_char.
-    if (a.dead) {
+    if (a.dead || (combat_ && combat_->downed(a.handle))) {
         // Tote bewegen sich nicht; die Todesanimation bleibt auf ihrem letzten Bild (hold).
         a.path.clear();
         a.path_index = 0;
@@ -482,7 +482,8 @@ void GameSession::apply(const Command& c) {
     if (c.kind == Command::Kind::MoveTo || c.kind == Command::Kind::MoveDir || c.kind == Command::Kind::UseExit ||
         c.kind == Command::Kind::Stop)
         dialog_->cancel_talk();
-    if (p && p->dead) p = nullptr;  // tote Helden nehmen keine Befehle an
+    // Tote und bewusstlose Helden nehmen keine Befehle an.
+    if (p && (p->dead || (combat_ && combat_->downed(p->handle)))) p = nullptr;
     switch (c.kind) {
         case Command::Kind::MoveTo:
             if (!p) break;

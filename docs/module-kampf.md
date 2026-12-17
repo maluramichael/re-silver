@@ -151,7 +151,9 @@ Belegt, statisch an der GOG-Exe 1.23 (17.12.2026), Funktion `0x4967E0`, Aufruf a
 
 Vermutet: die Deutung von + 0xD8 und + 0xDC als Lieblings-Waffenklasse und -waffe. Eigene Regel: Stufe auf 1 bis 16 begrenzt, ein eigener Würfel statt des `rand` der Exe.
 
-Nicht gebaut, gelesen auf der Seite des Ziels (`0x4BB3A0`, `0x496EB0`): Zustand 0x1A halbiert den Schaden (`0x4BBF66`); die Trefferreaktion kommt beim lebenden Ziel höchstens alle 11 Takte (`0x496EE9`); Helden und Neutrale bleiben beim tödlichen Treffer auf 1 Lebenspunkt, solange `0x48CD80` nicht 1 liefert, und bekommen einen Zeitgeber von 200 Takten (`0x4BBFD5`, `0x47F600`, Deutung offen: verzögerter Tod oder Aufstehen). Mit den Zahlen der Exe und ohne diese Zweige kommt der Durchspiel-Lauf mit keinem der Startwerte 1 bis 10 und 22 bis zum Ende, auch nicht in einem Versuch mit unsterblichen Helden (dort bleiben die Routen hängen).
+Seite des Ziels (`0x4BB3A0`): Helden und Neutrale (Merker `0x20004`) sterben nicht am tödlichen Treffer, sie behalten 1 Lebenspunkt. Sind Gegner im Raum (Liste `ENEMY_L`), werden sie bewusstlos (`0x47F600`: `unc_fall`, dann `unc_pant`) und stehen auf, sobald kein Gegner mehr da ist oder sie geheilt wurden (`0x481ED0`, `unc_up`). Die Gruppe ist besiegt, wenn kein Held mehr steht (`0x48A030`), für David allein also sofort. Skriptfunktion 55 mit Zustand 6 meldet Bewusstlose wie Tote. Die Trefferreaktion kommt höchstens alle 11 Takte (`0x496EE9`). Test `combat_knocked_out`.
+
+Vermutet: Bewusstlose trifft nichts. `0x48CD80` ließe ihren Tod zu, ob die Exe sie überhaupt als Ziel nimmt, ist nicht gelesen. Nicht gebaut: Zustand 0x1A halbiert den Schaden (`0x4BBF66`), Merker `0x4000000` und `0x400000` am Ziel (`0x4BBF8F`, `0x4BBFA1`).
 
 ### Element-Masken (Karte 3583)
 

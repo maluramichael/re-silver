@@ -921,7 +921,9 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
     Actor* aa = source ? actor(source) : nullptr;
     // Übungskampf: wer mit 0x04000000 getroffen wird, verliert nichts (Exe 0x4bb3a0, Prüfung von Figur + 0x20).
     if (v.type & kTypeSparring) hp = va.hp;
-    hp = std::max(0, hp);
+    // Helden und Neutrale sterben nicht am tödlichen Treffer: 1 Lebenspunkt (Exe 0x4bb3a0, Merker 0x20004).
+    const bool spare = hp <= 0 && spared(v, va);
+    hp = std::max(spare ? 1 : 0, hp);
     r.dealt = va.hp - hp;
     set_hp(va, hp);
     s_->vars_.set_object_field(va.handle, 4, 60, 1);  // character_combat_p+60: getroffen (belegt, combat.h)
@@ -941,6 +943,10 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
         !tarra_busy(va.handle) && va.handle != firel_.handle && va.handle != impboss_.handle && v.enemy_type != 212)
         v.ai = true;
     if (v.ai && !v.forced && !v.target && aa) v.target = source;
+    if (spare && !s_->foes().empty()) {
+        knock_out(v, va);
+        return r;
+    }
     if (hp <= 0) {
         kill(v, va);
         r.killed = va.dead;
@@ -953,7 +959,8 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
         if (!animate || !rend_stunned(va.handle) || code >= 20) return r;
         rend_.flinched = true;  // beendet die Betäubung
     }
-    if (!animate) return r;
+    // Die Exe lässt eine Figur höchstens alle 11 Takte zucken (0x496ee9).
+    if (!animate || (v.phase == Phase::Hit && s_->tick_ - v.phase_start < 11)) return r;
     // Trefferanimation nach der Richtung des Angreifers: 21 HitFace (vorn), 65 HitBack, 66 HitL, 67 HitR
     // (gen_anim.sct, Aktion vermutet nach den Namen). Ohne Angreifer von vorn.
     const float from = aa ? wrap180(yaw_to(va.position, aa->position, va.yaw) - va.yaw) : 0.0f;
@@ -993,18 +1000,8 @@ void CombatSystem::kill(Fighter& f, Actor& a) {
     a.dead = true;
     // Zustand 27 = tot (0x47e490); gno/screen6 wartet so auf den Dämon.
     s_->vars_.set_object_field(a.handle, GameVars::kObject, GameVars::kObjectState, GameVars::kStateDead);
-    a.engaged = 0;
-    a.follow = 0;
-    a.waypoints.clear();
+    release(f, a);
     set_hp(a, 0);
-    f.forced = f.target = 0;
-    f.pending_action = 0;
-    for (auto& kv : fighters_) {
-        if (kv.second.forced == a.handle) kv.second.forced = 0;
-        if (kv.second.target == a.handle) kv.second.target = 0;
-        if (Actor* o = actor(kv.first))
-            if (o->engaged == a.handle) o->engaged = 0;
-    }
     // Todesanimation: Platz 38 (DieTwist, Großvater diedrop, Bär Dogdead), sonst 85 DieBack, 23 KnockDwn.
     const AnimEntry* e = move_entry(f, 38);
     if (!e) e = move_entry(f, 85);
@@ -1022,11 +1019,31 @@ void CombatSystem::kill(Fighter& f, Actor& a) {
     if (!a.hero) return;
     event(CombatEvent::HeroDeath, 0, a.handle, 0, 0);
     if (on_hero_died) on_hero_died(a.handle);
-    // Primärer Held tot: der nächste lebende wird primär (eigene Wahl). Alle tot: Signal an den Spielablauf.
+    hero_fell(a);
+}
+
+// Niemand zielt mehr auf die Figur, und sie selbst tut nichts mehr.
+void CombatSystem::release(Fighter& f, Actor& a) {
+    a.engaged = 0;
+    a.follow = 0;
+    a.waypoints.clear();
+    f.forced = f.target = 0;
+    f.pending_action = 0;
+    for (auto& kv : fighters_) {
+        if (kv.second.forced == a.handle) kv.second.forced = 0;
+        if (kv.second.target == a.handle) kv.second.target = 0;
+        if (Actor* o = actor(kv.first))
+            if (o->engaged == a.handle) o->engaged = 0;
+    }
+}
+
+// Primärer Held tot oder bewusstlos: der nächste stehende wird primär (eigene Wahl). Steht keiner mehr, ist die
+// Gruppe besiegt (Exe 0x48a030, 0x4bf190).
+void CombatSystem::hero_fell(const Actor& a) {
     int alive = -1;
     for (size_t i = 0; i < s_->party_.size(); ++i) {
         const Actor* h = actor(s_->party_[i].handle);
-        if (h && !h->dead) {
+        if (h && !h->dead && !downed(h->handle)) {
             alive = int(i);
             break;
         }
@@ -1166,6 +1183,7 @@ void CombatSystem::tick() {
     impboss_tick();
     plague_tick();
     shaman_tick();
+    downed_tick();
     tarra_tick();
     firel_tick();
     sweep_tick();
@@ -1243,7 +1261,7 @@ bool CombatSystem::script_call(uint32_t function, const int32_t* args, size_t ar
                 else if (st == combat_state::kDodge)
                     result = f->phase == Phase::Dodge ? 1 : 0;
                 else if (st == combat_state::kDead)
-                    result = a->dead ? 1 : 0;
+                    result = a->dead || downed(a->handle) ? 1 : 0;
                 else if (st == combat_state::kNormal)
                     result = !a->dead && f->phase == Phase::Idle && !teleporting(*f) ? 1 : 0;
             }
