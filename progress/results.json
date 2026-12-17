@@ -68,6 +68,7 @@
   "display_background_never_foreground",
   "display_background_reveal",
   "display_borders",
+  "display_exclusive_size",
   "display_input",
   "display_mouse_capture",
   "display_mouse_roundtrip",
