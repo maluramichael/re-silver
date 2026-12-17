@@ -155,7 +155,7 @@ Die Taverne nimmt David das Schwert aus der Hand (`char_remove_magic_and_weapons
 - verdante/swamp3: Truhe geplündert, ob der Endkampf dort vollständig abläuft, ist nicht geprüft.
 - winter/ice_tomb: die Effekte über dem Sarg laufen weiter (303 fehlt).
 - monarea/gallery1 und gallery2: Gefährten gehen mit in die Rückblende, 241 (Durchsichtigkeit) und der Blitz von 179 fehlen.
-- Der Lauf hängt noch ein wenig am Würfel: die Startwerte 1 bis 35 laufen bis zum Abspann (`docs/archiv/durchspielen-verlauf.md`, "Messungen"). Knapp sind außerdem der Dämon selbst, chains/bigroom7 (die Gruppe kann an den fgroad sterben, 17_kloster geht deshalb weiter den Umweg über die Wache) und die Pestgegner in 25_grabung.
+- Der Lauf hängt noch ein wenig am Würfel: am 17.12.2026 liefen von den Startwerten 1 bis 60 alle bis zum Abspann außer 42 und 52 (Karten #4087, #4088): David stirbt dort im Keller von Gno an den Golems, weil ihre Treffer ungünstig fallen (in gno/screen2 56 bis 91 Schaden statt 13 bis 39 in den grünen Läufen, stets 20 Golems) und er nichts zu essen hat. Ältere Messungen: `docs/archiv/durchspielen-verlauf.md`, "Messungen". Knapp sind außerdem der Dämon selbst, chains/bigroom7 (die Gruppe kann an den fgroad sterben, 17_kloster geht deshalb weiter den Umweg über die Wache) und die Pestgegner in 25_grabung.
 - rain/inwiztow: 85 (`char_use_item_type`) und 231 (`char_cast_at_pos`) fehlen, Othias zaubert nicht sichtbar.
 - Befehlslisten: Opcode 34 braucht 149 (Figurenton, nicht umgesetzt), Opcode 27 spielt nur das Sprungbild und versetzt die Figur nicht.
 - Eine Kugel im Rucksack wird jetzt der Magie gemeldet (eigene Lösung); abgegebene Kugeln (97, 142) bleiben bekannt.

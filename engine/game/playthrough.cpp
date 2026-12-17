@@ -421,8 +421,8 @@ bool Playthrough::take(int type) {
             },
             1500);  // die Kugel des Eises schwebt erst nach dem Klick herab
         if (dead()) return false;
-        // Ein verlangter Gegenstand bekommt einen zweiten Klick: in spires/window macht das Skript den Weg erst eine
-        // Weile nach dem Kampf auf (Startwert 41).
+        // Ein verlangter Gegenstand bekommt einen zweiten Klick: in spires/window endete der erste Weg nach dem Kampf
+        // auf halber Strecke, später ging er durch (Startwert 41, Karte 4089). Vermutet: die Stelle ist kurz gesperrt.
         if (ok)
             ++taken;
         else if (type < 0 || !again.insert(uid).second)
