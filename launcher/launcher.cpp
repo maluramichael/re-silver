@@ -18,7 +18,9 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "game/settings.h"
@@ -54,6 +56,7 @@ enum Id {
     IDC_SHARP,
     IDC_OUTPUT,
     IDC_FILTER,
+    IDC_RES,
     IDC_SFX,
     IDC_MUSIC,
     IDC_SPEECH,
@@ -200,6 +203,20 @@ int build_switches(int page, DevSwitch::Tab tab, int y) {
     return col ? y + 24 : y;
 }
 
+// "Automatic" und die Bildschirmmodi des Rechners ab 640x480.
+void fill_resolutions() {
+    std::set<std::pair<int, int>> modes;
+    DEVMODEW m = {};
+    m.dmSize = sizeof(m);
+    for (DWORD i = 0; EnumDisplaySettingsW(nullptr, i, &m); ++i)
+        if (m.dmPelsWidth >= 640 && m.dmPelsHeight >= 480) modes.emplace(int(m.dmPelsWidth), int(m.dmPelsHeight));
+    SendDlgItemMessageW(g.wnd, IDC_RES, CB_ADDSTRING, 0, LPARAM(L"Automatic"));
+    for (const auto& s : modes) {
+        const std::wstring t = std::to_wstring(s.first) + L"x" + std::to_wstring(s.second);
+        SendDlgItemMessageW(g.wnd, IDC_RES, CB_ADDSTRING, 0, LPARAM(t.c_str()));
+    }
+}
+
 void build_controls() {
     g.pages.assign(kPages, {});
     // Reiter 0: Spiel
@@ -217,7 +234,8 @@ void build_controls() {
     combo(0, IDC_DIALOGUE, 90, 210, 140, {L"Text", L"Speech", L"Text and speech"});
     label(0, L"Brightness:", 250, 214, 70);
     trackbar(0, IDC_BRIGHT, 320, 206, 170);
-    check(0, IDC_ORIGINAL, L"Original mode (no additions: save at the chronicler, intro, classic controls)", 12, 240);
+    check(0, IDC_ORIGINAL, L"Original mode (no additions: save at the chronicler, intro, classic controls)", 12, 240,
+          500);
     // Reiter 1: Grafik
     label(1, L"Window mode:", 12, 16, 100);
     combo(1, IDC_WINMODE, 120, 12, 220, {L"Window", L"Borderless fullscreen", L"Fullscreen (changes screen mode)"});
@@ -238,7 +256,11 @@ void build_controls() {
           {L"GDI (works everywhere)", L"Direct3D 9: the graphics card scales (borders black)"});
     label(1, L"Scaling:", 12, 230, 100);
     combo(1, IDC_FILTER, 120, 226, 300, {L"Sharp pixels", L"Smooth (Direct3D 9 only)"});
-    label(1, L"Alt+Enter switches window and fullscreen in the game and is saved.", 12, 262, 470);
+    label(1, L"Resolution:", 12, 262, 100);
+    add(1, L"COMBOBOX", L"", CBS_DROPDOWN | WS_VSCROLL | WS_TABSTOP, 120, 258, 220, 200, IDC_RES);
+    fill_resolutions();
+    label(1, L"Window size and fullscreen mode, or type 2560x1080.", 120, 284, 390);
+    label(1, L"Alt+Enter switches window and fullscreen in the game and is saved.", 12, 310, 470);
     // Reiter 2: Steuerung
     label(2, L"Controls:", 12, 16, 100);
     combo(2, IDC_CONTROLS, 120, 12, 220, {L"Classic (manual, Ctrl and mouse)", L"Modern (WASD and action keys)"});
@@ -328,6 +350,10 @@ void settings_to_controls() {
     combo_set(IDC_OUTPUT, s.direct3d ? 1 : 0);
     combo_set(IDC_FILTER, s.filter == Settings::Filter::Smooth ? 1 : 0);
     set_check(IDC_BLUR, s.blur_borders);
+    const bool sized = s.output_width > 0 && s.output_height > 0;
+    SetDlgItemTextW(
+        g.wnd, IDC_RES,
+        sized ? (std::to_wstring(s.output_width) + L"x" + std::to_wstring(s.output_height)).c_str() : L"Automatic");
     slider_set(IDC_SFX, s.sfx_volume);
     slider_set(IDC_MUSIC, s.music_volume);
     slider_set(IDC_SPEECH, s.speech_volume);
@@ -359,6 +385,10 @@ void controls_to_settings() {
     s.direct3d = combo_sel(IDC_OUTPUT) == 1;
     s.filter = combo_sel(IDC_FILTER) == 1 ? Settings::Filter::Smooth : Settings::Filter::Pixel;
     s.blur_borders = checked(IDC_BLUR);
+    std::string res;  // nur Ziffern und x zählen, alles andere (auch "Automatic") heißt automatisch
+    for (const wchar_t c : get_text(IDC_RES)) res += c < 128 ? char(c) : '?';
+    s.output_width = s.output_height = 0;
+    parse_resolution(res, s.output_width, s.output_height);
     s.sfx_volume = slider(IDC_SFX);
     s.music_volume = slider(IDC_MUSIC);
     s.speech_volume = slider(IDC_SPEECH);

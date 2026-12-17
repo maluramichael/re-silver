@@ -390,7 +390,7 @@ SILVER_TEST(settings_ini_german_keys) {
         "[ablauf]\r\nskipintro=nein\r\noriginalmodus=ja\r\nspeichern_ueberall=nein\r\nentwicklerreiter=ja\r\n"
         "[steuerung]\r\nsteuerung=modern\r\nmenuetaste=F4\r\ntaste_schild=F6\r\ntaste_held1=keine\r\n"
         "[anzeige]\r\nfenster_faktor=2\r\nvollbild=ja\r\nvollbild_exklusiv=ja\r\nskalierung=einpassen\r\n"
-        "raender=schwarz\r\naufloesung=1920x1080\r\nseitenverhaeltnis=16:9\r\nscharf=aus\r\nausgabe=d3d9\r\n"
+        "raender=schwarz\r\naufloesung=640x480\r\nseitenverhaeltnis=16:9\r\nscharf=aus\r\nausgabe=d3d9\r\n"
         "filter=kanten\r\n";
     Settings want;
     want.brightness = 70, want.menu_auto_close = true, want.energy_always = false, want.auto_change_weapons = false;
@@ -400,7 +400,7 @@ SILVER_TEST(settings_ini_german_keys) {
     want.controls = Settings::ControlScheme::Modern, want.menu_key = 0x73;
     want.keys.vk[int(KeyAction::Shield)] = 0x75, want.keys.vk[int(KeyAction::Hero1)] = 0;
     want.window_scale = 2, want.fullscreen = true, want.fullscreen_exclusive = true, want.integer_scaling = false;
-    want.blur_borders = false, want.output_width = 1920, want.output_height = 1080;
+    want.blur_borders = false;
     want.aspect = Settings::Aspect::Wide16x9, want.sharp = 1, want.direct3d = true;
     want.filter = Settings::Filter::Edge;
     std::vector<std::string> w;
@@ -413,10 +413,18 @@ SILVER_TEST(settings_ini_german_keys) {
                             "[anzeige]", "=ja\r\n", "=nein\r\n", "=keine\r\n"})
         if (out.find(key) != std::string::npos) old += std::string(" ") + key;
     check(old.empty(), "geschrieben wird englisch, noch deutsch:" + old);
-    check(out.find("\nwindow=fullscreen\r\n") != std::string::npos &&
-              out.find("\nwidth=1920\r\n") != std::string::npos && out.find("\nkey_shield=F6\r\n") != std::string::npos,
+    check(out.find("\nwindow=fullscreen\r\n") != std::string::npos && out.find("\nwidth=0\r\n") != std::string::npos &&
+              out.find("\nkey_shield=F6\r\n") != std::string::npos,
           "window=, width=, key_*");
     check(parse_settings(out, &w) == want && w.empty(), "und wieder gelesen");
+
+    // Karte 4083: jede Fassung bis 0.12.2 schrieb aufloesung=640x480 ohne Wirkung. Das ist keine Wahl des Spielers.
+    const Settings stored = parse_settings("aufloesung=640x480\n", &w);
+    check(stored.output_width == 0 && stored.output_height == 0 && w.empty(), "altes aufloesung= bleibt automatisch");
+    const Settings sized = parse_settings("width=1920\nheight=1080\n", &w);
+    check(sized.output_width == 1920 && sized.output_height == 1080 && parse_settings(format_settings(sized)) == sized,
+          "width= und height= gelesen und geschrieben");
+    check(parse_settings("width=10\n", &w).output_width == 320 && w.empty(), "zu klein: auf 320 geklemmt");
 
     // Beide Namen in einer Datei: der neue gilt, egal in welcher Zeile.
     const Settings mixed = parse_settings(

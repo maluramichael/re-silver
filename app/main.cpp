@@ -277,7 +277,8 @@ static int run_app() {
         // Unbeaufsichtigt (Hintergrundmodus: -shot, -quit, -input, SILVER_BACKGROUND ..., oder -showcase): kein Dialog,
         // der den Lauf aufhält oder beim Arbeiten aufgeht.
         bool unattended = background_mode();
-        for (int i = 1; i < process_argc(); ++i) unattended = unattended || std::string(process_argv()[i]) == "-showcase";
+        for (int i = 1; i < process_argc(); ++i)
+            unattended = unattended || std::string(process_argv()[i]) == "-showcase";
         if (!unattended) show_error_box("silver.exe", e.what());
         return 1;
     }

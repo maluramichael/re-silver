@@ -150,7 +150,7 @@ Schlüssel und Werte sind seit Karte 3333 englisch. Eine `silver.ini` mit den de
 | `sharp` | off, auto, 2, 3, 4; Vorgabe off | Szene in Ausgabeauflösung gerastert (`docs/module-anzeige.md`) |
 | `renderer` | gdi, d3d9; Vorgabe gdi | Anzeige per GDI oder Direct3D 9 (`docs/module-anzeige.md`) |
 | `filter` | pixel, smooth; Vorgabe pixel | smooth: bilinear beim Skalieren, nur mit `renderer=d3d9`; `edge` ohne Wirkung |
-| `width`, `height` (z. B. 1920 und 1080) | | vorbereitet für Meilenstein 9, ohne Wirkung |
+| `width`, `height` (z. B. 1920 und 1080) | 0 (Vorgabe, automatisch) oder 320 bis 7680 bzw. 240 bis 4320 | Fenstergröße und Modus des exklusiven Vollbilds (`docs/module-anzeige.md`); das alte `aufloesung=` wird nicht übernommen |
 
 Eine Schwierigkeitsstufe gibt es im Original nicht (belegt: weder Handbuch S. 5 noch die Menütexte in global.eng nennen eine). Unbekannte Schlüssel und unlesbare Werte werden übergangen und ins Log geschrieben, Werte auf ihren Bereich geklemmt (Test `settings_ini`).
 

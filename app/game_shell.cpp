@@ -82,8 +82,9 @@ struct Options {
     uint32_t seed = 1;         // -autopilot-seed n: Startwert des Zufalls (game/game_session.h), 1 ist die Vorgabe
     bool combat_bot = false;   // -combat-bot: Autopilot im Spiel (app/game_combat.h), für Bildbelege
     bool magic_modern = false;
-    std::string controls;  // -controls classic|modern: überschreibt "steuerung" aus silver.ini
-    std::string output;    // -output gdi|d3d9: überschreibt "ausgabe" aus silver.ini
+    std::string controls;  // -controls classic|modern: überschreibt "controls" aus silver.ini
+    std::string output;    // -output gdi|d3d9: überschreibt "renderer" aus silver.ini
+    std::string res;       // -res WxH: überschreibt "width" und "height"
     int sharp = 0;         // -sharp 2..4|auto: überschreibt "scharf" aus silver.ini (Szene in Ausgabeauflösung)
 };
 
@@ -163,6 +164,8 @@ Options parse_options() {
             o.seed = uint32_t(std::strtoul(next().c_str(), nullptr, 10));
         else if (a == "-output")
             o.output = next();
+        else if (a == "-res")
+            o.res = next();
         else if (a == "-sharp") {
             const std::string v = next();
             o.sharp = v == "auto" ? -1 : std::atoi(v.c_str());
@@ -299,6 +302,7 @@ int run_game() {
     for (const std::string& w : warnings) log_line("%s: %s", opt.ini.c_str(), w.c_str());
     if ((opt.sharp >= 2 && opt.sharp <= 4) || opt.sharp == -1) settings.sharp = std::max(opt.sharp, 0);
     if (opt.output == "gdi" || opt.output == "d3d9") settings.direct3d = opt.output == "d3d9";
+    parse_resolution(opt.res, settings.output_width, settings.output_height);
     if (opt.controls == "modern")
         settings.controls = Settings::ControlScheme::Modern;
     else if (opt.controls == "classic")
@@ -324,7 +328,10 @@ int run_game() {
                       : opt.direct                ? 1
                       : settings.window_scale > 0 ? settings.window_scale
                                                   : Window::fitting_scale(settings.view_max_width(), out_h);
-    Window win("Silver (re-silver)", settings.view_max_width() * scale, out_h * scale);
+    const bool sized = opt.scale <= 0 && settings.output_width > 0 && settings.output_height > 0;
+    Window win("Silver (re-silver)", sized ? settings.output_width : settings.view_max_width() * scale,
+               sized ? settings.output_height : out_h * scale);
+    win.set_exclusive_size(settings.output_width, settings.output_height);
     if (!opt.direct) win.set_escape_closes(false);  // -game: Esc beendet
     // Anzeige aus silver.ini (docs/module-anzeige.md); Alt+Enter schaltet um, gespeichert unten im Spielbild.
     win.set_presentation(settings.integer_scaling, settings.blur_borders);

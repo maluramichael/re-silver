@@ -282,18 +282,18 @@ void Window::enter_exclusive() {
     const int sw = src_w_ > 0 ? src_w_ : 640, sh = src_h_ > 0 ? src_h_ : 480;
     const bool dry = background_mode();
     exclusive_w_ = exclusive_h_ = 0;
-    for (int k = (dw / sw < dh / sh ? dw / sw : dh / sh); k >= 1 && !exclusive_w_; --k) {
+    const auto try_mode = [&](int w, int h) {
         DEVMODEA dm = {};
         dm.dmSize = sizeof(dm);
-        // NOLINTBEGIN(bugprone-misplaced-widening-cast): höchstens Bildschirmmaße, kein Überlauf in int.
-        dm.dmPelsWidth = DWORD(sw * k);
-        dm.dmPelsHeight = DWORD(sh * k);
-        // NOLINTEND(bugprone-misplaced-widening-cast)
+        dm.dmPelsWidth = DWORD(w);
+        dm.dmPelsHeight = DWORD(h);
         dm.dmFields = DM_PELSWIDTH | DM_PELSHEIGHT;
         if (ChangeDisplaySettingsExA(nullptr, &dm, nullptr, dry ? CDS_TEST : CDS_FULLSCREEN, nullptr) ==
             DISP_CHANGE_SUCCESSFUL)
-            exclusive_w_ = sw * k, exclusive_h_ = sh * k;
-    }
+            exclusive_w_ = w, exclusive_h_ = h;
+    };
+    if (want_w_ > 0 && want_h_ > 0) try_mode(want_w_, want_h_);
+    for (int k = (dw / sw < dh / sh ? dw / sw : dh / sh); k >= 1 && !exclusive_w_; --k) try_mode(sw * k, sh * k);
     display_changed_ = exclusive_w_ > 0 && !dry;
     if (dry && exclusive_w_) {
         place(WS_POPUP, mr.left, mr.top, exclusive_w_, exclusive_h_);  // so groß wäre der Bildschirm danach

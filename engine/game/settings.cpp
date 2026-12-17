@@ -112,7 +112,6 @@ constexpr Renamed kRenamed[] = {
     {"vollbild_exklusiv", "fullscreen_exclusive"},
     {"skalierung", "integer_scale"},
     {"raender", "borders"},
-    {"aufloesung", "resolution"},  // nur noch gelesen: heute width= und height=
     {"seitenverhaeltnis", "aspect"},
     {"scharf", "sharp"},
     {"ausgabe", "renderer"},
@@ -274,19 +273,15 @@ Settings parse_settings(const std::string& text, std::vector<std::string>* warni
                 s.blur_borders = false;
             else
                 ok = false;
-        } else if (key == "width")
-            set_int(s.output_width, 320, 7680);
-        else if (key == "height")
-            set_int(s.output_height, 240, 4320);
-        else if (key == "resolution") {
-            int w = 0, h = 0;
-            const size_t x = val.find('x');
-            if (x != std::string::npos && parse_int(trim(val.substr(0, x)), w) &&
-                parse_int(trim(val.substr(x + 1)), h) && w >= 320 && h >= 240 && w <= 7680 && h <= 4320)
-                s.output_width = w, s.output_height = h;
-            else
-                ok = false;
-        } else if (key == "aspect") {
+        } else if (key == "width") {
+            set_int(s.output_width, 0, 7680);
+            if (s.output_width > 0) s.output_width = std::max(320, s.output_width);
+        } else if (key == "height") {
+            set_int(s.output_height, 0, 4320);
+            if (s.output_height > 0) s.output_height = std::max(240, s.output_height);
+        } else if (key == "aufloesung") {
+        }  // bis 0.12.2 immer als 640x480 geschrieben und ohne Wirkung: nicht übernehmen
+        else if (key == "aspect") {
             if (val == "4:3")
                 s.aspect = Settings::Aspect::Classic4x3;
             else if (val == "16:9")
@@ -341,6 +336,16 @@ Settings parse_settings(const std::string& text, std::vector<std::string>* warni
     return s;
 }
 
+bool parse_resolution(const std::string& v, int& w, int& h) {
+    const size_t x = v.find_first_of("xX");
+    int a = 0, b = 0;
+    if (x == std::string::npos || !parse_int(trim(v.substr(0, x)), a) || !parse_int(trim(v.substr(x + 1)), b) ||
+        a < 320 || b < 240 || a > 7680 || b > 4320)
+        return false;
+    w = a, h = b;
+    return true;
+}
+
 bool skip_startup_movies(const Settings& s, bool force_skip, bool force_play) {
     return force_play ? false : force_skip || s.intro_skipped();
 }
@@ -388,6 +393,7 @@ std::string format_settings(const Settings& s) {
     o << "; integer_scale=yes|no, borders=blur|black\r\n";
     o << "integer_scale=" << yn(s.integer_scaling) << "\r\n";
     o << "borders=" << (s.blur_borders ? "blur" : "black") << "\r\n";
+    o << "; width, height: Fenstergröße und Bildschirmmodus des exklusiven Vollbilds, 0 = automatisch\r\n";
     o << "width=" << s.output_width << "\r\n";
     o << "height=" << s.output_height << "\r\n";
     o << "aspect=" << aspect_name(s.aspect) << "\r\n";

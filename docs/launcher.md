@@ -21,7 +21,8 @@ Stand 09.12.2026. `re-silver-launcher.exe` (Quelle `launcher/`) ist das Fenster,
 | Game | Allow saving anywhere | `save_anywhere` |
 | Game | Energy bars, Auto weapon change, Pie menu closes, Left hand mouse, Dialogue, Brightness | die Optionen aus dem Handbuch S. 5 (silver.ini) |
 | Graphics | Window mode (Fenster, randlos, Vollbild mit Moduswechsel) | `fullscreen`, `fullscreen_exclusive` |
-| Graphics | Window size, whole-number scaling, blurred borders | `window_scale`, `integer_scaling`, `blur_borders` |
+| Graphics | Window size, whole-number scaling, blurred borders | `window_scale`, `integer_scale`, `borders` |
+| Graphics | Resolution: "Automatic", die Bildschirmmodi ab 640x480 (`EnumDisplaySettings`) oder frei getippt (`2560x1080`) | `width`, `height` (0 = automatisch) |
 | Graphics | Picture aspect (4:3, 16:9, 16:10) and sharp figures (off, automatic, 2x to 4x) | `aspect`, `sharp` |
 | Graphics | Output (GDI, Direct3D 9) and scaling (sharp pixels, smooth: Direct3D 9 only) | `renderer`, `filter` |
 | Controls | Classic oder Modern | `controls` |

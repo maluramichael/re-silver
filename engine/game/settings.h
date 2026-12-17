@@ -48,10 +48,10 @@ struct Settings {
     bool developer_tabs = false;
     int window_scale = 0;     // Fenster = Ausgabe x Faktor, 0 = größter, der auf die Arbeitsfläche passt
     bool fullscreen = false;  // Vollbild beim Start, Alt+Enter schaltet um und speichert (docs/module-anzeige.md)
-    bool fullscreen_exclusive = false;            // Vollbild mit Wechsel des Bildschirmmodus statt randlos
-    bool integer_scaling = true;                  // ganzzahlig vergrößern (gfx/viewport.h), sonst einpassen
-    bool blur_borders = true;                     // Ränder unscharf, sonst schwarz
-    int output_width = 640, output_height = 480;  // vorbereitet (4K)
+    bool fullscreen_exclusive = false;        // Vollbild mit Wechsel des Bildschirmmodus statt randlos
+    bool integer_scaling = true;              // ganzzahlig vergrößern (gfx/viewport.h), sonst einpassen
+    bool blur_borders = true;                 // Ränder unscharf, sonst schwarz
+    int output_width = 0, output_height = 0;  // Fenster und exklusives Vollbild, 0: automatisch
     // Breiteste Spielansicht bei 480 Zeilen: 640 bei 4:3 und im Original-Modus, sonst nach Seitenverhältnis.
     int view_max_width() const {
         if (original_mode || aspect == Aspect::Classic4x3) return 640;
@@ -91,6 +91,9 @@ std::string format_settings(const Settings& s);
 // Startfilme (Firmenlogo, Intro) überspringen? -playintro (Filme wie im Original) schlägt -skipintro, beide schlagen
 // silver.ini (skipintro, Vorgabe ja). Esc oder Klick überspringt einen laufenden Film unabhängig davon
 // (app/game_shell.cpp).
+// "WxH" (320x240 bis 7680x4320); sonst false, w und h bleiben.
+bool parse_resolution(const std::string& v, int& w, int& h);
+
 bool skip_startup_movies(const Settings& s, bool force_skip, bool force_play);
 // Fehlt die Datei, gelten die Vorgaben.
 Settings load_settings(const std::string& path, std::vector<std::string>* warnings = nullptr);

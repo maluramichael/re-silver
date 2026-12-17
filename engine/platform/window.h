@@ -62,6 +62,8 @@ public:
     // Größe des Bildes, das present zeigen wird (vor dem ersten present; danach gilt das zuletzt gezeigte). Das
     // exklusive Vollbild wählt danach den Bildschirmmodus, die Maus wird auf dieses Bild begrenzt.
     void set_content_size(int w, int h) { src_w_ = w, src_h_ = h; }
+    // Bildschirmmodus, den das exklusive Vollbild zuerst versucht (silver.ini width=/height=, 0: keiner).
+    void set_exclusive_size(int w, int h) { want_w_ = w, want_h_ = h; }
     WindowMode mode() const { return mode_; }
     // Welches Vollbild Alt+Enter aus dem Fenster wählt (randlos oder exklusiv).
     void set_fullscreen_kind(WindowMode m) {
@@ -161,6 +163,7 @@ private:
     RECT planned_rect_ = {};
     DWORD planned_style_ = WS_OVERLAPPEDWINDOW;
     int exclusive_w_ = 0, exclusive_h_ = 0;
+    int want_w_ = 0, want_h_ = 0;  // set_exclusive_size
     RECT clip_rect_ = {};
     bool clip_valid_ = false;
     bool want_clip_ = false;
@@ -187,6 +190,7 @@ public:
     static int fitting_scale(int src_w, int src_h);
     void set_mode(WindowMode m) { win_->set_mode(m); }
     void set_content_size(int w, int h) { win_->set_content_size(w, h); }
+    void set_exclusive_size(int, int) {}  // SDL kennt nur randlos
     WindowMode mode() const { return win_->mode(); }
     void set_fullscreen_kind(WindowMode m) { win_->set_fullscreen_kind(m); }
     bool take_mode_changed() { return win_->take_mode_changed(); }

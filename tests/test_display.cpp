@@ -169,6 +169,22 @@ SILVER_TEST(display_alt_enter) {
     check(t.w.mode() == WindowMode::Windowed, "und zurück ins Fenster");
 }
 
+// Karte 4083: exklusiv zuerst im eingestellten Modus, ohne passenden Modus wie bisher das größte Vielfache.
+SILVER_TEST(display_exclusive_size) {
+    background_on();
+    TestWindow t;
+    t.w.set_exclusive_size(1024, 768);
+    t.w.set_mode(WindowMode::Exclusive);
+    check(
+        t.w.exclusive_width() == 1024 && t.w.exclusive_height() == 768,
+        "eingestellter Modus: " + std::to_string(t.w.exclusive_width()) + "x" + std::to_string(t.w.exclusive_height()));
+    t.w.set_mode(WindowMode::Windowed);
+    t.w.set_exclusive_size(641, 483);  // diesen Modus gibt es nicht
+    t.w.set_mode(WindowMode::Exclusive);
+    check(t.w.exclusive_width() % 640 == 0 && t.w.exclusive_width() > 0,
+          "unbekannter Modus: k-fach, " + std::to_string(t.w.exclusive_width()));
+}
+
 // 5. Mausfang als Entscheidung: erst nach Klick, frei bei WA_INACTIVE, WM_KILLFOCUS, WM_ENTERSIZEMOVE, Minimieren und
 //    im Menü; Rechteck in der Zeichenfläche; im Vollbild sofort; ClipCursor bleibt im Test unverändert.
 SILVER_TEST(display_mouse_capture) {

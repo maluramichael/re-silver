@@ -30,6 +30,7 @@ const DevSwitch kDevSwitches[] = {
     {L"-controls", L"controls", DevSwitch::Value, DevSwitch::Developer, L"classic/modern", false},
     {L"-sharp", L"sharp", DevSwitch::Value, DevSwitch::Developer, L"Sharp figures 2 to 4", false},
     {L"-output", L"output", DevSwitch::Value, DevSwitch::Developer, L"gdi/d3d9", false},
+    {L"-res", L"res", DevSwitch::Value, DevSwitch::Developer, L"Resolution WxH", false},
     {L"-snapshot-tick", L"snapshot_tick", DevSwitch::Value, DevSwitch::Developer, L"at tick", false, true},
     {L"-load", L"load", DevSwitch::Value, DevSwitch::Developer, L"Load snapshot", true, true},
     {L"-snapshot", L"snapshot", DevSwitch::Value, DevSwitch::Developer, L"Write snapshot", true, true},
@@ -132,10 +133,10 @@ const Covered kIniKeys[] = {
     {"fullscreen_exclusive", "fullscreen_exclusive"},
     {"integer_scale", "integer_scaling"},
     {"borders", "blur_borders"},
-    {"intro", nullptr},   // alter Schlüssel, wird ignoriert
-    {"width", nullptr},   // in der Engine nur vorbereitet, ohne Wirkung
-    {"height", nullptr},  // ebenso
-    {"resolution", nullptr},
+    {"intro", nullptr},  // alter Schlüssel, wird ignoriert
+    {"width", "output_width"},
+    {"height", "output_height"},
+    {"aufloesung", nullptr},  // bis 0.12.2, ohne Wirkung
     {"aspect", "aspect"},
     {"sharp", "sharp"},
     {"renderer", "direct3d"},
