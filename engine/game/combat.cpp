@@ -808,7 +808,8 @@ void CombatSystem::attack_at(int32_t attacker, int32_t target, int action, const
     if (!target) target = nearest_hostile(attacker, melee_reach(attacker) * 1.6f, kAutoTargetCone);
     const Actor* t = target ? actor(target) : nullptr;
     if (t && hostile(attacker, target)) {
-        if (gap(*a, *t) - body_radius(fighter(target)) > melee_reach(attacker)) {  // dieselbe Grenze wie update_player
+        if (gap(*a, *t) - body_radius(fighter(target)) > melee_reach(attacker) ||
+            !height_overlap(*a, *t)) {  // wie update_player
             // Klick auf einen Gegner außer Reichweite: hinlaufen, dann zuschlagen (Handbuch S. 7: "the selected
             // heroes will move to attack").
             f->pending_action = action;

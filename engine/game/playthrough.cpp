@@ -403,7 +403,7 @@ bool Playthrough::use(int type) {
 // Aufheben wie mit dem Handzeiger: hinlaufen, ItemSystem hebt am Ziel auf. type -1 = alles.
 bool Playthrough::take(int type) {
     int taken = 0;
-    std::set<int32_t> failed;
+    std::set<int32_t> failed, again;
     for (;;) {
         if (!until_free()) return false;
         const Actor* p = s.primary_actor();
@@ -421,9 +421,11 @@ bool Playthrough::take(int type) {
             },
             1500);  // die Kugel des Eises schwebt erst nach dem Klick herab
         if (dead()) return false;
+        // Ein verlangter Gegenstand bekommt einen zweiten Klick: in spires/window macht das Skript den Weg erst eine
+        // Weile nach dem Kampf auf (Startwert 41).
         if (ok)
             ++taken;
-        else
+        else if (type < 0 || !again.insert(uid).second)
             failed.insert(uid), say("     Gegenstand %d nicht erreichbar\n", items_.state().find(uid)->type);
     }
     return type < 0 || taken > 0 || fail("Gegenstand " + num(type) + " liegt hier nicht");

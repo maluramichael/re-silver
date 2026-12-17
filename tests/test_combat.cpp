@@ -392,6 +392,16 @@ SILVER_TEST_DATA(combat_reach) {
           fmt("Klick aus %.0f: herangegangen und getroffen, Abstand danach %.0f", just_out,
               dist_xz(e.david().position, e.s.actor(edge)->position)));
 
+    // Nah genug im Raum, aber eine Etage tiefer (chains/arches: Fledermaus unter der Treppe, Karte 4086): kein Hieb in
+    // die Luft, der Klick geht erst hin.
+    Arena f(data);
+    const int32_t below = f.spawn(100);
+    const float drop = float(f.cs->database()->character("sgrunt")->stats.body_height) + 30;
+    f.s.mutable_actor(below)->position.y -= drop;
+    f.s.submit(Command::act(Command::Action::Slash, below));
+    f.run(1);
+    check(f.count(CombatEvent::Swing, f.david().handle) == 0, fmt("Ziel %.0f tiefer: noch kein Hieb", drop));
+
     // Außer Reichweite: 600 Einheiten vor David, Hieb ins Leere.
     Arena b(data);
     b.cs->set_always_hit(true);
