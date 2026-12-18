@@ -24,6 +24,9 @@ if [ ! -f "$rules" ]; then echo "pre-push: $rules fehlt" >&2; exit 1; fi
 refs=$(cat)
 printf '%s\n' "$refs" | sh "$rules" push "$1" || exit 1
 cd "$(git rev-parse --show-toplevel)" || exit 1
+# In a linked worktree git hands the hook GIT_DIR. Everything started below would inherit it, so a git call in
+# another folder (CMake FetchContent in tools/check.ps1) would check out its tag in this repo instead.
+unset $(git rev-parse --local-env-vars)
 if [ -f tools/progress.py ] && grep -q -- '--record' tools/progress.py; then
   uv run --no-project python -I tools/progress.py --record < /dev/null > /dev/null 2>&1 || uv run --no-project python -I tools/progress.py < /dev/null > /dev/null
   files="README.md docs/progress.md docs/progress.svg progress/results.json progress/verlauf.csv"
