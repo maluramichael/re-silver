@@ -50,7 +50,14 @@ bool background_mode() {
 }
 
 void show_error_box(const char* title, const char* text) {
-    quiet::message(nullptr, text, title, MB_ICONERROR);
+    // Messages are UTF-8 source literals; MessageBoxA showed them as mojibake ("GrГ¶Гџenfeld" on a Russian Windows,
+    // GitHub issue 2). Not valid UTF-8 (a path in the ANSI code page): show it as ANSI.
+    wchar_t wtext[1024] = {}, wtitle[128] = {};
+    if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text, -1, wtext, 1023) &&
+        MultiByteToWideChar(CP_UTF8, 0, title, -1, wtitle, 127))
+        quiet::message(nullptr, wtext, wtitle, MB_ICONERROR);
+    else
+        quiet::message(nullptr, text, title, MB_ICONERROR);
 }
 
 Window::Window(const std::string& title, int client_width, int client_height, const RECT* tile) {

@@ -70,6 +70,11 @@ AviFile parse_avi(ByteView file);
 // Hängt die Werte verschränkt an out an und liefert die Zahl der Abtastzeitpunkte.
 size_t decode_ima_adpcm_block(ByteView block, int channels, std::vector<int16_t>& out);
 
+// Microsoft ADPCM (WAVE_FORMAT_ADPCM 2), from Microsoft's "Multimedia Data Standards Update" (1994): used by intro.avi
+// of the English and Russian GOG releases (GitHub issue 2). Appends interleaved samples to out and returns the samples
+// per channel. Only the seven standard coefficient pairs.
+size_t decode_ms_adpcm_block(ByteView block, int channels, std::vector<int16_t>& out);
+
 // Spielt den Ton eines AVI-Stroms ab: liefert Datenblock für Datenblock PCM über den Rückruf.
 class AviAudioDecoder {
 public:

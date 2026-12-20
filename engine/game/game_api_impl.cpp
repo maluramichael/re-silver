@@ -1042,7 +1042,7 @@ void GameApiImpl::pan_to(const Vec3& p, int32_t speed, int32_t follow) {
 
 int32_t GameApiImpl::start_dialog(int32_t start_dialog, int32_t end_dialog) {
     handled(75);
-    s_.dialog_->start(str(start_dialog), str(end_dialog));
+    s_.dialog_->script_start(str(start_dialog), str(end_dialog));
     return 0;
 }
 
@@ -1091,8 +1091,7 @@ int32_t GameApiImpl::fn_74() {
 // Skript wartet (64). davhouse fragt 1 bis 4 nacheinander ab, palace/s_throne wartet mit 0 auf das Ende.
 int32_t GameApiImpl::fn_109() {
     handled(109);
-    if (!s_.dialog_->active()) return 0;
-    return s_.dialog_->phase() == DialogPhase::Break ? s_.dialog_->break_number() : 64;
+    return s_.dialog_->script_break();
 }
 
 // 210, belegt an der Exe (0x4a1510): Dialog und Textfeld wegräumen, das Eingabesystem bleibt, wie es ist

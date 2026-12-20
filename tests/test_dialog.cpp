@@ -288,6 +288,17 @@ SILVER_TEST_DATA(dialog_script_events) {
               trig_none));
 }
 
+// GitHub issue 2: the Russian release lacks a dialog a room script waits for (DVDWIT:NULL, gno/entrance).
+SILVER_TEST_DATA(dialog_missing_event_releases_script) {
+    const GameData data(game_dir);
+    GameSession s(data);
+    DialogRunner& d = s.dialog();
+    d.enter_room("gno/entrance");
+    d.script_start("DVDWIT", "NO_SUCH_TRIGGER");
+    check(!d.active() && d.script_break() == 1, "missing event: the next 109 answers 1");
+    check(d.script_break() == 0, "only once");
+}
+
 // gno/boilintr act1: Skript 6 startet nach 100 Takten S_DvdJan (Hauswart), BREAK1 hält an, der Hauswart spielt
 // "jangive", gibt den Schlüssel (Platzhalter), resume_conversation, Dialog endet, David geht durch Ausgang 0.
 SILVER_TEST_DATA(dialog_boilintr) {

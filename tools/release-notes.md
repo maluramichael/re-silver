@@ -1,13 +1,17 @@
 re-silver is a new engine for Silver (Spiral House / Infogrames, 1999). Test build. No compiler needed, but you need your own copy of Silver.
 
-This release adds a free screen resolution and switches the settings file to English names.
+This release makes the Russian and English GOG releases of Silver work. The automated test run finishes the main story with both.
 
 ## What's new
 
-- **Resolution:** launcher, Graphics tab, "Resolution". "Automatic" (the default) behaves as before. You can pick one of your screen modes or type your own, for example 2560x1080. It sets the window size and the mode that exclusive fullscreen tries first; if your graphics card does not offer that mode, the game picks one as before. Borderless fullscreen always uses the desktop size. The game still draws the original picture and scales it, so a higher resolution does not show more of a room. Command line: `-res 1920x1080`.
-- **silver.ini in English:** settings are now written with English names (`width=`, `renderer=`, `controls=`, ...). Your old German file is still read and gets the new names the next time it is saved. Versions 0.12.2 and older do not understand the new names, so if you go back, the renamed settings fall back to their defaults. The old `aufloesung=` line never did anything and is ignored.
+- **Russian release:** re-silver no longer stops at start with "SPR: Größenfeld passt nicht zur Datei". Menus and dialogs show in Russian.
+- **Russian release, professor in Gno:** the Russian game data lacks one dialog on the main story path, and the scene would have locked the controls for good. re-silver now goes on without it.
+- **Intro movie, English and Russian releases:** `intro.avi` uses a different sound format there, which re-silver rejected, so the intro did not play at all. It plays now. As with the German release, the picture of the AVI movies needs a one-time conversion, see [Movies](https://github.com/maluramichael/re-silver#movies).
+- **Setup:** the English and Russian GOG releases are recognised as known versions.
+- **Error box:** umlauts in error messages are no longer garbled.
+- A few texts of re-silver itself (the key bindings page, for example) are still German only, and show odd letters with the Russian font.
 
-## Since 0.11.0
+## Since 0.12.0
 
 - **Attacking an enemy on another level (0.12.2):** if an enemy was close to you but higher or lower (a bat below the stairs, for example), your hero stood still and swung at the air. A click on such an enemy now makes the hero walk to it first.
 - **Direct3D 9: picture offset fixed (0.12.1):** the scaled picture could drift by up to 3 screen pixels towards the right and bottom edges. At whole-number scaling it now matches the GDI output pixel for pixel.
@@ -17,9 +21,9 @@ This release adds a free screen resolution and switches the settings file to Eng
 
 ## What works and what is missing
 
-The game is playable from the company logo to the credits. An automated run finishes the main story with the German GOG release 1.23; nobody has played it through by hand yet, and combat and some script functions still differ from the original.
+The game is playable from the company logo to the credits. An automated run finishes the main story with the German, English and Russian GOG releases 1.23; nobody has played it through by hand yet, and combat and some script functions still differ from the original.
 
-- The intro and outro movies (AVI, Indeo 3) show a placeholder with sound unless you convert them once with `tools/convert-videos.ps1` from the source repository and your own ffmpeg. Press Esc, Space, Enter or click to skip any movie. Other cutscenes play normally.
+- The intro and outro movies (AVI, Indeo 3) show a placeholder with sound unless you convert them once with your own ffmpeg ([how](https://github.com/maluramichael/re-silver#movies)). Press Esc, Space, Enter or click to skip any movie. Other cutscenes play normally.
 - The picture is drawn in software and scaled to your window. Widescreen is 16:9 and 16:10 only, and the interface stays in the 640x480 area instead of moving to the screen edges. The new resolution setting was tested with windows up to 2560x1440; a real mode switch in exclusive fullscreen has not been tried with it.
 - No multiplayer.
 
@@ -28,7 +32,7 @@ More detail: the [README](https://github.com/maluramichael/re-silver#status).
 ## What you need
 
 - Windows XP SP3 (32-bit) or newer. XP is checked statically (version and imports of the setup), this build has not been run on XP hardware.
-- Silver installed on your PC. Tested with the German GOG release 1.23. Other versions (English, CD) may work, the setup tells you if your copy is unknown.
+- Silver installed on your PC. The German GOG release 1.23 is the most tested one, the English and Russian ones work too. Other versions may work, the setup tells you if your copy is unknown.
 
 ## Install with the setup
 
@@ -45,7 +49,7 @@ If your copy of Silver is a version the setup doesn't know, it shows two hashes 
 
 ## Portable
 
-1. Extract `re-silver-0.13.0-portable.zip` to a folder you can write to (not into the Silver folder, not into Program Files).
+1. Extract `re-silver-0.13.1-portable.zip` to a folder you can write to (not into the Silver folder, not into Program Files).
 2. Start `re-silver-launcher.exe`, pick your Silver folder on the Game tab, press Play.
 
 Saves and settings stay in the extracted folder.

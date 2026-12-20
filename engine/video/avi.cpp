@@ -98,6 +98,22 @@ struct ImaChannel {
     }
 };
 
+constexpr int kMsAdapt[16] = {230, 230, 230, 230, 307, 409, 512, 614, 768, 614, 512, 409, 307, 230, 230, 230};
+constexpr int kMsCoef1[7] = {256, 512, 0, 192, 240, 460, 392};
+constexpr int kMsCoef2[7] = {0, -256, 0, 64, 0, -208, -232};
+
+struct MsChannel {
+    int coef1 = 0, coef2 = 0, delta = 0, s1 = 0, s2 = 0;
+    int16_t step(int nibble) {
+        int v = (s1 * coef1 + s2 * coef2) / 256 + (nibble < 8 ? nibble : nibble - 16) * delta;
+        v = std::max(-32768, std::min(32767, v));
+        s2 = s1;
+        s1 = v;
+        delta = std::max(16, kMsAdapt[nibble] * delta / 256);
+        return int16_t(v);
+    }
+};
+
 }  // namespace
 
 AviFile parse_avi(ByteView file) {
@@ -206,10 +222,34 @@ size_t decode_ima_adpcm_block(ByteView block, int channels, std::vector<int16_t>
     return 1 + groups * 8;
 }
 
+size_t decode_ms_adpcm_block(ByteView block, int channels, std::vector<int16_t>& out) {
+    if (channels < 1 || channels > 2) throw std::runtime_error("MS ADPCM: nur Mono und Stereo");
+    const size_t n = size_t(channels), head = 7 * n;
+    if (block.size < head) throw std::runtime_error("MS ADPCM: Block kürzer als sein Kopf");
+    MsChannel ch[2];
+    for (size_t c = 0; c < n; ++c) {
+        const uint8_t predictor = block[c];
+        if (predictor > 6) throw std::runtime_error("MS ADPCM: unbekannter Koeffizientensatz");
+        ch[c].coef1 = kMsCoef1[predictor];
+        ch[c].coef2 = kMsCoef2[predictor];
+        ch[c].delta = block.read<int16_t>(n + 2 * c);
+        ch[c].s1 = block.read<int16_t>(3 * n + 2 * c);
+        ch[c].s2 = block.read<int16_t>(5 * n + 2 * c);
+    }
+    for (size_t c = 0; c < n; ++c) out.push_back(int16_t(ch[c].s2));
+    for (size_t c = 0; c < n; ++c) out.push_back(int16_t(ch[c].s1));
+    // High nibble first; in stereo it is the left channel.
+    size_t k = 0;
+    for (size_t p = head; p < block.size; ++p) {
+        for (int shift = 4; shift >= 0; shift -= 4, ++k) out.push_back(ch[k % n].step((block[p] >> shift) & 0x0f));
+    }
+    return 2 + k / n;
+}
+
 AviAudioDecoder::AviAudioDecoder(ByteView file, const AviStream& stream, int track)
     : file_(file), stream_(stream), track_(track) {
     if (stream.type != "auds") throw std::runtime_error("AVI: kein Tonstrom");
-    if (stream.wave_format != 0x11 && stream.wave_format != 1)
+    if (stream.wave_format != 0x11 && stream.wave_format != 2 && stream.wave_format != 1)
         throw std::runtime_error("AVI: Tonformat " + std::to_string(stream.wave_format) + " nicht unterstützt");
 }
 
@@ -228,7 +268,8 @@ bool AviAudioDecoder::next(const PcmCallback& cb) {
         // Ein Datenblock enthält mehrere ADPCM-Blöcke zu block_align Byte, der letzte darf kürzer sein.
         for (size_t p = 0; p < data.size; p += stream_.block_align) {
             size_t n = std::min<size_t>(stream_.block_align, data.size - p);
-            frames += decode_ima_adpcm_block(data.sub(p, n), stream_.channels, pcm_);
+            const auto decode = stream_.wave_format == 2 ? decode_ms_adpcm_block : decode_ima_adpcm_block;
+            frames += decode(data.sub(p, n), stream_.channels, pcm_);
         }
     }
     if (cb) {

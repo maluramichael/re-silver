@@ -1,5 +1,6 @@
 // Alle Leser gegen alle Dateien der installierten Fassung. Jeder Fehler nennt die Datei.
 #include <cstdio>
+#include <cstring>
 #include <map>
 #include <set>
 #include <stdexcept>
@@ -83,6 +84,24 @@ SILVER_TEST_DATA(room_paks) {
     for (const auto& s : sizes) std::printf("     Abschnitte %s: %d\n", s.first.c_str(), s.second);
     // Ein Eintrag je Raumordner (308 PAK in 280 Ordnern, GOG 1.23), Prüfung der Einzelheiten in test_navigation.
     check(list_rooms(data).size() >= 270, "Raumliste aus den PAK (" + std::to_string(list_rooms(data).size()) + ")");
+}
+
+// The Russian GOG font.spr: size field smaller than the file, leftover bytes behind the last frame (GitHub issue 2).
+SILVER_TEST(sprite_sheet_stale_size_field) {
+    // Header (size, id, format Plain, 1 frame, 0, 0 anims, 0), frame table (size 1, 1x1 at 0,0), frame, leftovers.
+    const uint32_t words[] = {4, 7, 2, 1, 0, 0, 0, 1, 1, 1, 0, 0, 1};
+    std::vector<uint8_t> file(sizeof(words));
+    std::memcpy(file.data(), words, sizeof(words));
+    file.insert(file.end(), {42, 0xaa, 0xbb});
+    const SpriteSheet s = parse_sprite_sheet({file.data(), file.size()});
+    check(s.frames.size() == 1 && decode_sprite(s, 0).image.pixels[0] == 42, "frame read despite stale size field");
+    bool thrown = false;
+    try {
+        parse_sprite_sheet({file.data(), sizeof(words)});
+    } catch (const std::exception&) {
+        thrown = true;
+    }
+    check(thrown, "truncated file still rejected");
 }
 
 SILVER_TEST_DATA(sprite_sheets) {

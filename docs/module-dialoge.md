@@ -57,6 +57,10 @@ Belegt, dass Skript 1 weiterläuft: an einem `BREAKn` muss das Skript den Stand 
 
 22 Paare aus festen Zeichenketten fehlen in der ENG ihres Raums und in `global.eng` (Test): Chronist-Ereignisse `DVDCHR`, `SEKCHR`, `VIVCHR`, `JUGCHR`, `CAGCHR`, `CHICHR` in gno/gnosnake, haven/h_campbt, verdante/barrlink (je 6) und `CHICHR` in gno/screen1, dazu `S_DVDCAG`, `S_DVDCHI`, `S_DVDJUG` in verdante/gorge. Die Engine startet dann nichts und protokolliert es; das Eingabesystem bleibt, Skripte, die auf `!= 4` warten, laufen weiter. Stand Karte 3296: In gnosnake, screen1 und h_campbt steht der Chronist nicht im Raum (kein `nchronicl` unter den Figuren), die Zeilen sind dort totes Skript; in barrlink steht er, seine Zeilen fehlen in den Spieldaten selbst (das Original liest dieselben Dateien), er sagt dort also nichts. Das blockiert den Spielablauf nicht. Was das Original tut, ist offen (`global.eng` hat ein Ereignis `CHRONICLER`, vielleicht der Ersatz).
 
+### Missing event in the Russian release (GitHub issue 2)
+
+The Russian GOG release has no `DVDWIT:NULL` in `gno/entrance.eng` (27 events, English and German 28; compared on 2026-12-20). The professor's scene on the main story path starts it with 75 and waits for `BREAK1` with 109 while the input is locked. The exe looks events up by exact name and trigger (`0x49df10`) and 109 returns 0 without a dialog (`0x49e980`), so the original should stop there too (read from the disassembly, not observed). re-silver deviates: after a script asked for a dialog that is not there, the next 109 answers 1 once, the scene goes on without the lines. Other events the Russian release lacks (`h_camptp` `STATE1`/`STATE2`, `*CHR:NULL`) are click dialogs or optional. Test: `dialog_missing_event_releases_script`; the whole game runs through with the Russian data (autopilot, seed 1).
+
 ## Chronist
 
 Die Raumskripte legen ihn mit `create_enemy(178)` an, Kennung "nchronicl". Belegt an der Exe (`0x48a4e0`): die Vorsilbe der Kennung ordnet die Figur ein, `n` ist eine Nebenfigur, auch aus `create_enemy`; er lässt sich also ansprechen. Vorher galt er der Engine als Gegner und schwieg.

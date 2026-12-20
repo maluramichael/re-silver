@@ -60,6 +60,8 @@ public:
 
     // ---- Skriptseite ----
     bool start(const std::string& event, const std::string& trigger);                      // 75
+    void script_start(const std::string& event, const std::string& trigger);               // 75 from a room script
+    int32_t script_break();                                                                // 109
     int32_t load_next(const std::string& event, const std::string& trigger);               // 110
     void load_by_number(const std::string& event, const std::string& trigger, int32_t n);  // 269
     void resume();                                                                         // 223
@@ -151,6 +153,7 @@ private:
     std::string folder_;  // Ordner der ENG des laufenden Dialogs (Sprachdateien)
     size_t step_ = 0;
     int32_t break_ = 0;
+    bool missed_ = false;  // script_start found no event
     int32_t answer_ = -1;
     int32_t saved_input_ = 1;
     int64_t line_start_ = 0;

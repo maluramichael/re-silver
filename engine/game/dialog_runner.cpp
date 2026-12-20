@@ -118,6 +118,7 @@ void DialogRunner::reset() {
     room_trigger_ = "NULL";
     step_ = 0;
     break_ = 0;
+    missed_ = false;
     answer_ = -1;
     saved_input_ = 1;
     serial_ = 0;
@@ -130,6 +131,7 @@ void DialogRunner::reset() {
 
 void DialogRunner::enter_room(const std::string& room) {
     if (active()) finish();
+    missed_ = false;
     pending_talk_ = 0;
     topics_.clear();
     char_triggers_.clear();
@@ -222,6 +224,22 @@ bool DialogRunner::start(const std::string& event, const std::string& trigger) {
     s_.sinks_.dialog->dialog_started(script_.event, script_.trigger, script_.topic);
     enter_step();
     return true;
+}
+
+// The Russian GOG release lacks DVDWIT:NULL in gno/entrance, on the main story path: the room script waits for its
+// BREAK1 with the input locked. So a dialog a script asks for and the ENG does not have answers the next 109 with 1,
+// once, and the scene goes on without the lines. The exe has no such rule (its lookup at 0x49df10 matches event and
+// trigger exactly), so the original should stop there too (read from the code, not observed).
+void DialogRunner::script_start(const std::string& event, const std::string& trigger) {
+    missed_ = !start(event, trigger);
+}
+
+// 109, exe 0x49e980: 0 without a dialog, n at a BREAKn, else a number no script waits for (64).
+int32_t DialogRunner::script_break() {
+    if (active()) return phase_ == DialogPhase::Break ? break_ : 64;
+    const int32_t once = missed_ ? 1 : 0;
+    missed_ = {};
+    return once;
 }
 
 void DialogRunner::enter_step() {

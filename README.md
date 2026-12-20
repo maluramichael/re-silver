@@ -70,7 +70,7 @@ All images are rendered by this engine from the original game files.
 
 ## Install and play
 
-1. Install your own copy of Silver. The German GOG release 1.23 is the one that is tested.
+1. Install your own copy of Silver. The German GOG release 1.23 is the one that is tested. The automated test run also finishes the English and Russian GOG releases (one seed each, 2026-12-20); nobody has played them by hand, and a few texts of re-silver itself (the key bindings page, for example) are German only.
 2. Download `re-silver-setup.exe` from the [releases](https://github.com/maluramichael/re-silver/releases) and run it. It finds a GOG installation on its own, checks the version, installs for your user only (no admin rights) and adds a Start menu entry. Silver itself is not changed.
    The install folder can be changed in the setup (or with `/S /game <folder> /dir <folder>` for a silent install).
 3. Start re-silver from the Start menu. The launcher opens: press Play.
@@ -117,6 +117,17 @@ re-silver has its own icon with a red "re" badge, on the exe, the window, the ta
 
 - Windows XP SP3 (32-bit) or newer.
 - Your own installed copy of Silver (tested with the German GOG release 1.23).
+
+## Movies
+
+Silver's four AVI movies (`silver\intro\intro.avi`, `info.avi`, `out2.avi`, `outcomp.avi`) use Intel Indeo Video 3.2, which re-silver does not decode. Without conversion they play as sound with a progress bar. To get the picture, convert them once with your own [ffmpeg](https://ffmpeg.org). Run this in the `silver\intro` folder of the game (Command Prompt); your original files stay untouched:
+
+```
+mkdir re-silver
+for %f in (intro info out2 outcomp) do ffmpeg -i %f.avi -map 0:v:0 -map 0:a:0 -c:v mjpeg -pix_fmt yuvj420p -q:v 3 -c:a copy -fps_mode cfr -f avi re-silver\%f.avi
+```
+
+From a source checkout, `pwsh -File tools/convert-videos.ps1 -Game "<your Silver folder>"` does the same and checks every result. The other cutscenes (`.smk`) need no conversion.
 
 No compiler is needed: use the setup from the releases page. Every build checks the setup for x86, subsystem and OS version 5.1 and imports that exist on Windows XP SP3 ([tools/xp_check.py](tools/xp_check.py)). That is a static check, the current build has not been run on XP hardware yet.
 

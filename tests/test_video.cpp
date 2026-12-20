@@ -238,6 +238,16 @@ SILVER_TEST(ima_adpcm_block) {
     check(out[0] == 100 && out[1] == 111 && out[2] == 81, "IMA ADPCM: Schritte nach der IMA-Tabelle");
 }
 
+SILVER_TEST(ms_adpcm_block) {
+    // Mono, coefficient pair 1 (512, -256), delta 16, samples 100 and 90. Nibble 1: (100*512 - 90*256)/256 + 16 = 126;
+    // nibble 0xf: (126*512 - 100*256)/256 - 16 = 136.
+    const uint8_t block[] = {1, 16, 0, 100, 0, 90, 0, 0x1f};
+    std::vector<int16_t> out;
+    const size_t n = decode_ms_adpcm_block({block, sizeof block}, 1, out);
+    check(n == 4 && out.size() == 4, "MS ADPCM: 2 + 2 samples per block");
+    check(out[0] == 90 && out[1] == 100 && out[2] == 126 && out[3] == 136, "MS ADPCM: predictor and delta");
+}
+
 SILVER_TEST_DATA(room_anims) {
     GameData data(game_dir);
     const std::string levels = lower(data.path("levels/"));

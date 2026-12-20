@@ -45,8 +45,10 @@ Ist re-silver per Setup installiert (Apps-Eintrag `HKCU\...\Uninstall\re-silver`
 | Fassung | SHA256 `silver.exe` | SHA256 `global.eng` |
 |---|---|---|
 | GOG 1.23 deutsch (Build 22789) | `0fa0b607...ae3d507` | `d209c975...f14e3a2` |
+| GOG 1.23 English (build 22789) | `0fa0b607...ae3d507` | `265fca76...8cdf6f` |
+| GOG 1.23 Russian (build 22789) | `0fa0b607...ae3d507` | `bd8ac92f...8b6168` |
 
-Vollständige Werte in `setup/game_check.cpp`, gemessen am 4.12.2026 mit `Get-FileHash`. Andere Fassungen (englisch, CD) sind nicht geprüft, das Setup meldet sie als unbekannt.
+Full values in `setup/game_check.cpp`. German measured on 2026-12-04, English and Russian on 2026-12-20 (GOG installers, build 22789, unpacked with innoextract). Other releases (other languages, CD) are not checked, the setup reports them as unknown.
 
 ## Tests (4.12.2026, Entwicklungsrechner, Windows 11)
 

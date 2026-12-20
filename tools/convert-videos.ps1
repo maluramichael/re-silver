@@ -12,6 +12,8 @@
 #           (dort sucht silver.exe ohne weitere Angabe; ein anderer Ordner braucht silver.exe -video-dir <ordner>)
 # -Quality  MJPEG-Quantisierer 2 (besser, größer) bis 31; 3 ergibt am Intro im Mittel 38 dB PSNR zum Original
 # -Force    auch fertige Dateien neu wandeln
+# -fps_mode cfr: the Russian intro.avi has one broken Indeo frame; ffmpeg drops it, cfr repeats the previous one so the
+# frame count still matches the original. The sound is IMA ADPCM, or MS ADPCM in the English and Russian intro.avi.
 # Fertige Dateien werden übersprungen, wenn ihre Prüfung besteht (Bildzahl, Maße, Codec, Tonblöcke wie im Original).
 param([string]$Game = "", [string]$Ffmpeg = "", [string]$Target = "", [ValidateRange(2, 31)][int]$Quality = 3,
 	[switch]$Force)
@@ -120,7 +122,7 @@ foreach ($name in $names) {
 	Write-Host "$name.avi: wandle nach $dst (MJPEG q $Quality, Ton kopiert) ..."
 	$watch = [System.Diagnostics.Stopwatch]::StartNew()
 	& $Ffmpeg -hide_banner -loglevel error -nostdin -y -i $src -map 0:v:0 -map "0:a:0?" `
-		-c:v mjpeg -pix_fmt yuvj420p -q:v $Quality -c:a copy -fps_mode passthrough -f avi $tmp
+		-c:v mjpeg -pix_fmt yuvj420p -q:v $Quality -c:a copy -fps_mode cfr -f avi $tmp
 	if ($LASTEXITCODE -ne 0) {
 		Remove-Item -Force -ErrorAction SilentlyContinue $tmp
 		Write-Warning "$name.avi: ffmpeg fehlgeschlagen (Rückgabe $LASTEXITCODE)"

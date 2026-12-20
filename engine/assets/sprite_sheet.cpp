@@ -8,8 +8,10 @@ namespace silver {
 SpriteSheet parse_sprite_sheet(ByteView file) {
     ByteReader r(file);
     SpriteSheet s;
-    uint32_t size_minus_4 = r.u32();
-    if (size_t(size_minus_4) + 4 != file.size) throw std::runtime_error("SPR: Größenfeld passt nicht zur Datei");
+    // File size minus 4, deliberately not checked: sprites/font.spr of the Russian GOG release has Cyrillic glyphs,
+    // a stale size field and 369 leftover bytes after the last frame (GitHub issue 2). The frames carry their own
+    // sizes.
+    r.u32();
     s.id = r.u32();
     uint32_t format = r.u32();
     if (format > 2) throw std::runtime_error("SPR: unbekannte Art " + std::to_string(format));
@@ -50,7 +52,6 @@ SpriteSheet parse_sprite_sheet(ByteView file) {
         s.frames[i].data = file.sub(r.pos(), n);
         r.skip(n);
     }
-    if (r.remaining() != 0) throw std::runtime_error("SPR: Daten hinter dem letzten Bild");
     return s;
 }
 

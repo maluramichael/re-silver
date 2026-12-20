@@ -23,6 +23,11 @@ struct KnownVersion {
 const KnownVersion kKnown[] = {
     {L"GOG 1.23 German", "0fa0b60761dbb0ed7aa1c6e500f6b297c963e3dc0c256cff012d5f662ae3d507",
      "d209c975e36c8670918b30583f053aabb330d9fec68b5c6544ea89530f14e3a2"},
+    // Same silver.exe, only global.eng differs. Measured on 2026-12-20 from the GOG installers, build 22789.
+    {L"GOG 1.23 English", "0fa0b60761dbb0ed7aa1c6e500f6b297c963e3dc0c256cff012d5f662ae3d507",
+     "265fca763169871fc895d64c7700978d292d60d4327191774da50e33b68cdf6f"},
+    {L"GOG 1.23 Russian", "0fa0b60761dbb0ed7aa1c6e500f6b297c963e3dc0c256cff012d5f662ae3d507",
+     "bd8ac92fda9c8b8ee906cb36748a51831915b5aa57ff43135ad08b2b6f8b6168"},
 };
 
 const wchar_t* const kRequired[] = {L"fixed.pal", L"silver\\levels\\menu.raw",

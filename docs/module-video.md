@@ -95,6 +95,12 @@ Vermutet: Zusatzsätze ersetzen die Verdeckungskacheln unter einer Raumanimation
 - Jeder Videoblock beginnt mit einem 16-Byte-Bildkopf, dahinter steht bei allen 13.409 Bildern an Byte 16 die Version 32 und an Byte 28 und 30 Höhe und Breite des Films (Lage nach FFmpeg `indeo3.c`, an allen Bildern geprüft).
 - Der Ton dekodiert vollständig; seine Länge trifft die Videolänge auf 0,03 s (intro: 436,29 s Ton zu 436,32 s Bild), die Spitzen erreichen fast Vollaussteuerung. Prüffall `ima_adpcm_block` rechnet zwei Schritte von Hand nach der IMA-Tabelle nach.
 
+### Other releases: MS ADPCM sound (GitHub issue 2)
+
+Checked on 2026-12-20 on the English and Russian GOG releases (build 22789): `info.avi`, `out2.avi`, `outcomp.avi` use IMA ADPCM like the German ones, `intro.avi` uses **Microsoft ADPCM** (WAVE_FORMAT_ADPCM 2; English 44,100 Hz, block 2,048 bytes; Russian 22,050 Hz, block 1,024 bytes; seven standard coefficient pairs). Decoder `decode_ms_adpcm_block` (`engine/video/avi.cpp`), test `ms_adpcm_block`. One-off comparison of the whole sound of both `intro.avi` with ffmpeg 7.1.1: identical byte for byte (38,476,240 bytes of PCM Russian, 76,952,656 bytes English).
+
+The Russian `intro.avi` (10,471 frames) has one broken Indeo frame. ffmpeg drops it with `-fps_mode passthrough`, so the tool converts with `-fps_mode cfr`, which repeats the previous frame and keeps the count.
+
 ### Indeo 3 (Bild): nicht dekodiert, stattdessen gewandelt
 
 Indeo 3 ist ein Vektorquantisierungs-Codec (laut FFmpeg `indeo3.c` und MultimediaWiki, nicht selbst geprüft: YUV-Ebenen in 7 Bit, Unterteilung der Ebenen in Zellen über einen Binärbaum, Zellen mit Deltacodes aus mehreren Codebüchern, Bewegungsvektoren für Zwischenbilder). Das Hindernis sind die Codebücher (Deltatabellen): es gibt keine öffentliche Beschreibung mit diesen Tabellen, sie stehen nur im Intel-Codec (`ir32_32.dll`) und in den LGPL-Quellen von FFmpeg (`indeo3data.h`). Abschreiben ist nach den Regeln dieses Repos nicht erlaubt, und ein VfW-Codec darf nicht vorausgesetzt werden.
