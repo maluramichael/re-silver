@@ -36,6 +36,14 @@ std::string lower(std::string s) {
 
 }  // namespace
 
+// The game flow lives in silver.exe and is not linked here, so this reads its source: films started by the flow were
+// silent (card 5575), because only the viewer (-video) ever called start_audio.
+SILVER_TEST(video_game_flow_sound) {
+    const std::vector<uint8_t> bytes = read_file(std::string(SILVER_SOURCE_DIR) + "/app/game_shell.cpp");
+    const std::string shell(bytes.begin(), bytes.end());
+    check(shell.find("video->start_audio(*device") != std::string::npos, "game flow gives its films the audio device");
+}
+
 SILVER_TEST_DATA(smacker_all) {
     GameData data(game_dir);
     std::vector<std::string> files = data.find("smk");

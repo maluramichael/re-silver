@@ -77,6 +77,17 @@ std::vector<int16_t> render(Mixer& m, size_t frames) {
 }  // namespace
 
 // Alle 3.231 WAV: lesbar, ganz dekodierbar, Zählung der Formate und Blöcke.
+// Russian GOG release: one speech file was written without the two lengths in its header.
+SILVER_TEST(audio_wav_unfinished_header) {
+    const unsigned char bytes[] = {'R',  'I',  'F', 'F', 0,    0,    0, 0, 'W', 'A', 'V', 'E',  // RIFF length 0
+                                   'f',  'm',  't', ' ', 16,   0,    0, 0, 1,   0,   1,   0,    // PCM, mono
+                                   0x22, 0x56, 0,   0,   0x44, 0xac, 0, 0, 2,   0,   16,  0,    // 22050 Hz, 16 bit
+                                   'd',  'a',  't', 'a', 0,    0,    0, 0,                      // data length 0
+                                   1,    0,    2,   0,   3,    0};
+    const WaveInfo w = WaveInfo::parse({bytes, sizeof(bytes)});
+    check(w.frames == 3 && w.data.size == 6, "samples up to the end of the file");
+}
+
 SILVER_TEST_DATA(audio_wav_all) {
     GameData data(game_dir);
     const std::vector<std::string> files = data.find("wav");

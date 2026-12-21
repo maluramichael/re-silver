@@ -1,23 +1,13 @@
 re-silver is a new engine for Silver (Spiral House / Infogrames, 1999). Test build. No compiler needed, but you need your own copy of Silver.
 
-This release makes the Russian and English GOG releases of Silver work. The automated test run finishes the main story with both.
+This release gives the movies their sound back.
 
 ## What's new
 
-- **Russian release:** re-silver no longer stops at start with "SPR: Größenfeld passt nicht zur Datei". Menus and dialogs show in Russian.
-- **Russian release, professor in Gno:** the Russian game data lacks one dialog on the main story path, and the scene would have locked the controls for good. re-silver now goes on without it.
-- **Intro movie, English and Russian releases:** `intro.avi` uses a different sound format there, which re-silver rejected, so the intro did not play at all. It plays now. As with the German release, the picture of the AVI movies needs a one-time conversion, see [Movies](https://github.com/maluramichael/re-silver#movies).
-- **Setup:** the English and Russian GOG releases are recognised as known versions.
-- **Error box:** umlauts in error messages are no longer garbled.
-- A few texts of re-silver itself (the key bindings page, for example) are still German only, and show odd letters with the Russian font.
-
-## Since 0.12.0
-
-- **Attacking an enemy on another level (0.12.2):** if an enemy was close to you but higher or lower (a bat below the stairs, for example), your hero stood still and swung at the air. A click on such an enemy now makes the hero walk to it first.
-- **Direct3D 9: picture offset fixed (0.12.1):** the scaled picture could drift by up to 3 screen pixels towards the right and bottom edges. At whole-number scaling it now matches the GDI output pixel for pixel.
-- **Direct3D 9 output (optional):** in the launcher (Graphics tab, "Output") choose Direct3D 9 instead of GDI. The graphics card then scales the picture to your window, which also allows a smooth scaling filter ("Scaling": Smooth). The game is still computed in software, so do not expect more speed: on a 4K window the output step took about 4 ms with GDI and 3.4 ms with Direct3D 9 on the test PC. Without DirectX 9, a graphics device, a 32-bit desktop or enough texture size the game falls back to GDI by itself; the line "Ausgabe:" in `silver.log` says which one is used. Borders are black with Direct3D 9. Off by default. Not tested on Windows XP or on old graphics cards yet.
-- **Sharp figures:** in the launcher (Graphics tab, "Sharp figures") choose Automatic or 2x to 4x. Characters, their shadows and the selection rings are then drawn at the full output resolution instead of being enlarged, so edges stay clean on a big window or at 4K. The background is still the original pre-rendered picture, enlarged. Automatic follows the window height. The interface and the mouse pointer are enlarged in whole steps and stay blocky. It is off by default, costs speed on slow PCs, and Original mode ignores it.
-- It works with widescreen (Graphics tab, "Picture": 16:9 or 16:10): 16:9 at factor 4 gives a 3416 x 1920 picture.
+- **Movies were silent in the game, in all releases:** the company logo, the intro and the outro movies played without any sound when the game showed them (only the developer movie viewer had sound). They have sound now. A movie with sound also stops the music and voices of the room it starts in.
+- The release notes of 0.13.1 said the intro of the English and Russian releases "plays now". That was only true in the movie viewer; in the game it is true from this version.
+- As before, the picture of the AVI movies needs a one-time conversion, see [Movies](https://github.com/maluramichael/re-silver#movies). The conversion works with the Russian intro too; ffmpeg prints two error lines for one broken frame in it and finishes normally.
+- Checked again from a fresh download of the Russian GOG release: the game starts, menus and subtitles show in Russian, and an automated run in the game itself finishes the story. A few texts of re-silver itself (the key bindings page, for example) are still German only, and some of the original credits show odd letters because the Russian font replaces "u" and "v".
 
 ## What works and what is missing
 
@@ -49,7 +39,7 @@ If your copy of Silver is a version the setup doesn't know, it shows two hashes 
 
 ## Portable
 
-1. Extract `re-silver-0.13.1-portable.zip` to a folder you can write to (not into the Silver folder, not into Program Files).
+1. Extract `re-silver-0.13.2-portable.zip` to a folder you can write to (not into the Silver folder, not into Program Files).
 2. Start `re-silver-launcher.exe`, pick your Silver folder on the Game tab, press Play.
 
 Saves and settings stay in the extracted folder.

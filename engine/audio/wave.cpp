@@ -61,7 +61,10 @@ WaveInfo WaveInfo::parse(ByteView riff) {
         throw std::runtime_error("WAV: kein RIFF/WAVE-Kopf");
     // Die RIFF-Länge zählt ab Byte 8; ist sie zu groß, gilt das Dateiende.
     const uint32_t riff_size = riff.read<uint32_t>(4);
-    const size_t end = (riff_size <= riff.size - 8) ? size_t(riff_size) + 8 : riff.size;
+    // RIFF length 0: a header that was never finished (Russian GOG release, verdante/exbarrac/vftnm1.wav). The data
+    // block then has length 0 too and the samples follow up to the end of the file.
+    const bool unfinished = riff_size == 0;
+    const size_t end = (!unfinished && riff_size <= riff.size - 8) ? size_t(riff_size) + 8 : riff.size;
 
     WaveInfo w;
     bool have_fmt = false, have_data = false;
@@ -69,7 +72,8 @@ WaveInfo WaveInfo::parse(ByteView riff) {
     size_t pos = 12;
     while (pos + 8 <= end) {
         const std::string tag(reinterpret_cast<const char*>(riff.data + pos), 4);
-        const uint32_t size = riff.read<uint32_t>(pos + 4);
+        uint32_t size = riff.read<uint32_t>(pos + 4);
+        if (unfinished && size == 0 && tag == "data") size = uint32_t(end - pos - 8);
         if (size > end - pos - 8) throw std::runtime_error("WAV: Block \"" + tag + "\" reicht über das Dateiende");
         const ByteView body = riff.sub(pos + 8, size);
         w.chunks.push_back(tag);

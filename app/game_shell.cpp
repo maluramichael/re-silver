@@ -560,6 +560,13 @@ int run_game() {
                     movie_failed = false;
                     try {
                         video.reset(new VideoView(data, r.movie, false, false));
+                        if (device && opt.speed == 1) {  // ab Tempo 2 ist auch das Spiel stumm
+                            // Die AVI bringen eigenen Ton mit: Musik und Stimmen des Raums enden, die Smacker
+                            // (ohne Ton) lassen sie weiterlaufen.
+                            if (r.movie.size() > 4 && r.movie.compare(r.movie.size() - 4, 4, ".avi") == 0)
+                                stop_sounds();
+                            video->start_audio(*device, !fixed);
+                        }
                         video_start = t;
                         log_line("Film %s", r.movie.c_str());
                     } catch (const std::exception& e) {

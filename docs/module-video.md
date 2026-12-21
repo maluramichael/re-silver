@@ -182,6 +182,8 @@ Belegt im Test `video_audio_bridge` (Mischer ohne Gerät): Werte gehen bei gleic
 
 Belegt in silver.exe (Entwicklungsrechner, DirectSound): 20 s Intro ab Anfang, Log `Filmton: 20.41 s übergeben, 20.01 s gemischt, 0 Aussetzer`, `Ton: 20.0 s ausgegeben, 0 Aussetzer, 0 begrenzte Werte`, 487 Bilder dekodiert. Angehört wurde nichts; ob Bild und Ton für das Auge synchron sind, ist nur über die Rechnung belegt, nicht angesehen.
 
+Im Spielablauf (Start, Filme aus Skripten) spielt der Filmton seit dem 22.12.2026 über das Tongerät des Spiels (Karte 5575, `app/game_shell.cpp`); vorher waren Filme dort stumm. Ein AVI beendet Musik und Stimmen des Raums (vermutet, das Original wurde nicht beobachtet). In festen Schritten (`-input`, `-shot-tick`) folgt das Bild den Logiktakten, sonst der Tonuhr.
+
 ## Wiedergabe in silver.exe
 
 ```

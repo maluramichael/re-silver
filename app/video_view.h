@@ -35,6 +35,9 @@ public:
     // Öffnet das Tongerät (window: Fenster für DirectSound, nullptr geht auch) und spielt ab hier den Filmton.
     // Ohne Aufruf bleibt der Film stumm und läuft nach der Wanduhr.
     void start_audio(HWND window);
+    // Filmton über das Gerät des Aufrufers (Spielablauf); es muss die Ansicht überleben. sync_picture: das Bild folgt
+    // der Tonuhr. Ohne (feste Schritte) folgt es der Zeit aus update(), damit Bilder je Takt gleich bleiben.
+    void start_audio(AudioDevice& device, bool sync_picture);
     // Spielt bis zur Zeit t (Sekunden seit Start) vor. true, wenn sich das Bild geändert hat.
     bool update(double t);
     // Springt vor dem ersten update() an die Filmzeit s (silver.exe -video-start s, für Bildbelege).
@@ -79,6 +82,8 @@ private:
     // Ton (Reihenfolge: das Gerät überlebt die Brücke)
     std::unique_ptr<AudioDevice> device_;
     std::unique_ptr<VideoAudio> audio_;
+    AudioDevice* out_ = nullptr;  // das eigene (device_) oder das des Aufrufers
+    bool sync_picture_ = true;
     unsigned long long audio_frames_ = 0;
     unsigned audio_blocks_ = 0;
     int audio_peak_ = 0;

@@ -60,8 +60,11 @@ SILVER_TEST_DATA(setup_game_check) {
     RemoveDirectoryW(dir.c_str());
 
     c = check_game_dir(widen(game_dir));
-    check(c.state == GameState::Known && c.version == L"GOG 1.23 German",
-          "Spielverzeichnis als GOG 1.23 deutsch erkannt (silver.exe " + c.exe_sha256 + ")");
+    // Jede bekannte Fassung zählt (deutsch, englisch, russisch), damit die Suite gegen alle Daten läuft. Welche es ist,
+    // steht in der Ausgabe.
+    std::printf("   Fassung: %ls\n", c.version.c_str());
+    check(c.state == GameState::Known && c.version.rfind(L"GOG 1.23 ", 0) == 0,
+          "Spielverzeichnis als GOG 1.23 erkannt (silver.exe " + c.exe_sha256 + ", global.eng " + c.text_sha256 + ")");
 }
 
 // Karte 4030: re-silver.exe ohne -data aus dem Zip oder der Installation (dort liegen keine Spieldaten) nimmt den

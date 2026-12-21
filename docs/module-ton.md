@@ -31,6 +31,7 @@ Stand 02.12.2026, GOG-Fassung 1.23 deutsch (Build 22789). Code: `engine/audio/`,
 - Jede IMA-Datei hat einen fact-Block. Bei 3.097 ist er kleiner als das, was die Blöcke ergeben (der letzte Block ist nur teilweise benutzt), bei 89 gleich, nie größer. Der Leser nimmt den fact-Wert als Länge.
 - Blockfolgen: `fmt fact data` (2.719), dazu `LIST` (420), `smpl` (6), beides (41); PCM: `fmt data` mit `LIST` und/oder `smpl`. Die `LIST`-Blöcke sind `INFO` mit Bearbeitungswerkzeug (Sound Forge 4.0 und 4.5), Bearbeiter und Datum (1996 bis 1999), ohne Bedeutung für das Spiel.
 - 70 Dateien haben einen `smpl`-Block, 18 davon mit einer Schleife, alle mit Beginn 0 und Ende nahe dem Dateiende.
+- Russische GOG-Fassung (22.12.2026, Karte 5575): `levels/verdante/exbarrac/vftnm1.wav` hat einen nie abgeschlossenen Kopf (RIFF-Länge 0, data-Länge 0), dahinter liegen 117 volle IMA-Blöcke, der fact-Wert passt. Der Leser nimmt dann alles bis zum Dateiende (Test `audio_wav_unfinished_header`). Ob das Original die Zeile abspielt, ist nicht beobachtet.
 - Zusammen 16.306 s, davon 3.543 s Stereo mit 44100 Hz (die Musik). Längste Datei `sound/credits.wav` mit 308,9 s.
 - 0xcdcdcdcd als Füllung hinter Zeichenketten in `sfxdefs.sct` (unten) ist das Füllmuster des Debug-Heaps von Visual C++; die Skripte wurden vermutet mit einem Debug-Werkzeug übersetzt.
 
