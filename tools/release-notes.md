@@ -1,13 +1,13 @@
 re-silver is a new engine for Silver (Spiral House / Infogrames, 1999). Test build. No compiler needed, but you need your own copy of Silver.
 
-This release gives the movies their sound back.
+This release shows re-silver's own texts in English for every non-German copy of Silver.
 
 ## What's new
 
-- **Movies were silent in the game, in all releases:** the company logo, the intro and the outro movies played without any sound when the game showed them (only the developer movie viewer had sound). They have sound now. A movie with sound also stops the music and voices of the room it starts in.
-- The release notes of 0.13.1 said the intro of the English and Russian releases "plays now". That was only true in the movie viewer; in the game it is true from this version.
-- As before, the picture of the AVI movies needs a one-time conversion, see [Movies](https://github.com/maluramichael/re-silver#movies). The conversion works with the Russian intro too; ffmpeg prints two error lines for one broken frame in it and finishes normally.
-- Checked again from a fresh download of the Russian GOG release: the game starts, menus and subtitles show in Russian, and an automated run in the game itself finishes the story. A few texts of re-silver itself (the key bindings page, for example) are still German only, and some of the original credits show odd letters because the Russian font replaces "u" and "v".
+- **Own texts follow the language of your copy:** the key bindings page, the extra option rows, the save and load messages and the other texts that re-silver adds itself are English for the English, Russian and other non-German releases. With the German release nothing changes.
+- **Russian release readable:** the Russian game font has Cyrillic letters where "u" and "v" belong. re-silver now builds its own "u" and "v" for its English texts, so words like "level" or "Defaults" read correctly.
+- The error window of a non-German copy explains itself in English; the technical detail below it is still German.
+- As in 0.13.2, some of the original credits show odd letters with the Russian release.
 
 ## What works and what is missing
 
@@ -39,7 +39,7 @@ If your copy of Silver is a version the setup doesn't know, it shows two hashes 
 
 ## Portable
 
-1. Extract `re-silver-0.13.2-portable.zip` to a folder you can write to (not into the Silver folder, not into Program Files).
+1. Extract `re-silver-0.13.3-portable.zip` to a folder you can write to (not into the Silver folder, not into Program Files).
 2. Start `re-silver-launcher.exe`, pick your Silver folder on the Game tab, press Play.
 
 Saves and settings stay in the extracted folder.
