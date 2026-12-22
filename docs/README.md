@@ -8,6 +8,7 @@ Eine Zeile je Datei. Suchen: `grep -rn <begriff> docs/`. Die Doku ist deutsch, `
 |---|---|
 | `architecture.md` | Schichten, Module, Datenfluss, "wo ändere ich was", Bauen und Prüfen |
 | `xp-build.md` | Ziel, Wissensquellen, Spieldaten, Technik, Meilensteine |
+| `ghidra.md` | Ghidra-Repo der Original-Exe: benutzen, Stand, Funde aus der Einrichtung |
 | `formate.md` | Dateiformate: RNC, RAW und Palette, PAK, SPR, ENG, CHR |
 | `progress.md` | Fortschritt je Bereich (erzeugt von `tools/progress.py`, Kurve `progress.svg`) |
 | `funktionen.tsv` | Alle Skriptfunktionen: Name, Argumente, Bedeutung, Stand (aus Test `function_survey`) |

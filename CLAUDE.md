@@ -31,6 +31,14 @@ Lokales (Rechner, Pfade, Board, Testrechner, gemeinsames Handbuch) steht in `CLA
 | Starten | `uv run --no-project python -I tools/hidden.py --timeout 60 .local/bin/silver.exe -data "<game_dir>" -room gno/boilarea -shot bild.bmp -shot-at 2 -quit 4`; sichtbar nur zum Anspielen von Hand: `tools/try.ps1` |
 | Eigene ältere Funde | `classes/silver.CT`, `classes/silver.reclass` (Speicher der Original-Exe), `patches/window_mode` (d3d9-Proxy 2018) |
 
+## Original: das Ghidra-Repo
+
+Die Analyse der Original-Exe liegt im eigenen privaten Repo `re-silver-ghidra`, geklont neben diesem (Adresse in der Wissensbasis, Scope `re-silver`). Stand und Befehle: `docs/ghidra.md`.
+
+- Bevor du vermutest, wie das Original etwas macht: dort nachsehen (`uv run tools/ghidra.py find <0xAdresse|Name>`).
+- Neue Funde sofort zurückschreiben (`tools/ghidra.py name` / `comment`, Strukturen in `types/`, Vermutungen mit `assumption:`), dann mit Adresse in `docs/` hier festhalten.
+- Nie hier einchecken: Ghidra-Projekte oder Archive (`*.gpr`, `*.rep`, `*.gar`), Decompilat, Spieldateien.
+
 ## graphify
 
 This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.

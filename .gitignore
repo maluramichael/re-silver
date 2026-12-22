@@ -275,6 +275,11 @@ __pycache__/
 *.eng
 __pycache__/
 
+# Ghidra: Projekte liegen im privaten Repo re-silver-ghidra, nie hier
+*.gpr
+*.rep/
+*.gar
+
 # graphify (lokaler Wissensgraph, per Hook aktuell)
 graphify-out/
 .claude/settings*.json
