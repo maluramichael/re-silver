@@ -110,6 +110,22 @@ SILVER_TEST(display_mouse_roundtrip) {
     check(x == 0 && y == 0, "Rand außerhalb des Bildes: auf (0, 0) geklemmt");
 }
 
+// Card 5598: at factor 1.5 a click on a button edge hits the image pixel that is shown there.
+SILVER_TEST(display_mouse_pixel_centre) {
+    background_on();
+    Window w("re-silver test", 960, 720);
+    w.set_content_size(640, 480);
+    check(w.width() == 960 && w.height() == 720, "window 960x720, factor 1.5");
+    const int cases[][4] = {{149, 74, 99, 49}, {150, 75, 100, 50}, {151, 76, 101, 51}};
+    for (const auto& c : cases) {
+        SendMessageA(w.handle(), WM_MOUSEMOVE, 0, MAKELPARAM(c[0], c[1]));
+        int x = 0, y = 0;
+        w.mouse_in(640, 480, x, y);
+        check(x == c[2] && y == c[3], "window " + std::to_string(c[0]) + "," + std::to_string(c[1]) + " hits " +
+                                          std::to_string(x) + "," + std::to_string(y));
+    }
+}
+
 // 3. Fenster und randlos: Stil und Lage (vorgemerkt), zurück mit alter Zeichenfläche. Exklusiv nur mit CDS_TEST.
 SILVER_TEST(display_window_modes) {
     background_on();

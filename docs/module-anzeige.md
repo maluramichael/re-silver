@@ -43,6 +43,7 @@ Alle laufen unsichtbar und ohne Spieldaten (re-playbook Abschnitt 22, Karte #335
 - `viewport_present`: Ausgabe in einen Speicher-DC (DIB-Section 1600x900) ohne Fenster: Bild 2x mittig mit Kante bei x=160, Ränder schwarz bzw. dunkel getönt, Randbild aus `make_backdrop` links rot, rechts blau.
 - `display_scale_table`: die Faktortabelle aus Abschnitt 22 für 640x480 und 1024x768 (10-%-Regel, 25-%-Grenze).
 - `display_mouse_roundtrip`: `WM_MOUSEMOVE` im randlosen Fenster landet über `mouse_in` auf demselben Bildpixel, außerhalb geklemmt.
+- `viewport_mouse_pixel_centre`, `viewport_mouse_window` (macOS), `display_mouse_pixel_centre` (Windows): at factor 1.5 a click on a button edge hits the pixel shown there. The mapping (`window_to_image`, `engine/gfx/viewport.h`) goes through the centre of the window pixel, like the nearest sampling of the picture (card 5598).
 - `display_window_modes`: randlos `WS_POPUP` in Monitorgröße, zurück ins Fenster mit 640x480, exklusiv wählt 640·k x 480·k oder keinen Modus, Bildschirmmodus danach unverändert.
 - `display_alt_enter`: einmal umschalten, gehalten nicht nochmal, Enter keine Taste, `WM_SYSCHAR` verschluckt, Enter allein bleibt Taste, mit `fullscreen_exclusive` exklusiv.
 - `display_mouse_capture`: erst nach Klick (links oder rechts), frei bei `WA_INACTIVE`, `WM_KILLFOCUS`, `WM_ENTERSIZEMOVE`, Minimieren und im Menü; Rechteck = Bild innerhalb des Fensters; randlos sofort mit dem sichtbaren Bild; die echte Begrenzung ist nie unser Rechteck.

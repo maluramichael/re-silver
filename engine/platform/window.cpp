@@ -226,11 +226,7 @@ void present_surface(HDC dc, int dst_w, int dst_h, const Surface& s, bool intege
 }
 
 void Window::mouse_in(int src_w, int src_h, int& x, int& y) const {
-    const ViewRect r = fit_view(src_w, src_h, width_, height_, integer_);
-    x = r.w > 0 ? (mouse_x_ - r.x) * src_w / r.w : 0;
-    y = r.h > 0 ? (mouse_y_ - r.y) * src_h / r.h : 0;
-    x = x < 0 ? 0 : (x >= src_w ? src_w - 1 : x);
-    y = y < 0 ? 0 : (y >= src_h ? src_h - 1 : y);
+    window_to_image(fit_view(src_w, src_h, width_, height_, integer_), src_w, src_h, mouse_x_, mouse_y_, x, y);
 }
 
 // ---- Anzeige ----

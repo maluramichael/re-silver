@@ -194,7 +194,10 @@ public:
     WindowMode mode() const { return win_->mode(); }
     void set_fullscreen_kind(WindowMode m) { win_->set_fullscreen_kind(m); }
     bool take_mode_changed() { return win_->take_mode_changed(); }
-    void set_presentation(bool integer, bool blur_borders) { win_->set_presentation(integer, blur_borders); }
+    void set_presentation(bool integer, bool blur_borders) {
+        integer_ = integer;
+        win_->set_presentation(integer, blur_borders);
+    }
     void set_output(bool, bool) {}  // SDL zeichnet selbst über die Grafikkarte
     std::string output_info() const { return "SDL"; }
     bool read_presented(Surface&) { return false; }
@@ -215,7 +218,8 @@ public:
     bool key_down(int virtual_key) const { return win_->key_down(virtual_key); }
     int mouse_x() const { return win_->mouse_x(); }
     int mouse_y() const { return win_->mouse_y(); }
-    void mouse_in(int src_w, int src_h, int& x, int& y) const { win_->mouse_in(src_w, src_h, x, y); }
+    // Not re::sdl::Window::mouse_in: that one (anvil v0.3.0) does not go through the pixel centre.
+    void mouse_in(int src_w, int src_h, int& x, int& y) const;
     bool mouse_left() const { return win_->mouse_left(); }
     bool mouse_right() const { return win_->mouse_right(); }
     bool mouse_seen() const { return win_->mouse_seen(); }
@@ -223,6 +227,7 @@ public:
 
 private:
     std::unique_ptr<re::sdl::Window> win_;
+    bool integer_ = true;  // as in re::sdl::Window
 };
 
 #endif  // _WIN32

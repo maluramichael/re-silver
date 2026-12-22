@@ -2,6 +2,11 @@
 // Einpassen, unscharfe Ränder und die Ausgabe in einen Speicher-DC ohne Fenster.
 #include "platform/os.h"
 
+#ifndef _WIN32
+#include <SDL.h>
+#endif
+
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -14,6 +19,8 @@ using namespace silver;
 using silver::test::check;
 
 namespace {
+
+constexpr bool kInteger = true;  // whole factors, as the game shows the picture by default
 
 bool is(const ViewRect& r, int x, int y, int w, int h) {
     return r.x == x && r.y == y && r.w == w && r.h == h;
@@ -49,6 +56,72 @@ SILVER_TEST(viewport_fit) {
     r = fit_view(640, 480, 0, 0, true);
     check(is(r, 0, 0, 0, 0), "leere Fläche: leeres Rechteck");
 }
+
+// Card 5598: a click goes through the centre of the window pixel. At a factor between 1 and 2 the plain division is one
+// image pixel off in every third column, at whole factors both agree.
+SILVER_TEST(viewport_mouse_pixel_centre) {
+    const ViewRect r = fit_view(640, 480, 1280, 720, kInteger);
+    check(is(r, 160, 0, 960, 720), "1280x720: factor 1.5 (" + str(r) + ")");
+    int x = 0, y = 0;
+    // Button from image pixel 100, 50: its first window pixel is 160 + 150, 75.
+    window_to_image(r, 640, 480, 160 + 149, 74, x, y);
+    check(x == 99 && y == 49, "outside the button edge: 99,49, got " + std::to_string(x) + "," + std::to_string(y));
+    window_to_image(r, 640, 480, 160 + 150, 75, x, y);
+    check(x == 100 && y == 50, "button edge: 100,50, got " + std::to_string(x) + "," + std::to_string(y));
+    window_to_image(r, 640, 480, 160 + 151, 76, x, y);
+    check(x == 101 && y == 51, "next window pixel shows 101,51, got " + std::to_string(x) + "," + std::to_string(y));
+    window_to_image(r, 640, 480, 0, -5, x, y);
+    check(x == 0 && y == 0, "left of and above the image: clamped to 0,0");
+    window_to_image(r, 640, 480, 5000, 5000, x, y);
+    check(x == 639 && y == 479, "beyond the image: clamped to 639,479");
+    window_to_image(ViewRect{}, 640, 480, 10, 10, x, y);
+    check(x == 0 && y == 0, "empty window: 0,0");
+
+    // Every column of several window sizes against the sampling rule of the picture (centre of the window pixel).
+    const int sizes[][2] = {{1280, 720}, {1280, 800}, {1366, 768}, {1028, 749}, {400, 300}, {1600, 900}, {1920, 1080}};
+    for (const auto& s : sizes) {
+        const ViewRect v = fit_view(640, 480, s[0], s[1], kInteger);
+        int wrong = 0;
+        for (int p = v.x; p < v.x + v.w; ++p) {
+            window_to_image(v, 640, 480, p, 0, x, y);
+            if (x != int((p - v.x + 0.5) * 640 / v.w)) ++wrong;
+        }
+        check(wrong == 0, std::to_string(s[0]) + "x" + std::to_string(s[1]) + ": " + std::to_string(wrong) +
+                              " columns hit another pixel than the one shown");
+    }
+}
+
+#ifndef _WIN32
+// The same through the SDL window (Windows: display_mouse_pixel_centre). The dummy driver has no Retina factor and
+// never opens a window.
+SILVER_TEST(viewport_mouse_window) {
+    const char* old = std::getenv("SDL_VIDEODRIVER");
+    const std::string before = old ? old : "";
+    ::setenv("SDL_VIDEODRIVER", "dummy", 1);
+    {
+        Window w("re-silver test", 960, 720);
+        check(w.width() == 960 && w.height() == 720, "window 960x720, factor 1.5");
+        const auto hit = [&w](int px, int py, int want_x, int want_y) {
+            SDL_Event e = {};
+            e.type = SDL_MOUSEMOTION;
+            e.motion.x = px, e.motion.y = py;
+            SDL_PushEvent(&e);
+            w.pump_messages();
+            int x = 0, y = 0;
+            w.mouse_in(640, 480, x, y);
+            check(x == want_x && y == want_y, "window " + std::to_string(px) + "," + std::to_string(py) + " hits " +
+                                                  std::to_string(x) + "," + std::to_string(y));
+        };
+        hit(149, 74, 99, 49);
+        hit(150, 75, 100, 50);
+        hit(151, 76, 101, 51);
+    }
+    if (old)
+        ::setenv("SDL_VIDEODRIVER", before.c_str(), 1);
+    else
+        ::unsetenv("SDL_VIDEODRIVER");
+}
+#endif
 
 SILVER_TEST(viewport_present) {
     // Bild: links rot, rechts blau; Ausgabe 1600x900 ganzzahlig (2x, oben und unten 30 Zeilen beschnitten).
