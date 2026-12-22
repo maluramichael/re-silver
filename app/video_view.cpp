@@ -112,7 +112,7 @@ VideoView::~VideoView() {
 void VideoView::start_audio(HWND window) {
     try {
         device_.reset(new AudioDevice(window, data_));
-        start_audio(*device_, true);
+        start_audio(*device_, Clock::Sound);
     } catch (const std::exception& e) {
         audio_.reset();
         out_ = nullptr;
@@ -121,9 +121,9 @@ void VideoView::start_audio(HWND window) {
     }
 }
 
-void VideoView::start_audio(AudioDevice& device, bool sync_picture) {
+void VideoView::start_audio(AudioDevice& device, Clock clock) {
     out_ = &device;
-    sync_picture_ = sync_picture;
+    clock_ = clock;
     audio_.reset(new VideoAudio(device.mixer(), device.latency_seconds()));
     log_line("Filmton über engine/audio (%s, Vorlauf %.0f ms)", device.has_output() ? "DirectSound" : "still",
              device.latency_seconds() * 1000.0);
@@ -233,7 +233,7 @@ bool VideoView::update(double wall_total) {
     if (avi_) {
         // AVI: Uhr am Ton, wenn er läuft (video/video_audio.h), sonst Wanduhr. Ton eine halbe Sekunde voraus
         // dekodieren, damit die Tonquelle nicht leer läuft.
-        const double t = audio_ && sync_picture_ ? audio_start_ + audio_->clock(wall - audio_start_) : wall;
+        const double t = audio_ && clock_ == Clock::Sound ? audio_start_ + audio_->clock(wall - audio_start_) : wall;
         if (avi_audio_) feed_avi_audio(t + 0.5);
         size_t frame = size_t(t * avi_->streams[0].frames_per_second());
         if (frame >= avi_frames_) {

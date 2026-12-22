@@ -565,7 +565,7 @@ int run_game() {
                             // (ohne Ton) lassen sie weiterlaufen.
                             if (r.movie.size() > 4 && r.movie.compare(r.movie.size() - 4, 4, ".avi") == 0)
                                 stop_sounds();
-                            video->start_audio(*device, !fixed);
+                            video->start_audio(*device, fixed ? VideoView::Clock::Update : VideoView::Clock::Sound);
                         }
                         video_start = t;
                         log_line("Film %s", r.movie.c_str());
