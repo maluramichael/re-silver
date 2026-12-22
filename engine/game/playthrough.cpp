@@ -1,5 +1,6 @@
 #include "game/playthrough.h"
 
+#include <climits>
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
@@ -21,6 +22,9 @@
 namespace silver::game {
 
 namespace {
+
+// Life of an imp; ticks without effect on the target, then any foe in reach is struck first (card #5611).
+constexpr int kWeak = 5, kStalled = 600;
 
 std::string num(long long n) {
     return std::to_string(n);
@@ -478,17 +482,16 @@ bool Playthrough::talk(const std::string& id) {
     return fail("kein Dialog mit " + id);
 }
 
-// Ein schwacher Gegner (höchstens 5 Lebenspunkte, ein Imp) in Schlagweite unterbricht mit jedem Treffer den Hieb auf
-// das eigentliche Ziel: wie ein Spieler schlägt der Held ihn zuerst, sonst das Ziel.
-int32_t Playthrough::harasser(int32_t target) const {
+// Ein Gegner mit höchstens max_hp Lebenspunkten (ein Imp) in Schlagweite unterbricht mit jedem Treffer den Hieb auf das
+// eigentliche Ziel: wie ein Spieler schlägt der Held ihn zuerst, sonst das Ziel.
+int32_t Playthrough::harasser(int32_t target, int max_hp) const {
     const Actor* p = s.primary_actor();
     if (!p) return target;
     int32_t best = target;
     float best_d = 200 * 200;
     for (const Actor* a : s.foes()) {
-        const float dx = a->position.x - p->position.x, dz = a->position.z - p->position.z;
-        if (a->handle != target && a->hp_max <= 5 && dx * dx + dz * dz < best_d)
-            best = a->handle, best_d = dx * dx + dz * dz;
+        const float dx = a->position.x - p->position.x, dz = a->position.z - p->position.z, d = dx * dx + dz * dz;
+        if (a->handle != target && a->hp_max <= max_hp && d < best_d) best = a->handle, best_d = d;
     }
     return best;
 }
@@ -625,11 +628,13 @@ bool Playthrough::command(const std::string& line) {
         const Actor* t = find_actor(a);
         if (!t) return fail("keine Figur " + a);
         const int32_t h = t->handle;
+        int64_t hp = t->hp, since = s.ticks();  // since: the target last lost life
         return until(
             [&] {
                 const Actor* x = s.actor(h);
                 if (!x || x->dead) return true;
-                const int32_t goal = harasser(h);
+                if (x->hp < hp) since = s.ticks(), hp = x->hp;
+                const int32_t goal = harasser(h, s.ticks() - since < kStalled ? kWeak : INT_MAX);
                 if (free_now() && !ap_.dodge_swing(s, goal) && ap_.n % 4 == 0)
                     s.submit(Command::act(Command::Action::Slash, goal));
                 return false;

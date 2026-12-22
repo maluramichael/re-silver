@@ -225,6 +225,7 @@
   "own_text_no_literals",
   "palettes",
   "playthrough",
+  "playthrough_attack_stalled",
   "playthrough_resume_equals_full",
   "playthrough_seeds",
   "present_d3d9",

@@ -85,7 +85,7 @@ private:
     bool open_chest(int32_t chest);
     bool talk(const std::string& id);
     bool hostile_left() const;
-    int32_t harasser(int32_t target) const;
+    int32_t harasser(int32_t target, int max_hp) const;
     bool fight(int max);
     bool ring(int delay);
     bool click_zone(int type);

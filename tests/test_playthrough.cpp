@@ -6,6 +6,7 @@
 //   silver_test.exe <spiel> playthrough
 //   SILVER_PLAY_FROM=<abschnitt>   mit dem Spielstand des Abschnitts davor weitermachen
 //   SILVER_PLAY_TO=<abschnitt>     danach aufhören
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <numeric>
@@ -18,6 +19,7 @@
 #include "check.h"
 #include "core/file.h"
 #include "core/log.h"
+#include "game/combat.h"
 #include "game/game_session.h"
 #include "game/items_data.h"
 #include "game/items_system.h"
@@ -249,4 +251,40 @@ SILVER_TEST_DATA(playthrough_resume_equals_full) {
         check(b.s.ticks() == full[i].tick && b.s.room().name == full[i].room,
               sections[i] + ": Takt " + num(b.s.ticks()) + " statt " + num(full[i].tick) + " im vollen Lauf");
     }
+}
+
+// Card 5611: with the Russian data, seed 5, a plague man next to David broke off every blow at the golem for 6000
+// ticks. Here the target never loses life (sparring type) and a second foe, too strong to count as an imp, stands
+// behind David: he leaves it alone at first and strikes it once the target has been unharmed for 600 ticks.
+SILVER_TEST_DATA(playthrough_attack_stalled) {
+    const GameData data(game_dir);
+    Run r(data);
+    r.route.print = [](const std::string&) {};
+    r.s.start_in("gno/boilarea", -1, 2);  // state 2: without the door scene of the first visit
+    for (int i = 0; i < 5; ++i) r.s.tick();
+    CombatSystem* cs = r.s.combat();
+    const Actor david = *r.s.primary_actor();
+    const auto spawn = [&](float distance, int32_t type) {
+        constexpr int32_t kGrunt = 156;  // chartemp.sct: "fsgrunt"
+        const float yaw = david.yaw * 3.14159265f / 180.0f;
+        const Vec3 at = david.position + Vec3{std::sin(yaw) * distance, 0, std::cos(yaw) * distance};
+        const int32_t h = cs->spawn_enemy(kGrunt, 0, at, 0);
+        int32_t result = 0;
+        const int32_t still[] = {h, -1}, set_type[] = {h, type};
+        cs->script_call(1, still, 2, result);
+        cs->script_call(15, set_type, 2, result);
+        return h;
+    };
+    spawn(100, kTypeFoe | kTypeSparring);
+    const int32_t other = spawn(-190, kTypeFoe);
+    const int hp = r.s.actor(other)->hp;
+    check(hp > 5, "the foe behind David is no imp, life " + num(hp));
+    const auto alive = [&] {
+        const Actor* a = r.s.actor(other);
+        return a && !a->dead;
+    };
+    r.route.run("early", "attack fsgrunt 590");
+    check(alive() && r.s.actor(other)->hp == hp, "590 ticks: only the target is struck");
+    r.route.run("late", "attack fsgrunt 1500");
+    check(!alive(), "after 600 ticks without effect the foe in reach is struck first");
 }
