@@ -16,7 +16,8 @@ Ausgaben, auch auf GitHub ohne Spieldaten.
 
 Aufzeichnen ist ein eigener Schritt mit Spieldaten: --record liest .local/bin/test-results.json (schreibt das
 Testprogramm bei einem Lauf ohne Filter neben sich, re-sacredgold tests/main.cpp) und übernimmt es nur, wenn kein
-Fall übersprungen wurde (ein Lauf ohne Spieldaten zählt nicht).
+Fall übersprungen wurde (ein Lauf ohne Spieldaten zählt nicht). A run older than the last line of verlauf.csv
+is not taken either.
   {"failures": 0, "cases": {"name": true, ...}, "skipped": [...], "progress": {"schluessel": [erledigt, gesamt]}}
 
 Aufruf:
@@ -194,6 +195,13 @@ def render(features, results: dict, rows: list[dict]) -> dict[Path, str]:
 def record(features, rows: list[dict]) -> tuple[dict, list[dict]] | None:
     if not TEST_RESULTS.exists():
         print(f"keine test-results.json: erst {TEST_EXE} ohne Filter mit Spieldaten laufen lassen (oder --run)")
+        return None
+    # A run from before the last recorded state is a leftover of an older build, for example .local/bin of a checkout
+    # that has not been built for days. Taking it would replace newer results with older ones, and the pre-push hook
+    # records on every push.
+    if rows and TEST_RESULTS.stat().st_mtime < datetime.fromisoformat(rows[-1]["zeit"]).timestamp():
+        print(f"test-results.json is older than the last recorded state ({rows[-1]['zeit']}), not taken: "
+              "build and run the tests again (or --run)")
         return None
     raw = json.loads(TEST_RESULTS.read_text(encoding="utf-8"))
     if raw.get("skipped"):
