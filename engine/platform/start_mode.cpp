@@ -9,7 +9,7 @@ namespace {
 
 // Every option that only a viewer understands. The test start_mode_knows_all_viewer_options compares the list with the
 // parsers in app/.
-const char* const kViewerOptions[] = {
+constexpr const char* kViewerOptions[] = {
     // app/main.cpp
     "-room", "-raw", "-sprite", "-model", "-anim", "-model-yaw", "-overlay", "-scroll", "-sound", "-music", "-video",
     "-video-dir", "-video-start", "-loop", "-no-room", "-actor", "-nav", "-nav-path", "-nav-exit", "-script-trace",
