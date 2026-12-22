@@ -137,8 +137,9 @@ PieMenu::Slots PieMenu::slots(const PartyView& party) const {
         return out;
     }
     // Items keep their own slot, the rest (keys, story items) takes the next free one.
-    const auto place = [&out](const ItemView& it, bool fixed) {
-        size_t at = fixed ? size_t(it.slot) % kSlots : 0;
+    enum class Place { OwnSlot, NextFree };
+    const auto place = [&out](const ItemView& it, Place where) {
+        size_t at = where == Place::OwnSlot ? size_t(it.slot) % kSlots : 0;
         for (size_t n = 0; n < kSlots; ++n, at = (at + 1) % kSlots) {
             if (out[at].icon.valid()) continue;
             out[at].icon = it.icon, out[at].item = &it;
@@ -148,14 +149,14 @@ PieMenu::Slots PieMenu::slots(const PartyView& party) const {
     if (level_ == Level::Backpack) {
         const Icon fixed[] = {{"p_main", 0}, {"p_pack", 0}, {"p_pack", 5}};  // inventory, potions, keys
         for (size_t i = 0; i < 3; ++i) out[i].icon = fixed[i], out[i].submenu = true;
-        for (const ItemView& it : party.story) place(it, false);
+        for (const ItemView& it : party.story) place(it, Place::NextFree);
         return out;
     }
     const bool keys = category_ == PieCategory::Backpack && entry_ == BackpackEntry::Keys;
     const std::vector<ItemView>& items = category_ != PieCategory::Backpack ? party.items[size_t(category_)]
                                          : keys                             ? party.keys
                                                                             : party.potions;
-    for (const ItemView& it : items) place(it, !keys);
+    for (const ItemView& it : items) place(it, keys ? Place::NextFree : Place::OwnSlot);
     return out;
 }
 

@@ -246,9 +246,10 @@ SILVER_TEST_DATA(ui_pie_menu) {
     pie.open(300, 200);
     PartyView party;
     party.heroes.resize(2);
-    const auto input = [](int x, int y, bool left, bool right) {
+    enum class Button { None, Left, Right };
+    const auto input = [](int x, int y, Button pressed) {
         UiInput in = mouse_at(x, y);
-        in.left_pressed = left, in.right_pressed = right;
+        in.left_pressed = pressed == Button::Left, in.right_pressed = pressed == Button::Right;
         return in;
     };
     // Order of the submenus (exe 0x4f3fc0)
@@ -259,7 +260,7 @@ SILVER_TEST_DATA(ui_pie_menu) {
         int x = 0, y = 0;
         PieMenu::slot_offset(i, PieMenu::kSlotRadius, &x, &y);
         pie.open(300, 200);
-        pie.update(input(300 + x, 200 + y, true, false), party);
+        pie.update(input(300 + x, 200 + y, Button::Left), party);
         check(pie.category() == order[i] && pie.level() != PieMenu::Level::Root, "submenu " + std::to_string(i));
     }
     // Items sit in their own slot, also with gaps
@@ -268,27 +269,27 @@ SILVER_TEST_DATA(ui_pie_menu) {
     party.items[size_t(PieCategory::HandWeapons)] = {axe};
     pie.open(300, 200);
     pie.enter(PieCategory::HandWeapons);
-    PieAction a = pie.update(input(300, 140, true, false), party);
+    PieAction a = pie.update(input(300, 140, Button::Left), party);
     check(a.kind == PieAction::None && a.sound == PieSound::Refused, "empty slot: nothing happens");
-    a = pie.update(input(258, 242, true, false), party);
+    a = pie.update(input(258, 242, Button::Left), party);
     check(a.kind == PieAction::Use && a.item_id == 7 && pie.hovered(party) != nullptr, "item in slot 5 is used");
     party.items[size_t(PieCategory::HandWeapons)][0].available = false;
-    a = pie.update(input(258, 242, true, false), party);
+    a = pie.update(input(258, 242, Button::Left), party);
     check(a.kind == PieAction::None && pie.hovered(party) == nullptr, "item of another hero: refused");
     // Centre: next hero, the submenu stays; right click: one level up, far outside it closes
-    a = pie.update(input(310, 210, true, false), party);
+    a = pie.update(input(310, 210, Button::Left), party);
     check(a.kind == PieAction::CycleHero && pie.over_center() && pie.level() == PieMenu::Level::Category,
           "click on the centre: next hero");
-    a = pie.update(input(300, 289, false, true), party);
+    a = pie.update(input(300, 289, Button::Right), party);
     check(a.kind == PieAction::None && pie.level() == PieMenu::Level::Root, "right click at 89 pixels: one level up");
     pie.enter(PieCategory::HandWeapons);
-    a = pie.update(input(300, 291, false, true), party);
+    a = pie.update(input(300, 291, Button::Right), party);
     check(a.kind == PieAction::Close, "right click at 91 pixels closes everything");
     // Drawing: stars only at slots with a submenu, the scene keeps its brightness
     const auto star = [&](PieMenu& menu) {
         Surface s(640, 480);
         s.clear(0x123456);
-        menu.update(input(300, 260, false, false), party);  // slot 4 marked
+        menu.update(input(300, 260, Button::None), party);  // slot 4 marked
         menu.draw(s, party);
         check(s.pixels()[0] == 0x123456 && s.pixels()[200 * 640 + 335] == 0x123456, "scene not darkened");
         return s.pixels()[200 * 640 + 300 + PieMenu::kStarRadius] != 0x123456;
