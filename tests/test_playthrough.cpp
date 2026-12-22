@@ -307,3 +307,37 @@ SILVER_TEST_DATA(playthrough_attack_stalled) {
     r.route.run("late", "attack fsgrunt 1500");
     check(!alive(), "after 600 ticks without effect the foe in reach is struck first");
 }
+
+// Card 5790: while foes keep the exit shut, the hero turns to the wounded one in reach, not to a nearer one in full
+// health. Neither loses life (sparring type), so only the choice of the target counts.
+SILVER_TEST_DATA(playthrough_weakest_first) {
+    const GameData data(game_dir);
+    Run r(data);
+    r.route.print = [](const std::string&) {};
+    r.s.start_in("gno/boilarea", -1, 2);  // state 2: without the door scene of the first visit
+    for (int i = 0; i < 5; ++i) r.s.tick();
+    CombatSystem* cs = r.s.combat();
+    const Actor david = *r.s.primary_actor();
+    const auto spawn = [&](float angle, float distance) {
+        constexpr int32_t kGrunt = 156;  // chartemp.sct: "fsgrunt"
+        const float yaw = (david.yaw + angle) * 3.14159265f / 180.0f;
+        const Vec3 at = david.position + Vec3{std::sin(yaw) * distance, 0, std::cos(yaw) * distance};
+        const int32_t h = cs->spawn_enemy(kGrunt, 0, at, 0);
+        int32_t result = 0;
+        const int32_t still[] = {h, -1}, set_type[] = {h, kTypeFoe | kTypeSparring};
+        cs->script_call(1, still, 2, result);
+        cs->script_call(15, set_type, 2, result);
+        return h;
+    };
+    const int32_t healthy = spawn(0, 90), wounded = spawn(180, 120);
+    r.s.actor_mut(wounded)->hp = 9;
+    int ticks = 0;
+    float turned = 0;  // degrees away from the healthy foe
+    r.route.on_tick = [&] {
+        if (++ticks != 200) return;
+        turned = std::fabs(std::remainder(r.s.primary_actor()->yaw - david.yaw, 360.0f));
+        for (const int32_t h : {healthy, wounded}) r.s.actor_mut(h)->gone = true;  // the exit opens
+    };
+    const bool left = r.route.run("exit", "exit " + num(r.s.room().exits.front().exit));
+    check(left && turned > 135, "David faces the wounded foe behind him, turned by " + num(int(turned)) + " degrees");
+}

@@ -87,30 +87,30 @@ Der Lauf geht vom neuen Spiel in einer Linie bis zum Ende: `end_game` in outro/e
 
 ## Startwerte
 
-Card #4091, measured on 22.12.2026 (macOS, GOG 1.23 German) with seeds 1 to 60: all reach the credits, with 20 to 65 counted heals (30 on average). Under the old damage rule of our own the same seeds needed none. Single seed: `SILVER_PLAY_SEED=<n>` with the test `playthrough`. The first 20:
+Card #5790, measured on 22.12.2026 (macOS, GOG 1.23 German) with seeds 1 to 200: all reach the credits, with 20 to 63 counted heals (31 on average, section "Hilfen"). Before that card 199 did: seed 162 stood in chains/bigroom7 for 12000 ticks, five lizards around David, because he spread his few blows over all of them. Now he strikes the weakest foe in reach first (`docs/kampf/gruppen-autopilot.md`). Seeds 71, 83 and 183, which missed the credits under the old damage rule of our own (card #4087), passed already before the change. Single seed: `SILVER_PLAY_SEED=<n>` with the test `playthrough`. The first 20:
 
 | Startwert | Takt am Ende | Hilfen |
 |---|---|---|
-| 1 (Vorgabe) | 359906 | 35 |
-| 2 | 361334 | 28 |
-| 3 | 362770 | 27 |
-| 4 | 359682 | 28 |
-| 5 | 363206 | 31 |
-| 6 | 361158 | 29 |
-| 7 | 363686 | 40 |
-| 8 | 362398 | 28 |
-| 9 | 361126 | 27 |
-| 10 | 358750 | 25 |
-| 11 | 359530 | 28 |
-| 12 | 361558 | 29 |
-| 13 | 363586 | 38 |
-| 14 | 361378 | 31 |
-| 15 | 356902 | 23 |
-| 16 | 360986 | 30 |
-| 17 | 359206 | 32 |
-| 18 | 360386 | 27 |
-| 19 | 359702 | 28 |
-| 20 | 359358 | 25 |
+| 1 (Vorgabe) | 357430 | 43 |
+| 2 | 360554 | 28 |
+| 3 | 360846 | 27 |
+| 4 | 355594 | 27 |
+| 5 | 360002 | 22 |
+| 6 | 357710 | 38 |
+| 7 | 359570 | 29 |
+| 8 | 359158 | 32 |
+| 9 | 360366 | 29 |
+| 10 | 363238 | 54 |
+| 11 | 357446 | 26 |
+| 12 | 360634 | 26 |
+| 13 | 362566 | 23 |
+| 14 | 356986 | 25 |
+| 15 | 359354 | 27 |
+| 16 | 360610 | 32 |
+| 17 | 360298 | 36 |
+| 18 | 362270 | 26 |
+| 19 | 357250 | 25 |
+| 20 | 358422 | 31 |
 
 Startwert 12 blieb mit der Beute der Generatoren (Karte #4093) zunächst in chains/room2 hängen: ein Fehler der Türregel, den auch die Exe hat (`docs/module-gegenstaende.md`, "Türregel"). Die Takte ändern sich mit jeder Änderung an Kampf, Magie, Generatoren, Autopilot oder Route.
 

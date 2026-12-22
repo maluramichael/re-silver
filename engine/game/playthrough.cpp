@@ -25,6 +25,7 @@ namespace {
 
 // Life of an imp; ticks without effect on the target, then any foe in reach is struck first (card #5611).
 constexpr int kWeak = 5, kStalled = 600;
+constexpr float kReach = 200;  // foes this close can be struck without walking
 
 std::string num(long long n) {
     return std::to_string(n);
@@ -265,6 +266,8 @@ int Playthrough::first_step(const std::string& target, const std::set<std::pair<
 }
 
 // Solange ein Gegner zu erreichen ist, ist der Raum zu: wie ein Spieler hingehen und ihn schlagen.
+// Of the foes in reach the one with the least life falls first (card #5790): in chains/bigroom7 David spread his few
+// blows over five lizards and left one with 7 life standing for 6000 ticks (seed 162).
 void Playthrough::attack_blocker() {
     const Actor* p = s.primary_actor();
     if (!p || !free_now() || ap_.dodge_swing(s) || s.ticks() % 8 != 0) return;
@@ -277,6 +280,11 @@ void Playthrough::attack_blocker() {
         const Vec3 v = a->position - p->position;
         const float d = v.x * v.x + v.y * v.y + v.z * v.z;
         if (d < best_d && s.reachable_by_party(*a)) best = a, best_d = d;
+    }
+    for (const Actor* a : s.foes()) {
+        const Vec3 v = a->position - p->position;
+        const bool in_reach = v.x * v.x + v.z * v.z < kReach * kReach;
+        if (best && in_reach && a->hp < best->hp && s.reachable_by_party(*a)) best = a;
     }
     if (best) s.submit(Command::act(Command::Action::Slash, best->handle));
 }
@@ -437,7 +445,7 @@ int32_t Playthrough::harasser(int32_t target, int max_hp) const {
     const Actor* p = s.primary_actor();
     if (!p) return target;
     int32_t best = target;
-    float best_d = 200 * 200;
+    float best_d = kReach * kReach;
     for (const Actor* a : s.foes()) {
         const float dx = a->position.x - p->position.x, dz = a->position.z - p->position.z, d = dx * dx + dz * dz;
         if (a->handle != target && a->hp_max <= max_hp && d < best_d) best = a->handle, best_d = d;

@@ -53,7 +53,7 @@ Details in [docs/installer.md](docs/installer.md) and [docs/launcher.md](docs/la
 
 The numbers count test cases, not how close the game feels to the original. What is known to work and what is not:
 
-- **Automated playthrough:** plays from a new game to the credits with player commands at engine level only: no room jumps, no flags set, no items handed out, clicks only on what is on screen. All seeds 1 to 60 finish. Since melee damage follows the original it needs one aid: a hero below a third of their health with nothing to eat gets healed, 20 to 65 times per run ([docs/durchspielen.md](docs/durchspielen.md), German).
+- **Automated playthrough:** plays from a new game to the credits with player commands at engine level only: no room jumps, no flags set, no items handed out, clicks only on what is on screen. All seeds 1 to 200 finish. Since melee damage follows the original it needs one aid: a hero below a third of their health with nothing to eat gets healed, 20 to 63 times per run ([docs/durchspielen.md](docs/durchspielen.md), German).
 - **Not done:** nobody has played it through by hand yet. Combat and some script functions still differ from the original.
 - **Not tested on XP hardware:** every build is checked statically for x86, OS version 5.1 and imports that exist on XP SP3 ([tools/xp_check.py](tools/xp_check.py)).
 - **Widescreen:** the interface stays in the 4:3 area in the middle.
