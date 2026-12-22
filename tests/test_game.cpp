@@ -12,6 +12,7 @@
 #include "game/combat.h"
 #include "game/game_api_impl.h"
 #include "game/game_session.h"
+#include "game/generators.h"
 #include "game/input.h"
 #include "game/magic.h"
 #include "game/savegame.h"
@@ -557,6 +558,32 @@ SILVER_TEST_DATA(game_doors_unreachable_foe) {
                 s.door_flags(0));
     check(unreachable >= 1, "der Imp auf dem Sims ist nicht erreichbar");
     check(reachable > 0 || (s.door_flags(0) & GameVars::kDoorOpen), "nur unerreichbare Gegner: Ausgang führt");
+}
+
+// The last foe dies while an unreachable one was counted before (card 4093, chains/room2 with seed 12): the exe then
+// compares 0 foes with the old count forever and the room stays shut. Own rule: an empty list resets the count.
+SILVER_TEST_DATA(game_doors_open_after_unreachable_foe_died) {
+    GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("chains/hall", -1, 2);
+    s.generators().clear();  // only the two foes below
+    wait_doors(s);
+    check((s.door_flags(0) & GameVars::kDoorOpen) != 0, "quiet room, exit 0 is open");
+    const Vec3 at = s.primary_actor()->position;
+    const int32_t foes[] = {s.combat()->spawn_enemy(156, 0, Vec3{-2585, 600, -2185}, 0),  // on the gallery
+                            s.combat()->spawn_enemy(156, 0, at + Vec3{0, 0, 60}, 0)};
+    for (int32_t h : foes) {
+        const int32_t args[] = {h, -1};
+        int32_t res = 0;
+        s.combat()->script_call(1, args, 2, res);  // stands still
+    }
+    for (int i = 0; i < 32 * 4; ++i) s.tick();  // two rounds of the check
+    check(!s.reachable_by_party(*s.actor(foes[0])) && s.reachable_by_party(*s.actor(foes[1])),
+          "one foe out of reach, one in reach");
+    check(!(s.door_flags(0) & GameVars::kDoorOpen), "shut while the foe in reach lives");
+    for (int32_t h : foes) s.actor_mut(h)->dead = true;
+    for (int i = 0; i < 100; ++i) s.tick();
+    check(s.foes().empty() && (s.door_flags(0) & GameVars::kDoorOpen), "all foes dead: exit 0 opens");
 }
 
 // atro/atro8: das Tor wartet auf Merker 2 des Ausgangs 0, den die Engine erst nach der Königin der Toten setzt.

@@ -58,7 +58,12 @@ void GameSession::update_doors() {
         }
         doors_.open = true;
     }
-    if (list.empty()) return;
+    if (list.empty()) {
+        // Own rule: the exe keeps the count of the last round here (0x4ab2ab). If an unreachable foe was in it and the
+        // last foe is dead, 0 never equals the count and the room stays shut for good.
+        doors_.unreachable = 0;
+        return;
+    }
     if (++doors_.index >= int32_t(list.size())) doors_.index = 0, doors_.unreachable = 0;
     if (!reachable_by_party(*list[size_t(doors_.index)])) ++doors_.unreachable;
 }

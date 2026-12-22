@@ -153,11 +153,12 @@ Offen: der Held nimmt den Gegenstand nicht sichtbar in die Hand (Funktionen 85, 
 
 ## Türregel (Ausgänge im Kampf zu)
 
-Belegt an der GOG-Exe 1.23, gebaut in `engine/game/doors.cpp`, Tests `game_doors_closed_in_fight`, `game_doors_unreachable_foe`, `game_doors_atro_queen`.
+Belegt an der GOG-Exe 1.23, gebaut in `engine/game/doors.cpp`, Tests `game_doors_closed_in_fight`, `game_doors_unreachable_foe`, `game_doors_open_after_unreachable_foe_died`, `game_doors_atro_queen`.
 
 - Jeder der 8 Ausgänge hat ein Merkerwort `scene_info_p + 12 + 4 * Ausgang`, Anfangswert aus `levels.sct`. Bit 1 verschlossen, 2 führt, 4 tot, 16 die Engine setzt 2 nicht.
 - Klick: `CLICKED_DOOR` wird immer gesetzt (`0x4989de`), dann `0x4aa560`: bei 4 geschieht nichts. Mit 1 und 2 schließt der Klick mit dem Schlüssel auf. Durch die Tür geht es nur mit 2 und ohne 1.
 - Merker 2 setzt die Exe selbst an allen Ausgängen ohne 16 (`0x4aa4b0`), sobald kein vom ersten Helden erreichbarer Gegner mehr im Raum ist. Geprüft wird jedes 32. Bild, je Durchgang ein Gegner reihum (`0x4ab1e0(0)` aus der Bildschleife `0x505760`, Erreichbarkeit `0x4fdc50`).
+- Eigene Regel (Karte 4093): ist die Gegnerliste leer, setzt die Engine die Zahl der unerreichbaren Gegner auf 0. Die Exe lässt sie stehen (`0x4ab2ab`): starb der letzte Gegner, nachdem ein unerreichbarer gezählt war, vergleicht sie 0 für immer mit der alten Zahl, und der Raum bleibt zu (gefunden in chains/room2, Durchspiel-Lauf mit Startwert 12).
 - Gelöscht wird Merker 2 beim Raumwechsel (`0x4fec80`), beim Anlegen eines Gegners (`0x48a4e0`) und wenn `set_char_type` eine Figur zum Gegner macht (`0x49c220`).
 - `open_all_doors` (`0x7f6d30`) hält die Prüfung an. Es heißt nur so: jeder Raumwechsel setzt es auf 0 zurück (`0x4fe1d0`).
 - Nicht nachgebaut: die Exe zählt Gegner in Sonderzuständen immer als erreichbar (Typbit `0x40000` und zwei Felder, gesetzt von einzelnen Endgegner-Auftritten wie `0x4534e1`), und `0x50d640` (Aufrufer `0x50d10f`) macht eine Figur zum Gegner; was dort geschieht, ist nicht geklärt. `0x4ab9c0` verlangt vor dem Durchgang zusätzlich `0x497c90` je Held, nicht untersucht.
