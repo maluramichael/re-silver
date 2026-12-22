@@ -94,6 +94,7 @@
   "game_missing_room",
   "game_new_game",
   "game_party",
+  "game_party_unlimited",
   "game_random_rooms",
   "game_room_scripts",
   "game_speed_per_second",
