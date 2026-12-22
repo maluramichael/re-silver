@@ -53,7 +53,7 @@ Noch ohne Bedienelement, weil es die Einstellung in der Engine noch nicht gibt: 
 
 ## Prüfen
 
-`re-silver-launcher.exe -background -select <0..6> -shot bild.bmp -quit 1.5` öffnet das Fenster außerhalb des Bildschirms ohne Fokus und Taskleistenknopf, nimmt den Inhalt per `PrintWindow` auf und beendet sich. Reiter: 0 Game, 1 Graphics, 2 Controls, 3 Sound, 4 Mods, 5 Developer, 6 Start state. Bilder: `docs/images/launcher-*.png` (Mods: `launcher-mods.png`, aufgenommen mit einem Beispielordner `mods\` neben dem Launcher: ein Lua-Mod, zwei Datenmods mit gleicher Datei, einer mit zu neuer `api`, einer ohne Haken). Die Reihenfolge-Knöpfe und der Original-Modus wurden mit Fensternachrichten an das unsichtbare Fenster geprüft (Knopf "Move down", Haken "Original mode": Reihenfolge ändert sich, Knöpfe grau, Hinweis steht da). `-play` löst "Play" selbst aus.
+`re-silver-launcher.exe -background -select <0..6> -shot bild.bmp -quit 1.5` öffnet das Fenster außerhalb des Bildschirms ohne Fokus und Taskleistenknopf, nimmt den Inhalt per `PrintWindow` auf und beendet sich. Reiter: 0 Game, 1 Graphics, 2 Controls, 3 Sound, 4 Mods, 5 Developer, 6 Start state. Bilder: `docs/images/launcher.jpg` (Reiter Grafik, `tools/shots.ps1`) und `docs/images/launcher-mods.png` (Reiter Mods, aufgenommen mit einem Beispielordner `mods\` neben dem Launcher: ein Lua-Mod, zwei Datenmods mit gleicher Datei, einer mit zu neuer `api`, einer ohne Haken). Die Reihenfolge-Knöpfe und der Original-Modus wurden mit Fensternachrichten an das unsichtbare Fenster geprüft (Knopf "Move down", Haken "Original mode": Reihenfolge ändert sich, Knöpfe grau, Hinweis steht da). `-play` löst "Play" selbst aus.
 
 ## Offen
 
