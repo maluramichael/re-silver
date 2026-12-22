@@ -61,7 +61,7 @@ Type names in engine headers must be unique within their namespace. `tools/check
 
 | Mode | Selected by | Code |
 |---|---|---|
-| Game with logo, menus, saves | no arguments, or only `-data`, `-skipintro`, `-playintro`; or `-shell` | `run_game` in `app/game_shell.cpp` |
+| Game with logo, menus, saves | default: any command line without an option of a viewer (`engine/platform/start_mode.h`), or `-shell` | `run_game` in `app/game_shell.cpp` |
 | Game directly in a room or savegame (development) | `-game [area/room]`, `-load file.sav` | same `run_game` |
 | Watch the automatic playthrough | `-showcase` | `run_showcase` in `app/showcase.cpp` |
 | Viewers | `-menu`, `-ui-demo`, `-dialog`, `-font`, `-map`, `-gamedata`, `-room`, `-model`, `-video`, ... | `app/ui_views.cpp`, `app/gamedata_view.cpp`, `app/main.cpp` |

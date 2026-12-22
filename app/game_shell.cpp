@@ -3,6 +3,7 @@
 #include "platform/args.h"
 #include "platform/clock.h"
 #include "platform/os.h"
+#include "platform/start_mode.h"
 
 #include <algorithm>
 #include <cctype>
@@ -278,21 +279,9 @@ void apply_brightness(const Surface& in, Surface& out, const unsigned char lut[2
 
 }  // namespace
 
-// -shell, -game oder ohne Ansichtsoption (nur -data): silver.exe ohne Argumente startet das Spiel wie das Original
-// (Logo, Intro, Hauptmenü). Die Ansichten zum Prüfen (-room, -model, -video, ...) bleiben über ihre Optionen.
+// The game unless the command line asks for a viewer (platform/start_mode.h).
 bool game_requested() {
-    bool only_data = true;
-    for (int i = 1; i < process_argc(); ++i) {
-        const std::string a = process_argv()[i];
-        if (a == "-shell" || a == "-game" || a == "-load") return true;
-        if (a == "-skipintro" || a == "-playintro") continue;  // gehören zum Spielablauf (silver.exe -skipintro)
-        if (a == "-data") {
-            ++i;
-            continue;
-        }
-        only_data = false;
-    }
-    return only_data;
+    return starts_game(std::vector<std::string>(process_argv() + 1, process_argv() + process_argc()));
 }
 
 int run_game() {

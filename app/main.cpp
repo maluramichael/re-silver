@@ -10,7 +10,7 @@
 //   Spiel: -shell (Ablauf mit Menüs, Vorgabe) oder -game [gebiet/raum] (direkt), Schalter in app/game_shell.h
 //   Zusehen beim Durchspiel-Lauf: -showcase (app/showcase.h)
 //   Oberfläche (Meilenstein 5): -menu, -ui-demo, -dialog gebiet/raum[:ereignis], -font name, -map (app/ui_views.h)
-// Ohne -data: Verzeichnis der Exe. Ohne Ansicht: Titelbild levels/menu.raw.
+// Ohne -data: Verzeichnis der Exe. Ohne Option einer Ansicht startet das Spiel (platform/start_mode.h).
 // Tasten: bei -room blättert Bild auf/ab durch alle Räume, Pfeile scrollen, Tab schaltet die Überlagerung der
 // Raumdaten weiter (app/room_overlay.h); bei -model drehen die Pfeiltasten das Modell. Esc beendet.
 #include "platform/args.h"
@@ -187,7 +187,7 @@ int run() {
     quiet::no_error_dialogs();
 #endif
     if (showcase_requested()) return run_showcase();  // -showcase (app/showcase.h)
-    if (game_requested()) return run_game();          // -shell, -game, ohne Ansicht (app/game_shell.h)
+    if (game_requested()) return run_game();          // Vorgabe ohne Ansicht (platform/start_mode.h)
     if (ui_view_requested()) return run_ui_view();    // -menu, -ui-demo, -dialog, -font, -map (app/ui_views.h)
     if (gamedata_view_requested()) return run_gamedata_view();  // -gamedata (app/gamedata_view.h)
     Options opt = parse_options();

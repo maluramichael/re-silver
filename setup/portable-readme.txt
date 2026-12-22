@@ -17,6 +17,7 @@ written to the registry or the Start menu.
 
 Without the launcher (for example from another launcher):
   re-silver.exe -data "<Silver folder>"
+Game options such as -mute or -scale 2 can be added to it.
 Without -data, re-silver.exe takes the folder you saved in the launcher, then a GOG
 installation.
 
