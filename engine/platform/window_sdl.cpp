@@ -37,11 +37,6 @@ void Window::present(const Surface& s) {
     win_->present(s.pixels(), s.width(), s.height());
 }
 
-void Window::mouse_in(int src_w, int src_h, int& x, int& y) const {
-    const ViewRect r = fit_view(src_w, src_h, width(), height(), integer_);
-    window_to_image(r, src_w, src_h, mouse_x(), mouse_y(), x, y);
-}
-
 void Window::set_mouse_in(int src_w, int src_h, int x, int y) const {
     int px = 0, py = 0;
     image_to_window(fit_view(src_w, src_h, width(), height(), integer_), src_w, src_h, x, y, px, py);

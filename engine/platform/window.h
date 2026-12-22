@@ -220,8 +220,7 @@ public:
     bool key_down(int virtual_key) const { return win_->key_down(virtual_key); }
     int mouse_x() const { return win_->mouse_x(); }
     int mouse_y() const { return win_->mouse_y(); }
-    // Not re::sdl::Window::mouse_in: that one (anvil v0.3.0) does not go through the pixel centre.
-    void mouse_in(int src_w, int src_h, int& x, int& y) const;
+    void mouse_in(int src_w, int src_h, int& x, int& y) const { win_->mouse_in(src_w, src_h, x, y); }
     // Moves the pointer to a pixel of that image. In background mode only the position the game reads changes.
     void set_mouse_in(int src_w, int src_h, int x, int y) const;
     bool mouse_left() const { return win_->mouse_left(); }
@@ -231,7 +230,7 @@ public:
 
 private:
     std::unique_ptr<re::sdl::Window> win_;
-    bool integer_ = true;  // as in re::sdl::Window
+    bool integer_ = true;  // as in re::sdl::Window, for set_mouse_in
 };
 
 #endif  // _WIN32
