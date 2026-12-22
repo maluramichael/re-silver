@@ -28,7 +28,7 @@ struct Settings {
 
     // Original (Handbuch S. 5)
     int brightness = 50;                                            // BRIGHT 0..100, 50 = unverändert (eigene Wahl)
-    bool menu_auto_close = false;                                   // MENU_SET
+    bool menu_auto_close = true;                                    // MENU_SET, Exe 0x6c8070: an
     bool energy_always = true;                                      // ENERGY: Immer / Kampf
     bool auto_change_weapons = true;                                // AUTO_RAN
     Dialogue dialogue = Dialogue::Speech;                           // DIALOGUE, Vorgabe wie in der Exe (0x6c8078)

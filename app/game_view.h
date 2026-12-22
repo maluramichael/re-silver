@@ -67,6 +67,7 @@ public:
     // Ringe in voller Auflösung gerastert, Effekte, Oberfläche und Zeiger darüber vergrößert. Settings::sharp.
     void draw_sharp(Surface& hd, int factor, const game::InputFrame& in);
     void set_energy_bars(bool always) { energy_always_ = always; }
+    void set_menu_auto_close(bool on);  // ring menu closes after an item was used
     // Einstellung Dialog (Settings::Dialogue::subtitles() und speech()): wirkt auf die Dialoge der Session und auf das
     // Dialogfenster, auch nach Laden und neuem Spiel.
     void set_dialogue(bool subtitles, bool speech);

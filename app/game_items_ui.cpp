@@ -148,6 +148,11 @@ void GameItemsUi::open_trade(const GameSession& g, int32_t trader) {
 void GameItemsUi::fill(const GameSession& g, ui::PartyView& pv) const {
     const int cur = (pie_open_ || inventory_open_) ? current_hero(g) : g.primary();
     fill_item_view(g, items_, cur, pv);
+    if (!pie_open_) return;
+    if (const ui::ItemView* it = pie_.hovered(pv)) {  // Exe 0x5053f0: marked item at the top right, with its name
+        pv.picked_up = it->icon;
+        pv.picked_up_name = assets_.strings().get(it->name_key);
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -169,12 +174,18 @@ bool GameItemsUi::update(InputFrame& in, GameSession& g) {
     return update_world(in, g);
 }
 
+void GameItemsUi::play(GameSession& g, ui::PieSound sound) {
+    if (sound != ui::PieSound::None) g.audio_sink().play_sound(0, 0, int32_t(sound), false, false, Vec3());
+}
+
 bool GameItemsUi::update_pie(const InputFrame& in, GameSession& g) {
     cursor_ = ui::MouseCursor::Arrow;
     ui::PartyView pv;
     pv.heroes.resize(g.party().size());
     fill_item_view(g, items_, current_hero(g), pv);
     const ui::PieAction a = pie_.update(in.ui, pv);
+    if (pie_.over_center()) cursor_ = ui::MouseCursor::Hero;
+    ui::PieSound sound = a.sound;
     switch (a.kind) {
         case ui::PieAction::Close:
             pie_open_ = false;
@@ -194,11 +205,14 @@ bool GameItemsUi::update_pie(const InputFrame& in, GameSession& g) {
             const Actor* who = g.actor(h);
             log_line("Kreismenü: %s benutzt %s: %s", who ? who->id.c_str() : "?", item_name(type).c_str(),
                      ok ? "ja" : "nichts geschieht");
+            if (!ok) sound = ui::PieSound::Refused;
+            if (ok && auto_close_) pie_open_ = false;
             break;
         }
         default:
             break;
     }
+    play(g, sound);
     return true;
 }
 
@@ -309,7 +323,8 @@ bool GameItemsUi::update_world(InputFrame& in, GameSession& g) {
     for (int i = 0; i < int(g.party().size()); ++i)
         over_portrait = over_portrait || hud_.portrait_rect(i).contains(u.mouse_x, u.mouse_y);
     if (u.right_pressed && !in.ctrl && !over_portrait) {  // Handbuch S. 10: rechte Taste öffnet das Kreismenü
-        pie_.open();
+        pie_.open(u.mouse_x, u.mouse_y);
+        play(g, ui::PieSound::Open);
         pie_open_ = true;
         current_ = g.primary();
         return true;
@@ -457,11 +472,11 @@ void GameItemsUi::add_ground(const GameSession& g, std::vector<SceneActor>& list
     }
 }
 
-void GameItemsUi::draw(Surface& s, const GameSession& g, const ui::PartyView& pv_in, double seconds) {
+void GameItemsUi::draw(Surface& s, const GameSession& g, const ui::PartyView& pv_in) {
     if (pie_open_ || inventory_open_) {
         ui::PartyView pv = pv_in;
         fill_item_view(g, items_, current_hero(g), pv);
-        if (pie_open_) pie_.draw(s, pv, seconds);
+        if (pie_open_) pie_.draw(s, pv);
         if (inventory_open_) {
             inventory_.draw(s, pv, room_white_);
             if (drag_uid_ && dragging_) {

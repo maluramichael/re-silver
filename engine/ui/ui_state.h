@@ -24,6 +24,7 @@ struct HeroView {
     bool selected = false;           // ausgewählt (blauer Rahmen)
     bool primary = false;            // direkt gesteuert (grüner Rahmen)
     int effect = -1;                 // Bild in c_spells.spr über dem Porträt (Zauberwirkung), -1 keins
+    int shots = -1;                  // Schüsse, die er selbst abgeben darf (F5 bis F8), -1 unbegrenzt
     int orb = -1;                    // ausgerüstete Kugel (Index in kOrbSheets), -1 keine
     // Werte für das Inventarfenster (Beschriftungen aus global.eng)
     int level = 1, strength = 0, dexterity = 0, ranged_skill = 0, constitution = 0, wisdom = 0, armour = 0;
@@ -33,21 +34,25 @@ struct HeroView {
 struct ItemView {
     int id = 0;  // Kennung der Spiellogik, kommt in der Aktion zurück
     Icon icon;
-    std::string name_key;   // Name in global.eng (z. B. "B_SWORD"), leer = keiner
-    int count = -1;         // Zahl unten rechts, -1 keine
-    int shots = -1;         // Zahl oben links (Fernkampf: Schüsse eines Nebenhelden, Handbuch S. 11)
-    int charge = -1;        // Ladung 0 bis 100 als Ring um das Bild (piepower.spr), -1 keine
-    int level = 0;          // Stufe einer Kugel 1 bis 3 (Handbuch S. 13), 0 keine
-    bool equipped = false;  // grüner Edelstein
+    std::string name_key;      // Name in global.eng (z. B. "B_SWORD"), leer = keiner
+    int count = -1;            // Zahl unten rechts, -1 keine
+    int charge = -1;           // Ladung als Ring um das Bild (piepower.spr), -1 keine
+    int charge_max = 100;      // volle Ladung
+    int glow = -1;             // Kugel: Farbe des Scheins (Wort 23, verschiebt den Palettenindex), -1 keiner
+    bool shows_shots = false;  // Fernwaffe oder Kugel: ausgerüstet zeigt sie HeroView::shots
+    bool available = true;     // der gezeigte Held kann ihn benutzen, sonst gerastert
+    int level = 0;             // Stufe einer Kugel 1 bis 3 (Handbuch S. 13), 0 keine
+    bool equipped = false;     // grüner Edelstein
     // Inventar: Spalte 0 bis 9 (-1 nicht dort) und Platz darin; Zeile unter dem Namen beim Überfahren
     // ("STUFE 2", "+20": info_key leer).
-    int column = -1, slot = 0;
+    int column = -1, slot = 0;  // slot is also the place in the ring menu
     std::string info_key;
     int info_value = 0;
 };
 
-// Die acht Untermenüs (Handbuch S. 11 und 12). Reihenfolge = Lage im Kreis im Uhrzeigersinn ab oben (vermutet).
-enum class PieCategory : int { HandWeapons, Ranged, MagicOrbs, MagicItems, Shields, Specials, Food, Backpack };
+// Die acht Untermenüs (Handbuch S. 11 und 12). Reihenfolge = Lage im Kreis im Uhrzeigersinn ab oben (belegt, Exe
+// 0x4f3fc0).
+enum class PieCategory : int { Food, MagicOrbs, Ranged, MagicItems, Backpack, Shields, HandWeapons, Specials };
 constexpr int kPieCategories = 8;
 constexpr int kInventoryColumns = 10;  // Spalten des Inventarfensters
 // Untermenüs im Rucksack (Handbuch S. 12): Inventar, Tränke, Schlüssel, dazu fünf Plätze für Story-Gegenstände.

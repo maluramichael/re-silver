@@ -48,7 +48,7 @@ public:
     void fill(const game::GameSession& g, ui::PartyView& pv) const;
     void decorate(const game::GameSession& g, const game::Actor& a, SceneActor& sa);
     void add_ground(const game::GameSession& g, std::vector<SceneActor>& list);
-    void draw(Surface& s, const game::GameSession& g, const ui::PartyView& pv, double seconds);
+    void draw(Surface& s, const game::GameSession& g, const ui::PartyView& pv);
     int cursor_kind() const { return cursor_; }  // -1: keine Vorgabe (Zeiger des Eingabeschemas)
     void draw_cursor(Surface& s, int mx, int my) const;
 
@@ -57,6 +57,7 @@ public:
     // Das Inventar füllt das Bild: keine Leiste darunter, die Welt steht wie im Original.
     bool inventory_open() const { return inventory_open_; }
     void set_keys(const game::KeyBindings& k) { keys_ = k; }  // vorige Waffen (Karte #3386)
+    void set_auto_close(bool on) { auto_close_ = on; }        // ring menu closes after using an item
     void set_room_white(int sum) { room_white_ = sum; }       // hellste Farbe der Raumpalette, fürs Entfärben
     // Handelsfenster offen? Der Dialog (DialogPhase::Trade) ruft open_trade und, sobald das hier false wird,
     // close_trade.
@@ -70,6 +71,7 @@ private:
     int current_hero(const game::GameSession& g) const;
     int32_t hero_handle(const game::GameSession& g, int index) const;
     void log_room(const game::GameSession& g);
+    static void play(game::GameSession& g, ui::PieSound sound);
     bool update_pie(const game::InputFrame& in, game::GameSession& g);
     bool update_inventory(const game::InputFrame& in, game::GameSession& g);
     bool update_trade(const game::InputFrame& in, game::GameSession& g);
@@ -84,6 +86,7 @@ private:
     ui::InventoryWindow inventory_;
     ui::Hud hud_;  // nur für die Lage der Porträts (Abgeben per Ziehen)
     bool pie_open_ = false, inventory_open_ = false;
+    bool auto_close_ = true;
     int current_ = 0;      // Held im Kreismenü/Inventar (Platz in der Gruppe)
     int drag_index_ = -1;  // Inventar: gedrückte Zelle
     int32_t drag_uid_ = 0;

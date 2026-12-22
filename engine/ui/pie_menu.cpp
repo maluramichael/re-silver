@@ -2,249 +2,302 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 
 #include "gfx/surface.h"
-#include "ui/hud.h"
-#include "ui/sprite_anim.h"
 
 namespace silver::ui {
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
-constexpr int kMinRadius = 84;
-constexpr int kCenterDead = 28;  // innerhalb dieses Abstands ist die Mitte gemeint
 
-int radius_for(int n) {
-    return std::max(kMinRadius, int(n * 50 / (2 * kPi)));
+// Pictures of the sheets (c_items, c_cards, smalfont).
+constexpr int kRing = 3, kRingMarked = 4, kGem = 5, kOrbGlow = 12;
+constexpr int kCardActive = 0, kCardOther = 2, kCardUnknown = 5, kFirstStar = 6;
+constexpr int kTimes = 1, kInfinity = 5;
+constexpr int kGreyPortraits = 7;
+// Wedge behind the marked slot: palette index 0x1f as in the reference picture. The exe passes 0x1a at rest and fades
+// from 0x1f after a click, but its rasterizer (0x452620) is empty in the GOG version, so nothing is drawn there.
+constexpr int kWedgeColor = 0x1f;
+
+struct Offset {
+    int x, y;
+};
+constexpr int kMaxPortraits = 4;
+// Portraits by number of living heroes, the active one first (exe 0x6c85f8).
+constexpr Offset kPortraits[kMaxPortraits][kMaxPortraits] = {
+    {{0, 2}},
+    {{-4, 4}, {8, -8}},
+    {{0, 3}, {8, -3}, {-8, -7}},
+    {{0, -8}, {12, 8}, {0, 16}, {-12, 8}},
+};
+
+void polar(double degrees, int radius, int* x, int* y) {
+    const double a = degrees * kPi / 180;
+    // The tiny nudge keeps exact values such as 60 * sin(90) from falling to 59.
+    const auto cut = [](double v) { return int(v + (v < 0 ? -1e-6 : 1e-6)); };
+    *x = cut(std::sin(a) * radius);
+    *y = cut(-std::cos(a) * radius);
+}
+
+// Filled wedge: the centre and 18 points on the arc, 45 degrees wide (exe 0x4f44f0, 0x4f2b30).
+void draw_wedge(Surface& s, int cx, int cy, int slot, uint32_t color) {
+    constexpr int kArc = 18;
+    Offset p[kArc + 1] = {{0, 0}};
+    int top = 0, bottom = 0;
+    for (int i = 0; i < kArc; ++i) {
+        polar(slot * 45 - 22.5 + i * 45.0 / (kArc - 1), PieMenu::kWedgeRadius, &p[i + 1].x, &p[i + 1].y);
+        top = std::min(top, p[i + 1].y), bottom = std::max(bottom, p[i + 1].y);
+    }
+    for (int y = top; y <= bottom; ++y) {
+        double left = 1e9, right = -1e9;  // convex: one span per line
+        for (int i = 0; i <= kArc; ++i) {
+            const Offset &a = p[i], &b = p[(i + 1) % (kArc + 1)];
+            if (y < std::min(a.y, b.y) || y > std::max(a.y, b.y)) continue;
+            const double xa = a.x, xb = a.y == b.y ? b.x : a.x + double(b.x - a.x) * (y - a.y) / (b.y - a.y);
+            if (a.y == b.y) left = std::min(left, xa), right = std::max(right, xa);
+            left = std::min(left, xb), right = std::max(right, xb);
+        }
+        const int x0 = int(std::ceil(left)), x1 = int(std::floor(right));
+        if (x1 >= x0) s.fill_rect(cx + x0, cy + y, x1 - x0 + 1, 1, color);
+    }
 }
 
 }  // namespace
 
 PieMenu::PieMenu(const UiAssets& assets) : assets_(assets) {}
 
-void PieMenu::open() {
+void PieMenu::open(int x, int y) {
+    cx_ = std::clamp(x, kMargin, 640 - kMargin);
+    cy_ = std::clamp(y, kMargin, 480 - kMargin);
     level_ = Level::Root;
-    highlight_ = -1;
+    highlight_ = 0;
+    over_center_ = false;
 }
 
 void PieMenu::enter(PieCategory c) {
-    if (c == PieCategory::Backpack) {
-        level_ = Level::Backpack;
-        category_ = c;
-        highlight_ = -1;
-        return;
-    }
-    level_ = Level::Category;
+    level_ = c == PieCategory::Backpack ? Level::Backpack : Level::Category;
     category_ = c;
-    highlight_ = -1;
 }
 
 void PieMenu::enter_backpack(BackpackEntry e) {
     level_ = Level::Category;
     category_ = PieCategory::Backpack;
     entry_ = e;
-    highlight_ = -1;
 }
 
-void PieMenu::slot_position(int i, int n, int* x, int* y) {
-    const double a = -kPi / 2 + 2 * kPi * i / std::max(1, n);  // ab oben im Uhrzeigersinn
-    const int r = radius_for(n);
-    *x = kCenterX + int(std::lround(std::cos(a) * r));
-    *y = kCenterY + int(std::lround(std::sin(a) * r));
+void PieMenu::slot_offset(int i, int radius, int* x, int* y) {
+    polar(i * 360.0 / kSlots, radius, x, y);
 }
 
-int PieMenu::slot_at(int n, int mx, int my) {
-    if (n <= 0) return -1;
-    const double dx = mx - kCenterX, dy = my - kCenterY;
-    if (dx * dx + dy * dy < kCenterDead * kCenterDead) return -1;
-    if (dx * dx + dy * dy > double(radius_for(n) + 40) * (radius_for(n) + 40)) return -1;
-    double a = std::atan2(dy, dx) + kPi / 2;  // 0 = oben
-    if (a < 0) a += 2 * kPi;
-    const double sector = 2 * kPi / n;
-    return int(std::floor((a + sector / 2) / sector)) % n;
+int PieMenu::slot_at(int dx, int dy) {
+    if (dx == 0 && dy == 0) return -1;
+    double a = std::atan2(double(dx), double(-dy)) * 180 / kPi;  // 0 = up, clockwise
+    if (a < 0) a += 360;
+    return int((a + 22.5) / 45) % kSlots;
 }
 
 Icon PieMenu::category_icon(PieCategory c) {
     switch (c) {
-        case PieCategory::HandWeapons:
-            return {"p_main", 17};
-        case PieCategory::Ranged:
-            return {"p_main", 2};
-        case PieCategory::MagicOrbs:
-            return {"p_main", 1};
-        case PieCategory::MagicItems:
-            return {"p_main", 3};
-        case PieCategory::Shields:
-            return {"p_main", 5};
-        case PieCategory::Specials:
-            return {"p_main", 7};
         case PieCategory::Food:
             return {"p_pack", 1};
+        case PieCategory::MagicOrbs:
+            return {"p_main", 1};
+        case PieCategory::Ranged:
+            return {"p_main", 2};
+        case PieCategory::MagicItems:
+            return {"p_main", 3};
         case PieCategory::Backpack:
             return {"p_main", 4};
+        case PieCategory::Shields:
+            return {"p_main", 5};
+        case PieCategory::HandWeapons:
+            return {"p_main", 6};
+        case PieCategory::Specials:
+            return {"p_main", 7};
     }
     return {};
 }
 
-const char* PieMenu::category_key(PieCategory c) {
-    switch (c) {
-        case PieCategory::HandWeapons:
-            return "SWORDS";
-        case PieCategory::Ranged:
-            return "RANGED";
-        case PieCategory::MagicOrbs:
-            return "INV_ORBS";
-        case PieCategory::MagicItems:
-            return "MAGICAL";
-        case PieCategory::Shields:
-            return "SHIELDS";
-        case PieCategory::Specials:
-            return "SPECIALS";
-        case PieCategory::Food:
-            return "FOOD";
-        case PieCategory::Backpack:
-            return "BACKPACK";
-    }
-    return "";
+int PieMenu::charge_frame(int charge, int max) {
+    if (max <= 0 || charge >= max) return -1;
+    return int(int64_t(57) * std::max(0, charge) / max);
 }
 
-std::vector<PieMenu::Slot> PieMenu::slots(const PartyView& party) const {
-    std::vector<Slot> out;
+PieMenu::Slots PieMenu::slots(const PartyView& party) const {
+    Slots out;
     if (level_ == Level::Root) {
-        for (int c = 0; c < kPieCategories; ++c) {
-            Slot s;
+        for (int c = 0; c < kSlots; ++c) {
+            Slot& s = out[size_t(c)];
             s.icon = category_icon(PieCategory(c));
-            s.key = category_key(PieCategory(c));
-            s.index = c;
-            out.push_back(s);
+            s.submenu = true;
+            for (const ItemView& it : party.items[size_t(c)])
+                if (it.equipped) s.item = &it, s.icon = it.icon;
         }
         return out;
     }
+    // Items keep their own slot, the rest (keys, story items) takes the next free one.
+    const auto place = [&out](const ItemView& it, bool fixed) {
+        size_t at = fixed ? size_t(it.slot) % kSlots : 0;
+        for (size_t n = 0; n < kSlots; ++n, at = (at + 1) % kSlots) {
+            if (out[at].icon.valid()) continue;
+            out[at].icon = it.icon, out[at].item = &it;
+            return;
+        }
+    };
     if (level_ == Level::Backpack) {
-        const std::pair<Icon, const char*> fixed[] = {
-            {{"p_main", 0}, "INVENT"}, {{"p_pack", 0}, "POTIONS"}, {{"p_pack", 5}, "KEYS"}};
-        for (int i = 0; i < 3; ++i) out.push_back(Slot{fixed[i].first, nullptr, fixed[i].second, i});
-        // fünf Plätze für Story-Gegenstände (Handbuch S. 12)
-        for (int i = 0; i < 5; ++i) {
-            Slot s;
-            s.index = 3 + i;
-            if (size_t(i) < party.story.size()) {
-                s.item = &party.story[size_t(i)];
-                s.icon = s.item->icon;
-                s.key = s.item->name_key;
-            }
-            out.push_back(s);
-        }
+        const Icon fixed[] = {{"p_main", 0}, {"p_pack", 0}, {"p_pack", 5}};  // inventory, potions, keys
+        for (size_t i = 0; i < 3; ++i) out[i].icon = fixed[i], out[i].submenu = true;
+        for (const ItemView& it : party.story) place(it, false);
         return out;
     }
-    const std::vector<ItemView>* items = &party.items[size_t(category_)];
-    if (category_ == PieCategory::Backpack) items = entry_ == BackpackEntry::Keys ? &party.keys : &party.potions;
-    for (size_t i = 0; i < items->size(); ++i) {
-        const ItemView& it = (*items)[i];
-        out.push_back(Slot{it.icon, &it, it.name_key, int(i)});
-    }
+    const bool keys = category_ == PieCategory::Backpack && entry_ == BackpackEntry::Keys;
+    const std::vector<ItemView>& items = category_ != PieCategory::Backpack ? party.items[size_t(category_)]
+                                         : keys                             ? party.keys
+                                                                            : party.potions;
+    for (const ItemView& it : items) place(it, !keys);
     return out;
+}
+
+const ItemView* PieMenu::hovered(const PartyView& party) const {
+    const Slot s = slots(party)[size_t(highlight_)];
+    return !over_center_ && !s.submenu && s.item && s.item->available ? s.item : nullptr;
 }
 
 PieAction PieMenu::update(const UiInput& in, const PartyView& party) {
     PieAction a;
-    std::vector<Slot> sl = slots(party);
-    highlight_ = slot_at(int(sl.size()), in.mouse_x, in.mouse_y);
-    const double dx = in.mouse_x - kCenterX, dy = in.mouse_y - kCenterY;
-    const bool center = dx * dx + dy * dy < kCenterDead * kCenterDead;
+    const int dx = in.mouse_x - cx_, dy = in.mouse_y - cy_;
+    const int dist2 = dx * dx + dy * dy;
+    over_center_ = dist2 < kCenterDead * kCenterDead;
+    const int at = slot_at(dx, dy);  // at the centre itself the last slot stays marked
+    if (at >= 0 && at != highlight_) {
+        highlight_ = at;
+        a.sound = PieSound::Move;
+    }
     if (in.right_pressed || in.key(kKeyEscape)) {
-        if (level_ == Level::Root) {
+        a.sound = PieSound::Back;
+        if (level_ == Level::Root || (in.right_pressed && dist2 > kCloseRadius * kCloseRadius))
             a.kind = PieAction::Close;
-        } else if (level_ == Level::Category && category_ == PieCategory::Backpack) {
+        else if (level_ == Level::Category && category_ == PieCategory::Backpack)
             level_ = Level::Backpack;
-            highlight_ = -1;
-        } else {
-            open();
-        }
+        else
+            level_ = Level::Root;
         return a;
     }
-    if (in.key(kKeyTab)) return PieAction{PieAction::CycleHero};
+    if (in.key(kKeyTab) || (in.left_pressed && over_center_)) {
+        a.kind = PieAction::CycleHero;
+        a.sound = PieSound::Hero;
+        return a;
+    }
     if (!in.left_pressed) return a;
-    if (center) return PieAction{PieAction::CycleHero};
-    if (highlight_ < 0) return a;
-    const Slot& s = sl[size_t(highlight_)];
-    if (level_ == Level::Root) {
-        enter(PieCategory(s.index));
-    } else if (level_ == Level::Backpack) {
-        if (s.index == int(BackpackEntry::Inventory)) {
+    const Slot s = slots(party)[size_t(highlight_)];
+    if (s.submenu) {
+        a.sound = PieSound::Open;
+        if (level_ == Level::Root)
+            enter(PieCategory(highlight_));
+        else if (highlight_ == int(BackpackEntry::Inventory))
             a.kind = PieAction::OpenInventory;
-        } else if (s.index < 3) {
-            enter_backpack(BackpackEntry(s.index));
-        } else if (s.item) {
-            a.kind = PieAction::Use;
-            a.category = PieCategory::Backpack;
-            a.backpack = true;
-            a.item_id = s.item->id;
-        }
-    } else if (s.item) {
+        else
+            enter_backpack(BackpackEntry(highlight_));
+    } else if (s.item && s.item->available) {
         a.kind = PieAction::Use;
         a.category = category_;
         a.backpack = category_ == PieCategory::Backpack;
         a.entry = entry_;
         a.item_id = s.item->id;
+        a.sound = PieSound::Used;
+    } else {
+        a.sound = PieSound::Refused;
     }
     return a;
 }
 
-void PieMenu::draw(Surface& s, const PartyView& party, double seconds) const {
+void PieMenu::draw_slot(Surface& s, const Slot& slot, int i, const HeroView* hero) const {
     const Palette& pal = assets_.palette();
-    shade_rect(s, Rect{0, 0, s.width(), s.height()}, 0, 120);
     const SpriteSet& rings = assets_.sprites("c_items");
-    const SpriteSet& power = assets_.sprites("piepower");
-    const Font& small = assets_.font("smalfont");
-    const Font& med = assets_.font("medfont");
-    const Font& sys = assets_.font("systfont");
-    const std::vector<Slot> sl = slots(party);
-    const int n = int(sl.size());
-    for (int i = 0; i < n; ++i) {
-        int x, y;
-        slot_position(i, n, &x, &y);
-        const Slot& slot = sl[size_t(i)];
-        rings.draw(s, pal, i == highlight_ ? 4 : 3, x, y);
-        if (slot.icon.valid()) assets_.sprites(slot.icon.sheet).draw(s, pal, slot.icon.frame, x, y);
-        if (!slot.item) continue;
-        const ItemView& it = *slot.item;
-        if (it.charge >= 0) {
-            const int f = std::clamp(56 - it.charge * 56 / 100, 0, 56);
-            power.draw(s, pal, f, x, y);
-        }
-        if (it.equipped) rings.draw(s, pal, 7, x + 17, y - 17);
-        if (it.count >= 0) {
-            std::string c = std::to_string(it.count);
-            small.draw(s, pal, x + 19 - small.text_width(c), y + 10, c);
-        }
-        if (it.shots >= 0) small.draw(s, pal, x - 18, y - 22, std::to_string(it.shots));
-        if (it.level >= 1 && it.level <= 3) small.draw_glyph(s, pal, 1 + it.level, x + 14, y + 15);
+    const SpriteSet& small = assets_.font("smalfont").sheet();
+    int x, y;
+    slot_offset(i, kSlotRadius, &x, &y);
+    x += cx_, y += cy_;
+    const ItemView* it = slot.item;
+    const bool marked = i == highlight_ && (slot.submenu || (it && it->available));
+    rings.draw(s, pal, marked ? kRingMarked : kRing, x, y);
+    if (it && it->glow >= 0) rings.draw_shifted(s, pal, kOrbGlow, x, y, it->glow + (marked ? 3 : 0));
+    if (slot.submenu) {
+        int sx, sy;
+        slot_offset(i, kStarRadius, &sx, &sy);
+        assets_.sprites("c_cards").draw(s, pal, kFirstStar + i, cx_ + sx, cy_ + sy);
     }
-    // Mitte: Held mit Leben (weiß) und Magie (blau)
-    if (!party.heroes.empty()) {
-        const HeroView& h = party.heroes[size_t(std::clamp(party.current, 0, int(party.heroes.size()) - 1))];
-        assets_.sprites("c_ports").draw(s, pal, h.portrait, kCenterX, kCenterY);
-        std::string hp = std::to_string(std::max(0, h.hp)), mp = std::to_string(std::max(0, h.mp));
-        med.draw(s, pal, kCenterX - med.text_width(hp) / 2, kCenterY - 30 - med.line_height(), hp, 0);
-        med.draw(s, pal, kCenterX - med.text_width(mp) / 2, kCenterY + 18, mp, 4);
-        if (h.orb >= 0 && h.orb < 8) {
-            const SpriteSet& orb = assets_.sprites(kOrbs[h.orb].sheet);
-            SpriteAnimPlayer p(orb.sheet().anims.at(0), orb.size());
-            p.set_time(seconds);
-            orb.draw(s, pal, p.frame(), kCenterX + 22, kCenterY - 10);
+    if (slot.icon.valid()) {
+        const SpriteSet& icons = assets_.sprites(slot.icon.sheet);
+        if (it && !slot.submenu && !it->available)
+            icons.draw_dithered(s, pal, slot.icon.frame, x, y);
+        else
+            icons.draw(s, pal, slot.icon.frame, x, y);
+    }
+    if (!it) return;
+    const int f = it->charge < 0 ? -1 : charge_frame(it->charge, it->charge_max);
+    if (f >= 0) assets_.sprites("piepower").draw(s, pal, f, x, y);
+    if (it->count > 1 && !slot.submenu) {
+        small.draw(s, pal, kTimes, x + 8, y + 12);
+        int cx = x + 14;
+        for (const char c : std::to_string(it->count)) small.draw(s, pal, uint8_t(c), cx, y + 12), cx += 6;
+    }
+    if (it->level >= 1 && it->level <= 3) small.draw(s, pal, 1 + it->level, x + 14, y + 12);
+    if (it->equipped && it->shows_shots && hero) {  // shots this companion may fire on its own (F5 to F8)
+        if (hero->shots < 0) {
+            small.draw(s, pal, kInfinity, x - 10, y - 14);
+        } else {
+            small.draw(s, pal, kTimes, x - 14, y - 14);
+            small.draw(s, pal, '0' + std::min(hero->shots, 9), x - 8, y - 14);
         }
     }
-    // Name des Feldes unter der Maus, sonst des Untermenüs
-    std::string label;
-    if (highlight_ >= 0 && !sl[size_t(highlight_)].key.empty())
-        label = assets_.strings().get(sl[size_t(highlight_)].key);
-    else if (level_ != Level::Root)
-        label = assets_.strings().get(category_key(category_));
-    if (!label.empty()) {
-        const int ly = kCenterY + radius_for(n) + 30;
-        sys.draw(s, assets_.text_palette(TextColor::Grey), kCenterX - sys.text_width(label) / 2, ly, label);
+    if (it->equipped && !slot.submenu) {
+        int gx, gy;
+        slot_offset(i, kGemRadius, &gx, &gy);
+        rings.draw(s, pal, kGem, cx_ + gx, cy_ + gy);
     }
+}
+
+void PieMenu::draw_heroes(Surface& s, const PartyView& party) const {
+    if (party.heroes.empty()) return;
+    const Palette& pal = assets_.palette();
+    const SpriteSet& cards = assets_.sprites("c_cards");
+    const size_t active = size_t(std::clamp(party.current, 0, int(party.heroes.size()) - 1));
+    std::vector<const HeroView*> order = {&party.heroes[active]};  // the active hero, then the others living
+    for (size_t i = 0; i < party.heroes.size() && order.size() < kMaxPortraits; ++i)
+        if (i != active && party.heroes[i].hp > 0) order.push_back(&party.heroes[i]);
+    const Offset* at = kPortraits[order.size() - 1];
+    for (size_t i = 1; i < order.size(); ++i) {
+        const int x = cx_ + at[i].x, y = cy_ + at[i].y, portrait = order[i]->portrait;
+        cards.draw(s, pal, kCardOther, x, y);
+        if (portrait >= 0 && portrait < kGreyPortraits)
+            assets_.sprites("c_gports").draw(s, pal, portrait, x, y);
+        else
+            cards.draw(s, pal, kCardUnknown, x, y);
+    }
+    const HeroView& h = *order[0];
+    const int x = cx_ + at[0].x, y = cy_ + at[0].y;
+    assets_.sprites("c_ports").draw(s, pal, h.portrait, x, y);
+    cards.draw(s, pal, kCardActive, x, y);
+    // "current/maximum", 6 pixels per digit: life in the white digits, magic in the blue ones 0x26 pictures earlier.
+    const SpriteSet& small = assets_.font("smalfont").sheet();
+    const auto number = [&](int value, int max, int ny, int shift) {
+        const std::string t = std::to_string(std::max(0, value)) + "/" + std::to_string(max);
+        int nx = x + 3 - int(t.size()) * 3;
+        for (const char c : t) small.draw(s, pal, uint8_t(c) - shift, nx, ny), nx += 6;
+    };
+    number(h.hp, h.hp_max, y - 25, 0);
+    number(h.mp, h.mp_max, y + 26, 0x26);
+}
+
+void PieMenu::draw(Surface& s, const PartyView& party) const {
+    draw_wedge(s, cx_, cy_, highlight_, assets_.palette().color(kWedgeColor));
+    const Slots all = slots(party);
+    const bool known = party.current >= 0 && size_t(party.current) < party.heroes.size();
+    for (int i = 0; i < kSlots; ++i)
+        draw_slot(s, all[size_t(i)], i, known ? &party.heroes[size_t(party.current)] : nullptr);
+    draw_heroes(s, party);
 }
 
 }  // namespace silver::ui

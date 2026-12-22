@@ -317,6 +317,8 @@
   "ui_menu",
   "ui_menu_controls",
   "ui_menu_keys",
+  "ui_pie_geometry",
+  "ui_pie_menu",
   "ui_sprite_hit",
   "ui_text_colors",
   "ui_widgets_hit",

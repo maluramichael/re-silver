@@ -134,7 +134,7 @@ Schlüssel und Werte sind seit Karte 3333 englisch. Eine `silver.ini` mit den de
 | Schlüssel | Wert | Herkunft |
 |---|---|---|
 | `brightness` | 0 bis 100, 50 unverändert | Handbuch S. 5 (BRIGHT); Umsetzung als Gamma 2 bis 0,5 vor der Ausgabe, eigene Wahl |
-| `menu_auto_close` | yes/no | MENU_SET (Kreismenü, noch ohne Wirkung) |
+| `menu_auto_close` | yes/no | MENU_SET (Kreismenü schließt nach dem Benutzen, Vorgabe yes) |
 | `energy_bar_always` | yes/no | ENERGY: Immer/Kampf, wirkt auf die Leiste |
 | `auto_weapon_change` | yes/no | AUTO_RAN (noch ohne Wirkung) |
 | `dialogue` | text, speech, both | DIALOGUE, Vorgabe speech wie in der Exe (`.data` 0x6c8078 = COM_SPE); Hinweise und Zeilen mit Ja/Nein, Gefährtenwahl oder Händler zeigen immer Text; `Settings::subtitles()` und `speech()` für den Dialog-Baustein |

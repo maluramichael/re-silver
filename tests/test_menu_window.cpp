@@ -254,10 +254,10 @@ SILVER_TEST(menu_window_f10_keys) {
     r.tap(VK_DOWN);
     check(r.menu.row() == 2, "Pfeil ab (WM_KEYDOWN mit Erweiterungsbit): Zeile 2");
     res = r.tap(VK_RETURN);
-    check(r.settings.menu_auto_close && res.settings_changed && r.keys_seen_by_game() == 0,
+    check(!r.settings.menu_auto_close && res.settings_changed && r.keys_seen_by_game() == 0,
           "Enter schaltet Zeile 2 (Pie menu closes), Einstellung sofort geändert");
     r.tap(VK_RIGHT);
-    check(!r.settings.menu_auto_close, "Pfeil rechts schaltet zurück");
+    check(r.settings.menu_auto_close, "Pfeil rechts schaltet zurück");
     r.tap('E');
     check(r.menu.tab() == 1, "E: nächster Reiter");
     res = r.tap(VK_ESCAPE);

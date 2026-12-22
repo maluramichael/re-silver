@@ -156,6 +156,7 @@ PartyView demo_party() {
     david.shield_max = 40;
     david.primary = david.selected = true;
     david.orb = 0;
+    david.shots = 3;
     david.level = 4;
     david.strength = 18;
     david.dexterity = 14;
@@ -196,7 +197,7 @@ PartyView demo_party() {
                                        item(3, "p_main", 20, "BAT_AXE"), item(4, "p_main", 34, "WAR_HAM")};
     ItemView bow = item(10, "p_main", 19, "SHORTBOW", 2);
     bow.charge = 70;
-    bow.shots = 3;
+    bow.shows_shots = true;
     p.items[size_t(C::Ranged)] = {item(9, "p_main", 16, "CATAPULT", 1), bow};
     for (int i = 0; i < 8; ++i) {
         ItemView orb = item(20 + i, "p_main", kOrbs[i].pie_frame, kOrbs[i].name_key);
@@ -216,6 +217,9 @@ PartyView demo_party() {
     p.potions = {item(70, "p_pack", 8, "H_POTION", 2), item(71, "p_pack", 9, "M_POTION", 1)};
     p.keys = {item(80, "p_pack", 32, "GOLD_KEY"), item(81, "p_pack", 33, "SILV_KEY")};
     p.story = {item(90, "p_misc", 4, "T_BEAR")};
+    for (auto& list : p.items)
+        for (size_t i = 0; i < list.size(); ++i) list[i].slot = int(i);
+    for (size_t i = 0; i < p.potions.size(); ++i) p.potions[i].slot = int(i);
     // Inventar: dieselben Gegenstände in den zehn Spalten
     const std::vector<ItemView>* columns[kInventoryColumns] = {
         &p.items[size_t(C::MagicOrbs)],  &p.items[size_t(C::Ranged)],
@@ -315,7 +319,7 @@ int run_ui_view() {
     DialogScript dialog_script;
 
     auto set_demo_page = [&](const std::string& p) {
-        pie->open();
+        pie->open(320, 240);
         if (p == "orbs") pie->enter(PieCategory::MagicOrbs);
         if (p == "backpack") pie->enter(PieCategory::Backpack);
         for (size_t i = 0; i < demo_pages.size(); ++i)
@@ -454,6 +458,7 @@ int run_ui_view() {
                 } else {
                     hud->draw(screen, party, t);
                     PieAction a = pie->update(in, party);
+                    if (pie->over_center()) ss.cursor.set_kind(MouseCursor::Hero);
                     if (a.kind == PieAction::Close) set_demo_page("hud");
                     if (a.kind == PieAction::OpenInventory) set_demo_page("inventar");
                     if (a.kind == PieAction::CycleHero) party.current = (party.current + 1) % int(party.heroes.size());
@@ -463,7 +468,7 @@ int run_ui_view() {
                         auto& list = a.backpack ? party.potions : party.items[size_t(a.category)];
                         for (ItemView& it : list) it.equipped = it.id == a.item_id ? !it.equipped : false;
                     }
-                    pie->draw(screen, party, t);
+                    pie->draw(screen, party);
                 }
             }
         } else if (map) {

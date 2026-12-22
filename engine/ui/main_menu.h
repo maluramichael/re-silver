@@ -17,7 +17,7 @@ namespace silver::ui {
 // MenuAction::SettingsChanged; Speichern ist ihre Sache ("Einstellungen werden automatisch gespeichert").
 struct MenuSettings {
     int brightness = 50;                                            // BRIGHT, Schieber 0 bis 100
-    bool menu_auto_close = false;                                   // MENU_SET
+    bool menu_auto_close = true;                                    // MENU_SET
     bool energy_always = true;                                      // ENERGY: ALWAYS oder BATTLES
     bool auto_change_weapons = true;                                // AUTO_RAN
     int dialogue = 1;                                               // DIALOGUE: 0 COM_TEXT, 1 COM_SPE, 2 COM_D&S

@@ -596,6 +596,10 @@ void center_ui(InputFrame& in) {
 
 }  // namespace
 
+void GameView::set_menu_auto_close(bool on) {
+    impl_->items_ui.set_auto_close(on);
+}
+
 void GameView::update(const InputFrame& frame, int ticks) {
     Impl& m = *impl_;
     GameSession& g = m.session;
@@ -721,7 +725,7 @@ void GameView::draw(Surface& s, const InputFrame& in, bool overlay) {
         if (!inventory) m.hud.draw(ui, pv, in.ui.time);
         if (m.mods)
             draw_mod_texts(ui, m.assets, m.mods->texts());  // ui.text der Mods: über Szene und HUD, unter den Fenstern
-        m.items_ui.draw(ui, g, pv, in.ui.time);
+        m.items_ui.draw(ui, g, pv);
     };
     // Breitbild: die für 640x480 gesetzte Oberfläche mittig. Die 360 Zeilen der Aufnahme (draw_hd) bleiben, wie sie
     // sind, sonst fiele die Leiste oben heraus.

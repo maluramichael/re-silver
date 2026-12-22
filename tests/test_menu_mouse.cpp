@@ -206,7 +206,7 @@ SILVER_TEST_DATA(menu_mouse_click_rows) {
               "Klick auf Zeile " + std::to_string(n) + " wählt und schaltet sie");
     }
     const Settings& s = rig.settings;
-    check(!s.energy_always && !s.auto_change_weapons && s.menu_auto_close && s.dialogue == Settings::Dialogue::Both &&
+    check(!s.energy_always && !s.auto_change_weapons && !s.menu_auto_close && s.dialogue == Settings::Dialogue::Both &&
               s.left_hand_mouse && s.controls == Settings::ControlScheme::Modern && !s.save_anywhere,
           "jede der sieben Zeilen hat auf ihren Klick reagiert (Schalter umgelegt, Auswahlen weiter)");
     rig.click(rig.row(3));

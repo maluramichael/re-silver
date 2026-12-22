@@ -38,6 +38,30 @@ void SpriteSet::draw(Surface& s, const Palette& pal, int frame, int x, int y) co
     draw_at_corner(s, pal, frame, x + f.left, y + f.top);
 }
 
+template <class Index>
+void SpriteSet::draw_mapped(Surface& s, const Palette& pal, int frame, int x, int y, Index index) const {
+    if (!valid(frame)) return;
+    const SpriteImage& img = image(frame);
+    const Rect r = bounds(frame, x, y);
+    for (int yy = std::max(0, -r.y); yy < img.image.height && r.y + yy < s.height(); ++yy)
+        for (int xx = std::max(0, -r.x); xx < img.image.width && r.x + xx < s.width(); ++xx) {
+            const size_t i = size_t(yy) * img.image.width + xx;
+            if (!img.opaque[i]) continue;
+            s.pixels()[size_t(r.y + yy) * s.width() + (r.x + xx)] =
+                pal.color(uint8_t(index(int(img.image.pixels[i]), r.x + xx, yy)));
+        }
+}
+
+void SpriteSet::draw_shifted(Surface& s, const Palette& pal, int frame, int x, int y, int shift) const {
+    draw_mapped(s, pal, frame, x, y, [shift](int c, int, int) { return std::clamp(c + shift, 0, 255); });
+}
+
+void SpriteSet::draw_dithered(Surface& s, const Palette& pal, int frame, int x, int y) const {
+    if (!valid(frame)) return;
+    const int height = image(frame).image.height;
+    draw_mapped(s, pal, frame, x, y, [height](int c, int sx, int row) { return ((sx ^ (height - row)) & 1) ? 0 : c; });
+}
+
 void SpriteSet::draw_at_corner(Surface& s, const Palette& pal, int frame, int x, int y) const {
     if (!valid(frame)) return;
     const SpriteImage& img = image(frame);

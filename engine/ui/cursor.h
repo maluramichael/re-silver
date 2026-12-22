@@ -32,6 +32,7 @@ public:
         Exit = 11,
         Attack = 12,
         Look = 13,
+        Hero = 14,
         Chest = 15,
         Take = 16,
         Grab = 17,

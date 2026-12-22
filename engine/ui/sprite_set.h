@@ -40,12 +40,19 @@ public:
     // Zeichnet das Bild mit Anker bei (x, y); ungültige Nummern werden übergangen (Originaldaten zeigen teils
     // auf fehlende Bilder: bigguns.spr, spinall.spr).
     void draw(Surface& s, const Palette& pal, int frame, int x, int y) const;
+    // Like draw, every palette index moved by shift (0 to 255): glow of the magic orbs (exe 0x4d8e50).
+    void draw_shifted(Surface& s, const Palette& pal, int frame, int x, int y, int shift) const;
+    // Like draw, every second pixel black: an item nobody can use right now (exe 0x4d7ba0).
+    void draw_dithered(Surface& s, const Palette& pal, int frame, int x, int y) const;
     // Zeichnet ohne Anker mit der linken oberen Ecke bei (x, y).
     void draw_at_corner(Surface& s, const Palette& pal, int frame, int x, int y) const;
     // Zeichnet nur die linke Spalte bis zur Breite w (Balkenanzeigen, c_panel.spr).
     void draw_clipped(Surface& s, const Palette& pal, int frame, int x, int y, int w) const;
 
 private:
+    template <class Index>  // Index(palette index, screen x, picture row) -> palette index
+    void draw_mapped(Surface& s, const Palette& pal, int frame, int x, int y, Index index) const;
+
     std::string name_;
     std::shared_ptr<std::vector<uint8_t>> file_;  // die Bildsichten in sheet_ zeigen hinein
     SpriteSheet sheet_;

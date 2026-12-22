@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <map>
 
+#include "game/combat.h"
 #include "game/game_session.h"
 #include "game/items_system.h"
 #include "game/story.h"
@@ -119,6 +120,7 @@ void fill_item_view(const GameSession& s, const ItemSystem& items, int current, 
         const ItemInstance* rep = nullptr;
         bool rep_current = false;
         bool equipped = false;
+        bool free = false;  // ein Stück, das kein anderer Held trägt
     };
     std::map<int, Group> groups;
     std::vector<int> order;  // Reihenfolge des ersten Auftretens: deterministisch nach Kennung
@@ -131,6 +133,7 @@ void fill_item_view(const GameSession& s, const ItemSystem& items, int current, 
         const bool mine = it->owner == cur_key;
         if (!g.rep || (mine && !g.rep_current) || (mine && it->equipped)) g.rep = it, g.rep_current = mine;
         if (mine && it->equipped) g.equipped = true;
+        if (mine || !it->equipped) g.free = true;
     }
     std::sort(order.begin(), order.end());  // nach Gegenstandsnummer wie in item_table
 
@@ -144,21 +147,33 @@ void fill_item_view(const GameSession& s, const ItemSystem& items, int current, 
         v.id = g.rep->uid;
         v.icon = icon_of(i);
         v.name_key = i->key;
-        v.count = g.count > 1 || i->kind == ItemKind::Food || i->kind == ItemKind::Potion || i->kind == ItemKind::Vial
-                      ? g.count
-                      : -1;
+        constexpr int kSingle = 0x2000;  // Wurfwaffen und Spezialangriffe: keine Zahl (Exe 0x4f2240)
+        v.count = g.count > 1 && !(i->flags & kSingle) ? g.count : -1;
         v.equipped = g.equipped;
+        v.available = g.free;
         const EquipSlot slot = items.slot_of(type);
-        if (slot == EquipSlot::Orb) v.level = std::max(1, g.rep->level);
+        const bool last_orb = slot == EquipSlot::Orb && i->sub_index % 16 == 7;  // achte Kugel: ohne Stufe und Schüsse
+        if (slot == EquipSlot::Orb) {
+            v.level = last_orb ? 0 : std::max(1, g.rep->level);
+            v.glow = i->raw[23];
+        }
+        // Exe 0x4f28a0: Bild 0x2e hat keine Schusszahl
+        v.shows_shots = i->icon_value != 0x2e && !last_orb && (i->type == 2 || i->type == 11 || i->type == 6);
         if (slot == EquipSlot::Magic || slot == EquipSlot::Special)
             v.charge = std::max(0, std::min(100, g.rep->charge));
         if (slot == EquipSlot::Shield && i->value_a > 0) {
             const int str = g.rep->strength < 0 ? i->value_a : g.rep->strength;
-            v.charge = std::max(0, std::min(100, str * 100 / i->value_a));
+            v.charge = std::max(0, str);
+            v.charge_max = i->value_a;
         }
         if (const char* k = ammo_kind_of(type)) {
             const AmmoKind* ak = items.data().ammo_kind(k);
-            if (ak && ak->max > 0) v.charge = std::max(0, std::min(100, items.ammo(k) * 100 / ak->max));
+            if (ak && ak->max > 0) {
+                v.charge = std::max(0, items.ammo(k));
+                v.charge_max = ak->max;
+            }
+            // Exe 0x511f00: ohne Munition nur noch für den, der sie schon trägt
+            if (items.ammo(k) <= 0 && !g.equipped) v.available = false;
         }
         if (v.icon.valid() && inventory_place(*i, &v.column, &v.slot)) {
             info_of(*i, std::max(1, g.rep->level), v);
@@ -188,6 +203,8 @@ void fill_item_view(const GameSession& s, const ItemSystem& items, int current, 
     // Je Held: Schild (Balken), Kugel (neben dem Porträt), Werte aus der GameDatabase.
     for (size_t h = 0; h < out.heroes.size() && h < keys.size(); ++h) {
         ui::HeroView& hv = out.heroes[h];
+        const Fighter* f = s.combat() ? s.combat()->fighter(s.party()[h].handle) : nullptr;
+        hv.shots = f ? f->auto_shots : -1;
         if (const ItemInstance* sh = items.equipped(keys[h], EquipSlot::Shield)) {
             const ItemInfo* i = items.info(sh->type);
             hv.shield_max = i ? std::max(1, i->value_a) : 1;
