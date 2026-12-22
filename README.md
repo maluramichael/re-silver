@@ -129,6 +129,8 @@ for %f in (intro info out2 outcomp) do ffmpeg -i %f.avi -map 0:v:0 -map 0:a:0 -c
 
 From a source checkout, `pwsh -File tools/convert-videos.ps1 -Game "<your Silver folder>"` does the same and checks every result. The other cutscenes (`.smk`) need no conversion.
 
+With the Russian release ffmpeg prints two lines while converting `intro.avi` (`Mode 0: RLE code F9 is not allowed at the current line` and `Error submitting packet to decoder`). That is expected: one picture of the original file is broken, the copy shows the picture before it instead and is complete.
+
 No compiler is needed: use the setup from the releases page. Every build checks the setup for x86, subsystem and OS version 5.1 and imports that exist on Windows XP SP3 ([tools/xp_check.py](tools/xp_check.py)). That is a static check, the current build has not been run on XP hardware yet.
 
 ## Building

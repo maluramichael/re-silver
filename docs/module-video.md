@@ -140,6 +140,8 @@ pwsh -File tools/convert-videos.ps1 [-Game <spiel>] [-Ffmpeg <ffmpeg.exe>] [-Tar
 4. Erneuter Aufruf: fertige Dateien, die die Prüfung bestehen, werden übersprungen; `-Force` wandelt neu.
 5. `silver.exe -video intro/intro.avi` nimmt die gewandelte Fassung von selbst, wenn sie unter `intro/re-silver/` liegt; ein anderer Ordner braucht `-video-dir <ordner>`. Fehlt sie oder passt sie nicht zum Original (Bildzahl, Maße), läuft die alte Ansicht mit Ton und Fortschrittsbalken.
 
+Russisches `intro.avi` (GOG 1.23): ein Indeo-Bild ist kaputt, ffmpeg meldet `Mode 0: RLE code F9 is not allowed at the current line` und `Error submitting packet to decoder`, wiederholt mit `-fps_mode cfr` das Bild davor und endet mit 0; die Kopie hat alle 10.471 Bilder und 9.505 Tonblöcke (nachgestellt am 22.12.2026 mit ffmpeg 7.1.1 und 9.1, Windows PowerShell 5.1.26100 und PowerShell 7). Windows PowerShell 5.1 brach das Werkzeug vorher bei der ersten dieser Zeilen ab (`NativeCommandError`, halbe `.part`-Datei), sobald die Fehlerausgabe umgeleitet war (`2>&1`): unter `$ErrorActionPreference = "Stop"` wird dort jede Fehlerzeile eines Programms zum Abbruch. Ob das der Fehler des Testers aus GitHub-Issue 2 ist, ist nicht belegt. Die Meldungen des Werkzeugs sind englisch.
+
 Ergebnis auf dem Entwicklungsrechner (alle 4 Filme in wenigen Sekunden, das Intro allein 1,7 s mit 32 Fäden; zweimal gewandelt ergibt dieselbe Datei bis aufs Byte):
 
 | Film | Original | gewandelt |
