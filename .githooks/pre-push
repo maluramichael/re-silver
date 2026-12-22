@@ -24,10 +24,11 @@ if [ ! -f "$rules" ]; then echo "pre-push: $rules fehlt" >&2; exit 1; fi
 refs=$(cat)
 printf '%s\n' "$refs" | sh "$rules" push "$1" || exit 1
 cd "$(git rev-parse --show-toplevel)" || exit 1
-# check.ps1, shots.ps1 and clang-tidy need pwsh and Visual Studio. Elsewhere (macOS, Linux) those steps are skipped,
-# everything else still stops the push: history, removed code, progress, text rules of sauber.py (PLY-5689).
+# check.ps1 and shots.ps1 need pwsh and Visual Studio. Elsewhere (macOS, Linux) tools/check.sh takes the place of
+# check.ps1: format, clang-tidy over the changed .cpp, the native build and its tests with AddressSanitizer, then
+# sauber.py --gate in full. Without a native build (tools/build-mac.sh) only format and text rules (PLY-5823).
 case $(uname -s) in MINGW* | MSYS* | CYGWIN*) windows=1 ;; *) windows=0 ;; esac
-[ $windows = 1 ] || echo "pre-push: not Windows, skipping the steps that need pwsh and Visual Studio (check.ps1, shots.ps1)" >&2
+[ $windows = 1 ] || echo "pre-push: not Windows, tools/check.sh instead of check.ps1, the CI checks the gallery" >&2
 # In a linked worktree git hands the hook GIT_DIR. Everything started below would inherit it, so a git call in
 # another folder (CMake FetchContent in tools/check.ps1) would check out its tag in this repo instead.
 unset $(git rev-parse --local-env-vars)
@@ -45,11 +46,7 @@ fi
 if [ $windows = 1 ] && [ -f tools/shots.ps1 ] && [ -f docs/images/shots.txt ]; then
   pwsh -NoProfile -File tools/shots.ps1 -Check < /dev/null >&2 || { echo "pre-push: Galerie veraltet (pwsh -File tools/shots.ps1)" >&2; exit 1; }
 fi
-if [ $windows = 0 ]; then
-  if [ -f tools/sauber.py ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
-    uv run --no-project python -I tools/sauber.py --gate --only text < /dev/null >&2 || { echo "pre-push: tools/sauber.py --gate --only text: fix the findings above" >&2; exit 1; }
-  fi
-elif [ -f tools/check.ps1 ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
+if [ -f tools/check.ps1 ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
   # Git startet den Hook je Push-Adresse neu (origin mit zwei Push-Adressen): ein sauberer, schon geprüfter Baum läuft
   # nicht zweimal (re-sacredgold f95bd69). Mit uncommitteten Änderungen wird immer geprüft und nichts gemerkt.
   tree=""
@@ -58,9 +55,20 @@ elif [ -f tools/check.ps1 ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
   if [ -n "$tree" ] && [ "$(cat .local/check-passed.txt 2>/dev/null)" = "$tree" ]; then
     echo "pre-push: dieser Stand ist schon geprüft" >&2
   else
-    pwsh -NoProfile -File tools/check.ps1 < /dev/null >&2 || { echo "pre-push: tools/check.ps1 fehlgeschlagen" >&2; exit 1; }
-    if [ -f tools/sauber.py ]; then
-      uv run --no-project python -I tools/sauber.py --gate < /dev/null >&2 || { echo "pre-push: tools/sauber.py --gate: Funde oben abbauen (code/06-aufraeumen.md)" >&2; exit 1; }
+    if [ $windows = 1 ]; then
+      pwsh -NoProfile -File tools/check.ps1 < /dev/null >&2 || { echo "pre-push: tools/check.ps1 fehlgeschlagen" >&2; exit 1; }
+      if [ -f tools/sauber.py ]; then
+        uv run --no-project python -I tools/sauber.py --gate < /dev/null >&2 || { echo "pre-push: tools/sauber.py --gate: Funde oben abbauen (code/06-aufraeumen.md)" >&2; exit 1; }
+      fi
+    else
+      if [ -f tools/check.sh ]; then
+        sh tools/check.sh < /dev/null >&2 || { echo "pre-push: tools/check.sh failed" >&2; exit 1; }
+      fi
+      if [ -f tools/sauber.py ]; then
+        only="--only text"
+        if [ -f tools/check.sh ] && [ -f tools/build-mac.sh ]; then only=""; fi
+        uv run --no-project python -I tools/sauber.py --gate $only < /dev/null >&2 || { echo "pre-push: tools/sauber.py --gate $only: fix the findings above" >&2; exit 1; }
+      fi
     fi
     if [ -n "$tree" ]; then mkdir -p .local && echo "$tree" > .local/check-passed.txt; fi
   fi

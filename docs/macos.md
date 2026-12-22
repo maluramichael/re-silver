@@ -45,3 +45,9 @@ Voller `silver_test` gegen die GOG-Daten auf dem Mac: 0 Fehler, 0 übersprungen 
 - Spielstände und Einstellungen in `~/Library/Application Support` statt neben dem Programm, App-Bundle, Signatur.
 - Gamepad, VSync.
 - Koop mit einem Windows-Rechner: Zeit und Netz sind portabel, ein gemeinsamer Lauf steht aus.
+
+## Checks before a push
+
+On macOS `.githooks/pre-push` runs `tools/check.sh` in place of `tools/check.ps1`: clang-format over all files, clang-tidy with the rules of `.clang-tidy` over the changed `.cpp`, a build with AddressSanitizer and its tests without game data, then `tools/sauber.py --gate`. Findings in code that Windows never compiles are counted in `.sauber-basis-posix.json` (`uv run --no-project python -I tools/sauber.py --only tidy --update` writes it). The tools come through `uvx` in fixed versions. `sh tools/check.sh --fix` formats, `--all` lints every file. A tree that passed is not checked twice.
+
+Only Windows and the CI check for leaks, 32 bit and the files that only the Windows build compiles. clang-tidy is 19.1.0.1 here and 19.1.5 in the CI, and a few checks that misfire on macOS are off (`TIDY_OFF` in the script), so the CI can still find something.

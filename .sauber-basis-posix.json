@@ -1,0 +1,23 @@
+{
+ "app/showcase.cpp|misc-const-correctness": 1,
+ "engine/audio/audio_device_sdl.cpp|cppcoreguidelines-owning-memory": 1,
+ "engine/audio/audio_device_sdl.cpp|modernize-make-unique": 1,
+ "engine/core/file.h|clang-diagnostic-unused-private-field": 2,
+ "engine/core/file_posix.cpp|cppcoreguidelines-pro-type-const-cast": 1,
+ "engine/core/file_posix.cpp|cppcoreguidelines-pro-type-member-init": 5,
+ "engine/core/file_posix.cpp|misc-const-correctness": 1,
+ "engine/game/generators.cpp|readability-function-cognitive-complexity": 4,
+ "engine/platform/args.cpp|cppcoreguidelines-avoid-non-const-global-variables": 3,
+ "engine/platform/clock.cpp|readability-identifier-naming": 1,
+ "engine/platform/os.h|readability-identifier-naming": 2,
+ "engine/platform/window.h|readability-convert-member-functions-to-static": 2,
+ "engine/ui/pie_menu.cpp|cppcoreguidelines-init-variables": 6,
+ "engine/ui/pie_menu.cpp|readability-function-cognitive-complexity": 2,
+ "engine/ui/pie_menu.cpp|readability-function-size": 1,
+ "engine/ui/sprite_set.cpp|readability-function-size": 6,
+ "tests/test_game.cpp|misc-const-correctness": 21,
+ "tests/test_generators.cpp|misc-const-correctness": 4,
+ "tests/test_items.cpp|readability-function-cognitive-complexity": 1,
+ "tests/test_ui.cpp|misc-const-correctness": 40,
+ "tests/test_ui.cpp|readability-function-size": 3
+}
