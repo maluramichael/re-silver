@@ -13,6 +13,8 @@ target_link_libraries(silver_engine PUBLIC anvil::core)
 # anvil::lua: Lua 5.4 und Mod-Manifest für die Mods (engine/mods, docs/modding.md). Nur hier gebaut, wo es gebraucht wird;
 # die Lua-Lizenz (MIT) steht in NOTICE und THIRD_PARTY.md.
 target_link_libraries(silver_engine PRIVATE anvil::lua)
+# Theora decoder for the movies (root CMakeLists.txt). PUBLIC: video/theora_film.h includes its headers.
+target_link_libraries(silver_engine PUBLIC silver_theora)
 if(WIN32)
   # gdi32/user32: Fenster und Bildausgabe per StretchDIBits (engine/platform/window.cpp), auf jedem XP vorhanden.
   target_link_libraries(silver_engine PUBLIC gdi32 user32)

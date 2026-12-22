@@ -46,7 +46,7 @@ Details in [docs/installer.md](docs/installer.md) and [docs/launcher.md](docs/la
 ## Status
 
 <!-- status:start -->
-**Features: 96 of 96 (100 %).** Formats 13/13, Scripts 8/8, Rooms 9/9, Figures 6/6, Combat 15/15, Magic 9/9, Items 7/7, Dialogue 6/6, Interface 6/6, Flow 8/8, Audio 1/1, Video 1/1, Display 4/4, Extras 3/3. As of 2026-12-22 20:30, details in [docs/progress.md](docs/progress.md).
+**Features: 97 of 97 (100 %).** Formats 13/13, Scripts 8/8, Rooms 9/9, Figures 6/6, Combat 15/15, Magic 9/9, Items 7/7, Dialogue 6/6, Interface 6/6, Flow 8/8, Audio 1/1, Video 2/2, Display 4/4, Extras 3/3. As of 2026-12-22 21:34, details in [docs/progress.md](docs/progress.md).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
@@ -57,7 +57,7 @@ The numbers count test cases, not how close the game feels to the original. What
 - **Not done:** nobody has played it through by hand yet. Combat and some script functions still differ from the original.
 - **Not tested on XP hardware:** every build is checked statically for x86, OS version 5.1 and imports that exist on XP SP3 ([tools/xp_check.py](tools/xp_check.py)).
 - **Widescreen:** the interface stays in the 4:3 area in the middle.
-- **Movies:** the four AVI movies need a one-time conversion, see below.
+- **Movies:** without the `.ogv` files of a GOG copy the four AVI movies need a one-time conversion, see below.
 - No multiplayer.
 
 The list of game features is [progress/features.txt](progress/features.txt). More in [docs/architecture.md](docs/architecture.md), [docs/formate.md](docs/formate.md) (file formats, German) and [docs/README.md](docs/README.md) (all docs, German).
@@ -66,16 +66,18 @@ This started in 2018 as a reverse engineering notebook with the goal of an open 
 
 ## Movies
 
-Silver's four AVI movies (`silver\intro\intro.avi`, `info.avi`, `out2.avi`, `outcomp.avi`) use Intel Indeo Video 3.2, which re-silver does not decode. Without conversion they play as sound with a progress bar. To get the picture, convert them once with your own [ffmpeg](https://ffmpeg.org). Run this in the `silver\intro` folder of the game (Command Prompt); your original files stay untouched:
+Nothing to do with a GOG copy: it ships every AVI movie a second time as Theora (`silver\intro\*.ogv`), and re-silver plays the picture from there with [libtheora](https://theora.org/), the sound from the AVI. The other cutscenes (`.smk`) play directly.
+
+The AVI files themselves use Intel Indeo Video 3.2, which re-silver does not decode. A copy without the `.ogv` files (a disc release, not tested) shows a progress bar with sound for these four movies unless you convert them once with your own [ffmpeg](https://ffmpeg.org). Run this in the `silver\intro` folder of the game (Command Prompt); your original files stay untouched:
 
 ```
 mkdir re-silver
 for %f in (intro info out2 outcomp) do ffmpeg -i %f.avi -map 0:v:0 -map 0:a:0 -c:v mjpeg -pix_fmt yuvj420p -q:v 3 -c:a copy -fps_mode cfr -f avi re-silver\%f.avi
 ```
 
-From a source checkout, `pwsh -File tools/convert-videos.ps1 -Game "<your Silver folder>"` does the same and checks every result. The other cutscenes (`.smk`) need no conversion.
+From a source checkout, `pwsh -File tools/convert-videos.ps1 -Game "<your Silver folder>"` does the same and checks every result.
 
-With the Russian release ffmpeg prints two lines while converting `intro.avi` (`Mode 0: RLE code F9 is not allowed at the current line` and `Error submitting packet to decoder`). That is expected: one picture of the original file is broken, the copy shows the picture before it instead and is complete.
+This is in the current `master`, release 0.13.3 still needs the conversion.
 
 ## Building
 

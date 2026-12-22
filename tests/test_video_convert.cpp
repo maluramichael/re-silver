@@ -19,6 +19,7 @@
 #include "video/avi.h"
 #include "video/converted_video.h"
 #include "video/jpeg.h"
+#include "video/theora_film.h"
 #include "video/video_audio.h"
 
 using namespace silver;
@@ -451,6 +452,31 @@ const Reference kReference[] = {
 
 }  // namespace
 
+namespace {
+
+// Largest deviation of the 4 x 2 field means of a picture from the reference of the Indeo original.
+void check_reference(FilmPicture& film, const Reference& r, const char* source) {
+    const std::vector<uint32_t>& px = film.frame(r.frame);
+    const int fw = film.width() / 4, fh = film.height() / 2;
+    int worst = 0;
+    for (int f = 0; f < 8; ++f) {
+        const int x0 = (f % 4) * fw, y0 = (f / 4) * fh;
+        double s[3] = {};
+        for (int y = y0; y < y0 + fh; ++y)
+            for (int x = x0; x < x0 + fw; ++x) {
+                const uint32_t p = px[size_t(y) * size_t(film.width()) + size_t(x)];
+                s[0] += px_r(p), s[1] += px_g(p), s[2] += px_b(p);
+            }
+        for (int c = 0; c < 3; ++c)
+            worst = std::max(worst, std::abs(int(std::floor(s[c] / (fw * fh) + 0.5)) - int(r.mean[f][c])));
+    }
+    check(worst <= 4, std::string(r.name) + " Bild " + std::to_string(r.frame) + " (" + source +
+                          "): Feldmittel wie das Indeo-Original, größte Abweichung " + std::to_string(worst) +
+                          " (höchstens 4)");
+}
+
+}  // namespace
+
 SILVER_TEST(video_convert_reference) {
     GameData data(game_dir);
     for (const Reference& r : kReference) {
@@ -461,24 +487,66 @@ SILVER_TEST(video_convert_reference) {
         }
         MappedFile file(conv);
         MjpegAvi m(file.view());
-        const std::vector<uint32_t>& px = m.frame(r.frame);
-        const int fw = m.width() / 4, fh = m.height() / 2;
-        int worst = 0;
-        for (int f = 0; f < 8; ++f) {
-            const int x0 = (f % 4) * fw, y0 = (f / 4) * fh;
-            double s[3] = {};
-            for (int y = y0; y < y0 + fh; ++y)
-                for (int x = x0; x < x0 + fw; ++x) {
-                    const uint32_t p = px[size_t(y) * size_t(m.width()) + size_t(x)];
-                    s[0] += px_r(p), s[1] += px_g(p), s[2] += px_b(p);
-                }
-            for (int c = 0; c < 3; ++c)
-                worst = std::max(worst, std::abs(int(std::floor(s[c] / (fw * fh) + 0.5)) - int(r.mean[f][c])));
-        }
-        check(worst <= 4, std::string(r.name) + " Bild " + std::to_string(r.frame) +
-                              ": Feldmittel wie das Indeo-Original, größte Abweichung " + std::to_string(worst) +
-                              " (höchstens 4)");
+        check_reference(m, r, "MJPEG");
     }
+}
+
+// The .ogv of the GOG releases: fits its AVI and shows the same picture. Reference values are those of the German
+// release, other languages have other pictures at these frame numbers.
+SILVER_TEST_DATA(video_theora_files) {
+    GameData data(game_dir);
+    for (const ConvertedFilm& f : kFilms) {
+        const std::string ogv = data.path(std::string("intro/") + f.name + ".ogv");
+        if (!file_exists(ogv)) {
+            std::printf("     übersprungen: %s fehlt (keine GOG-Fassung)\n", ogv.c_str());
+            continue;
+        }
+        MappedFile file(ogv), orig_file(data.path(std::string("intro/") + f.name + ".avi"));
+        const size_t orig = parse_avi(orig_file.view()).streams[0].chunks.size();
+        TheoraFilm film(file.view());
+        check(film.width() == f.width && film.height() == f.height && film.frames_per_second() == 25.0 &&
+                  film.frame_count() == orig,
+              std::string(f.name) + ".ogv: " + std::to_string(film.width()) + "x" + std::to_string(film.height()) +
+                  ", " + std::to_string(film.frame_count()) + " Bilder zu " + std::to_string(orig) + " im AVI");
+        if (orig != f.frames) continue;  // not the German release
+        for (const Reference& r : kReference)
+            if (std::string(r.name) == f.name) check_reference(film, r, "Theora");
+    }
+}
+
+// Our own clip, 3 pictures of 36 x 20 (the coded frame is 48 x 32): red, green, blue. Made with
+// ffmpeg -f lavfi -i color=red:s=36x20:r=25:d=0.04 -f lavfi -i color=lime:s=36x20:r=25:d=0.04
+// -f lavfi -i color=blue:s=36x20:r=25:d=0.04 -filter_complex concat=n=3 -pix_fmt yuv420p -c:v libtheora -q:v 10
+SILVER_TEST(video_theora_clip) {
+    const std::vector<uint8_t> bytes = read_file(path_join(SILVER_SOURCE_DIR, "tests/data/three_colors.ogv"));
+    TheoraFilm film({bytes.data(), bytes.size()});
+    check(film.width() == 36 && film.height() == 20 && film.frame_count() == 3 && film.frames_per_second() == 25.0,
+          "Theora: 36x20, 3 Bilder, 25/s");
+    // Channel that is on in every corner of the picture, the two others off (video range, rounding up to 3).
+    auto is = [&](size_t i, int channel) {
+        const std::vector<uint32_t>& px = film.frame(i);
+        bool ok = px.size() == 36 * 20;
+        for (size_t at : {size_t(0), size_t(35), size_t(36 * 19), size_t(36 * 20 - 1)}) {
+            const int c[3] = {px_r(px[at]), px_g(px[at]), px_b(px[at])};
+            for (int k = 0; k < 3; ++k) ok = ok && (k == channel ? c[k] >= 252 : c[k] <= 3);
+        }
+        return ok;
+    };
+    check(is(0, 0) && is(1, 1) && is(2, 2), "Theora: rot, grün, blau");
+    check(is(99, 2), "Theora: hinter dem Ende das letzte Bild");
+    check(is(0, 0) && is(1, 1), "Theora: zurück an den Anfang und wieder vor");
+
+    auto throws = [](const std::vector<uint8_t>& v) {
+        try {
+            TheoraFilm broken({v.data(), v.size()});
+        } catch (const std::exception&) {
+            return true;
+        }
+        return false;
+    };
+    check(throws(std::vector<uint8_t>(100, 0x55)), "Theora: keine Ogg-Datei abgelehnt");
+    check(throws(std::vector<uint8_t>(bytes.begin(), bytes.begin() + 100)),
+          "Theora: abgeschnittene Kopfdaten abgelehnt");
 }
 
 SILVER_TEST(video_audio_bridge) {

@@ -45,7 +45,7 @@ A module includes only modules in lower rows, and today only these:
 | `ui` | core, assets, gfx | Fonts, widgets, HUD, menus, canvas adapter for the internal menu (`menu_canvas.h`), inventory, dialog box, world map, credits screen (its text is read from the installed `silver.exe` at run time) | `ui_assets.h`, `ui_input.h`, `ui_state.h` |
 | `audio` | core, assets, platform | WAV decoding, software mixer, DirectSound device, sound table | `audio_device.h`, `mixer.h` |
 | `scene` | core, assets, gfx, gamedata, ui | Pre-rendered room plus 3D figures, occlusion, shadows, effects | `room_scene.h` |
-| `video` | core, assets, audio | Smacker, AVI and Motion JPEG decoding, movie audio and clock | `smacker.h`, `converted_video.h` |
+| `video` | core, assets, audio | Smacker, AVI, Theora and Motion JPEG decoding, movie audio and clock | `smacker.h`, `converted_video.h` |
 | `mods` | core, assets, game | Mods (`docs/modding.md`): mod folders, `load_order.txt`, `mod.ini` and the file overlay (`mod_set.h`), one Lua machine per mod with the Lua API and events (`mod_scripts.h`, `mod_api.h`), and the glue to a running session (`session_mods.h`). Only here is Lua linked (`anvil::lua`: Lua 5.4 and the manifest reader) | `mod_set.h`, `session_mods.h` |
 | `game` | core, assets, script, world, gamedata, ui, audio, scene, video | Game state and simulation, script API, savegames, settings, the internal in-game menu (F10: table in `settings_menu.h`, keys and state in `internal_menu.h`), game sound, input scripts, autopilot, playthrough route driver | `game_session.h`, `command.h`, `sinks.h` |
 

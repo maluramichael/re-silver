@@ -1,7 +1,7 @@
 # Silver-Engine für Windows XP. Bauen: pwsh -File tools/build.ps1
 # Visual Studio 2022 mit Toolset v141_xp (C++17, Windows SDK 7.1A, XP SP3 als Mindestversion), Aufbau wie re-gruntz.
 cmake_minimum_required(VERSION 3.20)
-project(silver LANGUAGES CXX)
+project(silver LANGUAGES C CXX)
 
 # Windows: nur mit dem XP-Toolset (tools/build.ps1). Die Prüf-Builds von tools/check.ps1 (RE_CHECK, Ninja mit v143,
 # 32 Bit) sind ausgenommen. macOS (Apple Silicon) baut nativ mit clang und SDL2 (tools/build-mac.sh, docs/macos.md).
@@ -39,6 +39,20 @@ if(NOT WIN32)
   set(ANVIL_SDL ON)
 endif()
 FetchContent_MakeAvailable(anvil)
+
+# Theora decoder for the .ogv movies the GOG releases ship (engine/video/theora_film.h). Only the decoder sources of
+# libtheora 1.2.0 and the page/packet layer of libogg 1.3.6 (both BSD-3-Clause, NOTICE), pinned to the release
+# commits; their own build files are not used (SOURCE_SUBDIR names a folder that does not exist).
+FetchContent_Declare(ogg GIT_REPOSITORY https://github.com/xiph/ogg.git
+  GIT_TAG be05b13e98b048f0b5a0f5fa8ce514d56db5f822 SOURCE_SUBDIR no-cmake)
+FetchContent_Declare(theora GIT_REPOSITORY https://github.com/xiph/theora.git
+  GIT_TAG 8e4808736e9c181b971306cc3f05df9e61354004 SOURCE_SUBDIR no-cmake)
+FetchContent_MakeAvailable(ogg theora)
+set(THEORA_DECODER_SOURCES bitpack decinfo decode dequant fragment huffdec idct info internal quant state)
+list(TRANSFORM THEORA_DECODER_SOURCES PREPEND ${theora_SOURCE_DIR}/lib/)
+list(TRANSFORM THEORA_DECODER_SOURCES APPEND .c)
+add_library(silver_theora STATIC ${ogg_SOURCE_DIR}/src/framing.c ${THEORA_DECODER_SOURCES})
+target_include_directories(silver_theora SYSTEM PUBLIC ${ogg_SOURCE_DIR}/include ${theora_SOURCE_DIR}/include)
 
 # Warnungen nur für den eigenen Code (add_compile_options gilt für alles, was danach angelegt wird).
 if(MSVC)

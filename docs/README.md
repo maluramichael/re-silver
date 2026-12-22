@@ -38,7 +38,7 @@ Eine Zeile je Datei. Suchen: `grep -rn <begriff> docs/`. Die Doku ist deutsch, `
 | `module-spieldaten.md` | Figurenwerte, Animationstabellen, Gegenstände, Zauber, Gegner, Regeln |
 | `module-szene.md` | Figuren im Raum: Projektion, Maßstab, Verdeckung, Schatten, Waffen |
 | `module-ton.md` | WAV, Mischer, DirectSound, Tontabellen, Musik und Sprache |
-| `module-video.md` | Smacker, AVI, gewandelte Filme, Raumanimationen |
+| `module-video.md` | Smacker, AVI, Theora der GOG-Fassung, gewandelte Filme, Raumanimationen |
 | `module-vm.md` | Skript-Interpreter: Werte, Variablen, Warten, Ausdrücke |
 | `vm/funktionen-figur.md` | Skriptfunktionen zu Figuren mit Argumenten |
 | `vm/funktionen-welt.md` | Skriptfunktionen zu Raum, Gegenstand, Kampf, Ton, Kamera, Dialog, Sonstiges |

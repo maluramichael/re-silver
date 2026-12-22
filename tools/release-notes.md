@@ -13,7 +13,7 @@ This release shows re-silver's own texts in English for every non-German copy of
 
 The game is playable from the company logo to the credits. An automated run finishes the main story with the German, English and Russian GOG releases 1.23; nobody has played it through by hand yet, and combat and some script functions still differ from the original.
 
-- The intro and outro movies (AVI, Indeo 3) show a placeholder with sound unless you convert them once with your own ffmpeg ([how](https://github.com/maluramichael/re-silver#movies)). Press Esc, Space, Enter or click to skip any movie. Other cutscenes play normally. With the Russian release ffmpeg reports `RLE code F9 is not allowed` and `Error submitting packet to decoder` for `intro.avi`: that is expected, one picture of the original is broken and the converted movie is complete.
+- Movies play without any conversion with the GOG releases. Press Esc, Space, Enter or click to skip any movie.
 - The picture is drawn in software and scaled to your window. Widescreen is 16:9 and 16:10 only, and the interface stays in the 640x480 area instead of moving to the screen edges. The new resolution setting was tested with windows up to 2560x1440; a real mode switch in exclusive fullscreen has not been tried with it.
 - No multiplayer.
 

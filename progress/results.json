@@ -343,6 +343,8 @@
   "video_convert_path",
   "video_convert_reference",
   "video_game_flow_sound",
+  "video_theora_clip",
+  "video_theora_files",
   "viewport_fit",
   "viewport_mouse_pixel_centre",
   "viewport_present",

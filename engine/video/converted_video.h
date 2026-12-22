@@ -22,8 +22,20 @@ class GameData;
 // <spiel>/silver/intro/re-silver/intro.avi, sonst <dir>/intro.avi. Prüft nicht, ob die Datei da ist.
 std::string converted_video_path(const GameData& data, const std::string& rel, const std::string& dir = "");
 
+// Picture source of a movie that the view can play: a converted AVI (MjpegAvi) or the .ogv of the GOG releases
+// (video/theora_film.h). Sound does not come from here.
+class FilmPicture {
+public:
+    virtual ~FilmPicture() = default;
+    virtual int width() const = 0;
+    virtual int height() const = 0;
+    virtual size_t frame_count() const = 0;
+    // Picture i (0x00RRGGBB, width x height), past the end the last one. Valid until the next call.
+    virtual const std::vector<uint32_t>& frame(size_t i) = 0;
+};
+
 // Bildzugriff auf eine gewandelte AVI. Jedes Bild ist ein eigenes JPEG, Sprünge kosten also nichts.
-class MjpegAvi {
+class MjpegAvi : public FilmPicture {
 public:
     // Wirft, wenn die Datei keine AVI ist oder ihr erster Videostrom nicht MJPG ist.
     explicit MjpegAvi(ByteView file);
@@ -32,14 +44,14 @@ public:
     const AviStream& video() const { return avi_.streams[size_t(video_)]; }
     int video_stream() const { return video_; }
     int audio_stream() const { return audio_; }  // -1: kein Ton
-    size_t frame_count() const { return video().chunks.size(); }
+    size_t frame_count() const override { return video().chunks.size(); }
     double frames_per_second() const { return video().frames_per_second(); }
-    int width() const { return int(avi_.header.width); }
-    int height() const { return int(avi_.header.height); }
+    int width() const override { return int(avi_.header.width); }
+    int height() const override { return int(avi_.header.height); }
 
     // Bild i (0x00RRGGBB, width x height). Ein leerer Block (AVI: Bild fällt aus) zeigt das letzte Bild davor.
     // Die Rückgabe gilt bis zum nächsten Aufruf.
-    const std::vector<uint32_t>& frame(size_t i);
+    const std::vector<uint32_t>& frame(size_t i) override;
     const JpegDecoder& decoder() const { return jpeg_; }
 
 private:
