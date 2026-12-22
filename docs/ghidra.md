@@ -17,11 +17,27 @@ Der erste Lauf importiert `silver.exe` und analysiert sie (ein paar Minuten), br
 | | |
 |---|---|
 | Programm | `silver.exe`, GOG 1.23 deutsch (Build 22789), SHA-256 `0fa0b60761dbb0ed7aa1c6e500f6b297c963e3dc0c256cff012d5f662ae3d507`, Basisadresse `0x400000` |
-| Funktionen | 4304 gefunden, 664 von uns benannt |
+| Funktionen | 4304 gefunden, 1130 von uns benannt (664 bei der Einrichtung, 457 aus dem Dekompilat mit SIL-5713, der Rest aus einzelnen Karten) |
 | Herkunft der Namen | 110 aus den Fehlertexten der Exe (Originalnamen), 304 aus der Skriptfunktionstabelle, der Rest aus KI-, Modul- und Opcodetabellen und den Adressen in diesem Repo |
 | Daten | 160 Beschriftungen, darunter die 102 globalen Spielvariablen |
 
 Andere Spieldateien mit Spielcode gibt es nicht: `sdl2.dll` ist SDL2, `unins000.exe` der Deinstaller.
+
+## Namen aus dem Dekompilat (SIL-5713)
+
+Jeder dieser Namen hat eine zitierte Codestelle als Beleg, Vermutetes steht im Kommentar hinter `assumption:`. Verfahren und Skripte liegen im Ghidra-Repo unter `notes/naming/`. Gute Einstiege, wenn eine Karte wissen will, wie das Original etwas macht:
+
+| Thema | Funktion |
+|---|---|
+| Aufgabenliste je Takt (Figur, Handler, Takt) | `Tasks::insert_message` `0x4e72a0`, `Tasks::set_current_handler` `0x4e6c70`, `Tasks::run_due_entries` `0x4e6eb0` |
+| Trefferwurf im Nahkampf | `Combat::hit_chance_roll` `0x4966e0`, `Combat::resolve_parry` `0x4883c0` |
+| Angriffsrunde (16 Plätze) | `Combat::attack_round_add` `0x4724f0`, `Combat::start_attack_or_walk` `0x482790` |
+| Gegnergeneratoren | `Generators::create_enemy_generator` `0x4c7490`, `Generators::spawn_enemy_walk` `0x4c7090` |
+| Wegsuche | `load_findpath_graph` `0x4b49d0`, `Path::init_search_state` `0x4b4200`, `Path::findpath_expand` `0x4b13a0` |
+| Spielstand | `Save::read_game_file` `0x500a10`, `Save::restore_level_state` `0x501240` |
+| Partikel | `Particles::create_system` `0x4ecad0`, `Particles::maintain_system` `0x4efcf0` |
+
+Rund 480 Einträge ohne Aufrufer sind Sprungziele von `switch`, keine eigenen Funktionen: sie bekommen nur einen Kommentar.
 
 ## Was dabei herauskam
 
