@@ -23,7 +23,7 @@ constexpr int kBrightnessStep = 5;
 constexpr Entry kEntries[] = {
     {"energy_always", "Game", Kind::Toggle, "options", "energy_bar_always", 1},
     {"auto_weapon", "Game", Kind::Toggle, "options", "auto_weapon_change", 1},
-    {"menu_auto_close", "Game", Kind::Toggle, "options", "menu_auto_close", 0},
+    {"menu_auto_close", "Game", Kind::Toggle, "options", "menu_auto_close", 1},
     {"dialogue", "Game", Kind::Choice, "options", "dialogue", 1, 0, 2, 1, kDialogueNames},
     {"left_hand_mouse", "Game", Kind::Toggle, "options", "left_handed_mouse", 0},
     {"control_scheme", "Game", Kind::Choice, "controls", "controls", 0, 0, 1, 1, kControlNames},
