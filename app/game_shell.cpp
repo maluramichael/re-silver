@@ -53,6 +53,22 @@ namespace silver {
 using namespace silver::game;
 using State = ShellFlow::State;
 
+// Ohne -data: neben der Exe, sonst launcher.ini oder GOG (setup/game_check.h, Karte 4030). macOS: neben dem Programm.
+std::string default_data_dir() {
+#ifdef _WIN32
+    std::string exe = exe_directory();
+    wchar_t wide[MAX_PATH] = {};
+    MultiByteToWideChar(CP_ACP, 0, exe.c_str(), -1, wide, MAX_PATH);
+    const std::wstring dir = setup::pick_game_dir(wide, setup::find_gog_dir());
+    if (dir == wide) return exe;
+    char narrow[MAX_PATH] = {};
+    WideCharToMultiByte(CP_ACP, 0, dir.c_str(), -1, narrow, MAX_PATH, nullptr, nullptr);
+    return narrow;
+#else
+    return exe_directory();
+#endif
+}
+
 namespace {
 
 struct Options {
@@ -87,22 +103,6 @@ struct Options {
     std::string res;       // -res WxH: überschreibt "width" und "height"
     int sharp = 0;         // -sharp 2..4|auto: überschreibt "scharf" aus silver.ini (Szene in Ausgabeauflösung)
 };
-
-// Ohne -data: neben der Exe, sonst launcher.ini oder GOG (setup/game_check.h, Karte 4030). macOS: neben dem Programm.
-std::string default_data_dir() {
-#ifdef _WIN32
-    std::string exe = exe_directory();
-    wchar_t wide[MAX_PATH] = {};
-    MultiByteToWideChar(CP_ACP, 0, exe.c_str(), -1, wide, MAX_PATH);
-    const std::wstring dir = setup::pick_game_dir(wide, setup::find_gog_dir());
-    if (dir == wide) return exe;
-    char narrow[MAX_PATH] = {};
-    WideCharToMultiByte(CP_ACP, 0, dir.c_str(), -1, narrow, MAX_PATH, nullptr, nullptr);
-    return narrow;
-#else
-    return exe_directory();
-#endif
-}
 
 Options parse_options() {
     Options o;
@@ -257,6 +257,11 @@ std::vector<ui::SaveSlotView> slot_views(const SaveStore& store, const ui::UiStr
     return out;
 }
 
+// Meldung der Speichern- und Laden-Seite: deutsch die der Ausnahme, sonst ein englischer Satz (Einzelheit im Log).
+std::string failure_message(const ui::UiAssets& assets, ui::Own own, const std::exception& e) {
+    return assets.lang() == ui::Lang::German ? std::string(e.what()) : assets.own(own);
+}
+
 void apply_brightness(const Surface& in, Surface& out, const unsigned char lut[256], bool identity) {
     const uint32_t* s = in.pixels();
     uint32_t* d = out.pixels();
@@ -349,10 +354,10 @@ int run_game() {
 
     ui::UiAssets assets(data);
     ui::MainMenu menu(assets);
-    menu.set_key_rows(menu_key_rows());
+    menu.set_key_rows(menu_key_rows(assets.lang()));
     menu.set_settings(to_menu(settings));
     ui::MainMenu options(assets);  // Optionen im Spiel: dieselben Seiten über dem Spiel
-    options.set_key_rows(menu_key_rows());
+    options.set_key_rows(menu_key_rows(assets.lang()));
     options.set_show_title(false);
     ui::GameMenu game_menu(assets);
     ui::SaveLoadPage page(assets);
@@ -597,7 +602,7 @@ int run_game() {
                         log_line("Laden: %s", e.what());
                         flow.load_failed();
                         open_page(ui::SaveLoadPage::Mode::Load);
-                        page.set_message(e.what());
+                        page.set_message(failure_message(assets, ui::Own::LoadFailed, e));
                     }
                     break;
                 case ShellFlow::Request::Kind::EndGame:
@@ -842,7 +847,7 @@ int run_game() {
                                 game_menu.open(ui::GameMenu::Mode::Pause, flow.save_allowed());
                         } catch (const std::exception& e) {
                             log_line("Speichern: %s", e.what());
-                            page.set_message(e.what());
+                            page.set_message(failure_message(assets, ui::Own::SaveFailed, e));
                         }
                     }
                     break;

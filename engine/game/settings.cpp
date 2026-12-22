@@ -454,14 +454,14 @@ void from_menu(Settings& s, const ui::MenuSettings& m) {
     s.speech_volume = std::max(0, std::min(100, m.speech_volume));
 }
 
-ui::KeyRows menu_key_rows() {
+ui::KeyRows menu_key_rows(ui::Lang lang) {
     ui::KeyRows r;
     const KeyBindings defaults;
     for (int i = 0; i < kKeyActionCount; ++i) {
-        r.labels.push_back(action_label(KeyAction(i)));
+        r.labels.push_back(action_label(KeyAction(i), lang));
         r.defaults.push_back(defaults.vk[i]);
     }
-    r.name = [](int vk) { return binding_key_name(vk); };
+    r.name = [lang](int vk) { return ui::latin(lang, binding_key_name(vk)); };
     r.bindable = [](int vk) { return bindable_key(vk); };
     return r;
 }

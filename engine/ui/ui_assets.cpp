@@ -24,7 +24,7 @@ std::string UiStrings::get(const std::string& key) const {
     return it == texts_.end() ? key : it->second;
 }
 
-UiAssets::UiAssets(const GameData& data) : data_(data) {
+UiAssets::UiAssets(const GameData& data) : data_(data), lang_(game_language(data)) {
     std::vector<uint8_t> pal = read_file(data.fixed_palette());
     fixed_ = parse_palette({pal.data(), pal.size()});
     std::string opt = data.root_path("options.pal");
@@ -46,7 +46,10 @@ const SpriteSet& UiAssets::sprites(const std::string& name) const {
 
 const Font& UiAssets::font(const std::string& name) const {
     std::unique_ptr<Font>& f = fonts_[name];
-    if (!f) f.reset(new Font(Font::for_sheet(sprites(name))));
+    if (!f) {
+        f.reset(new Font(Font::for_sheet(sprites(name))));
+        if (lang_ == Lang::Russian) f->add_latin_uv();
+    }
     return *f;
 }
 

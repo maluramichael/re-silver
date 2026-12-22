@@ -6,12 +6,22 @@
 #include <cstring>
 
 #include "gfx/surface.h"
+#include "ui/own_text.h"
 
 namespace silver::ui {
 namespace {
 
 // sysfont2.spr: Reihenfolge der 72 Bilder (belegt durch Ansicht, Bildbeleg ui-font-sysfont2.bmp).
 const char kSysfont2Chars[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789?!&(),.:;-";
+
+// Erste belegte Zeile und die Zeile hinter der letzten.
+std::pair<int, int> opaque_rows(const SpriteImage& img) {
+    int top = img.image.height, end = 0;
+    for (int y = 0; y < img.image.height; ++y)
+        for (int x = 0; x < img.image.width; ++x)
+            if (img.opaque[size_t(y) * img.image.width + x]) top = std::min(top, y), end = y + 1;
+    return {top, end};
+}
 
 std::string lower_file_name(const std::string& name) {
     std::string n = name;
@@ -83,7 +93,48 @@ int Font::glyph(uint8_t c, int variant) const {
     return g;
 }
 
+void Font::add_latin_uv() {
+    const int n = glyph('n'), v = glyph('V');
+    if (charset_ != Charset::Direct || n < 0 || v < 0) return;  // smalfont hat keine Kleinbuchstaben
+    // Die Bilder haben leere Zeilen über und unter dem Buchstaben: gedreht und verkleinert wird nur der belegte Teil,
+    // sonst rutscht u über die Zeile.
+    const SpriteImage& low = sheet_.image(n);
+    const SpriteImage& big = sheet_.image(v);
+    const auto [low_top, low_end] = opaque_rows(low);
+    const auto [big_top, big_end] = opaque_rows(big);
+    const SpriteFrame& nf = sheet_.frame(n);
+    Made u;
+    u.code = kLatinU, u.left = nf.left, u.top = nf.top;
+    u.image = low;
+    const int stride = low.image.width;
+    std::reverse(u.image.image.pixels.begin() + low_top * stride, u.image.image.pixels.begin() + low_end * stride);
+    std::reverse(u.image.opaque.begin() + low_top * stride, u.image.opaque.begin() + low_end * stride);
+
+    const int h = low_end - low_top, big_h = big_end - big_top;
+    Made small;
+    small.code = kLatinV, small.left = sheet_.frame(v).left, small.top = nf.top + low_top;
+    small.image.image.height = h;
+    small.image.image.width = std::max(1, (big.image.width * h + big_h / 2) / big_h);
+    const int w = small.image.image.width;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            // Mitte des Zielpunkts im großen Bild
+            const size_t from = size_t(big_top + (2 * y + 1) * big_h / (2 * h)) * big.image.width +
+                                size_t((2 * x + 1) * big.image.width / (2 * w));
+            small.image.image.pixels.push_back(big.image.pixels[from]);
+            small.image.opaque.push_back(big.opaque[from]);
+        }
+    made_ = {std::move(u), std::move(small)};
+}
+
+const Font::Made* Font::made(uint8_t c) const {
+    for (const Made& m : made_)
+        if (m.code == c) return &m;
+    return nullptr;
+}
+
 int Font::advance(uint8_t c) const {
+    if (const Made* m = made(c)) return std::max(0, m->left + m->image.image.width + spacing_);
     int g = glyph(c);
     if (c == ' ' && (g < 0 || space_width_ > 0)) return space_width_ > 0 ? space_width_ : 6;
     if (g < 0) return space_width_ > 0 ? space_width_ : 6;
@@ -107,7 +158,9 @@ int Font::draw(Surface& s, const Palette& pal, int x, int y, const std::string& 
     for (char ch : text) {
         uint8_t c = uint8_t(ch);
         if (c < 32) continue;
-        int g = glyph(c, variant);
+        const Made* m = made(c);
+        int g = m ? -1 : glyph(c, variant);
+        if (m) s.blit(m->image.image, pal, pen + m->left, baseline + m->top, m->image.opaque.data());
         if (g >= 0 && c != ' ') sheet_.draw(s, pal, g, pen, baseline);
         pen += advance(c);
     }

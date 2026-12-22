@@ -13,6 +13,7 @@ Lokales (Rechner, Pfade, Board, Testrechner, gemeinsames Handbuch) steht in `CLA
 - Fremden Code nur lesen, nichts kopieren (silvie ist GPL-3.0, silver-sct ohne Lizenz). Formatwissen sauber nachbauen, Herkunft im Code-Kommentar oder in `docs/` nennen. Nichts aus fremden Klonen ausführen (silver-sct enthält Exes).
 - Belegt (an echten Dateien geprüft, steht im Test) und vermutet immer trennen.
 - Python nur über `uv run --no-project python -I`.
+- Eigene sichtbare Texte nur über `engine/ui/own_text.cpp` (deutsch und englisch, Sprache aus `silver/language`); Tests `own_text_*`, Beleg `docs/module-oberflaeche.md`.
 - silver.exe, Launcher und Setup nie direkt starten, auch nicht zum Ausprobieren im Terminal: immer über `tools/hidden.py`. Neue Fenster, Meldungen und Dialoge nur über `engine/platform/quiet.h` (Test `quiet_windows_and_starts`).
 
 ## Pfade

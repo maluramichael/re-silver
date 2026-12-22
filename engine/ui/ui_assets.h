@@ -6,6 +6,7 @@
 #include "assets/dialog.h"
 #include "assets/image.h"
 #include "ui/font.h"
+#include "ui/own_text.h"
 #include "ui/sprite_set.h"
 
 namespace silver {
@@ -45,12 +46,16 @@ public:
     // Palette für Text in einer Sprecherfarbe (zwischengespeichert).
     const Palette& text_palette(TextColor c) const;
     const UiStrings& strings() const { return strings_; }
+    // Sprache der Fassung und eigene Texte dazu (ui/own_text.h).
+    Lang lang() const { return lang_; }
+    std::string own(Own id) const { return own_text(id, lang_); }
 
 private:
     const GameData& data_;
     Palette fixed_;
     Palette options_;
     UiStrings strings_;
+    Lang lang_ = Lang::German;
     mutable std::map<std::string, std::unique_ptr<SpriteSet>> sprites_;
     mutable std::map<std::string, std::unique_ptr<Font>> fonts_;
     mutable std::map<int, std::unique_ptr<Palette>> text_palettes_;

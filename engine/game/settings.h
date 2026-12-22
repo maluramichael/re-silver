@@ -103,7 +103,7 @@ std::string default_settings_path();  // <exe>/silver.ini
 // Abgleich mit dem Optionsmenü (ui::MainMenu).
 ui::MenuSettings to_menu(const Settings& s);
 // Seite "Tastatur konfigurieren" des Optionsmenüs: Aktionen, Vorgaben, Tastennamen (Karte #3386).
-ui::KeyRows menu_key_rows();
+ui::KeyRows menu_key_rows(ui::Lang lang);
 void from_menu(Settings& s, const ui::MenuSettings& m);
 
 // Lautstärke 0..100 als Faktor. Quadratisch (eigene Wahl): ein Schieber in der Mitte klingt etwa halb so laut.

@@ -2,6 +2,8 @@
 #include <string>
 #include <vector>
 
+#include "ui/own_text.h"
+
 namespace silver::game {
 
 // Tasten der Steuerung, die der Spieler belegen kann (Karte #3386, Optionen > Tastatur konfigurieren).
@@ -55,9 +57,9 @@ struct KeyBindings {
     void assign(KeyAction a, int key);
 };
 
-// Beschriftung der Aktion im Menü (deutsch, eigene Wahl) und Schlüssel in silver.ini ("key_<name>", bis 0.12.2
-// "taste_<name>").
-std::string action_label(KeyAction a);
+// Beschriftung der Aktion im Menü (eigene Wahl, deutsch oder englisch) und Schlüssel in silver.ini ("key_<name>", bis
+// 0.12.2 "taste_<name>").
+std::string action_label(KeyAction a, ui::Lang lang);
 std::string action_ini_name(KeyAction a);
 std::string action_old_ini_name(KeyAction a);
 // Name einer Taste: Buchstaben, Ziffern, F1 bis F12, Leertaste, Pfeile, Tab usw. Leer, wenn die Taste keinen Namen hat.

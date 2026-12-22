@@ -44,6 +44,12 @@ Lage (vermutet): Anker eines Zeichens ist der Stift auf der Grundlinie, gezeichn
 
 Steuerzeichen: `\f` teilt Seiten, `\r` bricht die Zeile (vermutet nach dem Inhalt: `\f` steht zwischen Sätzen, `\r` mitten im Satz). Danach wird an Leerzeichen umbrochen, überlange Wörter hart geteilt. Im Test passen alle 5.200 Zeilen (3.193 Seiten) aller Antworten in die Breite des Dialogfelds.
 
+### Eigene Texte und Sprache der Fassung (`ui/own_text`)
+
+Alle Texte, die re-silver selbst zeichnet oder meldet und die nicht aus den Spieldaten kommen, stehen in `engine/ui/own_text.cpp` (Tastennamen der Aktionen in `engine/game/key_bindings.cpp`), je deutsch und englisch. Die Sprache kommt aus `silver/language` (belegt an den GOG-Fassungen 1.23: `German`, `English`, `Russian`, 22.12.2026): `German` zeigt Deutsch, alles andere Englisch, ohne Datei gilt Deutsch. Das interne Menü (F10) und der Launcher sind immer englisch. Die technische Einzelheit in der Fehlermeldung (Text der Ausnahme) bleibt deutsch. Test `own_text_no_literals`: kein deutscher oder nackter Text in den Zeichenaufrufen an der Tabelle vorbei, `own_text_english`: jeder Eintrag hat beide Fassungen.
+
+Die russischen Schriften `font.spr` und `systfont.spr` (auch `smalfont.spr`) haben an den Codes von `u` und `v` die Buchstaben `ю` und `я` (belegt durch Ansicht mit `-font`, 22.12.2026; die russischen Texte benutzen sie so). Eigene englische Texte nehmen dort die freien Codes 0x81 und 0x8D, `Font::add_latin_uv` baut die Bilder dazu aus der Schrift selbst: `u` ist das gedrehte `n`, `v` das auf die Höhe von `n` verkleinerte `V` (Test `own_text_latin_uv`). Namen, die der Spieler eintippt, bleiben unverändert.
+
 ### Sprecherfarben
 
 Das Feld "color" einer Antwort hat in allen 2.483 Antworten genau 8 Werte (belegt): RED 907, BLUE2 790, GREY 220, GREEN 179, PURPLE1 160, PURPLE2 127, BROWN 96, BLUE1 4. Die Schriften malen in der Graurampe 2 bis 15 von `fixed.pal`. `fixed.pal` hat in den Indizes 16 bis 119 (dem Teil, der in allen Raumpaletten gleich ist) genau sieben weitere Rampen: Rot 16 bis 28, Braun 37 bis 49, Grün 61 bis 73, Blau 74 bis 86, Blauviolett 87 bis 96, Violett 97 bis 109, Rosa 110 bis 119 (Bildbeleg `ui-palette-fixed.png`). Sieben Rampen plus Grau für acht Farbnamen: die Engine bildet die Graustufe auf die Rampe ab (vermutet, auch welche Rampe zu welchem Namen gehört; BLUE2 ist Davids Farbe).

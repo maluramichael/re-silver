@@ -44,6 +44,7 @@
 #include "room_scene_view.h"
 #include "script_trace.h"
 #include "showcase.h"
+#include "ui/own_text.h"
 #include "ui_views.h"
 #include "video_view.h"
 
@@ -275,6 +276,20 @@ int run() {
 
 }  // namespace
 
+// Text der Fehlermeldung: in einer nicht deutschen Fassung ein englischer Satz vor der Meldung der Ausnahme.
+static std::string error_box_text(const char* what) {
+    std::string dir;
+    for (int i = 1; i + 1 < process_argc(); ++i)
+        if (std::string(process_argv()[i]) == "-data") dir = process_argv()[i + 1];
+    try {
+        const ui::Lang lang = ui::game_language(GameData(dir.empty() ? default_data_dir() : dir));
+        if (lang == ui::Lang::German) return what;
+        return ui::own_entry(ui::Own::ErrorBox).en + std::string(what);
+    } catch (const std::exception&) {
+        return what;  // schon die Sprache ist nicht lesbar
+    }
+}
+
 static int run_app() {
     try {
         return run();
@@ -285,7 +300,7 @@ static int run_app() {
         bool unattended = background_mode();
         for (int i = 1; i < process_argc(); ++i)
             unattended = unattended || std::string(process_argv()[i]) == "-showcase";
-        if (!unattended) show_error_box("silver.exe", e.what());
+        if (!unattended) show_error_box("silver.exe", error_box_text(e.what()).c_str());
         return 1;
     }
 }

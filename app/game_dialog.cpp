@@ -137,14 +137,14 @@ void GameDialogView::draw(Surface& s, const GameSession& g) const {
     ui::shade_rect(s, kPicker, 0x000000, 190);
     ui::frame_rect(s, kPicker, pal.color(5), 1);
     if (d.phase() == DialogPhase::Trade) {
-        font.draw(s, text, kPicker.x + 16, kPicker.y + 14, "H\xe4ndler");
-        font.draw(s, text, kPicker.x + 16, kPicker.y + 44, "Die Waren kommen mit den Gegenst\xe4nden.");
-        font.draw(s, text, kPicker.x + 16, kPicker.y + 64, "(Platzhalter: noch kein Kauf m\xf6glich)");
+        font.draw(s, text, kPicker.x + 16, kPicker.y + 14, assets_.own(ui::Own::Merchant));
+        font.draw(s, text, kPicker.x + 16, kPicker.y + 44, assets_.own(ui::Own::GoodsLater));
+        font.draw(s, text, kPicker.x + 16, kPicker.y + 64, assets_.own(ui::Own::NoBuying));
         font.draw_glyph(s, pal, 4, tick_rect().x + tick_rect().w / 2, tick_rect().y + tick_rect().h / 2);
         font.draw_glyph(s, pal, 3, cross_rect().x + cross_rect().w / 2, cross_rect().y + cross_rect().h / 2);
         return;
     }
-    font.draw(s, text, kPicker.x + 16, kPicker.y + 12, "Gef\xe4hrten (Klick w\xe4hlt, Haken best\xe4tigt)");
+    font.draw(s, text, kPicker.x + 16, kPicker.y + 12, assets_.own(ui::Own::Companions));
     const ui::SpriteSet& ports = assets_.sprites("c_ports");
     const std::vector<int32_t>& cand = d.hero_candidates();
     for (size_t i = 0; i < cand.size(); ++i) {
@@ -161,7 +161,7 @@ void GameDialogView::draw(Surface& s, const GameSession& g) const {
         if (std::find(picked_.begin(), picked_.end(), cand[i]) == picked_.end())
             font.draw_glyph(s, pal, 3, r.x + 22, r.y + 15);
     }
-    if (cand.empty()) font.draw(s, text, kPicker.x + 16, kPicker.y + 50, "Keine Gef\xe4hrten im Raum.");
+    if (cand.empty()) font.draw(s, text, kPicker.x + 16, kPicker.y + 50, assets_.own(ui::Own::NoCompanions));
     font.draw_glyph(s, pal, 4, tick_rect().x + tick_rect().w / 2, tick_rect().y + tick_rect().h / 2);
 }
 

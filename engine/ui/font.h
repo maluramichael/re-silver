@@ -42,6 +42,9 @@ public:
     int glyph(uint8_t c, int variant = 0) const;
     bool has_glyph(uint8_t c) const { return c == ' ' || glyph(c) >= 0; }
     int advance(uint8_t c) const;
+    // Baut u und v auf den Codes kLatinU und kLatinV (ui/own_text.h) aus den Bildern der Schrift: u ist das um 180
+    // Grad gedrehte n, v das auf die Höhe von n verkleinerte V. Nur für die russischen Schriften nötig.
+    void add_latin_uv();
     // Breite einer Zeile (Steuerzeichen zählen nicht).
     int text_width(const std::string& text) const;
     int ascent() const { return ascent_; }
@@ -54,7 +57,15 @@ public:
     void draw_glyph(Surface& s, const Palette& pal, int frame, int x, int y) const;
 
 private:
+    struct Made {
+        uint8_t code = 0;
+        SpriteImage image;
+        int left = 0, top = 0;
+    };
+    const Made* made(uint8_t c) const;
+
     SpriteSet sheet_;
+    std::vector<Made> made_;
     Charset charset_ = Charset::Direct;
     int spacing_ = 1;
     int space_width_ = 6;

@@ -75,7 +75,7 @@ void MainMenu::build_keys() {
         buttons_.emplace_back(kKeyRow0 + int(i), Rect{20 + col * 310, 68 + row * step, 300, step - 2},
                               key_rows_.labels[i] + ":  " + (key.empty() ? "-" : key));
     }
-    buttons_.emplace_back(kKeysReset, Rect{140, 390, 170, 30}, "Standard");
+    buttons_.emplace_back(kKeysReset, Rect{140, 390, 170, 30}, assets_.own(Own::Defaults));
     buttons_.emplace_back(kBack, Rect{330, 390, 170, 30}, t.get("BACK"));
 }
 
@@ -127,7 +127,7 @@ void MainMenu::build_prefs() {
     row(kAutoWeapons, on_off(settings_.auto_change_weapons));
     row(kDialogue, dialogue_text());
     row(kLeftHand, on_off(settings_.left_hand_mouse));
-    row(kControls, settings_.modern_controls ? "Modern" : "Klassisch");
+    row(kControls, assets_.own(settings_.modern_controls ? Own::Modern : Own::Classic));
     buttons_.emplace_back(kBack, Rect{240, 390, 160, 30}, t.get("BACK"));
 }
 
@@ -359,7 +359,8 @@ void MainMenu::draw(Surface& s) const {
             title(t.get("PREFS"), 50);
             const char* labels[] = {"MENU_SET", "ENERGY", "AUTO_RAN", "DIALOGUE", "LFTMOUSE"};
             for (int i = 0; i < 5; ++i) sys.draw(s, normal, 100, 150 + i * 36 + 6, t.get(labels[i]));
-            sys.draw(s, normal, 100, 150 + 5 * 36 + 6, "Steuerung");  // Zusatz von re-silver, kein Text der ENG
+            sys.draw(s, normal, 100, 150 + 5 * 36 + 6,
+                     assets_.own(Own::Controls));  // Zusatz von re-silver, kein Text der ENG
             break;
         }
         case Page::Sound:

@@ -30,7 +30,9 @@ re::menu::Canvas make_measure_canvas(const UiAssets& assets, int scale) {
     re::menu::Canvas c;
     c.fill = [](int, int, int, int, std::uint32_t) {};
     c.text = [](int, int, const std::string&, std::uint32_t) {};
-    c.text_width = [&font](const std::string& text) { return font.text_width(text); };
+    // Das interne Menü zeigt nur eigene Texte.
+    const Lang lang = assets.lang();
+    c.text_width = [&font, lang](const std::string& text) { return font.text_width(latin(lang, text)); };
     const int line = font.line_height() + 2;
     c.char_h = std::max(1, (line + scale - 1) / scale - 2);
     return c;
@@ -44,7 +46,7 @@ re::menu::Canvas make_menu_canvas(Surface& s, const UiAssets& assets, int scale)
         shade_rect(s, Rect{x, y, w, h}, argb & 0xffffffu, alpha);
     };
     c.text = [&s, &assets, &font](int x, int y, const std::string& text, std::uint32_t argb) {
-        font.draw(s, menu_palette_for(assets, argb), x, y, text);
+        font.draw(s, menu_palette_for(assets, argb), x, y, latin(assets.lang(), text));
     };
     return c;
 }

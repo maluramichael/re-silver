@@ -159,10 +159,7 @@ void SaveLoadPage::build() {
         char num[8];
         std::snprintf(num, sizeof(num), "%02d  ", int(i + 1));
         const SaveSlotView& v = slots_[i];
-        items.push_back(std::string(num) + (!v.used    ? t.get("EMPTY")
-                                            : v.broken ? std::string("(besch\xE4"
-                                                                     "digt)")
-                                                       : v.name));
+        items.push_back(std::string(num) + (!v.used ? t.get("EMPTY") : v.broken ? assets_.own(Own::Damaged) : v.name));
     }
     const int sel = list_.selected();
     list_ = ListBox(1, Rect{40, 92, 330, 13 * 22}, 22);
@@ -191,7 +188,7 @@ SavePageAction SaveLoadPage::confirm_action() {
     const int sel = list_.selected();
     if (sel < 0 || sel >= int(slots_.size())) return a;
     if (name_.empty())
-        name_ = default_name_.empty() ? std::string("Spielstand ") + std::to_string(sel + 1) : default_name_;
+        name_ = default_name_.empty() ? assets_.own(Own::SaveName) + std::to_string(sel + 1) : default_name_;
     if (slots_[size_t(sel)].used) {
         confirm_ = Confirm::Replace;
         return a;
@@ -296,15 +293,12 @@ void SaveLoadPage::draw(Surface& s) const {
             y += sys.line_height() + 6;
         };
         if (v->broken) {
-            line(
-                "Datei besch\xE4"
-                "digt",
-                assets_.text_palette(TextColor::Red));
+            line(assets_.own(Own::DamagedFile), assets_.text_palette(TextColor::Red));
         } else {
             line(v->name, hot);
             line(v->place, normal);
             line(v->date, normal);
-            line("Spielzeit " + v->play_time, normal);
+            line(assets_.own(Own::PlayTime) + v->play_time, normal);
         }
     }
 

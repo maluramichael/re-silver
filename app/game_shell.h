@@ -1,4 +1,5 @@
 #pragma once
+#include <string>
 
 namespace silver {
 
@@ -24,6 +25,8 @@ namespace silver {
 //   -snapshot-dir ordner                  ein Stand je Raumwechsel
 // Startzustand (GameStart in app/game_view.h): -arrive n  -state n  -hero kennung  -enemy name:x,z  -item n
 // -equip n  -gold n  -drop n  -orbs all|0,1  -orb-level n  -magic-modern
+// Spielordner ohne -data.
+std::string default_data_dir();
 bool game_requested();
 int run_game();
 
