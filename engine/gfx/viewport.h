@@ -13,6 +13,7 @@ using re::ViewRect;
 // The way back: which pixel of the image (src_w x src_h, shown in r) window pixel px, py shows, clamped to the image.
 // Goes through the centre of the window pixel, like the nearest sampling that draws the image. Without the half pixel
 // a click at a fractional factor lands up to one image pixel too far left or up.
+// NOLINTNEXTLINE(readability-function-size): a pure mapping, its seven values are the whole input and output.
 inline void window_to_image(const ViewRect& r, int src_w, int src_h, int px, int py, int& x, int& y) {
     const auto map = [](int p, int origin, int size, int src) {
         if (size <= 0 || src <= 0 || p < origin) return 0;

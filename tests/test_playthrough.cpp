@@ -188,15 +188,10 @@ SILVER_TEST_DATA(playthrough) {
     log_open(out + "/playthrough-end.log");  // Protokoll schließen, spätere Fälle schreiben nicht hinein
 }
 
-// Der ganze Lauf mit den Startwerten 1 bis 10, 22, 42 und 52 des Zufalls (docs/durchspielen.md, silver.exe
-// -autopilot-seed): er hängt nicht an einem einzigen Würfelverlauf. Spielstände im Speicher, Ende im Abspann, Heilungen
-// gezählt. Ein Lauf braucht rund 20 Sekunden. Mit gesetztem SILVER_PLAY_SEED wählt der Aufrufer den Startwert selbst
-// (Test playthrough), dann entfällt dieser hier.
-SILVER_TEST_DATA(playthrough_seeds) {
-    if (!env("SILVER_PLAY_SEED").empty()) return;
-    const GameData data(game_dir);
-    // More seeds locally: SILVER_PLAY_SEEDS=20, or a range 21-40 to share a long measurement between processes.
-    const std::string range = env("SILVER_PLAY_SEEDS");
+namespace {
+
+// More seeds locally: SILVER_PLAY_SEEDS=20, or a range 21-40 to share a long measurement between processes.
+std::vector<uint32_t> play_seeds(const std::string& range) {
     const size_t dash = range.find('-');
     const bool part = dash != std::string::npos;
     const uint32_t from = part ? uint32_t(std::strtoul(range.c_str(), nullptr, 10)) : 1u;
@@ -204,12 +199,24 @@ SILVER_TEST_DATA(playthrough_seeds) {
     const uint32_t upto = range.empty() ? 10u : last;
     std::vector<uint32_t> seeds(upto >= from ? upto - from + 1 : 0);
     std::iota(seeds.begin(), seeds.end(), from);
+    if (part) return seeds;
     // Karte 4085: bei 22 blockierten zwei Imps in gno/gotolift den Helden 12000 Takte in der Abwehr.
-    if (!part && upto < 22) seeds.push_back(22);
     // Cards 4087 and 4088: at 42 and 52 David died of the golems in the cellar of Gno.
-    for (const uint32_t seed : {42u, 52u})
-        if (!part && upto < seed) seeds.push_back(seed);
-    for (const uint32_t seed : seeds) {
+    for (const uint32_t seed : {22u, 42u, 52u})
+        if (upto < seed) seeds.push_back(seed);
+    return seeds;
+}
+
+}  // namespace
+
+// Der ganze Lauf mit den Startwerten 1 bis 10, 22, 42 und 52 des Zufalls (docs/durchspielen.md, silver.exe
+// -autopilot-seed): er hängt nicht an einem einzigen Würfelverlauf. Spielstände im Speicher, Ende im Abspann, Heilungen
+// gezählt. Ein Lauf braucht rund 20 Sekunden. Mit gesetztem SILVER_PLAY_SEED wählt der Aufrufer den Startwert selbst
+// (Test playthrough), dann entfällt dieser hier.
+SILVER_TEST_DATA(playthrough_seeds) {
+    if (!env("SILVER_PLAY_SEED").empty()) return;
+    const GameData data(game_dir);
+    for (const uint32_t seed : play_seeds(env("SILVER_PLAY_SEEDS"))) {
         Run p(data);
         p.s.set_seed(seed);
         p.route.print = [](const std::string&) {};
