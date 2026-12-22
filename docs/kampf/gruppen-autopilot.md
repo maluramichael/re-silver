@@ -38,7 +38,11 @@ Feindgenerator, Befehle: 0 Entstehungsort (0 Türen als Buchstabenindex, 1 bis z
 
 Wanderer (vereinfacht): Befehle 0, 8, 12 (Typliste), 14 (Anzahl), 17 (Bedingungen), 18 (Wahrscheinlichkeit). Die Gruppe steht an den Lagen (eingefroren), bis eine Bedingung eintritt (Abstand, Kugel, Quader, sofort; ohne Bedingung sofort), greift dann an; fertig, wenn alle tot sind.
 
-Nicht umgesetzt oder offen: Beute (Befehl 10), Unterdrücken der KI (11), Gruppennummer (6), Meiden der Eingangstür, Befehlslisten der Wanderer (15, 16; Befehl 16 im Modus 1 hinge im Original vermutlich), Befehle 13 und 19. Spielstand Version 8 speichert die Generatoren; ein Raumwechsel verwirft sie. Tests `generators_enemy_waves` (rain/adesew02), `generators_wandering` (haven/pathend), `generators_savegame_roundtrip`.
+Beute (Befehl 10, Karte 4093), belegt an der Exe: eine Liste von Gegenstandsnummern bis -1, auf 83 (blaue Kugel) und 85 (Gold) folgt ein Zusatzwort. Beim Start mischt `0x4c6810` die Liste und lost für jeden Gegenstand einen anderen Gegner aller Wellen aus (Maske mit 32 Bit, Nummer = Welle * Gegner je Welle + Rest - 1). Beim Erzeugen (`0x4c6f70` durch eine Tür, `0x4c7090` an einer Lage) bekommt der Gegner sein Stück mit `add_item_to_char(Gegner, Nummer, 1, 0)`, es fällt also bei seinem Tod. Das Zusatzwort liest die Exe ein und benutzt es nie, Gold überspringt sie bei der Übergabe (`0x4c7100`). Wanderer geben keine Beute (`0x4c85d0` übergibt immer -1).
+
+Gezählt über alle Raumskripte (GOG 1.23 deutsch, 343 Generatoren): 130 haben Beute, keiner Gold. Es ist fast nur Nahrung (Apfel 46-mal, tote Maus 30, Brot 27, Käse 26, Gemüse 19, Pastete 12, Keule 9), dazu blaue Kugeln (9), Wurfmesser (5), Wurfäxte (5), Feuerköcher (5) und zwei Tränke (34, 38). Eigene Grenze: mehr Gegenstände als Gegner werden gekürzt, die Exe suchte dort endlos. Tests `items_generator_loot` (rain/btmstair), `generators_savegame_loot` (Spielstand Version 23).
+
+Nicht umgesetzt oder offen: Unterdrücken der KI (11), Gruppennummer (6), Meiden der Eingangstür, Befehlslisten der Wanderer (15, 16; Befehl 16 im Modus 1 hinge im Original vermutlich), Befehle 13 und 19. Spielstand Version 8 speichert die Generatoren; ein Raumwechsel verwirft sie. Tests `generators_enemy_waves` (rain/adesew02), `generators_wandering` (haven/pathend), `generators_savegame_roundtrip`.
 
 ## Der Autopilot im Kampf (Karte #3823)
 

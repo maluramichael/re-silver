@@ -112,6 +112,8 @@ Karten #3823 und #3842: der Lauf mit den Startwerten 1 bis 20 des Zufalls bis zu
 | 19 | 347034 | 0 |
 | 20 | 347242 | 0 |
 
+Mit der Beute der Generatoren (Karte 4093, 22.12.2026, macOS) erreichen 58 der Startwerte 1 bis 60 den Abspann ohne Hilfe, vorher ebenso 58. 42 und 52 scheitern in beiden Ständen im selben Takt in 06_keller, vor der ersten Beute. Startwert 12 blieb zunächst in chains/room2 hängen: ein Fehler der Türregel, den auch die Exe hat (`docs/module-gegenstaende.md`, "Türregel").
+
 Dazu liefen die Startwerte 21 bis 35 einzeln durch (alle grün, null Hilfen). Die Takte ändern sich mit jeder Änderung an Kampf, Magie, Generatoren, Autopilot oder Route (vor der Karte #3823: 353926 für den Vorgabewert). Ein Stand, der den Vorgabewert nicht ändert, ändert auch den Takt nicht (belegt: mit dem Schalter, aber Vorgabe 1 endete der Lauf wie vorher im Takt 353926, bevor die Kampftaktik und die Routen geändert wurden).
 
 ## Weg
@@ -124,7 +126,7 @@ Keine (Karte #3823, 10.12.2026, Ziel null): der Lauf heilt nicht mehr, setzt nic
 
 Was an die Stelle der Heilung trat, alles mit Spielerbefehlen: der Fahrer isst vor schweren Kämpfen, was im Rucksack liegt (`eat`, nur Davids eigenes Essen, in 05_bibliothek, 06_keller vor dem Feuerdämon und 25_grabung vor den Pestgegnern), kämpft wie ein Spieler, der den Schwung der Gegner sieht (weicht aus, statt nur zu schlagen, `docs/module-kampf.md`, "Der Autopilot im Kampf"), klickt eine Truhe noch einmal an, wenn ein Treffer ihn unterwegs unterbrach, und schickt sich beim Angriff auf einen Blocker nicht alle 8 Takte neu los. Der Fahrer zaubert in 23_chains und 25_grabung gegen Schützen, die nur ein Zauber trifft (`cast`).
 
-Überleveln geht nicht, geprüft für die Karte: Silver hat keine Erfahrungspunkte der Helden, Stufen kommen nur aus `set_char_lvl` an festen Stellen der Handlung (Belege in `docs/module-kampf.md`). Gold hat David bis zur Truhe in gno/gnostair nicht (belegt am Lauf: "Gold 0" in `look` bis 05_bibliothek; der Händler in verdante/exbarrac steht da, aber David kann nichts kaufen; die Beute der Generatoren, Befehl 10, ist nicht umgesetzt), also gibt es auch kein gekauftes Essen vor dem Keller. David startet deshalb mit seinen 96 Lebenspunkten durch Verdante, Haven und den Keller, bis das Skript nach dem Feuerdämon die Stufe setzt (136 Lebenspunkte, voll).
+Überleveln geht nicht, geprüft für die Karte: Silver hat keine Erfahrungspunkte der Helden, Stufen kommen nur aus `set_char_lvl` an festen Stellen der Handlung (Belege in `docs/module-kampf.md`). Gold hat David bis zur Truhe in gno/gnostair nicht (belegt am Lauf: "Gold 0" in `look` bis 05_bibliothek; der Händler in verdante/exbarrac steht da, aber David kann nichts kaufen; die Beute der Generatoren, Befehl 10, enthält nirgends Gold, `docs/kampf/gruppen-autopilot.md`), also gibt es auch kein gekauftes Essen vor dem Keller. David startet deshalb mit seinen 96 Lebenspunkten durch Verdante, Haven und den Keller, bis das Skript nach dem Feuerdämon die Stufe setzt (136 Lebenspunkte, voll).
 
 Teilläufe mit `SILVER_PLAY_FROM` können anders ausgehen als der volle Lauf: der Taktzähler des Autopiloten, `bot` und `heal` stehen nicht im Spielstand. Maßgeblich ist der volle Lauf.
 

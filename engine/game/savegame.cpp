@@ -492,7 +492,7 @@ void SaveAccess::load(GameSession& s, ByteView state) {
     ByteView gens_state;
     if (version >= 8) {
         gens_state = r.take(r.count(0));
-        s.generators_->read_state(gens_state, false);  // nur prüfen
+        s.generators_->read_state(gens_state, false, version >= 23);  // nur prüfen
     }
     std::map<std::string, std::vector<CharHistory::Entry>> history;
     if (version >= 11) {
@@ -601,7 +601,7 @@ void SaveAccess::load(GameSession& s, ByteView state) {
     }
     s.charscripts_->restore(lists);
     if (version >= 8)
-        s.generators_->read_state(gens_state, true);
+        s.generators_->read_state(gens_state, true, version >= 23);
     else
         s.generators_->clear();
     if (has_story) {

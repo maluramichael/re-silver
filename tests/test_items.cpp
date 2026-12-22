@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -1116,6 +1117,44 @@ SILVER_TEST_DATA(items_enemy_orbs) {
     hero->mp = 5;
     const bool taken = w.items.pick_up(w.s, hero->handle, ground[0]->uid);
     check(taken && hero->mp > 5, fmt("aufgehoben: Magie %.0f", double(hero->mp)));
+}
+
+// Loot of the enemy generators (command 10, card 4093): the script of rain/btmstair starts one with three waves of two
+// enemies and the list bread (42), cheese (43), vegetables (41). Each item goes to one enemy and drops when it dies.
+SILVER_TEST_DATA(items_generator_loot) {
+    const int loot[] = {42, 43, 41};
+    std::set<std::string> orders;
+    for (int seed = 1; seed <= 4; ++seed) {
+        World w(game_dir);
+        w.s.set_seed(uint32_t(seed));
+        w.s.start_in("rain/btmstair", -1, 1);
+        std::map<int, int> before, after;
+        auto count = [&w](std::map<int, int>& m) {
+            for (const ItemInstance* it : w.items.ground_items("rain/btmstair")) m[it->type] += it->count;
+        };
+        count(before);
+        std::string order;
+        int killed = 0;
+        for (int i = 0; i < 3000; ++i) {
+            w.s.tick();
+            std::vector<int32_t> alive;
+            for (const auto& kv : w.s.actors())
+                if (kv.second.enemy && !kv.second.dead) alive.push_back(kv.first);
+            for (int32_t h : alive) {
+                for (const ItemInstance* it : w.items.actor_items(h))
+                    if (!it->keep) order += std::to_string(killed) + ":" + std::to_string(it->type) + " ";
+                w.api.kill_char(h);
+                ++killed;
+            }
+        }
+        count(after);
+        check(killed == 6, fmt("three waves of two enemies (%.0f)", killed));
+        for (int type : loot)
+            check(after[type] - before[type] == 1,
+                  fmt("seed %.0f: item %.0f dropped %.0f times", seed, type, after[type] - before[type]));
+        orders.insert(order);
+    }
+    check(orders.size() > 1, fmt("the seed decides who carries what (%.0f orders)", double(orders.size())));
 }
 
 // Entfärben wie das Original (0x49e760): die Skala endet an der hellsten Farbe der Raumpalette, nicht bei Weiß.

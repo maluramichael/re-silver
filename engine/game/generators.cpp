@@ -18,7 +18,8 @@ namespace {
 
 constexpr int kMaxEnemies = 8;       // je Klasse F gleichzeitig (0x4c6e10, belegt: 8 F, 8 H, 8 B, 16 N)
 constexpr float kFreeSpot = 100.0f;  // an festen Lagen nur erzeugen, wenn keine Figur näher steht (0x4c6b40)
-constexpr int kMaxWords = 4096;      // Grenze beim Lesen eines Skripts (die Exe hat keine, dort endet es mit -1)
+constexpr int kMagicOrb = 0x53, kGold = 0x55;
+constexpr int kMaxWords = 4096;  // Grenze beim Lesen eines Skripts (die Exe hat keine, dort endet es mit -1)
 
 float dist_xz(const Vec3& a, const Vec3& b) {
     const float dx = a.x - b.x, dz = a.z - b.z;
@@ -165,10 +166,12 @@ bool Generators::parse(Gen& g, int32_t script, bool wandering) {
             case 9:
                 g.target_pick = w(i++);
                 break;
-            case 10:  // Beute: Gegenstandsnummern bis -1, auf 0x53 und 0x55 folgt ein Zusatzwort (nicht umgesetzt)
+            case 10:  // loot: item numbers up to -1, 0x53 and 0x55 carry an extra word the exe never uses
+                g.loot.clear();
                 while (i < kMaxWords && w(i) != -1) {
                     const int it = w(i++);
-                    if (it == 0x53 || it == 0x55) ++i;
+                    if (it == kMagicOrb || it == kGold) ++i;
+                    g.loot.push_back(it);
                 }
                 ++i;
                 break;
@@ -403,6 +406,34 @@ int32_t Generators::spawn(Gen& g, int type, bool use_door, int door, const Vec3&
     return h;
 }
 
+// Loot as in 0x4c6810: shuffle the list, then draw one enemy of all waves for each item. The mask has 32 bits like the
+// one of the exe, with more enemies the numbers wrap around.
+void Generators::deal_loot(Gen& g) {
+    g.loot_mask = 0;
+    const int enemies = g.waves * g.per_wave;
+    const int slots = std::min(enemies, 32);
+    if (int(g.loot.size()) > slots) g.loot.resize(size_t(std::max(0, slots)));  // the exe would search forever
+    for (int k = int(g.loot.size()) - 1; k > 0; --k) std::swap(g.loot[size_t(k)], g.loot[size_t(rnd(g, k + 1))]);
+    for (size_t k = 0; k < g.loot.size(); ++k) {
+        int n = rnd(g, enemies);
+        while (g.loot_mask & (1u << (n & 31))) n = (n + 1) % enemies;
+        g.loot_mask |= 1u << (n & 31);
+    }
+}
+
+// Handover as in 0x4c6f70 and 0x4c7090: add_item_to_char(enemy, item, 1, 0), so it drops when the enemy dies. Gold is
+// taken off the list but never given (belegt: 0x4c7100 jumps over the call; no script of the game lists any).
+void Generators::give_loot(Gen& g, int32_t enemy) {
+    const int n = g.wave * g.per_wave + g.rest - 1;
+    if (g.loot.empty() || !(g.loot_mask & (1u << (n & 31)))) return;
+    const int item = g.loot.back();
+    g.loot.pop_back();
+    if (item == kGold) return;
+    const int32_t args[4] = {enemy, item, 1, 0};
+    int32_t uid = 0;
+    s_.sinks_.items->item_call(s_, *s_.api_, 6, args, 4, uid);
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // Takt
 
@@ -423,6 +454,7 @@ void Generators::tick_enemy(Gen& g) {
     switch (g.state) {
         case 0:
             g.wave = 0;
+            deal_loot(g);
             g.state = 3;
             break;
         case 3: {
@@ -456,6 +488,7 @@ void Generators::tick_enemy(Gen& g) {
             const int type = g.types[size_t(g.slot % int(g.types.size()))];
             const int32_t h = spawn(g, type, use_door, door, at);
             if (h) {
+                give_loot(g, h);
                 // Ziel nach Op 4: Held (der Gegner greift an) oder Ziellagen (er läuft dorthin)
                 if (g.target_kind == 0) {
                     if (const int32_t t = hero_target(g)) s_.sinks_.combat->attack(h, t, 0);
@@ -585,10 +618,11 @@ void Generators::write_state(std::vector<uint8_t>& out) const {
         w.i32(int32_t(g.rng));
         w.i32(int32_t(g.members.size()));
         for (int32_t m : g.members) w.i32(m);
+        w.ints(g.loot), w.i32(int32_t(g.loot_mask));
     }
 }
 
-void Generators::read_state(ByteView in, bool apply) {
+void Generators::read_state(ByteView in, bool apply, bool with_loot) {
     R r{in};
     std::vector<Gen> gens;
     const int32_t next = r.i32();
@@ -619,6 +653,7 @@ void Generators::read_state(ByteView in, bool apply) {
         const int32_t nm = r.i32();
         if (nm < 0 || nm > 64) throw std::runtime_error("Spielstand: Generatoren unlesbar");
         for (int32_t i = 0; i < nm; ++i) g.members.push_back(r.i32());
+        if (with_loot) g.loot = r.ints(), g.loot_mask = uint32_t(r.i32());
         gens.push_back(g);
     }
     if (r.pos != in.size) throw std::runtime_error("Spielstand: Daten hinter den Generatoren");

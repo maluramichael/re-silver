@@ -71,6 +71,30 @@ SILVER_TEST_DATA(generators_savegame_roundtrip) {
     check(threw, "abgeschnittene Daten werfen");
 }
 
+// Version 23 adds the loot (rain/btmstair: three items). A state from before ends each generator at its members and
+// still loads, without loot.
+SILVER_TEST_DATA(generators_savegame_loot) {
+    GameData data(game_dir);
+    GameSession a(data);
+    a.start_in("rain/btmstair", -1, 1);
+    a.tick();
+    a.tick();
+    std::vector<uint8_t> blob, again, old;
+    a.generators().write_state(blob);
+    GameSession b(data);
+    b.start_in("rain/btmstair", -1, 1);
+    b.generators().read_state(ByteView(blob.data(), blob.size()), true);
+    b.generators().write_state(again);
+    check(a.generators().count() == 1 && blob == again, "loot survives the round trip");
+    const size_t loot_bytes = 4 * (1 + 3 + 1);  // count, three items, mask
+    old.assign(blob.begin(), blob.end() - std::ptrdiff_t(loot_bytes));
+    b.generators().read_state(ByteView(old.data(), old.size()), true, false);
+    again.clear();
+    b.generators().write_state(again);
+    check(again.size() == old.size() + 8 && std::equal(old.begin(), old.end(), again.begin()),
+          "a state of version 22 loads without loot");
+}
+
 // haven/pathend: run_wandering_generator stellt eine Gruppe an Lagen auf, die erst angreift, wenn ein Held in die Nähe
 // kommt (oder sofort ohne Bedingung); is_wandering_generator_finished (10) ist erst 1, wenn alle tot sind.
 SILVER_TEST_DATA(generators_wandering) {

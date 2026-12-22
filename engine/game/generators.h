@@ -19,8 +19,9 @@ struct Actor;
 // Ein Generator liest sein Datenfeld einmal beim Aufruf (Wörter bis -1) und läuft dann je Takt als Zustandsautomat,
 // beginnend nach der Verzögerung. Feindgenerator: Wellen von Gegnern an Türen, Lagen oder im Ring um einen Helden, mit
 // Pausen, einer Bedingung für die nächste Welle und Ziel (Held, Lagen). Wanderer: Gruppen, die an Lagen stehen, bis ein
-// Held in ihre Nähe kommt, dann angreifen. Nicht umgesetzt: Beute (Op 10), Unterdrücken der KI (Op 11), Gruppe (Op 6),
-// Befehlslisten der Wanderer (Op 15 und 16), Op 13 und 19 der Wanderer.
+// Held in ihre Nähe kommt, dann angreifen. Beute (Op 10) bekommt der Gegner beim Erzeugen, sie fällt bei seinem Tod.
+// Nicht umgesetzt: Unterdrücken der KI (Op 11), Gruppe (Op 6), Befehlslisten der Wanderer (Op 15 und 16), Op 13 und 19
+// der Wanderer.
 class Generators {
 public:
     explicit Generators(GameSession& s) : s_(s) {}
@@ -34,7 +35,8 @@ public:
     int count() const { return int(gens_.size()); }
 
     void write_state(std::vector<uint8_t>& out) const;
-    void read_state(ByteView in, bool apply);
+    // with_loot: the state holds the loot (savegame version 23 and later).
+    void read_state(ByteView in, bool apply, bool with_loot = true);
 
     static constexpr int32_t kBase = 0x00d00000;  // Handles der Generatoren: kBase + 16 * Nummer
 
@@ -62,6 +64,8 @@ private:
         int percent = 100;                                // Wanderer Op 18
         int count_kind = -1, count_a = 0, count_b = 0;    // Wanderer Op 14
         std::vector<std::vector<int>> conditions;         // Wanderer Op 17: {Art, Werte...}
+        std::vector<int> loot;   // Op 10: item numbers still to be handed out, the last one goes first
+        uint32_t loot_mask = 0;  // which enemies carry one, bit = (wave * per_wave + rest - 1) mod 32
         // Ablauf
         int wave = 0, rest = 0, slot = 0, pause = 0, cursor = 0, target_cursor = 0;
         uint32_t rng = 1;
@@ -71,6 +75,8 @@ private:
     bool parse(Gen& g, int32_t script, bool wandering);
     void tick_enemy(Gen& g);
     void tick_wandering(Gen& g);
+    void deal_loot(Gen& g);
+    void give_loot(Gen& g, int32_t enemy);
     int rnd(Gen& g, int n);
     int pause_ticks(Gen& g);
     void prune(Gen& g);
