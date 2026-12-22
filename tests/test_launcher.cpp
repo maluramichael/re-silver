@@ -76,13 +76,14 @@ SILVER_TEST(launcher_command_line) {
               L"-shot-at 2.5 -quit 4 -hero hbeth -hero hjug -scale 2",
           "Startraum: -game, Aufnahme, Zeitlimit, Listen je Wert, weitere Schalter");
     Prefs watch =
-        p;  // alles gesetzt: Zusehen nimmt nur Spielordner, -mute, den Startwert und seine eigenen Schalter mit
+        p;  // alles gesetzt: Zusehen nimmt nur Spielordner, -mute, Bild und Ende, den Startwert und eigene Schalter mit
     watch.dev[L"-showcase"] = L"1";
     watch.dev[L"-showcase-speed"] = L"4";
     watch.dev[L"-autopilot-seed"] = L"3";
     watch.dev[L"-autopilot-from"] = L"06_keller";
     check(build_command_line(watch) ==
-              L"-showcase -data \"C:\\g\" -autopilot-seed 3 -autopilot-from 06_keller -mute -showcase-speed 4",
+              L"-showcase -data \"C:\\g\" -autopilot-seed 3 -autopilot-from 06_keller -mute -shot \"C:\\bild.bmp\" "
+              L"-quit 4 -showcase-speed 4",
           "Zusehen ohne Startzustand, Aufnahme und weitere Schalter");
     Prefs now;
     now.new_game = true;
