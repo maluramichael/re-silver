@@ -1,5 +1,5 @@
 # Mühle von Verdante (Schloss 61): die Kugel des Blitzes.
-equip 16
+equip best
 bot on
 travel verdante/davhouse
 free 6000

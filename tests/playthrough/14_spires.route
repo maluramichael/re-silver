@@ -7,7 +7,7 @@ room spires/entrance 20000
 free
 look
 # Türme des Thadeus: bis zum Fenster, dort liegt nach dem Kampf die Kugel des Lebens (Gegenstand 2).
-equip 16
+equip best
 bot on
 wait 1500
 free 6000

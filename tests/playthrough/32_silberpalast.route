@@ -1,5 +1,5 @@
 # Silvers Palast: Tore (Wellen, danach öffnet Ausgang 0 nach s_gates Skript 5), Gänge, Treppe.
-equip 16
+equip best
 go palace/s_gates
 free 9000
 go palace/s_cori_1

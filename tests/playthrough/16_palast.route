@@ -1,6 +1,6 @@
 # Palast im Winter (Schloss 60): zu Fuß vom Rebellenlager über snow, bridges und statues. Im Thronsaal der
 # Eisdrache (fbludraco), dahinter die Kugel der Erde (Gegenstand 4) und der Schlüssel 70 (Weg nach Chains).
-equip 16
+equip best
 bot on
 travel haven/h_campbt
 free 3000

@@ -840,6 +840,16 @@ rules::MeleeHit CombatSystem::melee_hit(const Fighter& f, const Actor& a, const 
     return m;
 }
 
+int CombatSystem::swing_damage(int32_t handle, const ItemInfo& w) const {
+    const Fighter* f = fighter(handle);
+    const Actor* a = actor(handle);
+    if (!f || !a) return 0;
+    rules::MeleeHit m = melee_hit(*f, *a, *a);
+    m.code = attack_code::kQuick;
+    m.victim_weak = 0;
+    return rules::melee_damage(stats(*a), &w, m, {0.5, 0.99});
+}
+
 void CombatSystem::resolve_hit(Fighter& f, Actor& a) {
     f.hit_done = true;
     if (f.phase == Phase::Ranged) {
@@ -1037,14 +1047,14 @@ void CombatSystem::release(Fighter& f, Actor& a) {
     }
 }
 
-// Primärer Held tot oder bewusstlos: der nächste stehende wird primär (eigene Wahl). Steht keiner mehr, ist die
-// Gruppe besiegt (Exe 0x48a030, 0x4bf190).
 // Der Großvater (Figurnummer 393216) mit Merker 0x20000, wie ihn die Exe sucht (0x48a030).
 bool CombatSystem::grandad(const Actor& a) const {
     const Fighter* f = fighter(a.handle);
     return (uint32_t(a.handle_id) & 0xffff0000U) == 0x60000U && f && (f->type & kTypeNeutral) != 0;
 }
 
+// Primärer Held tot oder bewusstlos: der nächste stehende wird primär (eigene Wahl). Steht keiner mehr, ist die
+// Gruppe besiegt (Exe 0x48a030, 0x4bf190).
 void CombatSystem::hero_fell(const Actor& a) {
     int alive = -1;
     for (size_t i = 0; i < s_->party_.size(); ++i) {

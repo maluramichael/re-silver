@@ -1,5 +1,5 @@
 # Atro (Schloss 65 am Gräberfeld von Deadgate): die Königin der Toten bewacht die Kugel des Lichts (Gegenstand 7).
-equip 16
+equip best
 travel deadgate/boneyard
 free 9000
 go atro/atro4

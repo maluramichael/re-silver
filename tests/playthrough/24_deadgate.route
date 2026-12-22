@@ -1,6 +1,6 @@
 # Überfahrt nach Deadgate für 300 Gold (verdante/dockside Skript 20). deadgate/boneyrd3 verlangt einen Gefährten, Jug
 # und Cagen sind seit der Taverne und dem Kloster dabei.
-equip 16
+equip best
 travel verdante/dockside
 free 9000
 talk ncaptain
@@ -14,7 +14,7 @@ go deadgate/boneyard
 free 20000
 # Stolperdraht auf dem Gräberfeld: Gegner, dann Scruttocks mit der Schriftrolle (Gegenstand 102), die in
 # haven/pondend den Weg zur Ausgrabung öffnet.
-equip 16
+equip best
 bot on
 fight 30000
 wait 600

@@ -38,7 +38,6 @@ constexpr int kRangedDivisor = 10;                    // Fernkampfbonus = RANGED
 constexpr int kArmourScale = 100;                     // Schaden x 100 / (100 + ARMOUR_CLASS)
 constexpr int kVarianceMin = 80, kVarianceMax = 120;  // Prozent Streuung
 
-// Index in ItemInfo::damage für eine Angriffsart (vermutet, siehe ItemInfo::damage).
 // Was neben Werten und Waffe in einen Nahkampftreffer eingeht (Objekt und character_stats_p der Exe).
 struct MeleeHit {
     int code = 10;             // Angriffscode 10 bis 31 (combat + 0x2c)

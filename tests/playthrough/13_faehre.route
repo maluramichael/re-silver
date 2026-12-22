@@ -1,7 +1,7 @@
 # Zum Kapitän in der Taverne: der Platz t_square führt nicht dorthin (Ausgang 0 ist tot, Merker 4 aus levels.sct), der
 # Weg durch den Tunnel braucht den Schlüssel 59, den der Bürgermeister im verbrannten Verdante hat. Der Kapitän verkauft
 # für 30 Gold die Dublone, mit ihr fährt der Fährmann zum Turm des Thadeus.
-equip 16
+equip best
 travel verdante/exbarrac
 go verdante/burntedg
 free

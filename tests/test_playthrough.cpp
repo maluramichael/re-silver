@@ -189,21 +189,26 @@ SILVER_TEST_DATA(playthrough) {
 }
 
 // Der ganze Lauf mit den Startwerten 1 bis 10, 22, 42 und 52 des Zufalls (docs/durchspielen.md, silver.exe
-// -autopilot-seed): er hängt nicht an einem einzigen Würfelverlauf. Spielstände im Speicher, Ende im Abspann, keine
-// Hilfe. Ein Lauf braucht rund 20 Sekunden. Mit gesetztem SILVER_PLAY_SEED wählt der Aufrufer den Startwert selbst
+// -autopilot-seed): er hängt nicht an einem einzigen Würfelverlauf. Spielstände im Speicher, Ende im Abspann, Heilungen
+// gezählt. Ein Lauf braucht rund 20 Sekunden. Mit gesetztem SILVER_PLAY_SEED wählt der Aufrufer den Startwert selbst
 // (Test playthrough), dann entfällt dieser hier.
 SILVER_TEST_DATA(playthrough_seeds) {
     if (!env("SILVER_PLAY_SEED").empty()) return;
     const GameData data(game_dir);
-    const std::string last = env("SILVER_PLAY_SEEDS");  // mehr Startwerte lokal: SILVER_PLAY_SEEDS=20
-    const uint32_t upto = last.empty() ? 10u : uint32_t(std::strtoul(last.c_str(), nullptr, 10));
-    std::vector<uint32_t> seeds(upto);
-    std::iota(seeds.begin(), seeds.end(), 1u);
+    // More seeds locally: SILVER_PLAY_SEEDS=20, or a range 21-40 to share a long measurement between processes.
+    const std::string range = env("SILVER_PLAY_SEEDS");
+    const size_t dash = range.find('-');
+    const bool part = dash != std::string::npos;
+    const uint32_t from = part ? uint32_t(std::strtoul(range.c_str(), nullptr, 10)) : 1u;
+    const uint32_t last = uint32_t(std::strtoul(range.c_str() + (part ? dash + 1 : 0), nullptr, 10));
+    const uint32_t upto = range.empty() ? 10u : last;
+    std::vector<uint32_t> seeds(upto >= from ? upto - from + 1 : 0);
+    std::iota(seeds.begin(), seeds.end(), from);
     // Karte 4085: bei 22 blockierten zwei Imps in gno/gotolift den Helden 12000 Takte in der Abwehr.
-    if (upto < 22) seeds.push_back(22);
+    if (!part && upto < 22) seeds.push_back(22);
     // Cards 4087 and 4088: at 42 and 52 David died of the golems in the cellar of Gno.
     for (const uint32_t seed : {42u, 52u})
-        if (upto < seed) seeds.push_back(seed);
+        if (!part && upto < seed) seeds.push_back(seed);
     for (const uint32_t seed : seeds) {
         Run p(data);
         p.s.set_seed(seed);

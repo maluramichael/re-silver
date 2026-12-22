@@ -75,10 +75,12 @@ private:
     const std::vector<std::pair<int, std::string>>& exits_of(const std::string& room);
     int first_step(const std::string& target, const std::set<std::pair<std::string, int>>& closed);
     void attack_blocker();
+    bool reachable_foe() const;
     bool leave(int exit, int max = 12000);
     bool go(const std::string& target);
     const ItemInstance* party_item(int type, int32_t* hero) const;
     bool equip(int type);
+    int best_weapon() const;
     bool use(int type);
     bool take(int type);
     bool loot();

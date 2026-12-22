@@ -221,6 +221,8 @@ public:
     // Ausrüstung von außen (Gegenstände-Baustein, Tests). Schild: Stärke aus ItemInfo::value_a (vermutet).
     void equip(int32_t handle, int item);
     void unequip(int32_t handle, int item);
+    // Damage of a quick strike of this figure with weapon w, mid roll, target without a weakness (0x4967e0).
+    int swing_damage(int32_t handle, const ItemInfo& w) const;
     // Nur Tests: Hiebe mit festen Würfen (Mitte der Streuung, nie kritisch).
     void set_fixed_rolls(bool v) { fixed_rolls_ = v; }
 

@@ -1,5 +1,5 @@
 # Metalon bis zum Kopf des Königs: nach den Gegnern fällt das Analekt (Gegenstand 84, kinghd_3 Skript 7).
-equip 16
+equip best
 go lmetalon/kinghd_3
 free 9000
 bot on

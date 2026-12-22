@@ -1,6 +1,6 @@
 # Den Spruch für den Fährmann hat der Professor in Gno, sobald die Kugel des Eises geholt ist. Erst beim Verlassen
 # des Raums stellt gno/entrance den Fährmann um (Skript 17).
-equip 16
+equip best
 travel gno/entrance
 free 20000
 wait 600

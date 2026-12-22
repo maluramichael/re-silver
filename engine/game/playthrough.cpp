@@ -170,41 +170,6 @@ void Playthrough::survive() {
     }
 }
 
-bool Playthrough::eat(const Actor& a) {
-    for (const ItemInstance* it : items_.hero_items(ItemSystem::hero_key(a))) {
-        const ItemInfo* i = items_.info(it->type);
-        if (i && i->kind == ItemKind::Food && items_.use(s, a.handle, it->uid)) return true;
-    }
-    return false;
-}
-
-// Das Essen, das die Leiste von `a` füllt, ohne mehr als die Hälfte zu verschwenden: das größte, das ganz hineinpasst.
-const ItemInstance* Playthrough::best_food(const Actor& a) const {
-    const int missing = a.hp_max - a.hp;
-    const ItemInstance* best = nullptr;
-    int best_heal = 0;
-    for (const ItemInstance* it : items_.hero_items(ItemSystem::hero_key(a))) {
-        const ItemInfo* i = items_.info(it->type);
-        const int heal = i && i->kind == ItemKind::Food ? i->value_a : 0;
-        if (heal <= 0 || heal / 2 > missing) continue;
-        if (!best || (heal <= missing && (best_heal > missing || heal > best_heal))) best = it, best_heal = heal;
-    }
-    return best;
-}
-
-// Wie ein Spieler vor einem schweren Kampf: essen, was die Leiste füllt. Das Essen ist Davids eigenes (gefunden oder
-// gekauft), nichts wird geschenkt.
-bool Playthrough::eat_up() {
-    for (const PartyMember& m : s.party())
-        for (int round = 0; round < 30; ++round) {
-            const Actor* a = s.actor(m.handle);
-            const ItemInstance* food = a && !a->dead ? best_food(*a) : nullptr;
-            if (!food || !items_.use(s, a->handle, food->uid)) break;
-            if (!until_free()) return false;
-        }
-    return true;
-}
-
 bool Playthrough::dead() const {
     const Actor* p = s.primary_actor();
     return p && (p->dead || (s.combat() && s.combat()->party_dead()));
@@ -316,6 +281,12 @@ void Playthrough::attack_blocker() {
     if (best) s.submit(Command::act(Command::Action::Slash, best->handle));
 }
 
+bool Playthrough::reachable_foe() const {
+    for (const Actor* a : s.foes())
+        if (s.reachable_by_party(*a)) return true;
+    return false;
+}
+
 // Durch Ausgang `exit` des laufenden Raums; true, sobald ein anderer Raum betreten ist.
 bool Playthrough::leave(int exit, int max) {
     const std::string from = s.room().name;
@@ -331,7 +302,8 @@ bool Playthrough::leave(int exit, int max) {
             if (s.room().name != from) return true;
             // Der Kampf-Bot schlägt auch auf Unerreichbare: solange der Raum zu ist, wählt der Fahrer das Ziel.
             const bool shut = s.exit_blocked(exit) && !(s.door_flags(exit) & GameVars::kDoorOpen);
-            ap_.fight = bot && !shut;
+            // Nor does it hold him back when the way is open and only foes out of reach are left (monarea/moninner).
+            ap_.fight = bot && !shut && reachable_foe();
             if (shut) attack_blocker();
             const Actor* h = s.primary_actor();
             calm = free_now() ? calm + 1 : 0;
@@ -381,34 +353,6 @@ bool Playthrough::go(const std::string& target) {
 }
 
 // ---- Gegenstände ----
-const ItemInstance* Playthrough::party_item(int type, int32_t* hero) const {
-    for (const PartyMember& m : s.party()) {
-        const Actor* a = s.actor(m.handle);
-        if (!a) continue;
-        for (const ItemInstance* it : items_.hero_items(ItemSystem::hero_key(*a)))
-            if (it->type == type) {
-                if (hero) *hero = m.handle;
-                return it;
-            }
-    }
-    return nullptr;
-}
-
-bool Playthrough::equip(int type) {
-    int32_t hero = 0;
-    const ItemInstance* it = party_item(type, &hero);
-    if (!it) return fail("Gegenstand " + num(type) + " nicht im Rucksack");
-    if (!it->equipped && !items_.use(s, hero, it->uid)) return fail("Gegenstand " + num(type) + " nicht ausrüstbar");
-    return true;
-}
-
-bool Playthrough::use(int type) {
-    int32_t hero = 0;
-    const ItemInstance* it = party_item(type, &hero);
-    if (!it) return fail("Gegenstand " + num(type) + " nicht im Rucksack");
-    return items_.use(s, hero, it->uid) || fail("Gegenstand " + num(type) + " nicht benutzbar");
-}
-
 // Aufheben wie mit dem Handzeiger: hinlaufen, ItemSystem hebt am Ziel auf. type -1 = alles.
 bool Playthrough::take(int type) {
     int taken = 0;
@@ -619,7 +563,7 @@ bool Playthrough::command(const std::string& line) {
     if (verb == "heal") return help_ = a == "on", true;  // Hilfe, nur wo der Kampf-Bot verliert
     if (verb == "take") return take(a == "all" ? -1 : n);
     if (verb == "loot") return loot();
-    if (verb == "equip") return equip(n);
+    if (verb == "equip") return equip(a == "best" ? best_weapon() : n);
     if (verb == "use") return use(n);
     if (verb == "eat") return eat_up();  // essen, bis die Leiste voll ist (vor einem schweren Kampf)
     if (verb == "buy") {

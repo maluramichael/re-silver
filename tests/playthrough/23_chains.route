@@ -1,6 +1,6 @@
 # Chains (Schloss 70 in rain/jack2): Winde in der Halle, Schützen auf den Balkons mit Zauber, Gespräch mit dem Herzog,
 # Spülung in arches, Fuge in chain, Schlüssel 62 in mosslink. Der Herzog kommt frei, David landet in winter/palace33.
-equip 16
+equip best
 bot on
 travel rain/to_dock
 free 6000

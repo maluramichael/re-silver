@@ -1,7 +1,7 @@
 # Kanäle: zum Tempel. Der Skaven erschlägt nmuscles in der Zwischenszene, dann kommen die Gegner in Wellen aus den
 # Türen; danach erscheint der Chronist.
 go rain/rayfive
-equip 16
+equip best
 go rain/temple
 free 3000
 bot on

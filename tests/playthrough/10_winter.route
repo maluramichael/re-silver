@@ -1,5 +1,5 @@
 # Winter: durch die Eishöhlen. In icecave4 kommen Wampas den Hang herauf.
-equip 16
+equip best
 travel haven/h_campbt
 free 3000
 bot on

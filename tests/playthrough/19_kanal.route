@@ -19,10 +19,10 @@ go rain/barroom
 free 9000
 talk nrebel
 free 20000
-equip 16
+equip best
 go rain/ray_sec
 free 9000
-equip 16
+equip best
 bot on
 fight
 bot off

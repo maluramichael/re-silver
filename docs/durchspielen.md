@@ -11,7 +11,7 @@ SILVER_BACKGROUND=1 .local/bin/silver_test.exe "C:/GOG Games/Silver" playthrough
 SILVER_BACKGROUND=1 .local/bin/silver_test.exe "C:/GOG Games/Silver" playthrough_seeds
 ```
 
-`playthrough_seeds` spielt den ganzen Lauf mit den Startwerten 1 bis 10, 22, 42 und 52 des Zufalls (Spielstände im Speicher, je rund 20 Sekunden, `SILVER_PLAY_SEEDS=<n>` für mehr) und verlangt für jeden den Abspann und null Hilfen. Startwert 22 hält die Grenze der Abwehr fest (Karte #4085): in gno/gotolift holten zwei Imps abwechselnd aus, der Autopilot wich 12000 Takte lang nur aus und schlug nie zu; nach 600 Takten Abwehr ohne eigenen Hieb lässt er sie jetzt eine Weile (`Autopilot::dodge_swing`). Am 17.12.2026 gemessen änderte das unter den Startwerten 1 bis 60 nur den Lauf von 22. With the Russian data seed 5 stalled in the same way at a golem in 25_grabung (card #5611, `docs/kampf/gruppen-autopilot.md`). Wie alle Tests mit Spieldaten wird er ohne sie übersprungen.
+`playthrough_seeds` spielt den ganzen Lauf mit den Startwerten 1 bis 10, 22, 42 und 52 des Zufalls (Spielstände im Speicher, je rund 20 Sekunden, `SILVER_PLAY_SEEDS=<n>` für mehr, `21-40` für einen Bereich, so lassen sich viele Startwerte auf mehrere Prozesse verteilen) und verlangt für jeden den Abspann mit höchstens 80 gezählten Heilungen (`kMaxHelps`). Startwert 22 hält die Grenze der Abwehr fest (Karte #4085): in gno/gotolift holten zwei Imps abwechselnd aus, der Autopilot wich 12000 Takte lang nur aus und schlug nie zu; nach 600 Takten Abwehr ohne eigenen Hieb lässt er sie jetzt eine Weile (`Autopilot::dodge_swing`). Am 17.12.2026 gemessen änderte das unter den Startwerten 1 bis 60 nur den Lauf von 22. With the Russian data seed 5 stalled in the same way at a golem in 25_grabung (card #5611, `docs/kampf/gruppen-autopilot.md`). Wie alle Tests mit Spieldaten wird er ohne sie übersprungen.
 
 - Routenfahrer `engine/game/playthrough.{h,cpp}`, Test `tests/test_playthrough.cpp`, Route je Abschnitt in `tests/playthrough/NN_name.route` (der Test liest sie zur Laufzeit, Änderungen an der Route brauchen für ihn keinen Neubau). Neue Befehle stehen in `Playthrough::command`, neue Abschnitte in `playthrough_sections`.
 - Nach jedem Abschnitt liegt ein Spielstand in `.local/playthrough/NN_name.sav`, der Test lädt ihn gleich wieder. Das Protokoll der Engine steht in `.local/playthrough/playthrough.log`.
@@ -87,34 +87,32 @@ Der Lauf geht vom neuen Spiel in einer Linie bis zum Ende: `end_game` in outro/e
 
 ## Startwerte
 
-Karte #4091: gemessen am 17.12.2026 an der GOG-Fassung 1.23 mit den Startwerten 1 bis 60 (`SILVER_PLAY_SEEDS=60`, rund 25 Minuten). 58 erreichen den Abspann, mit 26 bis 67 gezählten Heilungen (Mittel 38). Die beiden anderen scheitern nicht an den Lebenspunkten: Startwert 42 bekommt in 25_grabung einen Golem nicht in 6000 Takten tot, Startwert 50 braucht in gno/screen2 länger als das Zeitlimit des Ausgangs. Mit der früheren Schadensformel waren es 58 von 60 ohne Heilung. Einzeln: `SILVER_PLAY_SEED=<n>` mit dem Test `playthrough`. Die ersten 20:
+Card #4091, measured on 22.12.2026 (macOS, GOG 1.23 German) with seeds 1 to 60: all reach the credits, with 20 to 65 counted heals (30 on average). Under the old damage rule of our own the same seeds needed none. Single seed: `SILVER_PLAY_SEED=<n>` with the test `playthrough`. The first 20:
 
 | Startwert | Takt am Ende | Hilfen |
 |---|---|---|
-| 1 (Vorgabe) | 359830 | 33 |
-| 2 | 367038 | 40 |
-| 3 | 364250 | 40 |
-| 4 | 358426 | 33 |
-| 5 | 360670 | 45 |
-| 6 | 366710 | 32 |
-| 7 | 361510 | 31 |
-| 8 | 367818 | 60 |
-| 9 | 361258 | 35 |
-| 10 | 365074 | 51 |
-| 11 | 361174 | 35 |
-| 12 | 360622 | 30 |
-| 13 | 362522 | 32 |
-| 14 | 362730 | 45 |
-| 15 | 361674 | 64 |
-| 16 | 362418 | 37 |
-| 17 | 362558 | 27 |
-| 18 | 358534 | 34 |
-| 19 | 360430 | 40 |
-| 20 | 359786 | 30 |
+| 1 (Vorgabe) | 359906 | 35 |
+| 2 | 361334 | 28 |
+| 3 | 362770 | 27 |
+| 4 | 359682 | 28 |
+| 5 | 363206 | 31 |
+| 6 | 361158 | 29 |
+| 7 | 363686 | 40 |
+| 8 | 362398 | 28 |
+| 9 | 361126 | 27 |
+| 10 | 358750 | 25 |
+| 11 | 359530 | 28 |
+| 12 | 361558 | 29 |
+| 13 | 363586 | 38 |
+| 14 | 361378 | 31 |
+| 15 | 356902 | 23 |
+| 16 | 360986 | 30 |
+| 17 | 359206 | 32 |
+| 18 | 360386 | 27 |
+| 19 | 359702 | 28 |
+| 20 | 359358 | 25 |
 
-Mit der Beute der Generatoren (Karte 4093, 22.12.2026, macOS) erreichen 58 der Startwerte 1 bis 60 den Abspann ohne Hilfe, vorher ebenso 58. 42 und 52 scheitern in beiden Ständen im selben Takt in 06_keller, vor der ersten Beute. Seit #4087 kommen auch sie durch (Abschnitt "Offen"). Startwert 12 blieb zunächst in chains/room2 hängen: ein Fehler der Türregel, den auch die Exe hat (`docs/module-gegenstaende.md`, "Türregel").
-
-Dazu liefen die Startwerte 21 bis 35 einzeln durch (alle grün, null Hilfen). Die Takte ändern sich mit jeder Änderung an Kampf, Magie, Generatoren, Autopilot oder Route (vor der Karte #3823: 353926 für den Vorgabewert). Ein Stand, der den Vorgabewert nicht ändert, ändert auch den Takt nicht (belegt: mit dem Schalter, aber Vorgabe 1 endete der Lauf wie vorher im Takt 353926, bevor die Kampftaktik und die Routen geändert wurden).
+Startwert 12 blieb mit der Beute der Generatoren (Karte #4093) zunächst in chains/room2 hängen: ein Fehler der Türregel, den auch die Exe hat (`docs/module-gegenstaende.md`, "Türregel"). Die Takte ändern sich mit jeder Änderung an Kampf, Magie, Generatoren, Autopilot oder Route.
 
 ## Weg
 
@@ -122,7 +120,9 @@ Weltkarte: sie reist nur zu besuchten Räumen. Die Routen laufen deshalb beim er
 
 ## Hilfen
 
-Nur Heilen, gezählt (Karte #4091). Seit der Nahkampf den Schaden der Exe macht (`docs/module-kampf.md`), übersteht der Autopilot die Kämpfe ab den Imps und Golems von Gno nicht mehr: David macht mit dem schnellen Hieb 4 Schaden gegen 30 Lebenspunkte eines Golems und hat bis dahin weder Gold noch genug Essen. Versucht ohne Erfolg (je 11 Startwerte): Ausfall statt schnellem Hieb, Schwünge in der Menge, den Schamanen zuerst. Die Route schaltet deshalb mit `heal on` in 05_bibliothek die Hilfe ein, sie gilt bis zum Ende: wer von den Helden oder der Großvater (kämpft mit, steht nicht in der Gruppe, sein Fall beendet das Spiel) unter ein Drittel der Lebenspunkte fällt und nichts zu essen hat, wird voll geheilt. Ein bewusstloser Held steht durch die Heilung auch wieder auf, ein Teil der gezählten Heilungen ist also ein Wiederbeleben. Nach dem Lauf nennt der Test je Raum eine Zeile "Hilfe: n-mal geheilt in <Raum>". Sonst setzt, schenkt und überspringt der Lauf nichts. Eine zweite Einschränkung bleibt: das Ausweichen verhindert den ganzen Schaden einer Hiebanimation (eigene Regel der Engine, nicht an der Exe belegt, `docs/module-kampf.md`). Vermutet, nicht an der Exe geprüft: die Gegnergeneratoren lassen im Original Gold oder Essen fallen (Befehl 10, nicht umgesetzt, Karte #4093), dann käme der Lauf mit weniger Heilungen aus.
+Nur Heilen, gezählt (Karte #4091). Seit der Nahkampf den Schaden der Exe macht (`docs/module-kampf.md`), übersteht der Autopilot die Kämpfe ab den Imps und Golems von Gno nicht mehr: David macht mit dem schnellen Hieb 4 Schaden gegen 30 Lebenspunkte eines Golems und hat bis dahin weder Gold noch genug Essen. Versucht ohne Erfolg (je 11 Startwerte): Ausfall statt schnellem Hieb, Schwünge in der Menge, den Schamanen zuerst. Die Route schaltet deshalb mit `heal on` in 05_bibliothek die Hilfe ein, sie gilt bis zum Ende: wer von den Helden oder der Großvater (kämpft mit, steht nicht in der Gruppe, sein Fall beendet das Spiel) unter ein Drittel der Lebenspunkte fällt und nichts zu essen hat, wird voll geheilt. Ein bewusstloser Held steht durch die Heilung auch wieder auf, ein Teil der gezählten Heilungen ist also ein Wiederbeleben. Nach dem Lauf nennt der Test je Raum eine Zeile "Hilfe: n-mal geheilt in <Raum>". Sonst setzt, schenkt und überspringt der Lauf nichts. Eine zweite Einschränkung bleibt: das Ausweichen verhindert den ganzen Schaden einer Hiebanimation (eigene Regel der Engine, nicht an der Exe belegt, `docs/module-kampf.md`). Without the heals 12 of 12 seeds fail in gno/screen2 (22.12.2026, with the loot of card #4093 and the better defence of card #4087). Open: foes and companions of the original parry or dodge by a dice roll (`docs/module-kampf.md`, "Parry roll"), which the engine lacks.
+
+What lowers the number of heals with player commands: `equip best` takes the melee weapon in David's bag that strikes hardest at his level (`Playthrough::best_weapon`). Every weapon has a level limit (word 21); the short sword stops at level 1 and does 4 damage per quick strike for the whole game, so the routes from 10_winter on change swords as a player would.
 
 Vor der Heilung kommt alles mit Spielerbefehlen: der Fahrer isst vor schweren Kämpfen, was im Rucksack liegt (`eat`, nur Davids eigenes Essen, in 05_bibliothek, 06_keller vor dem Feuerdämon und 25_grabung vor den Pestgegnern), kämpft wie ein Spieler, der den Schwung der Gegner sieht (weicht aus, statt nur zu schlagen, `docs/module-kampf.md`, "Der Autopilot im Kampf"), klickt eine Truhe noch einmal an, wenn ein Treffer ihn unterwegs unterbrach, und schickt sich beim Angriff auf einen Blocker nicht alle 8 Takte neu los. Der Fahrer zaubert in 23_chains und 25_grabung gegen Schützen, die nur ein Zauber trifft (`cast`).
 
@@ -136,7 +136,7 @@ Der Kampf-Bot bleibt an Gegnern hängen, die er nicht erreicht (Galerie in spire
 
 Der Lauf hing am Würfel des Kampfs (`CombatSystem::roll`, ein Strom für alles): ein einziger Wurf mehr in einem früheren Kampf kippte später einen anderen. Gemessen am 09.12.2026 (Karte #3583, dragade): mit der alten KI von dragade (gewöhnlicher Gegner) und n - 1 zusätzlichen Würfen beim Ende des Auftritts in spires/window blieb der Lauf bei n = 1, 2, 4, 6, 8 grün und fiel bei n = 3, 5, 7 in 23_chains. Seit Karte #3823 läuft er mit fünf Startwerten (Tabelle "Startwerte"), die Ausfälle der anderen sind in "Messungen" unten; wer Kampfzahlen ändert, prüft deshalb weiter den ganzen Lauf mit mehreren Startwerten (`playthrough_seeds`), nicht nur mit dem Vorgabewert.
 
-Die Taverne nimmt David das Schwert aus der Hand (`char_remove_magic_and_weapons` in rain/tavern01), die Routen legen es mit `equip 16` wieder an (ob 125 es dort seit dem Bau von selbst zurückgibt, ist nicht geprüft).
+Die Taverne nimmt David das Schwert aus der Hand (`char_remove_magic_and_weapons` in rain/tavern01), die Routen legen mit `equip best` wieder eine Waffe an (ob 125 es dort seit dem Bau von selbst zurückgibt, ist nicht geprüft).
 
 ## Offen
 
@@ -155,7 +155,7 @@ Die Taverne nimmt David das Schwert aus der Hand (`char_remove_magic_and_weapons
 - verdante/swamp3: Truhe geplündert, ob der Endkampf dort vollständig abläuft, ist nicht geprüft.
 - winter/ice_tomb: die Effekte über dem Sarg laufen weiter (303 fehlt).
 - monarea/gallery1 und gallery2: Gefährten gehen mit in die Rückblende, 241 (Durchsichtigkeit) und der Blitz von 179 fehlen.
-- The run still depends a little on the dice. On 22.12.2026, after the driver learned to defend better (cards #4087, #4088, `docs/kampf/gruppen-autopilot.md`), seeds 1 to 60 all reach the credits without help, also with the loot of card #4093 (before: all but 42 and 52). Of the seeds 1 to 200, measured just before the loot, 197 do (before both this and card #5611: 196): 83 and 183 die in the cellar of Gno, 71 stops in 25_grabung at `take 63` (before: 42, 52, 69, 124). Ältere Messungen: `docs/archiv/durchspielen-verlauf.md`, "Messungen". Knapp sind außerdem der Dämon selbst, chains/bigroom7 (die Gruppe kann an den fgroad sterben, 17_kloster geht deshalb weiter den Umweg über die Wache) und die Pestgegner in 25_grabung.
+- The run still depends on the dice of the fights (section "Startwerte"). Before the damage of the exe (card #4091), 197 of the seeds 1 to 200 reached the credits without help. Ältere Messungen: `docs/archiv/durchspielen-verlauf.md`, "Messungen". Knapp sind außerdem der Dämon selbst, chains/bigroom7 (die Gruppe kann an den fgroad sterben, 17_kloster geht deshalb weiter den Umweg über die Wache) und die Pestgegner in 25_grabung.
 - rain/inwiztow: 85 (`char_use_item_type`) und 231 (`char_cast_at_pos`) fehlen, Othias zaubert nicht sichtbar.
 - Befehlslisten: Opcode 34 braucht 149 (Figurenton, nicht umgesetzt), Opcode 27 spielt nur das Sprungbild und versetzt die Figur nicht.
 - Eine Kugel im Rucksack wird jetzt der Magie gemeldet (eigene Lösung); abgegebene Kugeln (97, 142) bleiben bekannt.
