@@ -144,7 +144,7 @@ SILVER_TEST_DATA(playthrough) {
     if (!seed.empty()) {  // eigener Ordner je Startwert, sonst überschreiben sich die Spielstände der Läufe
         p.s.set_seed(uint32_t(std::strtoul(seed.c_str(), nullptr, 10)));
         p.route.save_dir = out + "/seed" + seed;
-        CreateDirectoryA(p.route.save_dir.c_str(), nullptr);
+        make_directory(p.route.save_dir);
     }
     const std::string from = env("SILVER_PLAY_FROM"), to = env("SILVER_PLAY_TO");
     bool started = from.empty();
