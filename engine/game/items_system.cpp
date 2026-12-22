@@ -998,11 +998,11 @@ void ItemSystem::charge_items(GameSession& s) {
 }
 
 // Worn it drains, otherwise it fills, with the numbers of the item table (0x4d2470); empty it comes off (0x513370).
-void ItemSystem::charge_amulet(ItemInstance& it, int64_t now) {
+void ItemSystem::charge_amulet(ItemInstance& it, int64_t now) const {
     const ItemInfo* i = info(it.type);
-    const float step = !i ? 0 : it.equipped ? i->drain_per_tick : i->charge_per_tick;
+    const double step = !i ? 0 : it.equipped ? i->drain_per_tick : i->charge_per_tick;
     if (step <= 0) return;
-    if (now % std::max(1, int(std::lround(0.01f / step))) != 0) return;
+    if (now % std::max(1, int(std::lround(0.01 / step))) != 0) return;
     it.charge = std::max(0, std::min(100, it.charge + (it.equipped ? -1 : 1)));
     if (it.equipped && it.charge == 0) it.equipped = false;
 }

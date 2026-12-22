@@ -186,7 +186,7 @@ private:
     ItemInstance* ground_item_of_type(const std::string& room, int type);
     bool stacks(int type) const;
     void charge_items(GameSession& s);
-    void charge_amulet(ItemInstance& it, int64_t now);
+    void charge_amulet(ItemInstance& it, int64_t now) const;
     void add_to_hero(ItemInstance& it, const std::string& hero);
     void consume_one(ItemInstance& it);
     bool consume(GameSession& s, Actor& hero, ItemInstance& it);

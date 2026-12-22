@@ -1087,7 +1087,7 @@ SILVER_TEST_DATA(items_shot_limit_shown) {
     w.items.new_game();
     w.s.start_in("gno/boilarea", -1, 2);
     const int32_t jug = w.s.add_hero("hjug");
-    w.items.give("jug", 10, 1, true);
+    w.items.equip("jug", w.items.give("jug", 10));
     w.items.give("jug", ItemSystem::kQuiver, 1);
     w.s.tick();
     CombatSystem* cs = w.s.combat();
@@ -1096,7 +1096,7 @@ SILVER_TEST_DATA(items_shot_limit_shown) {
         if (w.s.party()[i].handle == jug) at = int(i);
     check(at > 0 && cs->fighter(jug)->ranged == 10, "Jug follows with a bow");
     if (at <= 0) return;
-    w.s.submit(Command::select_hero(at, true));
+    w.s.submit(Command::simple(Command::Kind::SelectAll));
     w.s.submit(Command::set_shots(3));
     w.s.tick();
     const auto shown = [&] {
@@ -1130,7 +1130,8 @@ SILVER_TEST_DATA(items_amulet_food_only) {
           "item table: empty after 2500 ticks, full after 18000");
     const int32_t sword = w.items.hero_items("david")[0]->uid;
     w.items.use(w.s, d, sword);
-    const int32_t bow = w.items.give("david", 10, 1, true);
+    const int32_t bow = w.items.give("david", 10);
+    w.items.equip("david", bow);
     const int32_t apple = w.items.give("david", 40, 2);
     const int32_t potion = w.items.give("david", 32);
     const int32_t amulet = w.items.give("david", ItemSystem::kLycanAmulet);

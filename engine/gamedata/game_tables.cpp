@@ -199,9 +199,9 @@ void load_items(const GameData& data, GameDatabase& db) {
         }
         it.value_b = it.raw[21];
         if (ds.is_address(it.raw[16])) {
-            const float fill = word_as_float(ds.word(it.raw[16], 0));
+            const double fill = word_as_float(ds.word(it.raw[16], 0));
             if (fill > 0) it.charge_per_tick = 1 / (6 * fill);
-            it.drain_per_tick = word_as_float(ds.word(it.raw[16], 1)) / 100;
+            it.drain_per_tick = double(word_as_float(ds.word(it.raw[16], 1))) / 100;
         }
         if (it.kind == ItemKind::Potion || it.kind == ItemKind::Vial) it.potion_index = it.raw[23];
         if (!it.model_name.empty()) {

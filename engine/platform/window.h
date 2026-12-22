@@ -223,7 +223,7 @@ public:
     // Not re::sdl::Window::mouse_in: that one (anvil v0.3.0) does not go through the pixel centre.
     void mouse_in(int src_w, int src_h, int& x, int& y) const;
     // Moves the pointer to a pixel of that image. In background mode only the position the game reads changes.
-    void set_mouse_in(int src_w, int src_h, int x, int y);
+    void set_mouse_in(int src_w, int src_h, int x, int y) const;
     bool mouse_left() const { return win_->mouse_left(); }
     bool mouse_right() const { return win_->mouse_right(); }
     bool mouse_seen() const { return win_->mouse_seen(); }
