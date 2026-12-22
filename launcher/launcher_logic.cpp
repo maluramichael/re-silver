@@ -124,6 +124,7 @@ const Covered kIniKeys[] = {
     {"skip_intro", "skip_intro"},
     {"original_mode", "original_mode"},
     {"save_anywhere", "save_anywhere"},
+    {"unlimited_party", "unlimited_party"},
     {"controls", "controls"},
     {"menu_key", "menu_key"},
     {"developer_tabs", "developer_tabs"},

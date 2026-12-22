@@ -211,6 +211,7 @@ public:
 
 private:
     size_t list_pos_ = 0;     // Aufzählung der Gruppe (get_david_char, get_next_char_from_list)
+    size_t list_given_ = 0;   // davon gelieferte Gefährten
     friend class SaveAccess;  // game/savegame.cpp
     Actor* actor(int32_t char_ptr) const;
     void pan_to(const Vec3& p, int32_t speed, int32_t follow);                                     // 287, 288

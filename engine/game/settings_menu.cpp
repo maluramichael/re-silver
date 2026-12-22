@@ -28,6 +28,7 @@ constexpr Entry kEntries[] = {
     {"left_hand_mouse", "Game", Kind::Toggle, "options", "left_handed_mouse", 0},
     {"control_scheme", "Game", Kind::Choice, "controls", "controls", 0, 0, 1, 1, kControlNames},
     {"save_anywhere", "Game", Kind::Toggle, "flow", "save_anywhere", 1},
+    {"unlimited_party", "Game", Kind::Toggle, "flow", "unlimited_party", 0},
     {"brightness", "Graphics", Kind::Number, "options", "brightness", 50, 0, 100, kBrightnessStep},
     {"fullscreen", "Graphics", Kind::Toggle, "display", "window", 0},
     {"integer_scaling", "Graphics", Kind::Toggle, "display", "integer_scale", 1},
@@ -63,6 +64,7 @@ constexpr Label kLabels[] = {
     {"classic", "Classic"},
     {"modern", "Modern"},
     {"save_anywhere", "Save anywhere"},
+    {"unlimited_party", "Unlimited party"},
     {"brightness", "Brightness"},
     {"fullscreen", "Fullscreen"},
     {"integer_scaling", "Whole-number scaling"},
@@ -96,6 +98,7 @@ void settings_to_menu(const Settings& s, Menu& m) {
     m.set("left_hand_mouse", flag(s.left_hand_mouse));
     m.set("control_scheme", static_cast<int>(s.controls));
     m.set("save_anywhere", flag(s.save_anywhere));
+    m.set("unlimited_party", flag(s.unlimited_party));
     m.set("brightness", s.brightness);
     m.set("fullscreen", flag(s.fullscreen));
     m.set("integer_scaling", flag(s.integer_scaling));
@@ -114,6 +117,7 @@ void settings_from_menu(const Menu& m, Settings& s) {
     s.left_hand_mouse = m.value("left_hand_mouse") != 0;
     s.controls = static_cast<Settings::ControlScheme>(m.value("control_scheme"));
     s.save_anywhere = m.value("save_anywhere") != 0;
+    s.unlimited_party = m.value("unlimited_party") != 0;
     s.brightness = m.value("brightness");
     s.fullscreen = m.value("fullscreen") != 0;
     s.integer_scaling = m.value("integer_scaling") != 0;

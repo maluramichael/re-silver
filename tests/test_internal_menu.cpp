@@ -166,8 +166,8 @@ std::vector<std::string> tabs_for(const Settings& s) {
 // (1) Settings -> Menü -> Settings ist die Identität, die Vorgaben der Tabelle sind die von Settings, die Schlüssel
 // stehen so in silver.ini.
 SILVER_TEST(menu_settings_roundtrip) {
-    check(keyed_rows() == 15 && default_mismatches().empty(),
-          "Standardwerte der 15 Zeilen mit ini-Schlüssel stimmen mit Settings{} überein:" + default_mismatches());
+    check(keyed_rows() == 16 && default_mismatches().empty(),
+          "Standardwerte der 16 Zeilen mit ini-Schlüssel stimmen mit Settings{} überein:" + default_mismatches());
     check(missing_ini_keys().empty(), "jeder Schlüssel steht in seinem Abschnitt der silver.ini:" + missing_ini_keys());
     check(lost_values().empty(), "jeder Wert jeder Zeile: Menü, Settings, silver.ini, Settings, Menü:" + lost_values());
     check(wrong_choice_names().empty(), "Namen der Auswahlen stehen so in silver.ini:" + wrong_choice_names());

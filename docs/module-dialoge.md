@@ -108,6 +108,16 @@ Phasen (`DialogPhase`): Zeile, Pause (BREAK), Frage, Gefährtenwahl, Händler.
 - `+` (Gefährtenwahl): Porträts der Helden im Raum außer David (Handbuch: "The portraits of those heroes present are displayed"), Klick wählt ab oder an (rotes Kreuz), Haken bestätigt; David und höchstens zwei. Gewählte Figuren werden Helden und folgen, abgewählte bleiben als Figuren im Raum (Handbuch: "they will usually return to the Rebel camp", siehe Rebellenlager). Porträts aus `c_ports.spr` nach Ansicht gewählt (vermutet: 0 Cagen, 1 Chiaro, 2 David, 3 Vivienne, 4 Jug, 5 Sekune; eine Zuordnung `ui::hero_portrait` für Dialog und Leiste, Test `ui_hero_portrait`, Karte 3296).
 - `$` (Händler): Platzhalter mit Hinweis, Haken oder Kreuz schließt (Handbuch S. 16 beschreibt Preise, Klick kauft, rechte Taste storniert; kommt mit den Gegenständen).
 
+## Gruppe ohne Grenze (`unlimited_party`)
+
+Eigener Zusatz, Vorgabe aus: `unlimited_party=yes` in `silver.ini`, Zeile "Unlimited party" im internen Menü (F10, Reiter Game) und im Launcher. Im Original-Modus gilt immer drei. Ohne Grenze nimmt jede Stelle, an der sonst bei drei Schluss ist, alle auf: Gefährtenwahl, Skripte, die Helden anlegen, Rückkehr in einen Raum, `-hero`. Die Geschichte hat sechs Helden. Ein Spielstand mit mehr als drei lädt auch ohne die Einstellung.
+
+- Die Raumskripte sind für drei geschrieben: 93 zählen die Gruppe mit `get_next_char_from_list` auf und legen sie in Felder mit drei Plätzen. Sie bekommen deshalb immer höchstens David und zwei Gefährten. Ohne das blieb die Thronsaalszene nach `chains/cells` stehen (Durchspiel-Lauf), weil der vierte Held die Variablen des Skripts überschrieb.
+- Bei mehr als drei fallen Gefallene aus dieser Aufzählung: `outro/e_cori_1` schickte sonst einen Toten los und wartete ewig auf ihn. Mit höchstens drei bleibt alles wie zuvor.
+- Die übrigen Helden gehören zur Gruppe (folgen, kämpfen, wechseln den Raum), Zwischenszenen führen sie aber nicht: sie stehen dort, wo sie waren.
+- Es gibt keine Ausweichregel: die Figuren folgen mit `110 + 50 * Platz` Abstand und stehen oft ineinander, in engen Räumen ragt die Kette aus dem Bild.
+- Beleg: Test `game_party_unlimited`; der Durchspiel-Lauf (`playthrough`, alle Startwerte) kam am 22.12.2026 mit vorübergehend auf 99 gesetzter Vorgabe bis in den Abspann. Er läuft nicht dauerhaft so.
+
 Startet ein Skript einen Dialog, während einer läuft, endet der alte (eigene Wahl, protokolliert). Raumwechsel beendet jeden Dialog.
 
 ## Test (`tests/test_dialog.cpp`)

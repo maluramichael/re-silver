@@ -37,9 +37,10 @@ struct Settings {
 
     // Eigene Zusätze
     bool original_mode = false;  // alle Abweichungen aus, die eigenen Werte darunter bleiben gespeichert
-    bool skip_intro = true;     // Firmenlogo und Intro (info.avi, intro.avi) beim Start überspringen, Vorgabe an; aus =
-                                // wie im Original. Esc oder Klick überspringt einen laufenden Film immer
-    bool save_anywhere = true;  // Speichern im Spielmenü (Original: nur beim Chronisten, Handbuch S. 4)
+    bool skip_intro = true;  // Firmenlogo und Intro (info.avi, intro.avi) beim Start überspringen, Vorgabe an; aus =
+                             // wie im Original. Esc oder Klick überspringt einen laufenden Film immer
+    bool unlimited_party = false;  // mehr als drei Helden (Original: David und zwei Gefährten, Handbuch S. 15)
+    bool save_anywhere = true;     // Speichern im Spielmenü (Original: nur beim Chronisten, Handbuch S. 4)
     ControlScheme controls = ControlScheme::Classic;
     // Internes Menü (game/internal_menu.h): Taste (Virtual-Key-Code, silver.ini: Name wie "F10", game/key_names.h) und
     // Entwicklerreiter darin, nur mit Haken im Launcher (Reiter Developer).
@@ -73,6 +74,7 @@ struct Settings {
     }
 
     // Was wirklich gilt: im Original-Modus Speichern nur beim Chronisten, Startfilme, klassische Steuerung.
+    size_t party_limit() const { return unlimited_party && !original_mode ? 99 : 3; }
     bool save_allowed() const { return save_anywhere && !original_mode; }
     bool intro_skipped() const { return skip_intro && !original_mode; }
     // Entwicklerreiter des internen Menüs gelten nie im Original-Modus.

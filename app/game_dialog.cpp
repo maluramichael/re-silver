@@ -99,8 +99,8 @@ bool GameDialogView::update(const ui::UiInput& in, const GameSession& g, std::ve
                     auto it = std::find(picked_.begin(), picked_.end(), cand[i]);
                     if (it != picked_.end())
                         picked_.erase(it);
-                    else if (picked_.size() < 2)
-                        picked_.push_back(cand[i]);  // David und höchstens zwei (Handbuch S. 15)
+                    else if (picked_.size() + 1 < g.party_limit())
+                        picked_.push_back(cand[i]);  // Original: David und höchstens zwei (Handbuch S. 15)
                 }
             }
             if ((in.left_pressed && tick_rect().contains(in.mouse_x, in.mouse_y)) || in.key(ui::kKeyReturn))
@@ -156,7 +156,9 @@ void GameDialogView::draw(Surface& s, const GameSession& g) const {
         else
             ui::frame_rect(s, {r.x + 11, r.y, 22, 30}, pal.color(5), 1);
         const std::string name = d.codes().name_for(code);
-        font.draw(s, text, r.x + r.w / 2 - font.text_width(name) / 2, r.y + 34, name);
+        // Ab vier Kandidaten stehen die Namen versetzt, sonst laufen sie ineinander (Plätze 64 Pixel).
+        const int name_y = r.y + 34 + (cand.size() > 3 && i % 2 ? 16 : 0);
+        font.draw(s, text, r.x + r.w / 2 - font.text_width(name) / 2, name_y, name);
         // Rotes Kreuz über nicht gewählten Helden (Handbuch S. 15: "the red cross will disappear").
         if (std::find(picked_.begin(), picked_.end(), cand[i]) == picked_.end())
             font.draw_glyph(s, pal, 3, r.x + 22, r.y + 15);

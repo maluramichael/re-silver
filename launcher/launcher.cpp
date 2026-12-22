@@ -44,6 +44,7 @@ enum Id {
     IDC_SKIPINTRO,
     IDC_ORIGINAL,
     IDC_SAVEANY,
+    IDC_PARTY,
     IDC_DIALOGUE,
     IDC_ENERGY,
     IDC_AUTOWEAPON,
@@ -238,6 +239,7 @@ void build_controls() {
     trackbar(0, IDC_BRIGHT, 320, 206, 170);
     check(0, IDC_ORIGINAL, L"Original mode (no additions: save at the chronicler, intro, classic controls)", 12, 240,
           500);
+    check(0, IDC_PARTY, L"Unlimited party (the original: David and two companions)", 12, 262);
     // Reiter 1: Grafik
     label(1, L"Window mode:", 12, 16, 100);
     combo(1, IDC_WINMODE, 120, 12, 220, {L"Window", L"Borderless fullscreen", L"Fullscreen (changes screen mode)"});
@@ -338,6 +340,7 @@ void settings_to_controls() {
     set_check(IDC_SKIPINTRO, s.skip_intro);
     set_check(IDC_ORIGINAL, s.original_mode);
     set_check(IDC_SAVEANY, s.save_anywhere);
+    set_check(IDC_PARTY, s.unlimited_party);
     set_check(IDC_ENERGY, s.energy_always);
     set_check(IDC_AUTOWEAPON, s.auto_change_weapons);
     set_check(IDC_MENUCLOSE, s.menu_auto_close);
@@ -370,6 +373,7 @@ void controls_to_settings() {
     s.skip_intro = checked(IDC_SKIPINTRO);
     s.original_mode = checked(IDC_ORIGINAL);
     s.save_anywhere = checked(IDC_SAVEANY);
+    s.unlimited_party = checked(IDC_PARTY);
     s.energy_always = checked(IDC_ENERGY);
     s.auto_change_weapons = checked(IDC_AUTOWEAPON);
     s.menu_auto_close = checked(IDC_MENUCLOSE);

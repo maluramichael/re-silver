@@ -39,7 +39,7 @@ void CharHistory::enter(const std::string& room) {
         if (s_.actor(e.handle)) continue;  // inzwischen anderswo (Gefährtenwahl im Lager)
         Actor& a = s_.create_actor(e.id, e.position, e.yaw, -1, e.handle);
         a.handle_id = e.handle_id;
-        if (e.hero && s_.party_.size() < 3) {
+        if (e.hero && s_.party_.size() < s_.party_limit_) {
             a.hero = true;
             s_.party_.push_back({a.handle, false});
             restore_hero(a);

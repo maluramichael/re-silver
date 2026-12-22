@@ -217,7 +217,7 @@ void GameSession::set_companions(const std::vector<int32_t>& handles) {
     next.push_back({david_, true});
     for (int32_t h : handles) {
         Actor* a = find(h);
-        if (!a || h == david_ || next.size() >= 3) continue;
+        if (!a || h == david_ || next.size() >= party_limit_) continue;
         a->hero = true;
         a->follow = 0;
         a->waypoints.clear();
@@ -239,7 +239,7 @@ void GameSession::set_companions(const std::vector<int32_t>& handles) {
 }
 
 int32_t GameSession::add_hero(const std::string& id) {
-    if (party_.size() >= 3) return 0;
+    if (party_.size() >= party_limit_) return 0;
     const Actor* p = primary_actor();
     Vec3 pos = p ? p->position : Vec3();
     Actor& a = create_actor(id, pos, p ? p->yaw : 0);

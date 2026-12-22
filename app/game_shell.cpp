@@ -460,6 +460,7 @@ int run_game() {
         brightness_table(settings.brightness, lut);
         if (device) apply_audio_settings(settings, *device);
         if (game) game->set_energy_bars(settings.energy_always);
+        if (game) game->session().set_party_limit(settings.party_limit());
         if (game) game->set_dialogue(settings.subtitles(), settings.speech());
         if (game) game->set_modern_controls(opt.controls == "modern" || settings.modern_controls(), opt.magic_modern);
         if (game) game->set_key_bindings(settings.keys);
@@ -543,6 +544,7 @@ int run_game() {
     };
     auto configure = [&](GameView& v) {
         v.set_energy_bars(settings.energy_always);
+        v.session().set_party_limit(settings.party_limit());
         v.set_dialogue(settings.subtitles(), settings.speech());
         v.set_modern_controls(opt.controls == "modern" || settings.modern_controls(), opt.magic_modern);
         apply_dev(v);

@@ -14,6 +14,8 @@
 #include "game/game_session.h"
 #include "game/input.h"
 #include "game/magic.h"
+#include "game/savegame.h"
+#include "game/settings.h"
 #include "script/vm.h"
 #include "world/exits.h"
 
@@ -401,6 +403,35 @@ SILVER_TEST_DATA(game_determinism) {
     const auto a = run(true), b = run(true), c = run(false);
     check(a.first == b.first, "gleiche Befehle, gleicher Zustand (" + a.second + ")");
     check(a.first != c.first, "andere Befehle, anderer Zustand");
+}
+
+// Einstellung unlimited_party: ohne sie ist bei drei Helden Schluss, mit ihr kommen alle sechs mit und wechseln den
+// Raum, auch durch einen Spielstand.
+SILVER_TEST_DATA(game_party_unlimited) {
+    GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("gno/boilarea", -1, 2);
+    s.add_hero("hsekune");
+    s.add_hero("hcagen");
+    check(s.add_hero("hjug") == 0 && s.party().size() == 3, "Original: vierter Held bleibt draußen");
+    Settings settings;
+    settings.unlimited_party = true;
+    s.set_party_limit(settings.party_limit());
+    for (const char* id : {"hjug", "hchiaro", "hvivienne"}) check(s.add_hero(id) != 0, "ohne Grenze kommt er dazu");
+    for (int i = 0; i < 100; ++i) s.tick();
+    check(s.party().size() == 6, "sechs Helden");
+    s.mutable_actor(s.party()[1].handle)->dead = true;
+    GameApiImpl api(s);
+    std::vector<int32_t> listed;
+    for (int32_t h = api.get_david_char(); h; h = api.get_next_char_from_list()) listed.push_back(h);
+    check(listed == std::vector<int32_t>{s.party()[0].handle, s.party()[2].handle, s.party()[3].handle},
+          "Skripte sehen David und zwei lebende Gefährten (ihre Felder haben drei Plätze)");
+    GameSession loaded(data);
+    const std::vector<uint8_t> state = save_session(s);
+    load_session(loaded, {state.data(), state.size()});
+    check(loaded.party().size() == 6, "Spielstand mit sechs Helden lädt auch ohne die Einstellung");
+    settings.original_mode = true;
+    check(settings.party_limit() == 3, "Original-Modus: drei");
 }
 
 // Gruppe: Auswahl mit 1 bis 3, Tab, Gefährten folgen.

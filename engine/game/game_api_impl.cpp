@@ -337,13 +337,23 @@ int32_t GameApiImpl::is_char_handle_in_level(int32_t char_handle_id) {
 int32_t GameApiImpl::get_david_char() {
     handled(112);
     list_pos_ = 0;
+    list_given_ = 0;
     return s_.party_.empty() ? s_.david_ : s_.party_[0].handle;
 }
 
 int32_t GameApiImpl::get_next_char_from_list() {
     handled(126);
-    ++list_pos_;
-    return list_pos_ < s_.party_.size() ? s_.party_[list_pos_].handle : 0;
+    // Die Raumskripte legen die Gruppe in Felder mit drei Plätzen (93 Skripte zählen sie auf): mehr bekommen sie nie,
+    // ein vierter Held überschriebe ihre Variablen (belegt: chains/cells, die Thronsaalszene blieb stehen). Bei einer
+    // größeren Gruppe fallen Gefallene heraus, sonst schickt die Szene einen Toten los (outro/e_cori_1).
+    while (++list_pos_ < s_.party_.size() && list_given_ < 2) {
+        const int32_t h = s_.party_[list_pos_].handle;
+        const Actor* a = actor(h);
+        if (s_.party_.size() > 3 && (!a || a->dead)) continue;
+        ++list_given_;
+        return h;
+    }
+    return 0;
 }
 
 int32_t GameApiImpl::get_selected_hero() {
@@ -457,7 +467,7 @@ int32_t GameApiImpl::remove_char(int32_t char_ptr) {
 
 void GameApiImpl::join_if_hero(Actor& a, const std::string& id) {
     const std::string l = lower_ascii(id);
-    if (l.empty() || l[0] != 'h' || l.back() == '.' || s_.party_.size() >= 3) return;
+    if (l.empty() || l[0] != 'h' || l.back() == '.' || s_.party_.size() >= s_.party_limit_) return;
     a.hero = true;
     a.enemy = false;
     s_.party_.push_back({a.handle, false});

@@ -207,7 +207,11 @@ public:
     // Reise mit der Weltkarte zu Ort `place` (Index in story().map_places()); false, wenn sie nicht geht.
     bool travel(int place);
     void set_movie_sink(MovieSink* m);
-    // Gefährten in die Gruppe nehmen (bis 3), Kennung wie in create_char ("hbeth"). Steht neben dem primären Helden.
+    // Gruppengröße mit David (Einstellung, kein Zustand: reset_state und Spielstände lassen sie stehen).
+    void set_party_limit(size_t n) { party_limit_ = n; }
+    size_t party_limit() const { return party_limit_; }
+    // Gefährten in die Gruppe nehmen (bis party_limit), Kennung wie in create_char ("hbeth"). Steht neben dem primären
+    // Helden.
     int32_t add_hero(const std::string& id);
     // Gefährte verlässt die Gruppe (remove_char an einem Helden); der primäre Held bleibt, sonst David.
     // Zwischenszene oder Dialog (Eingabesystem 2 oder 4): die Gegner-KI ruht (Exe 0x4983d0, 0x45fe60, 0x456e60).
@@ -363,6 +367,7 @@ private:
 
     std::map<int32_t, Actor> actors_;
     std::vector<PartyMember> party_;
+    size_t party_limit_ = 3;
     int primary_ = 0;
     int32_t david_ = 0;
     int32_t next_handle_ = 1;

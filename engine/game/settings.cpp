@@ -141,12 +141,13 @@ bool Settings::operator==(const Settings& o) const {
     return brightness == o.brightness && menu_auto_close == o.menu_auto_close && energy_always == o.energy_always &&
            auto_change_weapons == o.auto_change_weapons && dialogue == o.dialogue &&
            left_hand_mouse == o.left_hand_mouse && sfx_volume == o.sfx_volume && music_volume == o.music_volume &&
-           speech_volume == o.speech_volume && skip_intro == o.skip_intro && save_anywhere == o.save_anywhere &&
-           controls == o.controls && menu_key == o.menu_key && keys == o.keys && developer_tabs == o.developer_tabs &&
-           original_mode == o.original_mode && window_scale == o.window_scale && fullscreen == o.fullscreen &&
-           fullscreen_exclusive == o.fullscreen_exclusive && integer_scaling == o.integer_scaling &&
-           blur_borders == o.blur_borders && output_width == o.output_width && output_height == o.output_height &&
-           aspect == o.aspect && filter == o.filter && sharp == o.sharp && direct3d == o.direct3d;
+           speech_volume == o.speech_volume && skip_intro == o.skip_intro && unlimited_party == o.unlimited_party &&
+           save_anywhere == o.save_anywhere && controls == o.controls && menu_key == o.menu_key && keys == o.keys &&
+           developer_tabs == o.developer_tabs && original_mode == o.original_mode && window_scale == o.window_scale &&
+           fullscreen == o.fullscreen && fullscreen_exclusive == o.fullscreen_exclusive &&
+           integer_scaling == o.integer_scaling && blur_borders == o.blur_borders && output_width == o.output_width &&
+           output_height == o.output_height && aspect == o.aspect && filter == o.filter && sharp == o.sharp &&
+           direct3d == o.direct3d;
 }
 
 Settings parse_settings(const std::string& text, std::vector<std::string>* warnings) {
@@ -225,6 +226,8 @@ Settings parse_settings(const std::string& text, std::vector<std::string>* warni
             set_bool(s.skip_intro);
         else if (key == "original_mode")
             set_bool(s.original_mode);
+        else if (key == "unlimited_party")
+            set_bool(s.unlimited_party);
         else if (key == "save_anywhere")
             set_bool(s.save_anywhere);
         else if (key == "controls") {
@@ -370,6 +373,8 @@ std::string format_settings(const Settings& s) {
     o << "skip_intro=" << yn(s.skip_intro) << "\r\n";
     o << "original_mode=" << yn(s.original_mode) << "\r\n";
     o << "save_anywhere=" << yn(s.save_anywhere) << "\r\n";
+    o << "; unlimited_party=yes: more than three heroes in the party\r\n";
+    o << "unlimited_party=" << yn(s.unlimited_party) << "\r\n";
     o << "; developer_tabs=yes: Reiter für Entwickler im internen Menü (nie im Original-Modus)\r\n";
     o << "developer_tabs=" << yn(s.developer_tabs) << "\r\n";
     o << "[controls]\r\n";

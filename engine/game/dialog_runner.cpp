@@ -477,7 +477,8 @@ void DialogRunner::choose_heroes(const std::vector<int32_t>& heroes) {
     if (phase_ != DialogPhase::ChooseHeroes) return;
     std::vector<int32_t> pick;
     for (int32_t h : heroes)
-        if (std::find(candidates_.begin(), candidates_.end(), h) != candidates_.end() && pick.size() < 2)
+        if (std::find(candidates_.begin(), candidates_.end(), h) != candidates_.end() &&
+            pick.size() + 1 < s_.party_limit())
             pick.push_back(h);
     std::vector<int32_t> rest;
     for (int32_t h : candidates_)
