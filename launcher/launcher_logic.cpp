@@ -223,7 +223,9 @@ std::wstring build_command_line(const Prefs& p) {
         const auto it = p.dev.find(s.sw);
         if (it == p.dev.end() || it->second.empty()) continue;
         const std::wstring name = s.sw;
-        if (show && name != L"-mute" && name.compare(0, 11, L"-autopilot-") != 0 &&
+        // Was run_showcase annimmt; -shot-at gehört nicht dazu.
+        if (show && name != L"-mute" && name != L"-shot" && name != L"-shot-tick" && name != L"-quit" &&
+            name != L"-quit-tick" && name.compare(0, 11, L"-autopilot-") != 0 &&
             name.compare(0, 10, L"-showcase-") != 0)
             continue;
         if (s.kind == DevSwitch::Flag) {

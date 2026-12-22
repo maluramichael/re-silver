@@ -121,8 +121,14 @@ Options parse_options() {
             throw std::runtime_error("unbekannte Option für das Schaufenster: " + a);
     }
     if (o.data.empty()) o.data = exe_directory();
-    // Wie die Tests: .local/playthrough neben .local/bin.
-    if (o.saves.empty()) o.saves = path_join(path_join(exe_directory(), ".."), "playthrough");
+    // Installiert oder entpackt (re-silver.exe): im eigenen Ordner. Sonst wie die Tests: .local/playthrough neben
+    // .local/bin.
+    if (o.saves.empty()) {
+        const std::string base = file_exists(path_join(exe_directory(), "re-silver.exe"))
+                                     ? exe_directory()
+                                     : path_join(exe_directory(), "..");
+        o.saves = path_join(base, "playthrough");
+    }
     if (!o.record.empty()) o.speed = 1;  // ab Tempo 2 wäre der Spielton stumm
     return o;
 }
@@ -344,11 +350,11 @@ int run_showcase() {
             base_tick = ticks, base_time = wall();
     };
 
+    bool ok = true;  // false: der Lauf brach ab, Exitcode 1
     try {
         std::vector<std::string> last;
-        bool ok = true;
         if (span.first > 0 && !route.load(sections[span.first - 1]))
-            last = {"Abbruch: " + route.error(), "Hilfen: " + std::to_string(route.helps())};
+            ok = false, last = {"Abbruch: " + route.error(), "Hilfen: " + std::to_string(route.helps())};
         for (size_t i = span.first; i < span.stop && last.empty(); ++i)
             if (ok = route.run(sections[i], routes[i]); !ok)
                 last = {"Abbruch: " + (route.failure().empty() ? route.error() : route.failure()),
@@ -378,7 +384,7 @@ int run_showcase() {
             "herausgeschnitten",
             opt.record.c_str(), recorder.frames(), small_rooms, ticks, skipped);
     }
-    return 0;
+    return ok ? 0 : 1;
 }
 
 }  // namespace silver

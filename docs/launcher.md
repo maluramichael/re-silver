@@ -34,7 +34,7 @@ Stand 09.12.2026. `re-silver-launcher.exe` (Quelle `launcher/`) ist das Fenster,
 | Developer | Random seed | `-autopilot-seed`: Startwert des Zufalls für `-autopilot` und `-showcase` (Vorgabe 1), Einmal-Schalter |
 | Developer | Run from / to | `-autopilot-from <abschnitt>`, `-autopilot-to <abschnitt>`, `-autopilot-saves <ordner>`: nur für `-showcase`, der Lauf beginnt beim Spielstand des Abschnitts davor und hört nach `to` auf (`docs/durchspielen.md`), Einmal-Schalter |
 | Developer | Eingabe und Aufnahme | `-input`, `-shot`, `-shot-at`, `-quit`, `-shot-tick`, `-quit-tick`, `-speed`, `-scale`, `-controls` |
-| Developer | Zusehen | `-showcase`, `-showcase-sound`, `-showcase-hold`, `-showcase-window` (x,y,b,h), `-showcase-speed`, `-showcase-record` (MP4-Datei), `-showcase-tempo` (Videogeschwindigkeit): der Durchspiel-Lauf im Fenster oder als Video (`docs/durchspielen.md`). Mit `-showcase` gehen nur Spielordner, `-mute`, `-autopilot-seed` und diese Schalter mit |
+| Developer | Zusehen | `-showcase`, `-showcase-sound`, `-showcase-hold`, `-showcase-window` (x,y,b,h), `-showcase-speed`, `-showcase-record` (MP4-Datei), `-showcase-tempo` (Videogeschwindigkeit): der Durchspiel-Lauf im Fenster oder als Video (`docs/durchspielen.md`). Mit `-showcase` gehen nur Spielordner, `-mute`, `-shot`, `-shot-tick`, `-quit`, `-quit-tick`, die `-autopilot-*` und die `-showcase-*` Schalter mit (Test `launcher_command_line`) |
 | Developer | Schnappschüsse und Ablage | `-snapshot-tick`, `-load`, `-snapshot`, `-snapshot-dir`, `-saves`, `-ini` |
 | Developer | More switches | unverändert angehängt |
 | Start state | Room, Start in the game | `-game gebiet/raum` bzw. `-game` statt des Spielablaufs (Raum nur aus Buchstaben, Ziffern, `_`) |
