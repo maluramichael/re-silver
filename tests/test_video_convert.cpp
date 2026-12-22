@@ -478,14 +478,14 @@ void check_reference(FilmPicture& film, const Reference& r, const char* source) 
 }  // namespace
 
 SILVER_TEST(video_convert_reference) {
-    GameData data(game_dir);
+    const GameData data(game_dir);
     for (const Reference& r : kReference) {
         const std::string conv = converted_video_path(data, std::string("intro/") + r.name + ".avi");
         if (!file_exists(conv)) {
             std::printf("     übersprungen: %s fehlt\n", conv.c_str());
             continue;
         }
-        MappedFile file(conv);
+        const MappedFile file(conv);
         MjpegAvi m(file.view());
         check_reference(m, r, "MJPEG");
     }
@@ -494,14 +494,14 @@ SILVER_TEST(video_convert_reference) {
 // The .ogv of the GOG releases: fits its AVI and shows the same picture. Reference values are those of the German
 // release, other languages have other pictures at these frame numbers.
 SILVER_TEST_DATA(video_theora_files) {
-    GameData data(game_dir);
+    const GameData data(game_dir);
     for (const ConvertedFilm& f : kFilms) {
         const std::string ogv = data.path(std::string("intro/") + f.name + ".ogv");
         if (!file_exists(ogv)) {
             std::printf("     übersprungen: %s fehlt (keine GOG-Fassung)\n", ogv.c_str());
             continue;
         }
-        MappedFile file(ogv), orig_file(data.path(std::string("intro/") + f.name + ".avi"));
+        const MappedFile file(ogv), orig_file(data.path(std::string("intro/") + f.name + ".avi"));
         const size_t orig = parse_avi(orig_file.view()).streams[0].chunks.size();
         TheoraFilm film(file.view());
         check(film.width() == f.width && film.height() == f.height && film.frames_per_second() == 25.0 &&
@@ -526,7 +526,7 @@ SILVER_TEST(video_theora_clip) {
     auto is = [&](size_t i, int channel) {
         const std::vector<uint32_t>& px = film.frame(i);
         bool ok = px.size() == 36 * 20;
-        for (size_t at : {size_t(0), size_t(35), size_t(36 * 19), size_t(36 * 20 - 1)}) {
+        for (const size_t at : {size_t(0), size_t(35), size_t(36 * 19), size_t(36 * 20 - 1)}) {
             const int c[3] = {px_r(px[at]), px_g(px[at]), px_b(px[at])};
             for (int k = 0; k < 3; ++k) ok = ok && (k == channel ? c[k] >= 252 : c[k] <= 3);
         }
@@ -538,7 +538,7 @@ SILVER_TEST(video_theora_clip) {
 
     auto throws = [](const std::vector<uint8_t>& v) {
         try {
-            TheoraFilm broken({v.data(), v.size()});
+            const TheoraFilm broken({v.data(), v.size()});
         } catch (const std::exception&) {
             return true;
         }

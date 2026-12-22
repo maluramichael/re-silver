@@ -21,6 +21,8 @@ public:
     ~TheoraFilm() override;
     TheoraFilm(const TheoraFilm&) = delete;
     TheoraFilm& operator=(const TheoraFilm&) = delete;
+    TheoraFilm(TheoraFilm&&) = delete;
+    TheoraFilm& operator=(TheoraFilm&&) = delete;
 
     int width() const override { return int(info_.pic_width); }
     int height() const override { return int(info_.pic_height); }
