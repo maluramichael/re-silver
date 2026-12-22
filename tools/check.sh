@@ -19,11 +19,11 @@ JOBS=${CHECK_JOBS:-6}
 FORMAT="uvx --from clang-format==19.1.5 clang-format"
 TIDY="uvx --from clang-tidy==19.1.0.1 clang-tidy"
 # Off here, the CI has them all. They depend on the platform and gave false alarms on the Mac: 64 bit (Padding,
-# misplaced-widening-cast), libc++ (NewDeleteLeaks with unique_ptr and function, unchecked-optional-access), Apple's
-# headers (NullPassedToNonnull, any function called random), stand-ins for MSVC functions such as _wfopen
+# misplaced-widening-cast), libc++ (NewDeleteLeaks with unique_ptr and function), Apple's headers
+# (NullPassedToNonnull, any function called random), stand-ins for MSVC functions such as _wfopen
 # (reserved-identifier).
 TIDY_OFF="-clang-analyzer-optin.performance.Padding,-bugprone-misplaced-widening-cast"
-TIDY_OFF="$TIDY_OFF,-clang-analyzer-cplusplus.NewDeleteLeaks,-bugprone-unchecked-optional-access"
+TIDY_OFF="$TIDY_OFF,-clang-analyzer-cplusplus.NewDeleteLeaks"
 TIDY_OFF="$TIDY_OFF,-clang-analyzer-nullability.NullPassedToNonnull,-clang-analyzer-security.insecureAPI.rand"
 TIDY_OFF="$TIDY_OFF,-bugprone-reserved-identifier"
 
