@@ -18,11 +18,13 @@ SW_SHOWMINNOACTIVE = 7  # für Prüfungen, die ein minimiertes Fenster anspreche
 
 
 def popen(args, env=None, show=SW_HIDE, **kw):
+    env = {**os.environ, **(env or {}), "SILVER_BACKGROUND": "1"}
+    if sys.platform != "win32":  # macOS: SILVER_BACKGROUND keeps the SDL window hidden (docs/macos.md)
+        return subprocess.Popen(args, env=env, **kw)
     ctypes.windll.kernel32.SetErrorMode(QUIET_ERRORS)  # Kindprozesse erben das
     startup = subprocess.STARTUPINFO()
     startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
     startup.wShowWindow = show
-    env = {**os.environ, **(env or {}), "SILVER_BACKGROUND": "1"}
     return subprocess.Popen(args, env=env, startupinfo=startup, **kw)
 
 
