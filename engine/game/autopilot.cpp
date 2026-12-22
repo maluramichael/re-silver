@@ -1,5 +1,6 @@
 #include "game/autopilot.h"
 
+#include <algorithm>
 #include <cmath>
 #include <sstream>
 
@@ -72,12 +73,13 @@ namespace {
 constexpr float kRange = 350;   // Mitte zu Mitte: weiter holt kein Nahkämpfer aus
 constexpr int kLead = 4;        // Takte vor dem Treffer, so viele braucht der Befehl bis in die Ausweichanimation
 constexpr int kMaxDefend = 80;  // Takte Abwehr am Stück, dann schlägt der Held eine Weile zu
-constexpr int kGrace = 90;
+constexpr int kGrace = 90;      // höchstens so lange, bis zum Ende des ersten eigenen Hiebs
 constexpr int kStalled = 600;   // Takte Abwehr ohne eigenen Hieb, dann lässt er sie eine Weile
 constexpr int kNewFight = 100;  // so lange keine Abwehr: die Zählung beginnt neu
 
 // true: ein Gegner in Reichweite holt aus. Dann schlägt der Held nicht zu (ein Hieb legte ihn für sein ganzes Ausholen
-// fest, der Treffer träfe ihn) und weicht aus, sobald der Treffer bevorsteht.
+// fest, der Treffer träfe ihn) und weicht aus, sobald der Treffer bevorsteht. Von mehreren Gegnern
+// zählt der, der zuerst trifft, nicht der erste der Liste. Bis dahin hebt er den Schild, wenn er einen trägt.
 bool defend(GameSession& s, int32_t only) {
     const CombatSystem* cs = s.combat();
     const Actor* h = s.primary_actor();
@@ -85,6 +87,7 @@ bool defend(GameSession& s, int32_t only) {
     if (!hf || h->dead || !cs->can_dodge(h->handle)) return false;
     if (hf->phase == Phase::Dodge) return true;  // das Ausweichen läuft: zählt zur Abwehr am Stück
     if (hf->phase != Phase::Idle && hf->phase != Phase::Shield) return false;
+    int64_t soonest = -1;
     for (const Actor* foe : s.foes()) {
         if (only && foe->handle != only) continue;
         const Fighter* f = cs->fighter(foe->handle);
@@ -92,22 +95,30 @@ bool defend(GameSession& s, int32_t only) {
         const float dx = foe->position.x - h->position.x, dz = foe->position.z - h->position.z;
         const int64_t left = f->phase_start + f->hit_frame - s.ticks();
         if (dx * dx + dz * dz > kRange * kRange || left < 0) continue;
-        if (left <= kLead) s.submit(Command::act(Command::Action::Dodge));
-        return true;
+        if (soonest < 0 || left < soonest) soonest = left;
     }
-    return false;
+    if (soonest < 0) return false;
+    if (soonest <= kLead)
+        s.submit(Command::act(Command::Action::Dodge));
+    else if (hf->shield >= 0)
+        s.submit(Command::act(Command::Action::Shield));
+    return true;
 }
 }  // namespace
 
 // Wer nur abwehrt, gewinnt nie: zwei Imps holen abwechselnd aus, ohne dass je eine Pause bliebe, und Fledermäuse im
-// Takt der Ausweichanimation. Nach kMaxDefend Takten Abwehr am Stück schlägt der Held kGrace Takte lang zu.
+// Takt der Ausweichanimation. Nach kMaxDefend Takten Abwehr am Stück schlägt der Held einmal zu (höchstens kGrace
+// Takte lang) und wehrt dann wieder ab.
 bool Autopilot::dodge_swing(GameSession& s, int32_t only) {
     if (sidestep(s)) return true;
     const int64_t now = s.ticks();
     // Vor der Abwehr: mitten im eigenen Hieb wehrt er nicht ab, der zählt aber.
     const Actor* h = s.primary_actor();
     const Fighter* hf = h && s.combat() ? s.combat()->fighter(h->handle) : nullptr;
-    if (hf && hf->phase == Phase::Attack) guard_from_ = now;
+    if (hf && hf->phase == Phase::Attack) {
+        guard_from_ = now;
+        grace_until_ = std::min(grace_until_, hf->phase_start + int64_t(hf->phase_frames));
+    }
     if (now < grace_until_ || !defend(s, only)) {
         defend_since_ = -1;
         return false;

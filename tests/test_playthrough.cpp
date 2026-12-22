@@ -184,10 +184,10 @@ SILVER_TEST_DATA(playthrough) {
     log_open(out + "/playthrough-end.log");  // Protokoll schließen, spätere Fälle schreiben nicht hinein
 }
 
-// Der ganze Lauf mit den Startwerten 1 bis 10 und 22 des Zufalls (docs/durchspielen.md, silver.exe -autopilot-seed): er
-// hängt nicht an einem einzigen Würfelverlauf. Spielstände im Speicher, Ende im Abspann, keine Hilfe. Ein Lauf braucht
-// rund 20 Sekunden. Mit gesetztem SILVER_PLAY_SEED wählt der Aufrufer den Startwert selbst (Test playthrough), dann
-// entfällt dieser hier.
+// Der ganze Lauf mit den Startwerten 1 bis 10, 22, 42 und 52 des Zufalls (docs/durchspielen.md, silver.exe
+// -autopilot-seed): er hängt nicht an einem einzigen Würfelverlauf. Spielstände im Speicher, Ende im Abspann, keine
+// Hilfe. Ein Lauf braucht rund 20 Sekunden. Mit gesetztem SILVER_PLAY_SEED wählt der Aufrufer den Startwert selbst
+// (Test playthrough), dann entfällt dieser hier.
 SILVER_TEST_DATA(playthrough_seeds) {
     if (!env("SILVER_PLAY_SEED").empty()) return;
     const GameData data(game_dir);
@@ -197,6 +197,9 @@ SILVER_TEST_DATA(playthrough_seeds) {
     std::iota(seeds.begin(), seeds.end(), 1u);
     // Karte 4085: bei 22 blockierten zwei Imps in gno/gotolift den Helden 12000 Takte in der Abwehr.
     if (upto < 22) seeds.push_back(22);
+    // Cards 4087 and 4088: at 42 and 52 David died of the golems in the cellar of Gno.
+    for (const uint32_t seed : {42u, 52u})
+        if (upto < seed) seeds.push_back(seed);
     for (const uint32_t seed : seeds) {
         Run p(data);
         p.s.set_seed(seed);
