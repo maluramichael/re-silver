@@ -408,7 +408,7 @@ SILVER_TEST_DATA(game_determinism) {
 // Einstellung unlimited_party: ohne sie ist bei drei Helden Schluss, mit ihr kommen alle sechs mit und wechseln den
 // Raum, auch durch einen Spielstand.
 SILVER_TEST_DATA(game_party_unlimited) {
-    GameData data(game_dir);
+    const GameData data(game_dir);
     GameSession s(data);
     s.start_in("gno/boilarea", -1, 2);
     s.add_hero("hsekune");

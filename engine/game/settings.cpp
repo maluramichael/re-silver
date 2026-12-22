@@ -372,9 +372,7 @@ std::string format_settings(const Settings& s) {
     o << "[flow]\r\n";
     o << "skip_intro=" << yn(s.skip_intro) << "\r\n";
     o << "original_mode=" << yn(s.original_mode) << "\r\n";
-    o << "save_anywhere=" << yn(s.save_anywhere) << "\r\n";
-    o << "; unlimited_party=yes: more than three heroes in the party\r\n";
-    o << "unlimited_party=" << yn(s.unlimited_party) << "\r\n";
+    o << "save_anywhere=" << yn(s.save_anywhere) << "\r\nunlimited_party=" << yn(s.unlimited_party) << "\r\n";
     o << "; developer_tabs=yes: Reiter für Entwickler im internen Menü (nie im Original-Modus)\r\n";
     o << "developer_tabs=" << yn(s.developer_tabs) << "\r\n";
     o << "[controls]\r\n";
