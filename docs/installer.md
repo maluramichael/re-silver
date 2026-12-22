@@ -40,6 +40,10 @@ Ist re-silver per Setup installiert (Apps-Eintrag `HKCU\...\Uninstall\re-silver`
 - `tools/build-setup.ps1 [-Version x.y.z] [-Full]`: derselbe Ablauf lokal. Tests laufen im Hintergrundmodus gegen einen leeren Ordner (`.local/no-game`); Fälle mit Spieldaten (`SILVER_TEST_DATA`, 133 von 168) melden sich als übersprungen, alle anderen müssen bestehen. `-Full` lässt zusätzlich alle Fälle gegen `game_dir` aus `.local/machine.json` laufen.
 - `tools/release.ps1 -Version x.y.z [-DryRun]`: prüft den Stand (sauber, gleich `origin/master`, Tag frei), setzt das Tag und pusht es an beide Push-Adressen; den Rest macht der Workflow. Gepusht wird am Ende einer Welle (CLAUDE.md).
 
+## Der ganze Weg in einem Lauf (Karte 5699)
+
+`uv run --no-project python -I tools/slice.py` baut das Setup (`--no-build` nimmt das aus `.local/bin`), installiert still in den leeren Ordner `.local/slice/install`, startet den installierten Launcher, drückt Play (Bild vom Hauptmenü), hakt dann "Watch the playthrough" an und drückt wieder Play: der Autopilot spielt bis zum Ende des Abschnitts aus `--to` (Vorgabe `01_verdante`), ohne Hilfen, mit Spielstand im Installationsordner. Am Ende ist der Silver-Ordner unverändert (Größen und Änderungszeiten). Alles läuft unsichtbar, ohne Ton und unter einer Speichergrenze. Apps-Eintrag und Startmenü-Verknüpfung einer echten Installation werden vorher gesichert und danach zurückgespielt, die Desktop-Verknüpfung wird nicht angefasst. Protokoll und Bilder: `.local/slice/`. Braucht ein installiertes Silver (`--game` oder `game_dir` in `.local/machine.json`), läuft deshalb nicht in der CI. Gemessen am 22.12.2026 auf Windows 11 mit GOG 1.23 deutsch: mit `--no-build` rund 20 Sekunden, 10.288 Dateien im Silver-Ordner unverändert. Nicht abgedeckt: das Dialogfenster des Setups (im Hintergrundmodus gibt es keine Dialoge), die Suche nach der GOG-Installation im Dialog, XP.
+
 ## Bekannte Fassungen
 
 | Fassung | SHA256 `silver.exe` | SHA256 `global.eng` |

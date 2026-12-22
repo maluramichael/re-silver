@@ -71,9 +71,9 @@ All images are rendered by this engine from the original game files.
 ## Install and play
 
 1. Install your own copy of Silver. The German GOG release 1.23 is the one that is tested. The automated test run also finishes the English and Russian GOG releases (one seed each, 2026-12-20); nobody has played them by hand, and texts that re-silver adds itself (the key bindings page, extra option rows, save and load messages) follow the language of your release: German for the German one, English for all others.
-2. Download `re-silver-setup.exe` from the [releases](https://github.com/maluramichael/re-silver/releases) and run it. It finds a GOG installation on its own, checks the version, installs for your user only (no admin rights) and adds a Start menu entry. Silver itself is not changed.
+2. Download `re-silver-setup.exe` from the [releases](https://github.com/maluramichael/re-silver/releases) and run it. It finds a GOG installation on its own, checks the version, installs for your user only (no admin rights) and adds a Start menu entry and, unless you untick it, a desktop shortcut. Silver itself is not changed.
    The install folder can be changed in the setup (or with `/S /game <folder> /dir <folder>` for a silent install).
-3. Start re-silver from the Start menu. The launcher opens: press Play.
+3. Start re-silver from the Start menu. The launcher opens: press Play, and the game starts at its main menu.
 
 No installer wanted (launchers, Steam Deck, a USB stick)? Download `re-silver-<version>-portable.zip` from the releases instead, extract it anywhere you can write to and start `re-silver-launcher.exe`. It needs the same installed copy of Silver, writes nothing outside its folder and leaves the registry and Start menu alone.
 
@@ -142,6 +142,12 @@ pwsh -File tools/build.ps1 -Game "<path to installed Silver>"
 ```
 
 This builds `silver.exe` and `silver_test.exe` into `.local/bin` and runs the tests against the game data. You need your own copy of Silver (the GOG release works); no game files are part of this repository.
+
+```
+uv run --no-project python -I tools/slice.py --game "<path to installed Silver>"
+```
+
+This checks the whole way of a player, hidden and without sound: it builds the setup, installs it into an empty folder under `.local/slice`, starts the game through the installed launcher and lets the autopilot play the first section.
 
 ```
 silver.exe -data "<path to Silver>" -room gno/boilarea
