@@ -14,7 +14,7 @@ This started in 2018 as a reverse engineering notebook with the goal of an open 
 ## Status
 
 <!-- status:start -->
-**Features: 96 of 96 (100 %).** Formats 13/13, Scripts 8/8, Rooms 9/9, Figures 6/6, Combat 15/15, Magic 9/9, Items 7/7, Dialogue 6/6, Interface 6/6, Flow 8/8, Audio 1/1, Video 1/1, Display 4/4, Extras 3/3. As of 2026-12-22 20:30, details in [docs/progress.md](docs/progress.md).
+**Features: 97 of 97 (100 %).** Formats 13/13, Scripts 8/8, Rooms 9/9, Figures 6/6, Combat 15/15, Magic 9/9, Items 7/7, Dialogue 6/6, Interface 6/6, Flow 8/8, Audio 1/1, Video 2/2, Display 4/4, Extras 3/3. As of 2026-12-22 21:34, details in [docs/progress.md](docs/progress.md).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
@@ -38,7 +38,7 @@ All images are rendered by this engine from the original game files.
 | ![New game](docs/images/game-new-game.png) | ![Party](docs/images/game-party.png) |
 | After the prologue the game continues at David's house, click to walk | The party follows David; companions selectable with 1 to 3 |
 | ![Villager](docs/images/game-npc.png) | ![Intro movie](docs/images/intro-movie.png) |
-| The mayor, placed by the room script | The intro movie: converted once from Indeo 3 with the user's own ffmpeg, played by the engine's own JPEG decoder |
+| The mayor, placed by the room script | The intro movie |
 | ![All items](docs/images/items-table.png) | ![Save menu](docs/images/save-menu.png) |
 | All 122 items with icons and German names, read from the game's own data scripts | Save page with 20 slots and preview images; loading restores the game state exactly |
 | ![Dialog in the game](docs/images/game-dialog-janitor.png) | ![Yes/no question](docs/images/game-dialog-question.png) |
@@ -120,16 +120,16 @@ re-silver has its own icon with a red "re" badge, on the exe, the window, the ta
 
 ## Movies
 
-Silver's four AVI movies (`silver\intro\intro.avi`, `info.avi`, `out2.avi`, `outcomp.avi`) use Intel Indeo Video 3.2, which re-silver does not decode. Without conversion they play as sound with a progress bar. To get the picture, convert them once with your own [ffmpeg](https://ffmpeg.org). Run this in the `silver\intro` folder of the game (Command Prompt); your original files stay untouched:
+Nothing to do with a GOG copy: it ships every AVI movie a second time as Theora (`silver\intro\*.ogv`), and re-silver plays the picture from there with [libtheora](https://theora.org/), the sound from the AVI. The other cutscenes (`.smk`) play directly.
+
+The AVI files themselves use Intel Indeo Video 3.2, which re-silver does not decode. A copy without the `.ogv` files (a disc release, not tested) shows a progress bar with sound for these four movies unless you convert them once with your own [ffmpeg](https://ffmpeg.org). Run this in the `silver\intro` folder of the game (Command Prompt); your original files stay untouched:
 
 ```
 mkdir re-silver
 for %f in (intro info out2 outcomp) do ffmpeg -i %f.avi -map 0:v:0 -map 0:a:0 -c:v mjpeg -pix_fmt yuvj420p -q:v 3 -c:a copy -fps_mode cfr -f avi re-silver\%f.avi
 ```
 
-From a source checkout, `pwsh -File tools/convert-videos.ps1 -Game "<your Silver folder>"` does the same and checks every result. The other cutscenes (`.smk`) need no conversion.
-
-With the Russian release ffmpeg prints two lines while converting `intro.avi` (`Mode 0: RLE code F9 is not allowed at the current line` and `Error submitting packet to decoder`). That is expected: one picture of the original file is broken, the copy shows the picture before it instead and is complete.
+From a source checkout, `pwsh -File tools/convert-videos.ps1 -Game "<your Silver folder>"` does the same and checks every result.
 
 No compiler is needed: use the setup from the releases page. Every build checks the setup for x86, subsystem and OS version 5.1 and imports that exist on Windows XP SP3 ([tools/xp_check.py](tools/xp_check.py)). That is a static check, the current build has not been run on XP hardware yet.
 

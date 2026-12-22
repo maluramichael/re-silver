@@ -1,6 +1,6 @@
 # Modul Video: Smacker-Filme, AVI, Raumanimationen
 
-Stand 02.12.2026, geprüft an der GOG-Fassung 1.23 deutsch (Build 22789). Meilenstein 7. Code: `engine/video/smacker.h/.cpp` (Smacker-Dekoder), `engine/video/avi.h/.cpp` (AVI-Leser, IMA ADPCM), `engine/video/jpeg.h/.cpp` (Baseline-JPEG für die gewandelten Filme), `engine/video/converted_video.h/.cpp` (gewandelte AVI finden und Bild für Bild dekodieren), `engine/video/video_audio.h/.cpp` (Filmton an `engine/audio`, Filmuhr), `engine/video/room_anim.h/.cpp` (Lage der Raumanimationen aus den Raumskripten), `engine/video/pcm.h` (Tonschnittstelle), Werkzeug `tools/convert-videos.ps1`, Ansicht `app/video_view.h/.cpp`, Tests `tests/test_video.cpp` (Filter `smacker`, `avi`, `ima`, `room_anim`) und `tests/test_video_convert.cpp` (Filter `video_convert`, `video_audio`).
+Stand 02.12.2026, geprüft an der GOG-Fassung 1.23 deutsch (Build 22789). Meilenstein 7. Code: `engine/video/smacker.h/.cpp` (Smacker-Dekoder), `engine/video/avi.h/.cpp` (AVI-Leser, IMA ADPCM), `engine/video/jpeg.h/.cpp` (Baseline-JPEG für die gewandelten Filme), `engine/video/converted_video.h/.cpp` (gewandelte AVI finden und Bild für Bild dekodieren), `engine/video/theora_film.h/.cpp` (Bild aus den `.ogv` der GOG-Fassung), `engine/video/video_audio.h/.cpp` (Filmton an `engine/audio`, Filmuhr), `engine/video/room_anim.h/.cpp` (Lage der Raumanimationen aus den Raumskripten), `engine/video/pcm.h` (Tonschnittstelle), Werkzeug `tools/convert-videos.ps1`, Ansicht `app/video_view.h/.cpp`, Tests `tests/test_video.cpp` (Filter `smacker`, `avi`, `ima`, `room_anim`) und `tests/test_video_convert.cpp` (Filter `video_convert`, `video_audio`).
 
 "Belegt" heißt: an allen Dateien geprüft und im Test festgehalten, oder am Bild gegengeprüft. "Vermutet" heißt: Deutung ohne Gegenprobe. "Offen" heißt: nicht geklärt.
 
@@ -25,7 +25,7 @@ Stand 02.12.2026, geprüft an der GOG-Fassung 1.23 deutsch (Build 22789). Meilen
 | `.smk` | 362 | 6 Zwischensequenzen unter `intro/` (boat2, boxrlo, eroom3, outroa, silver2, spindown), 356 Raumanimationen in den Raumordnern `levels/<gebiet>/<raum>/` |
 | `.avi` | 4 | `intro/`: intro (190 MB), info, out2, outcomp |
 
-`.smg` neben jeder SMK und `.ogv` neben den AVI sind Zusätze der GOG-Fassung und werden nicht benutzt.
+`.smg` neben jeder SMK ist ein Zusatz der GOG-Fassung und wird nicht benutzt. Die `.ogv` neben den AVI, ebenfalls von GOG, liefern das Bild der AVI-Filme (Abschnitt "Theora der GOG-Fassung").
 
 ## Smacker
 
@@ -105,9 +105,27 @@ The Russian `intro.avi` (10,471 frames) has one broken Indeo frame. ffmpeg drops
 
 Indeo 3 ist ein Vektorquantisierungs-Codec (laut FFmpeg `indeo3.c` und MultimediaWiki, nicht selbst geprüft: YUV-Ebenen in 7 Bit, Unterteilung der Ebenen in Zellen über einen Binärbaum, Zellen mit Deltacodes aus mehreren Codebüchern, Bewegungsvektoren für Zwischenbilder). Das Hindernis sind die Codebücher (Deltatabellen): es gibt keine öffentliche Beschreibung mit diesen Tabellen, sie stehen nur im Intel-Codec (`ir32_32.dll`) und in den LGPL-Quellen von FFmpeg (`indeo3data.h`). Abschreiben ist nach den Regeln dieses Repos nicht erlaubt, und ein VfW-Codec darf nicht vorausgesetzt werden.
 
-Entscheidung (02.12.2026): die 4 AVI werden beim Einrichten einmal mit dem ffmpeg des Nutzers gewandelt, die Engine spielt nur die gewandelte Fassung. Kein Indeo-Dekoder, kein System-Codec. Umsetzung im nächsten Abschnitt.
+Entscheidung (02.12.2026): kein Indeo-Dekoder, kein System-Codec. Das Bild kommt aus den `.ogv` der GOG-Fassung (nächster Abschnitt), ohne sie aus einer einmal mit dem ffmpeg des Nutzers gewandelten Fassung.
+
+## Theora der GOG-Fassung
+
+Seit dem 22.12.2026. GOG legt jeden der vier AVI-Filme zusätzlich als Ogg Theora mit Vorbis daneben (`intro/<name>.ogv`, Encoder laut Datei `Lavc57.66.108 libtheora`). Die Engine nimmt daraus nur das Bild (libtheora 1.2.0 und libogg 1.3.6, BSD-3-Clause), der Ton bleibt der des AVI. Damit braucht eine GOG-Fassung weder ffmpeg noch eine Wandlung. Reihenfolge je Film: `.ogv`, sonst die gewandelte Fassung, sonst Platzhalter; `-video-dir` verlangt die gewandelte Fassung aus diesem Ordner. Genommen wird die `.ogv` nur mit den Maßen und der Bildzahl des AVI.
+
+Belegt an den Dateien:
+
+| Fassung | Befund |
+|---|---|
+| deutsch, russisch, englisch | alle 4 `.ogv` vorhanden, Maße wie das AVI, 25 Bilder/s, Bildzahl laut letzter Granule-Position wie im AVI (deutsch 10.908, 185, 1.433, 883; englisches Intro 10.907, russisches 10.471) und je Bild genau ein Paket (ein wiederholtes Bild ist ein leeres Paket) |
+| deutsch | Test `video_theora_files`: Feldmittel in 7 Bildern höchstens 3 vom Indeo-Original (dieselben Referenzwerte wie für die gewandelte Fassung). Einmalig mit ffmpeg: PSNR gegen das Indeo-Original 45 bis 53 dB im Mittel, die eigene MJPEG-Wandlung liegt bei 37 bis 44 dB |
+| deutsch, in `silver.exe -shell -playintro` | Logo und Intro laufen mit Ton (`Filmton ... 0 Aussetzer`), 2,6 bis 3,3 ms je Bild auf dem Entwicklungsrechner |
+
+Selbst gebauter Clip `tests/data/three_colors.ogv` (3 Bilder, 36 x 20, Test `video_theora_clip`) prüft Ausschnitt, Farbe, Zurückspringen und kaputte Dateien ohne Spieldaten.
+
+Grenzen: Jedes Bild braucht alle davor, Zurückspringen beginnt von vorn. Gezählt wird ein Paket je Bild; eine Datei, die wiederholte Bilder ganz weglässt (ffmpeg 7 tut das), liefe voraus, die GOG-Dateien tun das nicht. Farbe wird aus 4:2:0 durch Wiederholen hochgerechnet (BT.601, Videopegel). Nicht gemessen: Dekodierzeit auf XP.
 
 ## Gewandelte Filme
+
+Für Fassungen ohne `.ogv`.
 
 ### Wahl des Formats (belegt am Intro)
 
@@ -152,10 +170,6 @@ Ergebnis auf dem Entwicklungsrechner (alle 4 Filme in wenigen Sekunden, das Intr
 | outcomp | 13,1 MB | 16,0 MB |
 
 Die gewandelten Dateien gehören wie alle Spieldaten nicht ins Repo.
-
-### Absatz für das README (englisch, öffentlich)
-
-> **Movies.** Silver's four AVI movies (`silver/intro/intro.avi`, `info.avi`, `out2.avi`, `outcomp.avi`) use Intel Indeo Video 3.2, which re-silver does not decode: there is no openly licensed description of its codebooks. Instead, convert them once with your own copy of ffmpeg: `pwsh -File tools/convert-videos.ps1 -Game "<your Silver folder>"`. The tool writes Motion-JPEG copies with the original sound to `silver/intro/re-silver/` (your original files stay untouched), skips files that are already converted and checks every result. re-silver decodes these copies with its own baseline JPEG decoder; without them, the movies play as sound with a progress bar. The Smacker movies (`.smk`) need no conversion.
 
 ### Dekoder `engine/video/jpeg`
 

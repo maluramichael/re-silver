@@ -104,6 +104,7 @@ Flow | Play from the start to the credits | playthrough
 
 Audio | Sound effects and music mixing | audio_mixer,audio_stream_vs_clip,audio_sound_table
 Video | Play movies | video_audio_bridge,smacker_dump
+Video | GOG movies without conversion (Theora) | video_theora_clip,video_theora_files
 
 Display | Window modes and Alt+Enter | display_window_modes,display_alt_enter
 Display | Scaling and borders | display_scale_table,display_borders,viewport_fit

@@ -13,6 +13,7 @@
 #include "gfx/surface.h"
 #include "platform/clock.h"
 #include "video/room_anim.h"
+#include "video/theora_film.h"
 #include "video/video_audio.h"
 
 namespace silver {
@@ -55,45 +56,67 @@ VideoView::VideoView(const GameData& data, const std::string& rel, bool loop, bo
             if (s.type == "auds" && audio_stream_ < 0) audio_avi_ = avi_.get(), audio_stream_ = int(i);
         }
         avi_frames_ = avi_->streams.empty() ? 0 : avi_->streams[0].chunks.size();
-        // Gewandelte Fassung (tools/convert-videos.ps1): nur nehmen, wenn sie lesbar ist und Bildzahl und Maße
-        // des Originals hat.
-        const std::string conv = converted_video_path(data, rel_, video_dir);
-        if (file_exists(conv)) {
-            try {
-                conv_file_.reset(new MappedFile(conv));
-                mjpeg_.reset(new MjpegAvi(conv_file_->view()));
-                if (mjpeg_->frame_count() != avi_frames_ || mjpeg_->width() != int(h.width) ||
-                    mjpeg_->height() != int(h.height))
-                    throw std::runtime_error("passt nicht zum Original (" + std::to_string(mjpeg_->frame_count()) +
-                                             " Bilder, " + std::to_string(mjpeg_->width()) + "x" +
-                                             std::to_string(mjpeg_->height()) + ")");
-                mjpeg_->frame(0);
-                const JpegDecoder& d = mjpeg_->decoder();
-                log_line("  gewandelte Fassung %s: MJPEG, %zu Bilder, %d Komponenten, Abtastung %dx%d/%dx%d",
-                         conv.c_str(), mjpeg_->frame_count(), d.components(), d.sampling_h(0), d.sampling_v(0),
-                         d.components() > 1 ? d.sampling_h(1) : 1, d.components() > 1 ? d.sampling_v(1) : 1);
-                if (mjpeg_->audio_stream() >= 0) {
-                    audio_avi_ = &mjpeg_->avi();
-                    audio_stream_ = mjpeg_->audio_stream();
-                }
-            } catch (const std::exception& e) {
-                log_line("  gewandelte Fassung %s unbrauchbar: %s", conv.c_str(), e.what());
-                mjpeg_.reset();
-                conv_file_.reset();
-                audio_avi_ = nullptr;
-                audio_stream_ = -1;
-                for (size_t i = 0; i < avi_->streams.size() && audio_stream_ < 0; ++i)
-                    if (avi_->streams[i].type == "auds") audio_avi_ = avi_.get(), audio_stream_ = int(i);
-            }
-        } else {
-            log_line("  keine gewandelte Fassung (%s): ohne Bild, siehe tools/convert-videos.ps1", conv.c_str());
-        }
+        // Picture: first the .ogv that the GOG releases ship next to the AVI, else the converted copy
+        // (tools/convert-videos.ps1). -video-dir asks for the converted copy of that folder. Either is only taken if it
+        // is readable and fits the original.
+        if (video_dir.empty()) open_theora(data.path(rel_.substr(0, rel_.size() - 4) + ".ogv"));
+        if (!picture_) open_converted(converted_video_path(data, rel_, video_dir));
         if (audio_stream_ >= 0) {
-            const MappedFile& f = audio_avi_ == avi_.get() ? *file_ : *conv_file_;
+            const MappedFile& f = sound_file_ ? *sound_file_ : *file_;
             avi_audio_.reset(new AviAudioDecoder(f.view(), audio_avi_->streams[size_t(audio_stream_)], audio_stream_));
         }
     } else {
         throw std::runtime_error("-video: nur .smk und .avi");
+    }
+}
+
+// The .ogv of the GOG release: picture only, the sound stays that of the AVI.
+void VideoView::open_theora(const std::string& path) {
+    if (!file_exists(path)) return;
+    try {
+        std::unique_ptr<MappedFile> file(new MappedFile(path));
+        std::unique_ptr<TheoraFilm> film(new TheoraFilm(file->view()));
+        const AviMainHeader& h = avi_->header;
+        const size_t n = film->frame_count();
+        if (film->width() != int(h.width) || film->height() != int(h.height) || n != avi_frames_)
+            throw std::runtime_error("does not fit the AVI (" + std::to_string(n) + " frames, " +
+                                     std::to_string(film->width()) + "x" + std::to_string(film->height()) + ")");
+        film->frame(0);
+        log_line("  picture from %s: Theora, %zu frames", path.c_str(), n);
+        picture_file_ = std::move(file);
+        picture_ = std::move(film);
+    } catch (const std::exception& e) {
+        log_line("  %s unusable: %s", path.c_str(), e.what());
+    }
+}
+
+// The converted copy (MJPEG with the copied sound).
+void VideoView::open_converted(const std::string& conv) {
+    if (!file_exists(conv)) {
+        log_line("  keine gewandelte Fassung (%s): ohne Bild, siehe tools/convert-videos.ps1", conv.c_str());
+        return;
+    }
+    try {
+        std::unique_ptr<MappedFile> file(new MappedFile(conv));
+        std::unique_ptr<MjpegAvi> film(new MjpegAvi(file->view()));
+        const AviMainHeader& h = avi_->header;
+        if (film->frame_count() != avi_frames_ || film->width() != int(h.width) || film->height() != int(h.height))
+            throw std::runtime_error("passt nicht zum Original (" + std::to_string(film->frame_count()) + " Bilder, " +
+                                     std::to_string(film->width()) + "x" + std::to_string(film->height()) + ")");
+        film->frame(0);
+        const JpegDecoder& d = film->decoder();
+        log_line("  gewandelte Fassung %s: MJPEG, %zu Bilder, %d Komponenten, Abtastung %dx%d/%dx%d", conv.c_str(),
+                 film->frame_count(), d.components(), d.sampling_h(0), d.sampling_v(0),
+                 d.components() > 1 ? d.sampling_h(1) : 1, d.components() > 1 ? d.sampling_v(1) : 1);
+        if (film->audio_stream() >= 0) {
+            audio_avi_ = &film->avi();
+            audio_stream_ = film->audio_stream();
+            sound_file_ = file.get();
+        }
+        picture_file_ = std::move(file);
+        picture_ = std::move(film);
+    } catch (const std::exception& e) {
+        log_line("  gewandelte Fassung %s unbrauchbar: %s", conv.c_str(), e.what());
     }
 }
 
@@ -104,7 +127,7 @@ VideoView::~VideoView() {
     if (audio_)
         log_line("Filmton: %.2f s übergeben, %.2f s gemischt, %u Aussetzer", audio_->pushed_seconds(),
                  audio_->played_seconds(), audio_->underruns());
-    if (decoded_) log_line("MJPEG: %u Bilder dekodiert, im Mittel %.2f ms", decoded_, decode_ms_ / decoded_);
+    if (decoded_) log_line("Filmbild: %u Bilder dekodiert, im Mittel %.2f ms", decoded_, decode_ms_ / decoded_);
     audio_.reset();  // Stimme beenden, solange der Mischer noch lebt
     device_.reset();
 }
@@ -185,6 +208,8 @@ bool VideoView::feed_avi_audio(double until) {
 void VideoView::seek(double s) {
     if (s <= 0) return;
     base_ = -s;
+    // Delta frames: catch the picture up now, not while the sound runs.
+    if (picture_) picture_->frame(size_t(s * avi_->streams[0].frames_per_second()));
     if (avi_audio_) {
         // Ton bis zur Sprungstelle überspringen (ohne Rückruf), die Tonuhr beginnt dann bei audio_start_.
         const double rate = audio_avi_->streams[size_t(audio_stream_)].sample_rate;
@@ -201,7 +226,7 @@ void VideoView::restart_avi(double wall) {
     avi_frame_ = 0;
     if (avi_audio_) avi_audio_->rewind();
     if (out_) audio_.reset(new VideoAudio(out_->mixer(), out_->latency_seconds()));
-    if (mjpeg_) mjpeg_->frame(0);
+    if (picture_) picture_->frame(0);
 }
 
 double VideoView::duration() const {
@@ -247,9 +272,9 @@ bool VideoView::update(double wall_total) {
         }
         const bool changed = frame != avi_frame_;
         avi_frame_ = frame;
-        if (changed && mjpeg_) {
+        if (changed && picture_) {
             const double a = now_seconds();
-            mjpeg_->frame(avi_frame_);
+            picture_->frame(avi_frame_);
             decode_ms_ += (now_seconds() - a) * 1000.0;
             ++decoded_;
         }
@@ -270,12 +295,12 @@ void VideoView::draw(Surface& s) const {
         }
         return;
     }
-    if (mjpeg_) {
-        // Gewandelte Fassung: Bild mittig (Pixel schon 0x00RRGGBB), am Rand geschnitten. update() hat das Bild
-        // schon dekodiert, frame() liefert es dann ohne neue Arbeit.
+    if (picture_) {
+        // .ogv oder gewandelte Fassung: Bild mittig (Pixel schon 0x00RRGGBB), am Rand geschnitten. update() hat das
+        // Bild schon dekodiert, frame() liefert es dann ohne neue Arbeit.
         s.clear(0);
-        const std::vector<uint32_t>& px = mjpeg_->frame(avi_frame_);
-        const int w = mjpeg_->width(), h = mjpeg_->height();
+        const std::vector<uint32_t>& px = picture_->frame(avi_frame_);
+        const int w = picture_->width(), h = picture_->height();
         const int x0 = (s.width() - w) / 2, y0 = (s.height() - h) / 2;
         const int xa = std::max(0, -x0), xb = std::min(w, s.width() - x0);
         for (int y = std::max(0, -y0); y < h && y + y0 < s.height(); ++y) {

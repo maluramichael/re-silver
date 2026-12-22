@@ -22,9 +22,10 @@ class VideoAudio;
 //   .smk  Smacker (video/smacker.h) im Takt der Bildrate. Liegt die Datei in einem Raumordner und nennt das
 //         Raumskript sie in play_2d_anim, erscheint sie an ihrer Lage (SMACKER_X/Y) auf dem Raumhintergrund
 //         (video/room_anim.h), sonst mittig. -loop spielt über das Ringbild endlos.
-//   .avi  Gibt es die gewandelte Fassung (tools/convert-videos.ps1, video/converted_video.h: MJPEG, Ton kopiert),
-//         spielt die Ansicht sie mit Bild und Ton. Sonst nur Ton (IMA ADPCM aus dem Original) mit
-//         Fortschrittsbalken, denn Indeo 3.2 wird nicht dekodiert (docs/module-video.md).
+//   .avi  Indeo 3.2 wird nicht dekodiert (docs/module-video.md). Das Bild kommt aus der .ogv daneben, die die
+//         GOG-Fassungen mitbringen (video/theora_film.h), sonst aus der gewandelten Fassung
+//         (tools/convert-videos.ps1, video/converted_video.h: MJPEG, Ton kopiert), der Ton aus dem AVI. Ohne beides
+//         nur Ton mit Fortschrittsbalken.
 // Ton: nach start_audio() über engine/audio (video/video_audio.h, Kategorie Film); die AVI-Uhr folgt dem Ton.
 class VideoView {
 public:
@@ -54,6 +55,8 @@ private:
     void on_audio(const PcmBlock& b);
     void setup_room(const GameData& data, const std::string& rel);
     void restart_avi(double wall);
+    void open_theora(const std::string& path);
+    void open_converted(const std::string& path);
     bool feed_avi_audio(double until);
 
     const GameData& data_;
@@ -63,9 +66,10 @@ private:
     std::unique_ptr<SmackerDecoder> smk_;
     std::unique_ptr<AviFile> avi_;
     std::unique_ptr<AviAudioDecoder> avi_audio_;
-    // gewandelte Fassung (MJPEG)
-    std::unique_ptr<MappedFile> conv_file_;
-    std::unique_ptr<MjpegAvi> mjpeg_;
+    // Bild eines AVI (.ogv oder gewandelte Fassung); sound_file_: Datei des Tons, wenn es nicht das Original ist.
+    std::unique_ptr<MappedFile> picture_file_;
+    std::unique_ptr<FilmPicture> picture_;
+    const MappedFile* sound_file_ = nullptr;
     const AviFile* audio_avi_ = nullptr;  // Datei, aus der der AVI-Ton kommt
     int audio_stream_ = -1;
     size_t avi_frame_ = 0;
