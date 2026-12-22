@@ -26,6 +26,11 @@ std::string converted_video_path(const GameData& data, const std::string& rel, c
 // (video/theora_film.h). Sound does not come from here.
 class FilmPicture {
 public:
+    FilmPicture() = default;
+    FilmPicture(const FilmPicture&) = delete;
+    FilmPicture& operator=(const FilmPicture&) = delete;
+    FilmPicture(FilmPicture&&) = delete;
+    FilmPicture& operator=(FilmPicture&&) = delete;
     virtual ~FilmPicture() = default;
     virtual int width() const = 0;
     virtual int height() const = 0;

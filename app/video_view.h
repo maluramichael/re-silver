@@ -56,7 +56,7 @@ private:
     void setup_room(const GameData& data, const std::string& rel);
     void restart_avi(double wall);
     void open_theora(const std::string& path);
-    void open_converted(const std::string& path);
+    void open_converted(const std::string& conv);
     bool feed_avi_audio(double until);
 
     const GameData& data_;
