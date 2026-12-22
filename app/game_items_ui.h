@@ -56,6 +56,9 @@ public:
     bool window_open() const { return pie_open_ || inventory_open_ || trade_.valid(); }
     // Das Inventar füllt das Bild: keine Leiste darunter, die Welt steht wie im Original.
     bool inventory_open() const { return inventory_open_; }
+    // The ring menu opened near an edge and wants the pointer at its centre (exe 0x4f6020), coordinates of the ui.
+    // Once.
+    bool take_pointer(int& x, int& y);
     void set_keys(const game::KeyBindings& k) { keys_ = k; }  // vorige Waffen (Karte #3386)
     void set_auto_close(bool on) { auto_close_ = on; }        // ring menu closes after using an item
     void set_room_white(int sum) { room_white_ = sum; }       // hellste Farbe der Raumpalette, fürs Entfärben
@@ -86,6 +89,7 @@ private:
     ui::InventoryWindow inventory_;
     ui::Hud hud_;  // nur für die Lage der Porträts (Abgeben per Ziehen)
     bool pie_open_ = false, inventory_open_ = false;
+    bool move_pointer_ = false;
     bool auto_close_ = true;
     int current_ = 0;      // Held im Kreismenü/Inventar (Platz in der Gruppe)
     int drag_index_ = -1;  // Inventar: gedrückte Zelle

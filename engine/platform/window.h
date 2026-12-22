@@ -109,6 +109,8 @@ public:
     int mouse_y() const { return mouse_y_; }
     // Mausposition im gezeigten Bild der Größe src_w x src_h (auf das Bild geklemmt).
     void mouse_in(int src_w, int src_h, int& x, int& y) const;
+    // Moves the pointer to a pixel of that image. In background mode only the position the game reads changes.
+    void set_mouse_in(int src_w, int src_h, int x, int y);
     bool mouse_left() const { return mouse_left_; }
     bool mouse_right() const { return mouse_right_; }
     // true, sobald die Maus einmal über dem Fenster bewegt wurde (vorher ist die Position unbekannt).
@@ -220,6 +222,8 @@ public:
     int mouse_y() const { return win_->mouse_y(); }
     // Not re::sdl::Window::mouse_in: that one (anvil v0.3.0) does not go through the pixel centre.
     void mouse_in(int src_w, int src_h, int& x, int& y) const;
+    // Moves the pointer to a pixel of that image. In background mode only the position the game reads changes.
+    void set_mouse_in(int src_w, int src_h, int x, int y);
     bool mouse_left() const { return win_->mouse_left(); }
     bool mouse_right() const { return win_->mouse_right(); }
     bool mouse_seen() const { return win_->mouse_seen(); }

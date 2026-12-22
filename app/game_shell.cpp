@@ -865,6 +865,12 @@ int run_game() {
                         }
                         pending.clear();
                         game->update(in, ticks);
+                        if (game->take_pointer(in.output_w, in.ui.mouse_x, in.ui.mouse_y)) {
+                            if (scripted)
+                                player.set_mouse(in.ui.mouse_x, in.ui.mouse_y);
+                            else
+                                win.set_mouse_in(in.output_w, in.output_h, in.ui.mouse_x, in.ui.mouse_y);
+                        }
                         if (game->session().room_changes() != rooms_seen) jump();
                         snapshots.step(game->session());
                         // Der Autopilot speichert nicht: die Anforderung verfällt, die Seite hielte den Lauf an.

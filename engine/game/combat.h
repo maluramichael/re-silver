@@ -108,6 +108,7 @@ struct Fighter {
     bool second_life = false;  // apocalypse hat sein zweites Leben verbraucht (combat_boss.cpp)
     int behaviour = 0;         // 83: Verhalten statt dem der Vorlage, hier nur der Eisdrache (combat_boss.cpp)
     int64_t frozen_until = 0;  // vereist (combat_drake.cpp): bis zu diesem Takt, -1 bis der Drache tot ist
+    int shot_limit = -1;  // set with F5 to F8 (hero + 0x39c), what the ring menu shows; auto_shots counts down from it
     int auto_shots = -1;  // Gefährte: Schüsse, die er selbst abgeben darf (F5 bis F8, Handbuch S. 7), -1 unbegrenzt
     // Springende Gegner (Art 14, combat_teleport.cpp): Plätze aus 262, Zustand der Exe (3 lauert, 6 will springen, 7
     // verschwindet, 9 taucht auf), Takte bis zur nächsten Prüfung.

@@ -60,6 +60,20 @@ SILVER_TEST(input_script_timing) {
           "type, Tasten esc und f5");
 }
 
+// The game moves the pointer (ring menu near an edge): it stays there until the script moves it.
+SILVER_TEST(input_script_pointer_moved) {
+    InputPlayer p(parse_input_script("rclick,5,5;ticks,2;click,30,40"));
+    std::vector<InputEvent> rest;
+    std::string typed;
+    std::vector<InputFrame> f(5);
+    p.step(0, f[0], typed, rest);
+    p.set_mouse(100, 120);
+    for (int t = 1; t < 5; ++t) p.step(t, f[size_t(t)], typed, rest);
+    check(f[0].ui.mouse_x == 5 && f[0].ui.right_pressed, "right click at 5,5");
+    check(f[1].ui.mouse_x == 100 && f[1].ui.mouse_y == 120 && f[1].ui.right_released, "then at 100,120");
+    check(f[4].ui.mouse_x == 30 && f[4].ui.mouse_y == 40 && f[4].ui.left_pressed, "the next click has its own place");
+}
+
 SILVER_TEST(input_script_events_and_file) {
     const std::vector<InputEvent> e =
         parse_input_script("goto,gno/boilarea,2;var,5,-1;map;orb,3;exit,rain;exit,2;walk,1,2,3;snapshot,s.sav");

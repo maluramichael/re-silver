@@ -80,6 +80,8 @@ public:
     // Eingabe des Takts `tick` (aufsteigend aufrufen): Maus und Tasten nach `in`, getippte Zeichen an `typed`, alle
     // übrigen Ereignisse an `rest`. Die Ausgabegröße in `in` bleibt, wie sie ist.
     void step(int64_t tick, InputFrame& in, std::string& typed, std::vector<InputEvent>& rest);
+    // The game moved the pointer: it stays there until the script moves it again.
+    void set_mouse(int x, int y) { mouse_x_ = x, mouse_y_ = y; }
     // Beendet die Folge den Lauf selbst (quit)?
     bool quits() const {
         for (const InputEvent& e : events_)

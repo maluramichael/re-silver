@@ -91,6 +91,25 @@ SILVER_TEST(viewport_mouse_pixel_centre) {
     }
 }
 
+// The way there and back: the window pixel for an image pixel shows exactly this one, at every size the game uses.
+SILVER_TEST(viewport_pointer_roundtrip) {
+    const int sizes[][2] = {{640, 480}, {960, 720}, {1280, 720}, {1366, 768}, {1600, 900}, {1920, 1080}, {3840, 2160}};
+    for (const auto& s : sizes)
+        for (const int width : {640, 852}) {
+            const ViewRect r = fit_view(width, 480, s[0], s[1], kInteger);
+            if (r.w < width) continue;  // shown smaller: several image pixels share a window pixel
+            int wrong = 0;
+            for (int i = 0; i < width; ++i) {
+                int px = 0, py = 0, x = 0, y = 0;
+                image_to_window(r, width, 480, i, i % 480, px, py);
+                window_to_image(r, width, 480, px, py, x, y);
+                wrong += x != i || y != i % 480;
+            }
+            check(wrong == 0, std::to_string(s[0]) + "x" + std::to_string(s[1]) + ", image " + std::to_string(width) +
+                                  ": " + std::to_string(wrong) + " pixels come back wrong");
+        }
+}
+
 #ifndef _WIN32
 // The same through the SDL window (Windows: display_mouse_pixel_centre). The dummy driver has no Retina factor and
 // never opens a window.
@@ -115,6 +134,11 @@ SILVER_TEST(viewport_mouse_window) {
         hit(149, 74, 99, 49);
         hit(150, 75, 100, 50);
         hit(151, 76, 101, 51);
+        w.set_mouse_in(640, 480, 100, 380);
+        w.pump_messages();
+        int x = 0, y = 0;
+        w.mouse_in(640, 480, x, y);
+        check(x == 100 && y == 380, "pointer set to 100,380, is " + std::to_string(x) + "," + std::to_string(y));
     }
     if (old)
         ::setenv("SDL_VIDEODRIVER", before.c_str(), 1);

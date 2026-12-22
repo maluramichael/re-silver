@@ -40,7 +40,8 @@ public:
 
     explicit PieMenu(const UiAssets& assets);
 
-    void open(int x, int y);
+    // True when the centre is not x, y, then the pointer has to follow it (the exe moves it always, 0x4f6020).
+    bool open(int x, int y);
     int center_x() const { return cx_; }
     int center_y() const { return cy_; }
     Level level() const { return level_; }
@@ -69,6 +70,7 @@ private:
         Icon icon;                       // picture of the submenu or item, invalid: empty slot
         const ItemView* item = nullptr;  // item, or the equipped one of the submenu
         bool submenu = false;
+        bool locked = false;  // submenu a transformed hero cannot open: dithered, a click is refused
     };
     using Slots = std::array<Slot, kSlots>;
     Slots slots(const PartyView& party) const;

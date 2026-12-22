@@ -24,4 +24,14 @@ inline void window_to_image(const ViewRect& r, int src_w, int src_h, int px, int
     y = map(py, r.y, r.h, src_h);
 }
 
+// A window pixel that shows pixel x, y of the image: window_to_image leads back to it when nothing is shown smaller.
+// NOLINTNEXTLINE(readability-function-size): the counterpart of window_to_image, same values.
+inline void image_to_window(const ViewRect& r, int src_w, int src_h, int x, int y, int& px, int& py) {
+    const auto map = [](int v, int origin, int size, int src) {
+        return src <= 0 ? origin : origin + int((2LL * v + 1) * size / (2LL * src));
+    };
+    px = map(x, r.x, r.w, src_w);
+    py = map(y, r.y, r.h, src_h);
+}
+
 }  // namespace silver

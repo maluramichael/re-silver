@@ -276,7 +276,10 @@ struct ItemInfo {
                               // Vermutet: Schaden je Angriffsart (0 Hieb, 1 Schwung links, 2 Schwung rechts,
                               // 3 Ausfall; 1 und 2 sind bei 8 von 11 Waffen gleich)
     bool has_damage = false;
-    int potion_index = -1;  // Wort 23 bei Tränken und Phiolen (0 bis 7)
+    // Word 16 points to {float, float, flags}. The exe turns the first two into steps per tick on loading (0x4cdf2e),
+    // charge = 1 / (6 * first), drain = second / 100, and moves the charge by them every tick (0x4d2470).
+    float charge_per_tick = 0, drain_per_tick = 0;  // share of a full charge, 0: no record
+    int potion_index = -1;                          // Wort 23 bei Tränken und Phiolen (0 bis 7)
 };
 
 // ---------------------------------------------------------------------------------------------------------------

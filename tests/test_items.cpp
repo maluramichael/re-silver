@@ -1081,6 +1081,98 @@ SILVER_TEST_DATA(items_auto_shots_keys) {
     }
 }
 
+// The ring menu shows the limit set with F5 to F8 (exe hero + 0x39c, 0x4f28a0), not the shots a companion has left.
+SILVER_TEST_DATA(items_shot_limit_shown) {
+    World w(game_dir);
+    w.items.new_game();
+    w.s.start_in("gno/boilarea", -1, 2);
+    const int32_t jug = w.s.add_hero("hjug");
+    w.items.give("jug", 10, 1, true);
+    w.items.give("jug", ItemSystem::kQuiver, 1);
+    w.s.tick();
+    CombatSystem* cs = w.s.combat();
+    int at = -1;
+    for (size_t i = 0; i < w.s.party().size(); ++i)
+        if (w.s.party()[i].handle == jug) at = int(i);
+    check(at > 0 && cs->fighter(jug)->ranged == 10, "Jug follows with a bow");
+    if (at <= 0) return;
+    w.s.submit(Command::select_hero(at, true));
+    w.s.submit(Command::set_shots(3));
+    w.s.tick();
+    const auto shown = [&] {
+        ui::PartyView v;
+        v.heroes.resize(w.s.party().size());
+        fill_item_view(w.s, w.items, at, v);
+        return v.heroes[size_t(at)].shots;
+    };
+    check(shown() == 3 && cs->fighter(jug)->auto_shots == 3, "limit 3, all three left");
+    const int32_t foe = cs->spawn_enemy(1, 0, w.s.actor(jug)->position + Vec3{0, 0, 600}, 0);
+    for (int i = 0; i < 900 && cs->fighter(jug)->auto_shots == 3; ++i) {
+        cs->heal(jug, 1000);
+        w.s.tick();
+    }
+    check(cs->fighter(jug)->auto_shots < 3, "he fired on his own");
+    check(shown() == 3, fmt("the menu still shows 3, got %.0f", shown()));
+    cs->attack(jug, foe, int(Command::Action::Slash));
+    check(cs->fighter(jug)->auto_shots == 3, "an order starts the count again (exe 0x499600)");
+}
+
+// LYCAN (item 80, the only one of type 16) sets the state 0x10000000 of the original: 0x50f570 puts it on and takes
+// everything else off, 0x4d2470 drains it, 0x513d70 ends it. Meanwhile the hero can only eat (0x4f2070).
+SILVER_TEST_DATA(items_amulet_food_only) {
+    World w(game_dir);
+    w.sword_and_shield();
+    w.s.start_in("gno/boilarea", -1, 2);
+    const int32_t d = w.david_handle();
+    const ItemInfo* info = w.items.info(ItemSystem::kLycanAmulet);
+    check(info && info->type == 16 && std::fabs(info->drain_per_tick - 0.0004f) < 1e-7f &&
+              std::fabs(info->charge_per_tick * 18000 - 1) < 1e-4f,
+          "item table: empty after 2500 ticks, full after 18000");
+    const int32_t sword = w.items.hero_items("david")[0]->uid;
+    w.items.use(w.s, d, sword);
+    const int32_t bow = w.items.give("david", 10, 1, true);
+    const int32_t apple = w.items.give("david", 40, 2);
+    const int32_t potion = w.items.give("david", 32);
+    const int32_t amulet = w.items.give("david", ItemSystem::kLycanAmulet);
+    const auto view = [&] {
+        ui::PartyView v;
+        v.heroes.resize(1);
+        fill_item_view(w.s, w.items, 0, v);
+        return v;
+    };
+    const auto magic = [&] { return view().items[size_t(ui::PieCategory::MagicItems)]; };
+    check(magic().size() == 1 && magic()[0].available && !view().food_only, "charged: usable, a magic item");
+
+    w.items.state().find(amulet)->charge = 99;
+    check(!magic()[0].available && !w.items.use(w.s, d, amulet), "not fully charged: refused");
+    w.items.state().find(amulet)->charge = 100;
+    check(w.items.use(w.s, d, amulet) && w.items.transformed("david"), "put on: transformed");
+    check(!w.items.state().find(sword)->equipped && !w.items.state().find(bow)->equipped, "everything else comes off");
+
+    const ui::PartyView v = view();
+    bool only_food = v.food_only && v.potions.size() == 1 && !v.potions[0].available;
+    for (int c = 0; c < ui::kPieCategories; ++c)
+        for (const ui::ItemView& it : v.items[size_t(c)])
+            only_food = only_food && it.available == (ui::PieCategory(c) == ui::PieCategory::Food);
+    check(only_food, "the menu offers nothing but food");
+    check(!w.items.use(w.s, d, sword) && !w.items.use(w.s, d, potion) && !w.items.use(w.s, d, amulet),
+          "sword, potion and taking it off: refused");
+    check(w.items.use(w.s, d, apple), "food works");
+    const int shots = w.s.combat()->fighter(d)->shot_limit;
+    w.s.submit(Command::set_shots(5));
+    w.s.tick();
+    check(w.s.combat()->fighter(d)->shot_limit == shots, "F5 to F8 do nothing");
+
+    int ticks = 1;
+    for (; ticks < 4000 && w.items.transformed("david"); ++ticks) w.s.tick();
+    check(ticks >= 2475 && ticks <= 2525, fmt("over after %.0f ticks", ticks));
+    check(!view().food_only && w.items.use(w.s, d, sword), "then everything works again");
+    check(!w.items.use(w.s, d, amulet), "the amulet has to charge first");
+    for (int i = 0; i < 400; ++i) w.s.tick();
+    const int charge = w.items.state().find(amulet)->charge;
+    check(charge == 2 || charge == 3, fmt("400 ticks later at %.0f percent", charge));
+}
+
 // Blaue Kugeln: der Maim (chartemp.sct, zwei Kugeln mit Fallmerker) lässt sie beim Tod fallen, aufheben füllt die
 // Magie; die Waffe des Grunts hat keinen Fallmerker und bleibt weg.
 SILVER_TEST_DATA(items_enemy_orbs) {

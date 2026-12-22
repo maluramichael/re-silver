@@ -48,6 +48,8 @@ public:
     void load(const std::vector<uint8_t>& state);
     // Eingabe an Porträts und Eingabeschema, dann `ticks` Logiktakte.
     void update(const game::InputFrame& in, int ticks);
+    // After update: the game wants the pointer at x, y of the output picture (ring menu opened near an edge). Once.
+    bool take_pointer(int output_w, int& x, int& y);
     // Für das Schaufenster (app/showcase.cpp), wo der Routenfahrer statt update() die Takte macht: Darstellung nach
     // jedem Takt nachführen (Raumanimationen, Dialogfenster), und sie vor dem Laden eines Stands neu aufbauen.
     void follow();

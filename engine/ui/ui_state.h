@@ -61,6 +61,8 @@ enum class BackpackEntry : int { Inventory, Potions, Keys };
 struct PartyView {
     std::vector<HeroView> heroes;
     int current = 0;  // Held, dessen Ausrüstung das Kreismenü zeigt
+    // The hero `current` is transformed (exe 0x10000000): the ring menu opens only food, backpack and inventory.
+    bool food_only = false;
     std::array<std::vector<ItemView>, kPieCategories> items;
     std::vector<ItemView> potions, keys, story;  // Rucksack
     std::vector<ItemView> inventory;             // alles, was die Gruppe trägt (Inventarfenster)

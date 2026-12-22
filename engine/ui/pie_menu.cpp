@@ -67,12 +67,13 @@ void draw_wedge(Surface& s, int cx, int cy, int slot, uint32_t color) {
 
 PieMenu::PieMenu(const UiAssets& assets) : assets_(assets) {}
 
-void PieMenu::open(int x, int y) {
+bool PieMenu::open(int x, int y) {
     cx_ = std::clamp(x, kMargin, 640 - kMargin);
     cy_ = std::clamp(y, kMargin, 480 - kMargin);
     level_ = Level::Root;
     highlight_ = 0;
     over_center_ = false;
+    return cx_ != x || cy_ != y;
 }
 
 void PieMenu::enter(PieCategory c) {
@@ -131,6 +132,8 @@ PieMenu::Slots PieMenu::slots(const PartyView& party) const {
             Slot& s = out[size_t(c)];
             s.icon = category_icon(PieCategory(c));
             s.submenu = true;
+            s.locked =
+                party.food_only && PieCategory(c) != PieCategory::Food && PieCategory(c) != PieCategory::Backpack;
             for (const ItemView& it : party.items[size_t(c)])
                 if (it.equipped) s.item = &it, s.icon = it.icon;
         }
@@ -148,7 +151,10 @@ PieMenu::Slots PieMenu::slots(const PartyView& party) const {
     };
     if (level_ == Level::Backpack) {
         const Icon fixed[] = {{"p_main", 0}, {"p_pack", 0}, {"p_pack", 5}};  // inventory, potions, keys
-        for (size_t i = 0; i < 3; ++i) out[i].icon = fixed[i], out[i].submenu = true;
+        for (size_t i = 0; i < 3; ++i) {
+            out[i].icon = fixed[i], out[i].submenu = true;
+            out[i].locked = party.food_only && BackpackEntry(i) != BackpackEntry::Inventory;
+        }
         for (const ItemView& it : party.story) place(it, Place::NextFree);
         return out;
     }
@@ -192,7 +198,9 @@ PieAction PieMenu::update(const UiInput& in, const PartyView& party) {
     }
     if (!in.left_pressed) return a;
     const Slot s = slots(party)[size_t(highlight_)];
-    if (s.submenu) {
+    if (s.locked) {
+        a.sound = PieSound::Refused;
+    } else if (s.submenu) {
         a.sound = PieSound::Open;
         if (level_ == Level::Root)
             enter(PieCategory(highlight_));
@@ -231,7 +239,7 @@ void PieMenu::draw_slot(Surface& s, const Slot& slot, int i, const HeroView* her
     }
     if (slot.icon.valid()) {
         const SpriteSet& icons = assets_.sprites(slot.icon.sheet);
-        if (it && !slot.submenu && !it->available)
+        if (slot.locked || (it && !slot.submenu && !it->available))
             icons.draw_dithered(s, pal, slot.icon.frame, x, y);
         else
             icons.draw(s, pal, slot.icon.frame, x, y);

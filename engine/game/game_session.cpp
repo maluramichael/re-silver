@@ -582,11 +582,15 @@ void GameSession::apply(const Command& c) {
             break;
         case Command::Kind::SelectOrb:
         case Command::Kind::CastSpell:
+            if (p && sinks_.items && sinks_.items->hero_transformed(*this, *p)) break;
             magic_->apply(c);
             break;
         case Command::Kind::SetShots:
-            for (const PartyMember& m : party_)
-                if (m.selected) sinks_.combat->set_auto_shots(m.handle, c.shots);
+            for (const PartyMember& m : party_) {
+                const Actor* a = m.selected ? actor(m.handle) : nullptr;
+                if (a && !(sinks_.items && sinks_.items->hero_transformed(*this, *a)))
+                    sinks_.combat->set_auto_shots(m.handle, c.shots);
+            }
             break;
         case Command::Kind::None:
             break;

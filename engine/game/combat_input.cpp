@@ -28,6 +28,16 @@ float dist_xz(const Vec3& a, const Vec3& b) {
 
 }  // namespace
 
+bool shots_key(const ui::UiInput& u, const KeyBindings& keys, int& shots) {
+    constexpr int kShots[] = {1, 3, 5, -1};
+    for (int k = 0; k < 4; ++k)
+        if (u.key(keys.vk[size_t(KeyAction::Shots1) + size_t(k)])) {
+            shots = kShots[k];
+            return true;
+        }
+    return false;
+}
+
 int32_t actor_at(const GameSession& s, int bg_x, int bg_y, int margin) {
     if (!s.has_room()) return 0;
     const CameraProjection& proj = s.room().projection;
@@ -73,8 +83,8 @@ bool ClassicInput::update_combat(const InputFrame& in, const GameSession& s, std
     const Actor* hero = s.primary_actor();
     const CombatSystem* cs = s.combat();
     // F5 bis F8: Schüsse eines Gefährten beim automatischen Feuern, 1, 3, 5, unbegrenzt (Handbuch S. 7).
-    for (int k = 0; k < 4; ++k)
-        if (u.key(keys().vk[int(KeyAction::Shots1) + k])) out.push_back(Command::set_shots(k == 3 ? -1 : (1 + 2 * k)));
+    int shots = 0;
+    if (shots_key(u, keys(), shots)) out.push_back(Command::set_shots(shots));
     int bx = 0, by = 0;
     output_to_background(s, in, u.mouse_x, u.mouse_y, bx, by);
 

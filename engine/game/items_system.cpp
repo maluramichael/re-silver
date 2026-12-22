@@ -189,6 +189,15 @@ bool ItemSystem::hero_equipment(const GameSession& s, const Actor& hero, HeroEqu
     return true;
 }
 
+bool ItemSystem::transformed(const std::string& hero) const {
+    const ItemInstance* it = equipped(hero, EquipSlot::Magic);
+    return it && it->type == kLycanAmulet;
+}
+
+bool ItemSystem::hero_transformed(const GameSession& s, const Actor& hero) const {
+    return is_party_hero(s, hero.handle) && transformed(hero_key(hero));
+}
+
 void ItemSystem::shield_worn(GameSession& s, const Actor& hero, int strength) {
     (void)s;
     const std::string key = hero_key(hero);
@@ -382,6 +391,8 @@ bool ItemSystem::equip(const std::string& hero, int32_t uid) {
         if (two && os == EquipSlot::Shield) off = true;
         if (slot == EquipSlot::Shield && (os == EquipSlot::Ranged || os == EquipSlot::Orb || two_handed(o.type)))
             off = true;
+        // The amulet takes off everything (0x50f570). A script that equips something else ends its effect (assumed).
+        if (it->type == kLycanAmulet || o.type == kLycanAmulet) off = true;
         if (off) o.equipped = false;
     }
     it->equipped = true;
@@ -472,6 +483,8 @@ bool ItemSystem::use(GameSession& s, int32_t hero_actor, int32_t uid) {
     const std::string key = hero_key(*hero);
     const ItemInfo* i = info(it->type);
     if (!i) return false;
+    if (transformed(key) && i->kind != ItemKind::Food) return false;
+    if (it->type == kLycanAmulet && (it->equipped || it->charge < 100)) return false;  // worn by another, not charged
     if (i->kind == ItemKind::Food || i->kind == ItemKind::Potion) return consume(s, *hero, *it);
     if (slot_of(it->type) == EquipSlot::Count) return false;
     if (it->owner == key && it->equipped) return unequip(uid);
@@ -960,20 +973,38 @@ void ItemSystem::tick(GameSession& s) {
     state_.effects.erase(std::remove_if(state_.effects.begin(), state_.effects.end(),
                                         [&](const PotionEffect& e) { return e.until_tick <= s.ticks(); }),
                          state_.effects.end());
-    // Ladung der magischen Gegenstände und Spezialangriffe (Handbuch S. 11, 12; Dauer rules.h, eigene Regel).
+    charge_items(s);
+    if (state_.picked_up >= 0 && s.ticks() >= state_.picked_up_until) state_.picked_up = -1;
+}
+
+// Ladung der magischen Gegenstände und Spezialangriffe (Handbuch S. 11, 12; Dauer rules.h, eigene Regel).
+void ItemSystem::charge_items(GameSession& s) {
     const int64_t t = s.ticks();
     const int magic_every = std::max(1, int(rules::kItemChargeSeconds * rules::kAnimFps / 100));
     const int special_every = std::max(1, int(rules::kSpecialChargeSeconds * rules::kAnimFps / 100));
     for (ItemInstance& it : state_.items) {
         // Die acht Zauberkugeln sind die Gegenstände 0 bis 7: wer sie im Rucksack hat, kann zaubern.
         if (it.place == ItemPlace::Hero && it.type >= 0 && it.type < kOrbCount) s.magic().give_orb(it.type);
+        if (it.place == ItemPlace::Hero && it.type == kLycanAmulet) {
+            charge_amulet(it, t);
+            continue;
+        }
         if (it.place != ItemPlace::Hero || it.charge >= 100) continue;
         const EquipSlot slot = slot_of(it.type);
         if ((slot == EquipSlot::Magic && t % magic_every == 0) ||
             (slot == EquipSlot::Special && t % special_every == 0))
             ++it.charge;
     }
-    if (state_.picked_up >= 0 && t >= state_.picked_up_until) state_.picked_up = -1;
+}
+
+// Worn it drains, otherwise it fills, with the numbers of the item table (0x4d2470); empty it comes off (0x513370).
+void ItemSystem::charge_amulet(ItemInstance& it, int64_t now) {
+    const ItemInfo* i = info(it.type);
+    const float step = !i ? 0 : it.equipped ? i->drain_per_tick : i->charge_per_tick;
+    if (step <= 0) return;
+    if (now % std::max(1, int(std::lround(0.01f / step))) != 0) return;
+    it.charge = std::max(0, std::min(100, it.charge + (it.equipped ? -1 : 1)));
+    if (it.equipped && it.charge == 0) it.equipped = false;
 }
 
 // ---------------------------------------------------------------------------------------------------------

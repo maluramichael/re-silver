@@ -83,6 +83,7 @@ public:
     bool hero_equipment(const GameSession& s, const Actor& hero, HeroEquipment& out) const override;
     void shield_worn(GameSession& s, const Actor& hero, int strength) override;
     bool actor_orb(int32_t actor, int& orb, int& level) const override;
+    bool hero_transformed(const GameSession& s, const Actor& hero) const override;
 
     const GameDatabase& db() const { return db_; }
     const ItemsData& data() const { return data_; }
@@ -106,6 +107,10 @@ public:
     std::vector<const ItemInstance*> actor_items(int32_t actor) const;
     std::vector<const ItemInstance*> ground_items(const std::string& room) const;
     const ItemInstance* equipped(const std::string& hero, EquipSlot slot) const;
+    // LYCAN, the only item of type 16: putting it on takes off everything else and turns the hero into a werewolf until
+    // the charge is used up (exe 0x50f570, 0x510380). Meanwhile he can only eat. docs/module-gegenstaende.md.
+    static constexpr int kLycanAmulet = 80;
+    bool transformed(const std::string& hero) const;
     // Was der Held in der Hand hat: die zuletzt gezogene Waffe (Handwaffe, Fernwaffe oder Kugel), sonst die Handwaffe.
     const ItemInstance* in_hand(const std::string& hero) const;
     bool party_has(const GameSession& s, int type) const;
@@ -180,6 +185,8 @@ private:
     ItemInstance* party_item_of_type(const GameSession& s, int type);
     ItemInstance* ground_item_of_type(const std::string& room, int type);
     bool stacks(int type) const;
+    void charge_items(GameSession& s);
+    void charge_amulet(ItemInstance& it, int64_t now);
     void add_to_hero(ItemInstance& it, const std::string& hero);
     void consume_one(ItemInstance& it);
     bool consume(GameSession& s, Actor& hero, ItemInstance& it);

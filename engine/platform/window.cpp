@@ -229,6 +229,14 @@ void Window::mouse_in(int src_w, int src_h, int& x, int& y) const {
     window_to_image(fit_view(src_w, src_h, width_, height_, integer_), src_w, src_h, mouse_x_, mouse_y_, x, y);
 }
 
+void Window::set_mouse_in(int src_w, int src_h, int x, int y) {
+    image_to_window(fit_view(src_w, src_h, width_, height_, integer_), src_w, src_h, x, y, mouse_x_, mouse_y_);
+    mouse_seen_ = true;
+    if (background_mode() || GetForegroundWindow() != hwnd_) return;  // never take the pointer from another program
+    POINT p = {mouse_x_, mouse_y_};
+    if (ClientToScreen(hwnd_, &p)) SetCursorPos(p.x, p.y);
+}
+
 // ---- Anzeige ----
 
 void Window::place(DWORD style, int x, int y, int w, int h) {

@@ -178,8 +178,17 @@ void GameItemsUi::play(GameSession& g, ui::PieSound sound) {
     if (sound != ui::PieSound::None) g.audio_sink().play_sound(0, 0, int32_t(sound), false, false, Vec3());
 }
 
+bool GameItemsUi::take_pointer(int& x, int& y) {
+    if (!move_pointer_) return false;
+    move_pointer_ = false;
+    x = pie_.center_x(), y = pie_.center_y();
+    return true;
+}
+
 bool GameItemsUi::update_pie(const InputFrame& in, GameSession& g) {
     cursor_ = ui::MouseCursor::Arrow;
+    int shots = 0;
+    if (shots_key(in.ui, keys_, shots)) g.submit(Command::set_shots(shots));  // also with the menu open (0x4f4d90)
     ui::PartyView pv;
     pv.heroes.resize(g.party().size());
     fill_item_view(g, items_, current_hero(g), pv);
@@ -243,6 +252,7 @@ bool GameItemsUi::update_inventory(const InputFrame& in, GameSession& g) {
             const int32_t me = hero_handle(g, current_hero(g));
             const ItemInstance* it = items_.state().find(uid);
             const int type = it ? it->type : -1;
+            const bool locked = it && it->equipped && type == ItemSystem::kLycanAmulet;  // stays on until it is empty
             if (!dragging_) {
                 const bool ok = items_.use(g, me, uid);
                 log_line("Inventar: benutzt %s: %s", item_name(type).c_str(), ok ? "ja" : "nichts geschieht");
@@ -251,11 +261,11 @@ bool GameItemsUi::update_inventory(const InputFrame& in, GameSession& g) {
             for (int i = 0; i < int(g.party().size()); ++i) {
                 if (!hud_.portrait_rect(i).contains(in.ui.mouse_x, in.ui.mouse_y)) continue;
                 const Actor* to = g.actor(hero_handle(g, i));
-                if (to && items_.transfer(uid, ItemSystem::hero_key(*to)))
+                if (to && !locked && items_.transfer(uid, ItemSystem::hero_key(*to)))
                     log_line("Inventar: %s an %s gegeben", item_name(type).c_str(), to->id.c_str());
                 return true;
             }
-            if (in.ui.mouse_y < ui::InventoryWindow::kItemsFrame.y) {
+            if (in.ui.mouse_y < ui::InventoryWindow::kItemsFrame.y && !locked) {
                 const Actor* a = g.actor(me);
                 if (a) {
                     items_.drop(g, uid, a->position + Vec3{0, 0, 60});
@@ -317,13 +327,14 @@ bool GameItemsUi::update_world(InputFrame& in, GameSession& g) {
                                                   {keys_[game::KeyAction::LastMagic], EquipSlot::Orb},
                                                   {keys_[game::KeyAction::LastRanged], EquipSlot::Ranged}};
         for (const auto& k : keys)
-            if (u.key(k.first) && items_.equipped(hero, k.second)) items_.state().active[hero] = int(k.second);
+            if (u.key(k.first) && !items_.transformed(hero) && items_.equipped(hero, k.second))
+                items_.state().active[hero] = int(k.second);
     }
     bool over_portrait = false;
     for (int i = 0; i < int(g.party().size()); ++i)
         over_portrait = over_portrait || hud_.portrait_rect(i).contains(u.mouse_x, u.mouse_y);
     if (u.right_pressed && !in.ctrl && !over_portrait) {  // Handbuch S. 10: rechte Taste öffnet das Kreismenü
-        pie_.open(u.mouse_x, u.mouse_y);
+        move_pointer_ = pie_.open(u.mouse_x, u.mouse_y);
         play(g, ui::PieSound::Open);
         pie_open_ = true;
         current_ = g.primary();

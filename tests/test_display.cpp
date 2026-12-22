@@ -110,6 +110,21 @@ SILVER_TEST(display_mouse_roundtrip) {
     check(x == 0 && y == 0, "Rand außerhalb des Bildes: auf (0, 0) geklemmt");
 }
 
+// Card 5725: the game sets the pointer (ring menu near an edge). In the background only the position it reads.
+SILVER_TEST(display_set_pointer) {
+    background_on();
+    Window w("re-silver test", 960, 720);
+    w.set_content_size(640, 480);
+    POINT before = {}, after = {};
+    const bool known = GetCursorPos(&before) != 0;
+    w.set_mouse_in(640, 480, 100, 380);
+    int x = 0, y = 0;
+    w.mouse_in(640, 480, x, y);
+    check(w.mouse_seen() && x == 100 && y == 380,
+          "pointer set to 100,380, is " + std::to_string(x) + "," + std::to_string(y));
+    if (known && GetCursorPos(&after)) check(before.x == after.x && before.y == after.y, "the real pointer stays");
+}
+
 // Card 5598: at factor 1.5 a click on a button edge hits the image pixel that is shown there.
 SILVER_TEST(display_mouse_pixel_centre) {
     background_on();

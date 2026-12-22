@@ -729,7 +729,7 @@ bool CombatSystem::start_ranged(Fighter& f, Actor& a, int32_t target) {
 }
 
 void CombatSystem::set_auto_shots(int32_t hero, int shots) {
-    if (Fighter* f = get(hero)) f->auto_shots = shots;
+    if (Fighter* f = get(hero)) f->shot_limit = f->auto_shots = shots;
 }
 
 bool CombatSystem::can_dodge(int32_t handle) const {
@@ -782,6 +782,7 @@ void CombatSystem::attack_at(int32_t attacker, int32_t target, int action, const
     Fighter* f = get(attacker);
     Actor* a = actor(attacker);
     if (!f || !a || a->dead) return;
+    if (a->hero) f->auto_shots = f->shot_limit;  // an order starts the count again (exe 0x499600)
     const bool has_point = !(point.x == 0 && point.y == 0 && point.z == 0);
     switch (Command::Action(action)) {
         case Command::Action::Dodge:

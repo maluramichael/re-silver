@@ -81,7 +81,8 @@ int pie_category_of(const ItemSystem& items, int type) {
     const ItemInfo* i = items.info(type);
     if (!i || !i->icon.sheet.size()) return -1;
     if (type == ItemSystem::kGold || type == ItemSystem::kQuiver || type == ItemSystem::kFireQuiver) return -1;
-    if (i->kind == ItemKind::Story) return int(ui::PieCategory::Backpack);  // auch wenn in die Hand nehmbar
+    if (type == ItemSystem::kLycanAmulet) return int(ui::PieCategory::MagicItems);  // the only one of type 16
+    if (i->kind == ItemKind::Story) return int(ui::PieCategory::Backpack);          // auch wenn in die Hand nehmbar
     switch (items.slot_of(type)) {
         case EquipSlot::Weapon:
             return int(ui::PieCategory::HandWeapons);
@@ -112,6 +113,8 @@ void fill_item_view(const GameSession& s, const ItemSystem& items, int current, 
     }
     if (current >= 0 && size_t(current) < keys.size()) cur_key = keys[size_t(current)];
     out.current = current;
+    const bool transformed = items.transformed(cur_key);
+    out.food_only = transformed;
 
     // Je Art: Zahl in der Gruppe, Vertreter (bevorzugt beim Helden current), ausgerüstet beim Helden current.
     struct Group {
@@ -175,6 +178,9 @@ void fill_item_view(const GameSession& s, const ItemSystem& items, int current, 
             // Exe 0x511f00: ohne Munition nur noch für den, der sie schon trägt
             if (items.ammo(k) <= 0 && !g.equipped) v.available = false;
         }
+        // Exe 0x4f2070: the amulet only with a full charge; while it works nothing but food.
+        if (transformed ? i->kind != ItemKind::Food : type == ItemSystem::kLycanAmulet && g.rep->charge < 100)
+            v.available = false;
         if (v.icon.valid() && inventory_place(*i, &v.column, &v.slot)) {
             info_of(*i, std::max(1, g.rep->level), v);
             out.inventory.push_back(v);
@@ -204,7 +210,7 @@ void fill_item_view(const GameSession& s, const ItemSystem& items, int current, 
     for (size_t h = 0; h < out.heroes.size() && h < keys.size(); ++h) {
         ui::HeroView& hv = out.heroes[h];
         const Fighter* f = s.combat() ? s.combat()->fighter(s.party()[h].handle) : nullptr;
-        hv.shots = f ? f->auto_shots : -1;
+        hv.shots = f ? f->shot_limit : -1;
         if (const ItemInstance* sh = items.equipped(keys[h], EquipSlot::Shield)) {
             const ItemInfo* i = items.info(sh->type);
             hv.shield_max = i ? std::max(1, i->value_a) : 1;

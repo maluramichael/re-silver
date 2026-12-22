@@ -109,6 +109,8 @@ public:
     // Kugel einer Figur, die nicht zur Gruppe gehört (Skripte geben sie mit add_item_to_char): Nummer 0 bis 7 und
     // Stufe 0 bis 2, für die Zauber aus Raumskripten (30). false = sie trägt keine.
     virtual bool actor_orb(int32_t /*actor*/, int& /*orb*/, int& /*level*/) const { return false; }
+    // The hero wears the amulet of the werewolf (flag 0x10000000 of the original): no orders for shots and spells.
+    virtual bool hero_transformed(const GameSession& /*s*/, const Actor& /*hero*/) const { return false; }
     // Nach jedem Takt (Aufheben am Ziel, Anzeigen, Figuren, die mit Gegenständen verschwinden).
     virtual void tick(GameSession& /*s*/) {}
     // Neuer Gegner: die Gegenstände seines Typs (chartemp.sct), die er beim Tod fallen lässt.

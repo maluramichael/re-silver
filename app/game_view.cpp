@@ -644,6 +644,12 @@ void GameView::update(const InputFrame& frame, int ticks) {
     m.after_ticks();
 }
 
+bool GameView::take_pointer(int output_w, int& x, int& y) {
+    if (!impl_->items_ui.take_pointer(x, y)) return false;
+    x += std::max(0, output_w - 640) / 2;  // as in center_ui
+    return true;
+}
+
 void GameView::follow() {
     Impl& m = *impl_;
     GameSession& g = m.session;

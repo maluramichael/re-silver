@@ -121,6 +121,8 @@ void camera_ground_axes(const GameSession& s, Vec3& right, Vec3& forward);
 void output_to_background(const GameSession& s, const InputFrame& in, int x, int y, int& bx, int& by);
 // Ausgang unter einem Hintergrundpixel (Türfläche projiziert, nächste zur Kamera), -1 wenn keiner.
 int exit_at(const GameSession& s, int bg_x, int bg_y);
+// F5 to F8: how many shots a companion may fire on its own, 1, 3, 5 or -1 without a limit (manual p. 7).
+bool shots_key(const ui::UiInput& u, const KeyBindings& keys, int& shots);
 // Figur unter einem Hintergrundpixel, die man ansprechen kann (GameSession::can_talk), 0 wenn keine. Trefferfläche:
 // Rechteck um Füße und Kopf im Bild (Höhe 220 Einheiten, Breite 45 % der Höhe; eigene Wahl, David ist 231 groß).
 int32_t talk_actor_at(const GameSession& s, int bg_x, int bg_y);

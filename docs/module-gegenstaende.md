@@ -75,7 +75,19 @@ Plätze nach der Kategorie (Wort 0 hohes Halbwort): 2 Kugel, 3 Fernwaffe, 4 magi
 - In der Hand ist die zuletzt gezogene Waffe (Handwaffe, Fernwaffe, Kugel, magischer Gegenstand); Tasten 7, 8, 9 wählen die letzte Waffe, Magie, Fernwaffe (Handbuch S. 14, Deutung als "in die Hand nehmen" eigene Wahl).
 - Benutzen (Kreismenü, Inventar, Skript 229): Nahrung essen, Trank trinken, sonst ausrüsten oder, wenn schon ausgerüstet, ablegen. Gehört das Stück einem anderen Helden, wechselt es zum Benutzer (Tausch; Kugeln gibt es nur einmal, Handbuch S. 11). Im Inventar gibt Ziehen auf ein Porträt den Gegenstand ab, Ziehen nach oben über die Spalten hinaus legt ihn vor dem Helden ab.
 - Nahrung und Heiltrank heilen Wort 20 (`rules::heal_amount`, vermutet, `docs/module-spieldaten.md`), höchstens bis zum Maximum; Magietrank (33) füllt Wort 20 Magiepunkte (eigene Regel nach dem Namen); Stärke-, Schutz- und Unverwundbarkeitstrank laufen Wort 21 Takte als Wirkung (`ItemsState::effects`, vermutet; was sie bewirken, setzt der Kampf um); die blaue Kugel (83) füllt beim Aufheben Wort 20 Magie (Handbuch S. 13). Animationen: `eat`, `drink`, beim Aufheben `duck` (gen_anim Platz 33; eine eigene Aufheben-Animation gibt es nicht, `docs/module-spieldaten.md`; vermutet).
-- Ladung magischer Gegenstände und Spezialangriffe füllt sich in 20 bzw. 30 s (`rules.h`, eigene Regel).
+- Ladung magischer Gegenstände und Spezialangriffe füllt sich in 20 bzw. 30 s (`rules.h`, eigene Regel), beim Amulett LYCAN nach den Spieldaten (nächster Abschnitt).
+
+### Amulet LYCAN (item 80)
+
+The only item of type 16, magic items slot 7. Proven in the exe (GOG 1.23), test `items_amulet_food_only`:
+
+- **Putting it on** (`0x50f570`) takes off everything else the hero wears and sets the flags `0x18000000`. While `0x10000000` is set he can only use food (`0x4f2070`), so he cannot take it off himself either.
+- **Charge**: word 16 of the `item_table` points to {float, float, flags}. On loading (`0x4cdf2e`) they become steps per tick, 1 / (6 * first) and second / 100. `0x4d2470` runs every tick and drains a worn amulet, otherwise fills it. With 3000 and 0.04 a full charge lasts 2500 ticks (83 s at 30 ticks per second) and takes 18000 ticks (10 minutes) to come back. It can only be put on fully charged.
+- **End** (`0x513370`, `0x510380`, `0x513d70`): once the charge is used up the amulet comes off and the state ends.
+
+Own rules: the charge is kept in whole percent; a script that equips something else ends the state (assumed); the worn amulet cannot be given away or put down in the inventory window.
+
+Not built: the shape of the werewolf (word 23, character 40), level + 2, the change animation with smoke (0x8f) and its sounds (0xf3, 0xf8, 0xb8). The hero keeps his look and fights with bare hands. The other magic items have such a record too, the engine does not use it yet.
 
 ## Gegenstände im Raum
 
