@@ -64,10 +64,11 @@ echo "== check: build"
 mkdir -p "$BUILD/no-game"
 log="$BUILD/build.log"
 # The define is what MSVC sets: tests skip cases with it that do not work with AddressSanitizer.
-# All programs in one folder, as in check.ps1: tests start the game beside them.
+# All programs in one folder as deep as .local/bin-asan of check.ps1: tests start the game beside them and find the
+# repo two folders up.
 sanitize="-fsanitize=address -fno-omit-frame-pointer -D__SANITIZE_ADDRESS__=1"
 if ! { cmake -S . -B "$BUILD" -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
-  "-DCMAKE_C_FLAGS=$sanitize" "-DCMAKE_CXX_FLAGS=$sanitize" "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=$PWD/$BUILD/bin" &&
+  "-DCMAKE_C_FLAGS=$sanitize" "-DCMAKE_CXX_FLAGS=$sanitize" "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=$PWD/.local/bin-posix" &&
   nice cmake --build "$BUILD" --parallel "$JOBS"; } > "$log" 2>&1; then
   grep -E "error|Error" "$log" >&2 || tail -n 40 "$log" >&2
   fail "build failed, whole output in $log"
@@ -113,8 +114,9 @@ echo "== check: asan"
 background=$(setting BackgroundEnv)
 [ -n "$background" ] || fail "\$BackgroundEnv missing in tools/check.ps1"
 name=$(sed -n 's/^\$TestExe = .*\/\([A-Za-z0-9_-]*\)\.exe".*/\1/p' tools/check.ps1)
-program="$BUILD/bin/$name"
-if [ -z "$name" ] || [ ! -x "$program" ]; then fail "test program '$name' (\$TestExe in tools/check.ps1) is not in $BUILD/bin"; fi
+program=.local/bin-posix/$name
+[ -x "$program" ] || program="$BUILD/bin/$name"  # a CMakeLists.txt that sets the folder itself
+if [ -z "$name" ] || [ ! -x "$program" ]; then fail "test program '$name' (\$TestExe in tools/check.ps1) is not in .local/bin-posix"; fi
 unset ASAN_OPTIONS
 # To name the lines of a finding AddressSanitizer attaches atos to the program. Without developer mode macOS then waits
 # for a permission nobody sees, and the push hangs. So it prints addresses, and atos reads the lines from the file.
