@@ -43,7 +43,7 @@ struct Settings {
     bool save_anywhere = true;     // Speichern im Spielmenü (Original: nur beim Chronisten, Handbuch S. 4)
     ControlScheme controls = ControlScheme::Classic;
     // Internes Menü (game/internal_menu.h): Taste (Virtual-Key-Code, silver.ini: Name wie "F10", game/key_names.h) und
-    // Entwicklerreiter darin, nur mit Haken im Launcher (Reiter Developer).
+    // Entwicklerreiter darin, nur mit Haken im Launcher (Seite Workshop).
     int menu_key = kDefaultMenuKey;
     KeyBindings keys;  // wählbare Tasten der Steuerung (Optionen > Tastatur konfigurieren, silver.ini taste_*)
     bool developer_tabs = false;

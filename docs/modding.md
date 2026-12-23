@@ -5,7 +5,7 @@ Lua API version: 1
 
 This page is the contract between re-silver and mod authors: what a mod may rely on. The test `mods_interface_*` (`tests/test_mods_interface.cpp`) checks the names on this page against the source: events, Lua functions, `mod.ini` keys, the `load_order.txt` syntax and the two version numbers above. Things only get added. A change that breaks a mod needs a new Lua API version, a transition period and a note in the release notes.
 
-A mod can do two things: replace game files (data mods) and run Lua code that reacts to the game (logic mods). Both come in one folder, and the launcher manages them in the **Mods** tab. Mods never change anything in the folder of the original game: the engine only reads the Silver folder, and a mod's files are looked up before the game's files.
+A mod can do two things: replace game files (data mods) and run Lua code that reacts to the game (logic mods). Both come in one folder, and the launcher manages them on its **Mods** page. Mods never change anything in the folder of the original game: the engine only reads the Silver folder, and a mod's files are looked up before the game's files.
 
 ## Where mods live
 
@@ -169,7 +169,7 @@ A wrong argument (a string where a number is needed) is an error and stops the m
 
 ## Managing mods
 
-- **Launcher, Mods tab:** lists every folder in `mods/` with a tick box. The arrows change the order (top wins), the text shows version, author, description, conflicts and skipped reasons. *Save* or *Play* writes `mods/load_order.txt`. In original mode the list is grey.
+- **Launcher, Mods page:** lists every folder in `mods/` with a tick box. The arrows change the order (top wins), the text shows version, author, description, conflicts and skipped reasons. *Save* or *Play* writes `mods/load_order.txt`. In original mode the list is grey.
 - By hand: put the folder name into `mods/load_order.txt`.
 - `silver.log` names the mods a run used (`Mods: 2 mods: 14 files, 1 conflict` and one line per mod), also for recordings (`-input`). The showcase (`-showcase`) always runs the game without mods and logs which ones would be active.
 

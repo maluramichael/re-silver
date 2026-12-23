@@ -6,9 +6,9 @@ installed copy of Silver and does not change it. Tested: German GOG release 1.23
 
 1. Extract this folder anywhere you can write to (not into the Silver folder, not into
    Program Files). Do not run the exe from inside the zip. Windows XP SP3 (32-bit) or newer.
-2. Start re-silver-launcher.exe. On the Game tab, "Silver folder" is the folder that
+2. Start re-silver-launcher.exe. "Silver folder" on the front of the box is the folder that
    contains silver.exe and the silver subfolder. A GOG installation is found
-   automatically, otherwise press Browse...
+   automatically, otherwise press Browse.
 3. Press Play.
 
 Everything re-silver writes (silver.ini, launcher.ini, saves\, silver.log, mods\) stays
