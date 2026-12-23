@@ -1,5 +1,6 @@
 // The magic items: charged shots of the weapons 73 to 75 and 100, rings 76 and 78, golem scroll 79. Numbers from the
 // exe and the game data, docs/module-gegenstaende.md.
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -88,7 +89,77 @@ struct Weapon {
 };
 constexpr Weapon kWeapons[] = {{kIceWand, 25, 7}, {kFireSword, 25, 8}, {kLightningStaff, 25, 9}, {kHammer, 10, 7}};
 
+// The fire demon of gno/screen6, up and ready to fight, with David 770 away and nobody else around.
+struct DemonFight {
+    static constexpr float kGuardRange = 600;
+    Hall h;
+    int32_t demon = 0;
+    int full = 0;
+    bool shot = false, guarded = false, early = false, blocked = false;
+
+    DemonFight(const std::string& game_dir, int weapon) : h(game_dir) {
+        h.wear(weapon);
+        h.s.start_in("gno/screen6", -1, 1);
+        for (int i = 0; i < 2000 && !ready(); ++i) h.s.tick();
+        if (!ready()) return;
+        h.ticks(150);  // nothing hurts him while he appears
+        for (const auto& kv : h.s.actors())
+            if (kv.first != demon && kv.second.prefix('f')) h.s.actor_mut(kv.first)->gone = true;
+        // One of the imp places of the exe (0x6b84c8): the shot has a way to go before it is near.
+        Actor* david = h.s.actor_mut(h.david().handle);
+        david->position = {1215, 625, 7350};
+        david->path.clear();
+        full = hp();
+    }
+    int hp() const { return h.s.actor(demon)->hp; }
+    bool ready() {
+        for (const auto& kv : h.s.actors())
+            if (kv.second.id == "fdemonb") demon = kv.first;
+        return demon && !h.s.hidden(demon) && h.s.input_system() == 1;
+    }
+    bool shot_is_close() {
+        for (const Shot& s : h.combat().shots()) {
+            const Vec3 d = s.pos - h.s.actor(demon)->position;
+            if (std::hypot(d.x, d.z) < kGuardRange) return true;
+        }
+        return false;
+    }
+    void tick() {
+        h.combat().heal(h.david().handle, 1000);
+        h.s.tick();
+        shot = shot || !h.combat().shots().empty();
+        const bool guards = h.s.actor(demon)->anim.find("dbdefend") != std::string::npos;
+        if (guards && !guarded) early = !shot_is_close();
+        guarded = guarded || guards;
+        blocked = h.saw(CombatEvent::Blocked, demon);
+    }
+    // One shot at him, until it is stopped or hurts him.
+    void shoot() {
+        for (int i = 0; i < 400 && !blocked && hp() == full; ++i) {
+            if (!shot && i % 20 == 0) h.shoot(demon);
+            tick();
+        }
+    }
+};
+
 }  // namespace
+
+// A shot of kind 7 within 600 units raises the guard of the fire demon (exe 0x457b60), other shots do not.
+SILVER_TEST_DATA(magic_items_demon_guard) {
+    for (const Weapon& w : kWeapons) {
+        const std::string name = "item " + std::to_string(w.item) + ": ";
+        DemonFight f(game_dir, w.item);
+        check(f.ready(), name + "the demon is there");
+        if (!f.ready()) return;
+        f.shoot();
+        const bool ice = w.kind == 7;
+        check(f.shot, name + "David shoots at the demon");
+        check(f.guarded == ice, name + (ice ? "the shot raises the guard" : "no guard against this shot"));
+        check(!f.early, name + "only once the shot is near");
+        check(f.blocked == ice, name + (ice ? "the guard stops the shot" : "nothing stops the shot"));
+        check((f.hp() == f.full) == ice, name + (ice ? "no damage" : "damage"));
+    }
+}
 
 SILVER_TEST_DATA(magic_items_charged_shot) {
     for (const Weapon& w : kWeapons) {

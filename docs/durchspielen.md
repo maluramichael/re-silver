@@ -161,7 +161,6 @@ Die Taverne nimmt David das Schwert aus der Hand (`char_remove_magic_and_weapons
 - Eine Kugel im Rucksack wird jetzt der Magie gemeldet (eigene Lösung); abgegebene Kugeln (97, 142) bleiben bekannt.
 - Befehlslisten: Opcode 37 (aufheben) geht sofort weiter, die Exe wartet, bis der Gegenstand nicht mehr am Boden liegt (0x467e50).
 - rain/river: zwei Türflächen tragen die Ausgangsnummer 3 mit verschiedenen Zielen, die Engine nimmt immer die erste. Was das Original tut, ist nicht geprüft.
-- Feuerdämon: die Abwehr gegen den Eisstab (`dbdefend`, Geschossart 7) fehlt.
 
 ## Schaufenster: Leerlauf wird vorgespult
 

@@ -365,6 +365,8 @@ private:
     void demon_appear(int32_t handle);
     void demon_tick();
     bool demon_untouchable(int32_t handle) const;
+    bool demon_sees_ice(const Actor& a) const;
+    bool demon_guards(int32_t handle, float from) const;
     // Rend (engine/game/combat_rend.cpp): eigene KI, nur im Nahkampf läuft die der Engine mit.
     void rend_bind(Fighter& f, Actor& a);
     bool rend_busy(int32_t handle) const;

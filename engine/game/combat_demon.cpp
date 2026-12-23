@@ -5,8 +5,10 @@
 // Treffer lacht er und schießt zweimal eine Salve aus beiden Händen. Wer ihn beim Lachen oder nach dem Rufen noch
 // einmal trifft, macht ihn für 60 Takte wehrlos.
 //
-// Nicht gebaut: die Abwehr dbdefend gegen ein Wurfgeschoss der Art 7 im Umkreis von 600 (die Engine hat keine
-// fliegenden Wurfgeschosse), das Einblenden (der Rasterer kennt keine Durchsicht) und die Dauertöne.
+// A shot of kind 7 (ice wand, hammer) within 600 makes him raise his guard (dbdefend): from the front nothing hurts him
+// then, and he answers with one volley.
+//
+// Nicht gebaut: das Einblenden (der Rasterer kennt keine Durchsicht) und die Dauertöne.
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -30,6 +32,7 @@ enum : int32_t {
     kSummoned = 10,
     kLaugh = 11,
     kPhew = 12,
+    kGuard = 13,
     kStunned = 14,
 };
 
@@ -46,6 +49,9 @@ constexpr int kStunTicks = 60;
 constexpr int kImpType = 100, kWingImpType = 105;        // chartemp.sct
 constexpr size_t kHomingDamage = 46, kVolleyDamage = 0;  // damage.sct, Wort 24 der Geschossarten 6 und 10
 constexpr int kAnimSummon = 39, kAnimLaugh = 57, kAnimShot = 58, kAnimVolley = 59, kAnimPhew = 74;
+constexpr int kAnimGuard = 106;
+constexpr int kGuardedKind = 7;     // 0x457b83
+constexpr float kGuardRange = 600;  // 0x6aa5e8, measured on the floor plan
 constexpr int kSoundShot = 116, kSoundPortal = 241;
 // Lage der Hände über und neben dem Dämon (eigene Wahl, die Exe nimmt zwei Knoten des Modells).
 constexpr float kHandHeight = 200, kHandSide = 80;
@@ -77,6 +83,22 @@ void CombatSystem::demon_appear(int32_t handle) {
 
 bool CombatSystem::demon_untouchable(int32_t handle) const {
     return demon_.handle == handle && demon_.state < kIdle;
+}
+
+// Exe 0x457b60: not while he laughs or rests after a call, but also out of the stun.
+bool CombatSystem::demon_sees_ice(const Actor& a) const {
+    const int32_t st = demon_.state;
+    if (st < kIdle || st == kGuard || st == kLaugh || st == kSummoned || st == kPhew) return false;
+    return std::any_of(shots_.begin(), shots_.end(), [&](const Shot& s) {
+        const ItemInfo* w = db_ ? db_->item(s.item) : nullptr;
+        const ShotKind* k = w ? shot_kind(w->icon_value) : nullptr;
+        return k && k->kind == kGuardedKind && dist_xz(s.pos, a.position) < kGuardRange;
+    });
+}
+
+// Exe 0x4bb5bf: in the guard (figure state 0x18) blows and shots from the front do no damage.
+bool CombatSystem::demon_guards(int32_t handle, float from) const {
+    return demon_.handle == handle && demon_.state == kGuard && std::fabs(from) <= kShieldArc;
 }
 
 void CombatSystem::demon_tick() {
@@ -146,7 +168,14 @@ void CombatSystem::demon_tick() {
         }
     }
 
-    if (demon_.state == kIdle || demon_.state == kShot || demon_.state == kVolley) face(*a, hero->position);
+    if (demon_sees_ice(*a)) {
+        demon_.state = kGuard;
+        demon_.tired = false;
+        play(kAnimGuard);
+    }
+
+    if (demon_.state == kIdle || demon_.state == kShot || demon_.state == kVolley || demon_.state == kGuard)
+        face(*a, hero->position);
     switch (demon_.state) {
         case kAppear:
             if (now - demon_.since >= kAppearTicks) demon_.state = kIdle, demon_.wait = 10;
@@ -200,6 +229,9 @@ void CombatSystem::demon_tick() {
             break;
         case kLaugh:
             if (!a->one_shot) volley(2);
+            break;
+        case kGuard:
+            if (!a->one_shot) volley(1);
             break;
         case kStunned:
             if (a->one_shot)

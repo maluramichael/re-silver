@@ -944,6 +944,11 @@ void CombatSystem::apply_hit(Fighter& v, Actor& va, int32_t source, const Vec3& 
         return;
     }
     const float from = wrap180(yaw_to(va.position, from_pos, va.yaw) - va.yaw);  // Angreifer aus Sicht des Opfers
+    if (demon_guards(va.handle, from)) {
+        sound_block(va);
+        event(CombatEvent::Blocked, source, va.handle, code, damage);
+        return;
+    }
     if (v.phase == Phase::Shield && va.shield > 0 && std::fabs(from) <= kShieldArc) {
         shield_blocks(v, va, damage);
         event(CombatEvent::Blocked, source, va.handle, code, damage);

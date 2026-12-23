@@ -75,14 +75,17 @@ Belegt an der Exe (GOG 1.23, KI-Funktion `0x457970`, 301 = `0x458990`):
 - 2 und 3: nur bei weniger als drei Gegnern Animation 39 (`dbsumn`), bei Bild 29 ein Portal an dem der 13 Plätze `0x6b84c8`, der David am nächsten, aber weiter als 100 ist; 80 Takte später `fimp` (Vorlage 100) oder `fwingimp` (105). Danach 74 (`dbphew`). Sonst ein Feuerball, und die Folge bleibt stehen.
 - Treffer: Animation 57 (`dblaugh`), dann zweimal 59 (`dbrapid`) mit je einem geraden Feuerball bei Bild 18 und 25 (Geschossart 10, Schadenssatz 0: Grundwert 24). Ein Treffer beim Lachen oder nach dem Rufen macht ihn 60 Takte wehrlos, danach eine Salve.
 - Tempo der Feuerbälle 25 je Takt.
+- Abwehr: ist ein Geschoss der Art 7 (Eisstab 73, Hammer 100) waagerecht weniger als 600 entfernt (`0x457b60`, Wert `0x6aa5e8`), spielt er Animation 106 (`dbdefend`), Figurenzustand 0x18, KI-Zustand 13. Nicht beim Lachen und nicht zwischen Rufen und dem Ende von 74, wohl aber aus der Wehrlosigkeit. In diesem Zustand nimmt er von vorn (80 Grad zu jeder Seite) keinen Schaden (`0x4bb3a0`), das Geschoss endet an ihm. Danach folgt eine Salve (`0x457d60`). Zurück wirft er es nicht: das verlangt den Merker 2 an Objekt + 0x18 (`0x474f40`), sein Skript setzt dort nur 0x800.
 
 Vermutet oder eigene Regel: unverwundbar und unsichtbar bis zum Ende der 125 Takte (sichtbar ab 301, der Rasterer kennt keine Durchsicht); Treffer wirken auch während des Lachens; Lage der Hände 200 über und 80 neben ihm; die Werte des Dämons sind die aus `charstat.sct` (Stufe 3, WISDOM 9; ob die Exe sie beim Anlegen ändert, ist nicht geprüft), damit nimmt ein verfolgender Feuerball (Satz 46) 8 bis 10 und ein gerader (Satz 0) 4 Lebenspunkte; gerade Feuerbälle enden dort, wo David beim Abschuss stand; Aussehen von Portal und Geschossen (Feuerkugel der Magie).
 
-Nicht gebaut: die Abwehr 106 (`dbdefend`), die ein Geschoss der Art 7 im Umkreis von 600 auslöst (Art 7 verschießt der aufgeladene Eisstab, `0x481400`; diesen Schuss hat die Engine seit SIL-5982, `docs/module-gegenstaende.md`), und die Dauertöne.
+Vereinfacht bei der Abwehr: er dreht sich sofort (Exe 12 Grad je Takt); aus der Wehrlosigkeit folgt die Salve gleich nach der Abwehr, ohne den Rest der 60 Takte; ein abgewehrter Schuss anderer Art bringt ihn nicht zum Lachen; Zauber treffen ihn auch in der Abwehr.
+
+Nicht gebaut: die Stimmen und die Dauertöne.
 
 Angriffsklick: schwebt das Ziel (der Boden darunter liegt mehr als 100 tiefer) und führt die gerade Linie zu keinem Platz in Reichweite, sucht `CombatSystem::approach` rundum den Platz mit dem kürzesten Weg (eigene Regel).
 
-Tests `combat_fire_demon`, `combat_attack_around_basin`. Spielstand Version 16 (Kampfzustand 6, Magie 2). Bilder im Ordner der Karte (`daemon-*`).
+Tests `combat_fire_demon`, `combat_attack_around_basin`, `magic_items_demon_guard`. Spielstand Version 16 (Kampfzustand 6, Magie 2). Bilder im Ordner der Karte (`daemon-*`).
 
 ## Ende eines Bosskampfs (308)
 
