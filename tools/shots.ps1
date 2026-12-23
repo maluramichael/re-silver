@@ -54,7 +54,7 @@ foreach ($s in $shots) {
 	$bmp = Join-Path $tmp "$($s.Name).bmp"
 	Remove-Item $bmp -ErrorAction SilentlyContinue
 	$argv = @($s.Args | ForEach-Object {
-		$_.Replace("{out}", $bmp).Replace("{saves}", "$repo/.local/playthrough").Replace("{ini}", "$images/shots.ini")
+		$_.Replace("{out}", $bmp).Replace("{game}", $game).Replace("{saves}", "$repo/.local/playthrough").Replace("{ini}", "$images/shots.ini")
 	})
 	$exe = Join-Path $bin "silver.exe"
 	if ($argv[0] -eq "launcher") {

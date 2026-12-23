@@ -48,7 +48,7 @@ Eine Zeile je Datei. Suchen: `grep -rn <begriff> docs/`. Die Doku ist deutsch, `
 | Datei | Inhalt |
 |---|---|
 | `installer.md` | Setup für Tester, automatischer Build und Release, bekannte Fassungen |
-| `launcher.md` | Launcher: Bedienelemente, neue Einstellung ergänzen, Prüfen |
+| `launcher.md` | Launcher auf anvil: Seiten, Bedienelemente, neue Einstellung, Kommandozeile (englisch) |
 | `macos.md` | Nativer macOS-Build mit SDL2 |
 | `modding.md` | Mods: Daten ersetzen, Lua-Schnittstelle |
 | `examples/room-hint/` | Beispiel-Mod |

@@ -10,7 +10,7 @@ Build constraints (`CMakeLists.txt`): 32-bit, toolset `v141_xp`, C++17, static r
 |---|---|---|---|
 | `engine/` | `silver_engine` (static lib) | `anvil::core`, `anvil::lua` (private), gdi32, user32, dsound (macOS: `anvil::sdl`) | Everything reusable |
 | `app/` | `silver.exe` | engine | Window loops, drawing the game, developer viewers |
-| `launcher/` | `re-silver-launcher.exe` | engine, `silver_setup_check`, `silver_launcher_logic` | Settings and start options |
+| `launcher/` | `re-silver-launcher.exe` | `anvil::launcher_ui`, engine, `silver_setup_check` (static lib `silver_launcher`) | What the launcher of anvil shows and starts for Silver |
 | `setup/` | `re-silver-setup.exe` | `silver_setup_check` only | Per-user installer; embeds `silver.exe` and the launcher, no game files |
 | `tests/` | `silver_test.exe` | engine, both helper libs | All tests in one program |
 | `tools/` | scripts | | Build, code check, release, progress chart, video conversion, XP test run, speed-mode probe |
@@ -144,7 +144,7 @@ ScriptVm  ->  call_game_function  ->  GameApi virtual method
 
 ## Mods
 
-Details for authors are in `docs/modding.md`. Flow: `run_game` (`app/game_shell.cpp`) loads `mods::ModSet` from `<exe>/mods/load_order.txt` (nothing in original mode), puts `ModSet::overlay()` into `GameData::set_overlay` before any file is read, and gives every new `GameView` the set (`use_mods`). A `GameView` creates a `SessionMods` only if an active mod has a script. Without active mods nothing in the session, the tick loop or the drawing changes, so a run gives the same ticks as before (`playthrough`, seed 1). `-showcase` runs without mods and logs the active ones. The launcher (Mods tab, `launcher/mods_tab.cpp`) reads and writes `load_order.txt` with the same `mod_set.h` functions.
+Details for authors are in `docs/modding.md`. Flow: `run_game` (`app/game_shell.cpp`) loads `mods::ModSet` from `<exe>/mods/load_order.txt` (nothing in original mode), puts `ModSet::overlay()` into `GameData::set_overlay` before any file is read, and gives every new `GameView` the set (`use_mods`). A `GameView` creates a `SessionMods` only if an active mod has a script. Without active mods nothing in the session, the tick loop or the drawing changes, so a run gives the same ticks as before (`playthrough`, seed 1). `-showcase` runs without mods and logs the active ones. The launcher (the Mods page of anvil, `launcher/silver_launcher.cpp`) reads and writes `load_order.txt` with the same `mod_set.h` functions.
 
 ## Savegames and settings
 
@@ -174,8 +174,8 @@ New `.cpp` and `.h` files are picked up by a glob anywhere under `engine/`, and 
 | A widget or window | `engine/ui`: takes `UiInput`, returns an action, draws on a `Surface` | Connect it to the session in `app/game_*.cpp` |
 | Drawing in the room | `engine/scene`; reading it from the session in `app/` | |
 | A Win32 call | `engine/core` (files, log), `engine/platform` (window, input), `engine/audio` (sound); not `engine/game` | It must exist on XP SP3 |
-| A setting | `engine/game/settings.*` | A control in `launcher/launcher.cpp` and a row in `kIniKeys` (`launcher/launcher_logic.cpp`) in the same commit |
-| A start option | The `parse_options` of the mode in `app/` | Unknown options are errors. Game options need `-shell`, `-game` or `-load` to reach the game parser. Add a row to `kDevSwitches` (`launcher/launcher_logic.cpp`) or an exemption; `launcher_covers_engine` fails otherwise. Mark a one-shot switch with `once` and add it to `launcher_one_shot_switches` |
+| A setting | `engine/game/settings.*` | A control with the ini key as its id in `Launcher::declare` (`launcher/silver_launcher.cpp`) in the same commit |
+| A start option | The `parse_options` of the mode in `app/` | Unknown options are errors. Game options need `-shell`, `-game` or `-load` to reach the game parser. Add a row to `kDevSwitches` (`launcher/silver_launcher.cpp`) or an exemption; `launcher_covers_engine` fails otherwise. Mark a one-shot switch with `once` and add it to `launcher_one_shot_switches` |
 | A Lua event or function for mods | `kModEvents` (`mods/mod_scripts.h`) and the emit in `mod_scripts.cpp`, or `api_functions()` in `mods/mod_api.cpp`; a row in `docs/modding.md` in the same commit (`mods_interface_*` fails otherwise). Only add, never rename; a break needs a new `kLuaApiVersion` |
 | A test | `tests/test_*.cpp`, `SILVER_TEST` or `SILVER_TEST_DATA` | Name the case in `progress/features.txt` if it proves a feature. Cases must be repeatable (the leak build runs each twice) |
 | Code the other re-implementations need too | Not here: it belongs in anvil | Add it to anvil, tag it, then `tools/anvil_bump.py` |

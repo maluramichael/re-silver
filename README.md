@@ -30,7 +30,7 @@ Every picture is taken with [tools/shots.ps1](tools/shots.ps1) from the current 
 | ![Area spell of the fire orb in Silver's throne room](docs/images/fire-ring.jpg)<br>Area spell of the fire orb in Silver's throne room | ![Three heroes fighting in the rebel camp](docs/images/camp-fight.jpg)<br>Three heroes fighting in the rebel camp |
 | ![A tomb in the winter palace](docs/images/winter-tomb.jpg)<br>A tomb in the winter palace | ![The great hall in the chains area](docs/images/chains.jpg)<br>The great hall in the chains area |
 | ![Atro, where the orb of light waits](docs/images/atro.jpg)<br>Atro, where the orb of light waits | ![Deadgate](docs/images/deadgate.jpg)<br>Deadgate |
-| ![The world map](docs/images/world-map.jpg)<br>The world map | ![The launcher, graphics settings](docs/images/launcher.jpg)<br>The launcher, graphics settings |
+| ![The world map](docs/images/world-map.jpg)<br>The world map | ![The launcher](docs/images/launcher.jpg)<br>The launcher |
 <!-- gallery:end -->
 
 ## Install and play
@@ -41,7 +41,7 @@ Every picture is taken with [tools/shots.ps1](tools/shots.ps1) from the current 
 
 No installer wanted? Download `re-silver-<version>-portable.zip`, extract it anywhere you can write to and start `re-silver-launcher.exe`. It needs the same installed copy of Silver, writes nothing outside its folder and leaves the registry and Start menu alone.
 
-Details in [docs/installer.md](docs/installer.md) and [docs/launcher.md](docs/launcher.md) (German). Bugs, questions, ideas: come to the [Discord](https://malura.de/go/discord?ref=re-silver).
+Details in [docs/installer.md](docs/installer.md) (German) and [docs/launcher.md](docs/launcher.md). Bugs, questions, ideas: come to the [Discord](https://malura.de/go/discord?ref=re-silver).
 
 ## Status
 

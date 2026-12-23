@@ -225,7 +225,7 @@ Mods ändern Dateien und Logik, ohne dass der Spielordner angefasst wird. Beschr
 - **Nicht gespeichert**: Lua-Zustand steht nicht im Spielstand; nach Laden oder neuem Spiel beginnt jeder Mod neu mit `on_game_start`.
 - **Zuschauen und Aufnahmen**: `-showcase` läuft ohne Mods (die Takte sind die des Durchspiel-Tests) und nennt die aktiven im Log; Läufe mit `-input` und alle anderen Läufe über `run_game` schreiben die Liste (`Mods: ...`) in `silver.log`.
 - **Setup**: `mods\` bleibt bei der Deinstallation stehen (`docs/installer.md`).
-- **Launcher**: Reiter Mods (`launcher/mods_tab.cpp`, `docs/launcher.md`), schreibt `load_order.txt`.
+- **Launcher**: Seite Mods (`launcher/silver_launcher.cpp`, `docs/launcher.md`), schreibt `load_order.txt`.
 - Offen: Lua-Mods auf Windows XP nicht geprüft (kein Testgerät mit XP verfügbar), `ui.text` kennt nur die Schrift `font` in der Standardfarbe, Mods können keine Dateien in `GameData`-Listen ergänzen (`find`).
 
 ## Schnittstelle zu anderen Bausteinen

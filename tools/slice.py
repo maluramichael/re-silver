@@ -17,6 +17,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import time
 import winreg
@@ -32,9 +33,7 @@ UNINSTALL = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\re-silver"
 GIB = 1 << 30
 
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-user32 = ctypes.WinDLL("user32", use_last_error=True)
-for function in (kernel32.CreateJobObjectW, kernel32.GetCurrentProcess, kernel32.OpenProcess,
-                 kernel32.CreateToolhelp32Snapshot, user32.GetWindow):
+for function in (kernel32.CreateJobObjectW, kernel32.GetCurrentProcess):
     function.restype = wintypes.HANDLE
 
 
@@ -117,115 +116,27 @@ def restore_user_state(backup: Path) -> None:
     backup.unlink()
 
 
-# --- the launcher, operated by its visible labels like a player -----------------------------------------------------
+# --- the launcher, driven by its own switches -----------------------------------------------------------------------
 
 
-def text_of(window) -> str:
-    buffer = ctypes.create_unicode_buffer(512)
-    user32.GetWindowTextW(wintypes.HWND(window), buffer, 512)
-    return buffer.value
-
-
-def windows(parent=None) -> list:
-    found = []
-    proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)(lambda w, _: found.append(w) or True)
-    if parent:
-        user32.EnumChildWindows(wintypes.HWND(parent), proc, 0)
-    else:
-        user32.EnumWindows(proc, 0)
-    return found
-
-
-def launcher_window(pid: int):
-    """The launcher window, once it is filled: it has its Play button and runs its message loop."""
-    for _ in range(300):
-        for window in windows():
-            owner = wintypes.DWORD()
-            user32.GetWindowThreadProcessId(wintypes.HWND(window), ctypes.byref(owner))
-            name = ctypes.create_unicode_buffer(64)
-            user32.GetClassNameW(wintypes.HWND(window), name, 64)
-            if owner.value == pid and name.value == "ReSilverLauncher" and "Play" in map(text_of, windows(window)):
-                # WM_NULL is answered from the message loop, so launcher.ini is in the controls by then
-                result = ctypes.c_size_t()
-                user32.SendMessageTimeoutW(wintypes.HWND(window), 0, 0, None, 0, 30000, ctypes.byref(result))
-                return window
-        time.sleep(0.1)
-    raise Failed("launcher window did not appear")
-
-
-def control(window, wanted) -> int:
-    for child in windows(window):
-        if wanted(text_of(child)):
-            return child
-    raise Failed("control not found in the launcher")
-
-
-def tick(window, switch: str) -> None:
-    box = control(window, lambda t: t.endswith(f"({switch})"))
-    user32.SendMessageW(wintypes.HWND(box), 0x00F1, 1, None)  # BM_SETCHECK
-
-
-def fill(window, switch: str, value: str) -> None:
-    label = control(window, lambda t: t.endswith(f"({switch})"))
-    edit = user32.GetWindow(wintypes.HWND(label), 2)  # GW_HWNDNEXT: the field created after its label
-    text = ctypes.create_unicode_buffer(value)
-    user32.SendMessageW(wintypes.HWND(edit), 0x000C, 0, text)  # WM_SETTEXT
-
-
-class Entry(ctypes.Structure):
-    _fields_ = [("size", wintypes.DWORD), ("usage", wintypes.DWORD), ("pid", wintypes.DWORD),
-                ("heap", ctypes.c_size_t), ("module", wintypes.DWORD), ("threads", wintypes.DWORD),
-                ("parent", wintypes.DWORD), ("priority", wintypes.LONG), ("flags", wintypes.DWORD),
-                ("name", wintypes.WCHAR * 260)]
-
-
-def child_of(pid: int) -> int:
-    snapshot = wintypes.HANDLE(kernel32.CreateToolhelp32Snapshot(2, 0))  # TH32CS_SNAPPROCESS
-    entry = Entry(size=ctypes.sizeof(Entry))
-    found = 0
-    more = kernel32.Process32FirstW(snapshot, ctypes.byref(entry))
-    while more and not found:
-        if entry.parent == pid and entry.name.lower() == "re-silver.exe":
-            found = entry.pid
-        more = kernel32.Process32NextW(snapshot, ctypes.byref(entry))
-    kernel32.CloseHandle(snapshot)
-    return found
-
-
-def play(target: Path, set_up, timeout: int) -> str:
-    """Starts the installed launcher, lets set_up fill its controls, presses Play, waits for the game, returns the
-    game's log."""
+def play(target: Path, settings: dict[str, str], timeout: int) -> str:
+    """Starts the installed launcher unattended with these controls set and Play, waits for the game it started and
+    returns the game's log."""
     (target / "silver.log").unlink(missing_ok=True)
-    launcher = hidden.popen([str(target / "re-silver-launcher.exe"), "-background"], cwd=target)
+    command = [str(target / "re-silver-launcher.exe"), "-background"]
+    for name, value in settings.items():
+        command += ["-set", f"{name}={value}"]
+    launcher = hidden.popen([*command, "-play"], cwd=target)
     try:
-        window = launcher_window(launcher.pid)
-        set_up(window)
-        button = control(window, lambda t: t == "Play")
-        command = user32.GetDlgCtrlID(wintypes.HWND(button))
-        user32.PostMessageW(wintypes.HWND(window), 0x0111, command, wintypes.HWND(button))  # WM_COMMAND
-        game = 0
-        for _ in range(100):
-            game = child_of(launcher.pid)
-            if game:
-                break
-            time.sleep(0.1)
-        need(game, "Play started re-silver.exe")
-        process = wintypes.HANDLE(kernel32.OpenProcess(0x100000 | 0x1000 | 1, False, game))
-        launcher.wait(30)
-        finished = kernel32.WaitForSingleObject(process, timeout * 1000) == 0
-        if not finished:
-            kernel32.TerminateProcess(process, 1)
-        code = wintypes.DWORD()
-        kernel32.GetExitCodeProcess(process, ctypes.byref(code))
-        kernel32.CloseHandle(process)
-        log = (target / "silver.log").read_text(encoding="utf-8", errors="replace")
-        for line in log.splitlines():
-            say(f"      | {line}")
-        need(finished and code.value == 0, f"game ended by itself with exit code {code.value}")
-        return log
-    finally:
-        if launcher.poll() is None:
-            launcher.kill()
+        code = launcher.wait(timeout)  # unattended Play waits for the game and returns its exit code
+    except subprocess.TimeoutExpired:
+        launcher.kill()  # the memory job ends the game with this script
+        raise Failed(f"the game did not end within {timeout} s") from None
+    log = (target / "silver.log").read_text(encoding="utf-8", errors="replace")
+    for line in log.splitlines():
+        say(f"      | {line}")
+    need(code == 0, f"Play started re-silver.exe, it ended by itself with exit code {code}")
+    return log
 
 
 def picture(path: Path) -> None:
@@ -288,26 +199,16 @@ def run(args) -> None:
     need(b"re-silver-launcher.exe" in data and str(target).encode("utf-16-le") in data,
          "Start menu shortcut starts the launcher in the install folder")
 
-    def menu(window):
-        fill(window, "-shot", str(OUT / "menu.bmp"))
-        fill(window, "-shot-at", "6")
-        fill(window, "-quit", "7")
-
     (OUT / "menu.bmp").unlink(missing_ok=True)
     say("--- launcher, Play: the start a player gets")
-    play(target, menu, 90)
+    play(target, {"shot": str(OUT / "menu.bmp"), "shot_at": "6", "quit": "7"}, 90)
     picture(OUT / "menu.bmp")
-
-    def autopilot(window):
-        tick(window, "-showcase")
-        tick(window, "-mute")
-        fill(window, "-showcase-speed", "1000")  # the same ticks, only without waiting for the clock
-        fill(window, "-autopilot-to", args.to)
-        fill(window, "-shot", str(OUT / "autopilot.bmp"))
 
     (OUT / "autopilot.bmp").unlink(missing_ok=True)
     say(f"--- launcher, Play: autopilot up to {args.to}")
-    log = play(target, autopilot, 300)
+    log = play(target, {"showcase": "1", "mute": "1",
+                        "showcase_speed": "1000",  # the same ticks, only without waiting for the clock
+                        "autopilot_to": args.to, "shot": str(OUT / "autopilot.bmp")}, 300)
     done = re.search(r"Schaufenster: fertig, Hilfen: (\d+)", log)  # counted heals are allowed (docs/durchspielen.md)
     need(done, f"autopilot reached the end of the section, {done.group(1) if done else '?'} counted heals")
     need((target / "playthrough" / f"{args.to}.sav").exists(), "section save lies inside the install folder")

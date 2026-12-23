@@ -62,9 +62,7 @@ Rule starter_rule() {
          {"tools/build-setup.ps1", "build.ps1", "Skript"},
          {"tools/build-setup.ps1", "$TestExe", "Testprogramm"},
          {"tools/convert-videos.ps1", "& $Ffmpeg", "ffmpeg"},
-         {"tools/convert-videos.ps1", "& $ffprobe", "ffprobe"},
-         {"tests/test_launcher_layout.cpp", "CreateProcessW(exe.c_str()",
-          "Launcher mit -background: liest die Lage seiner Bedienelemente"}}};
+         {"tools/convert-videos.ps1", "& $ffprobe", "ffprobe"}}};
 }
 
 // Dateien in tools/ und tests/, die eines der Programme nennen.

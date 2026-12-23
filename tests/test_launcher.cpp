@@ -1,256 +1,320 @@
-// Launcher (launcher/launcher_logic.*, docs/launcher.md) ohne Fenster: Kommandozeile aus den Feldern, und der
-// Abgleich mit den Quellen: jeder Startschalter der Engine und jeder ini-Schlüssel hat ein Bedienelement oder eine
-// begründete Ausnahme (re-playbook Abschnitt 11).
+// What re-silver declares to the launcher of anvil (launcher/silver_launcher.cpp, docs/launcher.md), without a window:
+// the command line from the controls, the two ini files of a player, and the comparison with the sources: every start
+// switch of the engine and every key of silver.ini has a control or an exception with a reason.
 #include <windows.h>
-#include <shellapi.h>
 
+#include <algorithm>
 #include <set>
 #include <string>
 #include <vector>
 
 #include "check.h"
 #include "core/file.h"
-#include "launcher_logic.h"
 #include "platform/start_mode.h"
+#include "re/launcher/system.h"
+#include "silver_launcher.h"
 
-using namespace silver;
-using namespace silver::launcher;
+namespace launcher = silver::launcher;
+namespace ui = re::launcher::ui;
+using re::launcher::Control;
+using re::launcher::Kind;
 using silver::test::check;
 
 namespace {
 
+using Words = std::vector<std::string>;
+
 std::string source(const std::string& rel) {
-    const std::vector<uint8_t> bytes = read_file(std::string(SILVER_SOURCE_DIR) + "/" + rel);
+    const std::vector<uint8_t> bytes = silver::read_file(std::string(SILVER_SOURCE_DIR) + "/" + rel);
     return std::string(bytes.begin(), bytes.end());
 }
 
-std::vector<std::string> app_sources() {
-    std::vector<std::string> out;
+// Strings behind `prefix` up to the next quotation mark, if they are made of a-z, 0-9, '_' and '-'.
+Words quoted_after(const std::string& text, const std::string& prefix) {
+    Words out;
+    for (size_t at = text.find(prefix); at != std::string::npos; at = text.find(prefix, at + 1)) {
+        const size_t from = at + prefix.size();
+        const size_t end = text.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_-", from);
+        if (end != std::string::npos && end > from && text[end] == '"') out.push_back(text.substr(from, end - from));
+    }
+    return out;
+}
+
+Words parser_switches(const std::string& text) {
+    Words out;
+    for (const std::string& s : quoted_after(text, "== \"-")) out.push_back("-" + s);
+    return out;
+}
+
+// No control: the launcher sets it itself, has it under another name, or it starts a viewer and no game.
+const std::set<std::string> without_control = {
+    // A game without a window that only the task manager ends (SIL-6035): command line of the engine only.
+    "-background", "-headless",
+    // The start of the command line (-shell, -game [room]); the intro switches follow silver.ini (skip_intro).
+    "-shell", "-game", "-skipintro", "-playintro", "-no-intro",
+    // Viewers for single files (app/main.cpp, ui_views, gamedata_view).
+    "-room", "-raw", "-sprite", "-model", "-anim", "-model-yaw", "-overlay", "-sound", "-music", "-video",
+    "-video-dir", "-video-start", "-loop", "-no-room", "-actor", "-nav", "-nav-path", "-nav-exit", "-scroll",
+    "-script-trace", "-menu", "-ui-demo", "-map", "-dialog", "-font", "-menu-page", "-ui-page", "-ui-steps", "-mouse",
+    "-gamedata", "-gamedata-anim-s", "-gamedata-sheet", "-gamedata-page"};
+// intro, aufloesung: old keys without effect. fullscreen, fullscreen_exclusive: the control "window" (window=...).
+const std::set<std::string> keys_without_control = {"intro", "aufloesung", "fullscreen", "fullscreen_exclusive"};
+
+struct Temp {
+    std::string dir;
+    Temp(const Temp&) = delete;
+    Temp(Temp&&) = delete;
+    Temp& operator=(const Temp&) = delete;
+    Temp& operator=(Temp&&) = delete;
+    explicit Temp(const char* name) {
+        char temp[MAX_PATH] = {};
+        GetTempPathA(MAX_PATH, temp);
+        dir = std::string(temp) + "re-silver-" + name + "-" + std::to_string(GetCurrentProcessId());
+        re::launcher::make_dirs(dir);
+    }
+    std::string path(const std::string& name) const { return re::launcher::join_path(dir, name); }
+    std::string read(const std::string& name) const {
+        std::string out;
+        re::launcher::read_file(path(name), &out);
+        return out;
+    }
+    void write(const std::string& name, const std::string& text) const {
+        check(re::launcher::write_file(path(name), text), "written: " + name);
+    }
+    ~Temp() {
+        for (const char* file : {"silver.ini", "launcher.ini", "test.ini", "mods/load_order.txt", "mods/a/silver/x",
+                                 "mods/b/silver/x", "mods/b/readme.txt", "mods/a/readme.txt"})
+            DeleteFileA(path(file).c_str());
+        for (const char* folder : {"mods/a/silver", "mods/b/silver", "mods/a", "mods/b", "mods"})
+            RemoveDirectoryA(path(folder).c_str());
+        RemoveDirectoryA(dir.c_str());
+    }
+};
+
+// A started launcher and its box, never shown. Unattended unless `args` is replaced: then it reads and writes the ini
+// files of its folder like a player's copy (silver_test itself runs with SILVER_BACKGROUND=1).
+struct Started {
+    ui::BoxView view{launcher::theme()};
+    launcher::Launcher box{launcher::info(), view};
+    std::string before = re::launcher::env_value("SILVER_BACKGROUND");
+    explicit Started(const std::string& dir, const Words& args = {"-background", "-data", "C:\\g"}) {
+        re::launcher::set_env("SILVER_BACKGROUND", "");
+        view.attach(box);
+        box.start(dir, args);
+    }
+    Started(const Started&) = delete;
+    Started(Started&&) = delete;
+    Started& operator=(const Started&) = delete;
+    Started& operator=(Started&&) = delete;
+    ~Started() { re::launcher::set_env("SILVER_BACKGROUND", before); }
+    void set(const std::string& id, const std::string& value) { check(box.set(id, value), "control " + id); }
+    std::string line() {
+        std::string out;
+        for (const std::string& word : box.arguments()) out += (out.empty() ? "" : " ") + word;
+        return out;
+    }
+};
+
+bool is_switch_control(const Control& c) {
+    return c.has_arg && c.id != "game_dir";
+}
+
+// Every start switch the parsers of app/*.cpp know.
+std::set<std::string> engine_switches() {
+    std::set<std::string> found;
     WIN32_FIND_DATAA f;
     const HANDLE h = FindFirstFileA((std::string(SILVER_SOURCE_DIR) + "/app/*.cpp").c_str(), &f);
-    if (h == INVALID_HANDLE_VALUE) return out;
-    do out.push_back(source(std::string("app/") + f.cFileName));
+    if (h == INVALID_HANDLE_VALUE) return found;
+    do
+        for (const std::string& name : parser_switches(source(std::string("app/") + f.cFileName))) found.insert(name);
     while (FindNextFileA(h, &f));
     FindClose(h);
-    return out;
+    return found;
 }
 
-std::vector<std::wstring> split(const std::wstring& args) {
-    int n = 0;
-    LPWSTR* v = CommandLineToArgvW((L"x.exe " + args).c_str(), &n);
-    std::vector<std::wstring> out(v + 1, v + n);
-    LocalFree(static_cast<HLOCAL>(v));
-    return out;
-}
-
-std::string ascii(const std::wstring& w) {
+// The keys of silver.ini among `keys` that no control stores and no exception names.
+std::string uncovered_keys(const re::launcher::Model& model, const Words& keys) {
     std::string out;
-    for (const wchar_t c : w) out += char(c);
+    for (const std::string& key : keys) {
+        bool has = keys_without_control.count(key) > 0;
+        for (const Control& c : model.controls())
+            for (const re::launcher::IniRef& ref : c.ini) has = has || (ref.ini == "silver" && ref.key == key);
+        if (!has) out += " " + key;
+    }
     return out;
 }
 
 }  // namespace
 
 SILVER_TEST(launcher_command_line) {
-    Prefs p;
-    check(build_command_line(p) == L"-shell", "ohne alles: Spielablauf");
-    p.game_dir = L"C:\\GOG Games\\Silver";
-    check(build_command_line(p) == L"-shell -data \"C:\\GOG Games\\Silver\"", "Spielordner in Anführungszeichen");
-    p.game_dir = L"D:\\Spiele\\Silver\\";
-    check(build_command_line(p) == L"-shell -data \"D:\\Spiele\\Silver\\\\\"" &&
-              split(build_command_line(p))[2] == p.game_dir,
-          "Backslash am Ende verdoppelt, kommt unverändert an");
-    p.game_dir = L"C:\\g";
-    p.skip_intro = true;
-    p.dev[L"-mute"] = L"1";
-    p.dev[L"-combat-bot"] = L"1";
-    check(build_command_line(p) == L"-shell -data \"C:\\g\" -skipintro -combat-bot -mute", "Schalter des Spielablaufs");
-    p.play_intro = true;
-    check(build_command_line(p).find(L"-playintro") != std::wstring::npos &&
-              build_command_line(p).find(L"-skipintro") == std::wstring::npos,
-          "-playintro schlägt -skipintro");
-    p.room = L"gno/boilarea";
-    p.dev[L"-combat-bot"] = L"";
-    p.dev[L"-shot"] = L"C:\\bild.bmp";
-    p.dev[L"-shot-at"] = L"2.5";
-    p.dev[L"-quit"] = L"4";
-    p.dev[L"-hero"] = L" hbeth  hjug ";
-    p.extra = L"-scale 2";
-    check(build_command_line(p) ==
-              L"-game gno/boilarea -data \"C:\\g\" -mute -shot \"C:\\bild.bmp\" "
-              L"-shot-at 2.5 -quit 4 -hero hbeth -hero hjug -scale 2",
-          "Startraum: -game, Aufnahme, Zeitlimit, Listen je Wert, weitere Schalter");
-    Prefs watch =
-        p;  // alles gesetzt: Zusehen nimmt nur Spielordner, -mute, Bild und Ende, den Startwert und eigene Schalter mit
-    watch.dev[L"-showcase"] = L"1";
-    watch.dev[L"-showcase-speed"] = L"4";
-    watch.dev[L"-autopilot-seed"] = L"3";
-    watch.dev[L"-autopilot-from"] = L"06_keller";
-    check(build_command_line(watch) ==
-              L"-showcase -data \"C:\\g\" -autopilot-seed 3 -autopilot-from 06_keller -mute -shot \"C:\\bild.bmp\" "
-              L"-quit 4 -showcase-speed 4",
-          "Zusehen ohne Startzustand, Aufnahme und weitere Schalter");
-    Prefs now;
-    now.new_game = true;
-    check(build_command_line(now) == L"-game", "direkt ins Spiel ohne Raum");
-    check(valid_room(L"gno/boilarea") && valid_room(L"rain/cld_rd_3") && !valid_room(L"gno") && !valid_room(L"a/b/c") &&
-              !valid_room(L"gno/boil area") && !valid_room(L"gno/x -quit") && !valid_room(L"/x") && !valid_room(L""),
-          "Raumname: gebiet/raum, nichts einschleusbar");
-    Prefs bad;
-    bad.room = L"gno/x -mute";
-    check(build_command_line(bad) == L"-shell", "ungültiger Raum wird ignoriert");
-}
-
-// Alle Felder gefüllt, Windows zerlegt die Zeile: jeder Wert kommt unverändert an.
-SILVER_TEST(launcher_arguments_survive) {
-    const std::wstring awkward = L"wait,1;type, Anfang \"A\\\" B;shot,C:\\neuer ordner\\";
-    Prefs p;
-    for (size_t i = 0; i < kDevSwitchCount; ++i)
-        p.dev[kDevSwitches[i].sw] = kDevSwitches[i].kind == DevSwitch::Flag ? L"1" : L"7";
-    p.dev[L"-input"] = awkward;
-    p.dev[L"-enemy"] = L"nimp:1,2 fsgrunt:-3,4";
-    p.dev[L"-showcase"] = L"";  // ließe die übrigen Schalter weg (launcher_command_line)
-    const std::vector<std::wstring> a = split(build_command_line(p));
-    size_t found = 0;
-    for (size_t i = 0; i < kDevSwitchCount; ++i)
-        for (const std::wstring& x : a) found += x == kDevSwitches[i].sw ? 1 : 0;
-    check(found == kDevSwitchCount, "jeder Schalter außer -showcase genau einmal, -enemy zweimal");
-    bool input = false, enemy = false;
-    for (size_t i = 0; i + 1 < a.size(); ++i) {
-        input = input || (a[i] == L"-input" && a[i + 1] == awkward);
-        enemy = enemy || (a[i] == L"-enemy" && a[i + 1] == L"fsgrunt:-3,4");
-    }
-    check(input && enemy, "Eingabefolge mit Leerzeichen, Anführungszeichen und Backslash kommt unverändert an");
+    const Temp t("launcher-line");
+    Started s(t.dir);
+    check(s.line() == "-shell -data C:\\g", "nothing chosen: the game as usual: " + s.line());
+    s.set("mute", "1");
+    s.set("room", "gno/boilarea");
+    s.set("shot", "C:\\my pictures\\a.bmp");
+    s.set("shot_at", "2.5");
+    s.set("quit", "4");
+    s.set("hero", " hbeth  hjug ");
+    s.set("extra", "-scale 2");
+    check(s.line() == "-game gno/boilarea -data C:\\g -mute -shot C:\\my pictures\\a.bmp -shot-at 2.5 -quit 4 "
+                      "-hero hbeth -hero hjug -scale 2",
+          "start room, capture, time limit, one switch per item, more switches last: " + s.line());
+    s.set("showcase", "1");
+    s.set("showcase_speed", "4");
+    s.set("autopilot_seed", "3");
+    s.set("autopilot_from", "06_keller");
+    check(s.line() == "-data C:\\g -mute -shot C:\\my pictures\\a.bmp -quit 4 -showcase -showcase-speed 4 "
+                      "-autopilot-seed 3 -autopilot-from 06_keller",
+          "watching takes the folder, -mute, picture, end, seed and its own switches only: " + s.line());
+    s.set("showcase", "0");
+    s.set("room", "gno/x -mute");
+    check(s.line().rfind("-shell ", 0) == 0, "an invalid room is not passed");
+    check(!s.box.problems().empty(), "and blocks Play");
+    s.set("room", "");
+    s.set("new_game", "1");
+    check(s.line().rfind("-game -data ", 0) == 0, "into the game without a room");
+    using launcher::valid_room;
+    check(valid_room("gno/boilarea") && valid_room("rain/cld_rd_3") && !valid_room("gno") && !valid_room("a/b/c") &&
+              !valid_room("gno/boil area") && !valid_room("gno/x -quit") && !valid_room("/x") && !valid_room(""),
+          "room name: area/room, nothing can be smuggled in");
 }
 
 SILVER_TEST(launcher_covers_engine) {
-    std::set<std::string> found;
-    for (const std::string& text : app_sources())
-        for (const std::string& s : parser_switches(text)) found.insert(s);
+    const std::set<std::string> found = engine_switches();
     check(found.size() > 40 && found.count("-game") && found.count("-item") && found.count("-gamedata-page"),
-          "Schalter aus app/*.cpp gelesen (" + std::to_string(found.size()) + ")");
+          "switches read from app/*.cpp (" + std::to_string(found.size()) + ")");
+    const Temp t("launcher-covers");
+    Started s(t.dir);
+    Words want;
+    for (const std::string& name : found)
+        if (!without_control.count(name)) want.push_back(name);
     std::string missing;
-    for (const std::string& s : found)
-        if (!switch_covered(s)) missing += " " + s;
-    check(missing.empty(), "jeder Schalter hat ein Feld im Launcher oder eine Ausnahme mit Grund:" + missing);
+    for (const std::string& name : s.box.model.uncovered_switches(want)) missing += " " + name;
+    check(missing.empty(), "every switch has a control or an exception with a reason:" + missing);
     std::string stale;
-    for (size_t i = 0; i < kDevSwitchCount; ++i) {
-        std::string name;
-        for (const wchar_t* w = kDevSwitches[i].sw; *w; ++w) name += char(*w);
+    for (const Control& c : s.box.model.controls()) {
+        if (!is_switch_control(c)) continue;
+        const std::string name = c.arg.on.empty() ? c.arg.name : c.arg.on[0];
         if (!found.count(name)) stale += " " + name;
     }
-    check(stale.empty(), "kein Feld für einen Schalter, den die Engine nicht kennt:" + stale);
+    check(stale.empty(), "no control for a switch the engine does not know:" + stale);
 
-    const std::vector<std::string> keys = ini_keys(source("engine/game/settings.cpp"));
-    const std::string launcher = source("launcher/launcher.cpp");
-    std::string unbound;
-    for (const std::string& k : keys)
-        if (!ini_key_covered(k, launcher)) unbound += " " + k;
-    check(keys.size() >= 20 && unbound.empty(),
-          "jeder der " + std::to_string(keys.size()) + " ini-Schlüssel hat ein Bedienelement:" + unbound);
+    const auto uncovered = [&](const Words& keys) { return uncovered_keys(s.box.model, keys); };
+    const Words keys = quoted_after(source("engine/game/settings.cpp"), "key == \"");
+    check(keys.size() >= 20 && uncovered(keys).empty(),
+          "every one of the " + std::to_string(keys.size()) + " keys of silver.ini has a control:" + uncovered(keys));
 
-    // Gegenprobe: ein neuer Schalter und ein neuer Schlüssel ohne Bedienelement fallen auf.
-    const std::vector<std::string> fresh = parser_switches("else if (a == \"-neuer-schalter\") o.x = next();");
-    check(fresh.size() == 1 && fresh[0] == "-neuer-schalter" && !switch_covered(fresh[0]),
-          "Gegenprobe: unbekannter Schalter gilt als nicht abgedeckt");
-    check(ini_keys("else if (key == \"neuer_wert\") set_int(s.x, 0, 1);") == std::vector<std::string>{"neuer_wert"} &&
-              !ini_key_covered("neuer_wert", launcher) && !ini_key_covered("brightness", "kein Bedienelement"),
-          "Gegenprobe: unbekannter Schlüssel und fehlendes Feld fallen auf");
+    // Counter-probe: a new switch and a new key without a control are noticed.
+    const Words fresh = parser_switches("else if (a == \"-new-switch\") o.x = next();");
+    check(fresh == Words{"-new-switch"} && s.box.model.uncovered_switches(fresh) == fresh, "counter-probe: switch");
+    check(uncovered(quoted_after("else if (key == \"new_value\") set_int(s.x, 0, 1);", "key == \"")) == " new_value",
+          "counter-probe: key");
 }
 
-// Kein Bedienelement startet ein Spiel ohne Fenster (SIL-6035): der Launcher schließt sich nach Play, und nur der
-// Task-Manager könnte es beenden.
+// No control starts a game without a window (SIL-6035): the launcher closes after Play, and only the task manager
+// could end it. anvil sets SILVER_BACKGROUND for unattended runs of the launcher only.
 SILVER_TEST(launcher_never_hides_the_game) {
-    auto hidden = [](const std::wstring& line) {
-        std::vector<std::string> args;
-        for (const std::wstring& w : split(line)) args.push_back(ascii(w));
-        return hides_window(args, "0");  // "0" setzt Play (quiet::stay_visible)
-    };
-    std::string bad;
-    Prefs all;
-    for (size_t i = 0; i < kDevSwitchCount; ++i) {
-        const std::wstring sw = kDevSwitches[i].sw;
-        const std::wstring v = kDevSwitches[i].kind == DevSwitch::Flag ? L"1" : L"7";
-        Prefs one;
-        one.dev[sw] = all.dev[sw] = v;
-        if (hidden(build_command_line(one))) bad += " " + ascii(sw);
+    const auto hidden = [](const Words& args) { return silver::hides_window(args, "0"); };
+    const Temp t("launcher-hide");
+    Started s(t.dir);
+    for (const Control& c : s.box.model.controls()) {
+        if (!is_switch_control(c)) continue;
+        s.set(c.id, c.kind == Kind::Check ? "1" : "7");
+        check(!hidden(s.box.arguments()), "no control hides the game: " + c.id);
     }
-    check(bad.empty(), "kein Haken und kein Feld versteckt das Spiel:" + bad);
-    check(!hidden(build_command_line(all)), "alle zusammen auch nicht");
-    all.dev[L"-showcase"] = L"";  // ließe "More switches" weg
-    all.extra = L"-headless -scale 2 -background";
-    const std::wstring line = build_command_line(all);
-    check(!hidden(line) && line.find(L"-scale 2") != std::wstring::npos, "More switches: der Rest geht mit");
-    check(hidden(L"-shell -background") && hidden(L"-shell -headless"), "Gegenprobe: beide Schalter fallen auf");
-    check(switch_covered("-background") && switch_covered("-headless"), "beide stehen als Ausnahme mit Grund da");
-
-    const std::string play = source("launcher/launcher.cpp");
-    const size_t visible = play.find("quiet::stay_visible()"), start = play.find("CreateProcessW");
-    check(visible != std::string::npos && start != std::string::npos && visible < start,
-          "Play verlangt ein Fenster, bevor es das Spiel startet");
+    check(!hidden(s.box.arguments()), "all of them together neither");
+    s.set("showcase", "0");  // it would drop "More switches"
+    s.set("extra", "-headless -scale 2 -background");
+    check(!hidden(s.box.arguments()) && s.line().find("-scale 2") != std::string::npos, "the rest goes along");
+    check(hidden({"-shell", "-background"}) && hidden({"-shell", "-headless"}), "counter-probe: both are noticed");
 }
 
-// Einmal-Schalter (re-playbook Abschnitt 11): gelten für diesen Start, stehen nie in launcher.ini.
+// One-time switches (re-playbook section 11): for this start, never in launcher.ini.
 SILVER_TEST(launcher_one_shot_switches) {
-    const std::set<std::wstring> expected = {
-        L"-combat-bot",      L"-autopilot",       L"-autopilot-seed", L"-autopilot-from", L"-autopilot-to",
-        L"-autopilot-saves", L"-input",           L"-shot",           L"-shot-at",        L"-quit",
-        L"-shot-tick",       L"-quit-tick",       L"-speed",          L"-load",           L"-snapshot",
-        L"-snapshot-tick",   L"-snapshot-dir",    L"-showcase",       L"-showcase-sound", L"-showcase-window",
-        L"-showcase-speed",  L"-showcase-record", L"-showcase-tempo", L"-showcase-hold"};
-    std::set<std::wstring> once;
-    for (size_t i = 0; i < kDevSwitchCount; ++i)
-        if (kDevSwitches[i].once) once.insert(kDevSwitches[i].sw);
-    check(once == expected, "genau diese " + std::to_string(expected.size()) + " Schalter gelten nur einmal");
-
-    wchar_t temp[MAX_PATH] = {};
-    GetTempPathW(MAX_PATH, temp);
-    const std::wstring ini =
-        std::wstring(temp) + L"re-silver-launcher-test-" + std::to_wstring(GetCurrentProcessId()) + L".ini";
-    auto stored = [&](const wchar_t* key) {
-        wchar_t buf[1024] = {};
-        GetPrivateProfileStringW(L"launcher", key, L"?", buf, 1024, ini.c_str());
-        return std::wstring(buf);
-    };
-    DeleteFileW(ini.c_str());
-    // Eine launcher.ini aus einer Fassung, die noch alles gemerkt hat.
-    WritePrivateProfileStringW(L"launcher", L"shot", L"alt.bmp", ini.c_str());
-    WritePrivateProfileStringW(L"launcher", L"quit", L"4", ini.c_str());
-    WritePrivateProfileStringW(L"launcher", L"background", L"1", ini.c_str());
-    WritePrivateProfileStringW(L"launcher", L"mute", L"1", ini.c_str());
-    WritePrivateProfileStringW(L"launcher", L"extra", L"-quit-tick 9 -scale 3 -headless", ini.c_str());
-    Prefs old;
-    read_ini(ini, old);
-    check(old.dev[L"-shot"].empty() && old.dev[L"-quit"].empty() && !old.dev.count(L"-background") &&
-              old.dev[L"-mute"] == L"1" && old.extra == L"-scale 3",
-          "alte Reste werden nicht gelesen, der Rest schon");
-    write_ini(ini, old);
-    check(
-        stored(L"shot") == L"?" && stored(L"quit") == L"?" && stored(L"background") == L"?" && stored(L"mute") == L"1",
-        "Speichern entfernt die alten Schlüssel");
-
-    Prefs p;
-    p.game_dir = L"C:\\g";
-    p.room = L"gno/boilarea";
-    for (size_t i = 0; i < kDevSwitchCount; ++i)
-        p.dev[kDevSwitches[i].sw] = kDevSwitches[i].kind == DevSwitch::Flag ? L"1" : L"7";
-    p.extra = L"-shot \"ein bild.bmp\" -controls modern -autopilot";
-    Prefs plain = p;
-    plain.dev[L"-showcase"] = L"";
-    check(build_command_line(plain).find(L"-shot 7") != std::wstring::npos, "beim Start gehen sie mit");
-    write_ini(ini, p);
-    Prefs back;
-    read_ini(ini, back);
-    bool right = true;
-    for (size_t i = 0; i < kDevSwitchCount; ++i) {
-        const DevSwitch& s = kDevSwitches[i];
-        right = right && (stored(s.key) == L"?") == s.once;
-        right = right && back.dev[s.sw] == (s.once ? std::wstring() : p.dev[s.sw]);
+    const std::set<std::string> expected = {
+        "-combat-bot",    "-autopilot",      "-autopilot-seed",  "-autopilot-from",   "-autopilot-to",
+        "-autopilot-saves", "-input",        "-shot",            "-shot-at",          "-quit",
+        "-shot-tick",     "-quit-tick",      "-speed",           "-load",             "-snapshot",
+        "-snapshot-tick", "-snapshot-dir",   "-showcase",        "-showcase-sound",   "-showcase-window",
+        "-showcase-speed", "-showcase-record", "-showcase-tempo", "-showcase-hold"};
+    const Temp t("launcher-once");
+    // A launcher.ini of a version that still kept everything.
+    t.write("launcher.ini",
+            "[launcher]\r\nshot=old.bmp\r\nquit=4\r\nbackground=1\r\nmute=1\r\n"
+            "extra=-quit-tick 9 -scale 3 -headless\r\n");
+    Started s(t.dir, {});
+    std::set<std::string> once;
+    for (const Control& c : s.box.model.controls())
+        if (is_switch_control(c) && c.ini.empty()) once.insert(c.arg.on.empty() ? c.arg.name : c.arg.on[0]);
+    check(once == expected, "exactly these " + std::to_string(expected.size()) + " switches are for one start");
+    check(s.box.model.value("shot").empty() && s.box.model.value("quit").empty() && s.box.model.checked("mute") &&
+              s.box.model.value("extra") == "-scale 3",
+          "old leftovers are not read, the rest is: " + s.box.model.value("extra"));
+    for (const Control& c : s.box.model.controls())
+        if (is_switch_control(c)) s.set(c.id, c.kind == Kind::Check ? "1" : "7");
+    s.set("extra", "-shot \"one picture.bmp\" -controls modern -autopilot");
+    check(s.box.save(), "saved");
+    Started again(t.dir, {});
+    for (const Control& c : again.box.model.controls()) {
+        if (!is_switch_control(c)) continue;
+        const std::string want = c.ini.empty() ? c.initial : c.kind == Kind::Check ? "1" : "7";
+        check(c.value == want, "stored unless for one start: " + c.id + "=" + c.value);
     }
-    check(right, "ini: jeder Dauerschalter steht darin, kein Einmal-Schalter");
-    check(back.game_dir == p.game_dir && back.room == p.room && back.extra == L"-controls modern",
-          "Spielordner, Raum und die übrigen weiteren Schalter bleiben");
-    check(without_once_switches(L"-scale 2  -controls \"a b\"") == L"-scale 2  -controls \"a b\"",
-          "ohne Einmal-Schalter bleibt die Zeile wie getippt");
-    DeleteFileW(ini.c_str());
+    check(again.box.model.value("extra") == "-controls modern", "the other switches of the line stay");
+}
+
+// The files of a player keep working: silver.ini with old German key names goes through the engine's parser, and
+// launcher.ini stays what the game reads with the profile functions of Windows, also with umlauts.
+SILVER_TEST(launcher_reads_and_writes_both_ini_files) {
+    const Temp t("launcher-ini");
+    t.write("silver.ini", "helligkeit=70\r\n[display]\r\nwindow=borderless\r\nkey_map=none\r\n");
+    Started s(t.dir, {});
+    const auto& m = s.box.model;
+    check(m.value("brightness") == "70" && m.value("window") == "borderless" && m.value("key_map") == "none" &&
+              m.value("menu_key") == "F10" && m.checked("skip_intro") && m.value("resolution") == "0x0",
+          "old keys, set keys and defaults");
+    s.set("key_hero1", "K");
+    s.set("resolution", "2560x1080");
+    s.set("original_mode", "1");
+    const std::string folder = "C:\\Spiele\\Silb\xC3\xA4r";  // "Silbär"
+    s.set("game_dir", folder);
+    check(s.box.save(), "saved");
+    const std::string ini = t.read("silver.ini");
+    for (const char* line : {"brightness=70", "window=borderless", "key_map=none", "key_hero1=K", "width=2560",
+                             "height=1080", "original_mode=yes"})
+        check(ini.find(line) != std::string::npos, std::string("silver.ini: ") + line);
+    wchar_t stored[MAX_PATH] = {};
+    const std::string own = t.path("launcher.ini");
+    GetPrivateProfileStringW(L"launcher", L"game", L"?", stored, MAX_PATH,
+                             std::wstring(own.begin(), own.end()).c_str());
+    check(std::wstring(stored) == L"C:\\Spiele\\Silb\u00E4r", "the game reads the folder from launcher.ini");
+    const Started again(t.dir, {});
+    check(again.box.model.value("key_hero1") == "K" && again.box.model.value("resolution") == "2560x1080",
+          "and the launcher reads it all back");
+}
+
+// The list of conflicts is what the engine replaces (mods::ModSet), not every file two mods share.
+SILVER_TEST(launcher_mod_conflicts_are_the_engines) {
+    const Temp t("launcher-mods");
+    for (const char* file : {"mods/a/silver/x", "mods/b/silver/x", "mods/a/readme.txt", "mods/b/readme.txt"})
+        t.write(file, "1");
+    t.write("mods/load_order.txt", "b\r\na\r\n");
+    Started s(t.dir);
+    const std::vector<re::launcher::ModConflict> found = s.box.conflicts();
+    check(found.size() == 1 && found[0].what == "silver/x" && found[0].winner == "b" && found[0].loser == "a",
+          "one conflict, the upper one wins");
+}
+
+// Every page of the box draws with our theme, readable, down to the smallest window.
+SILVER_TEST(launcher_box_draws_every_page) {
+    for (const std::string& problem : ui::theme_problems(launcher::theme())) check(false, problem);
+    const Temp t("launcher-draw");
+    Started s(t.dir);
+    for (const int width : {1180, 640})
+        for (const re::launcher::Page& page : s.box.model.visible_pages()) {
+            s.view.resize(width, width == 640 ? 480 : 740, 1.0f);
+            s.view.show(page.id, "");
+            check(s.view.render().picture().width == width, "drawn: " + page.id);
+        }
 }

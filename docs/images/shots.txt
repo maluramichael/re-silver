@@ -1,6 +1,6 @@
 # README-Galerie, eine Zeile je Bild: name | Bildunterschrift (englisch) | Argumente. Aufnehmen: tools/shots.ps1.
 # {out} Bilddatei, {saves} Spielstände des Durchspiel-Tests (.local/playthrough), {ini} docs/images/shots.ini.
-# Ein Aufruf mit "launcher" vorn startet den Launcher statt des Spiels.
+# {game} ist der Silver-Ordner. Ein Aufruf mit "launcher" vorn startet den Launcher statt des Spiels.
 ring-menu | The ring menu, rebuilt after the original: inventory, magic and weapons | -ini {ini} -load {saves}/06_keller.sav -input wait,3;rclick,427,240;wait,2;shot,{out};quit
 dialogue | The prologue: voiced dialogue with portrait and subtitles | -ini {ini} -game verdante/davhouse -input move,853,479;wait,19;shot,{out};quit
 fire-ring | Area spell of the fire orb in Silver's throne room | -ini {ini} -game palace/s_throne -orbs all -magic-modern -enemy fsgrunt:450,-1300 -enemy fsgrunt:-450,-1300 -enemy wizzard:200,-1500 -input move,853,479;wait,2;key,1;wait,1;key,e;ticks,22;shot,{out};quit
@@ -10,4 +10,4 @@ chains | The great hall in the chains area | -ini {ini} -load {saves}/23_chains.
 atro | Atro, where the orb of light waits | -ini {ini} -load {saves}/26_atro.sav -input move,853,479;wait,3;shot,{out};quit
 deadgate | Deadgate | -ini {ini} -load {saves}/24_deadgate.sav -input move,853,479;wait,3;shot,{out};quit
 world-map | The world map | -ini {ini} -load {saves}/09_karte.sav -input wait,3;key,m;wait,3;shot,{out};quit
-launcher | The launcher, graphics settings | launcher -select 1 -shot {out} -quit 1.5
+launcher | The launcher | launcher -data {game} -ini {ini} -shot {out}

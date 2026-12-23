@@ -9,11 +9,11 @@
 #include "core/file.h"
 #include "game/settings.h"
 #include "game_check.h"
-#include "launcher_logic.h"
+#include "re/launcher/system.h"
+#include "silver_launcher.h"
 
 using namespace silver;
 using namespace silver::game;
-using namespace silver::launcher;
 using silver::test::check;
 
 namespace {
@@ -53,39 +53,45 @@ SILVER_TEST(unicode_path_settings) {
 SILVER_TEST(unicode_path_launcher_ini) {
     const std::wstring dir = exe_dir_w() + L"\\" + kWideName;
     const std::string narrow_dir = path_join(exe_directory(), kName);
-    CreateDirectoryW(dir.c_str(), nullptr);
+    make_directory(narrow_dir);
     write_text(path_join(narrow_dir, "fixed.pal"), "x");
     const std::wstring ini = dir + L"\\launcher.ini";
     DeleteFileW(ini.c_str());
-    Prefs p;
-    p.game_dir = dir;
-    check(write_ini(ini, p), "launcher.ini is written");
-    Prefs q;
-    read_ini(ini, q);
-    check(q.game_dir == dir, "the game folder survives launcher.ini");
+    const auto stored = [&] {
+        wchar_t buf[MAX_PATH] = {};
+        GetPrivateProfileStringW(L"launcher", L"game", L"?", buf, MAX_PATH, ini.c_str());
+        return std::wstring(buf);
+    };
+    // A launcher that is not unattended, as a player runs it (silver_test itself has SILVER_BACKGROUND=1).
+    const std::string background = re::launcher::env_value("SILVER_BACKGROUND");
+    re::launcher::set_env("SILVER_BACKGROUND", "");
+    const auto run = [&](const std::string& folder) {
+        re::launcher::ui::BoxView view(silver::launcher::theme());
+        silver::launcher::Launcher box(silver::launcher::info(), view);
+        view.attach(box);
+        box.start(narrow_dir, {});
+        if (!folder.empty()) check(box.set("game_dir", folder) && box.save(), "launcher.ini is written");
+    };
+    run(narrow_dir);
+    check(stored() == dir, "the game folder survives launcher.ini");
     // The engine started without -data reads the folder from launcher.ini next to it.
     const std::wstring app = dir + L"\\app";
     CreateDirectoryW(app.c_str(), nullptr);
-    write_ini(app + L"\\launcher.ini", p);
+    CopyFileW(ini.c_str(), (app + L"\\launcher.ini").c_str(), FALSE);
     check(setup::pick_game_dir(app, L"") == dir, "the engine finds the game folder through launcher.ini");
     DeleteFileW((app + L"\\launcher.ini").c_str());
     RemoveDirectoryW(app.c_str());
 
     // An older launcher wrote the file in the code page of the system: umlauts must survive the update.
-    const char* const old = "[launcher]\r\ngame=C:\\M\xFCller\r\n";
     wchar_t expected[64] = {};
     DWORD cp = 0;
     GetLocaleInfoW(LOCALE_SYSTEM_DEFAULT, LOCALE_IDEFAULTANSICODEPAGE | LOCALE_RETURN_NUMBER,
                    reinterpret_cast<LPWSTR>(&cp), sizeof(cp) / sizeof(wchar_t));
     MultiByteToWideChar(cp, 0, "C:\\M\xFCller", -1, expected, 64);
-    write_text(path_join(narrow_dir, "launcher.ini"), old);
-    Prefs before;
-    read_ini(ini, before);
-    check(before.game_dir == expected, "an ANSI launcher.ini is read");
-    write_ini(ini, before);
-    Prefs after;
-    read_ini(ini, after);
-    check(after.game_dir == expected, "and keeps its value after saving");
+    write_text(path_join(narrow_dir, "launcher.ini"), "[launcher]\r\ngame=C:\\M\xFCller\r\n");
+    run("");
+    check(stored() == expected, "an ANSI launcher.ini is converted and keeps its value");
+    re::launcher::set_env("SILVER_BACKGROUND", background);
 
     DeleteFileW(ini.c_str());
     DeleteFileW((dir + L"\\fixed.pal").c_str());
