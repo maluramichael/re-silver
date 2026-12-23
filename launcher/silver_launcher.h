@@ -11,7 +11,7 @@
 namespace silver::launcher {
 
 re::launcher::Info info();
-// Colours, icon and our own picture; with a game folder the box shows the game's menu screen instead.
+// Colours, icon and a screenshot; with a game folder the box shows the game's world map instead.
 re::launcher::ui::Theme theme();
 
 // A line "area/room": letters, digits and '_' with exactly one slash, so that no switch can hide in it.

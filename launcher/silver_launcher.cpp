@@ -511,7 +511,7 @@ Picture Launcher::title_picture() {
                     map.palette.color(map.image.pixels[size_t(y + kTop) * size_t(map.image.width) + size_t(x + kLeft)]);
         return picture;
     } catch (const std::exception&) {
-        return {};  // no game folder yet: our own picture stays
+        return {};  // no game folder yet: the screenshot stays
     }
 }
 

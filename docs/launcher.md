@@ -3,7 +3,7 @@
 As of 2026-12-23. `re-silver-launcher.exe` (source `launcher/`) is the window where players choose settings instead of typing switches (re-playbook section 11). It is the launcher of [anvil](https://github.com/maluramichael/anvil) (`anvil::launcher` and the view "Big Box", `anvil::launcher_ui`): window, widgets, ini handling, mod list and messages come from there (anvil `docs/launcher.md`, `docs/launcher-ui.md`). This repo only declares what belongs to Silver:
 
 - `launcher/silver_launcher.cpp`: pages and controls, the two ini files, the game folder check, key names, title picture, the command line of `re-silver.exe`.
-- `launcher/art/title.png` (own drawing, `make_art.py`) and `docs/images/icon.png`, both built into the exe. With a game folder the box shows a part of the world map of the player's game (`silver/levels/jarrah.raw`), read at run time and never stored.
+- `launcher/art/title.png` (a crop of the screenshot `docs/images/winter-tomb.jpg`) and `docs/images/icon.png`, both built into the exe. With a game folder the box shows a part of the world map of the player's game (`silver/levels/jarrah.raw`), read at run time and never stored.
 
 Setup and the portable zip put it beside `re-silver.exe`; the shortcuts of the Start menu and the desktop point to it. It needs no admin rights (Win32, `v141_xp`, static runtime). Something the launcher cannot do is added in anvil for all games, not here.
 
