@@ -1,11 +1,20 @@
 #include "game_check.h"
 
+#ifdef _WIN32
 #include <windows.h>
 #include <wincrypt.h>
+#else
+#include <CommonCrypto/CommonDigest.h>
+#include <sys/stat.h>
+
+#include <cstdio>
+#endif
+
+#include "re/launcher/canvas.h"
 
 // SDK 7.1A blendet CALG_SHA_256 bei _WIN32_WINNT=0x0501 aus (gilt dort erst ab XP SP3). Der Anbieter PROV_RSA_AES
 // kann SHA256 ab XP SP3, der Mindestversion des Projekts. ALG_SID_SHA_256 = 12 laut wincrypt.h.
-#ifndef CALG_SHA_256
+#if defined(_WIN32) && !defined(CALG_SHA_256)
 #define CALG_SHA_256 (ALG_CLASS_HASH | ALG_TYPE_ANY | 12)
 #endif
 
@@ -33,9 +42,23 @@ const KnownVersion kKnown[] = {
 const wchar_t* const kRequired[] = {L"fixed.pal", L"silver\\levels\\menu.raw",
                                     L"silver\\levels\\global\\global\\global.eng"};
 
+#ifndef _WIN32
+// The names in here are Windows paths.
+std::string native(const std::wstring& path) {
+    std::string out;
+    for (const wchar_t c : path) re::launcher::ui::append_utf8(&out, static_cast<uint32_t>(c == L'\\' ? L'/' : c));
+    return out;
+}
+#endif
+
 bool is_file(const std::wstring& path) {
+#ifdef _WIN32
     DWORD a = GetFileAttributesW(path.c_str());
     return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
+#else
+    struct stat st = {};
+    return stat(native(path).c_str(), &st) == 0 && S_ISREG(st.st_mode);
+#endif
 }
 
 std::wstring join(std::wstring dir, const wchar_t* rel) {
@@ -45,6 +68,7 @@ std::wstring join(std::wstring dir, const wchar_t* rel) {
 
 }  // namespace
 
+#ifdef _WIN32
 std::string sha256_file(const std::wstring& path) {
     std::string hex;
     HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
@@ -67,6 +91,23 @@ std::string sha256_file(const std::wstring& path) {
     CloseHandle(f);
     return hex;
 }
+#else
+std::string sha256_file(const std::wstring& path) {
+    FILE* f = std::fopen(native(path).c_str(), "rb");
+    if (!f) return std::string();
+    CC_SHA256_CTX hash;
+    CC_SHA256_Init(&hash);
+    static unsigned char buf[1 << 16];
+    size_t got = 0;
+    while ((got = std::fread(buf, 1, sizeof(buf), f)) > 0) CC_SHA256_Update(&hash, buf, static_cast<CC_LONG>(got));
+    std::fclose(f);
+    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256_Final(digest, &hash);
+    std::string hex;
+    for (const unsigned char b : digest) hex += "0123456789abcdef"[b >> 4], hex += "0123456789abcdef"[b & 15];
+    return hex;
+}
+#endif
 
 GameCheck check_game_dir(const std::wstring& dir) {
     GameCheck c;
@@ -89,6 +130,7 @@ GameCheck check_game_dir(const std::wstring& dir) {
     return c;
 }
 
+#ifdef _WIN32
 void make_unicode_ini(const std::wstring& path, IniUse use) {
     const bool create = use == IniUse::Write;
     std::string old;
@@ -149,5 +191,6 @@ std::wstring pick_game_dir(const std::wstring& exe_dir, const std::wstring& gog_
 bool is_full_path(const std::wstring& p) {
     return p.size() >= 3 && ((p[1] == L':' && (p[2] == L'\\' || p[2] == L'/')) || (p[0] == L'\\' && p[1] == L'\\'));
 }
+#endif
 
 }  // namespace silver::setup

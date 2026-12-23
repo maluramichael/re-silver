@@ -1,6 +1,10 @@
 #include "silver_launcher.h"
 
+#ifdef _WIN32
 #include <windows.h>
+#elif defined(__APPLE__)
+#include <CoreGraphics/CoreGraphics.h>
+#endif
 
 #include <algorithm>
 
@@ -22,6 +26,7 @@ namespace ui = re::launcher::ui;
 
 namespace {
 
+#ifdef _WIN32
 std::wstring widen(const std::string& s) {
     std::wstring out(size_t(MultiByteToWideChar(CP_UTF8, 0, s.data(), int(s.size()), nullptr, 0)), L'\0');
     if (!out.empty()) MultiByteToWideChar(CP_UTF8, 0, s.data(), int(s.size()), &out[0], int(out.size()));
@@ -35,6 +40,19 @@ std::string narrow(const std::wstring& s) {
         WideCharToMultiByte(CP_UTF8, 0, s.data(), int(s.size()), &out[0], int(out.size()), nullptr, nullptr);
     return out;
 }
+#else
+std::wstring widen(const std::string& utf8) {
+    std::wstring out;
+    for (size_t at = 0; at < utf8.size();) out += static_cast<wchar_t>(ui::next_utf8(utf8, &at));
+    return out;
+}
+
+std::string narrow(const std::wstring& w) {
+    std::string out;
+    for (const wchar_t c : w) ui::append_utf8(&out, static_cast<uint32_t>(c));
+    return out;
+}
+#endif
 
 // A game with one of these has no window, and after the launcher has closed only the task manager ends it (SIL-6035).
 bool hides_the_game(const std::string& word) {
@@ -172,11 +190,23 @@ void add_game_page(Model& model) {
 // "Automatic" and the screen's modes from 640x480.
 std::vector<Choice> screen_sizes() {
     std::vector<std::pair<int, int>> modes;
+#ifdef _WIN32
     DEVMODEW mode = {};
     mode.dmSize = sizeof(mode);
     for (DWORD i = 0; EnumDisplaySettingsW(nullptr, i, &mode); ++i)
         if (mode.dmPelsWidth >= 640 && mode.dmPelsHeight >= 480)
             modes.emplace_back(int(mode.dmPelsWidth), int(mode.dmPelsHeight));
+#elif defined(__APPLE__)
+    if (CFArrayRef all = CGDisplayCopyAllDisplayModes(CGMainDisplayID(), nullptr)) {
+        for (CFIndex i = 0; i < CFArrayGetCount(all); ++i) {
+            const auto mode = static_cast<CGDisplayModeRef>(const_cast<void*>(CFArrayGetValueAtIndex(all, i)));
+            const int w = static_cast<int>(CGDisplayModeGetWidth(mode)),
+                      h = static_cast<int>(CGDisplayModeGetHeight(mode));
+            if (w >= 640 && h >= 480) modes.emplace_back(w, h);
+        }
+        CFRelease(all);
+    }
+#endif
     std::sort(modes.begin(), modes.end());
     modes.erase(std::unique(modes.begin(), modes.end()), modes.end());
     std::vector<Choice> sizes{{"0x0", "Automatic"}};
@@ -359,7 +389,9 @@ void Launcher::declare() {
     own.read_unattended = true;  // the game folder the setup stored
     add_ini(own);
     // The game reads launcher.ini with the profile functions of Windows: without a UTF-16 mark umlauts break.
+#ifdef _WIN32
     if (!background()) setup::make_unicode_ini(widen(join_path(dir(), "launcher.ini")), setup::IniUse::Read);
+#endif
 
     model.add("", Kind::Path, "game_dir", "Silver folder").stored("own", "launcher", "game").as_switch("-data");
     add_game_page(model);
@@ -439,7 +471,9 @@ std::vector<std::string> Launcher::arguments() {
 
 bool Launcher::save() {
     // A portable copy has no launcher.ini yet: it starts as UTF-16, which the game's profile functions read.
+#ifdef _WIN32
     if (!background()) setup::make_unicode_ini(widen(join_path(dir(), "launcher.ini")), setup::IniUse::Write);
+#endif
     return re::launcher::Launcher::save();
 }
 
@@ -473,7 +507,11 @@ bool Launcher::write_value(const Control& control, IniFile& ini, const std::stri
 }
 
 std::vector<std::string> Launcher::folder_candidates() {
+#ifdef _WIN32
     return {narrow(setup::find_gog_dir())};
+#else
+    return {};  // the folder of the launcher itself is always looked at
+#endif
 }
 
 FolderState Launcher::check_folder(const std::string& folder) {
