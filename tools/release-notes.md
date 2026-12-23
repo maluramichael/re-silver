@@ -1,12 +1,14 @@
 re-silver is a new engine for Silver (Spiral House / Infogrames, 1999). Test build. No compiler needed, but you need your own copy of Silver.
 
-With this release the intro and the other movies play straight from a GOG copy of Silver, without converting anything first.
+With this release the intro and the other movies play straight from a GOG copy of Silver, without converting anything first. The launcher also no longer crashes in folders whose name has umlauts, Cyrillic or other special letters.
 
 ## What's new
 
+- **Fixed: crash on Save and Play.** The launcher closed without a message when its path had a character outside plain ASCII, which is the default install folder for Windows user names with umlauts or Cyrillic letters.
 - **Movies without conversion:** the GOG releases contain every AVI movie a second time in a format re-silver can read, so intro and outro now show their picture right away. ffmpeg is only needed for copies without those `.ogv` files. The intro movies are skipped by default, see "Good to know".
 - **Ring menu rebuilt after the original:** same order and layout, stars on slots that open a submenu, item counts and orb levels, and the marked item with its name at the top right. It now closes after you use an item, as in the original. The row "Pie menu closes" in the F10 menu changes that, and an existing `silver.ini` keeps your old choice.
-- **Combat closer to the original:** melee damage follows the formula of the original. A hero who takes a deadly blow is knocked out and gets up again once the room is clear or after being healed. When David falls while he is alone, the game is over.
+- **Combat closer to the original:** melee damage follows the formula of the original. Enemies and companions parry, raise their shields and dodge by the dice roll of the original, so not every swing lands. A hero who takes a deadly blow is knocked out and gets up again once the room is clear or after being healed. When David falls while he is alone, the game is over.
+- **Magic items work:** the magic weapons and the hammer fire charged shots, the two rings hide you from enemies or protect against spells, the golem scroll summons a golem that fights with you, and the amulet LYCAN turns the hero into a werewolf. All of them recharge at the pace of the original.
 - **Enemies drop loot:** many enemies that arrive in waves now leave what the original gives them, mostly food, also orbs, throwing weapons, arrows and potions.
 - **Unlimited party (optional, off by default):** take more than two companions along. Switch it on in the launcher or in the F10 menu.
 - **Fixed:** doors could stay shut after the last enemy of a room was dead, and with a window size that is not a whole multiple of the picture some clicks landed one pixel off.
