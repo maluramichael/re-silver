@@ -1214,6 +1214,24 @@ SILVER_TEST_DATA(items_enemy_orbs) {
     check(taken && hero->mp > 5, fmt("aufgehoben: Magie %.0f", double(hero->mp)));
 }
 
+namespace {
+
+// Kills every living foe of the room, notes who carried which loot and returns how many died.
+int kill_wave(World& w, std::string& order, int killed) {
+    std::vector<int32_t> alive;
+    for (const auto& kv : w.s.actors())
+        if (kv.second.enemy && !kv.second.dead) alive.push_back(kv.first);
+    for (const int32_t h : alive) {
+        for (const ItemInstance* it : w.items.actor_items(h))
+            if (!it->keep) order += std::to_string(killed) + ":" + std::to_string(it->type) + " ";
+        w.api.kill_char(h);
+        ++killed;
+    }
+    return int(alive.size());
+}
+
+}  // namespace
+
 // Loot of the enemy generators (command 10, card 4093): the script of rain/btmstair starts one with three waves of two
 // enemies and the list bread (42), cheese (43), vegetables (41). Each item goes to one enemy and drops when it dies.
 SILVER_TEST_DATA(items_generator_loot) {
@@ -1232,19 +1250,11 @@ SILVER_TEST_DATA(items_generator_loot) {
         int killed = 0;
         for (int i = 0; i < 3000; ++i) {
             w.s.tick();
-            std::vector<int32_t> alive;
-            for (const auto& kv : w.s.actors())
-                if (kv.second.enemy && !kv.second.dead) alive.push_back(kv.first);
-            for (int32_t h : alive) {
-                for (const ItemInstance* it : w.items.actor_items(h))
-                    if (!it->keep) order += std::to_string(killed) + ":" + std::to_string(it->type) + " ";
-                w.api.kill_char(h);
-                ++killed;
-            }
+            killed += kill_wave(w, order, killed);
         }
         count(after);
         check(killed == 6, fmt("three waves of two enemies (%.0f)", killed));
-        for (int type : loot)
+        for (const int type : loot)
             check(after[type] - before[type] == 1,
                   fmt("seed %.0f: item %.0f dropped %.0f times", seed, type, after[type] - before[type]));
         orders.insert(order);

@@ -563,7 +563,7 @@ SILVER_TEST_DATA(game_doors_unreachable_foe) {
 // The last foe dies while an unreachable one was counted before (card 4093, chains/room2 with seed 12): the exe then
 // compares 0 foes with the old count forever and the room stays shut. Own rule: an empty list resets the count.
 SILVER_TEST_DATA(game_doors_open_after_unreachable_foe_died) {
-    GameData data(game_dir);
+    const GameData data(game_dir);
     GameSession s(data);
     s.start_in("chains/hall", -1, 2);
     s.generators().clear();  // only the two foes below
@@ -572,7 +572,7 @@ SILVER_TEST_DATA(game_doors_open_after_unreachable_foe_died) {
     const Vec3 at = s.primary_actor()->position;
     const int32_t foes[] = {s.combat()->spawn_enemy(156, 0, Vec3{-2585, 600, -2185}, 0),  // on the gallery
                             s.combat()->spawn_enemy(156, 0, at + Vec3{0, 0, 60}, 0)};
-    for (int32_t h : foes) {
+    for (const int32_t h : foes) {
         const int32_t args[] = {h, -1};
         int32_t res = 0;
         s.combat()->script_call(1, args, 2, res);  // stands still
@@ -581,7 +581,7 @@ SILVER_TEST_DATA(game_doors_open_after_unreachable_foe_died) {
     check(!s.reachable_by_party(*s.actor(foes[0])) && s.reachable_by_party(*s.actor(foes[1])),
           "one foe out of reach, one in reach");
     check(!(s.door_flags(0) & GameVars::kDoorOpen), "shut while the foe in reach lives");
-    for (int32_t h : foes) s.actor_mut(h)->dead = true;
+    for (const int32_t h : foes) s.actor_mut(h)->dead = true;
     for (int i = 0; i < 100; ++i) s.tick();
     check(s.foes().empty() && (s.door_flags(0) & GameVars::kDoorOpen), "all foes dead: exit 0 opens");
 }
