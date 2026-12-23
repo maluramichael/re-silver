@@ -1,19 +1,17 @@
 re-silver is a new engine for Silver (Spiral House / Infogrames, 1999). Test build. No compiler needed, but you need your own copy of Silver.
 
-With this release the intro and the other movies play straight from a GOG copy of Silver, without converting anything first. The launcher also no longer crashes in folders whose name has umlauts, Cyrillic or other special letters.
+With this release re-silver has a new launcher: a game box with Play on the front, the same design as the launchers of our other rebuilds.
 
 ## What's new
 
-- **Fixed: crash on Save and Play.** The launcher closed without a message when its path had a character outside plain ASCII, which is the default install folder for Windows user names with umlauts or Cyrillic letters.
-- **Movies without conversion:** the GOG releases contain every AVI movie a second time in a format re-silver can read, so intro and outro now show their picture right away. ffmpeg is only needed for copies without those `.ogv` files. The intro movies are skipped by default, see "Good to know".
-- **Ring menu rebuilt after the original:** same order and layout, stars on slots that open a submenu, item counts and orb levels, and the marked item with its name at the top right. It now closes after you use an item, as in the original. The row "Pie menu closes" in the F10 menu changes that, and an existing `silver.ini` keeps your old choice.
-- **Combat closer to the original:** melee damage follows the formula of the original. Enemies and companions parry, raise their shields and dodge by the dice roll of the original, so not every swing lands. Enemies around one hero take turns instead of all striking at once, and the fire demon guards against the ice wand. A hero who takes a deadly blow is knocked out and gets up again once the room is clear or after being healed. When David falls while he is alone, the game is over.
-- **Magic items work:** the magic weapons and the hammer fire charged shots, the two rings hide you from enemies or protect against spells, the golem scroll summons a golem that fights with you, and the amulet LYCAN turns the hero into a werewolf. All of them recharge at the pace of the original.
-- **Enemies drop loot:** many enemies that arrive in waves now leave what the original gives them, mostly food, also orbs, throwing weapons, arrows and potions.
-- **Unlimited party (optional, off by default):** take more than two companions along. Switch it on in the launcher or in the F10 menu.
-- **Fixed:** doors could stay shut after the last enemy of a room was dead, and with a window size that is not a whole multiple of the picture some clicks landed one pixel off.
+- **New launcher:** pages for Game, Picture, Sound, Controls, Mods and Workshop (developer options), a search across all of them, keyboard control, and a layout that still fits 640x480. With your game folder set, the box shows the world map from your own copy of Silver.
+- **Every key can be bound** on the Controls page, not only in the in-game menu.
+- **Mods:** install a mod from a .zip, open the mods folder from the launcher, and see which mod wins when two replace the same file.
+- **Your settings stay.** `silver.ini` and `launcher.ini` from older versions are read as before.
+- **Fixed:** an option in the launcher could start the game without a window, which then only the Task Manager could end.
+- **Combat:** enemies that have no place in the attack now circle their target instead of crowding it.
 
-Save games from older versions still load. Saves made with this version do not load in older ones.
+Save games from 0.14.0 still load.
 
 ## What works and what is missing
 
@@ -45,14 +43,14 @@ If your copy of Silver is a version the setup doesn't know, it shows two hashes 
 
 ## Portable
 
-1. Extract `re-silver-0.14.0-portable.zip` to a folder you can write to (not into the Silver folder, not into Program Files).
-2. Start `re-silver-launcher.exe`, pick your Silver folder on the Game tab, press Play.
+1. Extract `re-silver-0.15.0-portable.zip` to a folder you can write to (not into the Silver folder, not into Program Files).
+2. Start `re-silver-launcher.exe`, pick your Silver folder on the front of the box, press Play.
 
 Saves and settings stay in the extracted folder.
 
 ## Good to know
 
-- To see the intro, untick "Skip the intro movies (logo and intro) at start" on the Game tab of the launcher.
+- To see the intro, untick "Skip the intro movies" on the Game page of the launcher.
 - Save games, `silver.ini` and the log `silver.log` are in the install folder. Please attach `silver.log` when you report a problem.
 - Uninstall the setup version through Windows "Installed apps" or the "Uninstall" button in the setup. Save games are kept.
 - If the setup says your version is unknown, please open an issue with the two SHA256 values it shows. The setup log is `%TEMP%\re-silver-setup.log`.
