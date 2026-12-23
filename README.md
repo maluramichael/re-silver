@@ -21,7 +21,7 @@ A from-scratch engine for Silver, the action RPG by Spiral House (Infogrames, 19
 
 ## Screenshots
 
-Every picture is taken with [tools/shots.ps1](tools/shots.ps1) from the current `master`; the game pictures are rendered by this engine from the original game files. That is a bit ahead of release 0.13.3: the rebuilt ring menu, melee damage and knockouts as in the original, food dropped by enemies and the optional unlimited party are not in a release yet.
+Every picture is taken with [tools/shots.ps1](tools/shots.ps1) from the current `master`; the game pictures are rendered by this engine from the original game files.
 
 <!-- gallery:start -->
 | | |
@@ -77,7 +77,7 @@ for %f in (intro info out2 outcomp) do ffmpeg -i %f.avi -map 0:v:0 -map 0:a:0 -c
 
 From a source checkout, `pwsh -File tools/convert-videos.ps1 -Game "<your Silver folder>"` does the same and checks every result.
 
-This is in the current `master`, release 0.13.3 still needs the conversion.
+This works since release 0.14.0, older releases need the conversion for GOG copies too.
 
 ## Building
 
