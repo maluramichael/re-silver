@@ -8,9 +8,9 @@
 #include <sys/stat.h>
 
 #include <cstdio>
-#endif
 
-#include "re/launcher/canvas.h"
+#include "re/launcher/canvas.h"  // append_utf8
+#endif
 
 // SDK 7.1A blendet CALG_SHA_256 bei _WIN32_WINNT=0x0501 aus (gilt dort erst ab XP SP3). Der Anbieter PROV_RSA_AES
 // kann SHA256 ab XP SP3, der Mindestversion des Projekts. ALG_SID_SHA_256 = 12 laut wincrypt.h.
