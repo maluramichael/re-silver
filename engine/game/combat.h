@@ -287,6 +287,8 @@ private:
     static bool parrying(const Fighter& f);
     bool own_ai(const Fighter& f) const;
     bool can_react(const Fighter& f, const Actor& a) const;
+    bool roll_parry(const Actor& a, const Actor& va);
+    bool acts_scene(int32_t handle) const;
     void parry_round(Fighter& f, Actor& a);
     bool way_free(const Fighter& f, const Actor& a, int slot) const;
     void react(Fighter& f, Actor& a, const Actor& attacker, int contact_frame);

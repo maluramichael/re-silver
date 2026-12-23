@@ -35,21 +35,30 @@ CharStats values(int strength, int dexterity, int armour) {
     return s;
 }
 
+enum class Facing { David, Away };
+constexpr float kDistance = 170;
+constexpr bool kRestart = true;  // CharScripts::start
+
+constexpr bool kFixed = true;  // CombatSystem::set_fixed_rolls
+
+CombatSystem* enter(GameSession& s) {
+    s.start_in("gno/boilarea", -1, 2);
+    return s.combat();
+}
+
 // gno/boilarea without its door scene: David and one grunt that looks at him and stands still.
 struct Duel {
     GameSession s;
-    CombatSystem* cs = nullptr;
+    CombatSystem* cs;
     int32_t david = 0, foe = 0;
-    explicit Duel(const GameData& data, int dice, float distance = 170, bool facing = true) : s(data) {
-        s.start_in("gno/boilarea", -1, 2);
-        cs = s.combat();
+    explicit Duel(const GameData& data, int dice, Facing facing = Facing::David) : s(data), cs(enter(s)) {
         for (int i = 0; i < 5; ++i) s.tick();
-        cs->set_fixed_rolls(true, dice);
+        cs->set_fixed_rolls(kFixed, dice);
         const Actor& d = *s.primary_actor();
         david = d.handle;
         const float r = d.yaw * 3.14159265f / 180.0f;
-        const Vec3 at = d.position + Vec3{std::sin(r) * distance, 0, std::cos(r) * distance};
-        foe = cs->spawn_enemy(kGrunt, 0, at, facing ? d.yaw + 180 : d.yaw);
+        const Vec3 at = d.position + Vec3{std::sin(r) * kDistance, 0, std::cos(r) * kDistance};
+        foe = cs->spawn_enemy(kGrunt, 0, at, facing == Facing::David ? d.yaw + 180 : d.yaw);
         int32_t result = 0;
         const int32_t hold[] = {foe, -1};
         cs->script_call(1, hold, 2, result);
@@ -166,7 +175,7 @@ SILVER_TEST_DATA(combat_parry_scene) {
         const float rad = f.yaw * 3.14159265f / 180.0f;
         const int32_t other =
             d.cs->spawn_enemy(kGrunt, 0, f.position + Vec3{std::sin(rad) * 100, 0, std::cos(rad) * 100}, f.yaw + 180);
-        if (acting) d.s.charscripts().start(d.foe, ScriptVm::data_address(0), true);
+        if (acting) d.s.charscripts().start(d.foe, ScriptVm::data_address(0), kRestart);
         d.cs->attack(other, d.foe, 0);
         for (int i = 0; i < 45; ++i) d.s.tick();
         check((d.lost() > 0) == acting, acting ? "acting a scene: it takes the blow" : "a neutral parries");
@@ -176,7 +185,7 @@ SILVER_TEST_DATA(combat_parry_scene) {
 // Struck from behind, in the middle of its own blow or as the controlled hero nobody reacts.
 SILVER_TEST_DATA(combat_parry_exceptions) {
     const GameData data(game_dir);
-    Duel behind(data, kMiss, 170, false);
+    Duel behind(data, kMiss, Facing::Away);
     check(!behind.strike(Phase::Parry) && behind.lost() > 0, "from behind: no reaction");
 
     Duel busy(data, kMiss);
