@@ -8,9 +8,11 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -122,6 +124,37 @@ class SauberTest(unittest.TestCase):
         self.assertEqual(1, self.run_sauber("--gate"))
         self.assertEqual(1, self.run_sauber("--update"))  # Basis darf nicht steigen
         self.assertEqual(0, self.run_sauber("--update", "--force"))
+
+    def run_with_non_blocking_pipe(self, *args: str) -> tuple[int, str]:
+        """As a program under git push: ssh has made the shared pipe non-blocking, and the reader is slow."""
+        read, write = os.pipe()
+        os.set_blocking(write, False)
+        command = [sys.executable, "-I", sauber.__file__, "--repo", str(self.repo), "--only", "text", *args]
+        process = subprocess.Popen(command, stdout=write, stderr=subprocess.DEVNULL)
+        os.close(write)
+        time.sleep(1)
+        with os.fdopen(read, encoding="utf-8") as pipe:
+            text = pipe.read()
+        return process.wait(), text
+
+    @unittest.skipIf(sauber.WINDOWS, "ssh makes pipes non-blocking only off Windows")
+    def test_long_output_survives_a_non_blocking_pipe(self) -> None:
+        self.write("engine/game/many.h", "// TODO: noch einer\n" * 5000)
+        git(self.repo, "add", ".")
+        code, text = self.run_with_non_blocking_pipe()
+        self.assertEqual(0, code)
+        self.assertEqual(5001, text.count("[sauber-todo]"))  # one is in dirty.h
+
+        self.assertEqual(0, self.run_sauber("--update"))
+        code, text = self.run_with_non_blocking_pipe("--gate")
+        self.assertEqual(0, code)
+        self.assertEqual(1, len(text.splitlines()))  # old findings are not the business of the gate
+
+        self.write("engine/game/many.h", "// TODO: noch einer\n" * 5001)
+        code, text = self.run_with_non_blocking_pipe("--gate")
+        self.assertEqual(1, code)
+        self.assertIn("mehr als Basis: engine/game/many.h|sauber-todo (5000 -> 5001)", text)
+        self.assertNotIn("dirty.h", text)
 
     def test_update_keeps_rules_of_checks_that_did_not_run(self) -> None:
         basis = {"a.cpp|readability-function-size": 2, "a.cpp|sauber-todo": 1}

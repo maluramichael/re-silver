@@ -23,8 +23,11 @@ There the gate also counts .sauber-basis-posix.json: what clang-tidy finds in co
 from __future__ import annotations
 
 import argparse
+import io
 import json
+import os
 import re
+import select
 import subprocess
 import sys
 from collections import Counter
@@ -373,6 +376,27 @@ def report(findings: list[Finding]) -> str:
     return "\n".join(out)
 
 
+class PatientOutput(io.RawIOBase):
+    """Writes to a pipe that somebody else made non-blocking: waits for room instead of dying with BlockingIOError.
+
+    In a pre-push hook the output is the stderr of git push, and ssh, which shares it, sets O_NONBLOCK on it. Setting it
+    back would change it for ssh too.
+    """
+
+    def __init__(self, fd: int) -> None:
+        self.fd = fd
+
+    def writable(self) -> bool:
+        return True
+
+    def write(self, data) -> int:
+        while True:
+            try:
+                return os.write(self.fd, data)
+            except BlockingIOError:
+                select.select([], [self.fd], [])
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Sauberer Code nach re-playbook/code/")
     parser.add_argument("--files", nargs="*", default=[])
@@ -405,7 +429,8 @@ def main(argv: list[str] | None = None) -> int:
     text = report(findings)
     (repo / ".local").mkdir(exist_ok=True)
     (repo / ".local/sauber.txt").write_text(text + "\n", encoding="utf-8")
-    print(text)
+    if not args.gate:  # the gate prints only what is worse than the basis, below
+        print(text)
 
     basis_path = repo / BASIS
     basis = json.loads(basis_path.read_text(encoding="utf-8")) if basis_path.exists() else {}
@@ -432,13 +457,18 @@ def main(argv: list[str] | None = None) -> int:
             print(f"sauber: {BASIS} fehlt, einmal uv run tools/sauber.py --update und als eigenen Commit einchecken")
             return 1
         if worse:
+            print(report([f for f in findings if f"{f.file}|{f.rule}" in worse]))
             print("\n".join(f"  mehr als Basis: {k} ({basis.get(k, 0)} -> {now[k]}): {advice(k.split('|')[1])}" for k in worse))
             print(f"sauber: {len(worse)} Regeln schlechter als {BASIS}")
             return 1
-        print("sauber: nichts schlechter als die Basis")
+        print(f"sauber: nichts schlechter als die Basis ({len(findings)} Funde, Liste in .local/sauber.txt)")
     return 0
 
 
 if __name__ == "__main__":
-    sys.stdout.reconfigure(encoding="utf-8")
+    if WINDOWS:
+        sys.stdout.reconfigure(encoding="utf-8")
+    else:
+        sys.stdout = io.TextIOWrapper(io.BufferedWriter(PatientOutput(sys.stdout.fileno())), encoding="utf-8",
+                                      line_buffering=True)
     sys.exit(main())
