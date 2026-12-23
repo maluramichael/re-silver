@@ -345,7 +345,8 @@ void CombatSystem::init_fighter(Fighter& f, Actor& a) {
         }
         // Tode und "liegt" gelten der neuen Figur nicht (Kennungen wiederholen sich, game/combat_shaman.cpp).
         set_stat(a, 68, 0);
-        s_->vars_.set_object_field(a.handle, GameVars::kObject, 24, 0);
+        s_->vars_.set_object_field(a.handle, GameVars::kObject, GameVars::kObjectFlags, 0);
+        take_marks(f, a);
     }
     // Lebenspunkte: Actor::hp/hp_max sind die Quelle, das Objektfeld + 28 der Spiegel für die Skripte.
     a.hp = std::max(0, stat(a, 28));
@@ -907,7 +908,7 @@ void CombatSystem::resolve_hit(Fighter& f, Actor& a) {
     for (int32_t h : hit) {
         Fighter* v = get(h);
         Actor* va = actor(h);
-        if (!v || !va) continue;
+        if (!v || !va || in_special(*v)) continue;
         if (parrying(*v)) {
             sound_block(*va);
             event(CombatEvent::Parried, a.handle, h, f.code, 0);
@@ -932,17 +933,10 @@ void CombatSystem::apply_hit(Fighter& v, Actor& va, int32_t source, const Vec3& 
         return;
     }
     const float from = wrap180(yaw_to(va.position, from_pos, va.yaw) - va.yaw);  // Angreifer aus Sicht des Opfers
-    if (v.phase == Phase::Shield && va.shield > 0 && std::fabs(from) <= 90) {
-        // Handbuch S. 11: der Schild fängt den Treffer und verliert Stärkepunkte (rules::shield_absorb).
-        const int rest = rules::shield_absorb(va.shield, damage);
-        sound_block(va);
-        if (!is_primary(va.handle)) v.shield_until = s_->tick_ + 2;  // 0x4bb3a0: it comes down after the blow
-        event(CombatEvent::Blocked, source, va.handle, code, damage - rest);
-        // Helden: die Stärke gehört zum Schild im Rucksack (Gegenstände-Baustein), der ihn bei 0 zerbricht.
-        if (va.hero && s_->sinks_.items) s_->sinks_.items->shield_worn(*s_, va, va.shield);
-        if (va.shield <= 0) unequip(va.handle, v.shield);  // zerbrochen
-        if (rest <= 0) return;
-        damage = rest;
+    if (v.phase == Phase::Shield && va.shield > 0 && std::fabs(from) <= kShieldArc) {
+        shield_blocks(v, va, damage);
+        event(CombatEvent::Blocked, source, va.handle, code, damage);
+        return;
     }
     book_damage(v, va, source, armoured ? rules::apply_armour(damage, stats(va)) : damage, code, animate, element,
                 physical);
@@ -1016,7 +1010,7 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
         if (!animate || !rend_stunned(va.handle) || code >= 20) return r;
         rend_.flinched = true;  // beendet die Betäubung
     }
-    if (!animate) return r;
+    if (!animate || in_special(v)) return r;
     // Trefferanimation nach der Richtung des Angreifers: 21 HitFace (vorn), 65 HitBack, 66 HitL, 67 HitR
     // (gen_anim.sct, Aktion vermutet nach den Namen). Ohne Angreifer von vorn.
     const float from = aa ? wrap180(yaw_to(va.position, aa->position, va.yaw) - va.yaw) : 0.0f;
@@ -1085,6 +1079,7 @@ void CombatSystem::release(Fighter& f, Actor& a) {
     a.follow = 0;
     a.waypoints.clear();
     f.forced = f.target = 0;
+    f.asked = f.guard = false;
     f.pending_action = 0;
     for (auto& kv : fighters_) {
         if (kv.second.forced == a.handle) kv.second.forced = 0;
@@ -1156,7 +1151,7 @@ void CombatSystem::tick() {
         }
         Fighter& f = it->second;
         ++it;
-        const int64_t elapsed = now - f.phase_start;
+        int64_t elapsed = now - f.phase_start;
         if (a->dead) {
             if (f.phase == Phase::Dying && elapsed >= f.phase_frames) f.phase = Phase::Dead, f.dead_at = now;
             if (f.phase == Phase::Dead && !a->hero && now >= f.dead_at + kCorpseTicks) a->gone = true;
@@ -1177,6 +1172,7 @@ void CombatSystem::tick() {
         if (f.phase != Phase::Idle && f.phase != Phase::Shield && !a->one_shot && elapsed < f.phase_frames)
             f.phase = Phase::Idle;
         parry_tick(f, *a);
+        elapsed = now - f.phase_start;  // a parry may have begun
         switch (f.phase) {
             case Phase::Attack:
             case Phase::Ranged:

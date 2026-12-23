@@ -83,9 +83,8 @@ constexpr uint32_t kElementFist = 0x80000;  // Nahkampf ohne Waffe
 // damage.sct Wort 10. physical: Geschoss ohne Merker 31 der Geschossart (Pfeile, Wurfwaffen). special: Spezialangriff.
 // Rückgabe: Schaden, negativ = heilt um so viel.
 int element_damage(const ElementMasks& m, uint32_t element, int damage, bool physical, bool special);
-// Schild: fängt den ganzen Treffer ab, solange Stärkepunkte da sind, und verliert so viele Punkte wie der Treffer
-// Schaden hat. Rückgabe: Schaden, der durchkommt (0 oder der Rest, wenn der Schild bricht).
-int shield_absorb(int& shield_points, int damage);
+// Strength a shield has left after a blow. It takes the whole blow, also the one that breaks it (0x4bb3a0).
+int shield_left(int points, int damage);
 
 // ---- Magie und Erholung (eigene Regeln) ----
 // Handbuch S. 13: "magic energy slowly recharges"; S. 11: magische Gegenstände laden sich langsam auf; S. 8:

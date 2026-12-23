@@ -169,6 +169,7 @@ void CombatSystem::think(Fighter& f, Actor& a) {
     if (!t) return;
     if (!f.alarmed && side(a.handle) == Side::Foe) f.alarmed = true;  // hat einen Helden bemerkt
     a.engaged = tgt;
+    if (f.target != tgt) f.asked = f.guard = false;
     f.target = tgt;
     const Profile p = profile_for(f.ai_level);
     const float d = dist_xz(a.position, t->position);
@@ -213,7 +214,7 @@ void CombatSystem::think(Fighter& f, Actor& a) {
         }
         a.yaw = yaw_to(a.position, t->position, a.yaw);
         if (f.phase == Phase::Shield) return;
-        if (now < f.cooldown_until) return;
+        if (now < f.cooldown_until || waits_for_swing(f, a, tgt)) return;
         // Angriff wählen (eigene Regel): meist der schnelle Hieb, dazu Ausfall, Schwünge, Hieb nach hinten.
         const double r = roll();
         int32_t code = attack_code::kQuick;
