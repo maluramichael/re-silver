@@ -15,7 +15,7 @@ namespace {
 
 // 2: zweites Leben, 3: angehaltene Gegner (201), 4: Feuerdämon bleibt am Platz, 5: Liste aus, 6: Feuerdämon kämpft, 133
 // läuft
-constexpr uint32_t kCombatStateVersion = 18;  // 7: Fighter::behaviour, 8: Geschosse, Schussziel, 9: Sprünge
+constexpr uint32_t kCombatStateVersion = 19;  // 7: Fighter::behaviour, 8: Geschosse, Schussziel, 9: Sprünge
 
 class Out {
 public:
@@ -184,6 +184,14 @@ void CombatSystem::write_state(std::vector<uint8_t>& out) const {
     const ImpBossRun& g18 = impboss_;
     for (const int32_t v : {g18.handle, g18.state, g18.wait, g18.pause, g18.target}) o.i32(v);
     o.f32(g18.last), o.b(g18.walking);
+    // Version 19: parry roll.
+    o.u32(uint32_t(fighters_.size()));
+    for (const auto& kv : fighters_) {
+        const Fighter& f = kv.second;
+        o.i32(f.handle), o.i32(f.contact_frame), o.i64(f.parry_at), o.i32(f.step_slot), o.b(f.evading);
+        o.u32(uint32_t(f.rolled.size()));
+        for (const int32_t h : f.rolled) o.i32(h);
+    }
 }
 
 void CombatSystem::read_state(ByteView view, bool apply) {
@@ -208,7 +216,7 @@ void CombatSystem::read_state(ByteView view, bool apply) {
         f.weapon = in.i32(), f.shield = in.i32(), f.ranged = in.i32();
         f.hp_seen = in.i32();
         const uint8_t phase = in.u8();
-        if (phase > uint8_t(Phase::Dead)) throw std::runtime_error("Kampf im Spielstand: unbekannte Phase");
+        if (phase > uint8_t(Phase::Parry)) throw std::runtime_error("Kampf im Spielstand: unbekannte Phase");
         f.phase = Phase(phase);
         f.phase_start = in.i64();
         f.phase_frames = in.i32();
@@ -366,6 +374,16 @@ void CombatSystem::read_state(ByteView view, bool apply) {
         impboss.last = in.f32(), impboss.walking = in.b();
         if (impboss.state < 0 || impboss.state > 31)
             throw std::runtime_error("Kampf im Spielstand: fyimpboss außerhalb seiner Zustände");
+    }
+    if (version >= 19) {
+        for (size_t n = in.count(25); n > 0; --n) {
+            const auto it = fighters.find(in.i32());
+            if (it == fighters.end()) throw std::runtime_error("Kampf im Spielstand: Parade ohne Kämpfer");
+            Fighter& f = it->second;
+            f.contact_frame = in.i32(), f.parry_at = in.i64(), f.step_slot = in.i32(), f.evading = in.b();
+            f.rolled.resize(in.count(4));
+            for (int32_t& h : f.rolled) h = in.i32();
+        }
     }
     if (in.remaining() != 0) throw std::runtime_error("Kampf im Spielstand: Daten hinter dem Zustand");
     if (!apply) return;

@@ -133,6 +133,13 @@ float bare_swing(const CharStats& a, const MeleeHit& h) {
 
 }  // namespace
 
+int hit_chance(const CharStats& attacker, const CharStats& victim, int shield) {
+    const int a = attacker.strength + attacker.dexterity, d = victim.dexterity + victim.armour;
+    if (a <= 0 && d <= 0) return 100;  // own caution: the exe would divide by zero
+    const double chance = a < d ? double(float(a) / float(d)) * 50.0 : 50.0 - double(float(d) / float(a)) * 50.0 + 50.0;
+    return int(chance) - shield;
+}
+
 int melee_damage(const CharStats& a, const ItemInfo* w, const MeleeHit& h, MeleeRolls dice) {
     const float swing = w && (w->type == 1 || w->type == 7) ? armed_swing(a, *w, h) : bare_swing(a, h);
     // Die Streuung ist 40 % des Hiebs (mindestens 1), der feste Anteil 80 % des vollen Hiebs (0x496da2).

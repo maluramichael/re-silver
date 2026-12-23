@@ -56,6 +56,11 @@ struct AnimInfo {
     uint32_t frames = 1;  // letzte Bildnummer + 1
     bool loop = false;
     float root_motion = 0;  // waagrechte Strecke von Knoten 0 je Bild (0 ohne Lagespur)
+    struct RootKey {
+        int frame;
+        float x, z;
+    };
+    std::vector<RootKey> root;  // way of node 0 from its first key on
 };
 
 // Lädt und merkt sich Figuren, Animationsköpfe und die allgemeine Tabelle. Ohne Fenster, deterministisch.

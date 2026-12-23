@@ -26,21 +26,14 @@ float yaw_to(const Vec3& from, const Vec3& to, float fallback) {
     return std::atan2(dx, dz) * 180.0f / kPi;
 }
 
-float wrap180(float d) {
-    while (d > 180.0f) d -= 360.0f;
-    while (d < -180.0f) d += 360.0f;
-    return d;
-}
-
 float radius_of(const Fighter* f) {
     if (f && f->info && f->info->width > 0) return std::max(30.0f, std::max(f->info->width, f->info->depth) * 0.5f);
     return 50.0f;
 }
 
-// Eigene Regel je Angriffslust (Gegnertyp, Schlüssel 7 in chartemp.sct): Wahrscheinlichkeit abzuwehren, Pause nach
-// einem eigenen Angriff in Takten, Rückzug unter diesem Anteil der Lebenspunkte (-1 nie).
+// Eigene Regel je Angriffslust (Gegnertyp, Schlüssel 7 in chartemp.sct): Pause nach einem eigenen Angriff in Takten,
+// Rückzug unter diesem Anteil der Lebenspunkte (-1 nie). Defence comes from the parry roll (combat_parry.cpp).
 struct Profile {
-    double defend;
     int delay;
     double retreat_below;
 };
@@ -48,15 +41,15 @@ struct Profile {
 Profile profile_for(int ai_level) {
     switch (ai_level) {
         case 0:
-            return {0.0, 4, -1};  // bezerk: ohne Pause, weicht nie
+            return {4, -1};  // bezerk: ohne Pause, weicht nie
         case 1:
-            return {0.15, 8, -1};  // heroic
+            return {8, -1};  // heroic
         case 3:
-            return {0.35, 14, 0.3};  // devious: wehrt oft ab
+            return {14, 0.3};  // devious
         case 4:
-            return {0.25, 20, 0.5};  // cowardly: flieht früh
+            return {20, 0.5};  // cowardly: flieht früh
         default:
-            return {0.1, 12, 0.2};  // grunt
+            return {12, 0.2};  // grunt
     }
 }
 
@@ -157,7 +150,7 @@ void CombatSystem::update_player(Fighter& f, Actor& a) {
 
 void CombatSystem::think(Fighter& f, Actor& a) {
     const int64_t now = s_->tick_;
-    if (f.phase != Phase::Idle && f.phase != Phase::Shield) return;
+    if ((f.phase != Phase::Idle && f.phase != Phase::Shield) || f.parry_at > 0) return;
     if (a.pending_exit >= 0) return;
     if (a.one_shot && f.phase == Phase::Idle) return;  // Skriptanimation läuft
     if (now < f.retreat_until) return;                 // weicht gerade zurück
@@ -219,15 +212,6 @@ void CombatSystem::think(Fighter& f, Actor& a) {
             a.path_index = 0;
         }
         a.yaw = yaw_to(a.position, t->position, a.yaw);
-        // Abwehr: läuft gegen sie ein Angriff, der noch nicht getroffen hat.
-        const Fighter* tf = fighter(tgt);
-        if (tf && tf->phase == Phase::Attack && !tf->hit_done && roll() < p.defend) {
-            if (f.shield >= 0)
-                raise_shield(f, a, 20);
-            else
-                start_dodge(f, a, 13);
-            return;
-        }
         if (f.phase == Phase::Shield) return;
         if (now < f.cooldown_until) return;
         // Angriff wählen (eigene Regel): meist der schnelle Hieb, dazu Ausfall, Schwünge, Hieb nach hinten.

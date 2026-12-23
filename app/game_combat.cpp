@@ -186,6 +186,7 @@ std::string combat_summary(const GameSession& g) {
                 ++hits, damage += e.damage;
                 break;
             case CombatEvent::Blocked:
+            case CombatEvent::Parried:
                 ++blocked;
                 break;
             case CombatEvent::Dodged:

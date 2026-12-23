@@ -53,6 +53,7 @@ constexpr int32_t kDead = 6;     // belegt: nur die Todesabläufe der Exe setzen
 constexpr int32_t kNormal = 13;  // vermutet: Anfangszustand von create_char (13 bei fast allen Figuren)
 constexpr int32_t kShield = 24;
 constexpr int32_t kDodge = 26;
+constexpr int32_t kParry = 37;  // weapon parry (0x47dda0)
 }  // namespace combat_state
 
 // Seite im Kampf aus set_char_type (15) bzw. der Vorsilbe des Gegnertyps (f Feind, n neutral, h Freund).
@@ -66,7 +67,7 @@ constexpr int32_t kTypeFoe = 8;
 constexpr int32_t kTypeNeutral = 131072;
 constexpr int32_t kTypeSparring = 0x04000000;
 
-enum class Phase : uint8_t { Idle, Attack, Ranged, Dodge, Shield, Hit, Dying, Dead };
+enum class Phase : uint8_t { Idle, Attack, Ranged, Dodge, Shield, Hit, Dying, Dead, Parry };
 
 struct Fighter {
     int32_t handle = 0;
@@ -93,6 +94,13 @@ struct Fighter {
     rules::AttackKind kind = rules::AttackKind::Quick;
     int hit_frame = 0;  // Bild des Treffers (Wort 5 des Angriffssatzes)
     bool hit_done = false;
+    // Parry roll (combat_parry.cpp). Of the swing: word 3 of its attack record and the victims already asked. Of the
+    // victim: the tick its weapon parry starts (0 none), the slot that moves it, and whether it dodges by the roll.
+    int contact_frame = 0;
+    std::vector<int32_t> rolled;
+    int64_t parry_at = 0;
+    int step_slot = 0;
+    bool evading = false;
     float reach = 0;                    // Reichweite des laufenden Angriffs (Mitte Angreifer bis Rand des Ziels)
     float arc_min = -50, arc_max = 50;  // Winkelbereich relativ zur Blickrichtung, + = links (+x bei Blick +z)
     int32_t victim = 0;                 // gezieltes Opfer (Fernkampf)
@@ -147,7 +155,7 @@ struct Shot {
 
 // Ereignis für Protokoll, Tests und Darstellung.
 struct CombatEvent {
-    enum Kind : uint8_t { Swing, Hit, Blocked, Dodged, Death, HeroDeath, PartyDead };
+    enum Kind : uint8_t { Swing, Hit, Blocked, Dodged, Death, HeroDeath, PartyDead, Parried };
     Kind kind = Swing;
     int64_t tick = 0;
     int32_t attacker = 0, target = 0;
@@ -224,8 +232,9 @@ public:
     void unequip(int32_t handle, int item);
     // Damage of a quick strike of this figure with weapon w, mid roll, target without a weakness (0x4967e0).
     int swing_damage(int32_t handle, const ItemInfo& w) const;
-    // Nur Tests: Hiebe mit festen Würfen (Mitte der Streuung, nie kritisch).
-    void set_fixed_rolls(bool v) { fixed_rolls_ = v; }
+    // Tests only: blows with fixed rolls (middle of the spread, never critical) and a fixed d100 of the parry roll, 1:
+    // nobody defends.
+    void set_fixed_rolls(bool v, int parry_dice = 1) { fixed_rolls_ = v, parry_dice_ = v ? parry_dice : 0; }
 
     // Schaden und Heilung von außen (game/damage.h: Magie, Skripte, Fallen). Derselbe Weg wie ein Nahkampftreffer:
     // Lebenspunkte, Merker "getroffen" (character_combat_p + 60), Trefferzähler, der Getroffene wird aufmerksam,
@@ -274,6 +283,16 @@ private:
     bool start_ranged(Fighter& f, Actor& a, int32_t target);
     void start_dodge(Fighter& f, Actor& a, int slot);
     void raise_shield(Fighter& f, Actor& a, int ticks);
+    // Parry roll (combat_parry.cpp)
+    static bool parrying(const Fighter& f);
+    bool own_ai(const Fighter& f) const;
+    bool can_react(const Fighter& f, const Actor& a) const;
+    void parry_round(Fighter& f, Actor& a);
+    bool way_free(const Fighter& f, const Actor& a, int slot) const;
+    void react(Fighter& f, Actor& a, const Actor& attacker, int contact_frame);
+    void start_parry(Fighter& f, Actor& a);
+    void start_evade(Fighter& f, Actor& a, int slot);
+    void parry_tick(Fighter& f, Actor& a);
     rules::MeleeHit melee_hit(const Fighter& f, const Actor& a, const Actor& victim) const;
     void resolve_hit(Fighter& f, Actor& a);
     // from: von dort kommt der Treffer (Schild nur nach vorn).
@@ -428,6 +447,7 @@ private:
     uint32_t rng_ = 0x51a7e5u;
     bool party_dead_ = false;
     bool fixed_rolls_ = false;
+    int parry_dice_ = 0;  // 0: rolled
     struct BossRun {
         int32_t handle = 0;  // Figur, deren Auftritt läuft
         const BossStep* step = nullptr;

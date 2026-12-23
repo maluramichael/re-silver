@@ -141,6 +141,8 @@ const AnimInfo* CharacterLibrary::anim(const std::string& folder, const std::str
                         const AnimVecKey& k0 = t.keys.front();
                         const AnimVecKey& k1 = t.keys.back();
                         if (k1.frame <= k0.frame) continue;
+                        for (const AnimVecKey& k : t.keys)
+                            info->root.push_back({int(k.frame), k.v[0] - k0.v[0], k.v[2] - k0.v[2]});
                         const float dx = k1.v[0] - k0.v[0], dz = k1.v[2] - k0.v[2];
                         info->root_motion = std::sqrt(dx * dx + dz * dz) / float(k1.frame - k0.frame);
                     }

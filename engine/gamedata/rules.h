@@ -52,6 +52,10 @@ struct MeleeHit {
 struct MeleeRolls {
     double roll = 0, crit = 0;
 };
+// Chance in percent that the victim of a blow does not defend itself, from the exe (0x4966e0): attacker STRENGTH plus
+// DEXTERITY against DEXTERITY plus ARMOUR_CLASS, 50 when equal. shield: word 21 of the victim's shield, 0 without one.
+// A d100 (1 to 100) at or above it means the victim reacts.
+int hit_chance(const CharStats& attacker, const CharStats& victim, int shield);
 // weapon darf nullptr sein.
 int melee_damage(const CharStats& attacker, const ItemInfo* weapon, const MeleeHit& hit, MeleeRolls dice);
 // Eigene Regel, nur noch für Geschossarten ohne direkten Schaden in damage.sct (Mondmine, Zahn): ihre Explosion ist

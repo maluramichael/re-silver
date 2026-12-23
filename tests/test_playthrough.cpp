@@ -86,7 +86,7 @@ std::string env(const char* name) {
 
 // Gezählte Heilungen je Lauf (docs/durchspielen.md, "Hilfen"). Die Grenze fällt auf, wenn der Kampf härter wird und die
 // Heilung das verdecken würde.
-constexpr int kMaxHelps = 80;
+constexpr int kMaxHelps = 55;  // measured: 40 at most, seeds 1 to 200 (card #5813)
 
 }  // namespace
 

@@ -1,4 +1,7 @@
 # Dorf von Verdante bis zum Tor nach Haven. David läuft an den Soldaten vorbei.
+# The soldiers parry David's weak blows (docs/module-kampf.md, "Parry roll"): without the counted heals 1 of 60 seeds
+# reaches the scene at the gate with one hit point and is knocked out in it.
+heal on
 take 40
 go haven/havenadd
 look
@@ -6,3 +9,4 @@ look
 go haven/h_torain
 free
 look
+heal off

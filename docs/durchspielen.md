@@ -11,7 +11,7 @@ SILVER_BACKGROUND=1 .local/bin/silver_test.exe "C:/GOG Games/Silver" playthrough
 SILVER_BACKGROUND=1 .local/bin/silver_test.exe "C:/GOG Games/Silver" playthrough_seeds
 ```
 
-`playthrough_seeds` spielt den ganzen Lauf mit den Startwerten 1 bis 10, 22, 42 und 52 des Zufalls (Spielstände im Speicher, je rund 20 Sekunden, `SILVER_PLAY_SEEDS=<n>` für mehr, `21-40` für einen Bereich, so lassen sich viele Startwerte auf mehrere Prozesse verteilen) und verlangt für jeden den Abspann mit höchstens 80 gezählten Heilungen (`kMaxHelps`). Startwert 22 hält die Grenze der Abwehr fest (Karte #4085): in gno/gotolift holten zwei Imps abwechselnd aus, der Autopilot wich 12000 Takte lang nur aus und schlug nie zu; nach 600 Takten Abwehr ohne eigenen Hieb lässt er sie jetzt eine Weile (`Autopilot::dodge_swing`). Am 17.12.2026 gemessen änderte das unter den Startwerten 1 bis 60 nur den Lauf von 22. With the Russian data seed 5 stalled in the same way at a golem in 25_grabung (card #5611, `docs/kampf/gruppen-autopilot.md`). Wie alle Tests mit Spieldaten wird er ohne sie übersprungen.
+`playthrough_seeds` spielt den ganzen Lauf mit den Startwerten 1 bis 10, 22, 42 und 52 des Zufalls (Spielstände im Speicher, je rund 20 Sekunden, `SILVER_PLAY_SEEDS=<n>` für mehr, `21-40` für einen Bereich, so lassen sich viele Startwerte auf mehrere Prozesse verteilen) und verlangt für jeden den Abspann mit höchstens 55 gezählten Heilungen (`kMaxHelps`). Startwert 22 hält die Grenze der Abwehr fest (Karte #4085): in gno/gotolift holten zwei Imps abwechselnd aus, der Autopilot wich 12000 Takte lang nur aus und schlug nie zu; nach 600 Takten Abwehr ohne eigenen Hieb lässt er sie jetzt eine Weile (`Autopilot::dodge_swing`). Am 17.12.2026 gemessen änderte das unter den Startwerten 1 bis 60 nur den Lauf von 22. With the Russian data seed 5 stalled in the same way at a golem in 25_grabung (card #5611, `docs/kampf/gruppen-autopilot.md`). Wie alle Tests mit Spieldaten wird er ohne sie übersprungen.
 
 - Routenfahrer `engine/game/playthrough.{h,cpp}`, Test `tests/test_playthrough.cpp`, Route je Abschnitt in `tests/playthrough/NN_name.route` (der Test liest sie zur Laufzeit, Änderungen an der Route brauchen für ihn keinen Neubau). Neue Befehle stehen in `Playthrough::command`, neue Abschnitte in `playthrough_sections`.
 - Nach jedem Abschnitt liegt ein Spielstand in `.local/playthrough/NN_name.sav`, der Test lädt ihn gleich wieder. Das Protokoll der Engine steht in `.local/playthrough/playthrough.log`.
@@ -87,30 +87,30 @@ Der Lauf geht vom neuen Spiel in einer Linie bis zum Ende: `end_game` in outro/e
 
 ## Startwerte
 
-Card #5790, measured on 22.12.2026 (macOS, GOG 1.23 German) with seeds 1 to 200: all reach the credits, with 20 to 63 counted heals (31 on average, section "Hilfen"). Before that card 199 did: seed 162 stood in chains/bigroom7 for 12000 ticks, five lizards around David, because he spread his few blows over all of them. Now he strikes the weakest foe in reach first (`docs/kampf/gruppen-autopilot.md`). Seeds 71, 83 and 183, which missed the credits under the old damage rule of our own (card #4087), passed already before the change. Single seed: `SILVER_PLAY_SEED=<n>` with the test `playthrough`. The first 20:
+Card #5813, measured on 23.12.2026 (macOS, GOG 1.23 German) with seeds 1 to 200: all reach the credits, with at most 40 counted heals (28 on average, section "Hilfen"). Seeds 1 to 60 needed 1856 heals before the parry roll (61 at most) and 1654 with it (40 at most). Card #5790 brought all 200 seeds to the credits. Before that card 199 did: seed 162 stood in chains/bigroom7 for 12000 ticks, five lizards around David, because he spread his few blows over all of them. Now he strikes the weakest foe in reach first (`docs/kampf/gruppen-autopilot.md`). Seeds 71, 83 and 183, which missed the credits under the old damage rule of our own (card #4087), passed already before the change. Single seed: `SILVER_PLAY_SEED=<n>` with the test `playthrough`. The first 20:
 
 | Startwert | Takt am Ende | Hilfen |
 |---|---|---|
-| 1 (Vorgabe) | 357430 | 43 |
-| 2 | 360554 | 28 |
-| 3 | 360846 | 27 |
-| 4 | 355594 | 27 |
-| 5 | 360002 | 22 |
-| 6 | 357710 | 38 |
-| 7 | 359570 | 29 |
-| 8 | 359158 | 32 |
-| 9 | 360366 | 29 |
-| 10 | 363238 | 54 |
-| 11 | 357446 | 26 |
-| 12 | 360634 | 26 |
-| 13 | 362566 | 23 |
-| 14 | 356986 | 25 |
-| 15 | 359354 | 27 |
-| 16 | 360610 | 32 |
-| 17 | 360298 | 36 |
-| 18 | 362270 | 26 |
-| 19 | 357250 | 25 |
-| 20 | 358422 | 31 |
+| 1 (Vorgabe) | 364918 | 30 |
+| 2 | 372398 | 30 |
+| 3 | 368778 | 29 |
+| 4 | 372882 | 25 |
+| 5 | 372410 | 32 |
+| 6 | 370146 | 26 |
+| 7 | 366026 | 27 |
+| 8 | 371846 | 24 |
+| 9 | 369342 | 26 |
+| 10 | 366066 | 24 |
+| 11 | 364394 | 31 |
+| 12 | 369570 | 29 |
+| 13 | 369578 | 26 |
+| 14 | 368234 | 33 |
+| 15 | 365514 | 24 |
+| 16 | 366898 | 30 |
+| 17 | 367070 | 25 |
+| 18 | 366854 | 26 |
+| 19 | 366554 | 23 |
+| 20 | 366758 | 25 |
 
 Startwert 12 blieb mit der Beute der Generatoren (Karte #4093) zunächst in chains/room2 hängen: ein Fehler der Türregel, den auch die Exe hat (`docs/module-gegenstaende.md`, "Türregel"). Die Takte ändern sich mit jeder Änderung an Kampf, Magie, Generatoren, Autopilot oder Route.
 
@@ -120,7 +120,7 @@ Weltkarte: sie reist nur zu besuchten Räumen. Die Routen laufen deshalb beim er
 
 ## Hilfen
 
-Nur Heilen, gezählt (Karte #4091). Seit der Nahkampf den Schaden der Exe macht (`docs/module-kampf.md`), übersteht der Autopilot die Kämpfe ab den Imps und Golems von Gno nicht mehr: David macht mit dem schnellen Hieb 4 Schaden gegen 30 Lebenspunkte eines Golems und hat bis dahin weder Gold noch genug Essen. Versucht ohne Erfolg (je 11 Startwerte): Ausfall statt schnellem Hieb, Schwünge in der Menge, den Schamanen zuerst. Die Route schaltet deshalb mit `heal on` in 05_bibliothek die Hilfe ein, sie gilt bis zum Ende: wer von den Helden oder der Großvater (kämpft mit, steht nicht in der Gruppe, sein Fall beendet das Spiel) unter ein Drittel der Lebenspunkte fällt und nichts zu essen hat, wird voll geheilt. Ein bewusstloser Held steht durch die Heilung auch wieder auf, ein Teil der gezählten Heilungen ist also ein Wiederbeleben. Nach dem Lauf nennt der Test je Raum eine Zeile "Hilfe: n-mal geheilt in <Raum>". Sonst setzt, schenkt und überspringt der Lauf nichts. Eine zweite Einschränkung bleibt: das Ausweichen verhindert den ganzen Schaden einer Hiebanimation (eigene Regel der Engine, nicht an der Exe belegt, `docs/module-kampf.md`). Without the heals 12 of 12 seeds fail in gno/screen2 (22.12.2026, with the loot of card #4093 and the better defence of card #4087). Open: foes and companions of the original parry or dodge by a dice roll (`docs/module-kampf.md`, "Parry roll"), which the engine lacks.
+Nur Heilen, gezählt (Karte #4091). Seit der Nahkampf den Schaden der Exe macht (`docs/module-kampf.md`), übersteht der Autopilot die Kämpfe ab den Imps und Golems von Gno nicht mehr: David macht mit dem schnellen Hieb 4 Schaden gegen 30 Lebenspunkte eines Golems und hat bis dahin weder Gold noch genug Essen. Versucht ohne Erfolg (je 11 Startwerte): Ausfall statt schnellem Hieb, Schwünge in der Menge, den Schamanen zuerst. Die Route schaltet deshalb mit `heal on` in 05_bibliothek die Hilfe ein, sie gilt bis zum Ende: wer von den Helden oder der Großvater (kämpft mit, steht nicht in der Gruppe, sein Fall beendet das Spiel) unter ein Drittel der Lebenspunkte fällt und nichts zu essen hat, wird voll geheilt. Ein bewusstloser Held steht durch die Heilung auch wieder auf, ein Teil der gezählten Heilungen ist also ein Wiederbeleben. Nach dem Lauf nennt der Test je Raum eine Zeile "Hilfe: n-mal geheilt in <Raum>". Sonst setzt, schenkt und überspringt der Lauf nichts. Eine zweite Einschränkung bleibt: das Ausweichen verhindert den ganzen Schaden einer Hiebanimation (eigene Regel der Engine, nicht an der Exe belegt, `docs/module-kampf.md`). Without the heals 12 of 12 seeds fail in gno/screen2 (22.12.2026, with the loot of card #4093 and the better defence of card #4087). Since card #5813 foes and companions parry or dodge by the dice roll of the exe (`docs/module-kampf.md`, "Parry roll"). The soldiers of Verdante now parry David's weak blows, so 02_dorf has the heals on as well: without them 1 of 60 seeds came to the gate of Haven with one hit point and was knocked out in the scene.
 
 What lowers the number of heals with player commands: `equip best` takes the melee weapon in David's bag that strikes hardest at his level (`Playthrough::best_weapon`). Every weapon has a level limit (word 21); the short sword stops at level 1 and does 4 damage per quick strike for the whole game, so the routes from 10_winter on change swords as a player would.
 

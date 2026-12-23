@@ -693,6 +693,8 @@ bool CombatSystem::start_attack(Fighter& f, Actor& a, int32_t code, int32_t targ
     if (hit <= 0 || hit >= int(info->frames)) hit = int(info->frames) * 45 / 100;
     f.hit_frame = std::max(1, hit);
     f.hit_done = false;
+    f.contact_frame = e->attack.raw[3];
+    f.rolled.clear();
     float mult = 1;
     geometry_for_code(code, f.arc_min, f.arc_max, mult);
     f.reach = melee_reach(a.handle) * mult;
@@ -746,6 +748,7 @@ void CombatSystem::start_dodge(Fighter& f, Actor& a, int slot) {
     const AnimInfo* info = e ? s_->chars_.anim_file(e->file) : nullptr;
     if (!info) return;
     play_combat_anim(f, a, info->path, info->frames, Phase::Dodge, false);
+    f.evading = false;
     play("whoosh2", a);
 }
 
@@ -871,6 +874,11 @@ void CombatSystem::resolve_hit(Fighter& f, Actor& a) {
         Fighter* v = get(h);
         Actor* va = actor(h);
         if (!v || !va) continue;
+        if (parrying(*v)) {
+            sound_block(*va);
+            event(CombatEvent::Parried, a.handle, h, f.code, 0);
+            continue;
+        }
         // Wie die Exe (0x4bb3a0): jeder Hieb in Reichweite trifft, ohne Würfel und ohne Rüstung.
         const rules::MeleeHit m = melee_hit(f, a, *va);
         const double r = fixed_rolls_ ? 0.5 : roll(), crit = fixed_rolls_ ? 0.99 : roll();
@@ -882,7 +890,9 @@ void CombatSystem::resolve_hit(Fighter& f, Actor& a) {
 
 void CombatSystem::apply_hit(Fighter& v, Actor& va, int32_t source, const Vec3& from_pos, int damage, int32_t code,
                              bool animate, bool armoured, uint32_t element, bool physical) {
-    if (v.phase == Phase::Dodge) {
+    if (v.phase == Phase::Dodge && v.evading) {
+        damage = std::max(1, damage / 2);  // 0x4bbf66
+    } else if (v.phase == Phase::Dodge) {
         // Handbuch S. 7: Ausweichen; eigene Regel: kein Schaden während der ganzen Ausweichanimation.
         event(CombatEvent::Dodged, source, va.handle, code, 0);
         return;
@@ -892,6 +902,7 @@ void CombatSystem::apply_hit(Fighter& v, Actor& va, int32_t source, const Vec3& 
         // Handbuch S. 11: der Schild fängt den Treffer und verliert Stärkepunkte (rules::shield_absorb).
         const int rest = rules::shield_absorb(va.shield, damage);
         sound_block(va);
+        if (!is_primary(va.handle)) v.shield_until = s_->tick_ + 2;  // 0x4bb3a0: it comes down after the blow
         event(CombatEvent::Blocked, source, va.handle, code, damage - rest);
         // Helden: die Stärke gehört zum Schild im Rucksack (Gegenstände-Baustein), der ihn bei 0 zerbricht.
         if (va.hero && s_->sinks_.items) s_->sinks_.items->shield_worn(*s_, va, va.shield);
@@ -1130,9 +1141,11 @@ void CombatSystem::tick() {
         // Eine Skriptanimation (play_char_anim) oder ein Gehbefehl hat die Kampfanimation ersetzt.
         if (f.phase != Phase::Idle && f.phase != Phase::Shield && !a->one_shot && elapsed < f.phase_frames)
             f.phase = Phase::Idle;
+        parry_tick(f, *a);
         switch (f.phase) {
             case Phase::Attack:
             case Phase::Ranged:
+                if (f.phase == Phase::Attack) parry_round(f, *a);
                 if (!f.hit_done && elapsed >= f.hit_frame) resolve_hit(f, *a);
                 if (a->dead) break;
                 if (elapsed >= f.phase_frames) {
@@ -1143,6 +1156,7 @@ void CombatSystem::tick() {
                 }
                 break;
             case Phase::Dodge:
+            case Phase::Parry:
             case Phase::Hit:
                 if (elapsed >= f.phase_frames) f.phase = Phase::Idle;
                 break;
@@ -1284,6 +1298,8 @@ bool CombatSystem::script_call(uint32_t function, const int32_t* args, size_t ar
                     result = f->phase == Phase::Shield ? 1 : 0;
                 else if (st == combat_state::kDodge)
                     result = f->phase == Phase::Dodge ? 1 : 0;
+                else if (st == combat_state::kParry)
+                    result = f->phase == Phase::Parry ? 1 : 0;
                 else if (st == combat_state::kDead)
                     result = a->dead || downed(a->handle) ? 1 : 0;
                 else if (st == combat_state::kNormal)

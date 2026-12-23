@@ -15,7 +15,8 @@ Stand 02.12.2026, GOG-Fassung 1.23 deutsch, zusammengeführt mit Dialogen, Gegen
 | Datei | Inhalt |
 |---|---|
 | `engine/game/combat.h/.cpp` | `CombatSystem` (setzt `CombatSink` um): Kämpfer je Figur (`Fighter`), Angriffe, Treffer, Schild, Ausweichen, Tod, Skriptfunktionen, Signale an den Spielablauf |
-| `engine/game/combat_ai.cpp` | Gegner-KI und Gefährten: Ziel wählen, nähern, angreifen, abwehren, zurückweichen |
+| `engine/game/combat_ai.cpp` | Gegner-KI und Gefährten: Ziel wählen, nähern, angreifen, zurückweichen |
+| `engine/game/combat_parry.cpp` | gewürfelte Abwehr: Schild, Waffenparade, Ausweichen ("Parry roll") |
 | `engine/game/combat_sounds.cpp` | Kampfgeräusche über `AudioSink::play_named` |
 | `engine/game/combat_input.cpp` | Strg-Gesten von `ClassicInput`, `ModernInput`, `actor_at`, `camera_ground_axes` |
 | `engine/game/combat_state.cpp` | Kampfzustand im Spielstand (Version 5), Neuaufbau für ältere Stände |
@@ -61,7 +62,7 @@ Weitere Belege aus derselben Übung: `fn_55(Figur, 26)` ist Ausweichen ("dodge")
 4. Treffergeometrie (eigene Regel): Reichweite = Arm 70 (David ist 143 breit; größere Figuren entsprechend mehr) + Waffe (Wort 15, Kurzschwert 160; ohne Wort 15 120, ohne Waffe 30), gemessen bis zum Rand des Ziels (halbe Breite oder Tiefe aus dem Modell). Winkel relativ zur Blickrichtung (+ = links, bei Blick nach +z liegt links +x, David hat LFoot bei +x): schneller Hieb ±50, Ausfall ±30 mit 1,35-facher Reichweite, Schwung links -30 bis +110, Schwung rechts -110 bis +30, Drehhieb hinten (|Winkel| ab 100), Spezial rundum mit 1,2-facher Reichweite. Höhe: siehe unten. Körper an Körper trifft jeder Hieb. Wen der Hieb trifft, ist belegt (Exe `0x47fc70`, `0x484490`): die Exe führt Listen nach Vorsilbe h, f, n und b (`0x48a4e0`, `set_char_type` hängt um, `0x49c220`); ein Gegner trifft Helden und Neutrale, alle anderen treffen Gegner, Dinge (b) trifft niemand. Offen: ein Gegner mit dem Merker 0x20000 im Feld + 0x18 trifft auch Gegner (nicht umgesetzt). Skriptfunktion 226 (Opcode 12 der Befehlslisten) schlägt in Blickrichtung (`0x4a17a0`), 234 lässt die Figur sterben (`0x4ca130`; dass die Todesroutine für jede Figur die übliche ist, ist vermutet).
    Höhe und Abstand (belegt, Exe GOG 1.23): ob eine Figur nah genug zum Zuschlagen ist, entscheidet der Abstand im Raum, also mit Höhe (`0x48c700` füllt die Abstandstabelle mit `0x4db180`), abzüglich beider Körperradien gegen die Reichweite des Angriffs (`0x483aa0`, `0x487fa0`). Am Hang geht die Figur deshalb von selbst näher heran (winter/icecave4). Passt die Höhe nicht, geht auch der Angriffsklick erst zum Ziel, statt stehend in die Luft zu schlagen (chains/arches: Fledermaus 280 unter der Treppe, Karte #4086, Test `combat_reach`). Der Treffer (`0x484490`, `0x493720`) verlangt, dass die Hüfte des Angreifers oder ein Punkt des Waffenschwungs in der Höhe des Ziels liegt (Hüfte des Ziels plus minus halbe Körperhöhe, `character_stats_p` + 48) und prüft dann in der Ebene ein Dreieck aus Angreifer und Schwung gegen den Körperradius (+52). Vermutet oder vereinfacht: statt Hüfte und Schwung gilt hier, dass sich die Körperhöhen von Angreifer und Ziel überschneiden; in der Ebene bleiben Reichweite, Winkel und der Radius aus dem Modell (eigene Regeln).
 5. Jeder Hieb in Reichweite und Winkel trifft, ohne Würfel und ohne Rüstung, mit dem Schaden der Exe (`rules::melee_damage`, Abschnitt "Schaden eines Hiebs"). Geschosse und Zauber siehe "Schaden von Geschossen und Zaubern".
-6. Abwehr: während der Ausweichanimation kein Schaden (Handbuch S. 7, eigene Regel); Schild oben und Angreifer vor dem Verteidiger (±90 Grad): `shield_absorb`, der Schild verliert Stärkepunkte (Holzschild 40), bei 0 zerbricht er (Handbuch S. 11).
+6. Abwehr: während der befohlenen Ausweichanimation kein Schaden (Handbuch S. 7, eigene Regel; gewürfelte Abwehr: "Parry roll" unten); Schild oben und Angreifer vor dem Verteidiger (±90 Grad): `shield_absorb`, der Schild verliert Stärkepunkte (Holzschild 40), bei 0 zerbricht er (Handbuch S. 11).
 7. Treffer: Lebenspunkte im Objektfeld `character_stats_p` + 28 (so wirken Zuweisungen wie `gamevar HP = int 8` in aftastep), `character_combat_p` + 60 = 1, Trefferanimation nach Richtung (21 HitFace vorn, 65 HitBack, 66 HitL, 67 HitR; vermutet nach den Namen), Töne.
 8. Drehhiebe (16, 17) enden mit der Figur 180 Grad gedreht (eigene Wahl nach den Namen; die Darstellung dreht Knoten 0 nicht mit, ob die Animation selbst die Drehung trägt, ist offen).
 
@@ -135,7 +136,7 @@ Belegt an der Exe (`0x495c10`, `0x4958f0`):
 - Fläche: Wort 2 wächst je Stufe um ein Fünftel, die Abschwächung unter der Stufe aus Wort 0 gilt für jeden.
 - Rüstung zählt bei beidem nicht (`0x4bb3a0`).
 
-Offen oder vereinfacht: Ausweichen halbiert in der Exe, hier wehrt es ganz ab; Mondmine und Zahn haben keinen direkten Grundschaden und ihre Explosion fehlt, sie treffen weiter nach `rules::ranged_damage` mit Rüstung.
+Offen oder vereinfacht: das befohlene Ausweichen halbiert in der Exe, hier wehrt es ganz ab (das gewürfelte halbiert, "Parry roll"); Mondmine und Zahn haben keinen direkten Grundschaden und ihre Explosion fehlt, sie treffen weiter nach `rules::ranged_damage` mit Rüstung.
 
 ### Schaden eines Hiebs
 
@@ -151,7 +152,13 @@ Belegt, statisch an der GOG-Exe 1.23 (17.12.2026), Funktion `0x4967E0`, Aufruf a
 
 Vermutet: die Deutung von + 0xD8 und + 0xDC als Lieblings-Waffenklasse und -waffe. Eigene Regel: Stufe auf 1 bis 16 begrenzt, ein eigener Würfel statt des `rand` der Exe.
 
-Parry roll (verified statically, GOG 1.23, not built yet): before the hit test, `0x47FC70` calls `0x483520`, which walks the possible victims (`Combat::check_parry_round`, `0x482F00`). Each one except the controlled hero gets one d100 per swing (`Combat::hit_chance_roll`, `0x4966E0`): with A = words + 8 and + 0xC of the attacker's `character_stats_p`, D = + 0xC and + 0x2C of the target, the chance is `100 x A / D` below D and at least 100 from there on, minus word + 0x54 of the target's shield. A roll at or above the chance makes the target react if it is free to (`Combat::resolve_parry`, `0x4883C0`): shield, weapon parry or dodge (state 0x1A). So the dice never change the damage of a blow that lands, they decide whether the target avoids it.
+Parry roll (verified statically, GOG 1.23; built in `engine/game/combat_parry.cpp`, tests `combat_parry_*`): while the attack animation runs, `0x47FC70` calls `0x483520` before the hit test, which walks the possible victims (`Combat::check_parry_round`, `0x482F00`). Each one except the controlled hero gets one d100 per swing (`Combat::hit_chance_roll`, `0x4966E0`). With A = words + 8 and + 0xC of the attacker's `character_stats_p`, D = + 0xC and + 0x2C of the target, the chance is `50 x A / D` below D and `100 - 50 x D / A` from there on (constant 50.0 at `0x6ADD30`), so 50 for equal values, minus word + 0x54 of the target's shield. A roll at or above the chance makes the target react. The dice never change the damage of a blow that lands.
+
+- Not asked, and the roll is kept: a target that already dodges (0x1A), parries (0x25, or + 0x5FC pending) or holds its shield up (0x18). Asked in vain: a target that strikes itself, `0x48CD80` (lies, frozen, jumps, drinks), farther than its radius plus half the weapon reach plus the attack reach plus 10. A flinching target may react.
+- `Combat::resolve_parry` (`0x4883C0`): no reaction when both look the same way within 45 degrees (struck from behind). Otherwise the target turns to the attacker. With a shield it raises it for 60 ticks, 2 are left after the blow (`0x4BB3A0`). With a melee weapon and a free side it parries (state 0x25, slots 17 and 18, starts 10 ticks before word 3 of the attack record) and every blow misses it (`0x484490`). Else it dodges (state 0x1A, slot 13 back, 14 or 15 to a side) and takes half the damage, at least 1 (`0x4BBF66`).
+- Parry and dodge carry the figure along the root node of the animation: `dodgeb` goes 236 units back, 194 of them in the first 9 frames.
+
+Assumption: a neutral with a command list acts a scene and takes the blow. In rain/temple the script waits for the one blow that fells nmuscles; with the roll a quarter of the runs hung there, and what spares the original from that is not found. Figures led by a boss AI of their own do not react (own rule). The dodge the player commands stays the engine's own rule: on the spot, no damage at all. Not built: flag 0x4000 of the attack queue (`0x483AA0`), which forces a reaction, shields of foes that never wear, the shield arc of 80 degrees, blows during a special attack.
 
 Seite des Ziels (`0x4BB3A0`): Helden und Neutrale (Merker `0x20004`) sterben nicht am tödlichen Treffer, sie behalten 1 Lebenspunkt. Sind Gegner im Raum (Liste `ENEMY_L`), werden sie bewusstlos (`0x47F600`: `unc_fall`, dann `unc_pant`) und stehen auf, sobald kein Gegner mehr da ist oder sie geheilt wurden (`0x481ED0`, `unc_up`). Die Gruppe ist besiegt, wenn kein Held mehr steht (`0x48A030`), für David allein also sofort. Skriptfunktion 55 mit Zustand 6 meldet Bewusstlose wie Tote. Test `combat_knocked_out`.
 
@@ -177,19 +184,19 @@ Jede Figur außer dem primären Helden entscheidet alle 4 Takte (0,2 s), solange
 
 - Ziel: festes Ziel aus `char_attack`, sonst das bisherige, sonst der nächste Feind. Feinde bemerken Helden in 1.200 Einheiten; freigelassen (`fn_2`) oder getroffen suchen sie im ganzen Raum. Gefährten und Verbündete greifen Feinde in 900 Einheiten an, aber nur solche, die selbst handeln (nicht durch `fn_1`/`freeze_enemy` angehalten), damit sie keine Zwischenszene stören.
 - Annähern bis 80 % der Reichweite (ab 600 laufend), neuer Weg alle 10 Takte. Während des Kampfs (`Actor::engaged`) folgen Gefährten nicht dem primären Helden, Streifen ruhen.
-- In Reichweite: zum Ziel drehen; läuft gegen die Figur ein Angriff, der noch nicht getroffen hat, wehrt sie mit einer Wahrscheinlichkeit ab (Schild, sonst ausweichen); sonst Angriff (50 % schneller Hieb, 15 % Ausfall, je 15 bis 20 % Schwung rechts und links) und danach eine Pause.
+- In Reichweite: zum Ziel drehen; Angriff (50 % schneller Hieb, 15 % Ausfall, je 15 bis 20 % Schwung rechts und links) und danach eine Pause.
 - Rückzug: Feinde mit wenig Lebenspunkten laufen 500 Einheiten weg und kehren nach 2 s zurück.
 - Fernkampf mit ausgerüsteter Fernwaffe ab 350 Abstand (BowShoot, Abschuss bei 60 % der Animation; Flug und Schaden siehe "Geschosse").
 
 Angriffslust aus `chartemp.sct` Schlüssel 7 (`EnemyType::ai_level`, Zusammenhang mit den Langnamen belegt, Bedeutung vermutet), Zahlen eigene Regel:
 
-| Stufe | Langname | Abwehr | Pause | Rückzug unter |
-|---|---|---|---|---|
-| 0 | bezerk | 0 % | 4 Takte | nie |
-| 1 | heroic | 15 % | 8 | nie |
-| 2 | grunt | 10 % | 12 | 20 % HP |
-| 3 | devious | 35 % | 14 | 30 % HP |
-| 4 | cowardly | 25 % | 20 | 50 % HP |
+| Stufe | Langname | Pause | Rückzug unter |
+|---|---|---|---|
+| 0 | bezerk | 4 Takte | nie |
+| 1 | heroic | 8 | nie |
+| 2 | grunt | 12 | 20 % HP |
+| 3 | devious | 14 | 30 % HP |
+| 4 | cowardly | 20 | 50 % HP |
 
 Weitere eigene Regeln: ein angehaltener Feind wacht auf, wenn er getroffen wird (außer im Übungskampf und mit festem Ziel); eine kämpfende KI-Figur weicht bis auf 70 % der Summe beider Körperradien von ihrem Ziel zurück (sonst gibt es keine Kollision zwischen Figuren); Tiere und Ungeheuer mit eigenen Angriffen bekommen keine allgemeinen Menschenanimationen für Treffer, Tod, Ausweichen und Schild (am Bild verbiegen sie das Skelett), ohne eigene Todesanimation verschwinden sie nach der Liegezeit.
 
