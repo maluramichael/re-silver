@@ -185,7 +185,7 @@ SILVER_TEST(launcher_never_hides_the_game) {
     check(switch_covered("-background") && switch_covered("-headless"), "beide stehen als Ausnahme mit Grund da");
 
     const std::string play = source("launcher/launcher.cpp");
-    const size_t visible = play.find("quiet::stay_visible()"), start = play.find("CreateProcessW(");
+    const size_t visible = play.find("quiet::stay_visible()"), start = play.find("CreateProcessW");
     check(visible != std::string::npos && start != std::string::npos && visible < start,
           "Play verlangt ein Fenster, bevor es das Spiel startet");
 }
