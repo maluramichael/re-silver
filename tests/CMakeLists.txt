@@ -2,7 +2,7 @@
 file(GLOB SILVER_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/*.h)
 if(NOT WIN32)
   # Nur unter Windows prüfbar: Fenster per GDI und Fensternachrichten, Launcher, Setup, Job-Object. (Die SDL-Tastenbelegung prüft anvil.)
-  list(FILTER SILVER_TEST_SOURCES EXCLUDE REGEX "/test_(display|launcher|setup|mem_limit|menu_window|unicode_path)\\.cpp$")
+  list(FILTER SILVER_TEST_SOURCES EXCLUDE REGEX "/test_(display|launcher|launcher_layout|setup|mem_limit|menu_window|unicode_path)\\.cpp$")
 endif()
 add_executable(silver_test ${SILVER_TEST_SOURCES})
 target_link_libraries(silver_test PRIVATE silver_engine)
