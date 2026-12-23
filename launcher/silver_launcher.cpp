@@ -199,7 +199,9 @@ std::vector<Choice> screen_sizes() {
 #elif defined(__APPLE__)
     if (CFArrayRef all = CGDisplayCopyAllDisplayModes(CGMainDisplayID(), nullptr)) {
         for (CFIndex i = 0; i < CFArrayGetCount(all); ++i) {
-            const auto mode = static_cast<CGDisplayModeRef>(const_cast<void*>(CFArrayGetValueAtIndex(all, i)));
+            // The array hands out const pointers, the functions of a mode take none.
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
+            auto* const mode = static_cast<CGDisplayModeRef>(const_cast<void*>(CFArrayGetValueAtIndex(all, i)));
             const int w = static_cast<int>(CGDisplayModeGetWidth(mode)),
                       h = static_cast<int>(CGDisplayModeGetHeight(mode));
             if (w >= 640 && h >= 480) modes.emplace_back(w, h);
