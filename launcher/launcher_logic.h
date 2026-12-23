@@ -13,7 +13,7 @@ namespace silver::launcher {
 // Ein Startschalter mit eigenem Bedienelement. Ein neuer Schalter der Engine bekommt hier seine Zeile.
 struct DevSwitch {
     enum Kind { Flag, Value, List };  // List: Werte durch Leerzeichen getrennt, je Wert einmal der Schalter
-    enum Tab { Developer, Start };
+    enum Tab { Developer, Start, Playthrough };
     const wchar_t* sw;   // "-state"
     const wchar_t* key;  // Schlüssel in launcher.ini
     Kind kind;

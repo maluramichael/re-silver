@@ -5,7 +5,7 @@
 //   re-silver-launcher.exe                       Fenster
 //   re-silver-launcher.exe -background           Fenster minimiert, ohne Fokus (Tests)
 //   (ebenso bei SILVER_BACKGROUND=1 und mit -shot)
-//   re-silver-launcher.exe -select <n>           Reiter n (0 bis 6) öffnen
+//   re-silver-launcher.exe -select <n>           Reiter n (0 bis 7) öffnen
 //   re-silver-launcher.exe -shot <datei.bmp>     Fensterinhalt (PrintWindow) speichern
 //   re-silver-launcher.exe -quit <s>             nach s Sekunden beenden
 //   re-silver-launcher.exe -play                 wie "Spielen" nach dem Start
@@ -76,7 +76,7 @@ enum Id {
     IDC_LABEL = 900
 };
 
-constexpr int kPages = 7;
+constexpr int kPages = 8;
 constexpr int kModsPage = 4;    // Reiter Mods (launcher/mods_tab.h)
 constexpr int kButtonsY = 498;  // unter den Reitern
 
@@ -174,6 +174,9 @@ void trackbar(int page, int id, int x, int y, int w) {
 // Haken und Felder eines Reiters aus kDevSwitches, ab Höhe y; Rückgabe ist die Höhe darunter.
 int build_switches(int page, DevSwitch::Tab tab, int y) {
     int col = 0;
+    // Playthrough: ein Feld je Zeile, seine Beschriftungen samt Schalternamen sind zu lang für die halbe Breite.
+    const bool one_column = tab == DevSwitch::Playthrough;
+    const int label_w = one_column ? 230 : 152;
     auto text = [](const DevSwitch& s) { return std::wstring(s.label) + L" (" + s.sw + L")"; };
     for (size_t i = 0; i < kDevSwitchCount; ++i) {  // erst die Haken, zwei je Zeile
         const DevSwitch& s = kDevSwitches[i];
@@ -188,11 +191,12 @@ int build_switches(int page, DevSwitch::Tab tab, int y) {
     for (size_t i = 0; i < kDevSwitchCount; ++i) {  // dann die Felder: breite allein, schmale zu zweit
         const DevSwitch& s = kDevSwitches[i];
         if (s.tab != tab || s.kind == DevSwitch::Flag) continue;
-        if (s.wide && col) y += 24, col = 0;
+        const bool wide = s.wide || one_column;
+        if (wide && col) y += 24, col = 0;
         const int x = col ? 262 : 12;
-        label(page, text(s).c_str(), x, y + 3, 152);
-        edit(page, IDC_SWITCH + int(i), x + 155, y, s.wide ? 335 : 85);
-        if (s.wide) {
+        label(page, text(s).c_str(), x, y + 3, label_w);
+        edit(page, IDC_SWITCH + int(i), x + label_w + 3, y, wide ? 487 - label_w : 85);
+        if (wide) {
             y += 24;
         } else {
             col ^= 1;
@@ -291,6 +295,8 @@ void build_controls() {
     edit(6, IDC_ROOM, 167, 8, 160);
     check(6, IDC_NEWGAME, L"Start in the game, without menus (-game)", 12, 34, 400);
     build_switches(6, DevSwitch::Start, 58);
+    // Reiter 7: Durchspiel-Lauf, eigener Reiter, weil Developer sonst höher als das Fenster wäre
+    build_switches(7, DevSwitch::Playthrough, 8);
     // Knöpfe unter allen Reitern
     HWND b;
     b = CreateWindowExW(0, L"BUTTON", L"Play", WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON | WS_TABSTOP, px(250),
@@ -657,7 +663,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
     g.tab = CreateWindowExW(0, WC_TABCONTROLW, L"", WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_TABSTOP, px(6), px(6),
                             px(516), px(484), g.wnd, reinterpret_cast<HMENU>(INT_PTR(IDC_TAB)), inst, nullptr);
     SendMessageW(g.tab, WM_SETFONT, WPARAM(g.font), TRUE);
-    const wchar_t* names[kPages] = {L"Game", L"Graphics", L"Controls", L"Sound", L"Mods", L"Developer", L"Start state"};
+    const wchar_t* names[kPages] = {L"Game", L"Graphics",  L"Controls",    L"Sound",
+                                    L"Mods", L"Developer", L"Start state", L"Playthrough"};
     for (int i = 0; i < kPages; ++i) {
         TCITEMW it = {};
         it.mask = TCIF_TEXT;

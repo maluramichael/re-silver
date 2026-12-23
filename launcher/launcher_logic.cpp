@@ -10,13 +10,14 @@
 namespace silver::launcher {
 
 const DevSwitch kDevSwitches[] = {
-    // Reiter Developer: Ablauf und Aufnahmen
-    {L"-combat-bot", L"combat_bot", DevSwitch::Flag, DevSwitch::Developer, L"Combat autopilot for David", false, true},
-    {L"-autopilot", L"autopilot", DevSwitch::Flag, DevSwitch::Developer, L"Click through dialogues", false, true},
-    {L"-autopilot-seed", L"autopilot_seed", DevSwitch::Value, DevSwitch::Developer, L"Random seed", false, true},
-    {L"-autopilot-from", L"autopilot_from", DevSwitch::Value, DevSwitch::Developer, L"Run from section", false, true},
-    {L"-autopilot-to", L"autopilot_to", DevSwitch::Value, DevSwitch::Developer, L"Run to section", false, true},
-    {L"-autopilot-saves", L"autopilot_saves", DevSwitch::Value, DevSwitch::Developer, L"Section saves folder", false,
+    // Reiter Playthrough (Autopilot, Zusehen) und Developer (Ablauf, Aufnahmen)
+    {L"-combat-bot", L"combat_bot", DevSwitch::Flag, DevSwitch::Playthrough, L"Combat autopilot for David", false,
+     true},
+    {L"-autopilot", L"autopilot", DevSwitch::Flag, DevSwitch::Playthrough, L"Click through dialogues", false, true},
+    {L"-autopilot-seed", L"autopilot_seed", DevSwitch::Value, DevSwitch::Playthrough, L"Random seed", false, true},
+    {L"-autopilot-from", L"autopilot_from", DevSwitch::Value, DevSwitch::Playthrough, L"Run from section", false, true},
+    {L"-autopilot-to", L"autopilot_to", DevSwitch::Value, DevSwitch::Playthrough, L"Run to section", false, true},
+    {L"-autopilot-saves", L"autopilot_saves", DevSwitch::Value, DevSwitch::Playthrough, L"Section saves folder", false,
      true},
     {L"-mute", L"mute", DevSwitch::Flag, DevSwitch::Developer, L"No sound", false},
     {L"-background", L"background", DevSwitch::Flag, DevSwitch::Developer, L"Hidden run", false, true},
@@ -39,14 +40,14 @@ const DevSwitch kDevSwitches[] = {
     {L"-snapshot-dir", L"snapshot_dir", DevSwitch::Value, DevSwitch::Developer, L"Per room", true, true},
     {L"-saves", L"saves", DevSwitch::Value, DevSwitch::Developer, L"Savegame folder", true},
     {L"-ini", L"ini", DevSwitch::Value, DevSwitch::Developer, L"Settings file", true},
-    // Schaufenster: der Durchspiel-Lauf zum Zusehen (app/showcase.h)
-    {L"-showcase", L"showcase", DevSwitch::Flag, DevSwitch::Developer, L"Watch the playthrough", false, true},
-    {L"-showcase-sound", L"showcase_sound", DevSwitch::Flag, DevSwitch::Developer, L"with sound", false, true},
-    {L"-showcase-hold", L"showcase_hold", DevSwitch::Flag, DevSwitch::Developer, L"keep open", false, true},
-    {L"-showcase-window", L"showcase_window", DevSwitch::Value, DevSwitch::Developer, L"Tile", false, true},
-    {L"-showcase-speed", L"showcase_speed", DevSwitch::Value, DevSwitch::Developer, L"Speed", false, true},
-    {L"-showcase-record", L"showcase_record", DevSwitch::Value, DevSwitch::Developer, L"Record MP4", false, true},
-    {L"-showcase-tempo", L"showcase_tempo", DevSwitch::Value, DevSwitch::Developer, L"Video speed", false, true},
+    // Reiter Playthrough: der Durchspiel-Lauf zum Zusehen (app/showcase.h)
+    {L"-showcase", L"showcase", DevSwitch::Flag, DevSwitch::Playthrough, L"Watch the playthrough", false, true},
+    {L"-showcase-sound", L"showcase_sound", DevSwitch::Flag, DevSwitch::Playthrough, L"with sound", false, true},
+    {L"-showcase-hold", L"showcase_hold", DevSwitch::Flag, DevSwitch::Playthrough, L"keep open", false, true},
+    {L"-showcase-window", L"showcase_window", DevSwitch::Value, DevSwitch::Playthrough, L"Tile", false, true},
+    {L"-showcase-speed", L"showcase_speed", DevSwitch::Value, DevSwitch::Playthrough, L"Speed", false, true},
+    {L"-showcase-record", L"showcase_record", DevSwitch::Value, DevSwitch::Playthrough, L"Record MP4", false, true},
+    {L"-showcase-tempo", L"showcase_tempo", DevSwitch::Value, DevSwitch::Playthrough, L"Video speed", false, true},
     // Reiter Start state: womit ein Spiel beginnt
     {L"-arrive", L"arrive", DevSwitch::Value, DevSwitch::Start, L"Arrive by exit", false},
     {L"-state", L"state", DevSwitch::Value, DevSwitch::Start, L"Room state", false},

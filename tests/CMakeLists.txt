@@ -10,6 +10,7 @@ target_link_libraries(silver_test PRIVATE silver_engine)
 target_compile_definitions(silver_test PRIVATE SILVER_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 if(WIN32)
   target_link_libraries(silver_test PRIVATE silver_setup_check silver_launcher_logic shell32)
+  add_dependencies(silver_test re_silver_launcher)  # test_launcher_layout starts it
   # Same code page as the game, so the path tests see what the game sees.
   target_sources(silver_test PRIVATE ${CMAKE_SOURCE_DIR}/app/utf8.manifest)
   # Konsolenprogramm, Subsystem-Version 5.01 für XP.
