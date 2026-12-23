@@ -12,6 +12,7 @@
 #include "game/game_api_impl.h"
 #include "game/game_session.h"
 #include "game/magic.h"
+#include "game/magic_items.h"
 #include "game/werewolf.h"
 #include "gamedata/game_database.h"
 #include "gamedata/rules.h"
@@ -22,6 +23,11 @@ namespace silver::game {
 namespace {
 
 constexpr bool kLoop = false, kPlaced = true;  // of play_sound
+constexpr int kMaxGolemLevel = 3;
+
+int percent_per_shot(const ItemInfo& weapon) {
+    return std::max(1, int(std::lround(weapon.drain_per_tick * 100)));
+}
 
 float dist_xz(const Vec3& a, const Vec3& b) {
     const float dx = a.x - b.x, dz = a.z - b.z;
@@ -70,13 +76,15 @@ std::string ItemSystem::hero_key(const Actor& a) {
 EquipSlot ItemSystem::slot_of(int type) const {
     const ItemInfo* it = info(type);
     if (!it) return EquipSlot::Count;
+    if (it->type == kMagicWeaponType) return EquipSlot::Weapon;  // slot 0xf0 of the original, also the hammer 100
     switch (it->category) {
         case 2:
             return EquipSlot::Orb;
         case 3:
             return EquipSlot::Ranged;
         case 4:
-            return EquipSlot::Magic;
+            // The scroll is not worn (0x50fca0).
+            return type == kGolemScroll ? EquipSlot::Count : EquipSlot::Magic;
         case 6:
             return EquipSlot::Shield;
         case 7:
@@ -151,7 +159,7 @@ const ItemInstance* ItemSystem::equipped(const std::string& hero, EquipSlot slot
 
 const ItemInstance* ItemSystem::in_hand(const std::string& hero) const {
     auto a = state_.active.find(hero);
-    if (a != state_.active.end())
+    if (a != state_.active.end() && EquipSlot(a->second) != EquipSlot::Magic)  // older saves: a ring is not in the hand
         if (const ItemInstance* it = equipped(hero, EquipSlot(a->second))) return it;
     return equipped(hero, EquipSlot::Weapon);
 }
@@ -218,6 +226,28 @@ void ItemSystem::hero_falls(GameSession& s, Actor& hero) {
 bool ItemSystem::ready(const ItemInstance& it) const {
     const ItemInfo* i = info(it.type);
     return it.equipped || it.charge >= 100 || !i || !(i->charge_flags & ItemInfo::kChargeWhole);
+}
+
+ItemSink::WeaponCharge ItemSystem::weapon_charge(const GameSession& s, const Actor& hero) const {
+    const ItemInstance* it = is_party_hero(s, hero.handle) ? in_hand(hero_key(hero)) : nullptr;
+    const ItemInfo* i = it ? info(it->type) : nullptr;
+    if (!i || i->type != kMagicWeaponType) return WeaponCharge::None;
+    return it->charge >= percent_per_shot(*i) ? WeaponCharge::Ready : WeaponCharge::Empty;
+}
+
+void ItemSystem::shot_charge(GameSession& s, const Actor& hero, int item, ShotCharge what) {
+    ItemInstance* it = is_party_hero(s, hero.handle) ? hero_item_of_type(hero_key(hero), item, false) : nullptr;
+    if (!it || !info(item)) return;
+    const int cost = percent_per_shot(*info(item));
+    it->charge = std::max(0, std::min(100, it->charge + (what == ShotCharge::Take ? -cost : cost)));
+}
+
+// The whole charge for one golem, by the level of the scroll (0x50fca0).
+bool ItemSystem::read_golem_scroll(GameSession& s, const Actor& hero, ItemInstance& it) {
+    const int level = std::max(1, std::min(kMaxGolemLevel, it.level));
+    if (!magic_items::summon_golem(s, hero, db_.golem_levels[level - 1])) return false;
+    it.charge = 0;
+    return true;
 }
 
 void ItemSystem::shield_worn(GameSession& s, const Actor& hero, int strength) {
@@ -299,6 +329,12 @@ ItemInstance& ItemSystem::make(int type, int count) {
     return state_.items.back();
 }
 
+ItemInstance* ItemSystem::golem_scroll() {
+    for (ItemInstance& it : state_.items)
+        if (it.type == kGolemScroll && it.place == ItemPlace::Hero) return &it;
+    return nullptr;
+}
+
 void ItemSystem::add_to_hero(ItemInstance& it, const std::string& hero) {
     if (stacks(it.type)) {
         for (ItemInstance& o : state_.items) {
@@ -309,6 +345,12 @@ void ItemSystem::add_to_hero(ItemInstance& it, const std::string& hero) {
             return;
         }
     }
+    if (it.type == kGolemScroll && it.place != ItemPlace::Hero)
+        if (ItemInstance* have = golem_scroll()) {
+            have->level = std::min(kMaxGolemLevel, have->level + 1);
+            it.place = ItemPlace::Gone;
+            return;
+        }
     it.place = ItemPlace::Hero;
     it.owner = hero;
     it.actor = 0;
@@ -361,6 +403,7 @@ int32_t ItemSystem::give(const std::string& hero, int type, int count, bool equi
     const int32_t uid = make(type, count).uid;
     ItemInstance* it = state_.find(uid);
     add_to_hero(*it, hero);
+    if (it->place == ItemPlace::Gone && type == kGolemScroll) return golem_scroll()->uid;
     if (equip_now) equip(hero, uid);
     return uid;
 }
@@ -418,7 +461,7 @@ bool ItemSystem::equip(const std::string& hero, int32_t uid) {
         if (off) o.equipped = false;
     }
     it->equipped = true;
-    if (slot == EquipSlot::Weapon || slot == EquipSlot::Ranged || slot == EquipSlot::Orb || slot == EquipSlot::Magic)
+    if (slot == EquipSlot::Weapon || slot == EquipSlot::Ranged || slot == EquipSlot::Orb)
         state_.active[hero] = int(slot);
     if (slot == EquipSlot::Shield) state_.active[hero] = int(EquipSlot::Weapon);
     return true;
@@ -508,6 +551,7 @@ bool ItemSystem::use(GameSession& s, int32_t hero_actor, int32_t uid) {
     if (it->type == kLycanAmulet && it->equipped) return false;  // worn by another
     if (!ready(*it)) return false;
     if (i->kind == ItemKind::Food || i->kind == ItemKind::Potion) return consume(s, *hero, *it);
+    if (it->type == kGolemScroll) return read_golem_scroll(s, *hero, *it);
     if (slot_of(it->type) == EquipSlot::Count) return false;
     if (it->owner == key && it->equipped) return unequip(uid);
     if (it->owner != key) {
@@ -1000,6 +1044,8 @@ void ItemSystem::tick(GameSession& s) {
         Actor* a = s.mutable_actor(m.handle);
         const ItemInfo* lycan = info(kLycanAmulet);
         if (a && lycan) werewolf::tick(s, *a, transformed(hero_key(*a)), lycan->raw[23]);
+        const ItemInstance* ring = a ? equipped(hero_key(*a), EquipSlot::Magic) : nullptr;
+        if (a) magic_items::wear_ring(s, *a, ring && info(ring->type) ? info(ring->type)->icon_value : 0);
     }
     if (state_.picked_up >= 0 && s.ticks() >= state_.picked_up_until) state_.picked_up = -1;
 }

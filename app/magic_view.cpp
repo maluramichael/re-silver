@@ -149,6 +149,10 @@ EffectStats MagicView::draw(Surface& s, const RoomScene& scene, const GameSessio
             const ItemInfo* w = db ? db->item(sh.item) : nullptr;
             const ShotKind* k = w && w->kind != ItemKind::Thrown ? shot_kind(w->icon_value) : nullptr;
             if (!k) continue;
+            if (k->orb >= 0) {
+                sprite(MagicSystem::missile_look(k->orb), sh.pos, g.ticks() - sh.start);
+                continue;
+            }
             const float len = std::sqrt(sh.vel.x * sh.vel.x + sh.vel.y * sh.vel.y + sh.vel.z * sh.vel.z);
             if (len < 1e-3f) continue;
             EffectLine l;

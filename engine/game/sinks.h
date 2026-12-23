@@ -113,6 +113,14 @@ public:
     virtual bool hero_transformed(const GameSession& /*s*/, const Actor& /*hero*/) const { return false; }
     // He is changing his shape right now and obeys nobody (flag 0x8000000).
     virtual bool hero_changing(const GameSession& /*s*/, const Actor& /*hero*/) const { return false; }
+    // The magic weapon in the hero's hand (items 73 to 75, hammer 100): None = he holds none, Ready = enough charge for
+    // a shot (exe 0x5113f0). shot_charge takes the charge of one shot (0x5111e0) or gives it back (0x47c3d0).
+    enum class WeaponCharge : uint8_t { None, Empty, Ready };
+    virtual WeaponCharge weapon_charge(const GameSession& /*s*/, const Actor& /*hero*/) const {
+        return WeaponCharge::None;
+    }
+    enum class ShotCharge : uint8_t { Take, GiveBack };
+    virtual void shot_charge(GameSession& /*s*/, const Actor& /*hero*/, int /*item*/, ShotCharge /*what*/) {}
     // A hero dies or loses consciousness, before his animation.
     virtual void hero_falls(GameSession& /*s*/, Actor& /*hero*/) {}
     // Nach jedem Takt (Aufheben am Ziel, Anzeigen, Figuren, die mit Gegenständen verschwinden).

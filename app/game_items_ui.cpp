@@ -79,6 +79,8 @@ void GameItemsUi::apply_options(const std::vector<std::string>& args, GameSessio
         const int v = std::atoi(args[i + 1].c_str());
         if (args[i] == "-item")
             items_.give(hero, v);
+        else if (args[i] == "-equip" && v == ItemSystem::kGolemScroll)
+            items_.use(g, p->handle, items_.give(hero, v));  // read, not worn
         else if (args[i] == "-equip")
             items_.give(hero, v, 1, true);
         else if (args[i] == "-gold")

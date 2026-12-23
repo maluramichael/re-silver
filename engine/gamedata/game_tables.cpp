@@ -246,6 +246,8 @@ void load_items(const GameData& data, GameDatabase& db) {
         }
     }
     const int32_t upgrade = ds.global("magic_upgrade_data");
+    for (int k = 0; k < 3 && ds.is_address(upgrade); ++k)
+        db.golem_levels[k] = {ds.word(upgrade, k * 4 + 1), ds.word(upgrade, k * 4 + 3)};
     for (int orb = 0; orb < 8 && size_t(orb) < db.items.size(); ++orb) {
         const ItemInfo& it = db.items[size_t(orb)];
         SpellInfo s;

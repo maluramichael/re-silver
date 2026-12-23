@@ -171,6 +171,11 @@ public:
     // Wert einer Spielvariablen *_fx_scripts -> Tabelle; false, wenn es keine ist.
     static bool fx_table_of(int32_t gamevar_value, FxTable& out);
 
+    // Charged shot of a magic weapon (combat_shots.cpp) with looks and sounds of the orb of its element.
+    static const SpriteLook& missile_look(int orb);
+    void shot_leaves(int orb, const Vec3& at);
+    void shot_lands(int orb, const Vec3& at);
+
     // Ein einmaliger Bildeffekt (Animation läuft durch und endet, Ende aus dem Animationsprogramm).
     int32_t add_sprite(const SpriteLook& look, const Vec3& pos, int32_t follow = 0, bool loop = false,
                        const std::string& source = std::string());

@@ -335,17 +335,7 @@ SceneStats RoomScene::draw(Surface& s, int scroll_x, int scroll_y, const std::ve
     Rasterizer r(fig);
     r.set_projection(proj_.focal_px * zoom, (proj_.cx - float(scroll_x)) * zoom, (proj_.cy - float(scroll_y)) * zoom,
                      kNear);
-    const Mat4 w2c = world_to_camera();
-    for (const SceneActor& a : actors) {
-        if (!a.model) continue;
-        const Mat4 a2c = w2c * actor_to_world(a.position, a.yaw_deg);
-        st.polygons += draw_model(r, *a.model, a.pose, a2c, palette_).polygons;
-        for (const SceneAttachment& at : a.attachments) {
-            if (!at.model || at.node < 0 || size_t(at.node) >= a.pose.size()) continue;
-            const Pose rest = model_rest_pose(*at.model);
-            st.polygons += draw_model(r, *at.model, rest, a2c * a.pose[size_t(at.node)] * at.offset, palette_).polygons;
-        }
-    }
+    st.polygons += draw_figures(r, actors, Layer::Solid);
 
     const std::vector<float>& depth = r.depth();
     const uint32_t* src = fig.pixels();
@@ -362,7 +352,43 @@ SceneStats RoomScene::draw(Surface& s, int scroll_x, int scroll_y, const std::ve
             }
             dst[i] = src[i];
         }
+    if (std::none_of(actors.begin(), actors.end(), [](const SceneActor& a) { return a.translucent; })) return st;
+
+    // On top the translucent ones, each pixel half and half, behind the solid figures where those are nearer.
+    Surface glass(s.width(), s.height());
+    Rasterizer g(glass);
+    g.set_projection(proj_.focal_px * zoom, (proj_.cx - float(scroll_x)) * zoom, (proj_.cy - float(scroll_y)) * zoom,
+                     kNear);
+    st.polygons += draw_figures(g, actors, Layer::Translucent);
+    for (int y = 0; y < s.height(); ++y)
+        for (int x = 0; x < s.width(); ++x) {
+            const size_t i = size_t(y) * s.width() + x;
+            const float z = g.depth()[i];
+            if (z <= 0 || z < depth[i]) continue;
+            ++st.figure_pixels;
+            if (opt.occlusion && !visible(unzoomed(x, zoom) + scroll_x, unzoomed(y, zoom) + scroll_y, 1.0f / z)) {
+                ++st.hidden_pixels;
+                continue;
+            }
+            dst[i] = ((dst[i] >> 1) & 0x7f7f7fu) + ((glass.pixels()[i] >> 1) & 0x7f7f7fu);
+        }
     return st;
+}
+
+size_t RoomScene::draw_figures(Rasterizer& r, const std::vector<SceneActor>& actors, Layer layer) const {
+    size_t polygons = 0;
+    const Mat4 w2c = world_to_camera();
+    for (const SceneActor& a : actors) {
+        if (!a.model || a.translucent != (layer == Layer::Translucent)) continue;
+        const Mat4 a2c = w2c * actor_to_world(a.position, a.yaw_deg);
+        polygons += draw_model(r, *a.model, a.pose, a2c, palette_).polygons;
+        for (const SceneAttachment& at : a.attachments) {
+            if (!at.model || at.node < 0 || size_t(at.node) >= a.pose.size()) continue;
+            const Pose rest = model_rest_pose(*at.model);
+            polygons += draw_model(r, *at.model, rest, a2c * a.pose[size_t(at.node)] * at.offset, palette_).polygons;
+        }
+    }
+    return polygons;
 }
 
 // ---------------------------------------------------------------------------------------------------------

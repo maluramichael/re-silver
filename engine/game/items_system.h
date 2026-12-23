@@ -86,6 +86,8 @@ public:
     bool hero_transformed(const GameSession& s, const Actor& hero) const override;
     bool hero_changing(const GameSession& s, const Actor& hero) const override;
     void hero_falls(GameSession& s, Actor& hero) override;
+    WeaponCharge weapon_charge(const GameSession& s, const Actor& hero) const override;
+    void shot_charge(GameSession& s, const Actor& hero, int item, ShotCharge what) override;
 
     const GameDatabase& db() const { return db_; }
     const ItemsData& data() const { return data_; }
@@ -114,7 +116,10 @@ public:
     static constexpr int kLycanAmulet = 80;
     bool transformed(const std::string& hero) const;  // wears it; hero_transformed: until he is a human again
     bool ready(const ItemInstance& it) const;         // charged enough to be put on
-    static constexpr int kRingType = 12;              // rings 76 to 78 (item type)
+    // The scroll of the golem: read, not worn (magic_items.h). A second one raises the level of the first.
+    static constexpr int kGolemScroll = 79;
+    static constexpr int kMagicWeaponType = 7;                      // 73 to 75 and the hammer 100 (item type)
+    static constexpr int kRingType = 12;                            // rings 76 to 78 (item type)
     static constexpr int kChargedSound = 0xb8, kChargedTicks = 80;  // golem or amulet full again
     static constexpr int kWolfEatsSound = 0x58;
     // Was der Held in der Hand hat: die zuletzt gezogene Waffe (Handwaffe, Fernwaffe oder Kugel), sonst die Handwaffe.
@@ -195,6 +200,8 @@ private:
     void charge_item(GameSession& s, ItemInstance& it, const ItemInfo& i);
     void add_to_hero(ItemInstance& it, const std::string& hero);
     void consume_one(ItemInstance& it);
+    bool read_golem_scroll(GameSession& s, const Actor& hero, ItemInstance& it);
+    ItemInstance* golem_scroll();  // of the party
     bool consume(GameSession& s, Actor& hero, ItemInstance& it);
     void play(GameSession& s, Actor& a, const char* anim);
     bool may_open(GameSession& s, int32_t hero_actor, int32_t chest);

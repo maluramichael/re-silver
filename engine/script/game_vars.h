@@ -48,10 +48,13 @@ public:
     // +0 Anfangszustand, +16/+20/+24 Lage als 16.16, +28 Richtung. create_char füllt sie selbst, 161 liest sie.
     static constexpr uint32_t kCreatePreset = 2;
     static constexpr uint32_t kCharacterStats = 3;
-    static constexpr uint32_t kCharacterMisc = 6;       // Wort 0 einer Truhe: Schlüssel
-    static constexpr uint32_t kObject = 7;              // die Figur selbst (belegt an der Exe, 0x4cee50)
-    static constexpr uint32_t kObjectState = 20;        // object_p + 20: Zustand (Anfangszustand von create_char)
-    static constexpr uint32_t kObjectFlags = 24;        // object_p + 24: Merker, Bit 12 = Truhe verschlossen
+    static constexpr uint32_t kCharacterMisc = 6;  // Wort 0 einer Truhe: Schlüssel
+    static constexpr uint32_t kObject = 7;         // die Figur selbst (belegt an der Exe, 0x4cee50)
+    static constexpr uint32_t kObjectState = 20;   // object_p + 20: Zustand (Anfangszustand von create_char)
+    static constexpr uint32_t kObjectFlags = 24;   // object_p + 24: Merker, Bit 12 = Truhe verschlossen
+    // Set by the rings while worn (exe 0x511870): foes do not perceive the figure; spells do no damage to it.
+    static constexpr int32_t kObjectUnseen = 0x40;
+    static constexpr int32_t kObjectSpellProof = 0x80;
     static constexpr int32_t kStateDead = 27;           // object_p + 20 einer toten Figur (0x47e490)
     static constexpr uint32_t kObjectMarks = 28;        // object_p + 28: zweite Merker
     static constexpr uint32_t kObjectLook = 0x104;      // Figurnummer, deren Aussehen die Figur trägt (141), 0 eigenes

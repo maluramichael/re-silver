@@ -78,7 +78,7 @@ Belegt an der Exe (GOG 1.23, KI-Funktion `0x457970`, 301 = `0x458990`):
 
 Vermutet oder eigene Regel: unverwundbar und unsichtbar bis zum Ende der 125 Takte (sichtbar ab 301, der Rasterer kennt keine Durchsicht); Treffer wirken auch während des Lachens; Lage der Hände 200 über und 80 neben ihm; die Werte des Dämons sind die aus `charstat.sct` (Stufe 3, WISDOM 9; ob die Exe sie beim Anlegen ändert, ist nicht geprüft), damit nimmt ein verfolgender Feuerball (Satz 46) 8 bis 10 und ein gerader (Satz 0) 4 Lebenspunkte; gerade Feuerbälle enden dort, wo David beim Abschuss stand; Aussehen von Portal und Geschossen (Feuerkugel der Magie).
 
-Nicht gebaut: die Abwehr 106 (`dbdefend`), die ein Geschoss der Art 7 im Umkreis von 600 auslöst (Art 7 verschießt der aufgeladene Eisstab, `0x481400`; diesen Angriff hat die Engine nicht), und die Dauertöne.
+Nicht gebaut: die Abwehr 106 (`dbdefend`), die ein Geschoss der Art 7 im Umkreis von 600 auslöst (Art 7 verschießt der aufgeladene Eisstab, `0x481400`; diesen Schuss hat die Engine seit SIL-5982, `docs/module-gegenstaende.md`), und die Dauertöne.
 
 Angriffsklick: schwebt das Ziel (der Boden darunter liegt mehr als 100 tiefer) und führt die gerade Linie zu keinem Platz in Reichweite, sucht `CombatSystem::approach` rundum den Platz mit dem kürzesten Weg (eigene Regel).
 

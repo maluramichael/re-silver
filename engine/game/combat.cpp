@@ -11,7 +11,9 @@
 #include "game/game_api_impl.h"
 #include "game/game_session.h"
 #include "game/generators.h"
+#include "game/items_system.h"
 #include "game/magic.h"
+#include "game/magic_items.h"
 #include "script/null_api.h"
 #include "script/vm.h"
 
@@ -261,6 +263,7 @@ void CombatSystem::equip(int32_t handle, int item) {
             f->ranged = item;
             break;
         default:
+            if (it->type == ItemSystem::kMagicWeaponType) f->weapon = item;  // the hammer 100, a story item
             break;
     }
 }
@@ -465,7 +468,7 @@ Side CombatSystem::side(int32_t handle) const {
     const int32_t t = f ? f->type : 0;
     if (t) {
         if (t & kTypeFoe) return Side::Foe;
-        if (t & kTypeHero) return Side::Hero;
+        if ((t & kTypeHero) || is_golem(handle)) return Side::Hero;
         return Side::Neutral;
     }
     if (a->hero) return Side::Hero;
@@ -534,6 +537,7 @@ int32_t CombatSystem::nearest_hostile(int32_t from, float max_dist, float cone_d
     for (const auto& kv : fighters_) {
         const Actor* t = actor(kv.first);
         if (!t || t->dead || t->gone || !hostile(from, kv.first) || s_->hidden(kv.first) || lying(kv.first)) continue;
+        if (magic_items::unseen(*s_, kv.first)) continue;
         if (active_only && !kv.second.ai && !kv.second.forced && !kv.second.alarmed) continue;
         const float d = dist_xz(a->position, t->position) - body_radius(&kv.second);
         if (d > best_d) continue;
@@ -717,7 +721,9 @@ bool CombatSystem::start_attack(Fighter& f, Actor& a, int32_t code, int32_t targ
 }
 
 bool CombatSystem::start_ranged(Fighter& f, Actor& a, int32_t target) {
-    if (a.dead || !a.set || f.ranged < 0 || s_->held(a)) return false;
+    if (a.dead || !a.set || s_->held(a)) return false;
+    if (weapon_charge(a) == ItemSink::WeaponCharge::Ready) return start_charged(f, a, target);
+    if (f.ranged < 0) return false;
     // Ein Schuss kostet Munition der Gruppe (Karte 3294); leer: der Held wechselt die Fernwaffe, der Schuss fällt aus.
     if (a.hero && s_->sinks_.items && !s_->sinks_.items->consume_shot(*s_, a, f.ranged)) {
         log_line("Kampf: %s hat keine Munition für Gegenstand %d", a.id.c_str(), f.ranged);
@@ -805,6 +811,11 @@ void CombatSystem::attack_at(int32_t attacker, int32_t target, int action, const
             if (f->shield >= 0) raise_shield(*f, *a, kShieldHoldTicks);
             return;
         case Command::Action::Ranged:
+            // An empty magic weapon still strikes (0x499600 falls back to the blow).
+            if (!can_shoot(attacker) && weapon_charge(*a) == ItemSink::WeaponCharge::Empty) {
+                attack_at(attacker, target, int(Command::Action::Slash), point);
+                return;
+            }
             // Schuss auf einen Punkt (Klickfläche): das Geschoss zielt dorthin.
             if (start_ranged(*f, *a, target) && has_point) {
                 f->has_aim = true;
@@ -950,6 +961,10 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
     if (va.dead || va.gone || va.handle == boss_.handle || demon_untouchable(va.handle) || teleporting(v) ||
         frozen(v) || plague_untouchable(va.handle) || lying(va.handle) || firel_untouchable(va.handle))
         return r;
+    if (is_golem(va.handle)) {
+        r.valid = true;
+        return r;
+    }
     if (va.handle == apoc_.handle) apoc_.hit = true;  // bricht den laufenden Angriff ab
     if (va.handle == dragade_.handle) dragade_.hit = true;
     r.valid = true;
@@ -993,7 +1008,7 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
         va.handle != drake_.handle && va.handle != apoc_.handle && !plague_busy(va.handle) && !shaman_busy(va.handle) &&
         !tarra_busy(va.handle) && va.handle != firel_.handle && va.handle != impboss_.handle && v.enemy_type != 212)
         v.ai = true;
-    if (v.ai && !v.forced && !v.target && aa) v.target = source;
+    if (v.ai && !v.forced && !v.target && aa && !magic_items::unseen(*s_, source)) v.target = source;
     if (spare && !s_->foes().empty()) {
         knock_out(v, va);
         return r;
@@ -1033,6 +1048,11 @@ DamageResult CombatSystem::take_damage(int32_t target, const DamageInfo& d) {
     Fighter* v = get(target);
     Actor* va = actor(target);
     if (!s_ || !v || !va) return DamageResult();
+    if (d.kind == DamageKind::Magic && magic_items::spell_proof(*s_, target)) {
+        DamageResult none;
+        none.valid = !va->dead;
+        return none;
+    }
     // Zauber und Pfeile spielen die Trefferanimation wie ein Hieb; Schaden aus Skripten (Fallen) ebenso.
     return book_damage(*v, *va, d.source, d.amount, 0, true, d.element);
 }
@@ -1171,6 +1191,9 @@ void CombatSystem::tick() {
         // Eine Skriptanimation (play_char_anim) oder ein Gehbefehl hat die Kampfanimation ersetzt.
         if (f.phase != Phase::Idle && f.phase != Phase::Shield && !a->one_shot && elapsed < f.phase_frames)
             f.phase = Phase::Idle;
+        charged_tick(f, *a);
+        if (is_golem(a->handle)) golem_tick(f, *a);
+        if (a->dead) continue;
         parry_tick(f, *a);
         elapsed = now - f.phase_start;  // a parry may have begun
         switch (f.phase) {

@@ -31,6 +31,7 @@
 #include "game/items_system.h"
 #include "game/magic.h"
 #include "game/magic_input.h"
+#include "game/magic_items.h"
 #include "game/savegame.h"
 #include "game/story.h"
 #include "game/wide_camera.h"
@@ -119,6 +120,7 @@ public:
             sa.position = a.position;
             sa.yaw_deg = a.yaw;
             sa.ring_color = party_ring(g, a.handle);
+            sa.translucent = game::magic_items::unseen(g, a.handle);
             const Animation* an = a.anim.empty() ? nullptr : anim(a.anim);
             if (an && !an->other_layout) {
                 std::vector<AnimSample> samples = sample_animation(*an, m->nodes.size(), a.frame);

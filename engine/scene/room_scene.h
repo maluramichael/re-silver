@@ -1,4 +1,5 @@
 #pragma once
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -39,6 +40,7 @@ struct SceneActor {
     // Auswahlring auf dem Boden (Gruppenfiguren, Karte #3561): Farbe 0xRRGGBB, 0 = keiner. Der Ring ist um ein Fünftel
     // weiter als der Schatten. Farben und Maße nach der Beschreibung des Originalbilds, vermutet.
     uint32_t ring_color = 0;
+    bool translucent = false;  // half of the background shows through (hero with the ring of item 76)
 };
 
 // Schatten aus sprites/shadow.spr: ein Bild 256 x 128 (Art "roh") mit 8 runden Flecken zu 64 x 64. Die Werte sind
@@ -69,6 +71,8 @@ struct SceneStats {
     size_t hidden_pixels = 0;  // davon vom Hintergrund verdeckt
     size_t shadow_pixels = 0;  // abgedunkelte Hintergrundpixel
 };
+
+class Rasterizer;
 
 class RoomScene {
 public:
@@ -115,6 +119,9 @@ public:
                     const SceneOptions& opt = SceneOptions(), float zoom = 1.0f) const;
 
 private:
+    // Figures with `translucent` as given into r.
+    enum class Layer : uint8_t { Solid, Translucent };
+    size_t draw_figures(Rasterizer& r, const std::vector<SceneActor>& actors, Layer layer) const;
     // Ausschnitt und Vergrößerung des Bilds, auf das gezeichnet wird.
     struct GroundView {
         int scroll_x = 0, scroll_y = 0, width = 0, height = 0;

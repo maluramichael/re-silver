@@ -77,7 +77,7 @@ bool CombatSystem::can_react(const Fighter& f, const Actor& a) const {
     if (a.dead || a.gone || !a.set || a.pending_exit >= 0 || f.halted) return false;
     if (f.phase != Phase::Idle && f.phase != Phase::Hit) return false;
     if (f.phase == Phase::Idle && a.one_shot) return false;
-    return !frozen(f) && !lying(a.handle) && f.tele_state < 6 && !own_ai(f);
+    return !is_golem(a.handle) && !frozen(f) && !lying(a.handle) && f.tele_state < 6 && !own_ai(f);
 }
 
 // The d100 of one victim: true when it reacts.

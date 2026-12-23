@@ -179,7 +179,7 @@ Das Original ist nicht belegbar: das Handbuch beschreibt nur die Bedienung, die 
 | Ausweichen | kein Schaden während der Ausweichanimation | Handbuch S. 7, eigene Regel |
 | Magie | erholt sich mit 0,5 + 0,02 x WISDOM Punkten/s (David 1,0) | Handbuch S. 13 "slowly recharges", Zahlen eigene Regel |
 | Lebenspunkte | keine Erholung von selbst; Nahrung und Heiltrank heilen Wort 20 | Handbuch S. 11, 16 |
-| Spezial, magische Gegenstände | voll aufgeladen nach 30 und 20 s | Handbuch S. 8, 11, Zahlen eigene Regel |
+| Spezial | voll aufgeladen nach 30 s | Handbuch S. 8, 11, Zahlen eigene Regel |
 | Kugelstufe | Stufe 2 nach 20, Stufe 3 nach 60 Einsätzen | Handbuch S. 13, Zahlen eigene Regel |
 | Erfahrung, Aufstieg | 10 x Gegnerstufe je Sieg, Stufe n ab 100 x (n - 1) x n; je Stufe +2 auf alle Werte, HP + CONSTITUTION / 4, Magie + WISDOM / 5 | eigene Regel, siehe unten |
 

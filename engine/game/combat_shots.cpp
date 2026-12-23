@@ -5,6 +5,8 @@
 
 #include "game/combat.h"
 #include "game/game_session.h"
+#include "game/magic.h"
+#include "game/magic_items.h"
 
 namespace silver::game {
 
@@ -23,8 +25,12 @@ constexpr ShotKind kShotKinds[] = {
     {42, 29, 40, 20, 40, 1, true, true, true},           // Bomben
     {44, 5, 80, 60, 35, 1, true, false, true},           // Feuerbogen
     {46, 31, 40, 45, 38, 0x200000, false, true, true},   // Glaive
-    {65536, 44, 40, 30, 44, 1, false, true, false},      // Mondmine
-    {196608, 46, 40, 30, 68, 1, true, true, false},      // Zahn (fdeath)
+    // Charged shots (0x481400): straight ice from 73 and the hammer 100, homing fire from 74, homing lightning from 75.
+    {48, 7, 40, 35, 39, 2, false, true, false, 1, false},
+    {50, 8, 40, 25, 65, 1, false, true, false, 0, true},
+    {52, 9, 40, 30, 66, 8, false, true, false, 3, true},
+    {65536, 44, 40, 30, 44, 1, false, true, false},  // Mondmine
+    {196608, 46, 40, 30, 68, 1, true, true, false},  // Zahn (fdeath)
 };
 
 // Gravitation je Takt (0x4770e0, Bahn 1) und der halbe Schritt beim Abschuss (0x475eb0).
@@ -70,14 +76,17 @@ float CombatSystem::body_height_of(int32_t handle) const {
 }
 
 void CombatSystem::release_shot(Fighter& f, Actor& a) {
-    const ItemInfo* w = db_ && f.ranged >= 0 ? db_->item(f.ranged) : nullptr;
+    const int item = f.charged >= 0 ? f.charged : f.ranged;
+    f.charged = -1;
+    const ItemInfo* w = db_ && item >= 0 ? db_->item(item) : nullptr;
     const ShotKind* k = w ? shot_kind(w->icon_value) : nullptr;
     if (!k) return;
     Shot s;
     s.handle = next_shot_++;
     s.shooter = a.handle;
     s.forced = f.forced;
-    s.item = f.ranged;
+    s.item = item;
+    s.target = k->homing && !f.has_aim ? f.victim : 0;
     s.foe = list_of(a.handle) == 'f';
     s.stats = stats(a);
     s.start = s_->tick_;
@@ -93,6 +102,7 @@ void CombatSystem::release_shot(Fighter& f, Actor& a) {
         }
     }
     s.vel = shot_velocity(*k, s.pos, aim);
+    if (k->orb >= 0) s_->magic().shot_leaves(k->orb, s.pos);
     shots_.push_back(s);
 }
 
@@ -129,13 +139,17 @@ void CombatSystem::shot_hits(const Shot& s, const ShotKind& k, int32_t target) {
     const int base_ranged =
         shooter && shooter->info && shooter->info->has_stats ? shooter->info->stats.ranged : s.stats.ranged;
     int damage = size_t(k.record) < db_->damage_table.size()
-                     ? rules::shot_damage(db_->damage_table[size_t(k.record)], false, s.stats, s.foe, roll(),
+                     ? rules::shot_damage(db_->damage_table[size_t(k.record)], k.orb >= 0, s.stats, s.foe, roll(),
                                           base_ranged, w ? w->value_b : 0)
                      : 0;
+    if (k.orb >= 0) {
+        s_->magic().shot_lands(k.orb, s.pos);
+        if (magic_items::spell_proof(*s_, target)) return;
+    }
     const bool no_record = damage <= 0;  // Mondmine, Zahn: eigene Regel, mit Rüstung (rules.h)
     if (no_record) damage = rules::ranged_damage(s.stats, 6, roll());
     apply_hit(*v, *va, s.shooter, from, damage, 0, k.stagger, no_record, k.element, k.physical);
-    play("arrflesh", *va);
+    if (k.orb < 0) play("arrflesh", *va);
 }
 
 void CombatSystem::shots_tick() {
@@ -148,13 +162,17 @@ void CombatSystem::shots_tick() {
         if (!k) continue;
         const Vec3 before = s.pos;
         if (k->arc) s.vel.y -= kArcGravity;
+        home_shot(s, *k);
         s.pos = s.pos + s.vel;
         if (const int32_t t = shot_target(s, *k, before)) {
             shot_hits(s, *k, t);
             continue;
         }
         const Vec3 half = unit(s.vel) * (k->length * 0.5f);
-        if (s_->strike_along(before - half, s.pos + half)) continue;  // endet an der ersten Fläche
+        if (s_->strike_along(before - half, s.pos + half)) {  // endet an der ersten Fläche
+            if (k->orb >= 0) s_->magic().shot_lands(k->orb, before);
+            continue;
+        }
         const bool outside = s.pos.x < g.min[0] - kOutside || s.pos.x > g.max[0] + kOutside ||
                              s.pos.y < g.min[1] - kOutside || s.pos.z < g.min[2] - kOutside ||
                              s.pos.z > g.max[2] + kOutside;

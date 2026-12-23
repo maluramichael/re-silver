@@ -123,6 +123,8 @@ Belegt an der Exe (GOG 1.23):
 
 Vermutet, vereinfacht oder eigene Regel: Abschuss auf zwei Dritteln der Körperhöhe (die Exe nimmt den Knoten der Waffe), Rumpfziel auf halber Höhe; unter mehreren Flächen zählt die nächste (die Exe nimmt die erste aus ihrem Suchraster); Geschosse bleiben nicht stecken und prallen nicht ab; Bomben, Mondmine und Zahn ohne Explosion, die Glaive kehrt nicht zurück; Ausweichen und Schild wie bei Hieben; Pfeile als Strich gezeichnet.
 
+Charged shots of the magic weapons (kinds 7 to 9): `docs/module-gegenstaende.md`, "Charged shots".
+
 ### Schaden von Geschossen und Zaubern
 
 `rules::shot_damage` und `rules::area_damage`, Test `gamedata_damage_formula`.
@@ -268,7 +270,7 @@ Spielstand Version 5 (`engine/game/savegame.cpp`, `engine/game/combat_state.cpp`
 - Abschnitt Kampf (eigene Fassung 1): Zufall `rng_`, `party_dead_`, je Kämpfer `handle`, `enemy_type`, `prefix`, `ai_level`, `type`, `ai`, `alarmed`, `forced`, `target`, `weapon`, `shield`, `ranged`, `hp_seen`, `phase`, `phase_start`, `phase_frames`, `code`, `kind`, `hit_frame`, `hit_done`, `reach`, `arc_min`, `arc_max`, `victim`, `shield_until`, `next_think`, `cooldown_until`, `repath_at`, `retreat_until`, `dead_at`, `pending_action`, `pending_target`, `pending_until`, `hits_taken`, `hits_dealt`.
 - Kampffassung 8 (Karte #3550): Zielpunkt laufender Schüsse (`has_aim`, `aim`) und die fliegenden Geschosse; ältere Fassungen bleiben lesbar.
 - Nicht gespeichert: `Fighter::info` (aus der Figur bzw. dem Gegnertyp neu), `events_` (Protokoll für Tests und Darstellung, wirkt nicht auf den Ablauf), `default_weapons_` (Zwischenspeicher), die Rückrufe, `always_hit_` (Prüfhilfe). Die Objektfelder `character_stats_p` und `character_combat_p` stecken in den Spielvariablen.
-- Kampffassungen 13 bis 16 (Karte #3583): Zustand von fplguebos, Schamane, Rattengott oder Tarasque und Feuerboss, 18 (Karte #3815): fyimpboss; die Tode liegender Golems und der Merker "liegt" stehen in den Spielvariablen.
+- Kampffassungen 13 bis 16 (Karte #3583): Zustand von fplguebos, Schamane, Rattengott oder Tarasque und Feuerboss, 18 (Karte #3815): fyimpboss; 21 (SIL-5982): magic weapon of a shot still in the hand and the target of homing shots; die Tode liegender Golems und der Merker "liegt" stehen in den Spielvariablen.
 - Ältere Stände (bis Version 4) bleiben lesbar: die Kämpfer werden aus den Figuren neu angelegt (Gegnertyp über die Kennung aus `chartemp.sct`), Lebenspunkte bleiben.
 
 Belegt im Test `savegame_combat_midfight`: in gno/boilarea zwei Grunts mit KI, David schlägt zu; gespeichert in Takt 42, während ein Hieb läuft und ein Grunt verletzt ist; in eine andere Session geladen ist der Zustand gleich, und 600 Takte mit denselben Befehlen bleiben in jedem Takt gleich (beide Grunts gefallen, gleiche Lebenspunkte, gleiche Trefferzähler). `savegame_exact` und `savegame_magic_in_flight` laufen mit Version 5.

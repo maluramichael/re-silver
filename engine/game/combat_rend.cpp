@@ -494,6 +494,7 @@ void CombatSystem::charge_hits(const Actor& boss, float radius) {
         for (int level = 1; level < stat(*h, 4); ++level) base += base * 0.2f;
         DamageInfo d;
         d.source = boss.handle;
+        d.kind = DamageKind::Melee;  // the ram, not a spell
         d.amount = int(std::lround(float(1 + int(roll() * std::max(1, int(base * 0.4f)))) + base * 0.8f));
         take_damage(handle, d);
         const AnimEntry* e = move_entry(*v, kAnimKnockDown);

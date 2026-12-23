@@ -110,7 +110,7 @@ bool ClassicInput::update_combat(const InputFrame& in, const GameSession& s, std
         if (!target) c.has_point = floor_point(c.target);
         out.push_back(c);
     };
-    const bool ranged = cs && hero && cs->fighter(hero->handle) && cs->fighter(hero->handle)->ranged >= 0;
+    const bool ranged = cs && hero && cs->can_shoot(hero->handle);
 
     // Linke Taste
     if (u.left_pressed && combat_key) {

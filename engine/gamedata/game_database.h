@@ -288,6 +288,12 @@ struct ItemInfo {
 // ---------------------------------------------------------------------------------------------------------------
 // Zauber (die acht Kugeln, Gegenstände 0 bis 7)
 
+// A level of the golem scroll (item 79), magic_upgrade_data words 1 and 3 (exe 0x4f5960, 0x50fca0).
+struct GolemLevel {
+    int seconds = 0;  // it stays 60 ticks for each
+    int level = 0;    // level of the golem
+};
+
 struct SpellInfo {
     int orb = -1;  // 0 Feuer, 1 Eis, 2 Leben, 3 Blitz, 4 Erde, 5 Säure, 6 Zeit, 7 Licht (Reihenfolge
                    // der item_table und Texte aus global.eng, belegt)
@@ -371,6 +377,7 @@ struct GameDatabase {
     std::vector<CharacterInfo> characters;  // je Ordner unter chars/ mit Modell oder Skript, sortiert
     std::vector<ItemInfo> items;
     std::vector<SpellInfo> spells;
+    GolemLevel golem_levels[3];
     std::vector<EnemyType> enemies;
     std::vector<CampSpot> camp_spots;                    // Plätze der Gefährten im Rebellenlager
     std::vector<std::string> move_slot_names;            // gen_anim.sct, 165 Plätze

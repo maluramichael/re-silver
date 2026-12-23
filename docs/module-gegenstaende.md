@@ -72,7 +72,7 @@ David beginnt mit leerem Rucksack. Kurzschwert (16) und Holzschild (48) liegen i
 Plätze nach der Kategorie (Wort 0 hohes Halbwort): 2 Kugel, 3 Fernwaffe, 4 magischer Gegenstand, 6 Schild, 7 Handwaffe, 8 Spezial; Phiolen als Fernwaffe (Handbuch S. 16: ausrüsten und werfen), Gegnerwaffen (Art 1 ohne Kategorie 7) als Handwaffe. Je Platz eins.
 
 - Handbuch S. 11: Schilde nicht zusammen mit Fernwaffen oder Kugeln (beide Hände). Umgesetzt: Fernwaffe, Kugel oder beidhändige Waffe (Wort 5 = 2, Doppelschwerter; vermutet) legen den Schild ab und umgekehrt (Test `items_equip`).
-- In der Hand ist die zuletzt gezogene Waffe (Handwaffe, Fernwaffe, Kugel, magischer Gegenstand); Tasten 7, 8, 9 wählen die letzte Waffe, Magie, Fernwaffe (Handbuch S. 14, Deutung als "in die Hand nehmen" eigene Wahl).
+- In der Hand ist die zuletzt gezogene Waffe (Handwaffe, Fernwaffe, Kugel; magische Waffen sind Handwaffen); Tasten 7, 8, 9 wählen die letzte Waffe, Magie, Fernwaffe (Handbuch S. 14, Deutung als "in die Hand nehmen" eigene Wahl).
 - Benutzen (Kreismenü, Inventar, Skript 229): Nahrung essen, Trank trinken, sonst ausrüsten oder, wenn schon ausgerüstet, ablegen. Gehört das Stück einem anderen Helden, wechselt es zum Benutzer (Tausch; Kugeln gibt es nur einmal, Handbuch S. 11). Im Inventar gibt Ziehen auf ein Porträt den Gegenstand ab, Ziehen nach oben über die Spalten hinaus legt ihn vor dem Helden ab.
 - Nahrung und Heiltrank heilen Wort 20 (`rules::heal_amount`, vermutet, `docs/module-spieldaten.md`), höchstens bis zum Maximum; Magietrank (33) füllt Wort 20 Magiepunkte (eigene Regel nach dem Namen); Stärke-, Schutz- und Unverwundbarkeitstrank laufen Wort 21 Takte als Wirkung (`ItemsState::effects`, vermutet; was sie bewirken, setzt der Kampf um); die blaue Kugel (83) füllt beim Aufheben Wort 20 Magie (Handbuch S. 13). Animationen: `eat`, `drink`, beim Aufheben `duck` (gen_anim Platz 33; eine eigene Aufheben-Animation gibt es nicht, `docs/module-spieldaten.md`; vermutet).
 - Ladung: magische Gegenstände (73 bis 80 und der Hammer 100) nach ihrem Satz in den Spieldaten (Abschnitt "Charge of the magic items"), Spezialangriffe in 30 s (`rules.h`, eigene Regel; ihre Sätze in den Spieldaten nennen 80 bis 400 s).
@@ -83,8 +83,8 @@ Word 16 of the `item_table` points to {float, float, flags}. On loading (`0x4cdf
 
 | Item | Full after (ticks) | Empty after (ticks worn) | Flags |
 |---|---|---|---|
-| 73 ice wand | 3900 | | `0x8080` |
-| 74 fire sword, 75 lightning staff, 100 hammer | 4800 | | `0x8080` |
+| 73 ice wand | 3900 | (shot) | `0x8080` |
+| 74 fire sword, 75 lightning staff, 100 hammer | 4800 | (shot) | `0x8080` |
 | 76 and 78 rings | 10800 | 2500 | `0x8080` |
 | 77 ring of sight | 3600 | 5000 | `0x8080` |
 | 79 golem scroll | 18000 | at once | `0x8480` |
@@ -92,8 +92,48 @@ Word 16 of the `item_table` points to {float, float, flags}. On loading (`0x4cdf
 
 - Flag `0x8000`: the item has a charge of its own. Flag `0x400`: usable only when full (`0x4f2070`); when it is full again the sound 0xb8 plays and its picture appears at the top right for 80 ticks.
 - Only rings (type 12) and items with `0x400` drain while worn. An empty ring comes off (`0x512e90`), it can be put on again with any charge.
-- Magic weapons lose charge only with a charged shot, which the engine does not have yet.
+- Magic weapons lose charge only with a charged shot, see below.
 - Own rule: the charge is kept in whole percent.
+
+### Charged shots (items 73, 74, 75 and hammer 100)
+
+Items of type 7 lie in the weapon hand, a ring can be worn beside them. Code `engine/game/combat_charged.cpp` and `combat_shots.cpp`, tests `magic_items_charged_shot`, `magic_items_empty_weapon_strikes`, `magic_items_interrupted_shot`.
+
+Proven in the exe (GOG 1.23):
+
+- A ranged attack (`0x499600`, `0x484f50`) takes the charge of one shot (`0x5111e0`): 25 percent, hammer 10. With less he strikes with the weapon.
+- The hero plays slot 96 of the movement table (fcast). If he is interrupted before the shot leaves, the charge comes back (`0x47c3d0`).
+- Kinds (`0x481400`), all with flag 31, so the damage formula of spells (WISDOM) applies:
+
+| Weapon | Kind | Speed | Record in `damage.sct` | Element | Path |
+|---|---|---|---|---|---|
+| 73 ice wand, 100 hammer | 7 | 35 | 39 | 2 | straight |
+| 74 fire sword | 8 | 25 | 65 | 1 | homing |
+| 75 lightning staff | 9 | 30 | 66 | 8 | homing |
+
+- Homing (`0x475b10`): 9 ticks straight, then each tick the direction turns by 0.07 of the way to the target. It ends for good once the target is dead, unseen (item 76) or behind the shot.
+
+Own rules: the shot leaves at frame 12, word 2 of the slot (its meaning is assumed); the hero turns at once (the turning shots, slots 92 to 95, are not built); with an empty weapon and a bow the bow is used; looks and sounds are those of the orb of the element.
+
+### Rings (items 76 and 78)
+
+Code `engine/game/magic_items.cpp`, tests `magic_items_ring_unseen` and `magic_items_ring_against_spells`. Proven in the exe (`0x511870`), bits in object + 0x18:
+
+- **76** (`0x40`): foes do not perceive the wearer. Putting it on makes everybody lose him as a target and ends his own attack (`0x487b50`); the search for targets (`0x468fd0`) and homing shots pass him over. He is drawn translucent (`0x48f780`), the player still sees him.
+- **78** (`0x80`): spells and shots with flag 31 do him no damage (`0x48b590`), blows and arrows do.
+
+Own rules: translucent means half and half and at once (the original fades from the feet up). Not built: voices 0x6e and 0x6f, the coloured flash of ring 78 and its glow. The bosses with an AI of their own still see the wearer of ring 76.
+
+### Golem scroll (item 79)
+
+Tests `magic_items_golem`, `magic_items_golem_levels`, `magic_items_in_savegame`. Proven in the exe (`0x50fca0`):
+
+- The scroll is read, not worn, only with a full charge, and uses all of it. An earlier golem goes.
+- `nsumgol` (type 213 of `chartemp.sct`) appears beside the hero in smoke. It fights the foes, they go for it, nothing hurts it (type bits `0x2400000`) and it does not parry.
+- Its level is 6, 8 or 10 and it stays 50, 66 or 80 times 60 ticks (`magic_upgrade_data`, words 3 and 1), then it dies (`0x5133a0`). It also dies when no hero is on his feet.
+- A second scroll raises the level of the first (`0x4f5960`), up to III.
+
+Assumed: it stays behind when the party leaves the room. Not built: voice 3.
 
 ### Amulet LYCAN (item 80)
 

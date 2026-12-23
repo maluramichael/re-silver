@@ -66,6 +66,8 @@ constexpr int32_t kTypeHero = 4;
 constexpr int32_t kTypeFoe = 8;
 constexpr int32_t kTypeNeutral = 131072;
 constexpr int32_t kTypeSparring = 0x04000000;
+// The golem of the scroll: a neutral whom foes perceive (0x2000000) and who loses no life (0x400000).
+constexpr int32_t kTypeGolem = 0x02400000;
 
 enum class Phase : uint8_t { Idle, Attack, Ranged, Dodge, Shield, Hit, Dying, Dead, Parry };
 
@@ -92,6 +94,7 @@ struct Fighter {
     int phase_frames = 0;  // Länge der Kampfanimation in Takten
     int32_t code = 0;      // Angriffscode des laufenden Angriffs
     rules::AttackKind kind = rules::AttackKind::Quick;
+    int charged = -1;   // magic weapon whose charge the present shot has taken, until it leaves the hand
     int hit_frame = 0;  // Bild des Treffers (Wort 5 des Angriffssatzes)
     bool hit_done = false;
     // Parry roll (combat_parry.cpp). Of the swing: word 3 of its attack record and the victims already asked. Of the
@@ -131,15 +134,17 @@ struct Fighter {
 
 // Geschossart einer Fernwaffe, Werte der Exe (combat_shots.cpp).
 struct ShotKind {
-    int32_t code;      // Wort 13 der item_table
-    int kind;          // Geschossart der Exe
-    float length;      // Länge des Geschosses
-    float speed;       // Weg je Takt beim Abschuss
-    int record;        // Satz in damage.sct
-    uint32_t element;  // +0x40 der Geschossart
-    bool arc;          // Bogenbahn mit Gravitation, sonst gerade
-    bool stagger;      // der Getroffene zuckt (Tabelle 0x6ba890)
-    bool physical;     // Merker 31 (+0x44) fehlt: gedämpft schon durch eine Maske in 0xff00
+    int32_t code = 0;       // Wort 13 der item_table
+    int kind = 0;           // Geschossart der Exe
+    float length = 0;       // Länge des Geschosses
+    float speed = 0;        // Weg je Takt beim Abschuss
+    int record = 0;         // Satz in damage.sct
+    uint32_t element = 0;   // +0x40 der Geschossart
+    bool arc = false;       // Bogenbahn mit Gravitation, sonst gerade
+    bool stagger = false;   // der Getroffene zuckt (Tabelle 0x6ba890)
+    bool physical = false;  // Merker 31 (+0x44) fehlt: gedämpft schon durch eine Maske in 0xff00
+    int orb = -1;           // charged shot of a magic weapon: flag 31, damage and looks of this orb's element
+    bool homing = false;    // path 2: turns towards the target
 };
 const ShotKind* shot_kind(int32_t weapon_code);  // nullptr: kein Geschoss
 Vec3 shot_velocity(const ShotKind& k, const Vec3& from, const Vec3& to);
@@ -147,6 +152,7 @@ Vec3 shot_velocity(const ShotKind& k, const Vec3& from, const Vec3& to);
 // Ein fliegender Pfeil oder eine Wurfwaffe.
 struct Shot {
     int32_t handle = 0, shooter = 0;
+    int32_t target = 0;  // homing shots, 0: straight on
     int32_t forced = 0;  // char_attack-Ziel des Schützen beim Abschuss: wird auch getroffen
     int item = -1;       // Fernwaffe (Geschossart, Modell)
     bool foe = false;    // Schütze in der Gegnerliste
@@ -211,6 +217,18 @@ public:
     bool party_dead() const { return party_dead_; }
     // Bewusstlos (Held oder Neutraler, liegt mit 1 Lebenspunkt): kein Ziel, keine Befehle.
     bool downed(int32_t handle) const;
+    // Bow, throwing weapon or a magic weapon with enough charge (combat_charged.cpp).
+    bool can_shoot(int32_t handle) const;
+    // All who aim at the figure lose it (ring 76).
+    void lose_sight(int32_t handle);
+    bool is_golem(int32_t handle) const;
+    struct GolemCall {
+        int32_t enemy_type = 0;
+        Vec3 pos;
+        float yaw = 0;
+        int level = 0, ticks = 0;  // it stays that long
+    };
+    int32_t spawn_golem(const GolemCall& call);
     void set_level(int32_t handle, int level);
     // Nächster Gegner von `from` innerhalb `max_dist`, im Kegel ±cone_deg um die Blickrichtung (0 = ohne Kegel).
     // active_only: nur Gegner, die selbst handeln (KI an, char_attack oder bemerkt); angehaltene (fn_1, freeze_enemy)
@@ -310,6 +328,12 @@ private:
                    bool animate = true, bool armoured = true, uint32_t element = 0, bool physical = false);
     // Geschosse (combat_shots.cpp)
     void release_shot(Fighter& f, Actor& a);
+    // Charged shots and golem (combat_charged.cpp)
+    ItemSink::WeaponCharge weapon_charge(const Actor& a) const;
+    bool start_charged(Fighter& f, Actor& a, int32_t target);
+    void charged_tick(Fighter& f, const Actor& a);
+    void home_shot(Shot& s, const ShotKind& k) const;
+    void golem_tick(Fighter& f, Actor& a);
     void shots_tick();
     int32_t shot_target(const Shot& s, const ShotKind& k, const Vec3& before) const;
     void shot_hits(const Shot& s, const ShotKind& k, int32_t target);

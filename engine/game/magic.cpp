@@ -10,6 +10,7 @@
 #include "game/damage.h"
 #include "game/game_api_impl.h"
 #include "game/game_session.h"
+#include "game/magic_items.h"
 #include "gamedata/game_database.h"
 #include "gamedata/rules.h"
 #include "script/game_vars.h"
@@ -526,6 +527,19 @@ void MagicSystem::slow(int32_t target, int level) {
     events_.push_back(e);
 }
 
+const SpriteLook& MagicSystem::missile_look(int orb) {
+    return visual(orb).missile;
+}
+
+void MagicSystem::shot_leaves(int orb, const Vec3& at) {
+    play_sound(visual(orb).cast_sound, at);
+}
+
+void MagicSystem::shot_lands(int orb, const Vec3& at) {
+    add_sprite(visual(orb).impact, at, 0, false, std::string(orb_name(orb)) + " shot lands");
+    play_sound(visual(orb).hit_sound, at);
+}
+
 void MagicSystem::hit(const Projectile& p, const Vec3& at) {
     const OrbVisual& v = visual(p.orb);
     if (p.orb != 2) add_sprite(v.impact, at, 0, false, std::string(orb_name(p.orb)) + " Einschlag");
@@ -820,7 +834,7 @@ void MagicSystem::enemy_casting() {
         float bd = kEnemyCastRange;
         for (const PartyMember& m : s_.party_) {
             const Actor* h = s_.actor(m.handle);
-            if (!h || h->hp <= 0) continue;
+            if (!h || h->hp <= 0 || magic_items::unseen(s_, m.handle)) continue;
             const float d = dist_xz(h->position, a.position);
             if (d < bd) bd = d, best = h->handle;
         }
@@ -919,7 +933,9 @@ void MagicSystem::tick() {
         bool alive = false;
         if (p.target) {
             const Vec3 d = actor_point(p.target, kChestHeight, alive);
-            if (alive && !defeated(p.target))
+            const Actor* c = s_.actor(p.caster);
+            const bool lost = c && c->enemy && magic_items::unseen(s_, p.target);  // 0x475b10
+            if (alive && !lost && !defeated(p.target))
                 p.dest = d;
             else if (p.target != p.caster)
                 p.target = 0;  // Ziel weg: fliegt zum letzten Punkt

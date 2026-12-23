@@ -82,7 +82,8 @@ int pie_category_of(const ItemSystem& items, int type) {
     if (!i || !i->icon.sheet.size()) return -1;
     if (type == ItemSystem::kGold || type == ItemSystem::kQuiver || type == ItemSystem::kFireQuiver) return -1;
     if (type == ItemSystem::kLycanAmulet) return int(ui::PieCategory::MagicItems);  // the only one of type 16
-    if (i->kind == ItemKind::Story) return int(ui::PieCategory::Backpack);          // auch wenn in die Hand nehmbar
+    if (i->category == 4) return int(ui::PieCategory::MagicItems);  // also the magic weapons and the golem scroll
+    if (i->kind == ItemKind::Story) return int(ui::PieCategory::Backpack);  // auch wenn in die Hand nehmbar
     switch (items.slot_of(type)) {
         case EquipSlot::Weapon:
             return int(ui::PieCategory::HandWeapons);
@@ -164,7 +165,7 @@ void fill_item_view(const GameSession& s, const ItemSystem& items, int current, 
         }
         // Exe 0x4f28a0: Bild 0x2e hat keine Schusszahl
         v.shows_shots = i->icon_value != 0x2e && !last_orb && (i->type == 2 || i->type == 11 || i->type == 6);
-        if (slot == EquipSlot::Magic || slot == EquipSlot::Special)
+        if (slot == EquipSlot::Special || (i->charge_flags & ItemInfo::kChargeKept))
             v.charge = std::max(0, std::min(100, g.rep->charge));
         if (slot == EquipSlot::Shield && i->value_a > 0) {
             const int str = g.rep->strength < 0 ? i->value_a : g.rep->strength;

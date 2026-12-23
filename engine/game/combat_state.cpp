@@ -15,7 +15,7 @@ namespace {
 
 // 2: zweites Leben, 3: angehaltene Gegner (201), 4: Feuerdämon bleibt am Platz, 5: Liste aus, 6: Feuerdämon kämpft, 133
 // läuft
-constexpr uint32_t kCombatStateVersion = 20;  // 7: Fighter::behaviour, 8: Geschosse, Schussziel, 9: Sprünge
+constexpr uint32_t kCombatStateVersion = 21;  // 7: Fighter::behaviour, 8: Geschosse, Schussziel, 9: Sprünge
 
 class Out {
 public:
@@ -193,6 +193,13 @@ void CombatSystem::write_state(std::vector<uint8_t>& out) const {
         for (const int32_t h : f.rolled) o.i32(h);
         o.b(f.asked), o.b(f.guard);  // version 20
     }
+    // Version 21: magic weapon of a shot that has not left the hand, target of homing shots.
+    uint32_t charged = 0;
+    for (const auto& kv : fighters_) charged += kv.second.charged >= 0 ? 1u : 0u;
+    o.u32(charged);
+    for (const auto& kv : fighters_)
+        if (kv.second.charged >= 0) o.i32(kv.first), o.i32(kv.second.charged);
+    for (const Shot& s : shots_) o.i32(s.target);
 }
 
 void CombatSystem::read_state(ByteView view, bool apply) {
@@ -386,6 +393,15 @@ void CombatSystem::read_state(ByteView view, bool apply) {
             for (int32_t& h : f.rolled) h = in.i32();
             if (version >= 20) f.asked = in.b(), f.guard = in.b();
         }
+    }
+    if (version >= 21) {
+        for (size_t n = in.count(8); n > 0; --n) {
+            const auto it = fighters.find(in.i32());
+            const int32_t item = in.i32();
+            if (it == fighters.end()) throw std::runtime_error("Kampf im Spielstand: charged shot without a fighter");
+            it->second.charged = item;
+        }
+        for (Shot& s : shots) s.target = in.i32();
     }
     if (in.remaining() != 0) throw std::runtime_error("Kampf im Spielstand: Daten hinter dem Zustand");
     if (!apply) return;

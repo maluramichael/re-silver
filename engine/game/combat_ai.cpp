@@ -69,7 +69,8 @@ int32_t CombatSystem::choose_target(const Fighter& f, const Actor& a) const {
         if (t && !t->dead && !t->gone && hostile(a.handle, f.target)) return f.target;
     }
     float range = me == Side::Foe ? kPerceive : kCompanionPerceive;
-    if (me == Side::Foe && f.alarmed) range = 1e9f;  // freigelassen oder getroffen: sucht im ganzen Raum
+    if ((me == Side::Foe && f.alarmed) || is_golem(a.handle))
+        range = 1e9f;  // freigelassen oder getroffen: sucht im ganzen Raum
     return nearest_hostile(a.handle, range, 0, me == Side::Hero);
 }
 
@@ -194,7 +195,7 @@ void CombatSystem::think(Fighter& f, Actor& a) {
     // Fernkampf, wenn eine Fernwaffe da ist und das Ziel weiter weg steht.
     // Gefährten feuern höchstens f.auto_shots Schüsse (F5 bis F8, Handbuch S. 7), danach kämpfen sie im Nahkampf.
     const bool may_shoot = f.auto_shots != 0 || side(a.handle) != Side::Hero;
-    if (f.ranged >= 0 && d > 350 && d < kRangedReach && may_shoot) {
+    if (can_shoot(a.handle) && d > 350 && d < kRangedReach && may_shoot) {
         if (now >= f.cooldown_until) {
             a.path.clear();
             a.path_index = 0;
