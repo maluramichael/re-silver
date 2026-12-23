@@ -80,8 +80,7 @@ SILVER_TEST(start_mode_knows_all_viewer_options) {
     size_t viewer_only = 0;
     for (const char* file : {"main.cpp", "ui_views.cpp", "gamedata_view.cpp"})
         for (const std::string& option : parsed_options(file)) {
-            // main.cpp also looks for -headless, -input, ... to choose the background mode: those belong to the game.
-            if (game.count(option) || option == "-showcase-record") continue;
+            if (game.count(option)) continue;
             ++viewer_only;
             if (starts_game({option})) wrong += " " + option;
         }
@@ -89,4 +88,16 @@ SILVER_TEST(start_mode_knows_all_viewer_options) {
     for (const std::string& option : game)
         if (!starts_game({option})) wrong += " " + option;
     check(wrong.empty(), "every option of the game starts the game:" + wrong);
+}
+
+SILVER_TEST(start_mode_hides_window) {
+    for (const char* option : {"-background", "-headless"})
+        check(hides_window({"-shell", option}, nullptr) && hides_window({"-shell", option}, "0"),
+              std::string(option) + " always runs without a window");
+    for (const char* option : {"-shot", "-quit", "-quit-tick", "-input", "-showcase-record"})
+        check(hides_window({option, "7"}, nullptr) && hides_window({option, "7"}, "") &&
+                  !hides_window({option, "7"}, "0"),
+              std::string(option) + " hides the window unless SILVER_BACKGROUND is 0");
+    check(!hides_window({}, nullptr) && !hides_window({"-shell", "-mute", "-speed", "4"}, nullptr),
+          "a normal start has a window");
 }

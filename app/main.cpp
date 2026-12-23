@@ -39,6 +39,7 @@
 #include "gfx/surface.h"
 #include "model_view.h"
 #include "nav_view.h"
+#include "platform/start_mode.h"
 #include "platform/window.h"
 #include "room_overlay.h"
 #include "room_scene_view.h"
@@ -176,13 +177,9 @@ void draw_sprites(Surface& s, const GameData& data, const std::string& rel) {
 
 int run() {
     // Automatische Läufe (Bildbeleg, Zeitlimit, Eingabeskript) im Hintergrund: kein Vollbild, kein Fokus, Maus frei
-    // (platform/window.h). Von Hand: -background oder SILVER_BACKGROUND=1.
-    for (int i = 1; i < process_argc(); ++i) {
-        const std::string a = process_argv()[i];
-        if (a == "-shot" || a == "-quit" || a == "-quit-tick" || a == "-headless" || a == "-input" ||
-            a == "-background" || a == "-showcase-record")
-            set_process_env("SILVER_BACKGROUND", "1");
-    }
+    // (platform/window.h, hides_window). Von Hand: -background oder SILVER_BACKGROUND=1.
+    const std::vector<std::string> args(process_argv() + 1, process_argv() + process_argc());
+    if (hides_window(args, std::getenv("SILVER_BACKGROUND"))) set_process_env("SILVER_BACKGROUND", "1");
 #ifdef _WIN32
     quiet::no_error_dialogs();
 #endif

@@ -29,6 +29,12 @@ inline void enter() {
     no_error_dialogs();
 }
 
+// Für Kindprozesse, denen jemand zusieht (Play im Launcher): auch -shot, -quit oder -input verstecken das Spiel dann
+// nicht (hides_window, start_mode.h). Ein versteckter Lauf bleibt versteckt.
+inline void stay_visible() {
+    if (!on()) _putenv_s("SILVER_BACKGROUND", "0");
+}
+
 // Statt ShowWindow. Unterfenster bleiben, wie sie sind: ein Hauptfenster außerhalb der Bildschirme verdeckt sie mit.
 inline void show(HWND wnd, int cmd) {
     if (on() && cmd != SW_HIDE && GetAncestor(wnd, GA_ROOT) == wnd) {

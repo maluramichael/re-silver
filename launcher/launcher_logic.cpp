@@ -20,8 +20,6 @@ const DevSwitch kDevSwitches[] = {
     {L"-autopilot-saves", L"autopilot_saves", DevSwitch::Value, DevSwitch::Playthrough, L"Section saves folder", false,
      true},
     {L"-mute", L"mute", DevSwitch::Flag, DevSwitch::Developer, L"No sound", false},
-    {L"-background", L"background", DevSwitch::Flag, DevSwitch::Developer, L"Hidden run", false, true},
-    {L"-headless", L"headless", DevSwitch::Flag, DevSwitch::Developer, L"No drawing, no waiting", false, true},
     {L"-input", L"input", DevSwitch::Value, DevSwitch::Developer, L"Input script or @file", true, true},
     {L"-shot", L"shot", DevSwitch::Value, DevSwitch::Developer, L"Screenshot .bmp", true, true},
     {L"-shot-at", L"shot_at", DevSwitch::Value, DevSwitch::Developer, L"at second", false, true},
@@ -71,6 +69,10 @@ struct Covered {
     const char* how;
 };
 const Covered kOtherSwitches[] = {
+    // Kein Bedienelement: Play startete ein Spiel ohne Fenster, der Launcher schließt sich, und nur der Task-Manager
+    // beendet es (SIL-6035). Nur auf der Kommandozeile, siehe kHiddenRun.
+    {"-background", "Ausnahme: Spiel ohne Fenster"},
+    {"-headless", "Ausnahme: Spiel ohne Fenster"},
     {"-data", "Reiter Game: Silver folder"},
     {"-shell", "setzt der Launcher selbst, wenn kein Startraum und kein direktes Spiel gewählt ist"},
     {"-game", "Reiter Start state: Start room, Start in the game"},
@@ -184,6 +186,51 @@ std::vector<std::string> quoted_after(const std::string& source, const std::stri
     return out;
 }
 
+// Verstecken das Spiel: nie auf der Kommandozeile des Launchers, auch nicht aus "More switches", nie in launcher.ini.
+struct HiddenRun {
+    const wchar_t* sw;
+    const wchar_t* key;  // Schlüssel, den Fassungen bis 0.14.0 schreiben konnten
+};
+const HiddenRun kHiddenRun[] = {{L"-background", L"background"}, {L"-headless", L"headless"}};
+
+enum class Drop { Nothing, Word, WordAndValue };
+
+// Die Argumentzeile ohne die Schalter, die `rule` verwirft; unverändert, wenn keiner darin steht.
+std::wstring without(const std::wstring& args, Drop (*rule)(const std::wstring& word)) {
+    if (args.empty()) return args;
+    int n = 0;
+    LPWSTR* v = CommandLineToArgvW((L"x " + args).c_str(), &n);  // das erste Wort zählt als Programmname
+    if (!v) return args;
+    std::wstring out;
+    bool dropped = false;
+    for (int i = 1; i < n; ++i) {
+        const std::wstring word = v[i];
+        const Drop drop = rule(word);
+        if (drop != Drop::Nothing) {
+            dropped = true;
+            if (drop == Drop::WordAndValue) ++i;
+            continue;
+        }
+        if (!out.empty()) out += L' ';
+        out += word.empty() ? quoted(word) : value(word);
+    }
+    LocalFree(static_cast<HLOCAL>(v));
+    return dropped ? out : args;
+}
+
+Drop drop_hidden(const std::wstring& word) {
+    for (const HiddenRun& h : kHiddenRun)
+        if (word == h.sw) return Drop::Word;
+    return Drop::Nothing;
+}
+
+Drop drop_once(const std::wstring& word) {
+    for (size_t k = 0; k < kDevSwitchCount; ++k)
+        if (kDevSwitches[k].once && word == kDevSwitches[k].sw)
+            return kDevSwitches[k].kind == DevSwitch::Flag ? Drop::Word : Drop::WordAndValue;
+    return drop_hidden(word);
+}
+
 std::string narrow(const wchar_t* w) {
     std::string r;
     for (; *w; ++w) r += char(*w);
@@ -240,32 +287,13 @@ std::wstring build_command_line(const Prefs& p) {
             a += std::wstring(L" ") + s.sw + L" " + value(it->second);
         }
     }
-    if (!show && !p.extra.empty()) a += L" " + p.extra;
+    const std::wstring extra = show ? std::wstring() : without(p.extra, drop_hidden);
+    if (!extra.empty()) a += L" " + extra;
     return a;
 }
 
 std::wstring without_once_switches(const std::wstring& args) {
-    if (args.empty()) return args;
-    int n = 0;
-    LPWSTR* v = CommandLineToArgvW((L"x " + args).c_str(), &n);  // das erste Wort zählt als Programmname
-    if (!v) return args;
-    std::wstring out;
-    bool dropped = false;
-    for (int i = 1; i < n; ++i) {
-        const std::wstring word = v[i];
-        const DevSwitch* once = nullptr;
-        for (size_t k = 0; k < kDevSwitchCount; ++k)
-            if (kDevSwitches[k].once && word == kDevSwitches[k].sw) once = &kDevSwitches[k];
-        if (once) {
-            dropped = true;
-            if (once->kind != DevSwitch::Flag) ++i;  // der Wert gehört dazu
-            continue;
-        }
-        if (!out.empty()) out += L' ';
-        out += word.empty() ? quoted(word) : value(word);
-    }
-    LocalFree(static_cast<HLOCAL>(v));
-    return dropped ? out : args;
+    return without(args, drop_once);
 }
 
 void read_ini(const std::wstring& path, Prefs& p) {
@@ -300,6 +328,7 @@ bool write_ini(const std::wstring& path, const Prefs& p) {
         const auto it = p.dev.find(s.sw);
         put(s.key, s.once ? nullptr : it == p.dev.end() ? L"" : it->second.c_str());
     }
+    for (const HiddenRun& h : kHiddenRun) put(h.key, nullptr);
     put(L"extra", without_once_switches(p.extra).c_str());
     return ok;
 }

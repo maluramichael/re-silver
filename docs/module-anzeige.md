@@ -14,7 +14,7 @@ Anlass: Karte #3318. Alle Spiele-Nachbauten sollen sich bei Anzeige und Steuerun
 | Ausgabe | `engine/platform/window.cpp` `present_surface` | Bild mittig, Ränder schwarz oder unscharf, ohne Flackern (Bildrechteck per `ExcludeClipRect` ausgespart) |
 | Fenster | `engine/platform/window.h/.cpp` `Window` | Modi, Alt+Enter, DPI, Maus-Umrechnung `mouse_in`, Einfangen `set_mouse_confined`, Hintergrundmodus |
 | Spiel | `app/game_shell.cpp` | Werte aus `silver.ini`, speichert nach Alt+Enter, fängt die Maus nur im Zustand `Playing` |
-| Hintergrundmodus | `app/main.cpp` | `-shot`, `-quit`, `-quit-tick`, `-headless`, `-input` setzen `SILVER_BACKGROUND=1` |
+| Hintergrundmodus | `app/main.cpp` | `-shot`, `-quit`, `-quit-tick`, `-headless`, `-input` setzen `SILVER_BACKGROUND=1`; steht dort `0` (Start aus dem Launcher), nur noch `-headless` und `-background` (`hides_window`) |
 
 ## Regeln
 

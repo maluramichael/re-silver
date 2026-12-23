@@ -478,6 +478,7 @@ void play() {
     STARTUPINFOW si = {};
     si.cb = sizeof(si);
     if (g.background) si.dwFlags = STARTF_USESHOWWINDOW, si.wShowWindow = SW_HIDE;
+    silver::quiet::stay_visible();  // der Launcher schließt sich, ein Spiel ohne Fenster könnte niemand beenden
     PROCESS_INFORMATION pi = {};
     std::vector<wchar_t> buf(cmd.begin(), cmd.end());
     buf.push_back(0);

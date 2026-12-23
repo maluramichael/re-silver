@@ -11,6 +11,7 @@
 #include "check.h"
 #include "core/file.h"
 #include "launcher_logic.h"
+#include "platform/start_mode.h"
 
 using namespace silver;
 using namespace silver::launcher;
@@ -42,6 +43,12 @@ std::vector<std::wstring> split(const std::wstring& args) {
     return out;
 }
 
+std::string ascii(const std::wstring& w) {
+    std::string out;
+    for (const wchar_t c : w) out += char(c);
+    return out;
+}
+
 }  // namespace
 
 SILVER_TEST(launcher_command_line) {
@@ -56,10 +63,8 @@ SILVER_TEST(launcher_command_line) {
     p.game_dir = L"C:\\g";
     p.skip_intro = true;
     p.dev[L"-mute"] = L"1";
-    p.dev[L"-background"] = L"1";
     p.dev[L"-combat-bot"] = L"1";
-    check(build_command_line(p) == L"-shell -data \"C:\\g\" -skipintro -combat-bot -mute -background",
-          "Schalter des Spielablaufs");
+    check(build_command_line(p) == L"-shell -data \"C:\\g\" -skipintro -combat-bot -mute", "Schalter des Spielablaufs");
     p.play_intro = true;
     check(build_command_line(p).find(L"-playintro") != std::wstring::npos &&
               build_command_line(p).find(L"-skipintro") == std::wstring::npos,
@@ -72,7 +77,7 @@ SILVER_TEST(launcher_command_line) {
     p.dev[L"-hero"] = L" hbeth  hjug ";
     p.extra = L"-scale 2";
     check(build_command_line(p) ==
-              L"-game gno/boilarea -data \"C:\\g\" -mute -background -shot \"C:\\bild.bmp\" "
+              L"-game gno/boilarea -data \"C:\\g\" -mute -shot \"C:\\bild.bmp\" "
               L"-shot-at 2.5 -quit 4 -hero hbeth -hero hjug -scale 2",
           "Startraum: -game, Aufnahme, Zeitlimit, Listen je Wert, weitere Schalter");
     Prefs watch =
@@ -153,21 +158,46 @@ SILVER_TEST(launcher_covers_engine) {
           "Gegenprobe: unbekannter Schlüssel und fehlendes Feld fallen auf");
 }
 
+// Kein Bedienelement startet ein Spiel ohne Fenster (SIL-6035): der Launcher schließt sich nach Play, und nur der
+// Task-Manager könnte es beenden.
+SILVER_TEST(launcher_never_hides_the_game) {
+    auto hidden = [](const std::wstring& line) {
+        std::vector<std::string> args;
+        for (const std::wstring& w : split(line)) args.push_back(ascii(w));
+        return hides_window(args, "0");  // "0" setzt Play (quiet::stay_visible)
+    };
+    std::string bad;
+    Prefs all;
+    for (size_t i = 0; i < kDevSwitchCount; ++i) {
+        const std::wstring sw = kDevSwitches[i].sw;
+        const std::wstring v = kDevSwitches[i].kind == DevSwitch::Flag ? L"1" : L"7";
+        Prefs one;
+        one.dev[sw] = all.dev[sw] = v;
+        if (hidden(build_command_line(one))) bad += " " + ascii(sw);
+    }
+    check(bad.empty(), "kein Haken und kein Feld versteckt das Spiel:" + bad);
+    check(!hidden(build_command_line(all)), "alle zusammen auch nicht");
+    all.dev[L"-showcase"] = L"";  // ließe "More switches" weg
+    all.extra = L"-headless -scale 2 -background";
+    const std::wstring line = build_command_line(all);
+    check(!hidden(line) && line.find(L"-scale 2") != std::wstring::npos, "More switches: der Rest geht mit");
+    check(hidden(L"-shell -background") && hidden(L"-shell -headless"), "Gegenprobe: beide Schalter fallen auf");
+    check(switch_covered("-background") && switch_covered("-headless"), "beide stehen als Ausnahme mit Grund da");
+
+    const std::string play = source("launcher/launcher.cpp");
+    const size_t visible = play.find("quiet::stay_visible()"), start = play.find("CreateProcessW(");
+    check(visible != std::string::npos && start != std::string::npos && visible < start,
+          "Play verlangt ein Fenster, bevor es das Spiel startet");
+}
+
 // Einmal-Schalter (re-playbook Abschnitt 11): gelten für diesen Start, stehen nie in launcher.ini.
 SILVER_TEST(launcher_one_shot_switches) {
-    const std::set<std::wstring> expected = {L"-combat-bot",     L"-autopilot",
-                                             L"-autopilot-seed", L"-autopilot-from",
-                                             L"-autopilot-to",   L"-autopilot-saves",
-                                             L"-background",     L"-headless",
-                                             L"-input",          L"-shot",
-                                             L"-shot-at",        L"-quit",
-                                             L"-shot-tick",      L"-quit-tick",
-                                             L"-speed",          L"-load",
-                                             L"-snapshot",       L"-snapshot-tick",
-                                             L"-snapshot-dir",   L"-showcase",
-                                             L"-showcase-sound", L"-showcase-window",
-                                             L"-showcase-speed", L"-showcase-record",
-                                             L"-showcase-tempo", L"-showcase-hold"};
+    const std::set<std::wstring> expected = {
+        L"-combat-bot",      L"-autopilot",       L"-autopilot-seed", L"-autopilot-from", L"-autopilot-to",
+        L"-autopilot-saves", L"-input",           L"-shot",           L"-shot-at",        L"-quit",
+        L"-shot-tick",       L"-quit-tick",       L"-speed",          L"-load",           L"-snapshot",
+        L"-snapshot-tick",   L"-snapshot-dir",    L"-showcase",       L"-showcase-sound", L"-showcase-window",
+        L"-showcase-speed",  L"-showcase-record", L"-showcase-tempo", L"-showcase-hold"};
     std::set<std::wstring> once;
     for (size_t i = 0; i < kDevSwitchCount; ++i)
         if (kDevSwitches[i].once) once.insert(kDevSwitches[i].sw);
@@ -191,7 +221,7 @@ SILVER_TEST(launcher_one_shot_switches) {
     WritePrivateProfileStringW(L"launcher", L"extra", L"-quit-tick 9 -scale 3 -headless", ini.c_str());
     Prefs old;
     read_ini(ini, old);
-    check(old.dev[L"-shot"].empty() && old.dev[L"-quit"].empty() && old.dev[L"-background"].empty() &&
+    check(old.dev[L"-shot"].empty() && old.dev[L"-quit"].empty() && !old.dev.count(L"-background") &&
               old.dev[L"-mute"] == L"1" && old.extra == L"-scale 3",
           "alte Reste werden nicht gelesen, der Rest schon");
     write_ini(ini, old);

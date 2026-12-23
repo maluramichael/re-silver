@@ -32,11 +32,12 @@ struct Prefs {
     bool skip_intro = false;                   // -skipintro
     bool play_intro = false;                   // -playintro
     std::map<std::wstring, std::wstring> dev;  // Wert je Schalter aus kDevSwitches, Flag: "1"
-    std::wstring extra;                        // weitere Schalter, unverändert angehängt
+    std::wstring extra;                        // weitere Schalter, angehängt (ohne -background und -headless)
 };
 
 // Argumente für re-silver.exe (ohne den Exe-Namen). Werte mit Leerzeichen, Backslash oder Anführungszeichen stehen in
-// Anführungszeichen, maskiert nach den Regeln von CommandLineToArgvW.
+// Anführungszeichen, maskiert nach den Regeln von CommandLineToArgvW. Nie -background oder -headless: das Spiel aus dem
+// Launcher hat immer ein Fenster (SIL-6035).
 std::wstring build_command_line(const Prefs& p);
 
 // Zeile "gebiet/raum" prüfen (nur Buchstaben, Ziffern, Unterstrich, genau ein Schrägstrich): kein
@@ -49,7 +50,7 @@ bool valid_room(const std::wstring& room);
 // übergeht Reste aus älteren Fassungen. `path` muss ein voller Pfad sein, sonst nimmt Windows den Windows-Ordner.
 void read_ini(const std::wstring& path, Prefs& p);
 bool write_ini(const std::wstring& path, const Prefs& p);
-// Die Argumentzeile ohne Einmal-Schalter und ihre Werte; unverändert, wenn keiner darin steht.
+// Die Argumentzeile ohne Einmal-Schalter (samt Wert), -background und -headless; unverändert, wenn keiner darin steht.
 std::wstring without_once_switches(const std::wstring& args);
 
 // ---- Abgleich mit der Engine (tests/test_launcher.cpp) ----
