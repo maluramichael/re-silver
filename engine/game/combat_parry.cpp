@@ -204,19 +204,19 @@ void CombatSystem::start_evade(Fighter& f, Actor& a, int slot) {
     play("whoosh2", a);
 }
 
-// Parry and dodge carry the figure along the root node of their animation.
+// The animation in step_slot carries the figure along its root node: parry, dodge, steps on the ring.
+void CombatSystem::carry_along(const Fighter& f, Actor& a, float frame) {
+    const AnimEntry* e = move_entry(f, f.step_slot);
+    const AnimInfo* info = e ? s_->chars_.anim_file(e->file) : nullptr;
+    if (!info || !s_->room_) return;
+    const Vec3 step = root_way(*info, frame, a.yaw) - root_way(*info, frame - 1, a.yaw);
+    Vec3 out = a.position;
+    if (s_->room_->mesh.slide(a.position, step, out)) a.position = out;
+}
+
 void CombatSystem::parry_tick(Fighter& f, Actor& a) {
     if (f.phase != Phase::Dodge) f.evading = false;
-    if (f.evading || f.phase == Phase::Parry) {
-        const AnimEntry* e = move_entry(f, f.step_slot);
-        const AnimInfo* info = e ? s_->chars_.anim_file(e->file) : nullptr;
-        const float frame = float(s_->tick_ - f.phase_start);
-        if (info && s_->room_) {
-            const Vec3 step = root_way(*info, frame, a.yaw) - root_way(*info, frame - 1, a.yaw);
-            Vec3 out = a.position;
-            if (s_->room_->mesh.slide(a.position, step, out)) a.position = out;
-        }
-    }
+    if (f.evading || f.phase == Phase::Parry) carry_along(f, a, float(s_->tick_ - f.phase_start));
     if (f.parry_at <= 0 || s_->tick_ < f.parry_at) return;
     f.parry_at = 0;
     if (can_react(f, a)) start_parry(f, a);

@@ -138,7 +138,7 @@ Klassisch (Handbuch S. 13, 14; `MagicInput::Scheme::Classic`), nur wenn der prim
 
 Modern (vorbereitet, `Scheme::Modern`, Schalter `-magic-modern`): 1 bis 8 wählen Kugel 1 bis 8, Q wirkt den Fernzauber auf den nächsten Gegner im Blickkegel (90 Grad, 1.500 Einheiten), E den Flächenzauber, F1 bis F3 die Stufe. Test `magic_input`.
 
-Aufruf: `silver.exe -data <spiel> -game palace/s_throne -orbs 0,1,3,4 [-orb-level 1..3] [-enemy fsgrunt:450,-1300] [-magic-modern]`. `-orbs all` gibt alle acht, die erste wird ausgerüstet; `-enemy name:x,z` legt einen Gegner auf den Boden an (Prüfhilfe). Eingabeskript zusätzlich: `ctrlclick,x,y` (Klick mit Strg), `orb,n[,stufe]` (Kugel wählen), `key,f1` bis `key,f8`.
+Aufruf: `silver.exe -data <spiel> -game palace/s_throne -orbs 0,1,3,4 [-orb-level 1..3] [-enemy fsgrunt:450,-1300] [-magic-modern]`. `-orbs all` gibt alle acht, die erste wird ausgerüstet; `-enemy name:x,z` (mit der Nummer aus `chartemp.sct` statt des Namens auch mit deren KI-Stufe) legt einen Gegner auf den Boden an (Prüfhilfe). Eingabeskript zusätzlich: `ctrlclick,x,y` (Klick mit Strg), `orb,n[,stufe]` (Kugel wählen), `key,f1` bis `key,f8`.
 
 ## Für den Spielstand
 

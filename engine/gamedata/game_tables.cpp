@@ -327,6 +327,23 @@ void load_hero_table(const GameData& data, GameDatabase& db) {
     }
 }
 
+// Aufbau wie in der Exe (0x451900): KI-Art, bei einer Art ein Wert und Paare bis -1; danach die Verhaltensmodule
+// [Nummer, Wert, Paare, -1] bis -1. Die Angriffslust ist der Wert von Modul 7, its key 7 the limit of the attack round.
+void read_behaviour(EnemyType& e) {
+    constexpr int32_t kModule = 7, kLimitKey = 7;
+    const size_t n = e.ai.size();
+    const auto skip_pairs = [&](size_t j) {
+        while (j + 1 < n && e.ai[j] != -1) j += 2;
+        return j + 1;
+    };
+    for (size_t j = e.ai_kind == -1 ? 1 : skip_pairs(2); j + 1 < n && e.ai[j] != -1; j = skip_pairs(j + 2)) {
+        if (e.ai[j] != kModule) continue;
+        e.ai_level = e.ai[j + 1];
+        for (size_t p = j + 2; p + 1 < n && e.ai[p] != -1; p += 2)
+            if (e.ai[p] == kLimitKey && e.ai[p + 1] != 0) e.round_limit = e.ai[p + 1];
+    }
+}
+
 void load_enemies(const GameData& data, GameDatabase& db) {
     DataScript ds(data, "chars/chartemp.sct");
     const int32_t t = ds.global("character_templates_pp");
@@ -368,15 +385,7 @@ void load_enemies(const GameData& data, GameDatabase& db) {
         if (k < e.raw.size()) ++k;  // -1 hinter den Gegenständen
         e.ai.assign(e.raw.begin() + std::ptrdiff_t(k), e.raw.end());
         if (!e.ai.empty()) e.ai_kind = e.ai[0];
-        // Aufbau wie in der Exe (0x451900): KI-Art, bei einer Art ein Wert und Paare bis -1; danach die
-        // Verhaltensmodule [Nummer, Wert, Paare, -1] bis -1. Die Angriffslust ist der Wert von Modul 7.
-        const size_t n = e.ai.size();
-        auto skip_pairs = [&](size_t j) {
-            while (j + 1 < n && e.ai[j] != -1) j += 2;
-            return j + 1;
-        };
-        for (size_t j = e.ai_kind == -1 ? 1 : skip_pairs(2); j + 1 < n && e.ai[j] != -1; j = skip_pairs(j + 2))
-            if (e.ai[j] == 7) e.ai_level = e.ai[j + 1];
+        read_behaviour(e);
         const std::string folder = template_folder(e.template_name);
         for (size_t c = 0; c < db.characters.size(); ++c)
             if (db.characters[c].name == folder) {

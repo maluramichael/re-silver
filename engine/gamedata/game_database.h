@@ -353,8 +353,11 @@ struct EnemyType {
                                    // (belegt: 19 = apocalypse, Funktion 0x4556e0 mit "APOCPT1"), -1 keine eigene
     int ai_level = -1;             // Wert des Verhaltensmoduls 7 (Exe 0x451900): grunt 2, devious 3, heroic 1,
                                    // cowardly 4, bezerk 0 (Zusammenhang mit den Langnamen belegt, Bedeutung vermutet)
-    int character = -1;            // Index in GameDatabase::characters, -1 wenn keine Figur
-    int created = 0;               // Aufrufe von create_enemy(150, 151) mit dieser Nummer in allen Raumskripten
+    // Key 7 of behaviour module 7: how many may attack one target at a time (0x45e400). With bit 31 a random number
+    // from 1 to the high half, drawn again from time to time.
+    int32_t round_limit = 1;
+    int character = -1;  // Index in GameDatabase::characters, -1 wenn keine Figur
+    int created = 0;     // Aufrufe von create_enemy(150, 151) mit dieser Nummer in allen Raumskripten
 };
 
 // ---------------------------------------------------------------------------------------------------------------

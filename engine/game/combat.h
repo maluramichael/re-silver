@@ -71,6 +71,17 @@ constexpr int32_t kTypeGolem = 0x02400000;
 
 enum class Phase : uint8_t { Idle, Attack, Ranged, Dodge, Shield, Hit, Dying, Dead, Parry };
 
+// A foe without a place in the attack round of its target (combat_circle.cpp).
+struct Circling {
+    enum State : uint8_t { Off, Wait, Walk, Step };
+    State state = Off;
+    int64_t since = 0;        // Step: first tick of the animation
+    int64_t check_at = 0;     // next look for another point on the ring
+    int32_t push_wait = 60;   // ticks of waiting until it may push in
+    int32_t limit = 0;        // attackers it accepts, itself included, 0: not drawn yet
+    int64_t limit_until = 0;  // a random limit is drawn again then
+};
+
 struct Fighter {
     int32_t handle = 0;
     const CharacterInfo* info = nullptr;
@@ -107,6 +118,7 @@ struct Fighter {
     // Waiting for the target to finish a swing (0x483aa0): has rolled, and will answer the next blow for sure.
     bool asked = false, guard = false;
     uint32_t turn = 0;                  // place in the attack round of its target (combat_round.cpp), 0: not in it
+    Circling circling;                  // waits around the target for a place in the round (combat_circle.cpp)
     float reach = 0;                    // Reichweite des laufenden Angriffs (Mitte Angreifer bis Rand des Ziels)
     float arc_min = -50, arc_max = 50;  // Winkelbereich relativ zur Blickrichtung, + = links (+x bei Blick +z)
     int32_t victim = 0;                 // gezieltes Opfer (Fernkampf)
@@ -320,7 +332,14 @@ private:
     bool holds_turn(const Fighter& f, int32_t target) const;
     bool first_in_round(const Fighter& f, int32_t target) const;
     bool waits_for_turn(Fighter& f, const Actor& a, int32_t target);
+    bool can_strike(const Fighter& f, int32_t target) const;
     bool in_reach(const Actor& a, const Actor& t) const;  // near enough for a blow of the AI
+    // Circling (combat_circle.cpp)
+    struct CircleStep;
+    bool circles(Fighter& f, Actor& a, const Actor& t);
+    void circle_tick(Fighter& f, Actor& a);
+    void struck_while_circling(Fighter& f, int32_t source);
+    void carry_along(const Fighter& f, Actor& a, float frame);
     void shield_blocks(Fighter& f, Actor& a, int damage);
     void parry_round(Fighter& f, Actor& a);
     bool way_free(const Fighter& f, const Actor& a, int slot) const;

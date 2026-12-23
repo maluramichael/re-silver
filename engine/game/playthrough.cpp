@@ -25,7 +25,9 @@ namespace {
 
 // Life of an imp; ticks without effect on the target, then any foe in reach is struck first (card #5611).
 constexpr int kWeak = 5, kStalled = 600;
-constexpr float kReach = 200;  // foes this close can be struck without walking
+constexpr float kReach = 200;     // foes this close can be struck without walking
+constexpr float kOverhead = 400;  // higher above him no blow reaches a foe
+constexpr float kLast = 1e12f;    // squared distance added to such a foe
 
 std::string num(long long n) {
     return std::to_string(n);
@@ -268,6 +270,8 @@ int Playthrough::first_step(const std::string& target, const std::set<std::pair<
 // Solange ein Gegner zu erreichen ist, ist der Raum zu: wie ein Spieler hingehen und ihn schlagen.
 // Of the foes in reach the one with the least life falls first (card #5790): in chains/bigroom7 David spread his few
 // blows over five lizards and left one with 7 life standing for 6000 ticks (seed 162).
+// A foe that flies over his head comes last (SIL-5997): in lmetalon/metleft David stood below a bat for 12000 ticks
+// while the last guard fought a companion (seed 53).
 void Playthrough::attack_blocker() {
     const Actor* p = s.primary_actor();
     if (!p || !free_now() || ap_.dodge_swing(s) || s.ticks() % 8 != 0) return;
@@ -278,7 +282,7 @@ void Playthrough::attack_blocker() {
     float best_d = 1e30f;
     for (const Actor* a : s.foes()) {
         const Vec3 v = a->position - p->position;
-        const float d = v.x * v.x + v.y * v.y + v.z * v.z;
+        const float d = v.x * v.x + v.y * v.y + v.z * v.z + (v.y > kOverhead ? kLast : 0.0f);
         if (d < best_d && s.reachable_by_party(*a)) best = a, best_d = d;
     }
     for (const Actor* a : s.foes()) {

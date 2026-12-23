@@ -170,6 +170,7 @@ void CombatSystem::think(Fighter& f, Actor& a) {
         }
         f.target = 0;
         f.turn = 0;
+        f.circling.state = Circling::Off;
         return;
     }
     const Actor* t = actor(tgt);
@@ -215,6 +216,7 @@ void CombatSystem::think(Fighter& f, Actor& a) {
         return;
     }
 
+    if (circles(f, a, *t)) return;
     const float reach = melee_reach(a.handle) + radius_of(fighter(tgt));
     if (in_reach(a, *t)) {
         join_round(f);

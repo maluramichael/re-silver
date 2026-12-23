@@ -1046,6 +1046,7 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
     if (!e) e = move_entry(v, 64);
     if (const AnimInfo* info = e ? s_->chars_.anim_file(e->file) : nullptr)
         play_combat_anim(v, va, info->path, info->frames, Phase::Hit, false);
+    struck_while_circling(v, source);
     return r;
 }
 
@@ -1201,6 +1202,7 @@ void CombatSystem::tick() {
         if (is_golem(a->handle)) golem_tick(f, *a);
         if (a->dead) continue;
         parry_tick(f, *a);
+        circle_tick(f, *a);
         elapsed = now - f.phase_start;  // a parry may have begun
         switch (f.phase) {
             case Phase::Attack:

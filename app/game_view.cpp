@@ -474,7 +474,11 @@ void GameView::start(const GameStart& start) {
         if (c == std::string::npos || std::sscanf(e.c_str() + c + 1, "%f,%f", &x, &z) != 2) continue;
         Vec3 pos{x, g.primary_actor() ? g.primary_actor()->position.y : 0, z}, ground;
         if (g.room().mesh.ground(pos, ground)) pos = ground;
-        g.magic().spawn_enemy(e.substr(0, c), pos);
+        const std::string id = e.substr(0, c);
+        if (id.find_first_not_of("0123456789") == std::string::npos && g.combat())
+            g.combat()->spawn_enemy(std::atoi(id.c_str()), 0, pos, 0);  // chartemp.sct: with its own AI level
+        else
+            g.magic().spawn_enemy(id, pos);
     }
     impl_->items_ui.apply_options(start.items, g);
     impl_->starting = false;

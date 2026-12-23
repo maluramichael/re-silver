@@ -24,10 +24,16 @@ void CombatSystem::end_turn(Fighter& f) {
 bool CombatSystem::holds_turn(const Fighter& f, int32_t target) const {
     const Actor* a = actor(f.handle);
     const Actor* t = actor(target);
-    if (!a || !t || !f.turn || f.target != target || a->dead || a->gone || is_primary(f.handle)) return false;
+    return a && t && can_strike(f, target) && in_reach(*a, *t);
+}
+
+// In the line of this target and free to act, near or still on the way.
+bool CombatSystem::can_strike(const Fighter& f, int32_t target) const {
+    const Actor* a = actor(f.handle);
+    if (!a || !f.turn || f.target != target || a->dead || a->gone || is_primary(f.handle)) return false;
     if (f.halted || !(f.forced || f.ai) || (s_->enemies_paused() && !f.forced) || a->pending_exit >= 0) return false;
     if (s_->held(*a) || frozen(f) || lying(f.handle) || f.tele_state >= 6 || s_->tick_ < f.retreat_until) return false;
-    return !own_ai(f) && in_reach(*a, *t);
+    return !own_ai(f);
 }
 
 bool CombatSystem::first_in_round(const Fighter& f, int32_t target) const {

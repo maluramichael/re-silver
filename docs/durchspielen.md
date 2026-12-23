@@ -89,6 +89,8 @@ Der Lauf geht vom neuen Spiel in einer Linie bis zum Ende: `end_game` in outro/e
 
 Card #5813, measured on 23.12.2026 (macOS, GOG 1.23 German) with seeds 1 to 200: all reach the credits, with at most 40 counted heals (28 on average, section "Hilfen"). Seeds 1 to 60 needed 1856 heals before the parry roll (61 at most) and 1654 with it (40 at most). Card #5790 brought all 200 seeds to the credits. Before that card 199 did: seed 162 stood in chains/bigroom7 for 12000 ticks, five lizards around David, because he spread his few blows over all of them. Now he strikes the weakest foe in reach first (`docs/kampf/gruppen-autopilot.md`). Seeds 71, 83 and 183, which missed the credits under the old damage rule of our own (card #4087), passed already before the change. Single seed: `SILVER_PLAY_SEED=<n>` with the test `playthrough`.
 
+Card #5997 (foes circle their target, `docs/module-kampf.md`, "Parry roll"), seeds 1 to 60: all reach the credits with 848 heals, 14.1 on average and 18 at most, as before. Seed 53 first stood in lmetalon/metleft below a bat out of reach while the last guard fought a companion; the driver now strikes foes on the ground first. The table below is from card #5989.
+
 Card #5989 (attack round, `docs/module-kampf.md`, "Parry roll"), seeds 1 to 60: all reach the credits with 847 heals, 14.1 on average and 18 at most. Before it, after card #5974, it was 16.1 on average and 20 at most. The first 20:
 
 | Startwert | Takt am Ende | Hilfen |

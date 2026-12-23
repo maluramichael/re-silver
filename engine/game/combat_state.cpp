@@ -15,7 +15,7 @@ namespace {
 
 // 2: zweites Leben, 3: angehaltene Gegner (201), 4: Feuerdämon bleibt am Platz, 5: Liste aus, 6: Feuerdämon kämpft, 133
 // läuft
-constexpr uint32_t kCombatStateVersion = 22;  // 7: Fighter::behaviour, 8: Geschosse, Schussziel, 9: Sprünge
+constexpr uint32_t kCombatStateVersion = 23;  // 7: Fighter::behaviour, 8: Geschosse, Schussziel, 9: Sprünge
 
 class Out {
 public:
@@ -203,6 +203,11 @@ void CombatSystem::write_state(std::vector<uint8_t>& out) const {
     // Version 22: the attack rounds.
     o.u32(next_turn_);
     for (const auto& kv : fighters_) o.u32(kv.second.turn);
+    // Version 23: who circles his target.
+    for (const auto& kv : fighters_) {
+        const Circling& c = kv.second.circling;
+        o.u8(c.state), o.i64(c.since), o.i64(c.check_at), o.i32(c.push_wait), o.i32(c.limit), o.i64(c.limit_until);
+    }
 }
 
 void CombatSystem::read_state(ByteView view, bool apply) {
@@ -412,6 +417,16 @@ void CombatSystem::read_state(ByteView view, bool apply) {
         for (auto& kv : fighters) {
             kv.second.turn = in.u32();
             if (kv.second.turn >= next_turn) throw std::runtime_error("Kampf im Spielstand: turn outside the round");
+        }
+    }
+    if (version >= 23) {
+        for (auto& kv : fighters) {
+            Circling& c = kv.second.circling;
+            const uint8_t state = in.u8();
+            if (state > Circling::Step) throw std::runtime_error("Kampf im Spielstand: unknown state on the ring");
+            c.state = Circling::State(state);
+            c.since = in.i64(), c.check_at = in.i64(), c.push_wait = in.i32(), c.limit = in.i32();
+            c.limit_until = in.i64();
         }
     }
     if (in.remaining() != 0) throw std::runtime_error("Kampf im Spielstand: Daten hinter dem Zustand");

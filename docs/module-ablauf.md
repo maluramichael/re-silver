@@ -158,7 +158,7 @@ Eine Schwierigkeitsstufe gibt es im Original nicht (belegt: weder Handbuch S. 5 
 
 ```
 silver.exe -data <spiel> [-shell] [-skipintro|-playintro] [-saves <ordner>] [-ini <datei>] [-mute] [-scale n] [-controls classic|modern]
-silver.exe -data <spiel> -game [gebiet/raum] [-state n] [-arrive n] [-hero hsekune ...] [-enemy name:x,z] [-item n] [-orbs all]
+silver.exe -data <spiel> -game [gebiet/raum] [-state n] [-arrive n] [-hero hsekune ...] [-enemy name:x,z oder nummer:x,z] [-item n] [-orbs all]
 silver.exe ... -shell -input "wait,2;click,320,353;wait,4;key,esc;click,320,174;type, Anfang;key,return;shot,a.bmp;quit"
 ```
 
