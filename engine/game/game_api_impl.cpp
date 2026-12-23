@@ -490,7 +490,7 @@ int32_t GameApiImpl::load_char_anim(int32_t char_ptr, int32_t anim_table) {
         if (name == 0 || !vm().is_data_address(name)) break;
         const int32_t event = vm().read_word(anim_table, i * 6 + 1);
         if (event != 0) continue;
-        if (const AnimInfo* info = s_.chars_.anim(a->set ? a->set->folder : std::string(), str(name))) {
+        if (const AnimInfo* info = s_.char_anim(*a, str(name))) {
             a->stand_anim = info->path;
             a->stand_frames = info->frames;
         }
@@ -543,7 +543,7 @@ int32_t GameApiImpl::play_char_anim(int32_t char_ptr, int32_t anim_name_ptr, int
         name = anims_[size_t(anim_name_ptr - kAnimBase)];
     else if (vm().is_data_address(anim_name_ptr))
         name = str(anim_name_ptr);
-    const AnimInfo* info = s_.chars_.anim(a->set ? a->set->folder : std::string(), name);
+    const AnimInfo* info = s_.char_anim(*a, name);
     if (!info) {
         log_line("play_char_anim: Animation %s für %s fehlt", name.c_str(), a->id.c_str());
         return 0;

@@ -160,6 +160,26 @@ void steam_jet(Ctx& c) {
     });
 }
 
+// Smoke around a hero who changes his shape (exe 0x4a4ee0 "pantosmoke"): for 120 ticks one puff every second tick on a
+// disc of radius 140, 70 ticks long, up 4 a tick and 2 to the side, the direction turning by 10 degrees a tick, size
+// from 160 down to 40. The picture is our own choice.
+void shape_smoke(Ctx& c) {
+    const ParticleEmitter& e = c.e;
+    if (e.points.empty()) return;
+    const float life = 70.0f, turn = kPi / 18.0f;
+    const Look smoke{"xplode", 29, 30, EffectBlend::Add, 7.5f};
+    each(e, 35, life, false, [&](int i, float tau, uint32_t gen) {
+        const auto r = [&](uint32_t k) { return rnd(e.seed, uint32_t(i), gen, k); };
+        const float place = 2 * kPi * r(1), away = 140.0f * std::sqrt(r(2));
+        const float side = 2.0f / turn, a0 = 2 * kPi * r(3), a1 = a0 + turn * tau;
+        const Vec3 p = e.points[0] + Vec3{std::cos(place) * away + side * (std::sin(a1) - std::sin(a0)),
+                                          (3.0f + 2.0f * r(4)) * tau,
+                                          std::sin(place) * away + side * (std::cos(a0) - std::cos(a1))};
+        const float k = tau / life;
+        c.sprite(smoke, int(k * 29.0f), p, 1.6f - 1.2f * k, 0.13f * (1.0f - k));
+    });
+}
+
 void fire(Ctx& c, float size, int count) {
     const ParticleEmitter& e = c.e;
     if (e.points.empty()) return;
@@ -289,7 +309,7 @@ void door(Ctx& c) {
 bool known_particle_effect(const std::string& n) {
     static const char* const kKnown[] = {"RAIN",     "SNOW",       "DRIP",  "SJET",      "FIRE",     "FHOLE",
                                          "FIREHOLE", "FIREHOLEUP", "SPARK", "FIRESPARK", "ROCKFALL", "WISP",
-                                         "AREA",     "DOOR",       "TELE",  "HEAL",      "BOLT"};
+                                         "AREA",     "DOOR",       "TELE",  "HEAL",      "BOLT",     "PANTOSMOKE"};
     for (const char* k : kKnown)
         if (n == k) return true;
     return false;
@@ -298,6 +318,7 @@ bool known_particle_effect(const std::string& n) {
 int64_t particle_tail_ticks(const std::string& n) {
     if (n == "RAIN" || n == "SNOW") return 40;
     if (n == "DRIP") return 36;
+    if (n == "PANTOSMOKE") return 70;
     if (n == "AREA" || n == "BOLT") return 0;
     return 30;
 }
@@ -314,6 +335,8 @@ void build_particles(const ParticleEmitter& e, EffectSprites& sheets, const Room
         drip(c);
     else if (n == "SJET")
         steam_jet(c);
+    else if (n == "PANTOSMOKE")
+        shape_smoke(c);
     else if (n == "FIRE")
         fire(c, 1.0f, 10);
     else if (n == "FHOLE" || n == "FIREHOLE" || n == "FIREHOLEUP")

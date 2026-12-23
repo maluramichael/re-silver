@@ -319,11 +319,29 @@ void GameSession::use_teleport(Actor& a, Vec3 before) {
 }
 
 float GameSession::speed(const Actor& a) const {
-    if (!a.set) return (a.running ? 15.0f : 7.6f) * a.time_scale;
-    return (a.running ? a.set->run_speed : a.set->walk_speed) * a.time_scale;
+    const AnimationSet* body = a.body();
+    if (!body) return (a.running ? 15.0f : 7.6f) * a.time_scale;
+    return (a.running ? body->run_speed : body->walk_speed) * a.time_scale;
+}
+
+const AnimInfo* GameSession::char_anim(const Actor& a, const std::string& name) {
+    if (!a.look) return chars_.anim(a.set ? a.set->folder : std::string(), name);
+    const AnimInfo* info = chars_.anim(a.look->folder, name);
+    return info && info->path.compare(0, 12, "chars/anims/") != 0 ? info : nullptr;
+}
+
+void GameSession::play_once(Actor& a, const AnimInfo& info) {
+    set_anim(a, info.path, info.frames, true);
+    a.state = ActorState::Action;
+}
+
+// In cutscenes and dialogs the script moves everybody, there the change does not take time (game/werewolf.cpp).
+bool GameSession::held(const Actor& a) const {
+    return a.hero && !enemies_paused() && sinks_.items && sinks_.items->hero_changing(*this, a);
 }
 
 bool GameSession::walk_to(Actor& a, const Vec3& target, bool straight) {
+    if (held(a)) return false;
     a.path.clear();
     a.path_index = 0;
     a.ordered = false;
@@ -368,16 +386,21 @@ void GameSession::finish_path(Actor& a) {
     }
 }
 
+void GameSession::stand(Actor& a) {
+    set_anim(a, a.look ? a.look->stand : a.stand_anim, a.look ? a.look->stand_frames : a.stand_frames, false);
+}
+
 void GameSession::update_move_anim(Actor& a) {
-    if (!a.set) return;
+    const AnimationSet* body = a.body();
+    if (!body) return;
     if (a.moving()) {
-        if (a.running && !a.set->run.empty())
-            set_anim(a, a.set->run, a.set->run_frames, false);
-        else if (!a.set->walk.empty())
-            set_anim(a, a.set->walk, a.set->walk_frames, false);
+        if (a.running && !body->run.empty())
+            set_anim(a, body->run, body->run_frames, false);
+        else if (!body->walk.empty())
+            set_anim(a, body->walk, body->walk_frames, false);
         a.state = a.running ? ActorState::Running : ActorState::Walking;
     } else if (!a.one_shot) {
-        set_anim(a, a.stand_anim, a.stand_frames, false);
+        stand(a);
         a.state = ActorState::Standing;
     } else {
         a.state = ActorState::Action;
@@ -388,7 +411,7 @@ void GameSession::update_actor(Actor& a) {
     const Actor* lead = nullptr;
     float keep = 0;
     // Gefährten folgen dem primären Helden (Handbuch S. 6), Skriptfiguren über char_follow_char.
-    if (a.dead || (combat_ && combat_->downed(a.handle))) {
+    if (a.dead || (combat_ && combat_->downed(a.handle)) || held(a)) {
         // Tote bewegen sich nicht; die Todesanimation bleibt auf ihrem letzten Bild (hold).
         a.path.clear();
         a.path_index = 0;
@@ -456,14 +479,14 @@ void GameSession::update_actor(Actor& a) {
 
     update_move_anim(a);
     // Stehanimation ohne Schleifenkennzeichen (Truhe, flipopen): auf Bild 0 stehen bleiben (#3383).
-    if (a.set && !a.set->stand_loop && !a.one_shot && a.anim == a.stand_anim) a.frame = -a.time_scale;
+    if (a.set && !a.look && !a.set->stand_loop && !a.one_shot && a.anim == a.stand_anim) a.frame = -a.time_scale;
     a.frame += a.time_scale;
     if (a.frame >= float(a.anim_frames)) {
         if (a.one_shot && a.hold) {
             a.frame = float(a.anim_frames) - 1.0f;
         } else if (a.one_shot) {
             a.one_shot = false;
-            set_anim(a, a.stand_anim, a.stand_frames, false);
+            stand(a);
             a.state = ActorState::Standing;
         } else {
             a.frame = std::fmod(a.frame, float(a.anim_frames));
@@ -633,6 +656,7 @@ bool GameSession::exit_blocked(int exit) const {
 
 const std::string& GameSession::model_of(const Actor& a) const {
     static const std::string none;
+    if (a.look) return a.look->model;
     const int32_t look = vars_.object_field(a.handle, GameVars::kObject, GameVars::kObjectLook);
     if (look)
         if (const GameDatabase* db = const_cast<CharacterLibrary&>(chars_).database())  // lädt nur beim ersten Mal

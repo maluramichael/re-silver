@@ -327,7 +327,7 @@ bool GameItemsUi::update_world(InputFrame& in, GameSession& g) {
                                                   {keys_[game::KeyAction::LastMagic], EquipSlot::Orb},
                                                   {keys_[game::KeyAction::LastRanged], EquipSlot::Ranged}};
         for (const auto& k : keys)
-            if (u.key(k.first) && !items_.transformed(hero) && items_.equipped(hero, k.second))
+            if (u.key(k.first) && !items_.hero_transformed(g, *p) && items_.equipped(hero, k.second))
                 items_.state().active[hero] = int(k.second);
     }
     bool over_portrait = false;
@@ -428,7 +428,7 @@ const Animation* GameItemsUi::spin_anim() {
 }
 
 void GameItemsUi::decorate(const GameSession& g, const Actor& a, SceneActor& sa) {
-    if (!sa.model) return;
+    if (!sa.model || a.look) return;  // the werewolf carries nothing
     std::vector<const ItemInstance*> held;
     if (a.hero) {
         const std::string hero = ItemSystem::hero_key(a);

@@ -7,6 +7,7 @@
 #include "game/generators.h"
 #include "game/magic.h"
 #include "game/story.h"
+#include "game/werewolf.h"
 
 #include <algorithm>
 #include <array>
@@ -592,6 +593,8 @@ void SaveAccess::load(GameSession& s, ByteView state) {
     d.serial_ = serial, d.next_speech_ = next_speech;
     if (has_items && s.sinks_.items) s.sinks_.items->load_state(items_state);
     if (has_magic) s.magic_->read_state(magic_state, true);
+    for (auto& kv : s.actors_)
+        if (kv.second.hero) werewolf::restore(s, kv.second);
     // Kampf: nach den Figuren (Fighter::info kommt aus ihnen). Ältere Stände: Kämpfer neu anlegen.
     if (s.combat_) {
         if (has_combat && combat_state.size)

@@ -12,6 +12,7 @@
 #include "game/game_api_impl.h"
 #include "game/game_session.h"
 #include "game/magic.h"
+#include "game/werewolf.h"
 #include "gamedata/game_database.h"
 #include "gamedata/rules.h"
 #include "script/game_vars.h"
@@ -19,6 +20,8 @@
 namespace silver::game {
 
 namespace {
+
+constexpr bool kLoop = false, kPlaced = true;  // of play_sound
 
 float dist_xz(const Vec3& a, const Vec3& b) {
     const float dx = a.x - b.x, dz = a.z - b.z;
@@ -195,7 +198,26 @@ bool ItemSystem::transformed(const std::string& hero) const {
 }
 
 bool ItemSystem::hero_transformed(const GameSession& s, const Actor& hero) const {
-    return is_party_hero(s, hero.handle) && transformed(hero_key(hero));
+    if (!is_party_hero(s, hero.handle)) return false;
+    return transformed(hero_key(hero)) || werewolf::phase(s, hero) != werewolf::Phase::Human;
+}
+
+bool ItemSystem::hero_changing(const GameSession& s, const Actor& hero) const {
+    return is_party_hero(s, hero.handle) && werewolf::changing(s, hero);
+}
+
+// Own rule: the wolf has no animation for falling, so the hero turns back first and the amulet comes off.
+void ItemSystem::hero_falls(GameSession& s, Actor& hero) {
+    const std::string key = hero_key(hero);
+    for (ItemInstance& it : state_.items)
+        if (it.type == kLycanAmulet && it.place == ItemPlace::Hero && it.owner == key) it.equipped = false;
+    werewolf::end(s, hero);
+}
+
+// Flag 0x400 of the charge record (golem and amulet): only with a full charge (0x4f2070).
+bool ItemSystem::ready(const ItemInstance& it) const {
+    const ItemInfo* i = info(it.type);
+    return it.equipped || it.charge >= 100 || !i || !(i->charge_flags & ItemInfo::kChargeWhole);
 }
 
 void ItemSystem::shield_worn(GameSession& s, const Actor& hero, int strength) {
@@ -435,13 +457,8 @@ void ItemSystem::consume_one(ItemInstance& it) {
 }
 
 void ItemSystem::play(GameSession& s, Actor& a, const char* anim) {
-    const AnimInfo* info = s.characters().anim(a.set ? a.set->folder : std::string(), anim);
-    if (!info || a.moving()) return;
-    a.anim = info->path;
-    a.anim_frames = info->frames ? info->frames : 1;
-    a.frame = 0;
-    a.one_shot = true;
-    a.state = ActorState::Action;
+    const AnimInfo* info = s.char_anim(a, anim);
+    if (info && !a.moving()) s.play_once(a, *info);
 }
 
 bool ItemSystem::consume(GameSession& s, Actor& hero, ItemInstance& it) {
@@ -451,7 +468,11 @@ bool ItemSystem::consume(GameSession& s, Actor& hero, ItemInstance& it) {
     if (i->kind == ItemKind::Food) {
         // Handbuch S. 11: Nahrung heilt je nach Art (Wort 20, rules::heal_amount).
         hero.hp = std::min(std::max(hero.hp_max, hero.hp), hero.hp + rules::heal_amount(*i));
-        play(s, hero, "eat");
+        // The wolf eats without an animation, only with a sound (0x50f000).
+        if (hero_transformed(s, hero))
+            s.audio_sink().play_sound(0, 0, kWolfEatsSound, kLoop, kPlaced, hero.position);
+        else
+            play(s, hero, "eat");
     } else if (i->kind == ItemKind::Potion) {
         // Handbuch S. 16: Tränke heilen oder schützen. Heiltrank: Wort 20 (rules::heal_amount); Magietrank: Wort 20
         // als Magiepunkte (eigene Regel nach dem Namen "Magietrank"); die übrigen wirken Wort 21 Takte lang (Stärke,
@@ -483,8 +504,9 @@ bool ItemSystem::use(GameSession& s, int32_t hero_actor, int32_t uid) {
     const std::string key = hero_key(*hero);
     const ItemInfo* i = info(it->type);
     if (!i) return false;
-    if (transformed(key) && i->kind != ItemKind::Food) return false;
-    if (it->type == kLycanAmulet && (it->equipped || it->charge < 100)) return false;  // worn by another, not charged
+    if (hero_transformed(s, *hero) && i->kind != ItemKind::Food) return false;
+    if (it->type == kLycanAmulet && it->equipped) return false;  // worn by another
+    if (!ready(*it)) return false;
     if (i->kind == ItemKind::Food || i->kind == ItemKind::Potion) return consume(s, *hero, *it);
     if (slot_of(it->type) == EquipSlot::Count) return false;
     if (it->owner == key && it->equipped) return unequip(uid);
@@ -974,37 +996,44 @@ void ItemSystem::tick(GameSession& s) {
                                         [&](const PotionEffect& e) { return e.until_tick <= s.ticks(); }),
                          state_.effects.end());
     charge_items(s);
+    for (const PartyMember& m : s.party()) {
+        Actor* a = s.mutable_actor(m.handle);
+        const ItemInfo* lycan = info(kLycanAmulet);
+        if (a && lycan) werewolf::tick(s, *a, transformed(hero_key(*a)), lycan->raw[23]);
+    }
     if (state_.picked_up >= 0 && s.ticks() >= state_.picked_up_until) state_.picked_up = -1;
 }
 
-// Ladung der magischen Gegenstände und Spezialangriffe (Handbuch S. 11, 12; Dauer rules.h, eigene Regel).
+// Charge of the magic items (records of the item table, 0x4d2470) and of the special attacks (rules.h, own rule).
 void ItemSystem::charge_items(GameSession& s) {
-    const int64_t t = s.ticks();
-    const int magic_every = std::max(1, int(rules::kItemChargeSeconds * rules::kAnimFps / 100));
     const int special_every = std::max(1, int(rules::kSpecialChargeSeconds * rules::kAnimFps / 100));
     for (ItemInstance& it : state_.items) {
+        if (it.place != ItemPlace::Hero) continue;
         // Die acht Zauberkugeln sind die Gegenstände 0 bis 7: wer sie im Rucksack hat, kann zaubern.
-        if (it.place == ItemPlace::Hero && it.type >= 0 && it.type < kOrbCount) s.magic().give_orb(it.type);
-        if (it.place == ItemPlace::Hero && it.type == kLycanAmulet) {
-            charge_amulet(it, t);
-            continue;
-        }
-        if (it.place != ItemPlace::Hero || it.charge >= 100) continue;
+        if (it.type >= 0 && it.type < kOrbCount) s.magic().give_orb(it.type);
         const EquipSlot slot = slot_of(it.type);
-        if ((slot == EquipSlot::Magic && t % magic_every == 0) ||
-            (slot == EquipSlot::Special && t % special_every == 0))
-            ++it.charge;
+        if (slot == EquipSlot::Special && it.charge < 100 && s.ticks() % special_every == 0) ++it.charge;
+        const ItemInfo* i = info(it.type);
+        if (i && slot != EquipSlot::Special && (i->charge_flags & ItemInfo::kChargeKept)) charge_item(s, it, *i);
     }
 }
 
-// Worn it drains, otherwise it fills, with the numbers of the item table (0x4d2470); empty it comes off (0x513370).
-void ItemSystem::charge_amulet(ItemInstance& it, int64_t now) const {
-    const ItemInfo* i = info(it.type);
-    const double step = !i ? 0 : it.equipped ? i->drain_per_tick : i->charge_per_tick;
-    if (step <= 0) return;
-    if (now % std::max(1, int(std::lround(0.01 / step))) != 0) return;
-    it.charge = std::max(0, std::min(100, it.charge + (it.equipped ? -1 : 1)));
-    if (it.equipped && it.charge == 0) it.equipped = false;
+// Rings, golem and amulet drain while worn and come off empty (0x512e90, 0x513370), everything else only fills. In
+// cutscenes and dialogs the charge stands still.
+void ItemSystem::charge_item(GameSession& s, ItemInstance& it, const ItemInfo& i) {
+    if (s.enemies_paused()) return;
+    const bool whole = (i.charge_flags & ItemInfo::kChargeWhole) != 0;
+    const bool drains = it.equipped && (whole || i.type == kRingType);
+    const double step = drains ? i.drain_per_tick : i.charge_per_tick;
+    if (step <= 0 || (!drains && it.charge >= 100)) return;
+    // Whole percent: one at a time, or several at once where a tick takes more than that.
+    if (s.ticks() % std::max(1, int(std::lround(0.01 / step))) != 0) return;
+    const int percent = std::max(1, int(std::lround(step * 100)));
+    it.charge = std::max(0, std::min(100, it.charge + (drains ? -percent : percent)));
+    if (drains && it.charge == 0) it.equipped = false;
+    if (drains || it.charge < 100 || !whole) return;
+    s.audio_sink().play_sound(0, 0, kChargedSound, false, false, Vec3());
+    show_received(s, it.type, kChargedTicks);
 }
 
 // ---------------------------------------------------------------------------------------------------------

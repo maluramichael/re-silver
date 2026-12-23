@@ -113,7 +113,9 @@ void fill_item_view(const GameSession& s, const ItemSystem& items, int current, 
     }
     if (current >= 0 && size_t(current) < keys.size()) cur_key = keys[size_t(current)];
     out.current = current;
-    const bool transformed = items.transformed(cur_key);
+    const Actor* hero =
+        current >= 0 && size_t(current) < s.party().size() ? s.actor(s.party()[size_t(current)].handle) : nullptr;
+    const bool transformed = hero && items.hero_transformed(s, *hero);
     out.food_only = transformed;
 
     // Je Art: Zahl in der Gruppe, Vertreter (bevorzugt beim Helden current), ausgerüstet beim Helden current.
@@ -178,9 +180,8 @@ void fill_item_view(const GameSession& s, const ItemSystem& items, int current, 
             // Exe 0x511f00: ohne Munition nur noch für den, der sie schon trägt
             if (items.ammo(k) <= 0 && !g.equipped) v.available = false;
         }
-        // Exe 0x4f2070: the amulet only with a full charge; while it works nothing but food.
-        if (transformed ? i->kind != ItemKind::Food : type == ItemSystem::kLycanAmulet && g.rep->charge < 100)
-            v.available = false;
+        // Exe 0x4f2070: golem and amulet only with a full charge; the werewolf can use nothing but food.
+        if (transformed ? i->kind != ItemKind::Food : !items.ready(*g.rep)) v.available = false;
         if (v.icon.valid() && inventory_place(*i, &v.column, &v.slot)) {
             info_of(*i, std::max(1, g.rep->level), v);
             out.inventory.push_back(v);

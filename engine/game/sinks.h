@@ -111,6 +111,10 @@ public:
     virtual bool actor_orb(int32_t /*actor*/, int& /*orb*/, int& /*level*/) const { return false; }
     // The hero wears the amulet of the werewolf (flag 0x10000000 of the original): no orders for shots and spells.
     virtual bool hero_transformed(const GameSession& /*s*/, const Actor& /*hero*/) const { return false; }
+    // He is changing his shape right now and obeys nobody (flag 0x8000000).
+    virtual bool hero_changing(const GameSession& /*s*/, const Actor& /*hero*/) const { return false; }
+    // A hero dies or loses consciousness, before his animation.
+    virtual void hero_falls(GameSession& /*s*/, Actor& /*hero*/) {}
     // Nach jedem Takt (Aufheben am Ziel, Anzeigen, Figuren, die mit Gegenständen verschwinden).
     virtual void tick(GameSession& /*s*/) {}
     // Neuer Gegner: die Gegenstände seines Typs (chartemp.sct), die er beim Tod fallen lässt.

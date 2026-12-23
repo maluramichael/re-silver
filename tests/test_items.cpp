@@ -1167,11 +1167,13 @@ SILVER_TEST_DATA(items_amulet_food_only) {
     int ticks = 1;
     for (; ticks < 4000 && w.items.transformed("david"); ++ticks) w.s.tick();
     check(ticks >= 2475 && ticks <= 2525, fmt("over after %.0f ticks", ticks));
+    check(view().food_only && !w.items.use(w.s, d, sword), "still a wolf until he has turned back");
+    for (int i = 0; i < 300 && w.items.hero_transformed(w.s, w.david()); ++i) w.s.tick();
     check(!view().food_only && w.items.use(w.s, d, sword), "then everything works again");
     check(!w.items.use(w.s, d, amulet), "the amulet has to charge first");
     for (int i = 0; i < 400; ++i) w.s.tick();
     const int charge = w.items.state().find(amulet)->charge;
-    check(charge == 2 || charge == 3, fmt("400 ticks later at %.0f percent", charge));
+    check(charge >= 2 && charge <= 4, fmt("400 ticks later at %.0f percent", charge));
 }
 
 // Blaue Kugeln: der Maim (chartemp.sct, zwei Kugeln mit Fallmerker) lässt sie beim Tod fallen, aufheben füllt die

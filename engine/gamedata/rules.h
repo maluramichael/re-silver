@@ -95,7 +95,6 @@ constexpr double kMagicRegenPerSecond = 0.5;   // Magiepunkte je Sekunde bei WIS
 constexpr double kMagicRegenPerWisdom = 0.02;  // plus je WISDOM-Punkt
 constexpr double kHpRegenPerSecond = 0.0;
 constexpr double kSpecialChargeSeconds = 30.0;  // Spezialangriff voll aufgeladen
-constexpr double kItemChargeSeconds = 20.0;     // magischer Gegenstand voll aufgeladen
 double magic_regen(const CharStats& s);         // Punkte je Sekunde
 int spell_cost(const SpellInfo& spell, int level, bool area);
 // Nahrung und Heiltrank: ItemInfo::value_a (vermutet), höchstens bis zu den vollen Lebenspunkten.

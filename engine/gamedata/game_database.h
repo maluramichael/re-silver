@@ -279,7 +279,10 @@ struct ItemInfo {
     // Word 16 points to {float, float, flags}. The exe turns the first two into steps per tick on loading (0x4cdf2e),
     // charge = 1 / (6 * first), drain = second / 100, and moves the charge by them every tick (0x4d2470).
     double charge_per_tick = 0, drain_per_tick = 0;  // share of a full charge, 0: no record
-    int potion_index = -1;                           // Wort 23 bei Tränken und Phiolen (0 bis 7)
+    int charge_flags = 0;
+    static constexpr int kChargeKept = 0x8000;  // each item has a charge of its own (without: one per hero and weapon)
+    static constexpr int kChargeWhole = 0x400;  // usable only when full, and it reports that
+    int potion_index = -1;                      // Wort 23 bei Tränken und Phiolen (0 bis 7)
 };
 
 // ---------------------------------------------------------------------------------------------------------------

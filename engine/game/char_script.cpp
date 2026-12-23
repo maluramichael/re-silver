@@ -157,7 +157,7 @@ bool CharScripts::idle(const Actor& a) const {
 }
 
 bool CharScripts::play(Actor& a, const std::string& name) {
-    const AnimInfo* info = s_.chars_.anim(a.set ? a.set->folder : std::string(), name);
+    const AnimInfo* info = s_.char_anim(a, name);
     if (!info) {
         log_line("Befehlsliste %d: Animation %s für %s fehlt", int(a.handle), name.c_str(), a.id.c_str());
         return false;

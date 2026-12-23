@@ -49,6 +49,8 @@ struct Actor {
     int32_t handle_id = 0;              // Figurnummer der Skripte (David 65536, get_char_handle), sonst eigene Nummer
     std::string id;                     // Kennung wie in create_char ("HDAVID", "nimp")
     const AnimationSet* set = nullptr;  // vorläufig (animation_set.h)
+    // Another shape with its own skeleton and animations (game/werewolf.h), nullptr: his own. `set` stays who he is.
+    const AnimationSet* look = nullptr;
     bool hero = false;
     bool enemy = false;
     bool gone = false;       // hat den Raum verlassen (char_exit_door), wird nach dem Takt entfernt
@@ -89,6 +91,7 @@ struct Actor {
     int32_t engaged = 0;
 
     bool moving() const { return !path.empty() || move_dir_active; }
+    const AnimationSet* body() const { return look ? look : set; }
     // Das Original ordnet eine Figur nach der Vorsilbe ihrer Kennung ein (belegt, 0x48a4e0): f Gegner, n Nebenfigur,
     // auch wenn create_enemy sie anlegt (Chronist "nchronicl").
     bool prefix(char c) const { return !id.empty() && (id[0] | 0x20) == c; }
@@ -258,6 +261,10 @@ public:
     // Eingabesystem der Skripte (273/118): 4 während eines Dialogs; davhouse setzt 1, wenn der Spieler handeln soll,
     // und 2 in Zwischenszenen. Ob 2 die Eingabe sperrt, ist offen (docs/module-kampf.md); der Kern sperrt nicht.
     int32_t input_system() const { return input_system_; }
+    // Animation by name for the present shape of the figure. nullptr: none, a general human one does not fit the wolf.
+    const AnimInfo* char_anim(const Actor& a, const std::string& name);
+    // Plays an animation once, then the figure stands again.
+    void play_once(Actor& a, const AnimInfo& info);
     GameVars& vars() { return vars_; }
     const GameVars& vars() const { return vars_; }
     CharacterLibrary& characters() { return chars_; }
@@ -333,8 +340,11 @@ private:
     bool strike_along(const Vec3& from, const Vec3& to);
     void finish_path(Actor& a);
     void set_anim(Actor& a, const std::string& path, uint32_t frames, bool one_shot);
+    void stand(Actor& a);  // sets the standing animation of the present shape
     void update_move_anim(Actor& a);
     bool walk_to(Actor& a, const Vec3& target, bool straight = false);
+    // He is turning into a werewolf or back: neither the player nor the fight moves him.
+    bool held(const Actor& a) const;
     // handle 0 = neue Kennung, sonst die einer gemerkten Figur (game/char_history.h).
     Actor& create_actor(const std::string& id, const Vec3& pos, float yaw, int32_t enemy_type = -1, int32_t handle = 0);
     Actor* find(int32_t handle);

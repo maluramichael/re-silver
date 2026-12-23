@@ -208,6 +208,7 @@ public:
     bool party_dead() const { return party_dead_; }
     // Bewusstlos (Held oder Neutraler, liegt mit 1 Lebenspunkt): kein Ziel, keine Befehle.
     bool downed(int32_t handle) const;
+    void set_level(int32_t handle, int level);
     // Nächster Gegner von `from` innerhalb `max_dist`, im Kegel ±cone_deg um die Blickrichtung (0 = ohne Kegel).
     // active_only: nur Gegner, die selbst handeln (KI an, char_attack oder bemerkt); angehaltene (fn_1, freeze_enemy)
     // zählen dann nicht, damit Gefährten keine Zwischenszene stören.
@@ -431,6 +432,7 @@ private:
     void sound_death(const Fighter& f, const Actor& a);
     void play(const std::string& name, const Actor& a);
 
+    const CharacterInfo* body_info(const Fighter& f) const;
     int stat(const Actor& a, uint32_t offset) const;  // character_stats_p + offset
     void set_stat(const Actor& a, uint32_t offset, int v);
     CharStats stats(const Actor& a) const;

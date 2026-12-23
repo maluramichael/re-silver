@@ -94,6 +94,7 @@ bool CombatSystem::downed(int32_t handle) const {
 
 // Bewusstlos statt tot, solange Gegner im Raum sind (Exe 0x47f600).
 void CombatSystem::knock_out(Fighter& f, Actor& a) {
+    if (a.hero && s_->sinks_.items) s_->sinks_.items->hero_falls(*s_, a);
     s_->vars_.set_object_field(a.handle, GameVars::kObject, kFlagsOffset,
                                s_->vars_.object_field(a.handle, GameVars::kObject, kFlagsOffset) | kLying);
     release(f, a);

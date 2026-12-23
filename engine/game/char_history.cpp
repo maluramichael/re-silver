@@ -2,6 +2,7 @@
 
 #include "game/game_session.h"
 #include "game/magic.h"
+#include "game/werewolf.h"
 
 namespace silver::game {
 
@@ -94,6 +95,7 @@ void CharHistory::restore_hero(Actor& a) {
         taken = taken || (m.handle != a.handle && s_.magic_->equipped(m.handle) == h.orb);
     if (h.orb >= 0 && !taken) s_.magic_->equip(a.handle, h.orb);
     h.handle = a.handle;
+    werewolf::restore(s_, a);
 }
 
 }  // namespace silver::game

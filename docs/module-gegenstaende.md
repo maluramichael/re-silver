@@ -75,19 +75,44 @@ Plätze nach der Kategorie (Wort 0 hohes Halbwort): 2 Kugel, 3 Fernwaffe, 4 magi
 - In der Hand ist die zuletzt gezogene Waffe (Handwaffe, Fernwaffe, Kugel, magischer Gegenstand); Tasten 7, 8, 9 wählen die letzte Waffe, Magie, Fernwaffe (Handbuch S. 14, Deutung als "in die Hand nehmen" eigene Wahl).
 - Benutzen (Kreismenü, Inventar, Skript 229): Nahrung essen, Trank trinken, sonst ausrüsten oder, wenn schon ausgerüstet, ablegen. Gehört das Stück einem anderen Helden, wechselt es zum Benutzer (Tausch; Kugeln gibt es nur einmal, Handbuch S. 11). Im Inventar gibt Ziehen auf ein Porträt den Gegenstand ab, Ziehen nach oben über die Spalten hinaus legt ihn vor dem Helden ab.
 - Nahrung und Heiltrank heilen Wort 20 (`rules::heal_amount`, vermutet, `docs/module-spieldaten.md`), höchstens bis zum Maximum; Magietrank (33) füllt Wort 20 Magiepunkte (eigene Regel nach dem Namen); Stärke-, Schutz- und Unverwundbarkeitstrank laufen Wort 21 Takte als Wirkung (`ItemsState::effects`, vermutet; was sie bewirken, setzt der Kampf um); die blaue Kugel (83) füllt beim Aufheben Wort 20 Magie (Handbuch S. 13). Animationen: `eat`, `drink`, beim Aufheben `duck` (gen_anim Platz 33; eine eigene Aufheben-Animation gibt es nicht, `docs/module-spieldaten.md`; vermutet).
-- Ladung magischer Gegenstände und Spezialangriffe füllt sich in 20 bzw. 30 s (`rules.h`, eigene Regel), beim Amulett LYCAN nach den Spieldaten (nächster Abschnitt).
+- Ladung: magische Gegenstände (73 bis 80 und der Hammer 100) nach ihrem Satz in den Spieldaten (Abschnitt "Charge of the magic items"), Spezialangriffe in 30 s (`rules.h`, eigene Regel; ihre Sätze in den Spieldaten nennen 80 bis 400 s).
+
+### Charge of the magic items
+
+Word 16 of the `item_table` points to {float, float, flags}. On loading (`0x4cdf2e`) the first two become steps per tick, 1 / (6 * first) up and second / 100 down, and `0x4d2470` applies them every tick, except in cutscenes and dialogs (input system 2 or 4). Proven in the exe (GOG 1.23), tests `items_charge_by_record` and `items_charged_again`.
+
+| Item | Full after (ticks) | Empty after (ticks worn) | Flags |
+|---|---|---|---|
+| 73 ice wand | 3900 | | `0x8080` |
+| 74 fire sword, 75 lightning staff, 100 hammer | 4800 | | `0x8080` |
+| 76 and 78 rings | 10800 | 2500 | `0x8080` |
+| 77 ring of sight | 3600 | 5000 | `0x8080` |
+| 79 golem scroll | 18000 | at once | `0x8480` |
+| 80 LYCAN | 18000 | 2500 | `0x8480` |
+
+- Flag `0x8000`: the item has a charge of its own. Flag `0x400`: usable only when full (`0x4f2070`); when it is full again the sound 0xb8 plays and its picture appears at the top right for 80 ticks.
+- Only rings (type 12) and items with `0x400` drain while worn. An empty ring comes off (`0x512e90`), it can be put on again with any charge.
+- Magic weapons lose charge only with a charged shot, which the engine does not have yet.
+- Own rule: the charge is kept in whole percent.
 
 ### Amulet LYCAN (item 80)
 
-The only item of type 16, magic items slot 7. Proven in the exe (GOG 1.23), test `items_amulet_food_only`:
+The only item of type 16, magic items slot 7. Proven in the exe (GOG 1.23), code `engine/game/werewolf.cpp`, tests `items_amulet_food_only` and `werewolf_*`:
 
-- **Putting it on** (`0x50f570`) takes off everything else the hero wears and sets the flags `0x18000000`. While `0x10000000` is set he can only use food (`0x4f2070`), so he cannot take it off himself either.
-- **Charge**: word 16 of the `item_table` points to {float, float, flags}. On loading (`0x4cdf2e`) they become steps per tick, 1 / (6 * first) and second / 100. `0x4d2470` runs every tick and drains a worn amulet, otherwise fills it. With 3000 and 0.04 a full charge lasts 2500 ticks (83 s at 30 ticks per second) and takes 18000 ticks (10 minutes) to come back. It can only be put on fully charged.
-- **End** (`0x513370`, `0x510380`, `0x513d70`): once the charge is used up the amulet comes off and the state ends.
+- **Putting it on** (`0x50f570`) takes off everything else the hero wears and sets the flags `0x18000000`. While `0x10000000` is set he can only use food (`0x4f2070`), so he cannot take it off himself either. He eats without an animation, only with the sound 0x58 (`0x50f000`).
+- **Change** (`0x50f570`, `0x50ebb0`): the hero plays slot 143 of the movement table (revbirth) in smoke (`0x4a4ee0`), sound 0xf3. When it ends he gets the figure from word 23 of the item (2621440, character 40, the werewolf) with its skeleton, movements and attacks (`0x5117a0`), and the wolf plays its slot 140 (tarasumn). Until then flag `0x8000000` is set and he obeys nobody. A hit that interrupts an animation leads straight to the end of the change.
+- **Strength**: level + 2 with full life and magic (`0x48bea0`), favourite weapon class "bare hands", which gives the strong shares in the melee formula (`0x4967e0`).
+- **End** (`0x513370`, `0x510380`, `0x511130`, `0x513d70`): once the charge is used up the wolf plays its slot 143 (werrbth) in smoke, sound 0xf8, then the hero has his figure, level and favourite weapon back and plays slot 140 (birth).
 
-Own rules: the charge is kept in whole percent; a script that equips something else ends the state (assumed); the worn amulet cannot be given away or put down in the inventory window.
+In the engine `Actor::set` stays the hero (items, portrait, base stats) and `Actor::look` is the wolf. The state lies in the stats fields of the figure, so saves need no new version.
 
-Not built: the shape of the werewolf (word 23, character 40), level + 2, the change animation with smoke (0x8f) and its sounds (0xf3, 0xf8, 0xb8). The hero keeps his look and fights with bare hands. The other magic items have such a record too, the engine does not use it yet.
+Own rules:
+
+- The former level comes back. The original takes two levels off and so loses one from level 15 on, because 16 is the limit.
+- In cutscenes and dialogs the change happens without animations, and human animations from scripts are skipped for the wolf, they do not fit his skeleton.
+- A hero who falls turns back first and the amulet comes off, the wolf has no animation for it.
+- A script that equips something else ends the state (assumed). The worn amulet cannot be given away or put down in the inventory window.
+- Numbers of the smoke (duration, rise, swirl) are from the exe, its picture is our choice.
 
 ## Gegenstände im Raum
 

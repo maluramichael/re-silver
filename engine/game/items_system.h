@@ -84,6 +84,8 @@ public:
     void shield_worn(GameSession& s, const Actor& hero, int strength) override;
     bool actor_orb(int32_t actor, int& orb, int& level) const override;
     bool hero_transformed(const GameSession& s, const Actor& hero) const override;
+    bool hero_changing(const GameSession& s, const Actor& hero) const override;
+    void hero_falls(GameSession& s, Actor& hero) override;
 
     const GameDatabase& db() const { return db_; }
     const ItemsData& data() const { return data_; }
@@ -110,7 +112,11 @@ public:
     // LYCAN, the only item of type 16: putting it on takes off everything else and turns the hero into a werewolf until
     // the charge is used up (exe 0x50f570, 0x510380). Meanwhile he can only eat. docs/module-gegenstaende.md.
     static constexpr int kLycanAmulet = 80;
-    bool transformed(const std::string& hero) const;
+    bool transformed(const std::string& hero) const;  // wears it; hero_transformed: until he is a human again
+    bool ready(const ItemInstance& it) const;         // charged enough to be put on
+    static constexpr int kRingType = 12;              // rings 76 to 78 (item type)
+    static constexpr int kChargedSound = 0xb8, kChargedTicks = 80;  // golem or amulet full again
+    static constexpr int kWolfEatsSound = 0x58;
     // Was der Held in der Hand hat: die zuletzt gezogene Waffe (Handwaffe, Fernwaffe oder Kugel), sonst die Handwaffe.
     const ItemInstance* in_hand(const std::string& hero) const;
     bool party_has(const GameSession& s, int type) const;
@@ -186,7 +192,7 @@ private:
     ItemInstance* ground_item_of_type(const std::string& room, int type);
     bool stacks(int type) const;
     void charge_items(GameSession& s);
-    void charge_amulet(ItemInstance& it, int64_t now) const;
+    void charge_item(GameSession& s, ItemInstance& it, const ItemInfo& i);
     void add_to_hero(ItemInstance& it, const std::string& hero);
     void consume_one(ItemInstance& it);
     bool consume(GameSession& s, Actor& hero, ItemInstance& it);

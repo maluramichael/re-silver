@@ -511,7 +511,8 @@ int32_t CombatSystem::enemies_alive() const {
 float CombatSystem::melee_reach(int32_t handle) const {
     const Fighter* f = fighter(handle);
     float arm = kArmReach;
-    if (f && f->info && f->info->width > 143) arm *= f->info->width / 143.0f;  // große Figuren reichen weiter
+    const CharacterInfo* body = f ? body_info(*f) : nullptr;
+    if (body && body->width > 143) arm *= body->width / 143.0f;  // große Figuren reichen weiter
     const ItemInfo* w = weapon_item(handle);
     if (!w) return arm + kUnarmedReach;
     return arm + (w->reach > 0 ? float(w->reach) : kDefaultWeaponReach);
@@ -579,9 +580,16 @@ float CombatSystem::gap(const Actor& a, const Actor& t) {
 // ---------------------------------------------------------------------------------------------------------
 // Animationen
 
+// The shape somebody else lent him (Actor::look) brings its own attacks and movements, the stats stay his.
+const CharacterInfo* CombatSystem::body_info(const Fighter& f) const {
+    const Actor* a = actor(f.handle);
+    return a && a->look && a->look->info ? a->look->info : f.info;
+}
+
 const AnimEntry* CombatSystem::attack_entry(const Fighter& f, int slot) const {
-    if (!f.info || slot < 0) return nullptr;
-    const std::vector<AnimEntry>& list = f.info->anims.attack;
+    const CharacterInfo* body = body_info(f);
+    if (!body || slot < 0) return nullptr;
+    const std::vector<AnimEntry>& list = body->anims.attack;
     // Eigene Angriffe der Figur (Überschreibung, Gruppe -1, Code (1 << 16) | Platz bei Gegnern): genauer Platz,
     // sonst der erste eigene Angriff (Tiere und Ungeheuer kennen nur ihre eigenen, docs/module-spieldaten.md).
     const AnimEntry* first_own = nullptr;
@@ -607,14 +615,15 @@ const AnimEntry* CombatSystem::attack_entry(const Fighter& f, int slot) const {
 }
 
 const AnimEntry* CombatSystem::move_entry(const Fighter& f, int slot) const {
-    if (!f.info || slot < 0 || slot >= int(f.info->anims.move.size())) return nullptr;
-    const AnimEntry& e = f.info->anims.move[size_t(slot)];
+    const CharacterInfo* body = body_info(f);
+    if (!body || slot < 0 || slot >= int(body->anims.move.size())) return nullptr;
+    const AnimEntry& e = body->anims.move[size_t(slot)];
     if (e.file.empty()) return nullptr;
     // Tiere und Ungeheuer (eigene Angriffe in der Überschreibung) bekommen keine allgemeinen Menschenanimationen
     // für Treffer, Tod, Ausweichen und Schild: am Bild verbiegen sie das Skelett (docs/module-spieldaten.md), und das
     // Original nutzt diese Plätze für solche Figuren vermutet nie.
     if (e.source.compare(0, 8, "gen_anim") == 0) {
-        for (const AnimEntry& at : f.info->anims.attack)
+        for (const AnimEntry& at : body->anims.attack)
             if (at.group == -1) return nullptr;
     }
     return &e;
@@ -669,7 +678,7 @@ int32_t CombatSystem::code_for_action(const Fighter& f, const Actor& a, int acti
 }
 
 bool CombatSystem::start_attack(Fighter& f, Actor& a, int32_t code, int32_t target, bool has_point, const Vec3& point) {
-    if (a.dead || !a.set) return false;
+    if (a.dead || !a.set || s_->held(a)) return false;
     const int slot = slot_for_code(code);
     const AnimEntry* e = attack_entry(f, slot);
     if (!e) {
@@ -707,7 +716,7 @@ bool CombatSystem::start_attack(Fighter& f, Actor& a, int32_t code, int32_t targ
 }
 
 bool CombatSystem::start_ranged(Fighter& f, Actor& a, int32_t target) {
-    if (a.dead || !a.set || f.ranged < 0) return false;
+    if (a.dead || !a.set || f.ranged < 0 || s_->held(a)) return false;
     // Ein Schuss kostet Munition der Gruppe (Karte 3294); leer: der Held wechselt die Fernwaffe, der Schuss fällt aus.
     if (a.hero && s_->sinks_.items && !s_->sinks_.items->consume_shot(*s_, a, f.ranged)) {
         log_line("Kampf: %s hat keine Munition für Gegenstand %d", a.id.c_str(), f.ranged);
@@ -741,7 +750,7 @@ bool CombatSystem::can_dodge(int32_t handle) const {
 }
 
 void CombatSystem::start_dodge(Fighter& f, Actor& a, int slot) {
-    if (a.dead || !a.set) return;
+    if (a.dead || !a.set || s_->held(a)) return;
     if (f.phase != Phase::Idle && f.phase != Phase::Shield) return;
     const AnimEntry* e = move_entry(f, slot);
     if (!e) e = move_entry(f, 13);
@@ -753,7 +762,7 @@ void CombatSystem::start_dodge(Fighter& f, Actor& a, int slot) {
 }
 
 void CombatSystem::raise_shield(Fighter& f, Actor& a, int ticks) {
-    if (a.dead || !a.set) return;
+    if (a.dead || !a.set || s_->held(a)) return;
     if (f.phase == Phase::Shield) {
         f.shield_until = std::max(f.shield_until, s_->tick_ + ticks);
         return;
@@ -842,6 +851,31 @@ rules::MeleeHit CombatSystem::melee_hit(const Fighter& f, const Actor& a, const 
     m.victim_weak = uint32_t(stat(victim, 116));
     m.foe = side(a.handle) == Side::Foe;
     return m;
+}
+
+// Stats of a level from the base stats, life and magic full (exe 0x48bea0).
+void CombatSystem::set_level(int32_t handle, int level) {
+    const Fighter* f = fighter(handle);
+    Actor* a = actor(handle);
+    if (!f || !a) return;
+    const CharStats base = f->info && f->info->has_stats ? f->info->stats : stats(*a);
+    float growth = 0.0f;
+    if (a->hero || a->prefix('h'))
+        growth = 0.42f;
+    else if (a->prefix('f') || a->prefix('n'))
+        growth = 0.352f;
+    const CharStats s = rules::stats_at_level(base, level, growth);
+    set_stat(*a, 4, s.level);
+    set_stat(*a, 8, s.strength);
+    set_stat(*a, 12, s.dexterity);
+    set_stat(*a, 16, s.ranged);
+    set_stat(*a, 20, s.wisdom);
+    set_stat(*a, 24, s.constitution);
+    set_stat(*a, 32, s.magic);
+    set_stat(*a, 44, s.armour);
+    a->hp_max = std::max(1, s.hp);
+    if (!a->dead) set_hp(*a, a->hp_max);
+    a->mp = a->mp_max = s.magic;
 }
 
 int CombatSystem::swing_damage(int32_t handle, const ItemInfo& w) const {
@@ -1019,6 +1053,7 @@ int CombatSystem::heal(int32_t target, int amount) {
 
 void CombatSystem::kill(Fighter& f, Actor& a) {
     if (a.dead || boss_survives(f, a) || falls_lying(f, a)) return;
+    if (a.hero && s_->sinks_.items) s_->sinks_.items->hero_falls(*s_, a);
     a.dead = true;
     // Zustand 27 = tot (0x47e490); gno/screen6 wartet so auf den Dämon.
     s_->vars_.set_object_field(a.handle, GameVars::kObject, GameVars::kObjectState, GameVars::kStateDead);
@@ -1405,23 +1440,7 @@ bool CombatSystem::script_call(uint32_t function, const int32_t* args, size_t ar
             return true;
         case 266: {  // set_char_lvl(Figur, Stufe), belegt an der Exe (0x48bea0): Werte aus den Grundwerten, Leben und
                      // Magie voll
-            if (!fa(f, a) || argc < 2) return true;
-            const CharStats base = f->info && f->info->has_stats ? f->info->stats : stats(*a);
-            const CharStats s = rules::stats_at_level(base, args[1],
-                                                      a->hero || a->prefix('h')          ? 0.42f
-                                                      : a->prefix('f') || a->prefix('n') ? 0.352f
-                                                                                         : 0.0f);
-            set_stat(*a, 4, s.level);
-            set_stat(*a, 8, s.strength);
-            set_stat(*a, 12, s.dexterity);
-            set_stat(*a, 16, s.ranged);
-            set_stat(*a, 20, s.wisdom);
-            set_stat(*a, 24, s.constitution);
-            set_stat(*a, 32, s.magic);
-            set_stat(*a, 44, s.armour);
-            a->hp_max = std::max(1, s.hp);
-            if (!a->dead) set_hp(*a, a->hp_max);
-            a->mp = a->mp_max = s.magic;
+            if (fa(f, a) && argc >= 2) set_level(a->handle, args[1]);
             return true;
         }
         default:
