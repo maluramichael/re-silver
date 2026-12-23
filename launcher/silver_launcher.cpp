@@ -29,8 +29,8 @@ std::wstring widen(const std::string& s) {
 }
 
 std::string narrow(const std::wstring& s) {
-    std::string out(
-        size_t(WideCharToMultiByte(CP_UTF8, 0, s.data(), int(s.size()), nullptr, 0, nullptr, nullptr)), '\0');
+    std::string out(size_t(WideCharToMultiByte(CP_UTF8, 0, s.data(), int(s.size()), nullptr, 0, nullptr, nullptr)),
+                    '\0');
     if (!out.empty())
         WideCharToMultiByte(CP_UTF8, 0, s.data(), int(s.size()), &out[0], int(out.size()), nullptr, nullptr);
     return out;
@@ -249,9 +249,9 @@ void add_picture_page(Model& model) {
 
 void add_sound_page(Model& model) {
     model.add_page("sound", "Sound");
-    for (const Setting& s : {Setting{"sfx_volume", "Effects", "Volume", "sound"},
-                             Setting{"music_volume", "Music", "Volume", "sound"},
-                             Setting{"speech_volume", "Speech", "Volume", "sound"}})
+    for (const Setting& s :
+         {Setting{"sfx_volume", "Effects", "Volume", "sound"}, Setting{"music_volume", "Music", "Volume", "sound"},
+          Setting{"speech_volume", "Speech", "Volume", "sound"}})
         add_setting(model, "sound", Kind::Slider, s).with_default("100").with_range(0, 100, 5);
 }
 
@@ -295,8 +295,9 @@ void add_controls_page(Model& model) {
 void add_switches(Model& model, const char* group) {
     for (const DevSwitch& s : kDevSwitches) {
         if (std::string(group) != s.group) continue;
-        Control& c = model.add("workshop", s.kind == 'f' ? Kind::Check : Kind::Text, s.id,
-                               std::string(s.label) + " (" + s.sw + ")")
+        Control& c = model
+                         .add("workshop", s.kind == 'f' ? Kind::Check : Kind::Text, s.id,
+                              std::string(s.label) + " (" + s.sw + ")")
                          .in_group(group);
         if (s.kind == 'f')
             c.as_flag({s.sw});
@@ -358,8 +359,7 @@ void Launcher::declare() {
     own.read_unattended = true;  // the game folder the setup stored
     add_ini(own);
     // The game reads launcher.ini with the profile functions of Windows: without a UTF-16 mark umlauts break.
-    if (!background())
-        setup::make_unicode_ini(widen(join_path(dir(), "launcher.ini")), setup::IniUse::Read);
+    if (!background()) setup::make_unicode_ini(widen(join_path(dir(), "launcher.ini")), setup::IniUse::Read);
 
     model.add("", Kind::Path, "game_dir", "Silver folder").stored("own", "launcher", "game").as_switch("-data");
     add_game_page(model);

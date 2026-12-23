@@ -53,10 +53,10 @@ const std::set<std::string> without_control = {
     // The start of the command line (-shell, -game [room]); the intro switches follow silver.ini (skip_intro).
     "-shell", "-game", "-skipintro", "-playintro", "-no-intro",
     // Viewers for single files (app/main.cpp, ui_views, gamedata_view).
-    "-room", "-raw", "-sprite", "-model", "-anim", "-model-yaw", "-overlay", "-sound", "-music", "-video",
-    "-video-dir", "-video-start", "-loop", "-no-room", "-actor", "-nav", "-nav-path", "-nav-exit", "-scroll",
-    "-script-trace", "-menu", "-ui-demo", "-map", "-dialog", "-font", "-menu-page", "-ui-page", "-ui-steps", "-mouse",
-    "-gamedata", "-gamedata-anim-s", "-gamedata-sheet", "-gamedata-page"};
+    "-room", "-raw", "-sprite", "-model", "-anim", "-model-yaw", "-overlay", "-sound", "-music", "-video", "-video-dir",
+    "-video-start", "-loop", "-no-room", "-actor", "-nav", "-nav-path", "-nav-exit", "-scroll", "-script-trace",
+    "-menu", "-ui-demo", "-map", "-dialog", "-font", "-menu-page", "-ui-page", "-ui-steps", "-mouse", "-gamedata",
+    "-gamedata-anim-s", "-gamedata-sheet", "-gamedata-page"};
 // intro, aufloesung: old keys without effect. fullscreen, fullscreen_exclusive: the control "window" (window=...).
 const std::set<std::string> keys_without_control = {"intro", "aufloesung", "fullscreen", "fullscreen_exclusive"};
 
@@ -157,15 +157,17 @@ SILVER_TEST(launcher_command_line) {
     s.set("quit", "4");
     s.set("hero", " hbeth  hjug ");
     s.set("extra", "-scale 2");
-    check(s.line() == "-game gno/boilarea -data C:\\g -mute -shot C:\\my pictures\\a.bmp -shot-at 2.5 -quit 4 "
-                      "-hero hbeth -hero hjug -scale 2",
+    check(s.line() ==
+              "-game gno/boilarea -data C:\\g -mute -shot C:\\my pictures\\a.bmp -shot-at 2.5 -quit 4 "
+              "-hero hbeth -hero hjug -scale 2",
           "start room, capture, time limit, one switch per item, more switches last: " + s.line());
     s.set("showcase", "1");
     s.set("showcase_speed", "4");
     s.set("autopilot_seed", "3");
     s.set("autopilot_from", "06_keller");
-    check(s.line() == "-data C:\\g -mute -shot C:\\my pictures\\a.bmp -quit 4 -showcase -showcase-speed 4 "
-                      "-autopilot-seed 3 -autopilot-from 06_keller",
+    check(s.line() ==
+              "-data C:\\g -mute -shot C:\\my pictures\\a.bmp -quit 4 -showcase -showcase-speed 4 "
+              "-autopilot-seed 3 -autopilot-from 06_keller",
           "watching takes the folder, -mute, picture, end, seed and its own switches only: " + s.line());
     s.set("showcase", "0");
     s.set("room", "gno/x -mute");
@@ -233,11 +235,11 @@ SILVER_TEST(launcher_never_hides_the_game) {
 // One-time switches (re-playbook section 11): for this start, never in launcher.ini.
 SILVER_TEST(launcher_one_shot_switches) {
     const std::set<std::string> expected = {
-        "-combat-bot",    "-autopilot",      "-autopilot-seed",  "-autopilot-from",   "-autopilot-to",
-        "-autopilot-saves", "-input",        "-shot",            "-shot-at",          "-quit",
-        "-shot-tick",     "-quit-tick",      "-speed",           "-load",             "-snapshot",
-        "-snapshot-tick", "-snapshot-dir",   "-showcase",        "-showcase-sound",   "-showcase-window",
-        "-showcase-speed", "-showcase-record", "-showcase-tempo", "-showcase-hold"};
+        "-combat-bot",      "-autopilot",       "-autopilot-seed", "-autopilot-from", "-autopilot-to",
+        "-autopilot-saves", "-input",           "-shot",           "-shot-at",        "-quit",
+        "-shot-tick",       "-quit-tick",       "-speed",          "-load",           "-snapshot",
+        "-snapshot-tick",   "-snapshot-dir",    "-showcase",       "-showcase-sound", "-showcase-window",
+        "-showcase-speed",  "-showcase-record", "-showcase-tempo", "-showcase-hold"};
     const Temp t("launcher-once");
     // A launcher.ini of a version that still kept everything.
     t.write("launcher.ini",
