@@ -106,6 +106,7 @@ struct Fighter {
     bool evading = false;
     // Waiting for the target to finish a swing (0x483aa0): has rolled, and will answer the next blow for sure.
     bool asked = false, guard = false;
+    uint32_t turn = 0;                  // place in the attack round of its target (combat_round.cpp), 0: not in it
     float reach = 0;                    // Reichweite des laufenden Angriffs (Mitte Angreifer bis Rand des Ziels)
     float arc_min = -50, arc_max = 50;  // Winkelbereich relativ zur Blickrichtung, + = links (+x bei Blick +z)
     int32_t victim = 0;                 // gezieltes Opfer (Fernkampf)
@@ -312,8 +313,14 @@ private:
     bool roll_parry(const Actor& a, const Actor& va);
     void take_marks(const Fighter& f, const Actor& a);
     bool marked(int32_t handle, uint32_t field, int32_t mark) const;
-    bool waits_for_swing(Fighter& f, const Actor& a, int32_t target);
     static bool in_special(const Fighter& f);
+    // Attack round (combat_round.cpp)
+    void join_round(Fighter& f);
+    void end_turn(Fighter& f);
+    bool holds_turn(const Fighter& f, int32_t target) const;
+    bool first_in_round(const Fighter& f, int32_t target) const;
+    bool waits_for_turn(Fighter& f, const Actor& a, int32_t target);
+    bool in_reach(const Actor& a, const Actor& t) const;  // near enough for a blow of the AI
     void shield_blocks(Fighter& f, Actor& a, int damage);
     void parry_round(Fighter& f, Actor& a);
     bool way_free(const Fighter& f, const Actor& a, int slot) const;
@@ -481,6 +488,7 @@ private:
     std::vector<CombatEvent> events_;
     std::vector<Shot> shots_;
     int32_t next_shot_ = 1;
+    uint32_t next_turn_ = 1;  // Fighter::turn of the next one at the end of a line
     uint32_t rng_ = 0x51a7e5u;
     bool party_dead_ = false;
     bool fixed_rolls_ = false;

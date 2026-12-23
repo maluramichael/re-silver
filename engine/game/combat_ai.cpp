@@ -74,6 +74,10 @@ int32_t CombatSystem::choose_target(const Fighter& f, const Actor& a) const {
     return nearest_hostile(a.handle, range, 0, me == Side::Hero);
 }
 
+bool CombatSystem::in_reach(const Actor& a, const Actor& t) const {
+    return gap(a, t) <= (melee_reach(a.handle) + radius_of(fighter(t.handle))) * 0.95f;
+}
+
 void CombatSystem::approach(Fighter& f, Actor& a, const Actor& t, float keep) {
     const int64_t now = s_->tick_;
     if (!a.path.empty() && now < f.repath_at) return;
@@ -123,6 +127,7 @@ void CombatSystem::approach(Fighter& f, Actor& a, const Actor& t, float keep) {
 
 void CombatSystem::update_player(Fighter& f, Actor& a) {
     a.engaged = 0;
+    f.turn = 0;  // the player waits for nobody, and nobody for him
     if (!f.pending_action) return;
     const int64_t now = s_->tick_;
     const Actor* t = actor(f.pending_target);
@@ -164,13 +169,14 @@ void CombatSystem::think(Fighter& f, Actor& a) {
             a.path_index = 0;
         }
         f.target = 0;
+        f.turn = 0;
         return;
     }
     const Actor* t = actor(tgt);
     if (!t) return;
     if (!f.alarmed && side(a.handle) == Side::Foe) f.alarmed = true;  // hat einen Helden bemerkt
     a.engaged = tgt;
-    if (f.target != tgt) f.asked = f.guard = false;
+    if (f.target != tgt) f.asked = f.guard = false, f.turn = 0;
     f.target = tgt;
     const Profile p = profile_for(f.ai_level);
     const float d = dist_xz(a.position, t->position);
@@ -187,6 +193,7 @@ void CombatSystem::think(Fighter& f, Actor& a) {
             a.running = true;
             if (s_->walk_to(a, goal)) {
                 f.retreat_until = now + 40;
+                f.turn = 0;
                 return;
             }
         }
@@ -196,6 +203,7 @@ void CombatSystem::think(Fighter& f, Actor& a) {
     // Gefährten feuern höchstens f.auto_shots Schüsse (F5 bis F8, Handbuch S. 7), danach kämpfen sie im Nahkampf.
     const bool may_shoot = f.auto_shots != 0 || side(a.handle) != Side::Hero;
     if (can_shoot(a.handle) && d > 350 && d < kRangedReach && may_shoot) {
+        f.turn = 0;  // 0x482100: who shoots leaves the line
         if (now >= f.cooldown_until) {
             a.path.clear();
             a.path_index = 0;
@@ -208,14 +216,15 @@ void CombatSystem::think(Fighter& f, Actor& a) {
     }
 
     const float reach = melee_reach(a.handle) + radius_of(fighter(tgt));
-    if (gap(a, *t) <= reach * 0.95f) {
+    if (in_reach(a, *t)) {
+        join_round(f);
         if (!a.path.empty()) {
             a.path.clear();
             a.path_index = 0;
         }
         a.yaw = yaw_to(a.position, t->position, a.yaw);
         if (f.phase == Phase::Shield) return;
-        if (now < f.cooldown_until || waits_for_swing(f, a, tgt)) return;
+        if (now < f.cooldown_until || waits_for_turn(f, a, tgt)) return;
         // Angriff wählen (eigene Regel): meist der schnelle Hieb, dazu Ausfall, Schwünge, Hieb nach hinten.
         const double r = roll();
         int32_t code = attack_code::kQuick;

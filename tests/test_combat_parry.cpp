@@ -1,5 +1,6 @@
 // Parry roll of the original (engine/game/combat_parry.cpp, docs/module-kampf.md, "Parry roll"): the chance, who rolls,
 // and the three reactions shield, weapon parry and dodge.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -352,4 +353,59 @@ SILVER_TEST_DATA(combat_parry_companion) {
     std::vector<uint8_t> again;
     d.cs->write_state(again);
     check(d.cs->fighter(jug)->parry_at > 0 && again == state, "the save keeps the pending parry");
+}
+
+// Attack round (0x4724f0, 0x483aa0): of three foes around David only the first in line strikes, then the next one, and
+// the first again after the third. A save keeps the line, and who dies leaves it.
+SILVER_TEST_DATA(combat_attack_round) {
+    const GameData data(game_dir);
+    Duel d(data, kHit);
+    const Actor& david = *d.s.primary_actor();
+    std::vector<int32_t> foes{d.foe};
+    for (const float side : {70.0f, -70.0f}) {
+        const float r = (david.yaw + side) * 3.14159265f / 180.0f;
+        const Vec3 at = david.position + Vec3{std::sin(r) * kDistance, 0, std::cos(r) * kDistance};
+        foes.push_back(d.cs->spawn_enemy(kGrunt, 0, at, david.yaw + side + 180));
+        d.hold(foes.back());
+    }
+    for (const int32_t foe : foes) d.cs->attack(foe, d.david, 0);
+
+    std::vector<int32_t> order;  // who struck, one entry per swing
+    int most = 0;                // swings at the same time
+    int64_t last_start = -1;
+    const auto fight = [&](size_t swings) {
+        order.clear();
+        for (int i = 0; i < 1500 && order.size() < swings; ++i) {
+            d.cs->set_hp(*d.s.mutable_actor(d.david), 90);
+            d.s.tick();
+            int now = 0;
+            for (const int32_t foe : foes) {
+                const Fighter* f = d.cs->fighter(foe);
+                if (!f || f->phase != Phase::Attack) continue;
+                ++now;
+                if (f->phase_start != last_start) order.push_back(foe), last_start = f->phase_start;
+            }
+            most = std::max(most, now);
+        }
+    };
+    fight(7);
+    check(order.size() == 7 && most == 1, "one swing at a time, at most " + num(most));
+    if (order.size() < 7) return;
+    check(order[0] != order[1] && order[1] != order[2] && order[0] != order[2], "each of the three gets a turn");
+    for (size_t i = 3; i < order.size(); ++i) check(order[i] == order[i - 3], "swing " + num(double(i)) + " in line");
+
+    const std::vector<int32_t> before = order;
+    std::vector<uint8_t> state, again;
+    d.cs->write_state(state);
+    d.cs->read_state({state.data(), state.size()});
+    d.cs->write_state(again);
+    check(again == state, "the save keeps the line");
+    fight(3);
+    check(order.size() == 3 && order[0] == before[4], "it goes on where it was");
+
+    const int32_t next = order[1];
+    d.cs->effect(67, &next, 1);  // kill_char
+    fight(5);
+    check(order.size() == 5 && std::count(order.begin(), order.end(), next) == 0, "the dead one leaves the line");
+    for (size_t i = 3; i < order.size(); ++i) check(order[i] == order[i - 2], "the other two take turns");
 }

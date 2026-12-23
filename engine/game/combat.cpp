@@ -1105,6 +1105,7 @@ void CombatSystem::release(Fighter& f, Actor& a) {
     a.waypoints.clear();
     f.forced = f.target = 0;
     f.asked = f.guard = false;
+    f.turn = 0;
     f.pending_action = 0;
     for (auto& kv : fighters_) {
         if (kv.second.forced == a.handle) kv.second.forced = 0;
@@ -1208,6 +1209,7 @@ void CombatSystem::tick() {
                 if (!f.hit_done && elapsed >= f.hit_frame) resolve_hit(f, *a);
                 if (a->dead) break;
                 if (elapsed >= f.phase_frames) {
+                    if (f.phase == Phase::Attack) end_turn(f);
                     f.phase = Phase::Idle;
                     // Hiebe mit Drehung um 180 Grad (rslc180a/c) enden mit dem Rücken zur alten Richtung (eigene Wahl
                     // nach den Namen; die Darstellung dreht Knoten 0 nicht mit, docs/module-kampf.md).

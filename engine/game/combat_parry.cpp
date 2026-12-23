@@ -113,27 +113,6 @@ bool CombatSystem::in_special(const Fighter& f) {
     return f.phase == Phase::Attack && (f.code >> 16) == 3 && slot >= kFirstSpecial && slot <= kLastSpecial;
 }
 
-// 0x483aa0: nobody strikes at a target that is in its own swing. The first in line rolls once for his own blow; if the
-// target would parry that one, he answers the next blow at him whatever its dice say (flags 0x2000 and 0x4000). The
-// running swing is out of it: 0x47de80 rolls it out in the call that starts it. So this helps against a second
-// attacker.
-bool CombatSystem::waits_for_swing(Fighter& f, const Actor& a, int32_t target) {
-    const Fighter* t = fighter(target);
-    const Actor* ta = actor(target);
-    if (!t || !ta || t->phase != Phase::Attack || t->hit_done || in_special(*t) || own_ai(f)) {
-        f.asked = f.guard = false;
-        return false;
-    }
-    const bool first = std::none_of(fighters_.begin(), fighters_.end(),
-                                    [&](const auto& kv) { return kv.second.asked && kv.second.target == target; });
-    const bool swing_rolled = std::find(t->rolled.begin(), t->rolled.end(), a.handle) != t->rolled.end();
-    if (first && swing_rolled) {
-        f.asked = true;
-        f.guard = roll_parry(a, *ta);
-    }
-    return true;
-}
-
 // A raised shield takes the whole blow, also the one that breaks it. Only the shields of heroes and friends wear, and
 // not in the training fight (0x4bb3a0).
 void CombatSystem::shield_blocks(Fighter& f, Actor& a, int damage) {

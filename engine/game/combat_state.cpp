@@ -15,7 +15,7 @@ namespace {
 
 // 2: zweites Leben, 3: angehaltene Gegner (201), 4: Feuerdämon bleibt am Platz, 5: Liste aus, 6: Feuerdämon kämpft, 133
 // läuft
-constexpr uint32_t kCombatStateVersion = 21;  // 7: Fighter::behaviour, 8: Geschosse, Schussziel, 9: Sprünge
+constexpr uint32_t kCombatStateVersion = 22;  // 7: Fighter::behaviour, 8: Geschosse, Schussziel, 9: Sprünge
 
 class Out {
 public:
@@ -200,6 +200,9 @@ void CombatSystem::write_state(std::vector<uint8_t>& out) const {
     for (const auto& kv : fighters_)
         if (kv.second.charged >= 0) o.i32(kv.first), o.i32(kv.second.charged);
     for (const Shot& s : shots_) o.i32(s.target);
+    // Version 22: the attack rounds.
+    o.u32(next_turn_);
+    for (const auto& kv : fighters_) o.u32(kv.second.turn);
 }
 
 void CombatSystem::read_state(ByteView view, bool apply) {
@@ -403,6 +406,14 @@ void CombatSystem::read_state(ByteView view, bool apply) {
         }
         for (Shot& s : shots) s.target = in.i32();
     }
+    uint32_t next_turn = 1;
+    if (version >= 22) {
+        next_turn = in.u32();
+        for (auto& kv : fighters) {
+            kv.second.turn = in.u32();
+            if (kv.second.turn >= next_turn) throw std::runtime_error("Kampf im Spielstand: turn outside the round");
+        }
+    }
     if (in.remaining() != 0) throw std::runtime_error("Kampf im Spielstand: Daten hinter dem Zustand");
     if (!apply) return;
     rng_ = rng;
@@ -422,6 +433,7 @@ void CombatSystem::read_state(ByteView view, bool apply) {
     sweep_ = sweep, sweep_wait_ = sweep_wait;
     shots_ = std::move(shots);
     next_shot_ = next_shot;
+    next_turn_ = next_turn;
     // Fighter::info aus der Figur (Modell und Werte aus engine/gamedata) bzw. dem Gegnertyp, wie in actor_created.
     for (auto& kv : fighters_) {
         Fighter& f = kv.second;
