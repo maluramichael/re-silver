@@ -161,6 +161,33 @@ SILVER_TEST_DATA(magic_items_demon_guard) {
     }
 }
 
+// After calling an imp the fire demon is worn out: a hit stuns him until he is back in idle (exe 0x457c32), from then
+// on he laughs again.
+SILVER_TEST_DATA(magic_items_demon_tired) {
+    for (const bool idle : {false, true}) {
+        const std::string name = idle ? "in idle after the call: " : "right after the call: ";
+        DemonFight f(game_dir, kIceWand);
+        check(f.ready(), name + "the demon is there");
+        if (!f.ready()) return;
+        auto plays = [&](const char* anim) { return f.h.s.actor(f.demon)->anim.find(anim) != std::string::npos; };
+        for (int i = 0; i < 2000 && !plays("dbphew"); ++i) f.tick();
+        check(plays("dbphew"), name + "he has called an imp");
+        for (int i = 0; idle && i < 300 && plays("dbphew"); ++i) f.tick();
+        f.h.ticks(3);
+        check(plays("dbphew") != idle, name + "the moment of the hit");
+        DamageInfo hit;
+        hit.source = f.h.david().handle;
+        hit.amount = 1;
+        check(f.h.combat().take_damage(f.demon, hit).dealt == 1, name + "the blow hurts him");
+        bool laughs = false;
+        for (int i = 0; i < 50; ++i) {
+            f.tick();
+            laughs = laughs || plays("dblaugh");
+        }
+        check(laughs == idle, name + (idle ? "he laughs" : "he is stunned"));
+    }
+}
+
 SILVER_TEST_DATA(magic_items_charged_shot) {
     for (const Weapon& w : kWeapons) {
         Hall h(game_dir);

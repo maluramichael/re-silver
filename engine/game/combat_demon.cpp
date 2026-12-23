@@ -181,6 +181,7 @@ void CombatSystem::demon_tick() {
             if (now - demon_.since >= kAppearTicks) demon_.state = kIdle, demon_.wait = 10;
             break;
         case kIdle: {
+            demon_.tired = false;  // 0x457c32
             if (a->one_shot) break;
             if (demon_.wait > 0) {
                 --demon_.wait;
