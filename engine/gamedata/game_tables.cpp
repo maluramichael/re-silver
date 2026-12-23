@@ -327,6 +327,8 @@ void load_hero_table(const GameData& data, GameDatabase& db) {
     }
 }
 
+namespace {
+
 // Aufbau wie in der Exe (0x451900): KI-Art, bei einer Art ein Wert und Paare bis -1; danach die Verhaltensmodule
 // [Nummer, Wert, Paare, -1] bis -1. Die Angriffslust ist der Wert von Modul 7, its key 7 the limit of the attack round.
 void read_behaviour(EnemyType& e) {
@@ -343,6 +345,8 @@ void read_behaviour(EnemyType& e) {
             if (e.ai[p] == kLimitKey && e.ai[p + 1] != 0) e.round_limit = e.ai[p + 1];
     }
 }
+
+}  // namespace
 
 void load_enemies(const GameData& data, GameDatabase& db) {
     DataScript ds(data, "chars/chartemp.sct");
