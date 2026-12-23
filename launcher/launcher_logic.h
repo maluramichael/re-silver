@@ -48,7 +48,7 @@ bool valid_room(const std::wstring& room);
 // (re-playbook Abschnitt 11), auch nicht im Feld für weitere Schalter: write_ini löscht ihre Schlüssel, read_ini
 // übergeht Reste aus älteren Fassungen. `path` muss ein voller Pfad sein, sonst nimmt Windows den Windows-Ordner.
 void read_ini(const std::wstring& path, Prefs& p);
-void write_ini(const std::wstring& path, const Prefs& p);
+bool write_ini(const std::wstring& path, const Prefs& p);
 // Die Argumentzeile ohne Einmal-Schalter und ihre Werte; unverändert, wenn keiner darin steht.
 std::wstring without_once_switches(const std::wstring& args);
 

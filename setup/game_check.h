@@ -24,6 +24,13 @@ GameCheck check_game_dir(const std::wstring& dir);
 // SHA256 einer Datei als Hex (klein), leer bei Lesefehler. CryptoAPI mit PROV_RSA_AES, ab XP SP3.
 std::string sha256_file(const std::wstring& path);
 
+// Without a UTF-16 byte order mark the profile API writes an ini in the code page of the process: a game folder outside
+// it became "?", and the game (UTF-8, app/utf8.manifest) misread umlauts an older launcher had written. This puts the
+// mark in front and converts such a file from the system code page. Write: the file is about to be written, so a
+// missing or pure ASCII one gets the mark too. Read: only a file with other bytes is touched.
+enum class IniUse { Read, Write };
+void make_unicode_ini(const std::wstring& path, IniUse use);
+
 // Ordner einer GOG-Installation aus der Registry (GOG.com\Games\1207659041, "path"), sonst leer.
 std::wstring find_gog_dir();
 

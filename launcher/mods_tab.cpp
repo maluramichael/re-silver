@@ -9,12 +9,15 @@ namespace {
 
 constexpr size_t kMaxConflictLines = 6;
 
-// mod.ini ist meist ASCII oder UTF-8; für die Anzeige als UTF-8 lesen.
+// mod.ini ist meist ASCII oder UTF-8; für die Anzeige als UTF-8 lesen. Was kein UTF-8 ist (ein Ordnerpfad vor
+// Windows 10 1903), kommt aus der ANSI-Codepage.
 std::wstring wide(const std::string& s) {
     if (s.empty()) return std::wstring();
-    const int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), int(s.size()), nullptr, 0);
+    UINT cp = CP_UTF8;
+    int n = MultiByteToWideChar(cp, MB_ERR_INVALID_CHARS, s.data(), int(s.size()), nullptr, 0);
+    if (n <= 0) n = MultiByteToWideChar(cp = CP_ACP, 0, s.data(), int(s.size()), nullptr, 0);
     std::wstring out(size_t(std::max(n, 0)), L'\0');
-    if (n > 0) MultiByteToWideChar(CP_UTF8, 0, s.data(), int(s.size()), &out[0], n);
+    if (n > 0) MultiByteToWideChar(cp, 0, s.data(), int(s.size()), &out[0], n);
     return out;
 }
 

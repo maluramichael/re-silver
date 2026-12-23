@@ -5,6 +5,8 @@
 
 #include <sstream>
 
+#include "game_check.h"
+
 namespace silver::launcher {
 
 const DevSwitch kDevSwitches[] = {
@@ -266,6 +268,7 @@ std::wstring without_once_switches(const std::wstring& args) {
 }
 
 void read_ini(const std::wstring& path, Prefs& p) {
+    setup::make_unicode_ini(path, setup::IniUse::Read);
     auto str = [&](const wchar_t* key) {
         wchar_t buf[1024] = {};
         GetPrivateProfileStringW(L"launcher", key, L"", buf, 1024, path.c_str());
@@ -282,9 +285,11 @@ void read_ini(const std::wstring& path, Prefs& p) {
     p.extra = without_once_switches(str(L"extra"));
 }
 
-void write_ini(const std::wstring& path, const Prefs& p) {
+bool write_ini(const std::wstring& path, const Prefs& p) {
+    bool ok = true;
+    setup::make_unicode_ini(path, setup::IniUse::Write);
     auto put = [&](const wchar_t* key, const wchar_t* v) {  // v == nullptr löscht den Schlüssel
-        WritePrivateProfileStringW(L"launcher", key, v, path.c_str());
+        if (!WritePrivateProfileStringW(L"launcher", key, v, path.c_str())) ok = false;
     };
     put(L"game", p.game_dir.c_str());
     put(L"room", p.room.c_str());
@@ -295,6 +300,7 @@ void write_ini(const std::wstring& path, const Prefs& p) {
         put(s.key, s.once ? nullptr : it == p.dev.end() ? L"" : it->second.c_str());
     }
     put(L"extra", without_once_switches(p.extra).c_str());
+    return ok;
 }
 
 std::vector<std::string> parser_switches(const std::string& source) {

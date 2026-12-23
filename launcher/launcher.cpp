@@ -88,7 +88,8 @@ struct App {
     ModsTab mods_tab;
     Settings settings;
     Prefs prefs;
-    std::wstring ini_path, prefs_path, exe_dir;
+    std::string ini_path;  // silver.ini, as the engine spells paths: never converted
+    std::wstring prefs_path, exe_dir;
     bool autoplay = false;
     int select = 0;
     std::wstring shot;
@@ -104,11 +105,6 @@ int px(int v) {
 
 std::wstring widen(const std::string& s) {
     return std::wstring(s.begin(), s.end());
-}
-std::string narrow(const std::wstring& s) {
-    std::string r;
-    for (wchar_t c : s) r += c < 128 ? char(c) : '?';
-    return r;
 }
 
 std::wstring dir_of(const std::wstring& path) {
@@ -443,8 +439,18 @@ void load_prefs() {
 void save_all() {
     controls_to_settings();
     controls_to_prefs();
-    save_settings(narrow(g.ini_path), g.settings);
-    write_ini(g.prefs_path, g.prefs);
+    std::wstring failed;
+    try {
+        save_settings(g.ini_path, g.settings);
+    } catch (const std::exception&) {
+        failed = L"silver.ini";
+    }
+    if (!write_ini(g.prefs_path, g.prefs)) failed += failed.empty() ? L"launcher.ini" : L" and launcher.ini";
+    if (!failed.empty()) {
+        const std::wstring text =
+            L"Could not write " + failed + L" next to the launcher.\nIs the folder write-protected?";
+        silver::quiet::message(g.wnd, text.c_str(), L"re-silver", MB_ICONWARNING);
+    }
     if (!g.mods_tab.save())
         silver::quiet::message(g.wnd, L"Could not write mods\\load_order.txt.", L"re-silver", MB_ICONWARNING);
 }
@@ -618,9 +624,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
     GetModuleFileNameW(nullptr, self, MAX_PATH);
     g.exe_dir = dir_of(self);
     g.prefs_path = g.exe_dir + L"\\launcher.ini";
-    g.ini_path = widen(default_settings_path());
+    g.ini_path = default_settings_path();
     // Hintergrundlauf: die ini des Spielers nicht lesen oder schreiben (re-playbook Abschnitt 18).
-    g.settings = g.background ? Settings() : load_settings(narrow(g.ini_path));
+    try {
+        g.settings = g.background ? Settings() : load_settings(g.ini_path);
+    } catch (const std::exception&) {
+        silver::quiet::message(nullptr, L"Could not read silver.ini, using the defaults.", L"re-silver",
+                               MB_ICONWARNING);
+    }
     g.dpi = GetDeviceCaps(GetDC(nullptr), LOGPIXELSX);
 
     WNDCLASSW wc = {};

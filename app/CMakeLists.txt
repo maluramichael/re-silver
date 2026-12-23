@@ -13,7 +13,7 @@ if(WIN32)
   file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/routes.rc.new "${routes_rc}")
   configure_file(${CMAKE_CURRENT_BINARY_DIR}/routes.rc.new ${CMAKE_CURRENT_BINARY_DIR}/routes.rc COPYONLY)
   set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/routes.rc PROPERTIES OBJECT_DEPENDS "${SILVER_ROUTES}")
-  add_executable(silver WIN32 ${SILVER_APP_SOURCES} silver.rc ${CMAKE_CURRENT_BINARY_DIR}/routes.rc)
+  add_executable(silver WIN32 ${SILVER_APP_SOURCES} silver.rc ${CMAKE_CURRENT_BINARY_DIR}/routes.rc utf8.manifest)
   target_link_libraries(silver PRIVATE silver_engine silver_setup_check)  # GOG-Ordner für Start ohne -data
   set_target_properties(silver PROPERTIES LINK_FLAGS "/SUBSYSTEM:WINDOWS,5.01")
 else()

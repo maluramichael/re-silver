@@ -32,8 +32,8 @@ std::string path_join(const std::string& a, const std::string& b) {
 }
 
 std::string exe_directory() {
-    char buf[MAX_PATH] = {};
-    const DWORD n = GetModuleFileNameA(nullptr, buf, MAX_PATH);
+    char buf[MAX_PATH * 3] = {};  // UTF-8 (app/utf8.manifest): up to three bytes per character
+    const DWORD n = GetModuleFileNameA(nullptr, buf, sizeof(buf));
     const std::string p(buf, n);
     const size_t cut = p.find_last_of("\\/");
     return cut == std::string::npos ? std::string(".") : p.substr(0, cut);

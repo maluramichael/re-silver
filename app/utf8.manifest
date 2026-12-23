@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!-- From Windows 10 1903 on the ANSI APIs and the C runtime of this process take UTF-8, so paths with any character
+     work (user names in the install folder). Older Windows, XP included, ignores it and keeps its ANSI code page.
+     Used by re-silver.exe and silver_test.exe; the launcher has the same line in launcher.manifest. -->
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <application xmlns="urn:schemas-microsoft-com:asm.v3">
+    <windowsSettings>
+      <activeCodePage xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">UTF-8</activeCodePage>
+    </windowsSettings>
+  </application>
+</assembly>

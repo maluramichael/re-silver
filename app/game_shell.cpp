@@ -62,8 +62,8 @@ std::string default_data_dir() {
     MultiByteToWideChar(CP_ACP, 0, exe.c_str(), -1, wide, MAX_PATH);
     const std::wstring dir = setup::pick_game_dir(wide, setup::find_gog_dir());
     if (dir == wide) return exe;
-    char narrow[MAX_PATH] = {};
-    WideCharToMultiByte(CP_ACP, 0, dir.c_str(), -1, narrow, MAX_PATH, nullptr, nullptr);
+    char narrow[MAX_PATH * 3] = {};  // UTF-8 (app/utf8.manifest): up to three bytes per character
+    WideCharToMultiByte(CP_ACP, 0, dir.c_str(), -1, narrow, sizeof(narrow), nullptr, nullptr);
     return narrow;
 #else
     return exe_directory();

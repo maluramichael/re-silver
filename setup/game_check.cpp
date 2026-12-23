@@ -89,6 +89,38 @@ GameCheck check_game_dir(const std::wstring& dir) {
     return c;
 }
 
+void make_unicode_ini(const std::wstring& path, IniUse use) {
+    const bool create = use == IniUse::Write;
+    std::string old;
+    HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (f != INVALID_HANDLE_VALUE) {
+        char buf[4096];
+        DWORD got = 0;
+        while (ReadFile(f, buf, sizeof(buf), &got, nullptr) && got > 0) old.append(buf, got);
+        CloseHandle(f);
+    } else if (!create || GetLastError() != ERROR_FILE_NOT_FOUND) {
+        return;
+    }
+    if (old.compare(0, 2, "\xFF\xFE") == 0) return;
+    bool ascii = true;
+    for (const char c : old) ascii = ascii && static_cast<unsigned char>(c) < 128;
+    if (ascii && !create) return;
+    std::wstring text = L"\xFEFF";
+    if (!old.empty()) {
+        DWORD cp = CP_ACP;  // the system code page, even in a process whose own is UTF-8
+        GetLocaleInfoW(LOCALE_SYSTEM_DEFAULT, LOCALE_IDEFAULTANSICODEPAGE | LOCALE_RETURN_NUMBER,
+                       reinterpret_cast<LPWSTR>(&cp), sizeof(cp) / sizeof(wchar_t));
+        std::wstring body(old.size(), L'\0');  // never more UTF-16 units than bytes
+        body.resize(size_t(MultiByteToWideChar(cp, 0, old.data(), int(old.size()), &body[0], int(body.size()))));
+        text += body;
+    }
+    f = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return;  // read-only folder: the next write reports it
+    DWORD put = 0;
+    WriteFile(f, text.data(), DWORD(text.size()) * DWORD(sizeof(wchar_t)), &put, nullptr);
+    CloseHandle(f);
+}
+
 std::wstring find_gog_dir() {
     // 32-Bit-Prozess: HKLM\SOFTWARE landet unter 64-Bit-Windows in WOW6432Node, wo GOG schreibt (belegt auf dem
     // Entwicklungsrechner, Wert "path" = Installationsordner).
@@ -106,7 +138,9 @@ std::wstring find_gog_dir() {
 
 std::wstring pick_game_dir(const std::wstring& exe_dir, const std::wstring& gog_dir) {
     wchar_t ini[MAX_PATH] = {};
-    GetPrivateProfileStringW(L"launcher", L"game", L"", ini, MAX_PATH, join(exe_dir, L"launcher.ini").c_str());
+    const std::wstring file = join(exe_dir, L"launcher.ini");
+    make_unicode_ini(file, IniUse::Read);
+    GetPrivateProfileStringW(L"launcher", L"game", L"", ini, MAX_PATH, file.c_str());
     for (const std::wstring& dir : {exe_dir, std::wstring(ini), gog_dir})
         if (!dir.empty() && is_file(join(dir, kRequired[0]))) return dir;
     return exe_dir;
