@@ -7,7 +7,7 @@
 #include <CommonCrypto/CommonDigest.h>
 #include <sys/stat.h>
 
-#include <cstdio>
+#include <fstream>
 
 #include "re/launcher/canvas.h"  // append_utf8
 #endif
@@ -93,17 +93,15 @@ std::string sha256_file(const std::wstring& path) {
 }
 #else
 std::string sha256_file(const std::wstring& path) {
-    FILE* f = std::fopen(native(path).c_str(), "rb");
-    if (!f) return std::string();
+    std::ifstream file(native(path), std::ios::binary);
+    if (!file) return std::string();
     CC_SHA256_CTX hash;
     CC_SHA256_Init(&hash);
-    static unsigned char buf[1 << 16];
-    size_t got = 0;
-    do {
-        got = std::fread(buf, 1, sizeof(buf), f);
-        CC_SHA256_Update(&hash, buf, static_cast<CC_LONG>(got));
-    } while (got == sizeof(buf));
-    std::fclose(f);
+    static char buf[1 << 16];
+    while (file) {
+        file.read(buf, sizeof(buf));
+        CC_SHA256_Update(&hash, buf, static_cast<CC_LONG>(file.gcount()));
+    }
     unsigned char digest[CC_SHA256_DIGEST_LENGTH];
     CC_SHA256_Final(digest, &hash);
     std::string hex;
