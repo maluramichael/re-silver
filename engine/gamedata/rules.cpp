@@ -165,15 +165,8 @@ int element_damage(const ElementMasks& m, uint32_t element, int damage, bool phy
     return damage;
 }
 
-int shield_absorb(int& points, int damage) {
-    if (points <= 0 || damage <= 0) return std::max(0, damage);
-    if (points >= damage) {
-        points -= damage;
-        return 0;
-    }
-    int rest = damage - points;
-    points = 0;
-    return rest;
+int shield_left(int points, int damage) {
+    return std::max(0, points - std::max(0, damage));
 }
 
 double magic_regen(const CharStats& s) {

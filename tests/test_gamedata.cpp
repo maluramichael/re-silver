@@ -385,9 +385,8 @@ SILVER_TEST_DATA(gamedata_enemies) {
 SILVER_TEST(gamedata_rules) {
     CharStats a, d;
     a.dexterity = 34, a.strength = 46, d.dexterity = 10, d.armour = 6;
-    int pts = 40;
-    check(rules::shield_absorb(pts, 15) == 0 && pts == 25, "Schild fängt 15 ab, bleibt 25");
-    check(rules::shield_absorb(pts, 30) == 5 && pts == 0, "Schild bricht, 5 kommen durch");
+    check(rules::shield_left(40, 15) == 25, "Schild fängt 15 ab, bleibt 25");
+    check(rules::shield_left(25, 30) == 0, "Schild bricht");
     check(rules::apply_armour(100, d) == 94, "Rüstung 6: 100 -> 94");
     ItemInfo sword;
     sword.has_damage = true;

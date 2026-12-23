@@ -101,6 +101,8 @@ struct Fighter {
     int64_t parry_at = 0;
     int step_slot = 0;
     bool evading = false;
+    // Waiting for the target to finish a swing (0x483aa0): has rolled, and will answer the next blow for sure.
+    bool asked = false, guard = false;
     float reach = 0;                    // Reichweite des laufenden Angriffs (Mitte Angreifer bis Rand des Ziels)
     float arc_min = -50, arc_max = 50;  // Winkelbereich relativ zur Blickrichtung, + = links (+x bei Blick +z)
     int32_t victim = 0;                 // gezieltes Opfer (Fernkampf)
@@ -177,6 +179,7 @@ public:
     static constexpr int kShieldHoldTicks = 3;         // Schild fällt, wenn der Befehl so lange ausbleibt
     static constexpr int kApproachTicks = 120;         // Spieler-Angriff mit Annähern verfällt nach 6 s
     static constexpr float kAutoTargetCone = 60;       // automatisches Ziel: ±60 Grad vor dem Helden
+    static constexpr float kShieldArc = 80;            // to each side (0x4bb3a0)
     static constexpr float kRangedReach = 2500;        // Fernkampf
     // 133 (belegt an der Exe, kein eigener Wert): Abstand der Tode, Auslauf ohne Gegner, Zustand "steht".
     static constexpr int kSweepTicks = 10, kSweepIdle = 600, kStandingState = 13;
@@ -289,7 +292,11 @@ private:
     bool own_ai(const Fighter& f) const;
     bool can_react(const Fighter& f, const Actor& a) const;
     bool roll_parry(const Actor& a, const Actor& va);
-    bool acts_scene(int32_t handle) const;
+    void take_marks(const Fighter& f, const Actor& a);
+    bool marked(int32_t handle, uint32_t field, int32_t mark) const;
+    bool waits_for_swing(Fighter& f, const Actor& a, int32_t target);
+    static bool in_special(const Fighter& f);
+    void shield_blocks(Fighter& f, Actor& a, int damage);
     void parry_round(Fighter& f, Actor& a);
     bool way_free(const Fighter& f, const Actor& a, int slot) const;
     void react(Fighter& f, Actor& a, const Actor& attacker, int contact_frame);

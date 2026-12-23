@@ -7,11 +7,10 @@
 
 #include "assets/game_data.h"
 #include "check.h"
-#include "game/char_script.h"
 #include "game/combat.h"
 #include "game/game_session.h"
 #include "gamedata/rules.h"
-#include "script/vm.h"
+#include "script/game_vars.h"
 
 using namespace silver;
 using namespace silver::game;
@@ -21,7 +20,9 @@ namespace {
 
 constexpr int32_t kGrunt = 156;  // chartemp.sct: "fsgrunt"
 constexpr int kWoodShield = 48;
-constexpr int kMiss = 100, kHit = 1;  // d100 of the parry roll
+constexpr int kMiss = 100, kHit = 1, kBelowEven = 45;  // d100 of the parry roll
+constexpr int32_t kBear = 7;                           // "fbear"
+constexpr int32_t kNeverReacts = 0x800, kNeverDodges = 0x4000;
 
 std::string num(double v) {
     char buf[64];
@@ -37,7 +38,6 @@ CharStats values(int strength, int dexterity, int armour) {
 
 enum class Facing { David, Away };
 constexpr float kDistance = 170;
-constexpr bool kRestart = true;  // CharScripts::start
 
 constexpr bool kFixed = true;  // CombatSystem::set_fixed_rolls
 
@@ -59,9 +59,7 @@ struct Duel {
         const float r = d.yaw * 3.14159265f / 180.0f;
         const Vec3 at = d.position + Vec3{std::sin(r) * kDistance, 0, std::cos(r) * kDistance};
         foe = cs->spawn_enemy(kGrunt, 0, at, facing == Facing::David ? d.yaw + 180 : d.yaw);
-        int32_t result = 0;
-        const int32_t hold[] = {foe, -1};
-        cs->script_call(1, hold, 2, result);
+        hold();
         s.mutable_actor(foe)->hp_max = 1000;
         cs->set_hp(*s.mutable_actor(foe), 1000);
     }
@@ -84,6 +82,18 @@ struct Duel {
             seen = seen || (f && f->phase == phase);
         }
         return seen;
+    }
+    void hold() const { hold(foe); }
+    void hold(int32_t handle) const {
+        int32_t result = 0;
+        const int32_t args[] = {handle, -1};
+        cs->script_call(1, args, 2, result);
+    }
+    void mark(uint32_t field, int32_t bits) { s.vars().set_object_field(foe, GameVars::kObject, field, bits); }
+    // Strength, dexterity and armour alike.
+    void values(int32_t handle, int v) {
+        for (const uint32_t offset : {8U, 12U, 44U})
+            s.vars().set_object_field(handle, GameVars::kCharacterStats, offset, v);
     }
     int lost() const { return 1000 - s.actor(foe)->hp; }
 };
@@ -162,23 +172,140 @@ SILVER_TEST_DATA(combat_parry_dodge) {
           "hit in the dodge: " + num(shot.lost()) + " of " + num(plain.lost()));
 }
 
-// A neutral defends itself as well, but not while it acts a command list: rain/temple waits for the one blow that fells
-// nmuscles.
-SILVER_TEST_DATA(combat_parry_scene) {
+// object_p + 24, 0x800: the figure never reacts. object_p + 28, 0x4000: it never dodges.
+SILVER_TEST_DATA(combat_parry_marks) {
     const GameData data(game_dir);
-    for (const bool acting : {false, true}) {
+    for (const bool marked : {false, true}) {
         Duel d(data, kMiss);
+        if (marked) d.mark(GameVars::kObjectFlags, kNeverReacts);
+        check(d.strike(Phase::Parry) != marked && (d.lost() > 0) == marked,
+              marked ? "with the mark it takes the blow" : "without the mark it parries");
+    }
+    Duel d(data, kMiss);
+    d.cs->unequip(d.foe, d.cs->fighter(d.foe)->weapon);
+    d.mark(GameVars::kObjectMarks, kNeverDodges);
+    check(!d.strike(Phase::Dodge) && d.lost() > 0, "with the other mark it does not dodge");
+    const int32_t bear = d.cs->spawn_enemy(kBear, 0, d.s.actor(d.david)->position, 0);
+    check(bear && (d.s.vars().object_field(bear, GameVars::kObject, GameVars::kObjectFlags) & kNeverReacts),
+          "the bear brings the mark from its own script");
+}
+
+// The room script marks nmuscles with 0x800, so the one scripted blow fells him whatever the dice say.
+SILVER_TEST_DATA(combat_parry_temple) {
+    const GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("rain/temple");
+    CombatSystem* cs = s.combat();
+    cs->set_fixed_rolls(kFixed, kMiss);
+    int32_t victim = 0;
+    bool reacted = false, fell = false;
+    for (int i = 0; i < 1500 && !fell; ++i) {
+        s.tick();
+        for (const auto& kv : s.actors())
+            if (kv.second.id == "nmuscles") victim = kv.first;
+        const Fighter* f = cs->fighter(victim);
+        reacted = reacted || (f && (f->phase == Phase::Dodge || f->phase == Phase::Parry));
+        for (const CombatEvent& e : cs->events()) fell = fell || (e.kind == CombatEvent::Death && e.target == victim);
+    }
+    check(victim && fell && !reacted, "nmuscles falls to the scripted blow without a dodge");
+}
+
+// The shield of a foe never wears. The one of a hero does, takes the whole blow that breaks it and covers 80 degrees.
+SILVER_TEST_DATA(combat_shield_rules) {
+    const GameData data(game_dir);
+    Duel d(data, kMiss);
+    d.cs->equip(d.foe, kWoodShield);
+    const int whole = d.s.actor(d.foe)->shield;
+    d.strike(Phase::Shield);
+    d.strike(Phase::Shield);
+    check(d.count(CombatEvent::Blocked, d.foe) == 2 && d.s.actor(d.foe)->shield == whole && d.lost() == 0,
+          "the shield of the foe keeps its " + num(whole) + " points");
+
+    for (const float side : {-85.0f, -75.0f, 75.0f, 85.0f}) {
+        Duel h(data, kHit);
+        const int32_t jug = h.s.add_hero("hjug");
+        h.s.tick();
+        Actor& a = *h.s.mutable_actor(jug);
+        const Vec3 foe = h.s.actor(h.foe)->position;
+        a.position = foe + Vec3{120, 0, 0};
+        h.cs->equip(jug, kWoodShield);
+        a.shield = 1;
+        const int hp = a.hp;
+        h.cs->attack(h.foe, jug, 0);
+        for (int i = 0; i < 200 && !h.count(CombatEvent::Blocked, jug) && !h.count(CombatEvent::Hit, jug); ++i) {
+            const Vec3 to = h.s.actor(h.foe)->position - a.position;
+            a.position = foe + Vec3{120, 0, 0};
+            a.yaw = std::atan2(to.x, to.z) * 180.0f / 3.14159265f + side;
+            h.cs->attack_at(jug, 0, int(Command::Action::Shield), Vec3());
+            h.s.tick();
+        }
+        const bool covered = std::fabs(side) < 80;
+        check((h.count(CombatEvent::Blocked, jug) == 1) == covered && (a.hp == hp) == covered,
+              num(side) + " degrees: " + (covered ? "blocked, nothing comes through" : "the blow lands"));
+        if (covered) check(a.shield == 0 && h.cs->fighter(jug)->shield < 0, "the blow broke the shield");
+    }
+}
+
+// Blows go past a figure in its special attack (state 0x22), not past one in a plain swing.
+SILVER_TEST_DATA(combat_special_untouched) {
+    const GameData data(game_dir);
+    for (const bool special : {false, true}) {
+        Duel d(data, kHit);
+        d.begin();
+        for (int i = 0; i < 4; ++i) d.s.tick();  // David's blow comes first
         int32_t r = 0;
-        const int32_t neutral[] = {d.foe, kTypeNeutral};
-        d.cs->script_call(15, neutral, 2, r);
-        const Actor& f = *d.s.actor(d.foe);
-        const float rad = f.yaw * 3.14159265f / 180.0f;
-        const int32_t other =
-            d.cs->spawn_enemy(kGrunt, 0, f.position + Vec3{std::sin(rad) * 100, 0, std::cos(rad) * 100}, f.yaw + 180);
-        if (acting) d.s.charscripts().start(d.foe, ScriptVm::data_address(0), kRestart);
-        d.cs->attack(other, d.foe, 0);
-        for (int i = 0; i < 45; ++i) d.s.tick();
-        check((d.lost() > 0) == acting, acting ? "acting a scene: it takes the blow" : "a neutral parries");
+        const int32_t swing[] = {d.foe, special ? (3 << 16) | 20 : attack_code::kLunge, 0};
+        d.cs->script_call(226, swing, 2, r);
+        check(d.cs->fighter(d.foe)->phase == Phase::Attack, "the foe is in its own attack");
+        for (int i = 0; i < 20 && !d.cs->fighter(d.david)->hit_done; ++i) d.s.tick();
+        check(d.cs->fighter(d.david)->hit_done && (d.lost() == 0) == special,
+              special ? "special attack: the blow goes past" : "plain swing: the blow lands");
+    }
+}
+
+// Attack queue (0x483aa0): a foe does not strike into the swing of its target. While it waits it rolls once for its own
+// blow, and if that one would be parried it answers the next blow at it, here from Jug, though the dice are against it.
+SILVER_TEST_DATA(combat_parry_guard) {
+    const GameData data(game_dir);
+    for (const bool weak : {false, true}) {
+        // The heroes land at 50 or 83, the foe at 50 or 16: with dice of 45 only the blow of the weak foe is parried.
+        Duel d(data, kBelowEven);
+        const int32_t jug = d.s.add_hero("hjug");
+        d.s.tick();
+        d.s.mutable_actor(jug)->position = d.s.actor(d.foe)->position + Vec3{120, 0, 0};
+        d.hold(jug);
+        d.values(d.david, 60);
+        d.values(jug, 60);
+        d.values(d.foe, weak ? 20 : 60);
+        d.cs->attack(d.foe, d.david, 0);
+        const auto swings = [&](int32_t h) { return d.cs->fighter(h)->phase == Phase::Attack; };
+        // David swings when the foe is ready to strike.
+        for (int i = 0; i < 1500 && !d.cs->fighter(d.foe)->asked; ++i) {
+            d.cs->set_hp(*d.s.mutable_actor(d.david), 90);
+            if (!swings(d.foe) && d.s.ticks() + 1 >= d.cs->fighter(d.foe)->cooldown_until)
+                d.s.submit(Command::act(Command::Action::Slash, d.foe));
+            d.s.tick();
+        }
+        const Fighter* foe = d.cs->fighter(d.foe);
+        check(foe->asked && swings(d.david) && !swings(d.foe), "the foe waits for the swing of David");
+        check(foe->guard == weak && foe->parry_at == 0, weak ? "it is on its guard" : "it is not on its guard");
+        std::vector<uint8_t> state, again;
+        d.cs->write_state(state);
+        d.cs->read_state({state.data(), state.size()});
+        d.cs->write_state(again);
+        check(d.cs->fighter(d.foe)->guard == weak && again == state, "the save keeps it");
+
+        int32_t r = 0;
+        const int32_t swing[] = {jug, attack_code::kQuick, 0};
+        d.cs->script_call(226, swing, 2, r);
+        check(swings(jug), "Jug strikes");
+        bool parried = false;
+        for (int i = 0; i < 6; ++i) {
+            d.s.tick();
+            foe = d.cs->fighter(d.foe);
+            parried = parried || foe->parry_at > 0 || foe->phase == Phase::Parry;
+        }
+        check(parried == weak && !d.cs->fighter(d.foe)->guard, weak ? "it parries for sure" : "it does not parry");
     }
 }
 

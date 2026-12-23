@@ -6,7 +6,6 @@
 #include <cmath>
 #include <vector>
 
-#include "game/char_script.h"
 #include "game/combat.h"
 #include "game/game_session.h"
 
@@ -23,6 +22,10 @@ constexpr float kParryMargin = 10;      // 0x482f00: added to the reach
 constexpr float kDefaultRadius = 60;    // body radius of a human (character_stats_p + 52)
 constexpr float kSameFacing = 45;       // 0x4883c0: struck from behind there is no reaction
 constexpr float kFreeShare = 0.8f;      // own choice: a way counts as free when this much of it is walkable
+// Marks of a figure (object_p), set by its own script or the room script.
+constexpr int32_t kNeverReacts = 0x800;   // object_p + 24, read in 0x482f00: animals, bosses, nmuscles in rain/temple
+constexpr int32_t kNeverDodges = 0x4000;  // object_p + 28, read in 0x4883c0
+constexpr int kFirstSpecial = 20, kLastSpecial = 26;  // state 0x22; the round attack 27 has a state of its own
 constexpr float kDegToRad = 0.0174533f;
 
 // Way of the root node up to a frame, turned into the room: x to the figure's right hand, z forward.
@@ -85,10 +88,62 @@ bool CombatSystem::roll_parry(const Actor& a, const Actor& va) {
     return dice >= chance;
 }
 
-// Assumption: a neutral with a command list acts a scene and takes the blow. In rain/temple the script waits for the
-// one blow that fells nmuscles; what spares the original from a dodge there is not found.
-bool CombatSystem::acts_scene(int32_t handle) const {
-    return list_of(handle) == 'n' && s_->charscripts_ && s_->charscripts_->has_list(handle);
+// The marks its own script gives a new figure. Room scripts add to them and take them away later.
+void CombatSystem::take_marks(const Fighter& f, const Actor& a) {
+    if (!f.info) return;
+    GameVars& vars = s_->vars_;
+    for (const ObjectField& field : f.info->fields) {
+        if (field.ptr != GameVars::kObject) continue;
+        const int32_t mark = field.offset == GameVars::kObjectFlags   ? field.value & kNeverReacts
+                             : field.offset == GameVars::kObjectMarks ? field.value & kNeverDodges
+                                                                      : 0;
+        if (mark)
+            vars.set_object_field(a.handle, GameVars::kObject, field.offset,
+                                  vars.object_field(a.handle, GameVars::kObject, field.offset) | mark);
+    }
+}
+
+bool CombatSystem::marked(int32_t handle, uint32_t field, int32_t mark) const {
+    return (s_->vars_.object_field(handle, GameVars::kObject, field) & mark) != 0;
+}
+
+// Special attack of a hero (state 0x22): blows go past him until it ends (0x484490).
+bool CombatSystem::in_special(const Fighter& f) {
+    const int slot = f.code & 0xffff;
+    return f.phase == Phase::Attack && (f.code >> 16) == 3 && slot >= kFirstSpecial && slot <= kLastSpecial;
+}
+
+// 0x483aa0: nobody strikes at a target that is in its own swing. The first in line rolls once for his own blow; if the
+// target would parry that one, he answers the next blow at him whatever its dice say (flags 0x2000 and 0x4000). The
+// running swing is out of it: 0x47de80 rolls it out in the call that starts it. So this helps against a second
+// attacker.
+bool CombatSystem::waits_for_swing(Fighter& f, const Actor& a, int32_t target) {
+    const Fighter* t = fighter(target);
+    const Actor* ta = actor(target);
+    if (!t || !ta || t->phase != Phase::Attack || t->hit_done || in_special(*t) || own_ai(f)) {
+        f.asked = f.guard = false;
+        return false;
+    }
+    const bool first = std::none_of(fighters_.begin(), fighters_.end(),
+                                    [&](const auto& kv) { return kv.second.asked && kv.second.target == target; });
+    const bool swing_rolled = std::find(t->rolled.begin(), t->rolled.end(), a.handle) != t->rolled.end();
+    if (first && swing_rolled) {
+        f.asked = true;
+        f.guard = roll_parry(a, *ta);
+    }
+    return true;
+}
+
+// A raised shield takes the whole blow, also the one that breaks it. Only the shields of heroes and friends wear, and
+// not in the training fight (0x4bb3a0).
+void CombatSystem::shield_blocks(Fighter& f, Actor& a, int damage) {
+    sound_block(a);
+    if (!is_primary(a.handle)) f.shield_until = s_->tick_ + 2;  // it comes down after the blow
+    if (list_of(a.handle) != 'h' || (f.type & kTypeSparring)) return;
+    a.shield = rules::shield_left(a.shield, damage);
+    // The strength of a hero belongs to the shield in the backpack, which breaks at 0.
+    if (a.hero && s_->sinks_.items) s_->sinks_.items->shield_worn(*s_, a, a.shield);
+    if (a.shield <= 0) unequip(a.handle, f.shield);
 }
 
 // Once per swing and victim. A victim that is still defending against another blow is asked again in the next tick.
@@ -102,7 +157,9 @@ void CombatSystem::parry_round(Fighter& f, Actor& a) {
         if (!strikes(a.handle, kv.first) && f.forced != kv.first) continue;
         if (std::find(f.rolled.begin(), f.rolled.end(), kv.first) != f.rolled.end()) continue;
         f.rolled.push_back(kv.first);
-        if (!roll_parry(a, *va) || acts_scene(kv.first) || !can_react(v, *va)) continue;
+        const bool rolled = roll_parry(a, *va);
+        if ((!rolled && !v.guard) || marked(kv.first, GameVars::kObjectFlags, kNeverReacts) || !can_react(v, *va))
+            continue;
         if (gap(a, *va) - body_radius(v) < reach && turned(a.yaw, va->yaw) > kSameFacing)
             react(v, *va, a, f.contact_frame);
     }
@@ -122,6 +179,7 @@ bool CombatSystem::way_free(const Fighter& f, const Actor& a, int slot) const {
 
 void CombatSystem::react(Fighter& f, Actor& a, const Actor& attacker, int contact_frame) {
     face(a, attacker.position);
+    f.asked = f.guard = false;
     const ItemInfo* s = shield_item(a.handle);
     if (s && s->type == 3 && a.shield > 0) {
         f.phase = Phase::Idle;  // out of the flinch
@@ -144,6 +202,7 @@ void CombatSystem::react(Fighter& f, Actor& a, const Actor& attacker, int contac
             start_parry(f, a);
         return;
     }
+    if (marked(a.handle, GameVars::kObjectMarks, kNeverDodges)) return;
     start_evade(f, a, side && !way_free(f, a, kDodgeBack) ? side : kDodgeBack);
 }
 
