@@ -99,7 +99,10 @@ std::string sha256_file(const std::wstring& path) {
     CC_SHA256_Init(&hash);
     static unsigned char buf[1 << 16];
     size_t got = 0;
-    while ((got = std::fread(buf, 1, sizeof(buf), f)) > 0) CC_SHA256_Update(&hash, buf, static_cast<CC_LONG>(got));
+    do {
+        got = std::fread(buf, 1, sizeof(buf), f);
+        CC_SHA256_Update(&hash, buf, static_cast<CC_LONG>(got));
+    } while (got == sizeof(buf));
     std::fclose(f);
     unsigned char digest[CC_SHA256_DIGEST_LENGTH];
     CC_SHA256_Final(digest, &hash);
