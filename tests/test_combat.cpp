@@ -357,25 +357,25 @@ SILVER_TEST_DATA(combat_reach) {
     GameData data(game_dir);
     Arena a(data);
     a.cs->set_fixed_rolls(true);
-    const int32_t near = a.spawn(180);
-    check(near != 0, "Grunt angelegt");
-    if (!near) return;
-    const Actor* g = a.s.actor(near);
+    const int32_t nearby = a.spawn(180);
+    check(nearby != 0, "Grunt angelegt");
+    if (!nearby) return;
+    const Actor* g = a.s.actor(nearby);
     const int hp0 = g->hp;
-    a.s.submit(Command::act(Command::Action::Slash, near));
+    a.s.submit(Command::act(Command::Action::Slash, nearby));
     a.run(40);
     const CharStats ds = a.cs->database()->character("david")->stats;
     rules::MeleeHit mh;
     mh.code = attack_code::kQuick, mh.base_strength = ds.strength;
     const int expect = rules::melee_damage(ds, a.cs->database()->item(16), mh, {0.5, 0.99});
-    g = a.s.actor(near);
+    g = a.s.actor(nearby);
     check(g && hp0 - g->hp == expect,
           fmt("Treffer aus 180: Schaden %.0f, erwartet %.0f (0x4967e0: STR 46, Kurzschwert, keine Rüstung)",
               g ? hp0 - g->hp : -1, expect));
     check(a.count(CombatEvent::Hit, a.david().handle) == 1, "ein Treffer");
-    const Fighter* gf = a.cs->fighter(near);
+    const Fighter* gf = a.cs->fighter(nearby);
     check(gf && gf->hits_taken == 1, "Grunt zählt einen Treffer");
-    check(a.s.vars().object_field(near, 4, 60) == 1, "character_combat_p+60 am Getroffenen gesetzt");
+    check(a.s.vars().object_field(nearby, 4, 60) == 1, "character_combat_p+60 am Getroffenen gesetzt");
     check(a.s.vars().object_field(a.david().handle, 4, 44) == attack_code::kQuick,
           "character_combat_p+44 = 28 (schneller Hieb)");
 
@@ -405,13 +405,13 @@ SILVER_TEST_DATA(combat_reach) {
     // Außer Reichweite: 600 Einheiten vor David, Hieb ins Leere.
     Arena b(data);
     b.cs->set_fixed_rolls(true);
-    const int32_t far = b.spawn(600);
-    const int hpf = b.s.actor(far)->hp;
+    const int32_t distant = b.spawn(600);
+    const int hpf = b.s.actor(distant)->hp;
     b.s.submit(Command::act(Command::Action::Slash, 0));
     b.run(40);
     check(b.count(CombatEvent::Swing, b.david().handle) == 1 && b.count(CombatEvent::Hit) == 0,
           "Hieb außer Reichweite (600): geschwungen, kein Treffer");
-    check(b.s.actor(far)->hp == hpf, "Grunt in 600 unverletzt");
+    check(b.s.actor(distant)->hp == hpf, "Grunt in 600 unverletzt");
 
     // Hinter David in Reichweite: der schnelle Hieb trifft nur vorn (±50 Grad), der Hieb nach hinten (Rückhand,
     // Drehung um 180 Grad) trifft.

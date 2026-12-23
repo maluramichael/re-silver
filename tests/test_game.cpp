@@ -456,16 +456,16 @@ SILVER_TEST_DATA(game_party) {
     s.submit(Command::select_hero(0, false));
     s.tick();
     const Actor* lead = s.primary_actor();
-    Vec3 far;
+    Vec3 distant;
     float best = 0;
     for (const NavFloor& f : s.room().mesh.floors()) {
         NavPath p = s.room().mesh.find_path(lead->position, f.centroid);
-        if (p.found && p.length > best && p.length < 1500) best = p.length, far = p.points.back();
+        if (p.found && p.length > best && p.length < 1500) best = p.length, distant = p.points.back();
     }
-    s.submit(Command::move_to(far, false));
+    s.submit(Command::move_to(distant, false));
     for (int i = 0; i < 600; ++i) s.tick();
     float worst = 0;
-    for (const PartyMember& m : s.party()) worst = std::max(worst, dist_xz(s.actor(m.handle)->position, far));
+    for (const PartyMember& m : s.party()) worst = std::max(worst, dist_xz(s.actor(m.handle)->position, distant));
     check(worst < 400, fmt("Gefährten folgen (weitester %.0f vom Ziel)", worst));
 }
 

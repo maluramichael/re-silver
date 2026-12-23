@@ -24,3 +24,4 @@ else()
     COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:silver>/routes
     COMMAND ${CMAKE_COMMAND} -E copy ${SILVER_ROUTES} $<TARGET_FILE_DIR:silver>/routes)
 endif()
+re_reserve_windows_names(silver)

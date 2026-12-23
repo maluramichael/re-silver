@@ -18,3 +18,4 @@ endif()
 # main() des Testrahmens aus anvil (Windows- oder POSIX-Rahmen je Plattform): Pflichtdatei fixed.pal, Vorgabe für den
 # Spielordner ist der aktuelle Ordner.
 re_test_main(silver_test SILVER fixed.pal .)
+re_reserve_windows_names(silver_test)
