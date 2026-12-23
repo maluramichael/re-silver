@@ -4,6 +4,7 @@
 // over.
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 #include "game/char_script.h"
 #include "game/combat.h"
