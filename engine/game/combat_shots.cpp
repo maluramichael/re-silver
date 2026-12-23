@@ -17,20 +17,20 @@ namespace {
 // Letzte Spalte: Tabelle 0x6ba890 nach Geschossart, 0 = der Getroffene zuckt nicht und läuft weiter.
 // Belegt an der Exe. Die Rückkehr der Glaive (Bahn 4) ist nicht nachgebaut, sie fliegt gerade.
 constexpr ShotKind kShotKinds[] = {
-    {32, 1, 40, 45, 31, 0x10000, true, false, true},     // Schleuder (CATAPULT)
-    {34, 2, 40, 35, 32, 0x200000, false, false, true},   // Messer
-    {36, 3, 80, 45, 33, 0x20000, true, false, true},     // Kurzbogen
-    {38, 4, 80, 60, 34, 0x20000, true, false, true},     // Langbogen
-    {40, 28, 40, 45, 36, 0x200000, false, false, true},  // Äxte
-    {42, 29, 40, 20, 40, 1, true, true, true},           // Bomben
-    {44, 5, 80, 60, 35, 1, true, false, true},           // Feuerbogen
-    {46, 31, 40, 45, 38, 0x200000, false, true, true},   // Glaive
+    {32, 1, 40, 45, 31, 0x10000, -1, true, false, true},     // Schleuder (CATAPULT)
+    {34, 2, 40, 35, 32, 0x200000, -1, false, false, true},   // Messer
+    {36, 3, 80, 45, 33, 0x20000, -1, true, false, true},     // Kurzbogen
+    {38, 4, 80, 60, 34, 0x20000, -1, true, false, true},     // Langbogen
+    {40, 28, 40, 45, 36, 0x200000, -1, false, false, true},  // Äxte
+    {42, 29, 40, 20, 40, 1, -1, true, true, true},           // Bomben
+    {44, 5, 80, 60, 35, 1, -1, true, false, true},           // Feuerbogen
+    {46, 31, 40, 45, 38, 0x200000, -1, false, true, true},   // Glaive
     // Charged shots (0x481400): straight ice from 73 and the hammer 100, homing fire from 74, homing lightning from 75.
-    {48, 7, 40, 35, 39, 2, false, true, false, 1, false},
-    {50, 8, 40, 25, 65, 1, false, true, false, 0, true},
-    {52, 9, 40, 30, 66, 8, false, true, false, 3, true},
-    {65536, 44, 40, 30, 44, 1, false, true, false},  // Mondmine
-    {196608, 46, 40, 30, 68, 1, true, true, false},  // Zahn (fdeath)
+    {48, 7, 40, 35, 39, 2, 1, false, true, false, false},
+    {50, 8, 40, 25, 65, 1, 0, false, true, false, true},
+    {52, 9, 40, 30, 66, 8, 3, false, true, false, true},
+    {65536, 44, 40, 30, 44, 1, -1, false, true, false},  // Mondmine
+    {196608, 46, 40, 30, 68, 1, -1, true, true, false},  // Zahn (fdeath)
 };
 
 // Gravitation je Takt (0x4770e0, Bahn 1) und der halbe Schritt beim Abschuss (0x475eb0).

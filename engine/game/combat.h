@@ -141,10 +141,10 @@ struct ShotKind {
     float speed = 0;        // Weg je Takt beim Abschuss
     int record = 0;         // Satz in damage.sct
     uint32_t element = 0;   // +0x40 der Geschossart
+    int orb = -1;           // charged shot of a magic weapon: flag 31, damage and looks of this orb's element
     bool arc = false;       // Bogenbahn mit Gravitation, sonst gerade
     bool stagger = false;   // der Getroffene zuckt (Tabelle 0x6ba890)
     bool physical = false;  // Merker 31 (+0x44) fehlt: gedämpft schon durch eine Maske in 0xff00
-    int orb = -1;           // charged shot of a magic weapon: flag 31, damage and looks of this orb's element
     bool homing = false;    // path 2: turns towards the target
 };
 const ShotKind* shot_kind(int32_t weapon_code);  // nullptr: kein Geschoss
