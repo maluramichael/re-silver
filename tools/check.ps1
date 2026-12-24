@@ -100,10 +100,12 @@ function Invoke-Tests([string]$mode) {
 		try { $locked = $mutex.WaitOne($left) } catch [System.Threading.AbandonedMutexException] { $locked = $true }
 		if (-not $locked) { $mutex.Dispose(); throw "Build-Sperre $BuildLock nach 5 min noch belegt: später erneut, nicht an der Grenze vorbei bauen" }
 	}
-	$gate = [System.Threading.Semaphore]::new(2, 2, "re-build")
-	$gated = $gate.WaitOne(1800000)
-	if (-not $gated) {
-		$gate.Dispose(); if ($locked) { $mutex.ReleaseMutex() }; if ($mutex) { $mutex.Dispose() }
+	# Zwei Mutexe statt einer Semaphore: die Sperre eines abgeschossenen Prozesses gibt Windows als "abandoned" weiter.
+	$slots = [System.Threading.WaitHandle[]]@([System.Threading.Mutex]::new($false, "re-build-slot-1"), [System.Threading.Mutex]::new($false, "re-build-slot-2"))
+	try { $slot = [System.Threading.WaitHandle]::WaitAny($slots, 1800000) }
+	catch [System.Threading.AbandonedMutexException] { $slot = $_.Exception.MutexIndex }
+	if ($slot -eq [System.Threading.WaitHandle]::WaitTimeout) {
+		$slots | ForEach-Object Dispose; if ($locked) { $mutex.ReleaseMutex() }; if ($mutex) { $mutex.Dispose() }
 		throw "nach 30 min noch zwei andere Builds: später erneut"
 	}
 	# -k 0: alle Fehler eines Laufs zeigen, nicht nur den ersten.
@@ -111,7 +113,7 @@ function Invoke-Tests([string]$mode) {
 	$target = if ($targets.Count) { @("--target") + $targets } else { @() }
 	try { & $script:cmakeExe --build $dir -j 4 @target -- -k 0 | Out-Host; $built = $LASTEXITCODE }
 	finally {
-		$null = $gate.Release(); $gate.Dispose()
+		$slots[$slot].ReleaseMutex(); $slots | ForEach-Object Dispose
 		if ($locked) { $mutex.ReleaseMutex() }; if ($mutex) { $mutex.Dispose() }
 	}
 	if ($built -ne 0) { throw "Build ($mode) fehlgeschlagen" }
