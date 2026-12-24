@@ -5,6 +5,12 @@
 name: rerun dropped
 
 on:
+  # At once when a build of master ends red. The schedule is for a job that is dropped again: GitHub starts no new
+  # workflow_run for what the token of a run itself restarted, and it starts schedules late.
+  workflow_run:
+    workflows: [build, platforms, anvil latest]
+    types: [completed]
+    branches: [master]
   schedule:
     - cron: "17 * * * *"
   workflow_dispatch:
@@ -18,6 +24,7 @@ concurrency:
 
 jobs:
   rerun:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'failure'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
