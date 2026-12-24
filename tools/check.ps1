@@ -51,20 +51,6 @@ function Import-VcEnv {
 	$script:vcLoaded = $true
 }
 
-# Compiler cache shared by all worktrees, optional: without sccache (CI) everything builds as before.
-function Get-CompilerCache {
-	$exe = (Get-Command sccache -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
-	if (-not $exe) { return "" }
-	$env:SCCACHE_IGNORE_SERVER_IO_ERROR = "1"   # server gone: compile without the cache instead of failing
-	# Paths count from the root of the git worktree, so all worktrees share one entry. A cached .obj therefore can name
-	# the sources of another worktree in debug info and ASan reports: file and line are right, the folder is not.
-	$env:SCCACHE_BASEDIRS_GIT_ROOT = "true"
-	# Start the server outside the worktree, its working directory could not be deleted otherwise.
-	Push-Location ([IO.Path]::GetTempPath())
-	try { & $exe --start-server *> $null } finally { Pop-Location }   # fails when it already runs, that is fine
-	return $exe.Replace("\", "/")
-}
-
 function Initialize-Build([string]$mode) {
 	Import-VcEnv
 	$dir = ".local/build-check/$mode"
@@ -72,9 +58,8 @@ function Initialize-Build([string]$mode) {
 	$cmake = (Get-Command cmake -ErrorAction SilentlyContinue).Source
 	if (-not $cmake) { $cmake = "$vs\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe" }
 	$ninja = "$vs\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe"
-	$cache = Get-CompilerCache
 	# cl ausdrücklich: liegt ein MinGW im PATH, nimmt CMake mit Ninja sonst g++.
-	& $cmake -S . -B $dir -G Ninja "-DCMAKE_MAKE_PROGRAM=$ninja" -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl "-DCMAKE_BUILD_TYPE=$type" "-DRE_CHECK=$mode" "-DCMAKE_C_COMPILER_LAUNCHER=$cache" "-DCMAKE_CXX_COMPILER_LAUNCHER=$cache" @CmakeArgs | Out-Host
+	& $cmake -S . -B $dir -G Ninja "-DCMAKE_MAKE_PROGRAM=$ninja" -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl "-DCMAKE_BUILD_TYPE=$type" "-DRE_CHECK=$mode" @CmakeArgs | Out-Host
 	if ($LASTEXITCODE -ne 0) { throw "cmake ($mode) fehlgeschlagen" }
 	$script:cmakeExe = $cmake
 	return $dir
