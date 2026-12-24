@@ -1,0 +1,74 @@
+# Builds with the master of anvil instead of the pinned tag. Red here and green in build.yml and platforms.yml means that
+# this game and the library drift apart. Once a day too, because anvil changes without a push here.
+# Template: re-playbook/templates/.github/workflows/anvil-latest.yml.
+name: anvil latest
+
+on:
+  push:
+    branches: [master, "ci/**"]  # ci/: a change to the builds is tried there first
+    paths-ignore: ["docs/**", "**.md", "progress/**", "LICENSE", "NOTICE"]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "40 3 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: anvil-latest-${{ github.ref }}
+  # On master a running build finishes and only the newest push waits, as in build.yml.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Take the newest anvil
+        shell: bash
+        run: |
+          newest=$(git ls-remote https://github.com/maluramichael/anvil.git refs/heads/master | cut -f1)
+          pinned=$(sed -nE 's/.*anvil\.git GIT_TAG ([^ )]+).*/\1/p' CMakeLists.txt)
+          [ -n "$newest" ] && [ -n "$pinned" ]
+          sed -i -E "s/(anvil\.git GIT_TAG )[^ )]+/\1$newest/" CMakeLists.txt
+          grep -q "$newest" CMakeLists.txt
+          echo "This game is on anvil $pinned, built here with master $newest." | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libgl1-mesa-dev libfreetype-dev libfontconfig1-dev libpng-dev
+      - run: cmake -S . -B .local/build-linux -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+      - run: cmake --build .local/build-linux --parallel -- -k
+
+  windows-xp:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Take the newest anvil
+        shell: bash
+        run: |
+          newest=$(git ls-remote https://github.com/maluramichael/anvil.git refs/heads/master | cut -f1)
+          pinned=$(sed -nE 's/.*anvil\.git GIT_TAG ([^ )]+).*/\1/p' CMakeLists.txt)
+          [ -n "$newest" ] && [ -n "$pinned" ]
+          sed -i -E "s/(anvil\.git GIT_TAG )[^ )]+/\1$newest/" CMakeLists.txt
+          grep -q "$newest" CMakeLists.txt
+          echo "This game is on anvil $pinned, built here with master $newest." | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # No runner image has v141_xp and the Windows SDK 7.1A.
+      - name: Install toolset v141_xp and SDK 7.1A
+        shell: pwsh
+        run: |
+          $installer = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
+          $vs = & "$installer\vswhere.exe" -latest -products * -version "[17.0,18.0)" -property installationPath
+          if (-not $vs) { throw "no Visual Studio 2022 on the runner" }
+          $add = "Microsoft.VisualStudio.Component.VC.v141.x86.x64", "Microsoft.VisualStudio.Component.WinXP"
+          $argv = @("/c", "vs_installer.exe", "modify", "--installPath", "`"$vs`"") + ($add | ForEach-Object { "--add", $_ }) + @("--quiet", "--norestart", "--nocache")
+          $p = Start-Process -FilePath cmd.exe -ArgumentList $argv -WorkingDirectory $installer -Wait -PassThru -WindowStyle Hidden
+          Write-Host "vs_installer: exit code $($p.ExitCode)"
+          if (-not (Test-Path (Join-Path $vs "MSBuild\Microsoft\VC\v150\Platforms\Win32\PlatformToolsets\v141_xp"))) { throw "v141_xp is missing after the installation" }
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Microsoft SDKs\Windows\v7.1A\Include\windows.h")) { throw "Windows SDK 7.1A is missing after the installation" }
+      - name: Build as in build.yml
+        shell: pwsh
+        run: pwsh -File tools/build-setup.ps1 -Version dev

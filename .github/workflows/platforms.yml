@@ -1,0 +1,37 @@
+# Does the code build on macOS and Linux? No tests and no artifacts. Windows XP is in build.yml.
+# Template: re-playbook/templates/.github/workflows/platforms.yml.
+name: platforms
+
+on:
+  push:
+    branches: [master, "ci/**"]  # ci/: a change to the builds is tried there first
+    paths-ignore: ["docs/**", "**.md", "progress/**", "LICENSE", "NOTICE"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platforms-${{ github.ref }}
+  # On master a running build finishes and only the newest push waits, as in build.yml.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew install sdl2
+      - run: cmake -S . -B .local/build-mac -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build .local/build-mac --parallel -- -k
+
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libgl1-mesa-dev libfreetype-dev libfontconfig1-dev libpng-dev
+      - run: cmake -S . -B .local/build-linux -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+      - run: cmake --build .local/build-linux --parallel -- -k
