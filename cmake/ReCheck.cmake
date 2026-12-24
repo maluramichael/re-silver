@@ -9,13 +9,20 @@
 set(RE_CHECK "" CACHE STRING "leer (normaler Build), asan oder leak; nur über tools/check.ps1")
 if(RE_CHECK)
   set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+  # Debug info inside the .obj (/Z7) instead of a shared .pdb (/Zi): only then sccache can cache the compile.
+  set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT Embedded)  # CMake policy CMP0141 NEW
+  foreach(re_lang C CXX)                             # CMP0141 OLD: /Zi is part of the default flags
+    foreach(re_config DEBUG RELWITHDEBINFO)
+      string(REGEX REPLACE "[/-]Z[iI]" "/Z7" CMAKE_${re_lang}_FLAGS_${re_config} "${CMAKE_${re_lang}_FLAGS_${re_config}}")
+    endforeach()
+  endforeach()
   # Alle Exes nebeneinander: Tests suchen Launcher neben sich und Repo-Dateien relativ zur Exe.
   set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/.local/bin-${RE_CHECK}")
   add_compile_definitions(_WINSOCK_DEPRECATED_NO_WARNINGS)  # v143 unter /WX: C4996 für gethostbyname
   if(RE_CHECK STREQUAL "asan")
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
     # Nur für C und C++: ml (MASM) bricht an den Schaltern mit A4018 ab.
-    add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/fsanitize=address;/Zi>")
+    add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/fsanitize=address;/Z7>")
     # LARGEADDRESSAWARE: x86 mit eingeblendeten Spieldaten geht sonst unter ASan der Adressraum aus.
     add_link_options(/INCREMENTAL:NO /DEBUG /LARGEADDRESSAWARE)
   elseif(RE_CHECK STREQUAL "leak")
