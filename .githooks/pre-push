@@ -19,6 +19,9 @@
 #    code/08-pruefungen.md). clang-tidy nur über die geänderten .cpp.
 #    RE_CHECK_SKIP=1 git push überspringt 5 und 6, nur wenn der Rechner gerade nicht bauen darf; die CI prüft 5
 #    trotzdem, 6 nicht (sauber.py läuft nur hier).
+# On Windows check.ps1 runs only format and the lint of the changed files here. The builds and the tests with
+# AddressSanitizer run on GitHub after the push (build.yml: check.ps1 -Full), a release is built only after them.
+# The whole check by hand: pwsh -File tools/check.ps1
 rules="$(cd "$(dirname "$0")" && pwd)/re-history"
 if [ ! -f "$rules" ]; then echo "pre-push: $rules fehlt" >&2; exit 1; fi
 refs=$(cat)
@@ -56,7 +59,7 @@ if [ -f tools/check.ps1 ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
     echo "pre-push: dieser Stand ist schon geprüft" >&2
   else
     if [ $windows = 1 ]; then
-      pwsh -NoProfile -File tools/check.ps1 < /dev/null >&2 || { echo "pre-push: tools/check.ps1 fehlgeschlagen" >&2; exit 1; }
+      pwsh -NoProfile -File tools/check.ps1 -Only format,tidy < /dev/null >&2 || { echo "pre-push: tools/check.ps1 fehlgeschlagen" >&2; exit 1; }
       if [ -f tools/sauber.py ]; then
         uv run --no-project python -I tools/sauber.py --gate < /dev/null >&2 || { echo "pre-push: tools/sauber.py --gate: Funde oben abbauen (code/06-aufraeumen.md)" >&2; exit 1; }
       fi
