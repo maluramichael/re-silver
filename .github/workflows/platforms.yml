@@ -25,7 +25,8 @@ jobs:
       - uses: actions/checkout@v7
       - run: brew install sdl2
       - run: cmake -S . -B .local/build-mac -DCMAKE_BUILD_TYPE=Release
-      - run: cmake --build .local/build-mac --parallel -- -k
+      # A number, always: a bare --parallel is "make -j" without a limit, the runner swaps and takes half an hour.
+      - run: cmake --build .local/build-mac --parallel "$(sysctl -n hw.ncpu)" -- -k
 
   linux:
     runs-on: ubuntu-24.04
@@ -34,4 +35,4 @@ jobs:
       - uses: actions/checkout@v7
       - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libgl1-mesa-dev libfreetype-dev libfontconfig1-dev libpng-dev
       - run: cmake -S . -B .local/build-linux -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
-      - run: cmake --build .local/build-linux --parallel -- -k
+      - run: cmake --build .local/build-linux --parallel "$(nproc)" -- -k

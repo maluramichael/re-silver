@@ -37,7 +37,7 @@ jobs:
           echo "This game is on anvil $pinned, built here with master $newest." | tee -a "$GITHUB_STEP_SUMMARY"
       - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libgl1-mesa-dev libfreetype-dev libfontconfig1-dev libpng-dev
       - run: cmake -S . -B .local/build-linux -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
-      - run: cmake --build .local/build-linux --parallel -- -k
+      - run: cmake --build .local/build-linux --parallel "$(nproc)" -- -k
 
   windows-xp:
     runs-on: windows-2022

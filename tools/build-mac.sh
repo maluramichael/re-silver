@@ -11,7 +11,7 @@ build="$root/.local/build-mac"
 bin="$root/.local/bin-mac"
 cmake -S "$root" -B "$build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_RUNTIME_OUTPUT_DIRECTORY="$bin" \
   ${ANVIL_DIR:+"-DFETCHCONTENT_SOURCE_DIR_ANVIL=$ANVIL_DIR"}
-cmake --build "$build" --parallel
+cmake --build "$build" --parallel "$(sysctl -n hw.ncpu)"
 if [ "${1:-}" = "-t" ]; then
   game=${SILVER_GAME_DIR:-}
   if [ -z "$game" ] && [ -f "$root/.local/machine.json" ]; then
