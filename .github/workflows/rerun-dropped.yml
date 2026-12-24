@@ -8,7 +8,7 @@ on:
   # At once when a build of master ends red. The schedule is for a job that is dropped again: GitHub starts no new
   # workflow_run for what the token of a run itself restarted, and it starts schedules late.
   workflow_run:
-    workflows: [build, platforms, anvil latest]
+    workflows: [build, platforms]
     types: [completed]
     branches: [master]
   schedule:
@@ -45,7 +45,7 @@ jobs:
                   return None
               raise SystemExit(done.stderr)
 
-          for workflow in ("build.yml", "platforms.yml", "anvil-latest.yml"):
+          for workflow in ("build.yml", "platforms.yml"):
               found = gh(f"repos/{repo}/actions/workflows/{workflow}/runs?branch=master&per_page=10")
               # A fork may call its branch master too, so pull requests do not count.
               runs = [r for r in (found or {}).get("workflow_runs", []) if r["event"] != "pull_request"]
