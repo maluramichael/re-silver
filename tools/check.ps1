@@ -3,6 +3,7 @@
 #   pwsh -File tools/check.ps1 -Full           dazu die Leckprüfung, Tests mit Spieldaten, wenn vorhanden (CI)
 #   pwsh -File tools/check.ps1 -Fix            formatiert alle Dateien
 #   pwsh -File tools/check.ps1 -Only format,tidy [-All]     einzelne Schritte; -All: Lint über alle Dateien
+#   Step linux (a default step): builds the repo in WSL with clang, as .github/workflows/platforms.yml does.
 #   -Base <ref>   womit "geändert" verglichen wird (Vorgabe: der zuletzt gepushte Stand des Zweigs, sonst origin/master)
 # Alle Werkzeuge kommen aus Visual Studio 2022 (clang-format, clang-tidy, Ninja, v143 mit ASan), nichts aus dem PATH,
 # damit lokal und auf GitHub dieselben Fassungen laufen. Prüf-Builds liegen in .local/build-check (höchstens 4 Jobs).
@@ -39,7 +40,7 @@ if (-not $vs) { throw "Visual Studio 2022 fehlt" }
 $llvm = "$vs\VC\Tools\Llvm\x64\bin"
 if (-not (Test-Path "$llvm\clang-tidy.exe")) { throw "clang-format/clang-tidy fehlen (Visual-Studio-Komponente 'C++ Clang tools for Windows')" }
 
-$steps = if ($Fix) { @("format") } elseif ($Only.Count) { $Only -split "," } elseif ($Full) { @("format", "tidy", "asan", "leak") } else { @("format", "tidy", "asan") }
+$steps = if ($Fix) { @("format") } elseif ($Only.Count) { $Only -split "," } elseif ($Full) { @("format", "tidy", "asan", "leak", "linux") } else { @("format", "tidy", "asan", "linux") }
 $sources = @(git ls-files --cached --others --exclude-standard | Where-Object { $_ -match "^($Folders)/.*\.($Extensions)$" -and (Test-Path $_) })
 if (-not $sources) { throw "keine Quelldateien unter $Folders" }
 
@@ -130,6 +131,59 @@ function Invoke-Tests([string]$mode) {
 	}
 }
 
+# GitHub builds every game on macOS and Linux too (.github/workflows/platforms.yml) and MSVC accepts things clang there
+# refuses. The same build in WSL: clang, Release, the packages of that workflow. Without WSL it only says so.
+# A hung WSL must not hold a push forever: every call has a time limit. $null means it ran into it.
+function Invoke-Wsl([int]$seconds, [string[]]$arguments) {
+	$start = [Diagnostics.ProcessStartInfo]::new("wsl.exe")
+	foreach ($a in $arguments) { $start.ArgumentList.Add($a) }
+	$process = [Diagnostics.Process]::Start($start)
+	if ($process.WaitForExit($seconds * 1000)) { return $process.ExitCode }
+	$process.Kill($true)
+	return $null
+}
+
+function Invoke-Linux {
+	$distro = "Ubuntu-24.04"
+	# The registry, not "wsl -l": it answers even when WSL hangs.
+	$installed = @(Get-ChildItem HKCU:\Software\Microsoft\Windows\CurrentVersion\Lxss -ErrorAction SilentlyContinue | Get-ItemProperty).DistributionName
+	if ($installed -notcontains $distro) { Write-Host "no WSL distribution $distro, Linux build not checked: GitHub builds it after the push"; return }
+	if ((Invoke-Wsl 120 @("-d", $distro, "--exec", "true")) -ne 0) { Write-Host "WSL distribution $distro does not start (try wsl --shutdown), Linux build not checked: GitHub builds it after the push"; return }
+	# One mirror per game for all its worktrees: the folder of the main work tree names it.
+	$name = Split-Path -Leaf (Split-Path -Parent (git rev-parse --path-format=absolute --git-common-dir))
+	New-Item -ItemType Directory -Force .local/build-check | Out-Null
+	$list = ".local/build-check/linux-files.txt"
+	$files = @(git -c core.quotepath=off ls-files --cached --others --exclude-standard)
+	[IO.File]::WriteAllText((Join-Path $repo $list), ($files -join "`n") + "`n")
+	$sh = @'
+set -e
+export PATH=/usr/local/bin:/usr/bin:/bin
+root="$HOME/.cache/re-check/$1"
+list="$PWD/$2"
+mkdir -p "$root/src"
+exec 9> "$root/lock"
+flock -w 900 9 || { echo "another Linux check of $1 has been running for 15 minutes"; exit 1; }
+# Mirror on the Linux file system, shared by all worktrees. --checksum without --times: a file gets a new time only when
+# its content changed, so Ninja rebuilds exactly that, whichever worktree it comes from.
+timeout 600 rsync --links --checksum --files-from="$list" --ignore-missing-args . "$root/src/"
+(cd "$root/src" && find . \( -type f -o -type l \) -printf '%P\n' | LC_ALL=C sort | LC_ALL=C comm -23 - <(LC_ALL=C sort "$list") | xargs -r -d '\n' rm -f --)
+hint="packages: apt-get install -y clang cmake ninja-build rsync libsdl2-dev libgl1-mesa-dev libfreetype-dev libfontconfig1-dev libpng-dev"
+timeout 600 cmake -S "$root/src" -B "$root/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ > "$root/build.log" 2>&1 || { tail -n 30 "$root/build.log"; echo "$hint"; exit 1; }
+timeout 1800 cmake --build "$root/build" --parallel 4 -- -k 0 > "$root/build.log" 2>&1 || { grep -v '^\[[0-9]*/[0-9]*\]' "$root/build.log" | grep -B 3 -A 6 -E 'error|FAILED' | cut -c 1-400 | head -n 60; echo "full log in WSL: $root/build.log"; exit 1; }
+'@ -replace "`r", ""
+	# At most two heavy builds on the machine. Two mutexes, not a semaphore: a killed process gives its slot back (NFS-6203).
+	$slots = [System.Threading.WaitHandle[]]@([System.Threading.Mutex]::new($false, "re-build-slot-1"), [System.Threading.Mutex]::new($false, "re-build-slot-2"))
+	try { $slot = [System.Threading.WaitHandle]::WaitAny($slots, 1800000) }
+	catch [System.Threading.AbandonedMutexException] { $slot = $_.Exception.MutexIndex }
+	if ($slot -eq [System.Threading.WaitHandle]::WaitTimeout) { $slots | ForEach-Object Dispose; throw "nach 30 min noch zwei andere Builds: später erneut" }
+	$watch = [Diagnostics.Stopwatch]::StartNew()
+	try { $built = Invoke-Wsl 2700 @("-d", $distro, "--cd", "$repo", "--exec", "bash", "-c", $sh, "check-linux", $name, $list) }
+	finally { $slots[$slot].ReleaseMutex(); $slots | ForEach-Object Dispose }
+	Write-Host ("Linux build: {0:n0} s" -f $watch.Elapsed.TotalSeconds)
+	if ($null -eq $built) { throw "Linux build: WSL did not finish within 45 minutes (try wsl --shutdown)" }
+	if ($built -ne 0) { throw "Linux build (clang in WSL) fehlgeschlagen" }
+}
+
 foreach ($step in $steps) {
 	Write-Host "== check: $step"
 	switch ($step) {
@@ -197,7 +251,8 @@ foreach ($step in $steps) {
 		}
 		"asan" { Invoke-Tests "asan" }
 		"leak" { Invoke-Tests "leak" }
-		default { throw "unbekannter Schritt '$step' (format, tidy, asan, leak)" }
+		"linux" { Invoke-Linux }
+		default { throw "unbekannter Schritt '$step' (format, tidy, asan, leak, linux)" }
 	}
 }
 Write-Host "check: alles in Ordnung"
