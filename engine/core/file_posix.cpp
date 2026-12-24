@@ -12,23 +12,25 @@
 #include <climits>
 #include <stdexcept>
 
+#include <re/ci_path.h>
+
 #include "core/file.h"
 
 namespace silver {
 
 bool file_exists(const std::string& path) {
     struct stat st;
-    return ::stat(path.c_str(), &st) == 0 && S_ISREG(st.st_mode);
+    return ::stat(re::ci_path(path).c_str(), &st) == 0 && S_ISREG(st.st_mode);
 }
 
 bool directory_exists(const std::string& path) {
     struct stat st;
-    return ::stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode);
+    return ::stat(re::ci_path(path).c_str(), &st) == 0 && S_ISDIR(st.st_mode);
 }
 
 bool file_size(const std::string& path, uint64_t& size) {
     struct stat st;
-    if (::stat(path.c_str(), &st) != 0) return false;
+    if (::stat(re::ci_path(path).c_str(), &st) != 0) return false;
     size = uint64_t(st.st_size);
     return true;
 }
@@ -68,7 +70,7 @@ bool remove_directory(const std::string& path) {
 
 std::vector<DirEntry> list_directory(const std::string& dir) {
     std::vector<DirEntry> out;
-    DIR* d = ::opendir(dir.c_str());
+    DIR* d = ::opendir(re::ci_path(dir).c_str());
     if (!d) return out;
     while (const dirent* e = ::readdir(d)) {
         const std::string name = e->d_name;
@@ -76,7 +78,7 @@ std::vector<DirEntry> list_directory(const std::string& dir) {
         bool is_dir = e->d_type == DT_DIR;
         if (e->d_type == DT_UNKNOWN || e->d_type == DT_LNK) {
             struct stat st;
-            is_dir = ::stat(path_join(dir, name).c_str(), &st) == 0 && S_ISDIR(st.st_mode);
+            is_dir = ::stat(re::ci_path(path_join(dir, name)).c_str(), &st) == 0 && S_ISDIR(st.st_mode);
         }
         out.push_back({name, is_dir});
     }
@@ -85,7 +87,7 @@ std::vector<DirEntry> list_directory(const std::string& dir) {
 }
 
 MappedFile::MappedFile(const std::string& path) : path_(path) {
-    const int fd = ::open(path.c_str(), O_RDONLY);
+    const int fd = ::open(re::ci_path(path).c_str(), O_RDONLY);
     if (fd < 0) throw std::runtime_error("Datei nicht lesbar: " + path);
     struct stat st;
     if (::fstat(fd, &st) != 0) {

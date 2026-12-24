@@ -1,3 +1,5 @@
+#include <re/ci_path.h>
+
 #include "core/file.h"
 
 #include <cstdio>
@@ -7,7 +9,7 @@
 namespace silver {
 
 std::vector<uint8_t> read_file(const std::string& path) {
-    std::unique_ptr<FILE, int (*)(FILE*)> f(std::fopen(path.c_str(), "rb"), &std::fclose);
+    std::unique_ptr<FILE, int (*)(FILE*)> f(std::fopen(re::ci_path(path).c_str(), "rb"), &std::fclose);
     if (!f) throw std::runtime_error("Datei nicht lesbar: " + path);
     std::fseek(f.get(), 0, SEEK_END);
     long size = std::ftell(f.get());
