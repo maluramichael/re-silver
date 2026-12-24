@@ -51,8 +51,21 @@ FetchContent_MakeAvailable(ogg theora)
 set(THEORA_DECODER_SOURCES bitpack decinfo decode dequant fragment huffdec idct info internal quant state)
 list(TRANSFORM THEORA_DECODER_SOURCES PREPEND ${theora_SOURCE_DIR}/lib/)
 list(TRANSFORM THEORA_DECODER_SOURCES APPEND .c)
+# ogg/os_types.h takes the integer types from a header that the build of libogg writes, except on Windows and macOS.
+if(NOT WIN32 AND NOT APPLE)
+  file(WRITE ${CMAKE_BINARY_DIR}/ogg_config/ogg/config_types.h "#pragma once
+#include <stdint.h>
+typedef int16_t ogg_int16_t;
+typedef uint16_t ogg_uint16_t;
+typedef int32_t ogg_int32_t;
+typedef uint32_t ogg_uint32_t;
+typedef int64_t ogg_int64_t;
+typedef uint64_t ogg_uint64_t;
+")
+endif()
 add_library(silver_theora STATIC ${ogg_SOURCE_DIR}/src/framing.c ${THEORA_DECODER_SOURCES})
-target_include_directories(silver_theora SYSTEM PUBLIC ${ogg_SOURCE_DIR}/include ${theora_SOURCE_DIR}/include)
+target_include_directories(silver_theora SYSTEM PUBLIC ${ogg_SOURCE_DIR}/include ${theora_SOURCE_DIR}/include
+                           ${CMAKE_BINARY_DIR}/ogg_config)
 
 # Warnungen nur für den eigenen Code (add_compile_options gilt für alles, was danach angelegt wird).
 if(MSVC)
