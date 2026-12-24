@@ -12,13 +12,13 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: platforms-${{ github.ref }}
-  # On master a running build finishes and only the newest push waits, as in build.yml.
-  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
-
+# Per job, not per workflow: a macOS job often waits for a runner and must not hold up Linux or Windows. On master a
+# running job finishes and only the newest push waits.
 jobs:
   macos:
+    concurrency:
+      group: platforms-macos-${{ github.ref }}
+      cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -29,6 +29,9 @@ jobs:
       - run: cmake --build .local/build-mac --parallel "$(sysctl -n hw.ncpu)" -- -k
 
   linux:
+    concurrency:
+      group: platforms-linux-${{ github.ref }}
+      cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
