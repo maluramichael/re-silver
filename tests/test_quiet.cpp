@@ -54,6 +54,8 @@ Rule starter_rule() {
         R"(|(^|[=;{|])\s*&\s*[$"'(])"
         R"(|(^\s*|run:\s*)("[^"]*\.exe"|'[^']*\.exe'|"\$\w+"|[\w.$/\\{}-]+\.exe)\s+-)",
         {{"tools/hidden.py", "", "der Helfer"},
+         {"tools/shots.py", "tools/hidden.py", "der Helfer"},
+         {"tools/shots.py", "\"git\"", "git, kein Spiel"},
          {"tools/try.ps1", "Start-Process -FilePath $exe", "Anspielen von Hand, mit Absicht sichtbar"},
          {".github/workflows/build.yml", "Start-Process -FilePath cmd.exe", "vs_installer, kein Spiel"},
          {".github/workflows/build.yml", "vswhere.exe", "Visual Studio suchen"},
