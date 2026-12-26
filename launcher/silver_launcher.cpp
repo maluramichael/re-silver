@@ -8,8 +8,6 @@
 
 #include <algorithm>
 
-#include "assets/image.h"
-#include "core/file.h"
 #include "game/key_bindings.h"
 #include "game/settings.h"
 #include "game_check.h"
