@@ -156,7 +156,7 @@ def take(shots, copy: Path | None) -> list[str]:
             small = source.convert("RGB").resize(size, Image.NEAREST if PIXEL else Image.LANCZOS)
         target = IMAGES / picture(name)
         small.save(target, **({"optimize": True} if target.suffix == ".png" else {"quality": 88}))
-        raw.replace(keep / raw.name)
+        shutil.move(raw, keep / raw.name)  # the home folder can be on another drive
         if copy:
             copy.mkdir(parents=True, exist_ok=True)
             small.save(copy / f"{stamp}-{target.name}")
