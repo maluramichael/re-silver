@@ -1,9 +1,11 @@
 #pragma once
 #include <string>
+#include <vector>
 
 #include "game/input.h"
 #include "game/menu_hits.h"
 #include "game/settings.h"
+#include "game/teleport.h"
 #include "re/menu.h"
 #include "ui/ui_assets.h"
 
@@ -54,13 +56,15 @@ struct MenuContext {
 // Die Trefferflächen kommen aus demselben Menu::draw wie das Bild (game/menu_hits.h).
 class InternalMenu {
 public:
-    enum class Action { None, LoadGame, SaveGame };
+    enum class Action { None, LoadGame, SaveGame, Teleport };
 
     struct Result {
         bool consumed = false;          // das Menü war offen oder wurde in diesem Takt bedient: Eingabe gehört ihm
         bool settings_changed = false;  // update hat Settings geändert: anwenden und speichern
         bool dev_changed = false;       // Entwicklerzeile geändert: combat_bot(), autopilot() neu anwenden
-        Action action = Action::None;   // gewählte Zeile "Load game" oder "Save game", Menü ist dann geschlossen
+        Action action = Action::None;   // gewählte Zeile "Load game", "Save game" oder "Jump", Menü ist dann zu
+        std::string room;               // Action::Teleport: target "area/room"
+        Gear gear = Gear::Carried;      // Action::Teleport: what the party has afterwards
     };
 
     InternalMenu();
@@ -70,7 +74,15 @@ public:
     InternalMenu(InternalMenu&&) = delete;
     InternalMenu& operator=(InternalMenu&&) = delete;
 
-    void set_allowed(bool on) { menu_.set_allowed(on); }
+    void set_allowed(bool on) {
+        allowed_ = on;
+        menu_.set_allowed(on);
+    }
+    // Adds the tab "Teleporter" (rows Area, Room, Equipment, Jump) for these rooms; empty: no tab. Only with cheats
+    // switched on (Settings::menu_cheats). Closes the menu.
+    void set_teleporter(std::vector<TeleportArea> areas);
+    // "area/room" the rows Area and Room stand on; empty without teleporter.
+    std::string teleport_target() const;
     // Schriftmaße für die Maus; ohne sie bedient nur die Tastatur.
     void set_assets(const ui::UiAssets& assets);
     // Trefferflächen des offenen Menüs auf einer w x h großen Fläche (leer, wenn zu oder ohne set_assets).
@@ -102,6 +114,10 @@ private:
     void select_tab(int tab);
     bool mouse_still_held(const InputFrame& in);
     Action take_action();
+    int area() const;
+    void wrap_room(int area_before, int room_before);
+    bool closing_key_held(const InputFrame& in);
+    void remember_closing(const InputFrame& in, int menu_key);  // the click or key that closed the menu
 
     re::menu::Menu menu_;
     MenuContext ctx_;
@@ -110,6 +126,10 @@ private:
     bool pointer_known_ = false;
     int pointer_x_ = 0, pointer_y_ = 0;
     bool mouse_block_ = false;  // ein Klick hat das Menü geschlossen: Druck und Loslassen gehören nicht dem Spiel
+    int held_key_ = 0;          // key that closed the menu: the game gets no input until it is let go
+    bool allowed_ = true;
+    std::vector<TeleportArea> areas_;
+    std::vector<const char*> area_names_, room_names_;  // Choice names of the rows Area and Room, one per index
 };
 
 }  // namespace silver::game

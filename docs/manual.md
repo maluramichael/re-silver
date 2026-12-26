@@ -57,6 +57,18 @@ Modern (switch in the launcher or the F10 menu): W, A, S, D moves, Shift runs, J
 
 Every key can be changed on the Controls page of the launcher.
 
+## Teleporter for testers
+
+Jump into any room of the game, without playing up to it.
+
+1. In the launcher tick "Cheats: teleporter for testers" on the Game page, then start the game.
+2. Press F10 (or your menu key), in the main menu or anywhere in the game, and open the tab Teleporter.
+3. Choose Area and Room with the left and right arrows, or click the left or right half of the row.
+4. Choose Equipment: "As carried" keeps what you have now (from the main menu that is the start of a new game), "As in a new game" starts fresh, "Everything" gives every item, gold, ammunition and all magic orbs.
+5. Press Jump.
+
+A jump writes no savegame. The room starts in its first state, so story scenes and enemies may differ from a normal playthrough. The tab is hidden in original mode.
+
 ## Saving
 
 20 slots with a preview picture, in `saves\` next to the program. The original saves at the chronicler only; re-silver also lets you save from the game menu unless you switch "Allow saving anywhere" off.

@@ -143,12 +143,28 @@ bool Settings::operator==(const Settings& o) const {
            left_hand_mouse == o.left_hand_mouse && sfx_volume == o.sfx_volume && music_volume == o.music_volume &&
            speech_volume == o.speech_volume && skip_intro == o.skip_intro && unlimited_party == o.unlimited_party &&
            save_anywhere == o.save_anywhere && controls == o.controls && menu_key == o.menu_key && keys == o.keys &&
-           developer_tabs == o.developer_tabs && original_mode == o.original_mode && window_scale == o.window_scale &&
-           fullscreen == o.fullscreen && fullscreen_exclusive == o.fullscreen_exclusive &&
-           integer_scaling == o.integer_scaling && blur_borders == o.blur_borders && output_width == o.output_width &&
-           output_height == o.output_height && aspect == o.aspect && filter == o.filter && sharp == o.sharp &&
-           direct3d == o.direct3d;
+           developer_tabs == o.developer_tabs && cheats == o.cheats && original_mode == o.original_mode &&
+           window_scale == o.window_scale && fullscreen == o.fullscreen &&
+           fullscreen_exclusive == o.fullscreen_exclusive && integer_scaling == o.integer_scaling &&
+           blur_borders == o.blur_borders && output_width == o.output_width && output_height == o.output_height &&
+           aspect == o.aspect && filter == o.filter && sharp == o.sharp && direct3d == o.direct3d;
 }
+
+namespace {
+
+// The yes/no keys of [flow]; nullptr: not one of them.
+bool* flow_flag(Settings& s, const std::string& key) {
+    const std::pair<const char*, bool*> flags[] = {
+        {"skip_intro", &s.skip_intro},           {"original_mode", &s.original_mode},
+        {"unlimited_party", &s.unlimited_party}, {"save_anywhere", &s.save_anywhere},
+        {"developer_tabs", &s.developer_tabs},   {"cheats", &s.cheats},
+    };
+    for (const auto& f : flags)
+        if (key == f.first) return f.second;
+    return nullptr;
+}
+
+}  // namespace
 
 Settings parse_settings(const std::string& text, std::vector<std::string>* warnings) {
     Settings s;
@@ -222,14 +238,8 @@ Settings parse_settings(const std::string& text, std::vector<std::string>* warni
             set_int(s.speech_volume, 0, 100);
         else if (key == "intro") {
         }  // alter Schlüssel (play_intro, umgekehrt): ignoriert, gilt skip_intro
-        else if (key == "skip_intro")
-            set_bool(s.skip_intro);
-        else if (key == "original_mode")
-            set_bool(s.original_mode);
-        else if (key == "unlimited_party")
-            set_bool(s.unlimited_party);
-        else if (key == "save_anywhere")
-            set_bool(s.save_anywhere);
+        else if (bool* flag = flow_flag(s, key))
+            set_bool(*flag);
         else if (key == "controls") {
             const std::string v = lower(val);
             if (v == "classic" || v == "klassisch")
@@ -242,9 +252,7 @@ Settings parse_settings(const std::string& text, std::vector<std::string>* warni
             const int vk = key_code(val);
             ok = vk >= 0;
             if (ok) s.menu_key = vk;
-        } else if (key == "developer_tabs")
-            set_bool(s.developer_tabs);
-        else if (key == "window_scale")
+        } else if (key == "window_scale")
             set_int(s.window_scale, 0, 8);
         else if (key == "window") {
             const std::string v = lower(val);
@@ -353,6 +361,25 @@ bool skip_startup_movies(const Settings& s, bool force_skip, bool force_play) {
     return force_play ? false : force_skip || s.intro_skipped();
 }
 
+namespace {
+
+const char* yes_no(bool v) {
+    return v ? "yes" : "no";
+}
+
+void write_flow(std::ostringstream& o, const Settings& s) {
+    o << "[flow]\r\n";
+    o << "skip_intro=" << yes_no(s.skip_intro) << "\r\n";
+    o << "original_mode=" << yes_no(s.original_mode) << "\r\n";
+    o << "save_anywhere=" << yes_no(s.save_anywhere) << "\r\nunlimited_party=" << yes_no(s.unlimited_party) << "\r\n";
+    o << "; developer_tabs=yes: Reiter für Entwickler im internen Menü (nie im Original-Modus)\r\n";
+    o << "developer_tabs=" << yes_no(s.developer_tabs) << "\r\n";
+    o << "; cheats=yes: Teleporter in jeden Raum im internen Menü, für Tester (nie im Original-Modus)\r\n";
+    o << "cheats=" << yes_no(s.cheats) << "\r\n";
+}
+
+}  // namespace
+
 std::string format_settings(const Settings& s) {
     std::ostringstream o;
     auto yn = [](bool v) { return v ? "yes" : "no"; };
@@ -369,12 +396,7 @@ std::string format_settings(const Settings& s) {
     o << "sfx_volume=" << s.sfx_volume << "\r\n";
     o << "music_volume=" << s.music_volume << "\r\n";
     o << "speech_volume=" << s.speech_volume << "\r\n";
-    o << "[flow]\r\n";
-    o << "skip_intro=" << yn(s.skip_intro) << "\r\n";
-    o << "original_mode=" << yn(s.original_mode) << "\r\n";
-    o << "save_anywhere=" << yn(s.save_anywhere) << "\r\nunlimited_party=" << yn(s.unlimited_party) << "\r\n";
-    o << "; developer_tabs=yes: Reiter für Entwickler im internen Menü (nie im Original-Modus)\r\n";
-    o << "developer_tabs=" << yn(s.developer_tabs) << "\r\n";
+    write_flow(o, s);
     o << "[controls]\r\n";
     o << "controls=" << (s.controls == Settings::ControlScheme::Modern ? "modern" : "classic") << "\r\n";
     o << "; menu_key: Taste des internen Menüs (F4, F9 bis F12, Insert, Home, End, Pause)\r\n";

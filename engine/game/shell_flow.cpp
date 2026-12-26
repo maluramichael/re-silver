@@ -203,6 +203,15 @@ void ShellFlow::credits_finished() {
     if (state_ == State::Credits) go(State::MainMenu);
 }
 
+void ShellFlow::jumped() {
+    movies_.clear();
+    movie_.clear();
+    game_movie_ = false;
+    save_from_chronicler_ = false;
+    in_game_ = true;
+    go(State::Playing);
+}
+
 const char* state_name(ShellFlow::State s) {
     switch (s) {
         case ShellFlow::State::Movie:

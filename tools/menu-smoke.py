@@ -1,12 +1,14 @@
 """Rauchlauf des internen Menüs (F10) an einer echten silver.exe, unsichtbar (docs/module-ablauf.md, Karte 3824).
 
-Drei Läufe mit `-shell` im Hintergrundmodus (Fenster minimiert, ohne Fokus, kein Ton) und dem Test-Schalter
+Vier Läufe mit `-shell` im Hintergrundmodus (Fenster minimiert, ohne Fokus, kein Ton) und dem Test-Schalter
 SILVER_MENU_TEST=1, der das Menü dort zulässt. Tasten und Maus kommen als Fensternachrichten (PostMessage) an genau das
 Fenster des gestarteten Prozesses, so wie Windows sie schickt (F10 als WM_SYSKEYDOWN/UP):
 
   basis    neues Spiel, nie F10, Bild
   offen    F10, Pfeile, Enter, Klick auf einen Reiter, Klick in eine Zeile; Menü offen, Bild
   zu       F10, Klick, Esc, nach 1,5 s noch einmal F10 und Esc; Bild
+  sprung   cheats=yes (eigene silver.ini, leerer Ordner für Spielstände): Teleporter aus dem Hauptmenü, dann noch
+           einmal aus dem Raum, in dem er gelandet ist (docs/testing.md); Bild mit dem Reiter Teleporter
 
 Geprüft wird an silver.log und an den Bildern: öffnen und schließen im Log, der Spieltakt steht, solange das Menü offen
 ist (gleicher Wert beim Öffnen und Schließen), das Spiel läuft dazwischen weiter; das Menürechteck unterscheidet sich im
@@ -118,7 +120,7 @@ class Driver:
 
 
 class Run:
-    def __init__(self, name, exe, game, out_dir):
+    def __init__(self, name, exe, game, out_dir, extra=()):
         self.name = name
         self.log_path = exe.parent / "silver.log"
         self.bmp = (out_dir / f"menu-{name}.bmp").resolve()
@@ -126,7 +128,7 @@ class Run:
         self.bmp.unlink(missing_ok=True)
         env = dict(os.environ, SILVER_MENU_TEST="1")
         args = [str(exe), "-shell", "-data", str(game), "-skipintro", "-mute", "-scale", "1",
-                "-shot", str(self.bmp), "-shot-at", str(SHOT_AT), "-quit", str(QUIT_AT)]
+                "-shot", str(self.bmp), "-shot-at", str(SHOT_AT), "-quit", str(QUIT_AT), *extra]
         self.saved_log = None
         self.proc = hidden.popen(args, env=env, show=hidden.SW_SHOWMINNOACTIVE, cwd=exe.parent)
         self.driver = Driver(find_window(self.proc.pid))
@@ -152,10 +154,13 @@ class Run:
             time.sleep(0.1)
         raise RuntimeError(f"{self.name}: im Log nicht gefunden: {pattern} (mal {count})")
 
-    def new_game(self):
+    def main_menu(self):
         time.sleep(1.0)
         self.driver.click(320, 353)  # der Titelfilm läuft auch mit -skipintro: der erste Klick überspringt ihn
         self.wait_log(r"Ablauf: Hauptmen")
+
+    def new_game(self):
+        self.main_menu()
         for _ in range(4):  # das Hauptmenü braucht einen Moment, bis es Klicks annimmt
             time.sleep(1.0)
             self.driver.click(320, 353)  # "Neues Spiel" im Hauptmenü (docs/module-ablauf.md)
@@ -190,6 +195,7 @@ def center(rect, fx=0.5):
 
 OPEN_RE = r"Internes Men\S* ge\S*ffnet \(Takt (\d+), Spieltakt (-?\d+)\)"
 CLOSE_RE = r"Internes Men\S* geschlossen \(Takt (\d+), Spieltakt (-?\d+)\)"
+JUMP_RE = r"Teleporter: (\S+), equipment (\d)"
 
 
 def scenario_open(run):
@@ -224,6 +230,34 @@ def scenario_closed(run):
     run.wait_log(OPEN_RE, count=2)
     d.tap(VK_F10, system=True)  # F10 schließt auch
     run.wait_log(CLOSE_RE, count=2)
+
+
+def scenario_jump(run):
+    run.main_menu()
+    d = run.driver
+    time.sleep(1.0)
+    d.tap(VK_F10, system=True)
+    run.wait_log(OPEN_RE)
+    d.tap(ord("Q"))  # der letzte Reiter: Teleporter
+    d.tap(VK_RIGHT)  # Area: das zweite Gebiet
+    for _ in range(3):
+        d.tap(VK_DOWN)
+    d.tap(VK_RETURN)  # Jump
+    run.wait_log(JUMP_RE)
+    time.sleep(1.5)
+    d.tap(VK_F10, system=True)  # aus dem Raum: Reiter und Zeile (Jump) stehen noch
+    run.wait_log(OPEN_RE, count=2)
+    d.tap(VK_UP)
+    d.tap(VK_UP)
+    d.tap(VK_RIGHT)  # Room: der nächste Raum
+    d.tap(VK_DOWN)
+    d.tap(VK_LEFT)  # Equipment: Everything
+    d.tap(VK_DOWN)
+    d.tap(VK_RETURN)
+    run.wait_log(JUMP_RE, count=2)
+    time.sleep(1.5)
+    d.tap(VK_F10, system=True)  # offen für das Bild
+    run.wait_log(OPEN_RE, count=3)
 
 
 def pixels(path):
@@ -285,6 +319,23 @@ def main():
               f"der Spieltakt steht, solange das Menü offen ist: {o[0][1]} bis {c[0][1]} und {o[1][1]} bis {c[1][1]}")
         check(o[0][1] > 0 and o[1][1] > c[0][1] and c[0][0] > o[0][0],
               f"dazwischen läuft das Spiel weiter (Spieltakt {c[0][1]} nach {o[1][1]})")
+    ini, saves = (args.out_dir / "jump.ini").resolve(), (args.out_dir / "jump-saves").resolve()
+    ini.write_text("[flow]\ncheats=yes\n", encoding="ascii")
+    shutil.rmtree(saves, ignore_errors=True)
+    saves.mkdir()
+    jump = Run("sprung", args.exe, game, args.out_dir, ["-ini", str(ini), "-saves", str(saves)])
+    try:
+        scenario_jump(jump)
+        jump.finish()
+    finally:
+        if jump.proc.poll() is None:
+            jump.proc.kill()
+    jumps = re.findall(JUMP_RE, jump.log())
+    check(len(jumps) == 2 and jumps[0][0] != jumps[1][0] and [j[1] for j in jumps] == ["0", "2"],
+          f"sprung: aus dem Hauptmenü und aus dem Raum, mit F10 als Systemtaste: {jumps}")
+    check(not any(saves.iterdir()), "sprung: kein Spielstand geschrieben")
+    pixels(jump.bmp).save(args.out_dir / "menu-teleporter.png")
+
     after = pixels(closed.bmp)
     left = differing_fraction(base, after, box)
     check(left < 0.1, f"zu: nach dem Schließen unterscheiden sich nur {left:.1%} der Pixel im Menürechteck vom Bild ohne Menü")

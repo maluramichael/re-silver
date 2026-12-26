@@ -47,6 +47,7 @@ struct Settings {
     int menu_key = kDefaultMenuKey;
     KeyBindings keys;  // wählbare Tasten der Steuerung (Optionen > Tastatur konfigurieren, silver.ini taste_*)
     bool developer_tabs = false;
+    bool cheats = false;      // tab "Teleporter" of the internal menu, for testers (docs/testing.md)
     int window_scale = 0;     // Fenster = Ausgabe x Faktor, 0 = größter, der auf die Arbeitsfläche passt
     bool fullscreen = false;  // Vollbild beim Start, Alt+Enter schaltet um und speichert (docs/module-anzeige.md)
     bool fullscreen_exclusive = false;        // Vollbild mit Wechsel des Bildschirmmodus statt randlos
@@ -79,6 +80,7 @@ struct Settings {
     bool intro_skipped() const { return skip_intro && !original_mode; }
     // Entwicklerreiter des internen Menüs gelten nie im Original-Modus.
     bool menu_developer() const { return developer_tabs && !original_mode; }
+    bool menu_cheats() const { return cheats && !original_mode; }
     bool modern_controls() const { return controls == ControlScheme::Modern && !original_mode; }
     bool subtitles() const { return dialogue != Dialogue::Speech; }
     bool speech() const { return dialogue != Dialogue::Text; }

@@ -489,7 +489,8 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
             break;
         case WM_KEYDOWN:
             keys_[wp & 0xff] = true;
-            if (wp == VK_ESCAPE && escape_closes_) closed_ = true;
+            // Bit 30: autorepeat. The Esc that closed the internal menu (-game) must not close the window as well.
+            if (wp == VK_ESCAPE && escape_closes_ && !(lp & (1 << 30))) closed_ = true;
             break;
         case WM_KEYUP:
         case WM_SYSKEYUP:

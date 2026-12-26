@@ -78,6 +78,7 @@ public:
     void party_defeated();        // Playing: alle Helden tot
     void game_completed();        // Playing: Spielende erreicht (end_game, 38): Abspann-Bildschirm
     void credits_finished();      // Abspann zu Ende oder abgebrochen: Hauptmenü
+    void jumped();                // teleporter: from anywhere into the game, running movies are dropped
     // Playing: ein Raumskript spielt einen Film (203, 204, MovieSink). Zustand Movie, danach zurück ins Spiel mit
     // dem Auftrag GameMovieDone; Esc oder Klick überspringt wie bei den anderen Filmen.
     void play_game_movie(const std::string& movie);

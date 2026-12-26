@@ -77,6 +77,14 @@ constexpr Label kLabels[] = {
     {"save_game", "Save game"},
     {"combat_bot", "Combat bot"},
     {"autopilot", "Autopilot"},
+    // Tab "Teleporter" (game/internal_menu.h adds its rows).
+    {"tp_area", "Area"},
+    {"tp_room", "Room"},
+    {"tp_gear", "Equipment"},
+    {"tp_carried", "As carried"},
+    {"tp_new_game", "As in a new game"},
+    {"tp_everything", "Everything"},
+    {"tp_jump", "Jump"},
 };
 
 int flag(bool b) {

@@ -31,6 +31,7 @@
 #include "game/shell_flow.h"
 #include "game/snapshots.h"
 #include "game/story.h"
+#include "game/teleport.h"
 #include "game/window_input.h"
 #include "game_items_ui.h"
 #include "game_story.h"
@@ -45,6 +46,7 @@
 #include "ui/main_menu.h"
 #include "ui/ui_assets.h"
 #include "video_view.h"
+#include "world/exits.h"
 #ifdef _WIN32
 #include "game_check.h"
 #endif
@@ -397,6 +399,7 @@ int run_game() {
     menu_run.background = background_mode(), menu_run.autopilot = opt.autopilot, menu_run.combat_bot = opt.combat_bot;
     menu_run.scripted = scripted, menu_run.headless = opt.headless, menu_run.test_switch = internal_menu_test_switch();
     imenu.set_allowed(internal_menu_allowed(menu_run));
+    if (settings.menu_cheats()) imenu.set_teleporter(teleport_areas(data, load_level_table(data)));
     InputPlayer player(scripted ? parse_input_script(read_input_script(opt.input)) : std::vector<InputEvent>());
     // Feste Schritte (Eingabefolge, Zeitraffer, Takt-Schalter): je Schritt genau ein Logiktakt, die Uhr bremst nur. So
     // ergibt dieselbe Eingabe am selben Takt dasselbe Bild, bei jedem Tempo und kopflos.
@@ -548,6 +551,36 @@ int run_game() {
         stop_sounds();
         if (game) game->log_summary();
         game.reset();
+    };
+    // Teleporter (game/teleport.h): into any room, from the menus as well. Writes no savegame. "As carried" keeps the
+    // running game; without one, or with a dead party, it is a new one.
+    auto teleport = [&](const std::string& room, Gear gear) {
+        const bool carried = gear != Gear::NewGame && flow.in_game() && flow.state() != State::GameOver && game &&
+                             game->session().primary_actor() && !party_defeated(game->session());
+        const bool from_play = flow.state() == State::Playing;
+        try {
+            if (carried) {
+                if (!from_play) stop_sounds();
+                story_movies = MovieRequests();
+                game->session().debug_goto(room);
+            } else {
+                std::unique_ptr<GameView> v(new GameView(data, device.get()));
+                stop_sounds();
+                configure(*v);
+                GameStart s;
+                s.room = room;
+                v->start(s);
+                game = std::move(v);
+            }
+            if (gear == Gear::Everything) give_everything(game->session(), game->items());
+            log_line("Teleporter: %s, equipment %d", game->session().room().name.c_str(), int(gear));
+            menu.open(ui::MainMenu::Page::Main);
+            flow.jumped();
+            jump();
+        } catch (const std::exception& e) {
+            log_line("Teleporter %s: %s", room.c_str(), e.what());
+            if (carried) flow.jumped(), flow.escape(), flow.main_menu();  // the game may be half way out of its room
+        }
     };
     // Aufträge der Zustandsmaschine; `t` ist die Spielzeit, ab der ein Film läuft.
     auto run_requests = [&](double t) {
@@ -764,7 +797,10 @@ int run_game() {
             const InternalMenu::Result im = imenu.update(in, settings, menu_context());
             if (im.settings_changed) apply_settings();
             if (im.dev_changed && game) apply_dev(*game);
-            if (im.action != InternalMenu::Action::None) menu_action(im.action, in);
+            if (im.action == InternalMenu::Action::Teleport)
+                teleport(im.room, im.gear);
+            else if (im.action != InternalMenu::Action::None)
+                menu_action(im.action, in);
             const bool menu_on = imenu.is_open();
             log_menu(menu_on);
             if (im.consumed) {

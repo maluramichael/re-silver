@@ -1,5 +1,8 @@
 #include "game/internal_menu.h"
 
+#include <algorithm>
+#include <initializer_list>
+
 #include "game/settings_menu.h"
 #include "gfx/surface.h"
 #include "re/background.h"
@@ -16,6 +19,12 @@ using re::menu::Nav;
 constexpr int kMenuScale = 3;  // Fensterbreite 160 * 3 = 480 von 640 Pixeln
 constexpr int kBackdropAlpha = 110;
 constexpr int kKeyQ = 0x51, kKeyE = 0x45;
+
+// Names of the choice rows of the teleporter. All entries of a row carry the same name, label() reads the value.
+constexpr const char* kAreaName = "tp_area_name";
+constexpr const char* kRoomName = "tp_room_name";
+constexpr const char* kGearNames[] = {"tp_carried", "tp_new_game", "tp_everything"};
+constexpr const char* kTab = "Teleporter";
 
 }  // namespace
 
@@ -34,12 +43,62 @@ re::menu::Hooks InternalMenu::make_hooks() {
     re::menu::Hooks hooks = settings_menu_hooks();
     hooks.label = [this](std::string_view id) { return label(id); };
     hooks.act = [this](const char* id) {
-        pending_ = std::string_view(id) == "load_game" ? Action::LoadGame : Action::SaveGame;
+        const std::string_view row(id);
+        pending_ = row == "load_game" ? Action::LoadGame : row == "save_game" ? Action::SaveGame : Action::Teleport;
     };
     return hooks;
 }
 
+void InternalMenu::set_teleporter(std::vector<TeleportArea> areas) {
+    using re::menu::Entry;
+    using re::menu::Kind;
+    areas_ = std::move(areas);
+    std::vector<Entry> entries = settings_menu_entries();
+    if (!areas_.empty()) {
+        size_t rooms = 0;
+        for (const TeleportArea& a : areas_) rooms = std::max(rooms, a.rooms.size());
+        area_names_.assign(areas_.size(), kAreaName);
+        room_names_.assign(rooms, kRoomName);
+        const auto choice = [](const char* id, const char* const* names, size_t count) {
+            return Entry{id, kTab, Kind::Choice, nullptr, nullptr, 0, 0, static_cast<int>(count) - 1, 1, names};
+        };
+        entries.push_back(choice("tp_area", area_names_.data(), area_names_.size()));
+        entries.push_back(choice("tp_room", room_names_.data(), room_names_.size()));
+        entries.push_back(choice("tp_gear", kGearNames, std::size(kGearNames)));
+        entries.push_back(Entry{"tp_jump", kTab, Kind::Action});
+    }
+    menu_ = re::menu::Menu(std::move(entries), make_hooks());
+    menu_.set_allowed(allowed_);
+}
+
+int InternalMenu::area() const {
+    return std::min(menu_.value("tp_area"), static_cast<int>(areas_.size()) - 1);
+}
+
+std::string InternalMenu::teleport_target() const {
+    if (areas_.empty()) return {};
+    const TeleportArea& a = areas_[static_cast<size_t>(area())];
+    const int room = std::min(menu_.value("tp_room"), static_cast<int>(a.rooms.size()) - 1);
+    return a.name + "/" + a.rooms[static_cast<size_t>(room)];
+}
+
+// The row Room has as many values as the largest area. In a smaller one it wraps at the area's own count, and another
+// area starts at its first room.
+void InternalMenu::wrap_room(int area_before, int room_before) {
+    if (areas_.empty()) return;
+    const int count = static_cast<int>(areas_[static_cast<size_t>(area())].rooms.size());
+    if (area() != area_before)
+        menu_.set("tp_room", 0);
+    else if (menu_.value("tp_room") >= count)
+        menu_.set("tp_room", room_before == 0 ? count - 1 : 0);
+}
+
 std::string InternalMenu::label(std::string_view id) const {
+    if (id == kAreaName) return areas_[static_cast<size_t>(area())].name;
+    if (id == kRoomName) {
+        const std::string target = teleport_target();
+        return target.substr(target.find('/') + 1);
+    }
     std::string text = menu_label(id);
     if ((id == "load_game" && !ctx_.load_ok) || (id == "save_game" && !ctx_.save_ok)) text += " (not here)";
     return text;
@@ -104,7 +163,9 @@ void InternalMenu::select_tab(int tab) {
 void InternalMenu::click_row(const MenuHit& hit) {
     select_row(hit.index);
     const re::menu::Kind kind = menu_.rows()[static_cast<size_t>(hit.index)]->kind;
-    if (kind == re::menu::Kind::Number)
+    // Area and Room have many values: like numbers, the left half goes back.
+    const std::string_view id = menu_.rows()[static_cast<size_t>(hit.index)]->id;
+    if (kind == re::menu::Kind::Number || id == "tp_area" || id == "tp_room")
         menu_.nav(hit.right_half ? Nav::Right : Nav::Left);
     else
         menu_.nav(Nav::Activate);
@@ -155,6 +216,10 @@ InternalMenu::Action InternalMenu::take_action() {
     const Action a = pending_;
     pending_ = Action::None;
     if (a == Action::None) return a;
+    if (a == Action::Teleport) {
+        menu_.close();
+        return a;
+    }
     const bool ok = a == Action::LoadGame ? ctx_.load_ok : ctx_.save_ok;
     if (!ok) return Action::None;  // die Zeile zeigt "(not here)"
     menu_.close();
@@ -167,7 +232,8 @@ InternalMenu::Result InternalMenu::update(const InputFrame& in, Settings& settin
     const bool was_open = menu_.is_open();
     const Settings before = settings;
     const bool bot = combat_bot(), pilot = autopilot();
-    const bool held = !was_open && mouse_still_held(in);
+    const bool held = !was_open && (mouse_still_held(in) || closing_key_held(in));
+    const int area_before = areas_.empty() ? 0 : area(), room_before = menu_.value("tp_room");
     if (menu_.capturing()) {
         bind_key(in);
     } else if (in.ui.key(settings.menu_key)) {
@@ -180,12 +246,30 @@ InternalMenu::Result InternalMenu::update(const InputFrame& in, Settings& settin
     }
     if (was_open && menu_.is_open()) mouse(in);
     if (was_open) settings_from_menu(menu_, settings);
+    if (was_open) wrap_room(area_before, room_before);
     r.action = take_action();
-    if (was_open && !menu_.is_open() && (in.ui.left_pressed || in.ui.right_pressed)) mouse_block_ = true;
+    if (r.action == Action::Teleport) {
+        r.room = teleport_target();
+        r.gear = static_cast<Gear>(menu_.value("tp_gear"));
+    }
+    if (was_open && !menu_.is_open()) remember_closing(in, settings.menu_key);
     r.consumed = was_open || menu_.is_open() || held;
     r.settings_changed = settings != before;
     r.dev_changed = bot != combat_bot() || pilot != autopilot();
     return r;
+}
+
+void InternalMenu::remember_closing(const InputFrame& in, int menu_key) {
+    if (in.ui.left_pressed || in.ui.right_pressed) mouse_block_ = true;
+    const int keys[] = {menu_key, ui::kKeyEscape, ui::kKeyReturn, ui::kKeySpace};
+    for (const int vk : keys)
+        if (in.ui.key(vk)) held_key_ = vk;
+}
+
+// A key that closed the menu is still down: nothing of it may reach the game.
+bool InternalMenu::closing_key_held(const InputFrame& in) {
+    if (held_key_ && !in.key_down[held_key_ & 0xff]) held_key_ = 0;
+    return held_key_ != 0;
 }
 
 InputFrame InternalMenu::withheld(const InputFrame& in) {

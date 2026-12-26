@@ -172,6 +172,9 @@ void add_game_page(Model& model) {
     add_flag(model, "game", {"unlimited_party", "Unlimited party", "Rules", "flow"})
         .with_default("no")
         .with_help("The original: David and two companions.");
+    add_flag(model, "game", {"cheats", "Cheats: teleporter for testers", "Rules", "flow"})
+        .with_default("no")
+        .with_help("Tab Teleporter in the in-game menu (F10): jump into every room. Never in original mode.");
     add_flag(model, "game", {"energy_bar_always", "Energy bars always visible", "Play", "options"})
         .with_default("yes")
         .with_help("Off: only in battles.");
