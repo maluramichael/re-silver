@@ -1,0 +1,22 @@
+# Every pull request: no game files, programs or decompiled code, in any of its commits (tools/check_files.py).
+name: contribution
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  files:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: python3 -I tools/test_check_files.py
+      - run: python3 -I tools/check_files.py "$BASE..$HEAD"
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}

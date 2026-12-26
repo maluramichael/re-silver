@@ -1,0 +1,71 @@
+name: Test report
+description: You played a region and want to tell us how it went, also when everything was fine
+body:
+  - type: markdown
+    attributes:
+      value: Screenshots always help. Please do not attach game files.
+  - type: input
+    id: level
+    attributes:
+      label: Region or room
+      placeholder: Haven, haven/h_camptp, at the fire
+    validations:
+      required: true
+  - type: textarea
+    id: right
+    attributes:
+      label: What felt right
+      description: Useful too, then we leave it alone.
+    validations:
+      required: false
+  - type: textarea
+    id: differences
+    attributes:
+      label: What was off
+      description: One line each is enough. Feel, speed, health and damage, mechanics, enemies, story, language.
+    validations:
+      required: false
+  - type: dropdown
+    id: source
+    attributes:
+      label: How do you know?
+      options: [I played the original next to it, A video of the original, From memory]
+    validations:
+      required: true
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or clip
+      description: Drag them in here. Best are two of the same spot, the original and ours.
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language you played in
+      options: [German, English, Russian, Other]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of the engine
+      description: Bottom left in the launcher.
+    validations:
+      required: true
+  - type: dropdown
+    id: game
+    attributes:
+      label: Your copy of the game
+      options: [GOG, Disc, Not sure]
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: System and controls
+      placeholder: Windows 11, classic controls
+  - type: checkboxes
+    id: credit
+    attributes:
+      label: Contributors
+      options:
+        - label: You may show my GitHub name and avatar in the README

@@ -1,0 +1,79 @@
+name: Differs from the original
+description: Something looks, sounds, plays or feels different than in the original game
+body:
+  - type: markdown
+    attributes:
+      value: Screenshots always help. Please do not attach game files.
+  - type: input
+    id: level
+    attributes:
+      label: Region or room
+      placeholder: Haven, haven/h_camptp, at the fire
+    validations:
+      required: true
+  - type: dropdown
+    id: about
+    attributes:
+      label: What is it about?
+      multiple: true
+      options: [Feel and controls, Speed, Health and damage, Mechanics, Enemies, Story and scenes, Sound and music, Picture, Language]
+    validations:
+      required: true
+  - type: textarea
+    id: here
+    attributes:
+      label: What happens here
+      description: Numbers help, a feeling is a start.
+    validations:
+      required: true
+  - type: textarea
+    id: original
+    attributes:
+      label: What the original does
+      description: With the time if it is a video.
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: How do you know?
+      options: [I played the original next to it, A video of the original, From memory]
+    validations:
+      required: true
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or clip
+      description: Drag them in here. Best are two of the same spot, the original and ours.
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language you played in
+      options: [German, English, Russian, Other]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of the engine
+      description: Bottom left in the launcher.
+    validations:
+      required: true
+  - type: dropdown
+    id: game
+    attributes:
+      label: Your copy of the game
+      options: [GOG, Disc, Not sure]
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: System and controls
+      placeholder: Windows 11, classic controls
+  - type: checkboxes
+    id: credit
+    attributes:
+      label: Contributors
+      options:
+        - label: You may show my GitHub name and avatar in the README

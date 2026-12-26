@@ -1,0 +1,58 @@
+name: Crash or bug
+description: It crashes, does not start or gets stuck
+body:
+  - type: markdown
+    attributes:
+      value: Screenshots always help. Please do not attach game files.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: And what you did just before.
+    validations:
+      required: true
+  - type: input
+    id: level
+    attributes:
+      label: Region or room
+      placeholder: Haven, haven/h_camptp, at the fire
+    validations:
+      required: false
+  - type: textarea
+    id: log
+    attributes:
+      label: Log or error message
+      description: Remove private paths if there are any.
+    validations:
+      required: false
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or clip
+      description: Drag them in here. Best are two of the same spot, the original and ours.
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language you played in
+      options: [German, English, Russian, Other]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of the engine
+      description: Bottom left in the launcher.
+    validations:
+      required: true
+  - type: dropdown
+    id: game
+    attributes:
+      label: Your copy of the game
+      options: [GOG, Disc, Not sure]
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: System and controls
+      placeholder: Windows 11, classic controls
