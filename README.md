@@ -1,47 +1,34 @@
-# RE-SILVER
+<div align="center">
+
+<img src="docs/images/banner.jpg" alt="Silver, open-source engine written in C++" width="100%">
+
+# re-silver
 
 <!-- links:start -->
-[![Support me on Ko-fi](https://malura.de/assets/badge/kofi.svg)](https://malura.de/go/kofi?ref=re-silver)
-[![Check out my page](https://malura.de/assets/badge/malura.svg)](https://malura.de/go/site?ref=re-silver)
-[![Join the Discord](https://malura.de/assets/badge/discord.svg)](https://malura.de/go/discord?ref=re-silver)
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+[![Support me on Ko-fi](https://malura.de/assets/badge/kofi.svg)](https://malura.de/go/kofi?ref=re-silver) [![Check out my page](https://malura.de/assets/badge/malura.svg)](https://malura.de/go/site?ref=re-silver) [![Join the Discord](https://malura.de/assets/badge/discord.svg)](https://malura.de/go/discord?ref=re-silver)
 <!-- links:end -->
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-A from-scratch engine for Silver, the action RPG by Spiral House (Infogrames, 1999), written in C++. It reads the data of your own copy and runs on Windows XP SP3 and newer. It contains no code from the original executable, uses no hooks and loads none of the original DLLs.
+**An open-source engine for Silver (1999), written from scratch in C++.**
 
-**[Download the latest release](https://github.com/maluramichael/re-silver/releases/latest)** (setup or portable ZIP), or read on.
+The sorcerer Silver rules the Eight Islands of Jarrah, and David takes up the sword.<br>
+Bring your own copy of the game, the engine does the rest.
+
+**[Download](https://github.com/maluramichael/re-silver/releases/latest)** · [Manual](docs/manual.md) · [Help test](docs/testing.md) · [Build it](docs/building.md) · [Progress](docs/progress.md)
+
+</div>
+
+## Testers wanted
+
+Do you remember how Silver played? Play a region next to the original and tell us what is off: the sword fighting, speeds, health and damage, enemies, magic, or the texts and speech in your language. You need your copy of the game, no code. [How to help with testing](docs/testing.md)
 
 ## What you get
 
-- **The whole game, from the company logo to the credits.** Rooms, party, dialogue, ring menu, magic, combat, merchants, saving and loading, movies and the ending. An automated run finishes the main story with the German, English and Russian GOG releases 1.23.
-- **A sharp picture on a modern screen.** Widescreen (16:9 or 16:10) shows more of wide rooms, figures and shadows are drawn at up to 4x the original resolution, integer or smooth scaling, any window or screen size, Alt+Enter, optional Direct3D 9 output.
-- **Comfort the original does not have.** 20 save slots with preview pictures, a marker where you clicked, modern or classic controls, a settings menu on F10, intro movies skipped by default.
-- **A launcher and a setup without admin rights.** The setup finds a GOG installation on its own. Silver itself is only read, never changed. There is a portable ZIP as well.
-- **Mods.** Replace game files and run Lua scripts that react to the game, managed in the launcher. See [docs/modding.md](docs/modding.md).
-
-## Screenshots
-
-Every picture is taken with [tools/shots.ps1](tools/shots.ps1) from the current `master`; the game pictures are rendered by this engine from the original game files.
-
-<!-- gallery:start -->
-| | |
-|---|---|
-| ![The ring menu, rebuilt after the original: inventory, magic and weapons](docs/images/ring-menu.jpg)<br>The ring menu, rebuilt after the original: inventory, magic and weapons | ![The prologue: voiced dialogue with portrait and subtitles](docs/images/dialogue.jpg)<br>The prologue: voiced dialogue with portrait and subtitles |
-| ![Area spell of the fire orb in Silver's throne room](docs/images/fire-ring.jpg)<br>Area spell of the fire orb in Silver's throne room | ![Three heroes fighting in the rebel camp](docs/images/camp-fight.jpg)<br>Three heroes fighting in the rebel camp |
-| ![A tomb in the winter palace](docs/images/winter-tomb.jpg)<br>A tomb in the winter palace | ![The great hall in the chains area](docs/images/chains.jpg)<br>The great hall in the chains area |
-| ![Atro, where the orb of light waits](docs/images/atro.jpg)<br>Atro, where the orb of light waits | ![Deadgate](docs/images/deadgate.jpg)<br>Deadgate |
-| ![The world map](docs/images/world-map.jpg)<br>The world map | ![The launcher](docs/images/launcher.jpg)<br>The launcher |
-<!-- gallery:end -->
-
-## Install and play
-
-1. Install your own copy of Silver. The German GOG release 1.23 is the one that is tested most. The English and Russian GOG releases finish the automated run too (one seed each, 2026-12-20), but nobody has played them by hand. Texts that re-silver adds itself are German for the German release and English for all others.
-2. Download `re-silver-setup.exe` from the [releases](https://github.com/maluramichael/re-silver/releases) and run it. It finds a GOG installation, checks the version, installs for your user only and adds a Start menu entry and, unless you untick it, a desktop shortcut. The install folder can be changed (silent install: `/S /game <folder> /dir <folder>`).
-3. Start re-silver from the Start menu and press Play in the launcher: the game starts at its main menu.
-
-No installer wanted? Download `re-silver-<version>-portable.zip`, extract it anywhere you can write to and start `re-silver-launcher.exe`. It needs the same installed copy of Silver, writes nothing outside its folder and leaves the registry and Start menu alone.
-
-Details in [docs/installer.md](docs/installer.md) (German) and [docs/launcher.md](docs/launcher.md). Bugs, questions, ideas: come to the [Discord](https://malura.de/go/discord?ref=re-silver).
+- **The whole game, from the company logo to the credits**: rooms, party, dialogue, ring menu, magic, combat, merchants, saving and loading, movies and the ending.
+- **Modern screens**: widescreen shows more of wide rooms, figures and shadows are drawn at up to 4x the original resolution, any window or screen size, Alt+Enter.
+- **Comfort**: 20 save slots with preview pictures, a marker where you clicked, classic or modern controls, a settings menu on F10, intro movies skipped by default.
+- **A launcher and a setup without admin rights.** Silver itself is only read, never changed. There is a portable zip as well.
+- **Mods**: replace game files and run Lua scripts that react to the game.
 
 ## Status
 
@@ -51,72 +38,84 @@ Details in [docs/installer.md](docs/installer.md) (German) and [docs/launcher.md
 ![Progress](docs/progress.svg)
 <!-- status:end -->
 
-The numbers count test cases, not how close the game feels to the original. What is known to work and what is not:
+The numbers count test cases, not how close the game feels to the original.
 
-- **Automated playthrough:** plays from a new game to the credits with player commands at engine level only: no room jumps, no flags set, no items handed out, clicks only on what is on screen. All seeds 1 to 200 finish. Since melee damage follows the original it needs one aid: a hero below a third of their health with nothing to eat gets healed, 20 to 63 times per run ([docs/durchspielen.md](docs/durchspielen.md), German).
-- **Not done:** nobody has played it through by hand yet. Combat and some script functions still differ from the original.
-- **Not tested on XP hardware:** every build is checked statically for x86, OS version 5.1 and imports that exist on XP SP3 ([tools/xp_check.py](tools/xp_check.py)).
-- **Widescreen:** the interface stays in the 4:3 area in the middle.
-- **Movies:** without the `.ogv` files of a GOG copy the four AVI movies need a one-time conversion, see below.
-- No multiplayer.
+- An automated run plays from a new game to the credits with player commands only: no room jumps, no items handed out. Since melee damage follows the original it needs one aid: a hero below a third of their health with nothing to eat gets healed ([details](docs/durchspielen.md), German).
+- Nobody has played it through by hand yet. Combat and some script functions still differ from the original.
+- Not tried on XP hardware: every build is only checked statically for XP.
+- On wide screens the interface stays in the 4:3 area in the middle.
 
-The list of game features is [progress/features.txt](progress/features.txt). More in [docs/architecture.md](docs/architecture.md), [docs/formate.md](docs/formate.md) (file formats, German) and [docs/README.md](docs/README.md) (all docs, German).
+## Screenshots
 
-This started in 2018 as a reverse engineering notebook with the goal of an open Silver engine, [like Tomasz Lis did with Dungeon Keeper](http://keeper.lubiki.pl/html/dk_keeperfx.php). The engine is that goal.
+<!-- gallery:start -->
+<table>
+<tr>
+<td width="50%"><img src="docs/images/ring-menu.jpg" alt="The ring menu, rebuilt after the original: inventory, magic and weapons"><br>The ring menu, rebuilt after the original: inventory, magic and weapons</td>
+<td width="50%"><img src="docs/images/dialogue.jpg" alt="The prologue: voiced dialogue with portrait and subtitles"><br>The prologue: voiced dialogue with portrait and subtitles</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/fire-ring.jpg" alt="Area spell of the fire orb in Silver&#x27;s throne room"><br>Area spell of the fire orb in Silver&#x27;s throne room</td>
+<td width="50%"><img src="docs/images/camp-fight.jpg" alt="Three heroes fighting in the rebel camp"><br>Three heroes fighting in the rebel camp</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/winter-tomb.jpg" alt="A tomb in the winter palace"><br>A tomb in the winter palace</td>
+<td width="50%"><img src="docs/images/chains.jpg" alt="The great hall in the chains area"><br>The great hall in the chains area</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/atro.jpg" alt="Atro, where the orb of light waits"><br>Atro, where the orb of light waits</td>
+<td width="50%"><img src="docs/images/deadgate.jpg" alt="Deadgate"><br>Deadgate</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/world-map.jpg" alt="The world map"><br>The world map</td>
+<td width="50%"><img src="docs/images/launcher.png" alt="The launcher"><br>The launcher</td>
+</tr>
+</table>
+<!-- gallery:end -->
 
-## Movies
+The pictures are from the engine itself and show data of the original game.
 
-Nothing to do with a GOG copy: it ships every AVI movie a second time as Theora (`silver\intro\*.ogv`), and re-silver plays the picture from there with [libtheora](https://theora.org/), the sound from the AVI. The other cutscenes (`.smk`) play directly.
+## Get started
 
-The AVI files themselves use Intel Indeo Video 3.2, which re-silver does not decode. A copy without the `.ogv` files (a disc release, not tested) shows a progress bar with sound for these four movies unless you convert them once with your own [ffmpeg](https://ffmpeg.org). Run this in the `silver\intro` folder of the game (Command Prompt); your original files stay untouched:
+1. Download `re-silver-setup.exe` or the portable zip from the [latest release](https://github.com/maluramichael/re-silver/releases/latest).
+2. The setup finds a GOG installation of Silver. With the zip, choose the folder of your installed game in the launcher.
+3. Start the launcher and press Play.
 
-```
-mkdir re-silver
-for %f in (intro info out2 outcomp) do ffmpeg -i %f.avi -map 0:v:0 -map 0:a:0 -c:v mjpeg -pix_fmt yuvj420p -q:v 3 -c:a copy -fps_mode cfr -f avi re-silver\%f.avi
-```
+It is made for Windows XP SP3 and later and tested most with the German GOG release 1.23; the English and Russian GOG releases finish the automated run too. Windows SmartScreen may warn about the unsigned file: "More info", then "Run anyway". Everything else is in the [manual](docs/manual.md).
 
-From a source checkout, `pwsh -File tools/convert-videos.ps1 -Game "<your Silver folder>"` does the same and checks every result.
+## Documentation
 
-This works since release 0.14.0, older releases need the conversion for GOG copies too.
+| Document | What is in it |
+|---|---|
+| [Manual](docs/manual.md) | setup, launcher, controls, saves, movies |
+| [Testing](docs/testing.md) | what to play and what to compare |
+| [Building](docs/building.md) | tools, command line, checks, folders |
+| [Architecture](docs/architecture.md) | how the engine is built |
+| [Launcher](docs/launcher.md), [Modding](docs/modding.md) | every setting, mods and the Lua interface |
+| [Installer](docs/installer.md), [macOS](docs/macos.md) | setup and release, native build on a Mac (German) |
+| [File formats](docs/formate.md), [all docs](docs/README.md) | formats, engine modules (German) |
 
-## Building
+## Contributors
 
-Not needed to play. Building is done on Windows 10 or 11, it does not work on Windows XP itself. Requires Visual Studio 2022 with the v141 toolset and "C++ Windows XP Support for VS 2017 (v141)".
+Playing a region and writing down what is off counts as much as code. Everyone who helps gets a place here.
 
-```
-pwsh -File tools/build.ps1 -Game "<path to installed Silver>"
-```
+AI tools are welcome, for code, texts and research. The same rules hold as without them: you have run it, you can explain it, and the code is written for this engine, not pasted from a decompiler.
 
-This builds `silver.exe` and `silver_test.exe` into `.local/bin` and runs the tests against the game data. You need your own copy of Silver (the GOG release works); no game files are part of this repository.
+<!-- contributors: one <td> per person, GitHub login and what they did (code, testing, translation, research). Ask first. -->
+<table>
+<tr>
+<td align="center"><a href="https://github.com/maluramichael"><img src="https://github.com/maluramichael.png?size=96" width="72" height="72" alt="maluramichael"><br><sub><b>maluramichael</b></sub></a><br><sub>code</sub></td>
+<td align="center"><a href="docs/testing.md"><b>You?</b></a><br><sub>testing, code,<br>translation</sub></td>
+</tr>
+</table>
 
-```
-uv run --no-project python -I tools/slice.py --game "<path to installed Silver>"
-```
+## Legal
 
-This checks the whole way of a player, hidden and without sound: it builds the setup, installs it into an empty folder under `.local/slice`, starts the game through the installed launcher and lets the autopilot play the first section.
+This repository contains no code from the original programs and no game files; the banner, the launcher pictures and the screenshots show artwork of the original game. Silver and its trademarks belong to their respective rights holders. This project is not affiliated with or endorsed by them.
 
-```
-silver.exe -data "<path to Silver>" -room gno/boilarea
-```
+Licensed under Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). Please credit Michael Malura ([malura.de](https://malura.de)) when you use this code. Built on [anvil](https://github.com/maluramichael/anvil), Lua and libtheora; the projects read to learn the file formats are in [THIRD_PARTY.md](THIRD_PARTY.md).
 
-On macOS the engine builds natively with SDL2 (`brew install cmake sdl2`, then `sh tools/build-mac.sh -t`, see [docs/macos.md](docs/macos.md), German).
-
-Page Up/Down steps through all rooms, arrow keys scroll, `-overlay` shows the decoded room data (Tab cycles it). Other views: `-model chars/david/david.chr -anim chars/anims/run.anm`, `-raw levels/menu.raw`, `-sprite sprites/mouse.spr`. Options: `-scale 2`, `-shot out.bmp -shot-at 1 -quit 2`.
-
-## Older material
-
-- `classes/`: Cheat Engine table and ReClass project with player data found in memory of the original game.
-- `patches/window_mode`: a d3d9 proxy DLL from 2018 to run the original game in a window.
-
-## Sources
-
-Format knowledge comes from the projects listed in [THIRD_PARTY.md](THIRD_PARTY.md). They were read, not copied.
-
-## License
-
-Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). Please credit Michael Malura ([malura.de](https://malura.de)) when you use this code. Silver is a trademark of its owners; this project is not affiliated with them.
-
-## More reverse engineering projects
+<details>
+<summary>More reverse engineering projects</summary>
 
 | Project | Game | What it is |
 |---|---|---|
@@ -129,3 +128,5 @@ Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). Please credit Michael M
 | [stta-community-patch](https://github.com/maluramichael/stta-community-patch) | Starship Troopers: Terran Ascendancy (2000) | Unofficial patch that restores missing menu texts and fixes the mouse and the startup crash. |
 | [azeroth-survivors-re](https://github.com/maluramichael/azeroth-survivors-re) | World of Warcraft 1.12.1 | A survivors roguelite running on a from-scratch WoW 1.12.1 client engine (Rust + Bevy). |
 | [dll-proxy-generator](https://github.com/maluramichael/dll-proxy-generator) | Any Windows game | A tool that creates a proxy DLL sitting between a game and the original DLL. |
+
+</details>

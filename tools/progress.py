@@ -12,7 +12,7 @@ Ausgaben, auch auf GitHub ohne Spieldaten.
   Ausgaben (eingecheckt, nur von diesem Skript geschrieben):
   - docs/progress.svg        Kurve über die Zeit
   - docs/progress.md         Tabelle je Bereich
-  - README.md                Block zwischen <!-- status:start --> und <!-- status:end -->
+  - README.md                Block zwischen <!-- status:start --> und <!-- status:end -->, immer oben vor den Bildern
 
 Aufzeichnen ist ein eigener Schritt mit Spieldaten: --record liest .local/bin/test-results.json (schreibt das
 Testprogramm bei einem Lauf ohne Filter neben sich, re-sacredgold tests/main.cpp) und übernimmt es nur, wenn kein
@@ -161,6 +161,29 @@ def svg(rows: list[dict]) -> str:
     )
 
 
+STATUS_BLOCK = r"<!-- status:start -->.*?<!-- status:end -->"
+# Was nicht vor dem Statusblock stehen darf: Galerie, Bilder (außer Badges: verlinkte Bilder "[![" und
+# /assets/badge/, das Kopfbild docs/images/banner.*) und andere Überschriften (außer "Testers wanted" und
+# "What you get").
+BELOW_STATUS = re.compile(
+    r"^(?:<!-- gallery:start -->|## (?!Status$|What you get$|Testers wanted$)|(?!\[!\[|[^\n]*(?:/assets/badge/|docs/images/banner\.))[^\n]*(?:!\[|<img\b))", re.M)
+
+
+def place_status(text: str, block: str) -> str:
+    """Der Statusblock steht ganz oben, unter Titel, Badges und Einleitung und vor den Bildern.
+    Steht er schon dort, bleibt er an seiner Stelle, sonst wandert er samt Überschrift dorthin."""
+    full = f"<!-- status:start -->\n{block}\n<!-- status:end -->"
+    if "<!-- status:start -->" not in text:
+        text = text.replace("## Status\n", "## Status\n\n<!-- status:start -->\n<!-- status:end -->\n", 1)
+    found = re.search(STATUS_BLOCK, text, flags=re.S)
+    if found and not BELOW_STATUS.search(text[: found.start()]):
+        return text[: found.start()] + full + text[found.end():]
+    rest = re.sub(rf"(?:^## Status\n+)?{STATUS_BLOCK}\n*", "", text, count=1, flags=re.S | re.M)
+    first = BELOW_STATUS.search(rest)
+    at = first.start() if first else len(rest)
+    return rest[:at].rstrip("\n") + f"\n\n## Status\n\n{full}\n\n" + rest[at:]
+
+
 def render(features, results: dict, rows: list[dict]) -> dict[Path, str]:
     """Alle Ausgaben als Text, nur aus den Eingaben (keine Uhr, kein Testlauf)."""
     m = measure(features, results)
@@ -184,12 +207,7 @@ def render(features, results: dict, rows: list[dict]) -> dict[Path, str]:
     by_area = ", ".join(f"{a} {sum(x for _, x, _ in v)}/{len(v)}" for a, v in areas.items())
     block = (f"**Features: {done} of {total} ({pct(done, total)}).{extra}** {by_area}. As of {as_of}, details in "
              "[docs/progress.md](docs/progress.md).\n\n![Progress](docs/progress.svg)")
-    text = read_text(README)
-    if "<!-- status:start -->" not in text:
-        text = text.replace("## Status\n", "## Status\n\n<!-- status:start -->\n<!-- status:end -->\n", 1)
-    text = re.sub(r"(<!-- status:start -->\n).*?(<!-- status:end -->)", lambda x: x[1] + block + "\n" + x[2], text,
-                  flags=re.S)
-    return {SVG: svg(rows), MD: "\n".join(md) + "\n", README: text}
+    return {SVG: svg(rows), MD: "\n".join(md) + "\n", README: place_status(read_text(README), block)}
 
 
 def record(features, rows: list[dict]) -> tuple[dict, list[dict]] | None:

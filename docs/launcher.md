@@ -1,9 +1,9 @@
 # Launcher
 
-As of 2026-12-23. `re-silver-launcher.exe` (source `launcher/`) is the window where players choose settings instead of typing switches (re-playbook section 11). It is the launcher of [anvil](https://github.com/maluramichael/anvil) (`anvil::launcher` and the view "Big Box", `anvil::launcher_ui`): window, widgets, ini handling, mod list and messages come from there (anvil `docs/launcher.md`, `docs/launcher-ui.md`). This repo only declares what belongs to Silver:
+As of 2026-12-26. `re-silver-launcher.exe` (source `launcher/`) is the window where players choose settings instead of typing switches (re-playbook section 11). It is the launcher of [anvil](https://github.com/maluramichael/anvil) (`anvil::launcher` and its view, `anvil::launcher_ui`): window, widgets, ini handling, mod list and messages come from there (anvil `docs/launcher.md`, `docs/launcher-ui.md`). This repo only declares what belongs to Silver:
 
-- `launcher/silver_launcher.cpp`: pages and controls, the two ini files, the game folder check, key names, title picture, the command line of `re-silver.exe`.
-- `launcher/art/title.png` (a crop of the screenshot `docs/images/winter-tomb.jpg`) and `docs/images/icon.png`, both built into the exe. With a game folder the box shows a part of the world map of the player's game (`silver/levels/jarrah.raw`), read at run time and never stored.
+- `launcher/silver_launcher.cpp`: pages and controls, the two ini files, the game folder check, key names, pictures, the command line of `re-silver.exe`.
+- `launcher/art/title.png` (the start page, edge to edge), `lettering.png` (the logo) and `spine.png` (the DVD spine beside the settings pages), plus `docs/images/icon.png`, all built into the exe. The pictures are composed from the artwork of the original game; the raw art is not in the repository.
 
 Setup and the portable zip put it beside `re-silver.exe`; the shortcuts of the Start menu and the desktop point to it. It needs no admin rights (Win32, `v141_xp`, static runtime). Something the launcher cannot do is added in anvil for all games, not here.
 
@@ -54,7 +54,7 @@ What the switches do: `docs/module-ablauf.md` and `app/game_shell.h`.
 
 The switches are anvil's: `-play`, `-save`, `-set ID=VALUE`, `-tab PAGE`, `-ini FILE` (another `silver.ini`, passed on to the game), `-data FOLDER`, `-install ZIP`, `-dump FILE`, and for unattended runs `-background`, `-shot FILE`, `-quit [SECONDS]`, `-size WxH`. Unattended runs show no window and neither read nor write the player's settings. Never start it directly from a script: `uv run --no-project python -I tools/hidden.py --timeout 60 <exe> ...`.
 
-Pictures for the README: `tools/shots.ps1` (`docs/images/shots.txt`).
+Pictures for the README: `tools/shots.py` (`docs/images/shots.txt`).
 
 ## Not checked
 

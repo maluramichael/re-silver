@@ -1,4 +1,4 @@
-re-silver is a new engine for Silver (Spiral House / Infogrames, 1999). Test build. No compiler needed, but you need your own copy of Silver.
+re-silver is a new engine for Silver (1999). Test build. No compiler needed, but you need your own copy of Silver.
 
 With this release re-silver has a new launcher: a game box with Play on the front, the same design as the launchers of our other rebuilds.
 

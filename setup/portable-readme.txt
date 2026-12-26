@@ -1,7 +1,7 @@
 re-silver (portable)
 ====================
 
-re-silver is a new engine for Silver (Spiral House / Infogrames, 1999). It needs your own
+re-silver is a new engine for Silver (1999). It needs your own
 installed copy of Silver and does not change it. Tested: German GOG release 1.23.
 
 1. Extract this folder anywhere you can write to (not into the Silver folder, not into

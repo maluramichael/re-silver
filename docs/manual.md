@@ -1,0 +1,83 @@
+# Manual
+
+## What you need
+
+Your own installed copy of Silver (1999). re-silver reads its files and never changes them.
+
+| Release | State |
+|---|---|
+| GOG 1.23 German (build 22789) | the one that is tested most |
+| GOG 1.23 English and Russian (build 22789) | the automated run finishes them (one seed each, 2026-12-20), nobody has played them by hand |
+| Disc releases, other languages | not tested, the setup reports them as unknown |
+
+Texts that re-silver adds itself are German for the German release and English for all others.
+
+Windows XP SP3 or newer. No XP machine has run it yet: every build is only checked statically for XP ([tools/xp_check.py](../tools/xp_check.py)).
+
+## Install
+
+1. Download `re-silver-setup.exe` from the [releases](https://github.com/maluramichael/re-silver/releases/latest) and run it. Windows SmartScreen may warn about the unsigned file: "More info", then "Run anyway".
+2. It finds a GOG installation, checks the version and installs for your user only, without admin rights. It adds a Start menu entry and, unless you untick it, a desktop shortcut. Silent install: `/S /game <folder> /dir <folder>`.
+3. Start re-silver from the Start menu and press Play in the launcher.
+
+No installer wanted: download `re-silver-<version>-portable.zip`, extract it anywhere you can write to and start `re-silver-launcher.exe`. It writes nothing outside its folder and leaves the registry and the Start menu alone.
+
+More in [installer.md](installer.md) (German).
+
+## Launcher
+
+The start page holds the Silver folder with the result of its check, and Play. Behind it: Game, Picture, Sound, Controls, Mods and Workshop (test switches, for one start). Every setting is listed in [launcher.md](launcher.md). What you change in the game is stored in `silver.ini` next to the program.
+
+**Original mode** turns every addition off: saving at the chronicler only, intro movies, classic controls, no mods.
+
+## Controls
+
+Classic, as in the original manual (pages 6, 7, 13, 14):
+
+| Input | Action |
+|---|---|
+| Left click on the floor | walk there; double click to run |
+| Left click on a door | leave through it |
+| 1, 2, 3 (with Alt to add), `'` | select heroes, all heroes |
+| Tab | next hero |
+| Right click | ring menu: inventory, magic, weapons |
+| Ctrl + click on a foe | quick slash, or a shot with a ranged weapon |
+| Ctrl + hold left, move left or right | swing |
+| Ctrl + hold left, move up or down | lunge or backhand |
+| Ctrl + hold left long | special attack |
+| Ctrl + right, tap or hold | dodge, shield |
+| Shift instead of Ctrl | the same with a larger target area |
+| F1, F2, F3 | magic level |
+| M | world map |
+| Esc | game menu: save, load, options |
+| F10 | settings menu of re-silver |
+| Alt + Enter | window or fullscreen |
+
+Modern (switch in the launcher or the F10 menu): W, A, S, D moves, Shift runs, J slash, U and O swing, I lunge, K backhand, L special, Space dodge, E shield, F ranged attack, T changes the target.
+
+Every key can be changed on the Controls page of the launcher.
+
+## Saving
+
+20 slots with a preview picture, in `saves\` next to the program. The original saves at the chronicler only; re-silver also lets you save from the game menu unless you switch "Allow saving anywhere" off.
+
+## Movies
+
+Nothing to do with a GOG copy: it ships every AVI movie a second time as Theora (`silver\intro\*.ogv`), and re-silver plays the picture from there with [libtheora](https://theora.org/), the sound from the AVI. The other cutscenes (`.smk`) play directly.
+
+The AVI files use Intel Indeo Video 3.2, which re-silver does not decode. A copy without the `.ogv` files (a disc release, not tested) shows a progress bar with sound for these four movies unless you convert them once with your own [ffmpeg](https://ffmpeg.org). Run this in the `silver\intro` folder of the game (Command Prompt), your original files stay untouched:
+
+```
+mkdir re-silver
+for %f in (intro info out2 outcomp) do ffmpeg -i %f.avi -map 0:v:0 -map 0:a:0 -c:v mjpeg -pix_fmt yuvj420p -q:v 3 -c:a copy -fps_mode cfr -f avi re-silver\%f.avi
+```
+
+From a source checkout, `pwsh -File tools/convert-videos.ps1 -Game "<your Silver folder>"` does the same and checks every result. This works since release 0.14.0.
+
+## Mods
+
+Replace game files and run Lua scripts that react to the game, managed on the Mods page of the launcher: [modding.md](modding.md).
+
+## Trouble
+
+`silver.log` next to the program says what went wrong. Report it with the [bug form](https://github.com/maluramichael/re-silver/issues/new/choose) or in the [Discord](https://malura.de/go/discord?ref=re-silver).

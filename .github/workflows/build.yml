@@ -44,7 +44,9 @@ jobs:
         shell: pwsh
         run: |
           if ((Test-Path tools/progress.py) -and (Select-String -Quiet -SimpleMatch -- "--check" tools/progress.py)) { python -I tools/progress.py --check; if ($LASTEXITCODE -ne 0) { throw "Fortschritt veraltet" } }
-          if ((Test-Path tools/shots.ps1) -and (Test-Path docs/images/shots.txt)) { pwsh -NoProfile -File tools/shots.ps1 -Check; if ($LASTEXITCODE -ne 0) { throw "Galerie veraltet" } }
+          python -I tools/shots.py --check; if ($LASTEXITCODE -ne 0) { throw "Galerie veraltet" }
+          python -I tools/test_shots.py; if ($LASTEXITCODE -ne 0) { throw "test_shots" }
+          python -I tools/test_progress.py; if ($LASTEXITCODE -ne 0) { throw "test_progress" }
 
       # Kein Runner-Image bringt v141_xp und das Windows SDK 7.1A mit (Liste der Komponenten in
       # actions/runner-images, images/windows/Windows2022-Readme.md). Nachinstallieren dauert einige Minuten.

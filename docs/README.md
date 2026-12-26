@@ -1,6 +1,6 @@
 # Doku-Index
 
-Eine Zeile je Datei. Suchen: `grep -rn <begriff> docs/`. Die Doku ist deutsch, `architecture.md`, `modding.md` und `progress.md` sind englisch. Pfade wie `docs/catalog/`, `docs/sct/` oder `docs/console/` in den Modul-Docs meinen das fremde Repo silver-sct, nicht diesen Ordner.
+Eine Zeile je Datei. Suchen: `grep -rn <begriff> docs/`. Die Doku ist deutsch, `architecture.md`, `building.md`, `launcher.md`, `manual.md`, `modding.md`, `testing.md` und `progress.md` sind englisch. Pfade wie `docs/catalog/`, `docs/sct/` oder `docs/console/` in den Modul-Docs meinen das fremde Repo silver-sct, nicht diesen Ordner.
 
 ## Überblick und Plan
 
@@ -47,6 +47,9 @@ Eine Zeile je Datei. Suchen: `grep -rn <begriff> docs/`. Die Doku ist deutsch, `
 
 | Datei | Inhalt |
 |---|---|
+| `manual.md` | Manual for players: install, launcher, controls, saves, movies (English) |
+| `testing.md` | What testers can play and compare, with a walkthrough video per region (English) |
+| `building.md` | Build, checks, command line, folders (English) |
 | `installer.md` | Setup für Tester, automatischer Build und Release, bekannte Fassungen |
 | `launcher.md` | Launcher auf anvil: Seiten, Bedienelemente, neue Einstellung, Kommandozeile (englisch) |
 | `macos.md` | Nativer macOS-Build mit SDL2 |

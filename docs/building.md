@@ -1,0 +1,65 @@
+# Building
+
+Not needed to play. How the code is put together: [architecture.md](architecture.md).
+
+## Windows
+
+Build on Windows 10 or 11 (not on XP itself) with Visual Studio 2022, the v141 toolset and "C++ Windows XP Support for VS 2017 (v141)".
+
+```
+pwsh -File tools/build.ps1 -Game "<path to installed Silver>"
+```
+
+This builds `silver.exe`, the launcher, the setup and `silver_test.exe` into `.local/bin` and runs the tests against the game data. Without `-Game` it takes `game_dir` from `.local/machine.json` (copy `tools/machine.example.json`). No game files are part of this repository.
+
+```
+uv run --no-project python -I tools/slice.py --game "<path to installed Silver>"
+```
+
+This checks the whole way of a player, hidden and without sound: it builds the setup, installs it into an empty folder under `.local/slice`, starts the game through the installed launcher and lets the autopilot play the first section.
+
+## macOS
+
+```
+brew install cmake sdl2
+sh tools/build-mac.sh -t
+```
+
+See [macos.md](macos.md) (German).
+
+## Checks
+
+| Command | What it does |
+|---|---|
+| `pwsh -File tools/check.ps1` | format, lint of changed files, tests with AddressSanitizer (`sh tools/check.sh` on macOS and Linux) |
+| `uv run --no-project python -I tools/sauber.py --gate` | no file gets worse than the code rules allow |
+| `uv run --no-project python -I tools/progress.py --run` | full test run, then progress chart and the status block of the README |
+| `uv run --no-project --with pillow python -I tools/shots.py` | takes the gallery pictures of the README again (needs a build with tests) |
+| `uv run --no-project python -I tools/check_files.py` | no game files or programs in the repository |
+
+Git hooks run part of this before a push: `git config core.hooksPath "<checkout>/.githooks"`.
+
+## Command line
+
+Never start a built program directly from a script: `tools/hidden.py` starts it without window, focus or sound and with a time limit.
+
+```
+uv run --no-project python -I tools/hidden.py --timeout 60 .local/bin/silver.exe -data "<game folder>" -room gno/boilarea -shot E:\room.bmp -shot-at 2 -quit 4
+```
+
+To play a build by hand: `pwsh -File tools/try.ps1`.
+
+`-room` shows the decoded room data: Page Up and Down step through all rooms, arrow keys scroll, `-overlay` draws the geometry (Tab cycles it). Other views: `-model chars/david/david.chr -anim chars/anims/run.anm`, `-raw levels/menu.raw`, `-sprite sprites/mouse.spr`. Options: `-scale 2`, `-shot out.bmp -shot-at 1 -quit 2`.
+
+## Folders
+
+| Folder | What is in it |
+|---|---|
+| `engine/`, `app/` | the engine library and `silver.exe` |
+| `launcher/`, `setup/` | launcher and installer |
+| `tests/` | all tests, one program |
+| `tools/` | scripts |
+| `docs/` | documentation, mostly German ([index](README.md)) |
+| `progress/` | feature list and recorded results |
+| `classes/` | Cheat Engine table and ReClass project with player data found in the memory of the original game |
+| `patches/window_mode` | a d3d9 proxy DLL source from 2018 to run the original game in a window |
