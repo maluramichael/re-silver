@@ -1,4 +1,5 @@
-# Does the code build on macOS and Linux? No tests and no artifacts. Windows XP is in build.yml.
+# Does the code build on Linux? No tests and no artifacts. Windows XP is in build.yml. No macOS job: GitHub has too few
+# runners for it, tools/build-mac.sh and the pre-push hook build on a Mac.
 # Template: re-playbook/templates/.github/workflows/platforms.yml.
 name: platforms
 
@@ -12,22 +13,9 @@ on:
 permissions:
   contents: read
 
-# Per job, not per workflow: a macOS job often waits for a runner and must not hold up Linux or Windows. On master a
+# Per job, not per workflow: a job that waits for a runner must not hold up the others. On master a
 # running job finishes and only the newest push waits.
 jobs:
-  macos:
-    concurrency:
-      group: platforms-macos-${{ github.ref }}
-      cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
-    runs-on: macos-15
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - run: brew install sdl2
-      - run: cmake -S . -B .local/build-mac -DCMAKE_BUILD_TYPE=Release
-      # A number, always: a bare --parallel is "make -j" without a limit, the runner swaps and takes half an hour.
-      - run: cmake --build .local/build-mac --parallel "$(sysctl -n hw.ncpu)" -- -k
-
   linux:
     concurrency:
       group: platforms-linux-${{ github.ref }}
