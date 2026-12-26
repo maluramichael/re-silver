@@ -213,6 +213,7 @@ int run_showcase() {
                                                recording ? AudioOutput::Offline : AudioOutput::Device);
         apply_showcase_audio(*device, opt.music);
         device->mixer().set_once_per_frame(recording && opt.tempo > 1);
+        if (recording) device->mixer().set_master_volume(0.5f);  // volle Lautstärke übersteuert den Mix
     }
 
     std::vector<std::string> routes;
