@@ -1,5 +1,5 @@
 // What re-silver-launcher adds to the launcher of anvil (re::launcher, design "Big Box"): the controls of this game,
-// its two ini files, its game folder, its key names and its box. Window and widgets are anvil's (docs/launcher.md).
+// its two ini files, its game folder, its key names and its pictures. Window and widgets are anvil's (docs/launcher.md).
 // One control per setting of silver.ini and per start switch of re-silver.exe (tests/test_launcher.cpp holds this).
 #pragma once
 #include <optional>
@@ -11,7 +11,7 @@
 namespace silver::launcher {
 
 re::launcher::Info info();
-// Colours, icon and a screenshot; with a game folder the box shows the game's world map instead.
+// Colours, icon and the three pictures of launcher/art: title picture, lettering, spine.
 re::launcher::ui::Theme theme();
 
 // A line "area/room": letters, digits and '_' with exactly one slash, so that no switch can hide in it.
@@ -30,7 +30,6 @@ class Launcher : public re::launcher::Launcher {
 public:
     using re::launcher::Launcher::Launcher;
 
-    re::launcher::Picture title_picture() override;
     bool save() override;
     // The command line of re-silver.exe. Never -background or -headless: a game from the launcher has a window.
     std::vector<std::string> arguments() override;

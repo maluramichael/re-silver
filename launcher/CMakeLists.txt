@@ -1,4 +1,4 @@
-# re-silver-launcher.exe: the launcher of anvil (design "Big Box") with the settings and switches of this game
+# re-silver-launcher.exe: the launcher of anvil (design "title picture") with the settings and switches of this game
 # (docs/launcher.md). What it declares is a library, so that silver_test checks it without a window.
 add_library(silver_launcher STATIC silver_launcher.cpp silver_launcher.h)
 target_include_directories(silver_launcher PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
@@ -10,6 +10,8 @@ else()
 endif()
 target_compile_definitions(silver_launcher PRIVATE SILVER_VERSION="${SILVER_VERSION}")
 anvil_embed(silver_launcher silver_title art/title.png)
+anvil_embed(silver_launcher silver_lettering art/lettering.png)
+anvil_embed(silver_launcher silver_spine art/spine.png)
 anvil_embed(silver_launcher silver_icon ${PROJECT_SOURCE_DIR}/docs/images/icon.png)
 
 # Das Manifest steht schon in der .rc; als Quelle bettete Ninja (tools/check.ps1) es ein zweites Mal ein (CVT1100).

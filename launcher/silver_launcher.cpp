@@ -16,8 +16,8 @@
 #include "mods/mod_set.h"
 #include "re/launcher/command.h"
 
-extern const unsigned char silver_title[], silver_icon[];
-extern const unsigned int silver_title_size, silver_icon_size;
+extern const unsigned char silver_title[], silver_lettering[], silver_spine[], silver_icon[];
+extern const unsigned int silver_title_size, silver_lettering_size, silver_spine_size, silver_icon_size;
 
 namespace silver::launcher {
 
@@ -369,6 +369,8 @@ ui::Theme theme() {
     t.play = ui::rgb(0xC41E24);
     t.on_play = ui::rgb(0xFFFFFF);
     ui::decode_png(silver_title, silver_title_size, &t.title);
+    ui::decode_png(silver_lettering, silver_lettering_size, &t.lettering);
+    ui::decode_png(silver_spine, silver_spine_size, &t.spine);
     ui::decode_png(silver_icon, silver_icon_size, &t.icon);
     t.name = "re-silver";
     t.folder_hint = "Choose the folder with silver.exe and the silver subfolder.";
@@ -534,25 +536,6 @@ std::vector<ModConflict> Launcher::mod_conflicts() {
     for (const mods::ModConflict& c : set->conflicts())
         out.push_back({c.file, c.winner, c.loser});  // only what the engine really replaces
     return out;
-}
-
-// The world map of the player's game: the haven in its middle stays when the box is narrow. Never in the repo.
-Picture Launcher::title_picture() {
-    constexpr int kLeft = 300, kTop = 135, kWidth = 390, kHeight = 560;
-    try {
-        const std::vector<uint8_t> file = read_file(path_join(folder(), "silver/levels/jarrah.raw"));
-        const RawImage map = parse_raw({file.data(), file.size()});
-        if (map.image.width < kLeft + kWidth || map.image.height < kTop + kHeight) return {};
-        Picture picture{kWidth, kHeight, std::vector<uint32_t>(size_t(kWidth) * kHeight)};
-        for (int y = 0; y < kHeight; ++y)
-            for (int x = 0; x < kWidth; ++x)
-                picture.argb[size_t(y) * kWidth + size_t(x)] =
-                    0xFF000000u |
-                    map.palette.color(map.image.pixels[size_t(y + kTop) * size_t(map.image.width) + size_t(x + kLeft)]);
-        return picture;
-    } catch (const std::exception&) {
-        return {};  // no game folder yet: the screenshot stays
-    }
 }
 
 }  // namespace silver::launcher
