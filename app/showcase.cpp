@@ -46,7 +46,7 @@ struct Options {
     bool sound = false;
     bool hold = false;
     bool mute = false;
-    bool music = true;   // -showcase-nomusic
+    bool music = true;  // -showcase-nomusic
     uint32_t seed = 1;  // -autopilot-seed
     std::string shot;
     std::string record;        // -showcase-record
@@ -329,8 +329,8 @@ int run_showcase() {
         const bool skip = idling();
         if (recording) {
             const DialogRunner& talk = session.dialog();
-            const bool speech = talk.phase() == DialogPhase::Line &&
-                                session.ticks() - talk.line_start() < int64_t(talk.speech_ticks());
+            const bool speech =
+                talk.phase() == DialogPhase::Line && session.ticks() - talk.line_start() < int64_t(talk.speech_ticks());
             spoken += speech;
             if (skip)
                 ++skipped, drop_sound();
