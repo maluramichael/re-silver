@@ -1,5 +1,5 @@
-// What re-silver-launcher adds to the launcher of anvil (re::launcher, design "title picture"): the controls of this game,
-// its two ini files, its game folder, its key names and its pictures. Window and widgets are anvil's
+// What re-silver-launcher adds to the launcher of anvil (re::launcher, design "title picture"): the controls of this
+// game, its two ini files, its game folder, its key names and its pictures. Window and widgets are anvil's
 // (docs/launcher.md). One control per setting of silver.ini and per start switch of re-silver.exe
 // (tests/test_launcher.cpp holds this).
 #pragma once
