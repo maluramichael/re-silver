@@ -502,6 +502,12 @@ void apply_audio_settings(const Settings& s, AudioDevice& device) {
     device.set_category_volume(SoundCategory::Music, volume_gain(s.music_volume));
 }
 
+void apply_showcase_audio(AudioDevice& device, bool music) {
+    Settings s;
+    if (!music) s.music_volume = 0;
+    apply_audio_settings(s, device);
+}
+
 void brightness_table(int brightness, unsigned char out[256]) {
     const int b = std::max(0, std::min(100, brightness));
     const double gamma = std::pow(2.0, double(50 - b) / 50.0);  // 0 -> 2 (dunkler), 100 -> 0,5 (heller)

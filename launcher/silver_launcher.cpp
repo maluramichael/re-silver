@@ -111,6 +111,7 @@ constexpr DevSwitch kDevSwitches[] = {
     {"-showcase-speed", "showcase_speed", kRun, "Speed", 'v', true},
     {"-showcase-record", "showcase_record", kRun, "Record MP4", 'v', true},
     {"-showcase-tempo", "showcase_tempo", kRun, "Video speed", 'v', true},
+    {"-showcase-nomusic", "showcase_nomusic", kRun, "Video without music", 'f', true},
     {"-combat-bot", "combat_bot", kRun, "Combat autopilot for David", 'f', true},
     {"-autopilot", "autopilot", kRun, "Click through dialogues", 'f', true},
     {"-autopilot-seed", "autopilot_seed", kRun, "Random seed", 'v', true},

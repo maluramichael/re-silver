@@ -23,6 +23,7 @@
 #include "audio/wave.h"
 #include "check.h"
 #include "core/file.h"
+#include "game/settings.h"
 #include "platform/clock.h"
 
 using namespace silver;
@@ -226,6 +227,37 @@ SILVER_TEST_DATA(audio_offline) {
     device.mixer().render(out.data(), out.size() / 2);
     check(still && std::any_of(out.begin(), out.end(), [](int16_t s) { return s != 0; }),
           "offline: der Ton wartet auf den Aufrufer und beginnt dann");
+}
+
+// -showcase-nomusic (re-playbook 42): Musik stumm, Effekte bleiben.
+SILVER_TEST_DATA(audio_showcase_nomusic) {
+    const GameData data(game_dir);
+    for (const bool music : {false, true}) {
+        AudioDevice device(nullptr, data, Mixer::kDefaultRate, AudioOutput::Offline);
+        game::apply_showcase_audio(device, music);
+        std::vector<int16_t> out(2 * 44100);
+        auto audible = [&]() {
+            device.mixer().render(out.data(), out.size() / 2);
+            return std::any_of(out.begin(), out.end(), [](int16_t s) { return s != 0; });
+        };
+        check(device.play_music("verdante") != 0, "Musik läuft als Stimme (der Ablauf bleibt derselbe)");
+        check(audible() == music, music ? "mit Musik hörbar" : "ohne Musik still");
+        device.play("sound/hoot.wav");
+        check(audible(), "Effekt hörbar");
+    }
+}
+
+// Aufnahme über 1x: derselbe Effekt beginnt je Videobild nur einmal, Schleifen und Sprache bleiben unberührt.
+SILVER_TEST(audio_once_per_frame) {
+    Mixer m(44100);
+    m.set_once_per_frame(true);
+    const auto clip = make_clip(44100, 1, {1000, 1000});
+    SoundParams speech;
+    speech.category = SoundCategory::Speech;
+    check(m.play(clip) != 0 && m.play(clip) == 0, "zweimal im selben Bild: einmal");
+    check(m.play(clip, speech) != 0 && m.play(clip, speech) != 0, "Sprache immer");
+    m.next_frame();
+    check(m.play(clip) != 0, "im nächsten Bild wieder");
 }
 
 // Mischer ohne Gerät: Summe, Begrenzung, Schleife, Ende, Panorama, Kategorien, Umrechnung der Abtastrate.

@@ -239,7 +239,7 @@ SILVER_TEST(launcher_one_shot_switches) {
         "-autopilot-saves", "-input",           "-shot",           "-shot-at",        "-quit",
         "-shot-tick",       "-quit-tick",       "-speed",          "-load",           "-snapshot",
         "-snapshot-tick",   "-snapshot-dir",    "-showcase",       "-showcase-sound", "-showcase-window",
-        "-showcase-speed",  "-showcase-record", "-showcase-tempo", "-showcase-hold"};
+        "-showcase-speed",  "-showcase-record", "-showcase-tempo", "-showcase-hold",  "-showcase-nomusic"};
     const Temp t("launcher-once");
     // A launcher.ini of a version that still kept everything.
     t.write("launcher.ini",

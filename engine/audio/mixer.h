@@ -84,6 +84,9 @@ public:
     void set_category_volume(SoundCategory c, float v);
     float category_volume(SoundCategory c);
 
+    // Aufnahme über 1x: mehrere Takte fallen in ein Videobild, derselbe Effekt beginnt darin nur einmal.
+    void set_once_per_frame(bool once) { once_per_frame_ = once; }
+    void next_frame() { started_.clear(); }
     // Mischt `frames` Zeitpunkte 16-Bit-Stereo (verschränkt L R) nach out und rückt alle Töne vor.
     void render(int16_t* out, size_t frames);
     // Zahl der Ausgabewerte, die bisher auf den 16-Bit-Bereich begrenzt werden mussten.
@@ -123,6 +126,8 @@ private:
     uint32_t rate_;
     float master_ = 1.0f;
     bool hold_ = false;
+    bool once_per_frame_ = false;
+    std::vector<const SoundClip*> started_;  // in diesem Videobild begonnene Effekte
     float category_volume_[kSoundCategories] = {1.0f, 1.0f, 1.0f, 1.0f};
     SoundHandle next_handle_ = 1;
     CriticalSection lock_;

@@ -46,6 +46,7 @@ struct Options {
     bool sound = false;
     bool hold = false;
     bool mute = false;
+    bool music = true;   // -showcase-nomusic
     uint32_t seed = 1;  // -autopilot-seed
     std::string shot;
     std::string record;        // -showcase-record
@@ -71,6 +72,8 @@ bool take_run_option(Options& o, const std::string& a, const std::function<std::
         o.record = next();
     else if (a == "-showcase-tempo")
         o.tempo = std::max(1.0, std::atof(next().c_str()));
+    else if (a == "-showcase-nomusic")
+        o.music = false;
     else if (a == "-autopilot-from")
         o.from = next();
     else if (a == "-autopilot-to")
@@ -208,7 +211,8 @@ int run_showcase() {
     if (recording || (opt.sound && !opt.mute)) {
         device = std::make_unique<AudioDevice>(win.handle(), data, Mixer::kDefaultRate,
                                                recording ? AudioOutput::Offline : AudioOutput::Device);
-        apply_audio_settings(Settings(), *device);  // Vorgaben, nie silver.ini
+        apply_showcase_audio(*device, opt.music);
+        device->mixer().set_once_per_frame(recording && opt.tempo > 1);
     }
 
     std::vector<std::string> routes;
@@ -241,6 +245,7 @@ int run_showcase() {
     constexpr int kVideoW = 1920, kVideoH = 1080;
     Surface video(recording ? kVideoW : 1, recording ? kVideoH : 1);
     long long small_rooms = 0;  // Bilder aus Räumen, die nur 640 Pixel breit sind
+    long long spoken = 0;       // Takte mit gesprochener Dialogzeile, immer ein Bild je Takt
     if (recording) {
         re::VideoFormat format;
         format.width = kVideoW, format.height = kVideoH, format.fps = kTicksPerSecond;
@@ -270,10 +275,12 @@ int run_showcase() {
                 video.pixels()[size_t(y) * kVideoW + x] = banner.pixels()[size_t(y / 2) * 960 + x / 2];
         sound.resize(recorder.samples_due() * 2);
         device->mixer().render(sound.data(), sound.size() / 2);
+        device->mixer().next_frame();
         if (!recorder.frame(video.pixels(), size_t(kVideoW) * kVideoH * 4, sound.data()))
             throw std::runtime_error("Aufnahme: " + recorder.error());
     };
-    // Takt ohne Bild (Leerlauf, Tempo): der Ton läuft im Mischer weiter und wird verworfen.
+    // Herausgeschnittener Leerlauf: der Ton läuft im Mischer weiter und wird verworfen. Bei Takten, die nur das Tempo
+    // auslässt, bleibt der Mischer stehen: er zählt in Videozeit, Tonhöhe und Länge bleiben (re-playbook 42).
     auto drop_sound = [&]() {
         sound.resize(recorder.samples_due() * 2);
         device->mixer().render(sound.data(), sound.size() / 2);
@@ -321,12 +328,14 @@ int run_showcase() {
         const bool shot = !shot_done && ticks == opt.shot_tick;
         const bool skip = idling();
         if (recording) {
+            const DialogRunner& talk = session.dialog();
+            const bool speech = talk.phase() == DialogPhase::Line &&
+                                session.ticks() - talk.line_start() < int64_t(talk.speech_ticks());
+            spoken += speech;
             if (skip)
                 ++skipped, drop_sound();
-            else if (pacer.step())
-                record(route.status(total));
-            else
-                drop_sound();
+            else if (speech || pacer.step())  // gesprochene Zeilen in 1x, sonst schneidet das Tempo die Sprache ab
+                record({route.status(total).front()});  // im Video nur der Schritt
             if (shot) take_shot();
             if (ticks == opt.quit_tick || expired()) throw Closed();
             return;
@@ -355,14 +364,16 @@ int run_showcase() {
         std::vector<std::string> last;
         if (span.first > 0 && !route.load(sections[span.first - 1]))
             ok = false, last = {"Abbruch: " + route.error(), "Hilfen: " + std::to_string(route.helps())};
-        for (size_t i = span.first; i < span.stop && last.empty(); ++i)
+        for (size_t i = span.first; i < span.stop && last.empty(); ++i) {
+            log_line("Schaufenster: Abschnitt %s ab Bild %lld", sections[i].c_str(), recorder.frames());
             if (ok = route.run(sections[i], routes[i]); !ok)
                 last = {"Abbruch: " + (route.failure().empty() ? route.error() : route.failure()),
                         "Hilfen: " + std::to_string(route.helps())};
+        }
         if (last.empty()) last = {route.finished()};
         for (const std::string& line : last) log_line("Schaufenster: %s (Takt %lld)", line.c_str(), ticks);
         if (recording)  // 5 s auf dem letzten Bild
-            for (int i = 0; i < 5 * kTicksPerSecond; ++i) record(last);
+            for (int i = 0; i < 5 * kTicksPerSecond; ++i) record({route.status(total).front()});
         else
             show(last);
         if (!shot_done) take_shot();
@@ -381,8 +392,9 @@ int run_showcase() {
         if (!recorder.finish()) throw std::runtime_error("Aufnahme: " + recorder.error());
         log_line(
             "Aufnahme: %s, %lld Bilder (%lld aus 640 Pixel breiten Räumen), %lld Takte, davon %lld Leerlauf "
-            "herausgeschnitten",
-            opt.record.c_str(), recorder.frames(), small_rooms, ticks, skipped);
+            "herausgeschnitten, %lld Takte mit Sprache, Tempo %.2f, Musik %s",
+            opt.record.c_str(), recorder.frames(), small_rooms, ticks, skipped, spoken, opt.tempo,
+            opt.music ? "an" : "aus");
     }
     return ok ? 0 : 1;
 }

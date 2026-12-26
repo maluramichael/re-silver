@@ -14,6 +14,7 @@ namespace silver {
 //   -showcase-hold    nach "fertig" offen bleiben (sonst schließt das Fenster nach 10 s; ein Abbruch bleibt immer)
 //   -showcase-record datei.mp4  Video 1920x1080 im Breitbild mit Ton und Schritt, BT.709 (anvil re/video_recorder.h;
 //                     ffmpeg im PATH)
+//   -showcase-nomusic  ohne Hintergrundmusik (Effekte und Sprache bleiben), so für YouTube
 //   -showcase-tempo x  Geschwindigkeit des Videos (Vorgabe 1): Logik und Takte bleiben, nur jeder x-te Takt wird ein
 //   Bild -autopilot-seed n  Startwert des Zufalls (Vorgabe 1), um die Route gegen anderes Würfeln zu prüfen -mute -shot
 //   datei.bmp [-shot-tick n]  -quit-tick n  -quit s    wie beim Spiel (Prüfen im Hintergrund)

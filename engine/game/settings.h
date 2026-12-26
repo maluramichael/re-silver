@@ -114,6 +114,8 @@ void from_menu(Settings& s, const ui::MenuSettings& m);
 float volume_gain(int percent);
 // Effekte, Sprache, Musik an die Kategorien des Mischers (docs/module-ton.md).
 void apply_audio_settings(const Settings& s, AudioDevice& device);
+// Showcase und Aufnahme: die Vorgaben (nie silver.ini), auf Wunsch ohne Hintergrundmusik (-showcase-nomusic).
+void apply_showcase_audio(AudioDevice& device, bool music);
 // Helligkeit als Tabelle je Farbkanal (Gamma, 50 = unverändert, 0 dunkler, 100 heller; eigene Wahl).
 void brightness_table(int brightness, unsigned char out[256]);
 

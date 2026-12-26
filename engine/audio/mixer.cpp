@@ -86,6 +86,10 @@ SoundHandle Mixer::play(std::shared_ptr<PcmFeed> feed, const SoundParams& params
 
 SoundHandle Mixer::add(Voice v, const SoundParams& params, uint32_t rate) {
     ScopedLock guard(lock_);
+    if (once_per_frame_ && v.clip && !params.loop && params.category == SoundCategory::Effects) {
+        if (std::find(started_.begin(), started_.end(), v.clip.get()) != started_.end()) return 0;
+        started_.push_back(v.clip.get());
+    }
     if (voices_.size() >= kMaxVoices) {
         // Den ältesten Effekt ohne Schleife verdrängen; sonst bleibt der neue Ton stumm.
         auto it = std::find_if(voices_.begin(), voices_.end(),
