@@ -125,6 +125,12 @@ class SauberTest(unittest.TestCase):
         self.assertEqual(1, self.run_sauber("--update"))  # Basis darf nicht steigen
         self.assertEqual(0, self.run_sauber("--update", "--force"))
 
+    def test_files_finds_duplicates_in_other_files(self) -> None:
+        for name, expected in (("a", True), ("b", True), ("other", False)):
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                sauber.main(["--repo", str(self.repo), "--only", "text", "--files", f"engine/core/{name}.cpp"])
+            self.assertEqual("[sauber-doppelt]" in out.getvalue(), expected, name)
+
     def run_with_non_blocking_pipe(self, *args: str) -> tuple[int, str]:
         """As a program under git push: ssh has made the shared pipe non-blocking, and the reader is slow."""
         read, write = os.pipe()

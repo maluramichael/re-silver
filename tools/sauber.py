@@ -418,7 +418,9 @@ def main(argv: list[str] | None = None) -> int:
     findings: list[Finding] = []
     ran_text, ran_tidy = args.only != "tidy", args.only != "text"
     if ran_text:
-        findings += text_checks(repo, targets)
+        # Always read all files: a duplicate of a file that --files does not name counts too, from either side.
+        findings += [f for f in text_checks(repo, sorted({*own_files, *targets}))
+                     if not args.files or f.file in targets or any(f" {t}:" in f.message for t in targets)]
     if ran_tidy:
         cpp = [f for f in targets if f.endswith((".c", ".cpp"))]
         if args.gate and not args.files and (changed := changed_files(repo, args.base)) is not None:
