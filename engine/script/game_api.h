@@ -359,6 +359,7 @@ public:
 protected:
     // Laufende VM, nur während eines Aufrufs gültig.
     ScriptVm& vm() const { return *vm_; }
+    bool has_vm() const { return vm_ != nullptr; }  // false when the engine itself calls a function
 
 private:
     friend class ScriptVm;

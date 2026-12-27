@@ -70,7 +70,7 @@ bool GameApiImpl::resolve_pos(int32_t ptr, Vec3& out) const {
         out = a->position;
         return true;
     }
-    if (!vm().is_data_address(ptr)) return false;
+    if (!has_vm() || !vm().is_data_address(ptr)) return false;
     out = {float(vm().read_word(ptr, 0)), float(vm().read_word(ptr, 1)), float(vm().read_word(ptr, 2))};
     return true;
 }
