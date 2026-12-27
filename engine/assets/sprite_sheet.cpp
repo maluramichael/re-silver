@@ -4,6 +4,11 @@
 #include <string>
 
 namespace silver {
+namespace {
+
+constexpr uint32_t kMaxSide = 4096;  // as in the .raw pictures; the biggest sprite of the game has 257 (bigtex.spr)
+
+}  // namespace
 
 SpriteSheet parse_sprite_sheet(ByteView file) {
     ByteReader r(file);
@@ -26,8 +31,11 @@ SpriteSheet parse_sprite_sheet(ByteView file) {
     s.frames.resize(frame_count);
     for (uint32_t i = 0; i < frame_count; ++i) {
         sizes[i] = r.u32();
-        s.frames[i].width = int(r.u32());
-        s.frames[i].height = int(r.u32());
+        const uint32_t width = r.u32(), height = r.u32();
+        if (width > kMaxSide || height > kMaxSide)
+            throw std::runtime_error("SPR: Maße von Bild " + std::to_string(i) + " unplausibel");
+        s.frames[i].width = int(width);
+        s.frames[i].height = int(height);
         s.frames[i].left = r.i32();
         s.frames[i].top = r.i32();
     }

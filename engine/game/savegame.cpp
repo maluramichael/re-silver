@@ -324,6 +324,10 @@ void SaveAccess::load(GameSession& s, ByteView state) {
 
     std::vector<PartyMember> party(r.count(5));
     for (PartyMember& m : party) m.handle = r.i32(), m.selected = r.b();
+    // Both count up in a game; from there on the numbers made of them would not fit into 32 bits.
+    constexpr int32_t kMaxCounter = 1 << 24;
+    if (next_handle < 0 || next_handle > kMaxCounter || next_handle_id < 0 || next_handle_id > kMaxCounter)
+        throw std::runtime_error("Spielstand: Nummer der nächsten Figur unplausibel");
 
     std::map<int32_t, Actor> actors;
     for (size_t n = r.count(40); n > 0; --n) {
@@ -427,6 +431,8 @@ void SaveAccess::load(GameSession& s, ByteView state) {
         ns.handles_by_id[k] = r.i32();
     }
     ns.next_handle = r.i32(), ns.random = r.u32(), ns.timer_start = r.i32();
+    if (ns.next_handle < 0 || ns.next_handle > kMaxCounter)
+        throw std::runtime_error("Spielstand: Nummer des nächsten Objekts unplausibel");
     std::map<std::string, int32_t> topics;
     std::map<int32_t, std::string> char_triggers;
     std::string room_trigger = "NULL";

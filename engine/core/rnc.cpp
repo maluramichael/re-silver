@@ -6,6 +6,9 @@
 namespace silver {
 namespace {
 
+// The biggest archive of the game unpacks to 2.9 MB (levels/*/h_orout.pak). A few bytes can claim to be 4 GB.
+constexpr uint32_t kMaxUnpackedSize = 64u << 20;
+
 uint32_t be32(ByteView v, size_t at) {
     return (uint32_t(v[at]) << 24) | (uint32_t(v[at + 1]) << 16) | (uint32_t(v[at + 2]) << 8) | v[at + 3];
 }
@@ -162,6 +165,9 @@ std::vector<uint8_t> rnc_unpack(ByteView data) {
     ByteView packed = data.sub(kRncHeaderSize, h.packed_size);
     if (rnc_crc(packed.data, packed.size) != h.packed_crc)
         throw std::runtime_error("RNC: CRC der gepackten Daten falsch");
+
+    if (h.unpacked_size > kMaxUnpackedSize)
+        throw std::runtime_error("RNC: entpackte Größe " + std::to_string(h.unpacked_size) + " unplausibel");
 
     std::vector<uint8_t> out;
     out.reserve(h.unpacked_size);

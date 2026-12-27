@@ -77,8 +77,9 @@ private:
         uint32_t n = word(p + 1);
         if (n == 0 || n > words_ - p) fail_at("Gliederzahl " + std::to_string(n) + " unplausibel", p);
         uint32_t q = p + 2;
-        e.items.resize(n);
-        for (ScriptExprItem& it : e.items) {
+        // Added one by one: an expression can claim as many items as the code has words, and they nest.
+        for (uint32_t i = 0; i < n; ++i) {
+            ScriptExprItem& it = e.items.emplace_back();
             uint32_t a = word(q);
             switch (a) {
                 case 0:

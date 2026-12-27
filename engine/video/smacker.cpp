@@ -75,6 +75,8 @@ void read_byte_tree(BitReader& br, ByteTree& t) {
     if (br.bit() != 0) throw std::runtime_error("Smacker: Endbit hinter kleinem Baum ist nicht 0");
 }
 
+constexpr uint32_t kMaxSoundBlock = 4u << 20;  // bytes of one frame, over 10 s of 16 bit stereo at 96 kHz
+
 const char* kTreeNames[4] = {"MMap", "MClr", "Full", "Type"};
 
 // Lauflängen der Blockketten: Index 0 bis 58 heißt 1 bis 59 Blöcke, 59 bis 63 heißen 128, 256, 512, 1024, 2048.
@@ -347,7 +349,7 @@ void SmackerDecoder::decode_audio(int track, ByteView chunk, size_t frame_index)
             for (size_t i = 0; i < out.size(); ++i) out[i] = chunk.read<int16_t>(i * 2);
         } else {
             out.resize(chunk.size);
-            for (size_t i = 0; i < out.size(); ++i) out[i] = int16_t((int(chunk[i]) - 128) << 8);
+            for (size_t i = 0; i < out.size(); ++i) out[i] = int16_t((int(chunk[i]) - 128) * 256);
         }
     } else {
         uint32_t unpacked = chunk.read<uint32_t>(0);
@@ -361,6 +363,8 @@ void SmackerDecoder::decode_audio(int track, ByteView chunk, size_t frame_index)
         for (int i = 0; i < tree_count; ++i) read_byte_tree(br, trees[i]);
         int pred[2] = {0, 0};
         const size_t total = is16 ? unpacked / 2 : unpacked;
+        // A value takes no bits under a tree with a single leaf, so the stream itself sets no limit.
+        if (unpacked > kMaxSoundBlock) throw std::runtime_error("Smacker: Tonblock unplausibel groß");
         out.reserve(total);
         if (is16) {
             for (int c = stereo ? 1 : 0; c >= 0; --c) {
@@ -377,11 +381,11 @@ void SmackerDecoder::decode_audio(int track, ByteView chunk, size_t frame_index)
             }
         } else {
             for (int c = stereo ? 1 : 0; c >= 0; --c) pred[c] = int(br.bits(8));
-            for (int c = 0; c < channels; ++c) out.push_back(int16_t((pred[c] - 128) << 8));
+            for (int c = 0; c < channels; ++c) out.push_back(int16_t((pred[c] - 128) * 256));
             for (size_t i = out.size(); i < total; ++i) {
                 int c = stereo ? int(i & 1) : 0;
                 pred[c] = (pred[c] + int8_t(trees[c].get(br))) & 0xff;
-                out.push_back(int16_t((pred[c] - 128) << 8));
+                out.push_back(int16_t((pred[c] - 128) * 256));
             }
         }
     }

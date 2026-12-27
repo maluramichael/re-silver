@@ -1,0 +1,8 @@
+# Leaks of the system libraries, for LSAN_OPTIONS=suppressions=... Nothing of our own belongs here.
+leak:libSDL2
+leak:libGL
+leak:libEGL
+leak:libgallium
+leak:swrast
+leak:libdbus
+leak:libfontconfig

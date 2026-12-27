@@ -274,7 +274,7 @@ Actor& GameSession::create_actor(const std::string& id, const Vec3& pos, float y
     // Figurnummer aus charstat.sct (engine/gamedata, David 65536), sonst eigene Nummer ab 1000 << 16.
     a.handle_id = a.set->char_handle > 0     ? a.set->char_handle
                   : a.set->folder == "david" ? 65536
-                                             : (next_handle_id_++ << 16);
+                                             : int32_t(uint32_t(next_handle_id_++) << 16);
     a.stand_anim = a.set->stand;
     a.stand_frames = a.set->stand_frames;
     a.hp = a.hp_max = a.set->hp;
@@ -893,8 +893,8 @@ void GameSession::update_room_anim_flags() {
         if (!controlled) continue;
         const double ms = double(tick_ + 1 - r.start_tick) * 1000.0 / kTicksPerSecond;
         if (r.frames > 0 && r.frame_ms > 0 && vm_->is_data_address(r.flag_ptr + 4)) {
-            const int frame = int(ms / r.frame_ms);
-            vm_->write_word(r.flag_ptr, 1, r.loop ? frame % r.frames : std::min(frame, r.frames - 1));
+            const int64_t frame = int64_t(ms / r.frame_ms);
+            vm_->write_word(r.flag_ptr, 1, int32_t(r.loop ? frame % r.frames : std::min<int64_t>(frame, r.frames - 1)));
         }
         if (r.loop || v == -1) continue;
         if (ms >= double(r.frames) * r.frame_ms) vm_->write_word(r.flag_ptr, 0, -1);

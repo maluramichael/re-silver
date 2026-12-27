@@ -31,7 +31,12 @@ const ZigZag kZigZag;
 // Festkomma-Konstanten der 1-D-IDCT: x[n] = Summe über k von C(k)/2 * X[k] * cos((2n+1) k pi / 16), C(0) = 1/Wurzel 2,
 // sonst 1 (T.81 A.3.3, das 2-D-IDCT ist das Produkt zweier solcher Rechnungen). Aus der Formel berechnet, 13 Bit.
 constexpr int kConstBits = 13;
-constexpr int kPass1Bits = 2;  // zusätzliche Genauigkeit zwischen den Durchgängen
+constexpr int kMaxSide = 4096;  // as in the other films
+// Coefficients of an 8 bit picture stay below 2048. Broken ones are cut here, then both passes fit into 32 bits: the
+// constants of one pass add up to at most 21641, 8191 * 21641 / 2^11 * 21641 < 2^31.
+constexpr int32_t kMaxCoefficient = 8191;
+constexpr int32_t kMaxPrediction = 32767;  // times a quantisation value of 16 bits it still fits
+constexpr int kPass1Bits = 2;              // zusätzliche Genauigkeit zwischen den Durchgängen
 struct IdctConstants {
     int32_t k[8][8];  // [n][k]
     IdctConstants() {
@@ -63,6 +68,15 @@ inline void idct_1d(const int32_t* in, int step, int32_t* out) {
         out[n] = e[n] + o;
         out[7 - n] = e[n] - o;
     }
+}
+
+int32_t dequantise(int32_t value, uint16_t factor) {
+    return std::clamp(value * int32_t(factor), -kMaxCoefficient, kMaxCoefficient);
+}
+
+// EXTEND of T.81 F.2.2.1: `value` of `size` bits (1 to 15), the lower half stands for the negative numbers.
+int extend(int value, int size) {
+    return value < (1 << (size - 1)) ? value - (1 << size) + 1 : value;
 }
 
 inline uint8_t clamp8(int32_t v) {
@@ -139,6 +153,7 @@ void JpegDecoder::read_dht(ByteView seg) {
         for (int l = 1; l <= 16; ++l) {
             h.valptr[l] = k;
             h.mincode[l] = code;
+            if (code + counts[l] > (1 << l)) throw std::runtime_error("JPEG: DHT-Codes passen nicht in ihre Länge");
             for (int i = 0; i < counts[l]; ++i, ++k, ++code) {
                 if (l <= 9) {
                     const int first = code << (9 - l), n = 1 << (9 - l);
@@ -149,7 +164,6 @@ void JpegDecoder::read_dht(ByteView seg) {
                 }
             }
             h.maxcode[l] = counts[l] ? code - 1 : -1;
-            if (code > (1 << l)) throw std::runtime_error("JPEG: DHT-Codes passen nicht in ihre Länge");
             code <<= 1;
         }
         h.maxcode[17] = 0x7fffffff;
@@ -163,6 +177,7 @@ void JpegDecoder::read_sof(ByteView seg) {
     width_ = be16(seg, 3);
     const int n = seg[5];
     if (width_ == 0 || height_ == 0) throw std::runtime_error("JPEG: Bildmaß 0 (DNL nicht unterstützt)");
+    if (width_ > kMaxSide || height_ > kMaxSide) throw std::runtime_error("JPEG: Bildmaß unplausibel");
     if (n != 1 && n != 3) throw std::runtime_error("JPEG: nur 1 oder 3 Komponenten");
     comps_.assign(size_t(n), Component());
     hmax_ = vmax_ = 1;
@@ -259,10 +274,9 @@ void JpegDecoder::decode_block(Component& c, int bx, int by) {
     // DC: Kategorie s, dann s Bits als Differenz (EXTEND, T.81 F.2.2.1)
     const int s = decode(dc);
     if (s > 11) throw std::runtime_error("JPEG: DC-Kategorie über 11");
-    int diff = bits(s);
-    if (s && diff < (1 << (s - 1))) diff += (-1 << s) + 1;
-    c.pred += diff;
-    coef[0] = c.pred * int32_t(q[0]);
+    const int diff = s ? extend(bits(s), s) : 0;
+    c.pred = std::clamp(c.pred + diff, -kMaxPrediction, kMaxPrediction);
+    coef[0] = dequantise(c.pred, q[0]);
     // AC: Lauflänge und Größe je Symbol, 0x00 Blockende, 0xF0 sechzehn Nullen (F.2.2.2)
     for (int k = 1; k < 64;) {
         const int rs = decode(ac);
@@ -274,9 +288,7 @@ void JpegDecoder::decode_block(Component& c, int bx, int by) {
         }
         k += r;
         if (k > 63) throw std::runtime_error("JPEG: AC-Lauf über das Blockende");
-        int v = bits(sz);
-        if (v < (1 << (sz - 1))) v += (-1 << sz) + 1;
-        coef[kZigZag.to_natural[k]] = v * int32_t(q[k]);
+        coef[kZigZag.to_natural[k]] = dequantise(extend(bits(sz), sz), q[k]);
         ++k;
     }
     const int stride = c.bw * 8;

@@ -73,6 +73,10 @@ RoomOcclusion parse_room_occlusion(ByteView s) {
         set.tiles_h = int(r.u32());
         if (set.tiles_w <= 0 || set.tiles_h <= 0 || set.tiles_w > 256 || set.tiles_h > 256)
             fail("Verdeckung: Zusatzsatz unplausibel");
+        // Every tile has its u32 in the table behind the sets, and masks name the pixel position as u16.
+        if (set.tile_x < 0 || set.tile_y < 0 || set.tile_x > 0xffff / 32 || set.tile_y > 0xffff / 32 ||
+            pos.size() + size_t(set.tiles_w) * size_t(set.tiles_h) > s.size / 4)
+            fail("Verdeckung: Zusatzsatz außerhalb");
         for (int ty = 0; ty < set.tiles_h; ++ty)
             for (int tx = 0; tx < set.tiles_w; ++tx) pos.push_back({(set.tile_x + tx) * 32, (set.tile_y + ty) * 32});
         occ.sets.push_back(set);

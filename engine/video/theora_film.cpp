@@ -8,7 +8,8 @@ namespace silver {
 namespace {
 
 constexpr size_t kReadStep = 65536;
-constexpr int kHeaderPackets = 3;  // identification, comment, setup (Theora specification, section 6)
+constexpr uint32_t kMaxSide = 4096;  // as in the other films; the headers can name more than a million
+constexpr int kHeaderPackets = 3;    // identification, comment, setup (Theora specification, section 6)
 
 // Granule position of the last page of a stream, walking the page headers (RFC 3533); -1 if there is none.
 int64_t last_granule(ByteView file, uint32_t serial) {
@@ -67,6 +68,7 @@ TheoraFilm::TheoraFilm(ByteView file) : file_(file) {
         for (int i = 1; found && i < kHeaderPackets; ++i)
             found = next_packet(packet) && th_decode_headerin(&info_, &comment, &setup, &packet) > 0;
     }
+    found = found && info_.frame_width <= kMaxSide && info_.frame_height <= kMaxSide;
     if (found) dec_ = th_decode_alloc(&info_, setup);
     th_setup_free(setup);
     th_comment_clear(&comment);

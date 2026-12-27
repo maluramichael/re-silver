@@ -53,6 +53,7 @@ RoomWalkData parse_room_walk(const RoomGeometry& g) {
 
     // Rest nach den Ecken.
     ByteReader r(g.tail);
+    if (g.count_d > r.remaining() / 12) fail("Zahl der Ebenen unplausibel");
     w.plane_normals.resize(g.count_d);
     for (Vec3& n : w.plane_normals) n = read_vec(r);
     for (const RoomFace& f : g.faces)

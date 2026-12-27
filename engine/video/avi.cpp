@@ -1,6 +1,7 @@
 #include "video/avi.h"
 
 #include <algorithm>
+#include <climits>
 #include <stdexcept>
 
 namespace silver {
@@ -99,6 +100,7 @@ struct ImaChannel {
 };
 
 constexpr int kMsAdapt[16] = {230, 230, 230, 230, 307, 409, 512, 614, 768, 614, 512, 409, 307, 230, 230, 230};
+constexpr int kMsMaxDelta = INT_MAX / 768;  // 768 is the biggest factor; only broken sound gets that far
 constexpr int kMsCoef1[7] = {256, 512, 0, 192, 240, 460, 392};
 constexpr int kMsCoef2[7] = {0, -256, 0, 64, 0, -208, -232};
 
@@ -109,7 +111,7 @@ struct MsChannel {
         v = std::max(-32768, std::min(32767, v));
         s2 = s1;
         s1 = v;
-        delta = std::max(16, kMsAdapt[nibble] * delta / 256);
+        delta = std::clamp(kMsAdapt[nibble] * delta / 256, 16, kMsMaxDelta);
         return int16_t(v);
     }
 };
@@ -251,6 +253,9 @@ AviAudioDecoder::AviAudioDecoder(ByteView file, const AviStream& stream, int tra
     if (stream.type != "auds") throw std::runtime_error("AVI: kein Tonstrom");
     if (stream.wave_format != 0x11 && stream.wave_format != 2 && stream.wave_format != 1)
         throw std::runtime_error("AVI: Tonformat " + std::to_string(stream.wave_format) + " nicht unterstützt");
+    if (stream.channels < 1 || stream.channels > 2) throw std::runtime_error("AVI: nur Mono und Stereo");
+    if (stream.sample_rate == 0) throw std::runtime_error("AVI: Ton ohne Abtastrate");
+    if (stream.wave_format != 1 && stream.block_align == 0) throw std::runtime_error("AVI: Ton ohne Blockgröße");
 }
 
 bool AviAudioDecoder::next(const PcmCallback& cb) {
