@@ -37,6 +37,8 @@ See [macos.md](macos.md) (German).
 | `uv run --no-project --with pillow python -I tools/shots.py` | takes the gallery pictures of the README again (needs a build with tests) |
 | `uv run --no-project python -I tools/check_files.py` | no game files or programs in the repository |
 
+GitHub runs the tests without game data on Linux as well, built with clang and `-fsanitize=address,undefined,float-divide-by-zero` (job `sanitizers` in `.github/workflows/platforms.yml`, exceptions for leaks of foreign libraries in `tests/lsan.supp`). `tests/test_broken_files.cpp` damages files with a fixed seed: every reader must end with a message, never with a crash or an allocation of a size it has not checked. With game data it takes the original files too, `SILVER_TEST_BROKEN_ROUNDS=5000 silver_test <game dir> broken_` tries more damage. A new reader belongs in its list `readers()`.
+
 Git hooks run part of this before a push: `git config core.hooksPath "<checkout>/.githooks"`.
 
 ## Command line

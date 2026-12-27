@@ -67,6 +67,11 @@ add_library(silver_theora STATIC ${ogg_SOURCE_DIR}/src/framing.c ${THEORA_DECODE
 target_include_directories(silver_theora SYSTEM PUBLIC ${ogg_SOURCE_DIR}/include ${theora_SOURCE_DIR}/include
                            ${CMAKE_BINARY_DIR}/ogg_config)
 
+# libogg adds 0 to a null pointer before the first byte arrives: harmless, and not our code (job "sanitizers").
+if(NOT MSVC)
+  target_compile_options(silver_theora PRIVATE -fno-sanitize=pointer-overflow)
+endif()
+
 # Warnungen nur für den eigenen Code (add_compile_options gilt für alles, was danach angelegt wird).
 if(MSVC)
   add_compile_options(/W4 /WX)
