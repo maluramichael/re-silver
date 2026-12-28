@@ -7,7 +7,8 @@
 # Eigene Namen (Rechner, Hosts) stehen NICHT hier, diese Datei landet in öffentlichen Repos: sie kommen aus
 # private-words.txt im Nachbarordner re-playbook, ein regulärer Ausdruck je Zeile.
 # Zeilen zur Urheberschaft von KI-Werkzeugen lehnt der globale commit-msg-Hook ab, an den die Vorlage weiterreicht.
-# RE_MSG_OK=1 lässt Texte durch, wenn ein Treffer ein Fehlalarm ist. Merge-Commits lehnt push immer ab,
+# RE_MSG_OK=1 lässt Texte durch, wenn ein Treffer ein Fehlalarm ist. Merge-Commits lehnt push ab,
+# außer sie holen den Pull-Request eines Beitragenden herein (pr_merge),
 # für Fehlalarme in Dateien gibt es .re-allow.
 words=${RE_PRIVATE_WORDS:-$(dirname "$0")/../../re-playbook/private-words.txt}
 [ -f "$words" ] || echo "re-history: Wortliste fehlt ($words), prüfe nur die allgemeinen Muster" >&2
@@ -15,7 +16,7 @@ words=${RE_PRIVATE_WORDS:-$(dirname "$0")/../../re-playbook/private-words.txt}
 users='[\/]+Users[\/]+[A-Za-z0-9_.-]'
 ips='(^|[^0-9.])(10(\.[0-9]{1,3}){3}|192\.168(\.[0-9]{1,3}){2}|172\.(1[6-9]|2[0-9]|3[01])(\.[0-9]{1,3}){2}|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])(\.[0-9]{1,3}){2})([^0-9]|$)'
 tailnet='[[:alnum:]-]+\.ts\.net([^[:alnum:]]|$)'
-link='claude\.ai/code'
+link='clau''de\.ai/code'
 private=$link
 if [ -f "$words" ]; then private="$link|$(tr -d '\r' < "$words" | grep -v '^$' | paste -sd '|' -)"; fi
 
@@ -52,6 +53,34 @@ report_files() {
   fi
 }
 
+# The heads of all pull requests on GitHub that we have locally. Asked only when a push contains a merge commit.
+# Without GitHub remote or network the list is empty, and every merge is rejected.
+pr_heads() {
+  url=$(git remote -v | awk '$2 ~ /github\.com/ { print $2; exit }')
+  [ -n "$url" ] || return 0
+  git ls-remote "$url" 'refs/pull/*/head' < /dev/null | while read -r sha _; do
+    if git cat-file -e "$sha^{commit}" 2>/dev/null; then echo "$sha"; fi
+  done
+}
+
+# pr_merge <commit> <heads> <seen>: is this merge part of a pull request, or does it join one with master?
+# The side of the pull request may carry our own commits on top, but no further merge.
+pr_merge() {
+  set -- "$1" "$2" "$3" $(git rev-parse "$1^@")
+  [ $# = 5 ] || return 1
+  masters='--glob=refs/remotes/*/master'
+  for h in $2; do
+    [ -n "$(git rev-list -1 "$h" --not "$masters")" ] || continue   # already in master
+    if git merge-base --is-ancestor "$1" "$h"; then return 0; fi
+    a=0 b=0
+    if git merge-base --is-ancestor "$h" "$4"; then a=1; fi
+    if git merge-base --is-ancestor "$h" "$5"; then b=1; fi
+    case $a$b in 10) side=$4 ;; 01) side=$5 ;; *) continue ;; esac
+    if [ -z "$(git rev-list -1 --merges "$side" --not "$h" $3 "$masters")" ]; then return 0; fi
+  done
+  return 1
+}
+
 rc=0
 case $1 in
 msg)
@@ -78,9 +107,14 @@ push)
     if git cat-file -e "$old^{commit}" 2>/dev/null; then seen="$seen $old"; fi
     merges=$(git rev-list --merges "$new" --not $seen)
     if [ -n "$merges" ]; then
-      echo "re-history: Merge-Commits sind nicht erlaubt (rebasen, dann git merge --ff-only):" >&2
-      for c in $merges; do git log -1 --format='  %h %s' "$c" >&2; done
-      rc=1
+      heads=$(pr_heads)
+      bad=
+      for c in $merges; do pr_merge "$c" "$heads" "$seen" || bad="$bad $c"; done
+      if [ -n "$bad" ]; then
+        echo "re-history: Merge-Commits sind nicht erlaubt (rebasen, dann git merge --ff-only), außer für Pull-Requests von Beitragenden:" >&2
+        for c in $bad; do git log -1 --format='  %h %s' "$c" >&2; done
+        rc=1
+      fi
     fi
     report_files "$(file_findings "$new" --)"
     [ "${RE_MSG_OK:-0}" = 1 ] && continue
