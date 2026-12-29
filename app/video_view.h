@@ -24,7 +24,7 @@ class VideoAudio;
 //         (video/room_anim.h), sonst mittig. -loop spielt über das Ringbild endlos.
 //   .avi  Indeo 3.2 wird nicht dekodiert (docs/module-video.md). Das Bild kommt aus der .ogv daneben, die die
 //         GOG-Fassungen mitbringen (video/theora_film.h), sonst aus der gewandelten Fassung
-//         (tools/convert-videos.ps1, video/converted_video.h: MJPEG, Ton kopiert), der Ton aus dem AVI. Ohne beides
+//         (tools/convert_videos.py, video/converted_video.h: MJPEG, Ton kopiert), der Ton aus dem AVI. Ohne beides
 //         nur Ton mit Fortschrittsbalken.
 // Ton: nach start_audio() über engine/audio (video/video_audio.h, Kategorie Film); die AVI-Uhr folgt dem Ton.
 class VideoView {

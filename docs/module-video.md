@@ -1,6 +1,6 @@
 # Modul Video: Smacker-Filme, AVI, Raumanimationen
 
-Stand 02.12.2026, geprüft an der GOG-Fassung 1.23 deutsch (Build 22789). Meilenstein 7. Code: `engine/video/smacker.h/.cpp` (Smacker-Dekoder), `engine/video/avi.h/.cpp` (AVI-Leser, IMA ADPCM), `engine/video/jpeg.h/.cpp` (Baseline-JPEG für die gewandelten Filme), `engine/video/converted_video.h/.cpp` (gewandelte AVI finden und Bild für Bild dekodieren), `engine/video/theora_film.h/.cpp` (Bild aus den `.ogv` der GOG-Fassung), `engine/video/video_audio.h/.cpp` (Filmton an `engine/audio`, Filmuhr), `engine/video/room_anim.h/.cpp` (Lage der Raumanimationen aus den Raumskripten), `engine/video/pcm.h` (Tonschnittstelle), Werkzeug `tools/convert-videos.ps1`, Ansicht `app/video_view.h/.cpp`, Tests `tests/test_video.cpp` (Filter `smacker`, `avi`, `ima`, `room_anim`) und `tests/test_video_convert.cpp` (Filter `video_convert`, `video_audio`).
+Stand 02.12.2026, geprüft an der GOG-Fassung 1.23 deutsch (Build 22789). Meilenstein 7. Code: `engine/video/smacker.h/.cpp` (Smacker-Dekoder), `engine/video/avi.h/.cpp` (AVI-Leser, IMA ADPCM), `engine/video/jpeg.h/.cpp` (Baseline-JPEG für die gewandelten Filme), `engine/video/converted_video.h/.cpp` (gewandelte AVI finden und Bild für Bild dekodieren), `engine/video/theora_film.h/.cpp` (Bild aus den `.ogv` der GOG-Fassung), `engine/video/video_audio.h/.cpp` (Filmton an `engine/audio`, Filmuhr), `engine/video/room_anim.h/.cpp` (Lage der Raumanimationen aus den Raumskripten), `engine/video/pcm.h` (Tonschnittstelle), Werkzeug `tools/convert_videos.py`, Ansicht `app/video_view.h/.cpp`, Tests `tests/test_video.cpp` (Filter `smacker`, `avi`, `ima`, `room_anim`) und `tests/test_video_convert.cpp` (Filter `video_convert`, `video_audio`).
 
 "Belegt" heißt: an allen Dateien geprüft und im Test festgehalten, oder am Bild gegengeprüft. "Vermutet" heißt: Deutung ohne Gegenprobe. "Offen" heißt: nicht geklärt.
 
@@ -14,7 +14,7 @@ Stand 02.12.2026, geprüft an der GOG-Fassung 1.23 deutsch (Build 22789). Meilen
 | Microsoft "Multimedia Standards Update" (1994) und IMA "Recommended Practices for Enhancing Digital Audio Compatibility in Multimedia Systems" (1992) | IMA ADPCM: Blockaufbau, Schritt- und Indextabelle | öffentliche Beschreibung, Tabellen sind Teil der Norm |
 | FFmpeg `libavcodec/indeo3.c` (LGPL) | Lage von Version und Bildmaßen im Indeo-3-Bildkopf | nur gelesen, nichts übernommen |
 | silver-reversing-sct (nadavshemesh), `docs/catalog/functions.md`, `gamevars.md`, `out/*.tsct` | Namen `play_2d_anim` (Funktion 160), `SMACKER_X`, `SMACKER_Y` | nur gelesen (ohne Lizenz) |
-| ffmpeg 7.1.1 (Programm, auf dem Entwicklungsrechner installiert) | einmaliger Abgleich der dekodierten Bilder; Wandeln der 4 AVI beim Einrichten (`tools/convert-videos.ps1`, ffmpeg des Nutzers) | nur als Werkzeug ausgeführt, nicht Teil der Engine, nichts davon im Repo |
+| ffmpeg 7.1.1 (Programm, auf dem Entwicklungsrechner installiert) | einmaliger Abgleich der dekodierten Bilder; Wandeln der 4 AVI beim Einrichten (`tools/convert_videos.py`, ffmpeg des Nutzers) | nur als Werkzeug ausgeführt, nicht Teil der Engine, nichts davon im Repo |
 | ITU-T T.81 / ISO/IEC 10918-1 (1992), "Digital compression and coding of continuous-tone still images" | Baseline-JPEG: Marker, DQT, DHT, SOF, SOS, DRI, Huffman-Codes (Anhang C), Dekodierung (F.2.2), Zickzack-Folge (A.6), IDCT-Formel (A.3.3) | öffentliche Norm, Dekoder danach eigenständig geschrieben; Zickzack und IDCT-Konstanten werden aus Regel und Formel berechnet, keine abgeschriebenen Tabellen |
 | JFIF 1.02 (Eric Hamilton, C-Cube Microsystems, 1992) | YCbCr-Umrechnung mit voller Spanne | öffentliche Beschreibung |
 | OpenDML AVI File Format Extensions 1.02 (Matrox, 1996) | `RIFF AVIX` für Dateien über 1 GB | öffentliche Beschreibung |
@@ -146,16 +146,16 @@ Gewählt: **AVI mit Motion-JPEG (`MJPG`), YCbCr 4:2:0 volle Spanne (`yuvj420p`),
 - Quantisierer 3 statt 2: 38,4 dB ist auf dem Bildschirm nicht vom Original zu unterscheiden (Bildbelege unten), und die Dateien werden nicht größer als die Originale.
 - Ton kopieren statt neu kodieren: kein zweiter Verlust, der vorhandene IMA-Dekoder liest ihn, und der Test kann ihn Wert für Wert gegen das Original prüfen.
 
-### Werkzeug `tools/convert-videos.ps1` (Anleitung)
+### Werkzeug `tools/convert_videos.py` (Anleitung)
 
 ```
-pwsh -File tools/convert-videos.ps1 [-Game <spiel>] [-Ffmpeg <ffmpeg.exe>] [-Target <ordner>] [-Quality 3] [-Force]
+uv run --no-project python -I tools/convert_videos.py [--game <spiel>] [--ffmpeg <ffmpeg.exe>] [--target <ordner>] [--quality 3] [--force]
 ```
 
-1. ffmpeg installieren (geprüft mit 7.1.1; nötig sind der Indeo-3-Dekoder und der MJPEG-Encoder, die jede vollständige Ausgabe hat). Gesucht wird in dieser Reihenfolge: `-Ffmpeg`, `ffmpeg` in `.local/machine.json`, `ffmpeg` im PATH. `ffprobe` daneben wird für die Prüfung benutzt, wenn es da ist.
-2. Werkzeug starten. Spielverzeichnis aus `-Game`, sonst `game_dir` in `.local/machine.json`. Ziel aus `-Target`, sonst `video_dir` in `.local/machine.json`, sonst `<spiel>/silver/intro/re-silver/`. Die Originale bleiben unverändert.
+1. ffmpeg installieren (geprüft mit 7.1.1; nötig sind der Indeo-3-Dekoder und der MJPEG-Encoder, die jede vollständige Ausgabe hat). Gesucht wird in dieser Reihenfolge: `--ffmpeg`, `ffmpeg` in `.local/machine.json`, `ffmpeg` im PATH. `ffprobe` daneben wird für die Prüfung benutzt, wenn es da ist.
+2. Werkzeug starten. Spielverzeichnis aus `--game`, sonst `game_dir` in `.local/machine.json`. Ziel aus `--target`, sonst `video_dir` in `.local/machine.json`, sonst `<spiel>/silver/intro/re-silver/`. Die Originale bleiben unverändert.
 3. Je Film: wandeln nach `<name>.avi.part`, prüfen, dann umbenennen. Prüfung: RIFF/AVI mit `MJPG` im Kopf; mit ffprobe Codec `mjpeg`, Maße und Bildzahl wie das Original, Tonstrom mit demselben Codec und derselben Zahl an Tonblöcken; ohne ffprobe dekodiert ffmpeg die Datei einmal und darf keinen Fehler melden. Schlägt etwas fehl, bleibt keine halbe Datei liegen.
-4. Erneuter Aufruf: fertige Dateien, die die Prüfung bestehen, werden übersprungen; `-Force` wandelt neu.
+4. Erneuter Aufruf: fertige Dateien, die die Prüfung bestehen, werden übersprungen; `--force` wandelt neu.
 5. `silver.exe -video intro/intro.avi` nimmt die gewandelte Fassung von selbst, wenn sie unter `intro/re-silver/` liegt; ein anderer Ordner braucht `-video-dir <ordner>`. Fehlt sie oder passt sie nicht zum Original (Bildzahl, Maße), läuft die alte Ansicht mit Ton und Fortschrittsbalken.
 
 Russisches `intro.avi` (GOG 1.23): ein Indeo-Bild ist kaputt, ffmpeg meldet `Mode 0: RLE code F9 is not allowed at the current line` und `Error submitting packet to decoder`, wiederholt mit `-fps_mode cfr` das Bild davor und endet mit 0; die Kopie hat alle 10.471 Bilder und 9.505 Tonblöcke (nachgestellt am 22.12.2026 mit ffmpeg 7.1.1 und 9.1, Windows PowerShell 5.1.26100 und PowerShell 7). Windows PowerShell 5.1 brach das Werkzeug vorher bei der ersten dieser Zeilen ab (`NativeCommandError`, halbe `.part`-Datei), sobald die Fehlerausgabe umgeleitet war (`2>&1`): unter `$ErrorActionPreference = "Stop"` wird dort jede Fehlerzeile eines Programms zum Abbruch. Ob das der Fehler des Testers aus GitHub-Issue 2 ist, ist nicht belegt. Die Meldungen des Werkzeugs sind englisch.

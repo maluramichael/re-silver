@@ -170,7 +170,7 @@ SILVER_TEST_DATA(smacker_known) {
 SILVER_TEST_DATA(avi_headers) {
     GameData data(game_dir);
     std::vector<std::string> files = data.find("avi");
-    // Nur die Originale direkt unter silver/intro zählen. Gewandelte Fassungen (tools/convert-videos.ps1, Unterordner
+    // Nur die Originale direkt unter silver/intro zählen. Gewandelte Fassungen (tools/convert_videos.py, Unterordner
     // intro/re-silver oder anderswo) prüft tests/test_video_convert.cpp.
     const std::string intro_dir = lower(data.path("intro/"));
     files.erase(std::remove_if(files.begin(), files.end(),

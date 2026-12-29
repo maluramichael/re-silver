@@ -84,7 +84,7 @@ mkdir re-silver
 for %f in (intro info out2 outcomp) do ffmpeg -i %f.avi -map 0:v:0 -map 0:a:0 -c:v mjpeg -pix_fmt yuvj420p -q:v 3 -c:a copy -fps_mode cfr -f avi re-silver\%f.avi
 ```
 
-From a source checkout, `pwsh -File tools/convert-videos.ps1 -Game "<your Silver folder>"` does the same and checks every result. This works since release 0.14.0.
+From a source checkout, `uv run --no-project python -I tools/convert_videos.py --game "<your Silver folder>"` does the same and checks every result. This works since release 0.14.0.
 
 ## Mods
 

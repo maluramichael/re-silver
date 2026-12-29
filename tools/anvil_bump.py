@@ -13,7 +13,7 @@ Vorlage: re-playbook/templates/tools/anvil_bump.py (HANDBUCH.md Abschnitt 27). N
   anvil_bump.py --to latest            neuesten Tag eintragen, dann Bau und Tests
   anvil_bump.py --to v0.2.0            diesen Tag eintragen (muss in anvil vorhanden sein)
   anvil_bump.py --to latest --dry-run  nur zeigen, was geändert würde
-  anvil_bump.py --to latest --cmd "pwsh -File tools/check.ps1 -Only test"   eigener Prüfbefehl
+  anvil_bump.py --to latest --cmd "uv run --no-project python -I tools/check.py --only asan"   eigener Prüfbefehl
 
 Ohne --cmd läuft cmake im Ordner build/anvil-bump (configure, build, ctest). Schlägt der Befehl fehl, wird der alte Tag
 wieder eingetragen und der Exitcode ist 1: ein Spiel läuft nie mit einem Tag, der seine Tests bricht.

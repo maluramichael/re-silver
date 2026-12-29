@@ -14,7 +14,7 @@ anvil_embed(silver_launcher silver_lettering art/lettering.png)
 anvil_embed(silver_launcher silver_spine art/spine.png)
 anvil_embed(silver_launcher silver_icon ${PROJECT_SOURCE_DIR}/docs/images/icon.png)
 
-# Das Manifest steht schon in der .rc; als Quelle bettete Ninja (tools/check.ps1) es ein zweites Mal ein (CVT1100).
+# Das Manifest steht schon in der .rc; als Quelle bettete Ninja (tools/check.py) es ein zweites Mal ein (CVT1100).
 set_source_files_properties(launcher.manifest PROPERTIES HEADER_FILE_ONLY ON)
 add_executable(re_silver_launcher WIN32 main.cpp launcher.rc launcher.manifest)
 set_target_properties(re_silver_launcher PROPERTIES OUTPUT_NAME re-silver-launcher)

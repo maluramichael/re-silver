@@ -1,12 +1,12 @@
-# Silver-Engine für Windows XP. Bauen: pwsh -File tools/build.ps1
+# Silver-Engine für Windows XP. Bauen: uv run --no-project python -I tools/build.py
 # Visual Studio 2022 mit Toolset v141_xp (C++17, Windows SDK 7.1A, XP SP3 als Mindestversion), Aufbau wie re-gruntz.
 cmake_minimum_required(VERSION 3.20)
 project(silver LANGUAGES C CXX)
 
-# Windows: nur mit dem XP-Toolset (tools/build.ps1). Die Prüf-Builds von tools/check.ps1 (RE_CHECK, Ninja mit v143,
+# Windows: nur mit dem XP-Toolset (tools/build.py). Die Prüf-Builds von tools/check.py (RE_CHECK, Ninja mit v143,
 # 32 Bit) sind ausgenommen. macOS (Apple Silicon) baut nativ mit clang und SDL2 (tools/build-mac.sh, docs/macos.md).
 if(WIN32 AND NOT RE_CHECK AND (NOT CMAKE_GENERATOR_TOOLSET STREQUAL "v141_xp" OR NOT CMAKE_SIZEOF_VOID_P EQUAL 4))
-  message(FATAL_ERROR "Nur mit -A Win32 -T v141_xp konfigurieren (tools/build.ps1)")
+  message(FATAL_ERROR "Nur mit -A Win32 -T v141_xp konfigurieren (tools/build.py)")
 endif()
 
 set(CMAKE_CXX_STANDARD 17)
@@ -29,7 +29,7 @@ include(cmake/ReCheck.cmake)  # nach den eigenen Einstellungen: ASan- und Leck-B
 
 # Gemeinsamer Code der Nachbauten: anvil (https://github.com/maluramichael/anvil), immer auf einem festen Tag, nie auf
 # master. Tag anheben: uv run --no-project python -I tools/anvil_bump.py --to latest --cmd "<Bau und Tests>" (macOS:
-# sh tools/build-mac.sh -t, Windows: pwsh -File tools/build.ps1; das Spiel hat kein ctest). Lokal live gegen einen
+# sh tools/build-mac.sh -t, Windows: uv run --no-project python -I tools/build.py; das Spiel hat kein ctest). Lokal live gegen einen
 # Checkout: -DFETCHCONTENT_SOURCE_DIR_ANVIL=<pfad>. Ziele: anvil::core (Log, Testrahmen, Skalierung), anvil::lobby, anvil::lua,
 # anvil::sdl (Fenster, Ton, Tasten; nur außerhalb von Windows).
 include(FetchContent)

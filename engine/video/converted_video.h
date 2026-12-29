@@ -14,7 +14,7 @@ class GameData;
 
 // Gewandelte Filme. Die 4 AVI unter intro/ haben Bild in Intel Indeo 3.2, für das es keine lizenzsaubere
 // Beschreibung gibt (docs/module-video.md). Entscheidung (02.12.2026): beim Einrichten einmal mit dem
-// ffmpeg des Nutzers wandeln (tools/convert-videos.ps1). Ergebnis: AVI mit Motion-JPEG (FourCC "MJPG",
+// ffmpeg des Nutzers wandeln (tools/convert_videos.py). Ergebnis: AVI mit Motion-JPEG (FourCC "MJPG",
 // Baseline-JPEG je Bild, video/jpeg.h) und dem Originalton unverändert kopiert (IMA ADPCM, -c:a copy).
 // Ablage: <spiel>/silver/<ordner des Films>/re-silver/<name>.avi, oder ein eigener Ordner.
 

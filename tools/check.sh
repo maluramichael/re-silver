@@ -1,11 +1,11 @@
 #!/bin/sh
-# Checks our own C++ code on macOS and Linux, the counterpart of tools/check.ps1 for the pre-push hook (handbook 26):
+# Checks our own C++ code on macOS and Linux, the counterpart of tools/check.py for the pre-push hook (handbook 26):
 #   sh tools/check.sh          clang-format over all files, a build with AddressSanitizer, clang-tidy with the rules of
 #                              .clang-tidy over the changed .cpp, the tests without game data
 #   sh tools/check.sh --all    clang-tidy over all .cpp of the build
 #   sh tools/check.sh --fix    formats all files
 # Without tools/build-mac.sh the project has no native build yet, then only the format is checked.
-# Folders, extensions, test program and exceptions come from the block "Projekt" of tools/check.ps1, one source for both.
+# Folders, extensions, test program and exceptions come from the constants at the top of tools/check.py, one source for both.
 # tools/sauber.py --gate runs afterwards in the hook and reads the compile_commands.json of this build.
 # Only Windows and the CI check: leaks, 32 bit, and the files that only the Windows build compiles.
 # Template: re-playbook/templates/tools/check.sh, copied unchanged. CHECK_JOBS: compilers at once.
@@ -28,10 +28,10 @@ TIDY_OFF="$TIDY_OFF,-clang-analyzer-nullability.NullPassedToNonnull,-clang-analy
 TIDY_OFF="$TIDY_OFF,-bugprone-reserved-identifier"
 
 fail() { echo "check.sh: $1" >&2; exit 1; }
-setting() { sed -n "s/^\\\$$1 = \"\\([^\"]*\\)\".*/\\1/p" tools/check.ps1; }
-folders=$(setting Folders)
-extensions=$(setting Extensions)
-if [ -z "$folders" ] || [ -z "$extensions" ]; then fail "\$Folders or \$Extensions missing in tools/check.ps1"; fi
+setting() { sed -n "s/^$1 = \"\\([^\"]*\\)\".*/\\1/p" tools/check.py; }
+folders=$(setting FOLDERS)
+extensions=$(setting EXTENSIONS)
+if [ -z "$folders" ] || [ -z "$extensions" ]; then fail "FOLDERS or EXTENSIONS missing in tools/check.py"; fi
 all=0
 fix=0
 case "${1:-}" in
@@ -48,7 +48,7 @@ format() { printf '%s\n' "$sources" | tr '\n' '\0' | xargs -0 $FORMAT "$@"; }
 
 if [ $fix = 1 ]; then
   format -i
-  format -i  # trailing comments only settle in the second pass, as in check.ps1
+  format -i  # trailing comments only settle in the second pass, as in check.py
   exit 0
 fi
 
@@ -64,7 +64,7 @@ echo "== check: build"
 mkdir -p "$BUILD/no-game"
 log="$BUILD/build.log"
 # The define is what MSVC sets: tests skip cases with it that do not work with AddressSanitizer.
-# All programs in one folder as deep as .local/bin-asan of check.ps1: tests start the game beside them and find the
+# All programs in one folder as deep as .local/bin-asan of check.py: tests start the game beside them and find the
 # repo two folders up.
 sanitize="-fsanitize=address -fno-omit-frame-pointer -D__SANITIZE_ADDRESS__=1"
 if ! { cmake -S . -B "$BUILD" -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
@@ -74,7 +74,7 @@ if ! { cmake -S . -B "$BUILD" -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_EXPORT_C
   fail "build failed, whole output in $log"
 fi
 
-# The files changed since origin/master, like check.ps1. Not since @{push}: that is the card's branch, after a rebase far behind.
+# The files changed since origin/master, like check.py. Not since @{push}: that is the card's branch, after a rebase far behind.
 # Pure format commits (.git-blame-ignore-revs) do not count.
 changed_files() {
   from=$(git merge-base HEAD origin/master 2>/dev/null) || from=$(git merge-base HEAD '@{push}' 2>/dev/null) || from=""
@@ -88,7 +88,7 @@ changed_files() {
 }
 
 echo "== check: tidy"
-skip=$(setting TidySkip | sed 's/\[\\\\\/\]/\//g')  # [\\/] of .NET is / here
+skip=$(setting TIDY_SKIP)
 root=$(pwd -P)
 files=$(changed_files | sort -u | grep -E '\.(c|cpp)$' | grep -vE "${skip:-^$}" |
   while read -r f; do
@@ -112,12 +112,12 @@ else
 fi
 
 echo "== check: asan"
-background=$(setting BackgroundEnv)
-[ -n "$background" ] || fail "\$BackgroundEnv missing in tools/check.ps1"
-name=$(sed -n 's/^\$TestExe = .*\/\([A-Za-z0-9_-]*\)\.exe".*/\1/p' tools/check.ps1)
+background=$(setting BACKGROUND_ENV)
+[ -n "$background" ] || fail "BACKGROUND_ENV missing in tools/check.py"
+name=$(sed -n 's/^TEST_EXE = .*\/\([A-Za-z0-9_-]*\)\.exe".*/\1/p' tools/check.py)
 program=.local/bin-posix/$name
 [ -x "$program" ] || program="$BUILD/bin/$name"  # a CMakeLists.txt that sets the folder itself
-if [ -z "$name" ] || [ ! -x "$program" ]; then fail "test program '$name' (\$TestExe in tools/check.ps1) is not in .local/bin-posix"; fi
+if [ -z "$name" ] || [ ! -x "$program" ]; then fail "test program '$name' (TEST_EXE in tools/check.py) is not in .local/bin-posix"; fi
 unset ASAN_OPTIONS
 # To name the lines of a finding AddressSanitizer attaches atos to the program. Without developer mode macOS then waits
 # for a permission nobody sees, and the push hangs. So it prints addresses, and atos reads the lines from the file.

@@ -1,6 +1,6 @@
 # Baut Engine und Setup bei jedem Push und hängt das Setup als Artefakt an; ein Tag v* legt ein GitHub-Release
 # mit dem Setup an. Vorlage: re-playbook/templates/.github/workflows/build.yml (HANDBUCH.md Abschnitt 13).
-# Im Projekt nur den Block env anpassen. Lokal baut tools/build-setup.ps1 dasselbe, Tags setzt tools/release.ps1.
+# Im Projekt nur den Block env anpassen. Lokal baut tools/build_setup.py dasselbe, Tags setzt tools/release.py.
 name: build
 
 on:
@@ -36,7 +36,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0  # check.ps1 vergleicht mit dem Stand vor dem Push
+          fetch-depth: 0  # check.py vergleicht mit dem Stand vor dem Push
 
       # Chart und Galerie müssen zum eingecheckten Stand passen (HANDBUCH.md Abschnitte 16 und 21). Beide Prüfungen
       # brauchen keine Spieldaten; die Bilder selbst entstehen lokal am Ende einer Welle.
@@ -47,6 +47,7 @@ jobs:
           python -I tools/shots.py --check; if ($LASTEXITCODE -ne 0) { throw "Galerie veraltet" }
           python -I tools/test_shots.py; if ($LASTEXITCODE -ne 0) { throw "test_shots" }
           python -I tools/test_progress.py; if ($LASTEXITCODE -ne 0) { throw "test_progress" }
+          python -I tools/test_tools.py; if ($LASTEXITCODE -ne 0) { throw "test_tools" }
 
       # Kein Runner-Image bringt v141_xp und das Windows SDK 7.1A mit (Liste der Komponenten in
       # actions/runner-images, images/windows/Windows2022-Readme.md). Nachinstallieren dauert einige Minuten.
@@ -71,7 +72,7 @@ jobs:
 
       # Format, Lint der geänderten Dateien, Tests mit AddressSanitizer und Leckprüfung (HANDBUCH.md Abschnitt 26).
       - name: Code prüfen
-        if: hashFiles('tools/check.ps1') != ''
+        if: hashFiles('tools/check.py') != ''
         shell: pwsh
         env:
           BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -79,16 +80,16 @@ jobs:
           $base = $env:BEFORE
           git cat-file -e "$base^{commit}" 2>$null
           if (-not $base -or $LASTEXITCODE -ne 0) { $base = "HEAD~1" }  # neuer Zweig, Tag, erzwungener Push
-          pwsh -File tools/check.ps1 -Full -Base $base
-          if ($LASTEXITCODE -ne 0) { throw "tools/check.ps1 fehlgeschlagen" }
+          python -I tools/check.py --full --base $base
+          if ($LASTEXITCODE -ne 0) { throw "tools/check.py fehlgeschlagen" }
 
       # Version: beim Tag v1.2.3 "1.2.3", sonst "dev-<commit>".
       - name: Engine und Setup bauen, Tests ohne Spieldaten
         shell: pwsh
         run: |
           $version = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME.TrimStart("v") } else { "dev-$($env:GITHUB_SHA.Substring(0, 7))" }
-          pwsh -File tools/build-setup.ps1 -Version $version
-          if ($LASTEXITCODE -ne 0) { throw "tools/build-setup.ps1 fehlgeschlagen" }
+          python -I tools/build_setup.py --version $version
+          if ($LASTEXITCODE -ne 0) { throw "tools/build_setup.py fehlgeschlagen" }
 
       # Setup samt eingebetteter PEs: x86, höchstens 5.1, nur Importe, die XP SP3 exportiert (HANDBUCH.md Abschnitt 1).
       - name: XP-Prüfung des Setups

@@ -173,8 +173,8 @@ def snapshot(folder: Path) -> dict:
 def run(args) -> None:
     game = game_dir(args.game)
     if not args.no_build:
-        build = hidden.popen(["pwsh", "-NoProfile", "-File", str(REPO / "tools" / "build-setup.ps1")])
-        need(build.wait(1500) == 0, "setup built (tools/build-setup.ps1, tests without game data)")
+        build = hidden.popen([sys.executable, "-I", str(REPO / "tools" / "build_setup.py")])
+        need(build.wait(1500) == 0, "setup built (tools/build_setup.py, tests without game data)")
     built = REPO / ".local" / "bin"
     setup = built / "re-silver-setup.exe"
     need(setup.exists(), f"setup exists: {setup}")

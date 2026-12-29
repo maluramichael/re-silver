@@ -1,6 +1,6 @@
 # re-silver-setup.exe: Setup für Tester ohne Build (docs/installer.md). Bringt silver.exe als re-silver.exe mit
 # (RCDATA), keine Spieldateien. Gleiche XP-Bauweise wie die Engine (v141_xp, statische Runtime).
-set(SILVER_VERSION "dev" CACHE STRING "Versionsnummer in Setup und Apps-Eintrag (tools/build.ps1 -Version)")
+set(SILVER_VERSION "dev" CACHE STRING "Versionsnummer in Setup und Apps-Eintrag (tools/build.py --version)")
 
 # Prüfung der Spielfassung, auch für silver_test (tests/test_setup.cpp).
 add_library(silver_setup_check STATIC game_check.cpp game_check.h)
@@ -14,7 +14,7 @@ target_link_libraries(silver_setup_check PUBLIC advapi32)
 
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/payload-$<CONFIG>.rc"
      CONTENT "2000 RCDATA \"$<TARGET_FILE:silver>\"\n2001 RCDATA \"$<TARGET_FILE:re_silver_launcher>\"\n2002 RCDATA \"${PROJECT_SOURCE_DIR}/LICENSE\"\n2003 RCDATA \"${PROJECT_SOURCE_DIR}/NOTICE\"\n")
-# Das Manifest steht schon in der .rc; als Quelle bettete Ninja (tools/check.ps1) es ein zweites Mal ein (CVT1100).
+# Das Manifest steht schon in der .rc; als Quelle bettete Ninja (tools/check.py) es ein zweites Mal ein (CVT1100).
 set_source_files_properties(setup.manifest PROPERTIES HEADER_FILE_ONLY ON)
 add_executable(re_silver_setup WIN32 setup.cpp setup.rc resource.h setup.manifest
                "${CMAKE_CURRENT_BINARY_DIR}/payload-$<CONFIG>.rc")

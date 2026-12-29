@@ -53,6 +53,6 @@ Am Ende steht `x s Spielzeit in y s (n Takte)` im Log. Sobald eine Eingabefolge,
 
 **Schnappschüsse** sind gewöhnliche Spielstände (Format: `docs/module-ablauf.md`, Spielstände), ohne Vorschaubild. Geschrieben wird nur, wo das Spiel speichern kann: mitten in einem Dialog, Film oder Auftritt wartet die Anforderung auf den ersten möglichen Takt. Nicht im Stand und darum nach dem Laden neu: der Taktzähler des Laufs (Eingabefolge und `-shot-tick` zählen ab 0), offene Fenster, Mausposition (für denselben Bildvergleich nach dem Laden `move,x,y` mitgeben), Gestenzustand und Zähler der Autopiloten.
 
-**Bytegleich:** `pwsh -File tools/probe-speed.ps1` lässt drei Fälle (Raum mit Magie und Gegner, neues Spiel mit Autopiloten, Spielablauf mit Film und Menü) normal, mit `-speed 8` und mit `-headless` laufen und vergleicht die Bilder. Gemessen am 06.12.2026 auf dem Entwicklungsrechner: 120 s Spielzeit (neues Spiel) normal in 120 s, mit `-speed 8` in 15 s, kopflos in 3 s.
+**Bytegleich:** `uv run --no-project python -I tools/probe_speed.py` lässt drei Fälle (Raum mit Magie und Gegner, neues Spiel mit Autopiloten, Spielablauf mit Film und Menü) normal, mit `-speed 8` und mit `-headless` laufen und vergleicht die Bilder. Gemessen am 06.12.2026 auf dem Entwicklungsrechner: 120 s Spielzeit (neues Spiel) normal in 120 s, mit `-speed 8` in 15 s, kopflos in 3 s.
 
 Offen: ein Lauf durch die ganze Handlung bis zum Abspann (Karte 3297, der Autopilot ist die Grundlage); Aufnahme eigener Eingaben als Eingabedatei.

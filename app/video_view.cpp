@@ -57,7 +57,7 @@ VideoView::VideoView(const GameData& data, const std::string& rel, bool loop, bo
         }
         avi_frames_ = avi_->streams.empty() ? 0 : avi_->streams[0].chunks.size();
         // Picture: first the .ogv that the GOG releases ship next to the AVI, else the converted copy
-        // (tools/convert-videos.ps1). -video-dir asks for the converted copy of that folder. Either is only taken if it
+        // (tools/convert_videos.py). -video-dir asks for the converted copy of that folder. Either is only taken if it
         // is readable and fits the original.
         if (video_dir.empty()) open_theora(data.path(rel_.substr(0, rel_.size() - 4) + ".ogv"));
         if (!picture_) open_converted(converted_video_path(data, rel_, video_dir));
@@ -93,7 +93,7 @@ void VideoView::open_theora(const std::string& path) {
 // The converted copy (MJPEG with the copied sound).
 void VideoView::open_converted(const std::string& conv) {
     if (!file_exists(conv)) {
-        log_line("  keine gewandelte Fassung (%s): ohne Bild, siehe tools/convert-videos.ps1", conv.c_str());
+        log_line("  keine gewandelte Fassung (%s): ohne Bild, siehe tools/convert_videos.py", conv.c_str());
         return;
     }
     try {

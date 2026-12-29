@@ -14,7 +14,7 @@ Build constraints (`CMakeLists.txt`): 32-bit, toolset `v141_xp`, C++17, static r
 | `setup/` | `re-silver-setup.exe` | `silver_setup_check` only | Per-user installer; embeds `silver.exe` and the launcher, no game files |
 | `tests/` | `silver_test.exe` | engine, both helper libs | All tests in one program |
 | `tools/` | scripts | | Build, code check, release, progress chart, video conversion, XP test run, speed-mode probe |
-| anvil (not in this repo) | `anvil::core`, `anvil::sdl` (macOS) | | Code shared with the other re-implementations, fetched by CMake (`FetchContent`) from [anvil](https://github.com/maluramichael/anvil) on a fixed tag: log, background mode, `re::Timeline`, screen scaling, test framework with memory limit and leak check, on macOS the SDL2 window, audio output and key map. Raise the tag with `uv run --no-project python -I tools/anvil_bump.py --to latest --cmd "pwsh -File tools/build.ps1"` (macOS: `--cmd "sh tools/build-mac.sh -t"`; the game has no ctest, so `--cmd` is what gates the bump) |
+| anvil (not in this repo) | `anvil::core`, `anvil::sdl` (macOS) | | Code shared with the other re-implementations, fetched by CMake (`FetchContent`) from [anvil](https://github.com/maluramichael/anvil) on a fixed tag: log, background mode, `re::Timeline`, screen scaling, test framework with memory limit and leak check, on macOS the SDL2 window, audio output and key map. Raise the tag with `uv run --no-project python -I tools/anvil_bump.py --to latest --cmd "uv run --no-project python -I tools/build.py"` (macOS: `--cmd "sh tools/build-mac.sh -t"`; the game has no ctest, so `--cmd` is what gates the bump) |
 
 `classes/` and `patches/` are notes and a patch for the original executable. They are not part of the build.
 
@@ -53,7 +53,7 @@ A module includes only modules in lower rows, and today only these:
 
 The layering is a convention. All of `engine/` is one library with `engine/` as its include root, so the compiler accepts any include. Check new includes against the table. `game` does not include `gfx` or `platform` directly and should stay that way. Its edges to `ui`, `audio`, `scene` and `video` are narrow; do not widen them.
 
-Type names in engine headers must be unique within their namespace. `tools/check-names.ps1` fails on duplicates; it is the first step of `tools/build.ps1`, a plain CMake build skips it.
+Type names in engine headers must be unique within their namespace. `tools/check_names.py` fails on duplicates; it is the first step of `tools/build.py`, a plain CMake build skips it.
 
 ## Program entry and main loops
 
@@ -88,7 +88,7 @@ Do not read the system clock in the engine or in `GameView`. The developer viewe
 
 ### Speed mode
 
-With an input script or any of `-speed`, `-headless`, `-shot-tick`, `-quit-tick`, `-snapshot-tick` the loop uses fixed steps: exactly one tick per step, so the same input gives the same picture at the same tick. `-speed n` runs n steps per drawn frame. `-headless` does not wait, opens no sound and draws only for captures. `tools/probe-speed.ps1` checks that normal, `-speed 8` and `-headless` runs produce identical bitmaps. A normal start is not affected. Details: `docs/module-ablauf.md`.
+With an input script or any of `-speed`, `-headless`, `-shot-tick`, `-quit-tick`, `-snapshot-tick` the loop uses fixed steps: exactly one tick per step, so the same input gives the same picture at the same tick. `-speed n` runs n steps per drawn frame. `-headless` does not wait, opens no sound and draws only for captures. `tools/probe_speed.py` checks that normal, `-speed 8` and `-headless` runs produce identical bitmaps. A normal start is not affected. Details: `docs/module-ablauf.md`.
 
 ### What a tick does
 
@@ -182,19 +182,19 @@ New `.cpp` and `.h` files are picked up by a glob anywhere under `engine/`, and 
 
 ## Build and test
 
-`pwsh -File tools/build.ps1` builds to `.local/bin` and runs `silver_test.exe` against `game_dir` from `.local/machine.json` (template: `tools/machine.example.json`). `silver_test.exe <game dir> [filter]` runs a subset. Cases that need game data are skipped when `fixed.pal` is missing, which is how the GitHub build runs them. `tools/build-setup.ps1` builds the installer the same way as `.github/workflows/build.yml`.
+`uv run --no-project python -I tools/build.py` builds to `.local/bin` and runs `silver_test.exe` against `game_dir` from `.local/machine.json` (template: `tools/machine.example.json`). `silver_test.exe <game dir> [filter]` runs a subset. Cases that need game data are skipped when `fixed.pal` is missing, which is how the GitHub build runs them. `tools/build_setup.py` builds the installer the same way as `.github/workflows/build.yml`.
 
 ### Code check
 
-`pwsh -File tools/check.ps1` needs the Clang tools of Visual Studio 2022 and never takes a tool from the PATH. The check builds use Ninja and v143 (`cmake/ReCheck.cmake`, `.local/build-check`), not the XP toolset.
+`uv run --no-project python -I tools/check.py` needs the Clang tools of Visual Studio 2022 and never takes a tool from the PATH. The check builds use Ninja and v143 (`cmake/ReCheck.cmake`, `.local/build-check`), not the XP toolset.
 
 | Step | What |
 |---|---|
 | `format` | `clang-format` (`.clang-format`) over all own code without changing it, plus a check that `FetchContent_Declare(anvil ...)` pins a tag `vX.Y.Z` (never master) |
-| `tidy` | `clang-tidy` (`.clang-tidy`) over the `.cpp` files changed against `origin/master`, `-All` for everything |
-| `asan` | AddressSanitizer build and the tests; game data only with `-Full` |
-| `leak` | Debug build, every test case runs twice, memory kept by the second run fails it. Only with `-Full` or `-Only leak` |
+| `tidy` | `clang-tidy` (`.clang-tidy`) over the `.cpp` files changed against `origin/master`, `--all` for everything |
+| `asan` | AddressSanitizer build and the tests; game data only with `--full` |
+| `leak` | Debug build, every test case runs twice, memory kept by the second run fails it. Only with `--full` or `--only leak` |
 
-`-Only asan` picks single steps. For ASan with game data set `SILVER_TEST_MEM_MB=3072` and add `-Full`. `.githooks/pre-push` runs the check after the progress and gallery checks. Until the one-time format commit is listed in `.git-blame-ignore-revs` it skips `format` (every file would fail) and only runs `tidy`, `asan` and the anvil tag check. The GitHub workflow does not run `check.ps1` yet. After the check the hook runs `tools/sauber.py --gate` (clean-code findings per file; `.sauber-basis.json` is the baseline and may only shrink, new files start at zero; `uv run --no-project python -I tools/sauber.py` lists what to fix, `--update` lowers the baseline). A tree that passed is remembered in `.local/check-passed.txt`, so the second push address does not run everything again. anvil (with its Lua) is not in the repo and not linted.
+`--only asan` picks single steps. For ASan with game data set `SILVER_TEST_MEM_MB=3072` and add `--full`. `.githooks/pre-push` runs the check after the progress and gallery checks. Until the one-time format commit is listed in `.git-blame-ignore-revs` it skips `format` (every file would fail) and only runs `tidy`, `asan` and the anvil tag check. The GitHub workflow runs `tools/check.py --full`. After the check the hook runs `tools/sauber.py --gate` (clean-code findings per file; `.sauber-basis.json` is the baseline and may only shrink, new files start at zero; `uv run --no-project python -I tools/sauber.py` lists what to fix, `--update` lowers the baseline). A tree that passed is remembered in `.local/check-passed.txt`, so the second push address does not run everything again. anvil (with its Lua) is not in the repo and not linted.
 
 Never commit game files, executables from the original game or memory dumps.

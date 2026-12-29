@@ -1,7 +1,7 @@
 # Lint für den eigenen C++-Code (HANDBUCH.md Abschnitt 26). Vorlage: re-playbook/templates/.clang-tidy.
 # Abgewählt, weil Fehlalarm oder Rauschen: valist (meldet korrektes va_start mit den MSVC-Headern),
 # dynamic-static-initializers (funktionslokale statics in Headern), exception-escape (main).
-# Nur Prüfungen, die Fehler finden, kein Stil. Jeder Fund bricht ab. tools/check.ps1 prüft die geänderten Dateien.
+# Nur Prüfungen, die Fehler finden, kein Stil. Jeder Fund bricht ab. tools/check.py prüft die geänderten Dateien.
 Checks: >
   -*,
   bugprone-*,
@@ -19,7 +19,7 @@ Checks: >
   -performance-inefficient-string-concatenation,
   -clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling
 WarningsAsErrors: '*'
-# Die Ordnerliste muss zum Projekt passen, wie $Folders in tools/check.ps1.
+# Die Ordnerliste muss zum Projekt passen, wie FOLDERS in tools/check.py.
 HeaderFilterRegex: '[\\/](engine|app|launcher|setup|tests)[\\/]'
 # Fremdcode (anvil, FetchContent unter .local/build-check/_deps, darin third_party/lua): Funde in seinen Headern nicht
 # melden (HANDBUCH.md Abschnitt 36).

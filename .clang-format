@@ -1,5 +1,5 @@
 # Formatierung für allen C++-Code (HANDBUCH.md Abschnitt 26). Vorlage: re-playbook/templates/.clang-format (aus re-evermore).
-# Immer mit clang-format aus Visual Studio 2022 (19.x), nie mit einer Fassung aus dem PATH: pwsh -File tools/check.ps1 [-Fix]
+# Immer mit clang-format aus Visual Studio 2022 (19.x), nie mit einer Fassung aus dem PATH: uv run --no-project python -I tools/check.py [--fix]
 BasedOnStyle: Google
 IndentWidth: 4
 AccessModifierOffset: -4

@@ -27,7 +27,7 @@ GOG-Fassung 1.23 deutsch (Build 22789), installiert (Pfad in `.local/machine.jso
 
 ## Technik
 
-- C++17, CMake, Visual Studio 2022 mit Toolset v141_xp, Win32, statische Runtime, Windows SDK 7.1A, Mindestversion 5.01. Bauen: `pwsh -File tools/build.ps1` (baut und testet gegen `game_dir`).
+- C++17, CMake, Visual Studio 2022 mit Toolset v141_xp, Win32, statische Runtime, Windows SDK 7.1A, Mindestversion 5.01. Bauen: `uv run --no-project python -I tools/build.py` (baut und testet gegen `game_dir`).
 - Grafik: Software-Renderer in 32 Bit (`gfx/surface`, `gfx/rasterizer`), Ausgabe per GDI `StretchDIBits`. Begründung: die Räume sind vorgerenderte 8-Bit-Hintergründe mit eigener Palette, das läuft auf jedem XP ohne Geräteverlust. Für die Figuren reicht der eigene Rasterer (wenige hundert Flächen je Figur), Direct3D 9 ist nicht nötig.
 - Ton: eigener Mischer über DirectSound (`dsound.dll`, auf XP SP3 vorhanden), IMA-ADPCM selbst dekodiert.
 - Filme: eigener Smacker-Dekoder; für die 4 AVI (Indeo 3.2) nimmt die Engine seit dem 22.12.2026 die Theora-Dateien, die GOG daneben legt (libtheora), sonst die einmalig mit ffmpeg gewandelte Fassung (`docs/module-video.md`).

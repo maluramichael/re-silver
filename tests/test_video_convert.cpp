@@ -1,4 +1,4 @@
-// Gewandelte Filme (tools/convert-videos.ps1): JPEG-Dekoder an selbst gebauten Bildern, AVI-Leser und Bild/Ton
+// Gewandelte Filme (tools/convert_videos.py): JPEG-Dekoder an selbst gebauten Bildern, AVI-Leser und Bild/Ton
 // der gewandelten Fassungen gegen die Originale, Tonbrücke zum Mischer ohne Gerät. Belege: docs/module-video.md.
 // Läuft ohne ffmpeg; fehlen die gewandelten Dateien, werden die Fälle dazu mit Hinweis übersprungen.
 #include <algorithm>
@@ -366,7 +366,7 @@ SILVER_TEST(video_convert_files) {
         const std::string rel = std::string("intro/") + f.name + ".avi";
         const std::string conv = converted_video_path(data, rel);
         if (!file_exists(conv)) {
-            std::printf("     übersprungen: %s fehlt (tools/convert-videos.ps1 nicht gelaufen)\n", conv.c_str());
+            std::printf("     übersprungen: %s fehlt (tools/convert_videos.py nicht gelaufen)\n", conv.c_str());
             continue;
         }
         try {

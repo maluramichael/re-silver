@@ -7,10 +7,10 @@ Not needed to play. How the code is put together: [architecture.md](architecture
 Build on Windows 10 or 11 (not on XP itself) with Visual Studio 2022, the v141 toolset and "C++ Windows XP Support for VS 2017 (v141)".
 
 ```
-pwsh -File tools/build.ps1 -Game "<path to installed Silver>"
+uv run --no-project python -I tools/build.py --game "<path to installed Silver>"
 ```
 
-This builds `silver.exe`, the launcher, the setup and `silver_test.exe` into `.local/bin` and runs the tests against the game data. Without `-Game` it takes `game_dir` from `.local/machine.json` (copy `tools/machine.example.json`). No game files are part of this repository.
+This builds `silver.exe`, the launcher, the setup and `silver_test.exe` into `.local/bin` and runs the tests against the game data. Without `--game` it takes `game_dir` from `.local/machine.json` (copy `tools/machine.example.json`). No game files are part of this repository.
 
 ```
 uv run --no-project python -I tools/slice.py --game "<path to installed Silver>"
@@ -31,7 +31,7 @@ See [macos.md](macos.md) (German).
 
 | Command | What it does |
 |---|---|
-| `pwsh -File tools/check.ps1` | format, lint of changed files, tests with AddressSanitizer (`sh tools/check.sh` on macOS and Linux) |
+| `uv run --no-project python -I tools/check.py` | format, lint of changed files, tests with AddressSanitizer (`sh tools/check.sh` on macOS and Linux) |
 | `uv run --no-project python -I tools/sauber.py --gate` | no file gets worse than the code rules allow |
 | `uv run --no-project python -I tools/progress.py --run` | full test run, then progress chart and the status block of the README |
 | `uv run --no-project --with pillow python -I tools/shots.py` | takes the gallery pictures of the README again (needs a build with tests) |
@@ -49,7 +49,7 @@ Never start a built program directly from a script: `tools/hidden.py` starts it 
 uv run --no-project python -I tools/hidden.py --timeout 60 .local/bin/silver.exe -data "<game folder>" -room gno/boilarea -shot E:\room.bmp -shot-at 2 -quit 4
 ```
 
-To play a build by hand: `pwsh -File tools/try.ps1`.
+To play a build by hand: `uv run --no-project python -I tools/try.py`.
 
 `-room` shows the decoded room data: Page Up and Down step through all rooms, arrow keys scroll, `-overlay` draws the geometry (Tab cycles it). Other views: `-model chars/david/david.chr -anim chars/anims/run.anm`, `-raw levels/menu.raw`, `-sprite sprites/mouse.spr`. Options: `-scale 2`, `-shot out.bmp -shot-at 1 -quit 2`.
 

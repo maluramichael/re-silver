@@ -1,4 +1,4 @@
-# Frisch Gebautes direkt anspielen: tools/try.ps1. Eine Zeile je Stelle, Neues Merkmal gebaut: hier eine Zeile dazu.
+# Frisch Gebautes direkt anspielen: tools/try.py. Eine Zeile je Stelle, Neues Merkmal gebaut: hier eine Zeile dazu.
 # name|Beschreibung|Schalter von silver.exe (ohne -data)
 start|Neues Spiel von vorn, ohne Menü|-game
 haus|Davids Haus im Vorspiel|-game verdante/davhouse

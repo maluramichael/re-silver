@@ -1,6 +1,6 @@
 # Befund beim Aufräumen (re-playbook/code/06-aufraeumen.md). Kein Gate: zeigt Kandidaten, bricht nichts ab.
 # Ergänzt .clang-tidy (Fehler) um Lesbarkeit, Modernisierung und Core Guidelines. Aufruf aus dem Projekt, nach einem
-# Lauf von tools/check.ps1 -Only tidy (legt die compile_commands.json an):
+# Lauf von tools/check.py --only tidy (legt die compile_commands.json an):
 #   & "<VS>\VC\Tools\Llvm\x64\bin\clang-tidy.exe" --config-file=<playbook>/templates/.clang-tidy-befund `
 #       -p .local/build-check/asan --quiet --extra-arg=-m32 --extra-arg=-Wno-error engine/scene/player.cpp
 # -m32 bei x86-Zielen, -m64 bei x64. -Wno-error, weil /WX sonst Compiler-Warnungen (unbenutzte Konstanten) zu Fehlern

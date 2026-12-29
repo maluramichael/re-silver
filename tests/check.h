@@ -7,7 +7,7 @@
 //   silver_test.exe <spielverzeichnis> [filter]
 // Ohne Filter entsteht test-results.json neben der Exe (Grundlage von tools/progress.py). Der Lauf begrenzt seinen
 // Speicher (SILVER_TEST_MEM_MB, Vorgabe 4096, 0 aus) und läuft im Hintergrundmodus. Im Leck-Build von
-// tools/check.ps1 läuft jeder Fall zweimal, Fälle müssen also wiederholbar sein.
+// tools/check.py läuft jeder Fall zweimal, Fälle müssen also wiederholbar sein.
 #include "re/test.h"
 
 #define SILVER_TEST RE_TEST

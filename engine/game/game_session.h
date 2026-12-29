@@ -164,7 +164,7 @@ public:
         MovieSink* movie = nullptr;  // Filme und Spielende aus Skripten (game/story.h)
     };
 
-    // Zwei Konstruktoren statt `Sinks sinks = Sinks()`: das Standardargument lehnt clang ab (tools/check.ps1, tidy).
+    // Zwei Konstruktoren statt `Sinks sinks = Sinks()`: das Standardargument lehnt clang ab (tools/check.py, tidy).
     GameSession(const GameData& data) : GameSession(data, Sinks()) {}
     GameSession(const GameData& data, Sinks sinks);
     ~GameSession();

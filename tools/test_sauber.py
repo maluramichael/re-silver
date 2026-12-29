@@ -19,7 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sauber  # noqa: E402
 
-CHECK_PS1 = '$Arch = "x64"\n$Folders = "engine|tests"\n$Extensions = "c|cpp|h"\n'
+CHECK_PY = 'ARCH = "x64"\nFOLDERS = "engine|tests"\nEXTENSIONS = "c|cpp|h"\n'
 
 CLEAN = """\
 #pragma once
@@ -64,7 +64,7 @@ class SauberTest(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.repo = Path(self.tmp.name)
-        self.write("tools/check.ps1", CHECK_PS1)
+        self.write("tools/check.py", CHECK_PY)
         self.write("engine/game/door.h", CLEAN)
         self.write("engine/game/dirty.h", DIRTY)
         self.write("engine/core/other.cpp", OTHER)

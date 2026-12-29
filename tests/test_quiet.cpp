@@ -56,15 +56,14 @@ Rule starter_rule() {
         {{"tools/hidden.py", "", "der Helfer"},
          {"tools/shots.py", "tools/hidden.py", "der Helfer"},
          {"tools/shots.py", "\"git\"", "git, kein Spiel"},
-         {"tools/try.ps1", "Start-Process -FilePath $exe", "Anspielen von Hand, mit Absicht sichtbar"},
          {".github/workflows/build.yml", "Start-Process -FilePath cmd.exe", "vs_installer, kein Spiel"},
          {".github/workflows/build.yml", "vswhere.exe", "Visual Studio suchen"},
-         {"tools/build.ps1", "check-names.ps1", "Skript"},
-         {"tools/build.ps1", "silver_test.exe", "Testprogramm, schützt sich selbst"},
-         {"tools/build-setup.ps1", "build.ps1", "Skript"},
-         {"tools/build-setup.ps1", "$TestExe", "Testprogramm"},
-         {"tools/convert-videos.ps1", "& $Ffmpeg", "ffmpeg"},
-         {"tools/convert-videos.ps1", "& $ffprobe", "ffprobe"}}};
+         {"tools/try.py", "subprocess.Popen(", "Anspielen von Hand, mit Absicht sichtbar"},
+         {"tools/build.py", "silver_test.exe", "Testprogramm, schützt sich selbst"},
+         {"tools/test_tools.py", "\"git\"", "git, kein Spiel"},
+         {"tools/test_tools.py", "sys.executable", "Python, hält eine Sperre"},
+         {"tools/desktop_link.py", "\"powershell\"", "schreibt die Verknüpfung"},
+         {"tools/convert_videos.py", "subprocess.run(command", "ffmpeg und ffprobe"}}};
 }
 
 // Dateien in tools/ und tests/, die eines der Programme nennen.

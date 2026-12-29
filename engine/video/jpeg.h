@@ -6,7 +6,7 @@
 
 namespace silver {
 
-// Baseline-JPEG-Dekoder für die gewandelten Filme (Motion-JPEG in AVI, tools/convert-videos.ps1,
+// Baseline-JPEG-Dekoder für die gewandelten Filme (Motion-JPEG in AVI, tools/convert_videos.py,
 // docs/module-video.md). Nach der öffentlichen Norm ITU-T T.81 / ISO/IEC 10918-1 (1992) eigenständig geschrieben:
 // Marker und Segmente (Anhang B), Huffman-Tabellen und Dekodierung (Anhang C und F.2.2), Zickzack-Folge
 // (Abbildung A.6, hier aus der Diagonalregel erzeugt), inverse DCT (Formel A.3.3, hier als getrennte 1-D-Rechnung

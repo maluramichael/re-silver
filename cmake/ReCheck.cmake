@@ -1,12 +1,12 @@
-# Prüf-Builds für tools/check.ps1 (HANDBUCH.md Abschnitt 26). Vorlage: re-playbook/templates/cmake/ReCheck.cmake.
+# Prüf-Builds für tools/check.py (HANDBUCH.md Abschnitt 26). Vorlage: re-playbook/templates/cmake/ReCheck.cmake.
 # Einbinden nach project() und NACH den eigenen Compiler-Einstellungen, vor add_subdirectory:
 #   include(cmake/ReCheck.cmake)
 # Der Wächter auf das Toolset (v141_xp, 32 Bit; Abschnitt 1) muss die Prüf-Builds durchlassen:
 #   if(NOT RE_CHECK AND NOT ...) message(FATAL_ERROR ...)
-# RE_CHECK steht beim ersten Lauf schon im Cache, weil check.ps1 es mit -D übergibt.
+# RE_CHECK steht beim ersten Lauf schon im Cache, weil check.py es mit -D übergibt.
 # Ninja bettet eine als Quelle gelistete .manifest, die auch in der .rc steht, doppelt ein (CVT1100):
 #   set_source_files_properties(x.manifest PROPERTIES HEADER_FILE_ONLY ON)
-set(RE_CHECK "" CACHE STRING "leer (normaler Build), asan oder leak; nur über tools/check.ps1")
+set(RE_CHECK "" CACHE STRING "leer (normaler Build), asan oder leak; nur über tools/check.py")
 if(RE_CHECK)
   set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
   # Alle Exes nebeneinander: Tests suchen Launcher neben sich und Repo-Dateien relativ zur Exe.
