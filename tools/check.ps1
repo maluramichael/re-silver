@@ -219,7 +219,7 @@ foreach ($step in $steps) {
 			$files = $sources
 			if (-not $All) {
 				$from = $null
-				foreach ($ref in $(if ($Base) { $Base } else { "@{push}", "origin/master" })) {
+				foreach ($ref in $(if ($Base) { $Base } else { "origin/master", "@{push}" })) {
 					$from = git merge-base HEAD $ref 2>$null
 					if ($from) { break }
 				}

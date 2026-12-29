@@ -326,7 +326,7 @@ def git_lines(repo: Path, *args: str) -> list[str]:
 
 
 def changed_files(repo: Path, base: str) -> set[str] | None:
-    for ref in [base] if base else ["@{push}", "origin/master"]:
+    for ref in [base] if base else ["origin/master", "@{push}"]:
         if merge_base := git_lines(repo, "merge-base", "HEAD", ref):
             changed = git_lines(repo, "diff", "--name-only", "--diff-filter=ACMR", merge_base[0])
             return set(changed + git_lines(repo, "ls-files", "--others", "--exclude-standard"))

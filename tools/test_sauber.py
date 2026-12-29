@@ -190,6 +190,25 @@ class SauberTest(unittest.TestCase):
         finally:
             sauber.tidy_checks, sauber.WINDOWS = old
 
+    def test_a_rebased_card_branch_has_only_its_own_file_changed(self) -> None:
+        def commit(file: str) -> None:
+            self.write(file, f"// {file}\n")
+            git(self.repo, "add", ".")
+            git(self.repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", file)
+
+        commit("engine/core/start.cpp")
+        git(self.repo, "checkout", "-q", "-b", "karte/1")
+        git(self.repo, "update-ref", "refs/remotes/origin/karte/1", "HEAD")  # pushed, then master moves on
+        for option, value in (("remote.origin.url", "unused"), ("branch.karte/1.remote", "origin"),
+                              ("remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*"),
+                              ("branch.karte/1.merge", "refs/heads/karte/1")):
+            git(self.repo, "config", option, value)
+        commit("engine/core/from_master.cpp")
+        git(self.repo, "update-ref", "refs/remotes/origin/master", "HEAD")
+        commit("engine/core/own.cpp")
+        git(self.repo, "rev-parse", "@{push}")
+        self.assertEqual({"engine/core/own.cpp"}, sauber.changed_files(self.repo, ""))
+
     def test_befund_list_is_found_from_a_linked_worktree(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()

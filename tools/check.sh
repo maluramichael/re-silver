@@ -74,9 +74,10 @@ if ! { cmake -S . -B "$BUILD" -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_EXPORT_C
   fail "build failed, whole output in $log"
 fi
 
-# The files changed since the last push, like check.ps1: pure format commits (.git-blame-ignore-revs) do not count.
+# The files changed since origin/master, like check.ps1. Not since @{push}: that is the card's branch, after a rebase far behind.
+# Pure format commits (.git-blame-ignore-revs) do not count.
 changed_files() {
-  from=$(git merge-base HEAD '@{push}' 2>/dev/null) || from=$(git merge-base HEAD origin/master 2>/dev/null) || from=""
+  from=$(git merge-base HEAD origin/master 2>/dev/null) || from=$(git merge-base HEAD '@{push}' 2>/dev/null) || from=""
   if [ $all = 1 ] || [ -z "$from" ]; then printf '%s\n' "$sources"; return; fi
   for commit in $(git rev-list "$from..HEAD"); do
     if [ -f .git-blame-ignore-revs ] && grep -q "^$commit" .git-blame-ignore-revs; then continue; fi
