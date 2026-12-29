@@ -4,6 +4,7 @@
 #include <stdexcept>
 
 #include "gfx/surface.h"
+#include "ui/speaker_portraits.h"
 
 namespace silver::ui {
 
@@ -53,22 +54,6 @@ std::vector<std::string> dialog_events(const Dialog& d) {
 
 DialogPanel::DialogPanel(const UiAssets& assets)
     : assets_(assets), hint_font_(assets.sprites("systfont"), Font::Charset::Direct, 1, 12) {
-    // Porträts in bigports.spr nach Ansicht der Bilder gewählt (vermutet, docs/module-oberflaeche.md). Weder
-    // charstat.sct (Felder, handle_names_p) noch die Kürzelliste nennen eine Bildnummer; die Zuordnung des Originals
-    // ist offen. DAVID 1: blonder Held wie auf der Packung. GRANDAD 14: graues Haar, grauer Bart wie das Modell
-    // chars/grandad. JENNIFER 6: die einzige junge Frau mit dunklem Haar (Modell chars/jennifer: dunkelbraun).
-    set_portrait("DAVID", 1);
-    set_portrait("GRANDAD", 14);
-    set_portrait("JENNIFER", 6);
-}
-
-void DialogPanel::set_portrait(const std::string& speaker, int frame) {
-    for (auto& p : portraits_)
-        if (p.first == speaker) {
-            p.second = frame;
-            return;
-        }
-    portraits_.emplace_back(speaker, frame);
 }
 
 void DialogPanel::start(DialogScript script) {
@@ -222,13 +207,13 @@ void DialogPanel::draw(Surface& s, Subtitles subtitles) const {
         }
         return;
     }
-    int portrait = -1;
-    for (const auto& p : portraits_)
-        if (equals_nocase(p.first, st.speaker)) portrait = p.second;
+    const int portrait = speaker_portrait(st.speaker);
     const SpriteSet& ports = assets_.sprites("bigports");
     if (portrait > 0 && ports.valid(portrait)) {
         ports.draw(s, pal, portrait, kPortraitX, kPortraitY);
         ports.draw(s, pal, 0, kPortraitX, kPortraitY);  // Rahmen (Bild 0, 52x80)
+    }
+    if (!st.speaker.empty()) {
         const std::string name = display_name(st.speaker);
         const Font& small = assets_.font("smalfont");  // Pixel-Versalien wie im Original
         const int w = small.text_width(name);

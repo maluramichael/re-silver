@@ -76,8 +76,6 @@ public:
     size_t page_count() const { return pages_.size(); }
     const TextPage& current_page() const;
     bool asking() const { return asking_; }
-    // Porträt in bigports.spr je Sprecher. Vorbelegt mit den bekannten (Konstruktor); weitere kann die Logik setzen.
-    void set_portrait(const std::string& speaker, int frame);
 
     static constexpr Rect kBox{20, 340, 600, 128};
     static constexpr Rect kText{36, 352, 568, 104};
@@ -119,7 +117,6 @@ private:
     std::vector<TextPage> pages_;
     bool asking_ = false;
     bool pending_action_ = false;
-    std::vector<std::pair<std::string, int>> portraits_;
 };
 
 }  // namespace silver::ui

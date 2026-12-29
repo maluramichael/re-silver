@@ -18,6 +18,7 @@
 #include "ui/hud.h"
 #include "ui/main_menu.h"
 #include "ui/pie_menu.h"
+#include "ui/speaker_portraits.h"
 #include "ui/sprite_anim.h"
 #include "ui/ui_assets.h"
 #include "ui/widgets.h"
@@ -635,9 +636,8 @@ SILVER_TEST_DATA(ui_dialog_speaker_names) {
           "Sprechernamen aus global.eng, sonst der Name der ENG");
 }
 
-// #3364: Opa und Jennifer haben im Dialog ein Porträt (Zuordnung nach Ansicht, vermutet; DialogPanel vorbelegt).
-// Die Sprechernamen müssen so in den Dialogdaten stehen, und das Porträtfeld muss sich gegenüber einem Sprecher
-// ohne Bild ändern.
+// Jeder Sprecher der Dialogdaten hat ein Porträt aus der Tabelle des Originals (ui/speaker_portraits), und das
+// Porträtfeld ändert sich gegenüber einem Sprecher ohne Bild.
 SILVER_TEST_DATA(ui_dialog_portraits) {
     const GameData data(game_dir);
     UiAssets assets(data);
@@ -654,7 +654,31 @@ SILVER_TEST_DATA(ui_dialog_portraits) {
         p.draw(s);
         return s;
     };
+    check(speaker_portrait("VILLAGER2") == 20 && speaker_portrait("david") == 1 && speaker_portrait("FRAME") == -1 &&
+              speaker_portrait("NIEMAND") == -1 && speaker_portrait("") == -1,
+          "Suche: Ziffer am Ende fällt weg, erster Treffer, der Rahmen ist kein Porträt");
+    std::set<std::string> speakers;
+    for (const EngFile& e : all_eng(data))
+        for (const DialogReply& r : e.dialog.replies) speakers.insert(r.character);
+    const std::set<std::string> gaps = {"SILV_ORB"};  // steht nicht in der Tabelle des Originals
+    const SpriteSet& ports = assets.sprites("bigports");
+    std::string missing;
+    int with_portrait = 0;
+    for (const std::string& speaker : speakers) {
+        const int frame = speaker_portrait(speaker);
+        if (frame > 0 && ports.valid(frame))
+            ++with_portrait;
+        else if (!gaps.count(speaker))
+            missing += " " + speaker;
+    }
+    check(missing.empty(), std::to_string(speakers.size()) + " Sprecher, " + std::to_string(with_portrait) +
+                               " mit Porträt, ohne:" + missing);
     const Surface none = draw_line("NIEMAND");
+    const Surface nobody = draw_line("");
+    int name_only = 0;
+    for (int y = 0; y < 100; ++y)
+        for (int x = 570; x < 640; ++x) name_only += none.pixels()[y * 640 + x] != nobody.pixels()[y * 640 + x];
+    check(name_only > 0, "Sprecher ohne Porträt: der Name steht trotzdem da");
     for (const char* who : {"DAVID", "GRANDAD", "JENNIFER"}) {
         size_t lines = 0;
         for (const EngFile& e : all_eng(data))
