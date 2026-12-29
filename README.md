@@ -18,6 +18,13 @@ Bring your own copy of the game, the engine does the rest.
 
 </div>
 
+> [!WARNING]
+> **Brand new and barely tested.** We are pushing hard to get this playable, so expect bugs, crashes and things that feel wrong.
+>
+> **How far can you play?** Probably from a new game to the credits. An automated run gets there (with a little healing help), but nobody has played it through by hand yet.
+>
+> **We need testers and helpers.** [Play a bit and tell us what breaks](docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-silver).
+
 ## Testers wanted
 
 Do you remember how Silver played? Play a region next to the original and tell us what is off: the sword fighting, speeds, health and damage, enemies, magic, or the texts and speech in your language. You need your copy of the game, no code. [How to help with testing](docs/testing.md)
@@ -38,10 +45,10 @@ Do you remember how Silver played? Play a region next to the original and tell u
 ![Progress](docs/progress.svg)
 <!-- status:end -->
 
-The numbers count test cases, not how close the game feels to the original.
+The numbers count features with a passing test, not how close the game feels to the original.
 
-- An automated run plays from a new game to the credits with player commands only: no room jumps, no items handed out. Since melee damage follows the original it needs one aid: a hero below a third of their health with nothing to eat gets healed ([details](docs/durchspielen.md), German).
-- Nobody has played it through by hand yet. Combat and some script functions still differ from the original.
+- The automated run uses player commands only: no room jumps, no items handed out. Since melee damage follows the original it needs one aid: a hero below a third of their health with nothing to eat gets healed ([details](docs/durchspielen.md), German).
+- Combat and some script functions still differ from the original.
 - Not tried on XP hardware: every build is only checked statically for XP.
 - On wide screens the interface stays in the 4:3 area in the middle.
 

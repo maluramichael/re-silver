@@ -1,3 +1,10 @@
+> [!WARNING]
+> **Brand new and barely tested.** We are pushing hard to get this playable, so expect bugs, crashes and things that feel wrong.
+>
+> **How far can you play?** Probably from a new game to the credits. An automated run gets there (with a little healing help), but nobody has played it through by hand yet.
+>
+> **We need testers and helpers.** [Play a bit and tell us what breaks](https://github.com/maluramichael/re-silver/blob/master/docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-silver).
+
 re-silver is a new engine for Silver (1999). Test build. No compiler needed, but you need your own copy of Silver.
 
 With this release re-silver has a new launcher: a game box with Play on the front, the same design as the launchers of our other rebuilds.
