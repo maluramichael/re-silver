@@ -7,7 +7,7 @@ The automated run knows that the game can be finished. It does not know whether 
 ## How it works
 
 1. Install the [latest release](https://github.com/maluramichael/re-silver/releases/latest) and point it to your game ([manual](manual.md)).
-2. Pick a region from the table. Play from a new game or from one of your re-silver saves. To jump straight there, tick "Cheats: teleporter for testers" in the launcher, press F10 in the game and use the tab Teleporter ([manual](manual.md#teleporter-for-testers)). A jumped-to David has no level ups, so fights late in the game are not fair that way, even with "Everything": compare the look, the movement and the enemies.
+2. Pick a region from the table. Play from a new game or from one of your re-silver saves. The teleporter comes with the release after 0.15.0, so with 0.15.0 these are your two ways. With a newer release you can jump straight there: tick "Cheats: teleporter for testers" in the launcher, press F10 in the game and use the tab Teleporter ([manual](manual.md#teleporter-for-testers)). A jumped-to David has no level ups, so fights late in the game are not fair that way, even with "Everything": compare the look, the movement and the enemies.
 3. Play it next to the original: the real game if you can run it, otherwise the video.
 4. [Open an issue](https://github.com/maluramichael/re-silver/issues/new/choose) and tell us what differs. "Everything felt right" is a useful report too.
 
