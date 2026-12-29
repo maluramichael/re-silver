@@ -177,7 +177,8 @@ bool Window::present_direct3d(const Surface& s, const re::perf::Image* overlay) 
     }
     if (!d3d_) return false;
     const ViewRect r = fit_view(s.width(), s.height(), width_, height_, integer_);
-    presented_ = d3d_->present(s, r, SIZE{width_, height_}, smooth_, overlay);
+    d3d_->set_overlay(overlay);
+    presented_ = d3d_->present(s, r, SIZE{width_, height_}, smooth_);
     if (presented_ || !d3d_->failed()) return true;  // Bildschirm gesperrt, Gerät verloren: nächstes Bild
     d3d_note_ = "Direct3D 9: " + d3d_->error();
     d3d_.reset();
@@ -198,9 +199,9 @@ void Window::present(const Surface& s) {
 namespace {
 
 // The panel of the performance display, composed off screen (the picture under it, then the panel) and copied in one
-// go: the window never shows the place without the panel, so it does not flicker.
-void present_panel(HDC dc, int dst_w, int dst_h, const Surface& s, bool integer, bool blur,
-                   std::vector<uint32_t>& scratch, const re::perf::Image& panel) {
+// go: the window never shows the place without the panel, so it does not flicker. picture draws the window into a DC.
+template <class Picture>
+void present_panel(HDC dc, const re::perf::Image& panel, const Picture& picture) {
     const int w = panel.width * panel.scale, h = panel.height * panel.scale;
     BITMAPINFO bi = {};
     bi.bmiHeader = {sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB};
@@ -210,7 +211,7 @@ void present_panel(HDC dc, int dst_w, int dst_h, const Surface& s, bool integer,
     if (mem && bmp) {
         HGDIOBJ old = SelectObject(mem, bmp);
         SetViewportOrgEx(mem, -panel.x, -panel.y, nullptr);
-        present_surface(mem, dst_w, dst_h, s, integer, blur, scratch);
+        picture(mem);
         GdiFlush();
         re::perf::Image at_origin = panel;
         at_origin.x = at_origin.y = 0;
@@ -228,7 +229,7 @@ void present_panel(HDC dc, int dst_w, int dst_h, const Surface& s, bool integer,
 void present_surface(HDC dc, int dst_w, int dst_h, const Surface& s, bool integer, bool blur,
                      std::vector<uint32_t>& scratch, const re::perf::Image* overlay) {
     if (overlay) {
-        present_panel(dc, dst_w, dst_h, s, integer, blur, scratch, *overlay);
+        present_panel(dc, *overlay, [&](HDC to) { present_surface(to, dst_w, dst_h, s, integer, blur, scratch); });
         SaveDC(dc);
         ExcludeClipRect(dc, overlay->x, overlay->y, overlay->x + overlay->width * overlay->scale,
                         overlay->y + overlay->height * overlay->scale);

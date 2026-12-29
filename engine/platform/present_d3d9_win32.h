@@ -30,9 +30,9 @@ public:
     // Zeigt s in r (aus fit_view, darf über den Rand ragen) im Fenster der Größe client, Rest schwarz.
     // smooth: bilinear, sonst Punkt (Pixel bleiben Pixel). false: nichts gezeigt, entweder gerade nicht möglich
     // (minimiert, Bildschirm gesperrt, Gerät verloren, dann weiter versuchen) oder dauerhaft (failed()).
-    // overlay: the performance display, drawn over the picture (nullptr: none).
-    bool present(const Surface& s, const ViewRect& r, const SIZE& client, bool smooth,
-                 const re::perf::Image* overlay = nullptr);
+    bool present(const Surface& s, const ViewRect& r, const SIZE& client, bool smooth);
+    // The performance display the next present draws over the picture (nullptr: none).
+    void set_overlay(const re::perf::Image* overlay);
     // Inhalt der Zeichenfläche nach dem letzten present (Größe des Fensters), für Tests.
     bool read_back(Surface& out);
 

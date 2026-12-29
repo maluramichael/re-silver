@@ -19,6 +19,9 @@ using silver::test::check;
 
 namespace {
 
+constexpr bool kPlays = false, kTakesPictures = true;  // performance_display_allowed
+constexpr bool kCtrl = true;                           // Display::key
+
 // Two seconds at 60 frames per second on a made-up clock.
 void run_frames(re::perf::Display& perf) {
     for (int i = 0; i <= 120; ++i) perf.frame(i / 60.0);
@@ -41,20 +44,20 @@ SILVER_TEST(performance_display_settings) {
 
 SILVER_TEST(performance_display_runs) {
     const MenuRun watched;
-    check(performance_display_allowed(watched, false), "a run somebody plays");
-    check(!performance_display_allowed(watched, true), "not in a run that writes pictures (-shot)");
+    check(performance_display_allowed(watched, kPlays), "a run somebody plays");
+    check(!performance_display_allowed(watched, kTakesPictures), "not in a run that writes pictures (-shot)");
     MenuRun background, autopilot, bot, scripted, headless;
     background.background = true, autopilot.autopilot = true, bot.combat_bot = true;
     scripted.scripted = true, headless.headless = true;
     for (const MenuRun& run : {background, autopilot, bot, scripted, headless})
-        check(!performance_display_allowed(run, false), "not in test, autopilot, recording and headless runs");
+        check(!performance_display_allowed(run, kPlays), "not in test, autopilot, recording and headless runs");
 
     re::perf::Display perf;
     perf.set_level(re::perf::Level::Detailed);
     perf.set_allowed(false);
     run_frames(perf);
     check(perf.image(640, 480) == nullptr, "not allowed: nothing to draw");
-    check(!perf.key(re::perf::kKey, true) && perf.level() == re::perf::Level::Detailed,
+    check(!perf.key(re::perf::kKey, kCtrl) && perf.level() == re::perf::Level::Detailed,
           "not allowed: Ctrl+F11 stays with the game");
 }
 
@@ -75,6 +78,8 @@ SILVER_TEST(performance_display_menu_keeps_key_change) {
 #ifdef _WIN32
 namespace {
 
+constexpr bool kWholeSteps = true, kBlurredBorders = true;
+
 // present_surface into a memory picture of the window's size.
 Surface gdi_window(const Surface& src, int w, int h, const re::perf::Image* overlay) {
     Surface out(w, h);
@@ -86,7 +91,7 @@ Surface gdi_window(const Surface& src, int w, int h, const re::perf::Image* over
     if (mem && bmp) {
         HGDIOBJ old = SelectObject(mem, bmp);
         std::vector<uint32_t> scratch;
-        present_surface(mem, w, h, src, true, true, scratch, overlay);
+        present_surface(mem, w, h, src, kWholeSteps, kBlurredBorders, scratch, overlay);
         GdiFlush();
         std::memcpy(out.pixels(), bits, static_cast<size_t>(w) * static_cast<size_t>(h) * 4);
         SelectObject(mem, old);

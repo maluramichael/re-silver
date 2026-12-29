@@ -50,6 +50,7 @@ struct D3d9Presenter::Impl {
     UINT panel_w = 0, panel_h = 0;
     int image_w = 0, image_h = 0;
     uint32_t panel_revision = 0;
+    const re::perf::Image* overlay = nullptr;
     UINT max_w = 0, max_h = 0;
     bool linear_ok = false;
     bool failed = false;
@@ -181,7 +182,7 @@ struct D3d9Presenter::Impl {
     // Die Textur als Rechteck r zeichnen (ragt es über den Rand, schneidet die Karte ab), Rest schwarz. Die halbe
     // Pixelverschiebung legt Pixelmitte auf Texelmitte: ganzzahlig vergrößert trifft jeder Pixel genau sein Quellpixel
     // (StretchRect tat das nicht: auf einer RTX 3090 wanderte das Bild bis zum rechten Rand um 3 Pixel).
-    bool draw(const ViewRect& r, bool smooth, const re::perf::Image* overlay) {
+    bool draw(const ViewRect& r, bool smooth) {
         const float x0 = static_cast<float>(r.x) - 0.5f, y0 = static_cast<float>(r.y) - 0.5f;
         const float x1 = x0 + static_cast<float>(r.w), y1 = y0 + static_cast<float>(r.h);
         const float u = static_cast<float>(src_w) / static_cast<float>(tex_w);
@@ -313,15 +314,18 @@ const std::string& D3d9Presenter::adapter() const {
     return d_->adapter;
 }
 
-bool D3d9Presenter::present(const Surface& s, const ViewRect& r, const SIZE& client, bool smooth,
-                            const re::perf::Image* overlay) {
+void D3d9Presenter::set_overlay(const re::perf::Image* overlay) {
+    d_->overlay = overlay;
+}
+
+bool D3d9Presenter::present(const Surface& s, const ViewRect& r, const SIZE& client, bool smooth) {
     Impl& d = *d_;
     const int client_w = static_cast<int>(client.cx), client_h = static_cast<int>(client.cy);
     if (d.failed || client_w <= 0 || client_h <= 0 || r.w <= 0 || r.h <= 0) return false;
     if (!d.usable() || !d.ensure_backbuffer(client_w, client_h) || !d.ensure_source(s.width(), s.height()))
         return false;
     if (!d.upload_image(s)) return false;
-    if (!d.draw(r, smooth, overlay)) return false;
+    if (!d.draw(r, smooth)) return false;
     // Present scheitert mit D3DERR_DEVICELOST, solange der Bildschirm gesperrt ist: nicht gezeigt, aber nicht kaputt.
     return d.ok(d.dev->Present(nullptr, nullptr, nullptr, nullptr), "Present");
 }
