@@ -3,7 +3,7 @@
 >
 > **How far can you play?** Probably from a new game to the credits. An automated run gets there (with a little healing help), but nobody has played it through by hand yet.
 >
-> **We need testers and helpers.** [Play a bit and tell us what breaks](https://github.com/maluramichael/re-silver/blob/master/docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-silver).
+> **Testers and helpers wanted.** Do you remember how Silver played? Play a region next to the original and tell us what is off: the sword fighting, speeds, health and damage, enemies, magic, or the texts and speech in your language. You need your copy of the game, no code. [How to help with testing](https://github.com/maluramichael/re-silver/blob/master/docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-silver).
 
 re-silver is a new engine for Silver (1999). Test build. No compiler needed, but you need your own copy of Silver.
 
@@ -61,3 +61,5 @@ Saves and settings stay in the extracted folder.
 - Save games, `silver.ini` and the log `silver.log` are in the install folder. Please attach `silver.log` when you report a problem.
 - Uninstall the setup version through Windows "Installed apps" or the "Uninstall" button in the setup. Save games are kept.
 - If the setup says your version is unknown, please open an issue with the two SHA256 values it shows. The setup log is `%TEMP%\re-silver-setup.log`.
+
+Silver is one of the classics we are rebuilding. You can find all of them on [games.devnetik.de](https://games.devnetik.de).

@@ -14,7 +14,7 @@
 The sorcerer Silver rules the Eight Islands of Jarrah, and David takes up the sword.<br>
 Bring your own copy of the game, the engine does the rest.
 
-**[Download](https://github.com/maluramichael/re-silver/releases/latest)** · [Manual](docs/manual.md) · [Help test](docs/testing.md) · [Build it](docs/building.md) · [Progress](docs/progress.md)
+**[Download](https://github.com/maluramichael/re-silver/releases/latest)** · [Manual](docs/manual.md) · [Help test](docs/testing.md) · [Build it](docs/building.md) · [Progress](docs/progress.md) · [All our games](https://games.devnetik.de)
 
 </div>
 
@@ -23,11 +23,7 @@ Bring your own copy of the game, the engine does the rest.
 >
 > **How far can you play?** Probably from a new game to the credits. An automated run gets there (with a little healing help), but nobody has played it through by hand yet.
 >
-> **We need testers and helpers.** [Play a bit and tell us what breaks](docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-silver).
-
-## Testers wanted
-
-Do you remember how Silver played? Play a region next to the original and tell us what is off: the sword fighting, speeds, health and damage, enemies, magic, or the texts and speech in your language. You need your copy of the game, no code. [How to help with testing](docs/testing.md)
+> **Testers and helpers wanted.** Do you remember how Silver played? Play a region next to the original and tell us what is off: the sword fighting, speeds, health and damage, enemies, magic, or the texts and speech in your language. You need your copy of the game, no code. [How to help with testing](docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-silver).
 
 ## What you get
 
@@ -40,17 +36,36 @@ Do you remember how Silver played? Play a region next to the original and tell u
 ## Status
 
 <!-- status:start -->
-**Features: 97 of 97 (100 %).** Formats 13/13, Scripts 8/8, Rooms 9/9, Figures 6/6, Combat 15/15, Magic 9/9, Items 7/7, Dialogue 6/6, Interface 6/6, Flow 8/8, Audio 1/1, Video 2/2, Display 4/4, Extras 3/3. As of 2026-12-22 21:34, details in [docs/progress.md](docs/progress.md).
+**97 of 97 known features tested.** As of 22 Dec 2026, details in [docs/progress.md](docs/progress.md).
 
-![Progress](docs/progress.svg)
+<p align="center">
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="docs/progress-dark.svg">
+<img src="docs/progress.svg" alt="97 of 97 known features tested" width="100%">
+</picture>
+</p>
 <!-- status:end -->
 
-The numbers count features with a passing test, not how close the game feels to the original.
+Take these numbers with a grain of salt. "Known" is our own list of what the game can do, and we have surely missed things. "Tested" means an automated test passes, not that it feels like the original. Found something that is not on the list? Tell us.
 
-- The automated run uses player commands only: no room jumps, no items handed out. Since melee damage follows the original it needs one aid: a hero below a third of their health with nothing to eat gets healed ([details](docs/durchspielen.md), German).
+The automated run uses player commands only: no room jumps, no items handed out. Since melee damage follows the original it needs one aid: a hero below a third of their health with nothing to eat gets healed ([details](docs/durchspielen.md), German).
+
+Still missing:
+
 - Combat and some script functions still differ from the original.
 - Not tried on XP hardware: every build is only checked statically for XP.
 - On wide screens the interface stays in the 4:3 area in the middle.
+
+## Your ideas wanted
+
+This is our own engine, so we can build whatever we want. Tell us what you would love to see, on [Discord](https://malura.de/go/discord?ref=re-silver) or as an [issue](https://github.com/maluramichael/re-silver/issues/new/choose). No idea is too weird.
+
+The goal: as close to the original as we can get, with cool extras you can switch on if you like, and everything open to extend. What we are aiming for:
+
+- **Mods**: change and extend the game without touching the engine.
+- **Modern systems**: today's screens, controls and hardware.
+- **Quality of life**: the small things you always missed back then.
+- **Runs everywhere**: from Windows XP up to current Windows, plus Linux and macOS.
 
 ## Screenshots
 
@@ -115,25 +130,12 @@ AI tools are welcome, for code, texts and research. The same rules hold as witho
 </tr>
 </table>
 
+## More games
+
+Silver is one of the classics we are rebuilding. You can find all of them on [games.devnetik.de](https://games.devnetik.de).
+
 ## Legal
 
 This repository contains no code from the original programs and no game files; the banner, the launcher pictures and the screenshots show artwork of the original game. Silver and its trademarks belong to their respective rights holders. This project is not affiliated with or endorsed by them.
 
 Licensed under Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). Please credit Michael Malura ([malura.de](https://malura.de)) when you use this code. Built on [anvil](https://github.com/maluramichael/anvil), Lua and libtheora; the projects read to learn the file formats are in [THIRD_PARTY.md](THIRD_PARTY.md).
-
-<details>
-<summary>More reverse engineering projects</summary>
-
-| Project | Game | What it is |
-|---|---|---|
-| [re-evermore](https://github.com/maluramichael/re-evermore) | Secret of Evermore (SNES, 1995) | A new C++ engine that converts your own ROM once and then runs on its own data. |
-| [secret-of-evermore-re](https://github.com/maluramichael/secret-of-evermore-re) | Secret of Evermore (SNES, 1995) | Reverse-engineering notes, labels and ROM extraction tools. |
-| [re-sacredgold](https://github.com/maluramichael/re-sacredgold) | Sacred Gold (2004) | A from-scratch C++ engine that reads the original game data. |
-| [re-gruntz](https://github.com/maluramichael/re-gruntz) | Gruntz (1999) | A from-scratch C++ engine that reads the original game data. |
-| [re-nfsu](https://github.com/maluramichael/re-nfsu) | Need for Speed Underground (2003) | A from-scratch C++ engine that reads the original game data. |
-| [re-stta](https://github.com/maluramichael/re-stta) | Starship Troopers: Terran Ascendancy (2000) | The game rebuilt function by function into a native executable. |
-| [stta-community-patch](https://github.com/maluramichael/stta-community-patch) | Starship Troopers: Terran Ascendancy (2000) | Unofficial patch that restores missing menu texts and fixes the mouse and the startup crash. |
-| [azeroth-survivors-re](https://github.com/maluramichael/azeroth-survivors-re) | World of Warcraft 1.12.1 | A survivors roguelite running on a from-scratch WoW 1.12.1 client engine (Rust + Bevy). |
-| [dll-proxy-generator](https://github.com/maluramichael/dll-proxy-generator) | Any Windows game | A tool that creates a proxy DLL sitting between a game and the original DLL. |
-
-</details>

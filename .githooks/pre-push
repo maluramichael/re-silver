@@ -49,7 +49,7 @@ case $(uname -s) in MINGW* | MSYS* | CYGWIN*) windows=1 ;; *) windows=0 ;; esac
 unset $(git rev-parse --local-env-vars)
 if [ -f tools/progress.py ] && grep -q -- '--record' tools/progress.py; then
   uv run --no-project python -I tools/progress.py --record < /dev/null > /dev/null 2>&1 || uv run --no-project python -I tools/progress.py < /dev/null > /dev/null
-  files="README.md docs/progress.md docs/progress.svg progress/results.json progress/verlauf.csv"
+  files="README.md docs/progress.md docs/progress.svg docs/progress-dark.svg progress/results.json progress/verlauf.csv"
   # Inhalt vergleichen, nicht den Status: mit core.autocrlf=true meldet status frisch geschriebene LF-Dateien als
   # geändert, auch wenn der Inhalt gleich ist.
   if ! git diff --quiet -- $files; then
