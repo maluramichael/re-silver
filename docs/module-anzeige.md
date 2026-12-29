@@ -1,6 +1,6 @@
 # Anzeige: Fenster, Vollbild, Skalierung, Ränder, Maus (Stand 5.12.2026)
 
-Anlass: Karte #3318. Alle Spiele-Nachbauten sollen sich bei Anzeige und Steuerung gleich verhalten. Vorbild für Regeln und Namen ist re-sacredgold (`engine/gfx/viewport.cpp`, `engine/platform/window.cpp`, `app/display.cpp`, `docs/module-ui.md`); re-silver bleibt bei GDI, weil das Spielbild ohnehin ein 640x480-Surface aus dem Software-Renderer ist.
+Anlass: Karte #3318. Alle Spiele-Nachbauten sollen sich bei Anzeige und Steuerung gleich verhalten. Vorbild für Regeln und Namen ist re-sacredgold (`engine/gfx/viewport.cpp`, `engine/platform/window.cpp`, `app/display.cpp`, `re-sacredgold/docs/module-ui.md`); re-silver bleibt bei GDI, weil das Spielbild ohnehin ein 640x480-Surface aus dem Software-Renderer ist.
 
 ## Vorher
 

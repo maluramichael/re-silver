@@ -72,35 +72,6 @@ Weitere Belege aus derselben Übung: `fn_55(Figur, 26)` ist Ausweichen ("dodge")
 
 `set_char_type` (15) setzt die Seite. Belegte Werte: 8 Feinde (burntedg, metleft), 131072 vorher friedlich (outertav, libarea1), 4 David nach dem Übungskampf, 0x04000008 Großvater und 0x04000004 David im Übungskampf, 0x00620004 Großvater danach. Deutung (vermutet): Bit 8 Feind, Bit 4 Held oder Verbündeter, 131072 neutral. Belegt (Exe `0x4bb3a0`, Karte 3500): trägt der Getroffene 0x04000000, bucht die Exe keinen Schaden, im Übungskampf verliert also niemand Lebenspunkte. Ohne Typ: Helden der Gruppe Heldenseite, Gegner mit Vorsilbe `f` Feinde, alle anderen neutral (der Großvater `hgrandad.` ist bis zum Übungskampf kein Feind).
 
-## Skriptfunktionen
-
-| Nr | Name (silver-sct) | Umsetzung | Stand |
-|---|---|---|---|
-| 13 | `char_play_attack_anim(Figur, Code, Lage, ?)` | Angriff mit diesem Code in Richtung der Lage, trifft nur Feinde | Code belegt, Rest vermutet |
-| 15 | `set_char_type(Figur, Typ)` | Seite, siehe oben | Werte belegt, Bits vermutet |
-| 19 | `func_13` | ausweichen | vermutet: davhouse zeigt es vor dem Hinweis "dodge", vivinsid an David |
-| 47 | `func_2f` | Schild 1,5 s heben | vermutet: Vorführung act1, vivinsid |
-| 55 | `func_37(Figur, Zustand)` | 3 Angriff, 6 tot, 24 Schild, 26 Ausweichen, 13 normal | 3/24/26 belegt, 6 belegt (Exe `0x49ced0` vergleicht Figurfeld + 0x14, 6 setzen nur die Todesroutinen), 13 vermutet (Anfangszustand von `create_char`) |
-| 92 | `func_5c(Figur)` | 1, wenn keine Einmal-Animation und kein Kampfzug läuft | vermutet (133 Aufrufe, wartet nach `play_char_anim` und nach Davids Übungshieb) |
-| 210 | `func_d2()` | Dialog und Textfeld wegräumen, das Eingabesystem bleibt | belegt (Exe `0x4a1510`) |
-| 30 | `char_cast_at_char(Figur, Ziel)` | die Figur wirkt ihre Kugel (Gegenstand 0 bis 7, sonst die des Gegnertyps) auf das Ziel, ohne Kosten | belegt: Auftrag an die Figur (Exe `0x451090`, Ablauf `0x47ce40`); ohne Kosten eigene Regel |
-| 101 | `get_char_state_value(Figur, 2)` | KI-Zustand eines Endgegners (nur dragade: 4, sobald der Auftritt läuft) | Lesestelle belegt (Exe `0x451850`), Wert vereinfacht |
-| 214 | `func_d6(Figur)` | Angriff beenden | vermutet: Ende des Übungskampfs, vor `char_walk_to` des Großvaters |
-| 1 | `func_1(Figur, -1)` | Figur hält still (KI aus) | vermutet: direkt nach `create_enemy` für Großvater, Fuge und Grunts; andere Werte (8192, 1, 4) offen |
-| 2 | `func_2(Figur)` | KI an, sucht im ganzen Raum | vermutet: die zwei übrigen Grunts greifen danach an |
-| 67 | `kill_char` | Tod mit Todesanimation | vermutet |
-| 72 | `freeze_enemy` | KI aus | vermutet (aftastep: Leutnants warten auf das Skript) |
-| 81, 263 | `set_char_template`, `play_char_ai_script` | KI an | vermutet: swamp7 friert die Sumpfwesen ein und weckt sie mit diesen beiden, wenn David einen Bereich betritt; die KI-Tabelle von 263 ist offen |
-| 129 | `get_num_of_enemies` | lebende Feinde | vermutet |
-| 150, 151 | `create_enemy(_through_door)` | Figur aus `chartemp.sct`, Ausrüstung, Figurnummer | belegt (oben) |
-| 174 | `get_char_item_if_equiped` | `ItemSystem` (Rucksack); nur ohne Gegenstände-Baustein aus der Kampfausrüstung | Rückfall für Sessions ohne `ItemSink` (Tests) |
-| 199 | `char_attack(src, dest)` | festes Ziel, auch ohne KI und gegen Nichtfeinde | vermutet (davhouse Übungskampf) |
-| 266 | `set_char_lvl` | `rules::stats_at_level` aus den Grundwerten der Figur (höchstens Stufe 16), Leben und Magie voll | belegt, Exe 0x48bea0 |
-| 25 | `func_19(Figur, Ziel)` | zum Ziel gehen, 120 davor stehen | vermutet: davhouse wartet danach mit `is_char_at_pos(..., 300)` |
-| 109, 223 | `func_6d`, `resume_conversation` | `DialogRunner` (`docs/module-dialoge.md`) | Beleg: `grafug` hat BREAK1, BREAK2, ..., das Skript wartet nach `start_dialog` auf 1, nach jedem `resume_conversation` auf 2, 3, 4; der Übungskampf läuft damit durch (Test) |
-
-Nicht umgesetzt: die Bereichsprüfungen `func_d1`/`func_8a` (wecken in swamp7 die Sumpfwesen; ohne sie wachen angehaltene Feinde erst auf, wenn sie getroffen werden, eigene Regel), `fn_23` (func_17, vermutet "drehe dich zu"), Fallenlassen von Gegenständen (`EnemyItem::dropped`).
-
 ## Grundwaffe und Ausrüstung
 
 Skript 0 von David, Großvater, Sekune und Vivienne ruft `fn_84(script_object, 16)`, Jug `fn_84(script_object, 20)` (belegt, Erhebung über die Übersetzungen; die Engine liest den Aufruf selbst mit einer eigenen VM und `set_trace`). Vermutet: die Waffe, die die Figur von Haus aus führt.
@@ -285,21 +256,6 @@ Belegt im Test `savegame_combat_midfight`: in gno/boilarea zwei Grunts mit KI, D
 
 Das echte Spiel (`-shell`, `app/game_shell.cpp` über `GameView` in `app/game_view.cpp`) hat jetzt dieselben Kampfteile wie `-game`: Lebensbalken über Gegnern (`draw_combat_overlay`), Schwertzeiger über Gegnern (`Hover::Kind::Enemy`), Steuerschema aus den Einstellungen (`controls=classic|modern` in silver.ini, `Settings::controls`, `docs/module-ablauf.md`; `-controls` überschreibt) mit `ClassicInput` oder `ModernInput` und passendem `MagicInput`, gehaltene Tasten (`InputFrame::key_down`) für W/A/S/D, Tod der Gruppe nach Game Over (siehe Tod), Autopilot mit `-combat-bot`.
 
-## Bildbelege
-
-Im Bilderordner der Karte (`kampf-*`, BMP und PNG), Entwicklungsrechner, 640 x 480, `-zoom` Ausschnitte vergrößert. davhouse: `silver.exe -game -mute -combat-bot -input "wait,32;shot,...;..."` (Takte wie angegeben); swamp7: `-game verdante/swamp7 -controls modern -input "...hold,s;wait,0.25;release,s;key,j;..."`.
-
-| Datei | Inhalt |
-|---|---|
-| `kampf-uebung-grossvater` | Takt 640, davhouse act2: David führt nach dem Hinweis SYSTEM "attack" den schnellen Hieb aus, der Großvater sieht zu |
-| `kampf-schlag-treffer`, `-zoom` | Takt 1134, Übungskampf: Davids Hieb trifft den Großvater (10 Schaden), Großvater in der Trefferanimation, Lebensbalken über ihm; Schwerter an Knoten 39 |
-| `kampf-gegner-greift-an`, `-zoom` | Takt 1176, der Großvater (`char_attack`) holt zum Hieb auf David aus, zwei Takte vor dem Treffer |
-| `kampf-grunts-grossvater-hilft`, `-zoom` | Takt 2640, nach Fuges Abgang: ein Grunt greift an, David und der Großvater (jetzt Verbündeter) kämpfen; Davids Balken im HUD rot |
-| `kampf-ausgang-offen-barabott` | Takt 3040: nach dem Tod beider Grunts ist Ausgang 0 offen, David ist durch ihn nach verdante/barabott gegangen |
-| `kampf-modern-swamp7`, `-treffer` | modernes Schema in verdante/swamp7: S bewegt David zu den angehaltenen Sumpfwesen, J schlägt das automatische Ziel (Schwertzeiger), das große Sumpfwesen wacht auf und wehrt sich; im zweiten Bild steht es vor David (Figuren verdecken einander, kein Abstand in der Tiefe) |
-| `kampf-gegner-sichtbar-burntedg` | verdante/burntedg: die vier Gegner aus `create_enemy` (flatnose, flatnosr), in der dritten Runde noch unsichtbar, jetzt mit Figur |
-| `integration-kampf-shell-vor-dem-angriff`, `integration-kampf-shell-grunt-faellt` | Spielablauf nach der Zusammenführung: `silver.exe -shell -no-intro -mute -combat-bot -input "wait,1;click,320,353;wait,1;click,320,353;wait,110;shot,..."`, echte Dialoge, Schwert und Schild aus dem Rucksack. Takt rund 3.660: nach Fuges Abgang (`grafug`) warten die Grunts links, David und der Großvater auf der Brücke, Lebensbalken über dem Großvater (im Übungskampf verletzt); Takt rund 3.740: ein Grunt fällt unter Davids Hieb, Lebensbalken über ihm und dem Großvater. Beide Grunts sterben in Takt 3.708 und 3.757 |
-
 ## Belegt, vermutet, offen
 
 Belegt: Angriffscodes 28 bis 31 und 16/17 mit Plätzen und Übungen; der Übungskampf läuft mit echten Dialogen bis zum Skriptende; Spielstand mitten im Kampf ergibt denselben Ausgang; `fn_55`-Zustände 3, 24, 26; `character_combat_p` + 44 (letzter Angriff) und + 60 (getroffen); Figurnummer der Gegner = charstat + id; Gegner aus `chartemp.sct` sichtbar; `fn_84` in den Heldenskripten; der Übungskampf läuft mit diesen Bausteinen bis zu seinem Skriptende und öffnet Ausgang 0; Determinismus.
@@ -332,3 +288,5 @@ Offen: Gruppe der Angriffstabelle je Waffe; Wörter 3, 7 bis 9 der Angriffssätz
 | Laufgruppen (Karte 3467) | `docs/kampf/gruppen-autopilot.md` |
 | Gegnergeneratoren (Karte 3293) | `docs/kampf/gruppen-autopilot.md` |
 | Der Autopilot im Kampf (Karte #3823) | `docs/kampf/gruppen-autopilot.md` |
+| Skriptfunktionen | `docs/kampf/skriptfunktionen.md` |
+| Bildbelege | `docs/kampf/bildbelege.md` |

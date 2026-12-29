@@ -19,9 +19,9 @@ Ausgelagert aus `docs/module-ablauf.md`.
 | `die`, `end`, `chronicler` | 1 | Gruppe besiegt, Spielende, Speichern beim Chronisten |
 | `quit` | 1 | Ende |
 
-Der Spielablauf zählte bis 06.12.2026 in Bildern zu 1/20 s. `wait,s` bleibt in Sekunden, ergibt dort jetzt aber 30 statt 20 Logiktakte; ältere Befehlszeilen im Spielablauf mit langen Wartezeiten treffen also andere Spielstellen (`docs/module-kampf.md`, Bildbelege).
+Der Spielablauf zählte bis 06.12.2026 in Bildern zu 1/20 s. `wait,s` bleibt in Sekunden, ergibt dort jetzt aber 30 statt 20 Logiktakte; ältere Befehlszeilen im Spielablauf mit langen Wartezeiten treffen also andere Spielstellen (`docs/kampf/bildbelege.md`).
 
-Auch ältere `-game -input`-Zeilen verschieben sich: `shot` dauert jetzt 1 Takt (vorher 0), `click`, `rclick` und `ctrlclick` 2 (vorher 1, ohne eigenes Loslassen), `dclick` 4 (vorher 3), `var` und `map` 1 (vorher 0). Beim Umbau fiel das an einer Probe auf: `shot,a.bmp;rclick,320,240` nahm vorher das schon offene Kreismenü auf, jetzt den Raum davor; bei gleichen Takten waren die Bilder alt und neu bytegleich. Die Aufrufe bei den Bildbelegen in `module-kampf.md`, `module-magie.md` und `module-gegenstaende.md` sind auf dem Stand von damals und treffen heute leicht andere Takte.
+Auch ältere `-game -input`-Zeilen verschieben sich: `shot` dauert jetzt 1 Takt (vorher 0), `click`, `rclick` und `ctrlclick` 2 (vorher 1, ohne eigenes Loslassen), `dclick` 4 (vorher 3), `var` und `map` 1 (vorher 0). Beim Umbau fiel das an einer Probe auf: `shot,a.bmp;rclick,320,240` nahm vorher das schon offene Kreismenü auf, jetzt den Raum davor; bei gleichen Takten waren die Bilder alt und neu bytegleich. Die Aufrufe bei den Bildbelegen in `kampf/bildbelege.md`, `module-magie.md` und `module-gegenstaende.md` sind auf dem Stand von damals und treffen heute leicht andere Takte.
 
 ## Zeitquelle (`re/timeline.h`, Karte 3469)
 
