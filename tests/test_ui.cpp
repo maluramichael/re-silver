@@ -13,6 +13,7 @@
 #include "check.h"
 #include "core/file.h"
 #include "gfx/surface.h"
+#include "ui/coop_page.h"
 #include "ui/dialog_box.h"
 #include "ui/font.h"
 #include "ui/hud.h"
@@ -513,7 +514,9 @@ SILVER_TEST_DATA(ui_menu) {
           "global.eng: Menütexte");
     std::printf("     %zu Texte in global.eng\n", t.size());
     MainMenu menu(assets);
-    check(menu.buttons().size() == 4 && menu.buttons()[0].label() == "Neues Spiel", "Hauptmenü: 4 Einträge");
+    check(
+        menu.buttons().size() == 5 && menu.buttons()[0].label() == "Neues Spiel" && menu.buttons()[2].label() == "Koop",
+        "Hauptmenü: 5 Einträge");
     const Rect r = menu.buttons()[0].rect();
     UiInput in = mouse_at(r.x + r.w / 2, r.y + r.h / 2);
     in.left_down = in.left_pressed = true;
@@ -521,7 +524,7 @@ SILVER_TEST_DATA(ui_menu) {
     in.left_down = in.left_pressed = false;
     in.left_released = true;
     check(menu.update(in).kind == MenuAction::NewGame, "Klick auf Neues Spiel liefert NewGame");
-    const Rect q = menu.buttons()[3].rect();
+    const Rect q = menu.buttons()[4].rect();
     in = mouse_at(q.x + q.w / 2, q.y + q.h / 2);
     in.left_down = in.left_pressed = true;
     menu.update(in);
@@ -533,6 +536,61 @@ SILVER_TEST_DATA(ui_menu) {
     esc.key_pressed[kKeyEscape] = true;
     menu.update(esc);
     check(menu.page() == MainMenu::Page::Main, "Esc geht zurück");
+}
+
+// Co-op page (docs/coop.md): name, figure, host and join from the main menu, open and close from the game.
+SILVER_TEST_DATA(ui_coop_page) {
+    const GameData data(game_dir);
+    const UiAssets assets(data);
+    CoopPage page(assets, {{"Cagen", 1}, {"Chiaro", 2}});
+    const auto click = [&](const Rect& r) {
+        UiInput in = mouse_at(r.x + r.w / 2, r.y + r.h / 2);
+        in.left_down = in.left_pressed = true;
+        const CoopAction pressed = page.update(in, "");
+        in.left_down = in.left_pressed = false;
+        in.left_released = true;
+        const CoopAction released = page.update(in, "");
+        return released.kind == CoopAction::None ? pressed : released;
+    };
+    const auto press = [&](const char* label) {
+        for (const Button& b : page.buttons())
+            if (b.label() == label) return click(b.rect());
+        return CoopAction{};
+    };
+    page.set_player("Silver", 0);
+    page.open(CoopPage::Mode::MainMenu, false);
+    check(press("Neues Spiel \xf6"
+                "ffnen")
+                      .kind == CoopAction::HostNewGame &&
+              press("Spielstand \xf6"
+                    "ffnen")
+                      .kind == CoopAction::HostSavedGame,
+          "main menu: host a new or a saved game");
+    check(press("Beitreten").kind == CoopAction::None, "nothing to join yet");
+    page.set_games({"Host 1/3", "Other 2/3"});
+    CoopAction a = press("Beitreten");
+    check(a.kind == CoopAction::JoinListed && a.index == 0, "the first game found is chosen");
+    check(click(page.figure_rect(1)).kind == CoopAction::Changed && page.figure() == 1, "a click picks the figure");
+    click(page.name_rect());
+    check(page.update(UiInput(), " 2").kind == CoopAction::Changed && page.name() == "Silver 2", "the name is typed");
+    page.update(UiInput(), std::string(100, 'x'));
+    check(page.name().size() == 16, "and has an end");
+    click(page.address_rect());
+    page.update(UiInput(), "192.0.2.7");
+    check(page.address() == "192.0.2.7" && press("Beitreten").kind == CoopAction::JoinAddress, "an address goes first");
+    page.open(CoopPage::Mode::Game, false);
+    check(press("F\xfcr Mitspieler \xf6"
+                "ffnen")
+                  .kind == CoopAction::OpenGame,
+          "in the game: open it");
+    page.open(CoopPage::Mode::Game, true);
+    check(press("Spiel schlie\xdf"
+                "en")
+                  .kind == CoopAction::CloseGame,
+          "and close it again");
+    UiInput esc;
+    esc.key_pressed[kKeyEscape] = true;
+    check(page.update(esc, "").kind == CoopAction::Back, "Esc goes back");
 }
 
 // Karte #3299: Zeile "Steuerung" auf der Einstellungsseite (klassisch/modern), Klick schaltet um und meldet

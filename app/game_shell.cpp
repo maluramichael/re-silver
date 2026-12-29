@@ -18,6 +18,7 @@
 #include "assets/game_data.h"
 #include "assets/image.h"
 #include "audio/audio_device.h"
+#include "coop/protocol.h"
 #include "core/file.h"
 #include "core/log.h"
 #include "game/game_session.h"
@@ -33,6 +34,7 @@
 #include "game/story.h"
 #include "game/teleport.h"
 #include "game/window_input.h"
+#include "game_coop.h"
 #include "game_items_ui.h"
 #include "game_story.h"
 #include "game_view.h"
@@ -102,10 +104,12 @@ struct Options {
     uint32_t seed = 1;         // -autopilot-seed n: Startwert des Zufalls (game/game_session.h), 1 ist die Vorgabe
     bool combat_bot = false;   // -combat-bot: Autopilot im Spiel (app/game_combat.h), für Bildbelege
     bool magic_modern = false;
-    std::string controls;  // -controls classic|modern: überschreibt "controls" aus silver.ini
-    std::string output;    // -output gdi|d3d9: überschreibt "renderer" aus silver.ini
-    std::string res;       // -res WxH: überschreibt "width" und "height"
-    int sharp = 0;         // -sharp 2..4|auto: überschreibt "scharf" aus silver.ini (Szene in Ausgabeauflösung)
+    std::string controls;    // -controls classic|modern: überschreibt "controls" aus silver.ini
+    std::string output;      // -output gdi|d3d9: überschreibt "renderer" aus silver.ini
+    std::string res;         // -res WxH: überschreibt "width" und "height"
+    bool coop_host = false;  // -coop-host: open the game for others at once (docs/coop.md)
+    std::string coop_join;   // -coop-join <address>: into the game of this host, without the menus
+    int sharp = 0;           // -sharp 2..4|auto: überschreibt "scharf" aus silver.ini (Szene in Ausgabeauflösung)
 };
 
 Options parse_options() {
@@ -173,7 +177,11 @@ Options parse_options() {
         else if (a == "-sharp") {
             const std::string v = next();
             o.sharp = v == "auto" ? -1 : std::atoi(v.c_str());
-        } else if (a == "-controls")
+        } else if (a == "-coop-host")
+            o.coop_host = true;
+        else if (a == "-coop-join")
+            o.coop_join = next();
+        else if (a == "-controls")
             o.controls = next();
         else if (a == "-background")
             continue;  // wirkt über SILVER_BACKGROUND (app/main.cpp)
@@ -361,6 +369,8 @@ int run_game() {
     options.set_show_title(false);
     ui::GameMenu game_menu(assets);
     ui::SaveLoadPage page(assets);
+    CoopShell coop(assets);
+    std::string host_movie;  // guest: the movie the host is showing
     ui::MouseCursor cursor(assets.sprites("mouse"));
     SaveStore store(opt.saves);
     const std::vector<uint8_t> title_file = read_file(data.path("levels/menu.raw"));
@@ -371,7 +381,12 @@ int run_game() {
     re::Timeline clock(kTicksPerSecond, 10);
     ShellFlow flow;
     flow.set_save_allowed(settings.save_allowed());
-    if (opt.direct)
+    if (opt.coop_host) coop.host(settings);
+    if (!opt.coop_join.empty()) {
+        flow.open_coop();
+        coop.open_page(ui::CoopPage::Mode::MainMenu, settings);
+        coop.join(opt.coop_join, coop::kGamePort, settings);
+    } else if (opt.direct)
         flow.new_game();
     else
         flow.start(!skip_startup_movies(settings, opt.skip_intro, opt.play_intro));
@@ -509,6 +524,7 @@ int run_game() {
         MenuContext c;
         const State st = flow.state();
         const bool in_game_menu = st == State::Playing || st == State::GameMenu;
+        if (coop.is_guest()) return c;
         c.load_ok = !opt.direct && (in_game_menu || st == State::MainMenu || st == State::GameOver);
         c.save_ok = !opt.direct && in_game_menu && flow.save_allowed() && game && can_save(game->session());
         return c;
@@ -555,8 +571,10 @@ int run_game() {
         apply_dev(v);
         v.set_speed(opt.speed);
         story_movies = MovieRequests();
+        host_movie.clear();
         v.session().set_movie_sink(&story_movies);
-        v.use_mods(mod_set, settings.menu_key);
+        if (!coop.is_guest()) v.use_mods(mod_set, settings.menu_key);  // they change the game, that is up to the host
+        coop.attach(v);
     };
     auto end_game = [&]() {
         stop_sounds();
@@ -566,6 +584,7 @@ int run_game() {
     // Teleporter (game/teleport.h): into any room, from the menus as well. Writes no savegame. "As carried" keeps the
     // running game; without one, or with a dead party, it is a new one.
     auto teleport = [&](const std::string& room, Gear gear) {
+        if (coop.is_guest()) return;
         const bool carried = gear != Gear::NewGame && flow.in_game() && flow.state() != State::GameOver && game &&
                              game->session().primary_actor() && !party_defeated(game->session());
         const bool from_play = flow.state() == State::Playing;
@@ -642,14 +661,21 @@ int run_game() {
                         page.set_message(failure_message(assets, ui::Own::LoadFailed, e));
                     }
                     break;
+                case ShellFlow::Request::Kind::JoinGame:
+                    stop_sounds();
+                    game.reset(new GameView(data, device.get()));
+                    configure(*game);
+                    jump();
+                    break;
                 case ShellFlow::Request::Kind::EndGame:
+                    if (game) coop.close(game.get());
                     end_game();
                     break;
                 case ShellFlow::Request::Kind::Quit:
                     running = false;
                     break;
                 case ShellFlow::Request::Kind::GameMovieDone:
-                    if (game) game->session().finish_movie();  // die Logik läuft weiter
+                    if (game && !coop.is_guest()) game->session().finish_movie();  // die Logik läuft weiter
                     jump();
                     break;
             }
@@ -673,6 +699,24 @@ int run_game() {
             log_line("Ablauf: %s (Takt %llu)", state_name(flow.state()), (unsigned long long)clock.tick());
             logged = flow.state();
         }
+    };
+    // Co-op, once per step in every state: orders in, states out, or the other way round.
+    auto exchange = [&](bool playing) {
+        if (!game)
+            coop.wait();
+        else
+            game->exchange(playing);
+        if (scripted && game) coop.log_state(*game);
+        if (coop.lost()) {
+            flow.host_gone();
+            return;
+        }
+        if (!game || !coop.is_guest() || host_movie == game->session().story().movie()) return;
+        host_movie = game->session().story().movie();
+        if (host_movie.empty())
+            flow.movie_finished();  // the host has seen it or skipped it
+        else
+            flow.play_game_movie(host_movie);
     };
     // Bild des Zustands nach `shown` (mit Helligkeit).
     auto render = [&](const InputFrame& in) {
@@ -702,6 +746,12 @@ int run_game() {
                             (out_h - title.image.height) / 2);
                 page.draw(screen);
                 break;
+            case State::MainCoop:
+                screen.clear(0);
+                screen.blit(title.image, title.palette, (out_w - title.image.width) / 2,
+                            (out_h - title.image.height) / 2);
+                coop.draw_page(screen);
+                break;
             case State::Playing:
                 if (game && factor > 1)
                     game->draw_sharp(screen, factor, in);
@@ -714,6 +764,7 @@ int run_game() {
             case State::GameSave:
             case State::GameLoad:
             case State::GameOptions:
+            case State::GameCoop:
                 if (game)
                     game->draw(screen, in, false);
                 else
@@ -722,6 +773,8 @@ int run_game() {
                     game_menu.draw(screen);
                 else if (ds == State::GameOptions)
                     options.draw(screen);
+                else if (ds == State::GameCoop)
+                    coop.draw_page(screen);
                 else
                     page.draw(screen);
                 break;
@@ -851,7 +904,10 @@ int run_game() {
                     const ui::MenuAction a = menu.update(in.ui);
                     if (a.kind == ui::MenuAction::NewGame)
                         flow.new_game();
-                    else if (a.kind == ui::MenuAction::Quit)
+                    else if (a.kind == ui::MenuAction::Coop) {
+                        flow.open_coop();
+                        coop.open_page(ui::CoopPage::Mode::MainMenu, settings);
+                    } else if (a.kind == ui::MenuAction::Quit)
                         flow.quit();
                     else if (a.kind == ui::MenuAction::SettingsChanged)
                         settings_changed(menu.settings());
@@ -903,8 +959,9 @@ int run_game() {
                     if (esc && !opt.direct) {
                         capture_preview(in);
                         flow.escape();
+                        const bool guest = coop.is_guest();
                         game_menu.open(ui::GameMenu::Mode::Pause,
-                                       flow.save_allowed() && game && can_save(game->session()));
+                                       !guest && flow.save_allowed() && game && can_save(game->session()), !guest);
                     } else if (ev_chron) {
                         chronicler_save(in);
                     } else if (ev_end) {
@@ -928,6 +985,7 @@ int run_game() {
                         if (game->session().room_changes() != rooms_seen) jump();
                         snapshots.step(game->session());
                         // Der Autopilot speichert nicht: die Anforderung verfällt, die Seite hielte den Lauf an.
+                        if (coop.is_guest()) break;  // what follows is up to the host
                         if (game->session().story().take_save_request() && !opt.autopilot) chronicler_save(in);
                         if (!story_movies.movie.empty()) {
                             flow.play_game_movie(story_movies.movie);
@@ -959,6 +1017,10 @@ int run_game() {
                             flow.open_load();
                             open_page(ui::SaveLoadPage::Mode::Load);
                             break;
+                        case ui::GameMenuAction::Coop:
+                            flow.open_coop();
+                            coop.open_page(ui::CoopPage::Mode::Game, settings);
+                            break;
                         case ui::GameMenuAction::Options:
                             flow.open_options();
                             options.set_settings(to_menu(settings));
@@ -984,6 +1046,25 @@ int run_game() {
                     }
                     break;
                 }
+                case State::MainCoop:
+                case State::GameCoop: {
+                    bool changed = false;
+                    const CoopShell::Next next = coop.update_page(in.ui, typed, settings, changed, game.get());
+                    if (changed) persist_settings();
+                    if (next == CoopShell::Next::Back) {
+                        flow.back();
+                        if (flow.state() == State::GameMenu)
+                            game_menu.open(ui::GameMenu::Mode::Pause, flow.save_allowed());
+                    } else if (next == CoopShell::Next::NewGame) {
+                        flow.new_game();
+                    } else if (next == CoopShell::Next::SavedGame) {
+                        flow.open_load();
+                        open_page(ui::SaveLoadPage::Mode::Load);
+                    } else if (coop.may_enter()) {
+                        flow.join_game();
+                    }
+                    break;
+                }
                 case State::Credits:
                     // Abbrechen ist eigene Zugabe wie bei den Filmen, die Exe liest hier keine Eingabe.
                     if (opt.autopilot || esc || in.ui.key(VK_SPACE) || in.ui.key(VK_RETURN) || in.ui.left_pressed) {
@@ -998,6 +1079,8 @@ int run_game() {
                     running = false;
                     break;
             }
+            if (flow.state() == State::MainMenu && !game) coop.close(nullptr);  // nobody plays any more
+            exchange(flow.state() == State::Playing && !menu_on);
             run_requests(t);
             if (game) game->set_running(flow.state() == State::Playing && !menu_on);
             last_in = in;

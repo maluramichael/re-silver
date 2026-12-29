@@ -10,7 +10,7 @@ namespace {
 
 constexpr int kScreenW = 640;
 
-enum ButtonId { kContinue = 1, kSave, kLoad, kOptions, kMain, kQuit, kYes, kNo, kAction, kBack };
+enum ButtonId { kContinue = 1, kSave, kLoad, kCoop, kOptions, kMain, kQuit, kYes, kNo, kAction, kBack };
 
 void draw_centered(Surface& s, const Font& f, const Palette& p, int y, const std::string& text) {
     f.draw(s, p, (kScreenW - f.text_width(text)) / 2, y, text);
@@ -25,9 +25,10 @@ GameMenu::GameMenu(const UiAssets& assets) : assets_(assets) {
     build();
 }
 
-void GameMenu::open(Mode m, bool can_save) {
+void GameMenu::open(Mode m, bool can_save, bool may_load) {
     mode_ = m;
     can_save_ = can_save;
+    may_load_ = may_load;
     confirm_ = GameMenuAction::None;
     build();
 }
@@ -50,10 +51,14 @@ void GameMenu::build() {
         column(120, {{kContinue, "CONTINUE"},
                      {kSave, "SAVE"},
                      {kLoad, "LOAD"},
+                     {kCoop, ""},
                      {kOptions, "OPTIONS"},
                      {kMain, "MAIN"},
                      {kQuit, "QUIT"}});
         buttons_[1].set_enabled(can_save_);
+        buttons_[2].set_enabled(may_load_);
+        buttons_[3].set_enabled(may_load_);
+        buttons_[3].set_label(assets_.own(Own::Coop));
     } else {
         column(230, {{kLoad, "LOAD"}, {kMain, "MAIN"}, {kQuit, "QUIT"}});
     }
@@ -90,6 +95,9 @@ GameMenuAction GameMenu::update(const UiInput& in) {
         case kLoad:
             act.kind = GameMenuAction::Load;
             break;
+        case kCoop:
+            act.kind = GameMenuAction::Coop;
+            break;
         case kOptions:
             act.kind = GameMenuAction::Options;
             break;
@@ -115,8 +123,8 @@ void GameMenu::draw(Surface& s) const {
     } else if (mode_ == Mode::GameOver) {
         draw_centered(s, big, assets_.text_palette(TextColor::Red), 160, t.get("GAME_O"));
     } else {
-        shade_rect(s, Rect{170, 105, 300, 6 * 38 + 22}, 0x101018, 170);
-        frame_rect(s, Rect{170, 105, 300, 6 * 38 + 22}, assets_.palette().color(9));
+        shade_rect(s, Rect{170, 105, 300, 7 * 38 + 22}, 0x101018, 170);
+        frame_rect(s, Rect{170, 105, 300, 7 * 38 + 22}, assets_.palette().color(9));
     }
     for (const Button& b : buttons_)
         b.draw_text(s, big, b.enabled() ? normal : assets_.text_palette(TextColor::Purple1), hot);

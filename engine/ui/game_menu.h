@@ -19,18 +19,19 @@ namespace silver::ui {
 // Optionsmenü, dort "Load"); die Lage ist eigene Wahl.
 
 struct GameMenuAction {
-    enum Kind { None, Resume, Save, Load, Options, MainMenu, Quit };
+    enum Kind { None, Resume, Save, Load, Coop, Options, MainMenu, Quit };
     Kind kind = None;
 };
 
-// Esc im Spiel: Weiter, Speichern, Laden, Optionen, Hauptmenü, Spiel beenden (die letzten beiden fragen nach).
-// Als "Game Over" (Gruppe tot): Laden, Hauptmenü, Spiel beenden.
+// Esc im Spiel: Weiter, Speichern, Laden, Koop (eigene Zugabe), Optionen, Hauptmenü, Spiel beenden (die letzten beiden
+// fragen nach). Als "Game Over" (Gruppe tot): Laden, Hauptmenü, Spiel beenden.
 class GameMenu {
 public:
     enum class Mode { Pause, GameOver };
 
     explicit GameMenu(const UiAssets& assets);
-    void open(Mode m, bool can_save);
+    // may_load false: guest of a co-op game, saves and the page Co-op belong to the host.
+    void open(Mode m, bool can_save, bool may_load = true);
     Mode mode() const { return mode_; }
     bool confirming() const { return confirm_ != GameMenuAction::None; }
 
@@ -43,7 +44,7 @@ private:
 
     const UiAssets& assets_;
     Mode mode_ = Mode::Pause;
-    bool can_save_ = true;
+    bool can_save_ = true, may_load_ = true;
     GameMenuAction::Kind confirm_ = GameMenuAction::None;
     std::vector<Button> buttons_;
 };

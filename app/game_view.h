@@ -12,6 +12,10 @@ class Surface;
 namespace mods {
 class ModSet;
 }
+namespace coop {
+class Guest;
+class Host;
+}  // namespace coop
 namespace game {
 class GameSession;
 class ItemSystem;
@@ -46,6 +50,11 @@ public:
     void start(const GameStart& start);
     // Zustand aus einem Spielstand (save_session). Wirft, dann ist die Session unverändert.
     void load(const std::vector<uint8_t>& state);
+    // Co-op (docs/coop.md): this view plays for the guests of host, or shows what the host of guest plays. Both
+    // nullptr: alone. They have to outlive the view or be taken away again.
+    void set_coop(coop::Host* host, coop::Guest* guest);
+    // Once per step in every state of the shell, also in menus and movies. running: the game goes on.
+    void exchange(bool running);
     // Eingabe an Porträts und Eingabeschema, dann `ticks` Logiktakte.
     void update(const game::InputFrame& in, int ticks);
     // After update: the game wants the pointer at x, y of the output picture (ring menu opened near an edge). Once.
@@ -98,6 +107,7 @@ public:
     void use_mods(std::shared_ptr<const mods::ModSet> set, int menu_key);
 
 private:
+    void show_host();
     struct Impl;
     std::unique_ptr<Impl> impl_;
     bool energy_always_ = true;

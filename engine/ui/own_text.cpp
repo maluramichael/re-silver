@@ -36,6 +36,39 @@ constexpr OwnText kOwnTexts[static_cast<int>(Own::Count)] = {
     {Own::NoCompanions, "Keine Gef\xe4hrten im Raum.", "No companions in this room."},
     // Windows-Meldung (UTF-8), nicht die Spielschrift; Deutsch zeigt nur die Meldung der Ausnahme.
     {Own::ErrorBox, "", "re-silver stopped because of an error. Details are in silver.log.\n\nTechnical detail:\n"},
+    {Own::Coop, "Koop", "Co-op"},
+    {Own::CoopName, "Name", "Name"},
+    {Own::CoopFigure, "Figur", "Figure"},
+    {Own::CoopHost, "Gastgeber", "Host"},
+    {Own::CoopNewGame,
+     "Neues Spiel \xf6"
+     "ffnen",
+     "Open a new game"},
+    {Own::CoopSavedGame,
+     "Spielstand \xf6"
+     "ffnen",
+     "Open a saved game"},
+    {Own::CoopOpen,
+     "F\xfcr Mitspieler \xf6"
+     "ffnen",
+     "Open for other players"},
+    {Own::CoopClose,
+     "Spiel schlie\xdf"
+     "en",
+     "Close the game"},
+    {Own::CoopJoin, "Beitreten", "Join"},
+    {Own::CoopAddress, "oder Adresse des Gastgebers:", "or address of the host:"},
+    {Own::CoopSearching, "Suche Spiele im Heimnetz ...", "Looking for games in the network ..."},
+    {Own::CoopGuests, "Mitspieler", "Players"},
+    {Own::CoopNobody, "Offen, noch ist niemand da.", "Open, nobody is here yet."},
+    {Own::CoopConnecting, "Verbinde ...", "Connecting ..."},
+    {Own::CoopNoAnswer, "Der Gastgeber antwortet nicht.", "The host does not answer."},
+    {Own::CoopVersion, "Der Gastgeber hat eine andere Version.", "The host has another version."},
+    {Own::CoopFull, "Das Spiel ist voll.", "The game is full."},
+    {Own::CoopLost, "Die Verbindung ist zu Ende.", "The connection has ended."},
+    {Own::CoopPort, "Der Port ist belegt, siehe silver.log.", "The port is in use, see silver.log."},
+    {Own::CoopWaiting, "Warte auf die anderen", "Waiting for the others"},
+    {Own::CoopPaused, "Der Gastgeber macht Pause", "The host has paused"},
 };
 
 }  // namespace

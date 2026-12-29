@@ -55,6 +55,8 @@ const std::set<std::string> without_control = {
     "-background", "-headless",
     // The start of the command line (-shell, -game [room]); the intro switches follow silver.ini (skip_intro).
     "-shell", "-game", "-skipintro", "-playintro", "-no-intro",
+    // Co-op is opened and joined on its page in the game (docs/coop.md).
+    "-coop-host", "-coop-join",
     // Viewers for single files (app/main.cpp, ui_views, gamedata_view).
     "-room", "-raw", "-sprite", "-model", "-anim", "-model-yaw", "-overlay", "-sound", "-music", "-video", "-video-dir",
     "-video-start", "-loop", "-no-room", "-actor", "-nav", "-nav-path", "-nav-exit", "-scroll", "-script-trace",

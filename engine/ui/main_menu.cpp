@@ -12,6 +12,7 @@ namespace {
 enum ButtonId {
     kStart = 1,
     kLoad,
+    kCoop,
     kOptions,
     kQuit,
     kBack,
@@ -145,7 +146,8 @@ void MainMenu::build() {
     };
     switch (page_) {
         case Page::Main:
-            column(338, 30, {{kStart, "START"}, {kLoad, "LOAD"}, {kOptions, "OPTIONS"}, {kQuit, "QUIT"}});
+            column(330, 28, {{kStart, "START"}, {kLoad, "LOAD"}, {kCoop, ""}, {kOptions, "OPTIONS"}, {kQuit, "QUIT"}});
+            buttons_[2].set_label(assets_.own(Own::Coop));
             break;
         case Page::Load: {
             std::vector<std::string> names;
@@ -215,6 +217,9 @@ void MainMenu::on_button(int fired, MenuAction& act) {
             break;
         case kLoad:
             open(Page::Load);
+            break;
+        case kCoop:
+            act.kind = MenuAction::Coop;
             break;
         case kOptions:
             open(Page::Options);
@@ -340,7 +345,7 @@ void MainMenu::draw(Surface& s) const {
     };
 
     if (page_ == Page::Main) {
-        shade_rect(s, Rect{180, 330, 280, 128}, 0, 110);
+        shade_rect(s, Rect{180, 324, 280, 152}, 0, 110);
         for (const Button& b : buttons_) b.draw_text(s, big, normal, hot);
         return;
     }

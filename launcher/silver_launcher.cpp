@@ -190,6 +190,12 @@ void add_game_page(Model& model) {
     add_setting(model, "game", Kind::Choice, {"dialogue", "Dialogue", "Play", "options"})
         .with_choices({{"text", "Text"}, {"speech", "Speech"}, {"both", "Text and speech"}})
         .with_default("speech");
+    add_setting(model, "game", Kind::Text, {"player_name", "Your name", "Co-op", "coop"})
+        .with_default("Silver")
+        .with_help("Co-op is opened and joined in the game itself: Co-op in the main menu.");
+    add_setting(model, "game", Kind::Choice, {"player_figure", "Your figure as a guest", "Co-op", "coop"})
+        .with_choices({{"0", "Cagen"}, {"1", "Chiaro"}, {"2", "Vivienne"}, {"3", "Jug"}, {"4", "Sekune"}})
+        .with_default("0");
 }
 
 // "Automatic" and the screen's modes from 640x480.

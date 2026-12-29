@@ -35,16 +35,15 @@ struct SaveSlot {
 };
 
 struct MenuAction {
-    enum Kind { None, NewGame, Load, Quit, SettingsChanged };
+    enum Kind { None, NewGame, Load, Coop, Quit, SettingsChanged };
     Kind kind = None;
     int slot = -1;  // bei Load
 };
 
 // Hauptmenü auf dem Titelbild levels/menu.raw (Handbuch S. 4: "START" beginnt ein neues Spiel, "LOAD" lädt).
-// Seiten: Hauptmenü (START, LOAD, OPTIONS, QUIT), Laden, Optionen (PREFS, SOUND, BACK), Einstellungen, Sound,
-// Beenden-Frage (SURE, YES, NO). Esc oder rechte Maustaste gehen eine Seite zurück.
-// Lage der Einträge: eigene Wahl (vermutet), das Titelbild hat keine Knöpfe; Schrift font.spr, Untermenüs
-// systfont.spr.
+// Seiten: Hauptmenü (START, LOAD, Koop als eigene Zugabe, OPTIONS, QUIT), Laden, Optionen (PREFS, SOUND, BACK),
+// Einstellungen, Sound, Beenden-Frage (SURE, YES, NO). Esc oder rechte Maustaste gehen eine Seite zurück. Lage der
+// Einträge: eigene Wahl (vermutet), das Titelbild hat keine Knöpfe; Schrift font.spr, Untermenüs systfont.spr.
 class MainMenu {
 public:
     enum class Page { Main, Load, Options, Prefs, Sound, Keys, ConfirmQuit };

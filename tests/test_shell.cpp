@@ -35,6 +35,9 @@ std::string requests_text(const std::vector<ShellFlow::Request>& r) {
             case Kind::LoadGame:
                 s += "laden:" + std::to_string(q.slot);
                 break;
+            case Kind::JoinGame:
+                s += "beitreten";
+                break;
             case Kind::EndGame:
                 s += "ende";
                 break;
@@ -209,18 +212,52 @@ SILVER_TEST(shell_transitions) {
     expect(f, State::Quit, "ende,beenden", "Beenden aus dem Spielmenü");
 }
 
+SILVER_TEST(shell_coop) {
+    const auto main_menu = [] {
+        ShellFlow f;
+        f.start(false);
+        f.movie_finished();
+        f.take_requests();
+        f.open_coop();
+        return f;
+    };
+    ShellFlow f = main_menu();
+    expect(f, State::MainCoop, "", "main menu: co-op");
+    f.escape();
+    expect(f, State::MainMenu, "", "and back");
+    f = main_menu();
+    f.new_game();
+    expect(f, State::Playing, "neu", "host a new game");
+    f = main_menu();
+    f.open_load();
+    f.escape();
+    expect(f, State::MainMenu, "", "host a saved game, but none was picked");
+    f = main_menu();
+    f.join_game();
+    expect(f, State::Playing, "beitreten", "the host has let us in");
+    f.escape();
+    f.open_coop();
+    expect(f, State::GameCoop, "", "game menu: co-op");
+    f.escape();
+    expect(f, State::GameMenu, "", "and back");
+    f.host_gone();
+    expect(f, State::MainCoop, "ende", "the host is gone, whatever page is open");
+    f.host_gone();
+    expect(f, State::MainCoop, "", "only once");
+}
+
 SILVER_TEST_DATA(shell_pages) {
     GameData data(game_dir);
     ui::UiAssets assets(data);
 
     ui::GameMenu m(assets);
     m.open(ui::GameMenu::Mode::Pause, true);
-    check(m.buttons().size() == 6 && m.buttons()[0].label() == "Weiter" && m.buttons()[4].label() == "Hauptmen\xFC",
-          "Spielmenü: Weiter, Speichern, Laden, Optionen, Hauptmenü, Spiel beenden");
+    check(m.buttons().size() == 7 && m.buttons()[0].label() == "Weiter" && m.buttons()[5].label() == "Hauptmen\xFC",
+          "Spielmenü: Weiter, Speichern, Laden, Koop, Optionen, Hauptmenü, Spiel beenden");
     check(press(m, 0).kind == ui::GameMenuAction::Resume, "Weiter");
     check(press(m, 1).kind == ui::GameMenuAction::Save, "Speichern");
     check(m.update(key(ui::kKeyEscape)).kind == ui::GameMenuAction::Resume, "Esc: weiter");
-    check(press(m, 5).kind == ui::GameMenuAction::None && m.confirming(), "Beenden fragt nach");
+    check(press(m, 6).kind == ui::GameMenuAction::None && m.confirming(), "Beenden fragt nach");
     check(press(m, 0).kind == ui::GameMenuAction::Quit, "Ja: Beenden");
     m.open(ui::GameMenu::Mode::Pause, false);
     check(!m.buttons()[1].enabled() && press(m, 1).kind == ui::GameMenuAction::None, "Speichern gesperrt");
