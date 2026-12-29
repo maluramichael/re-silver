@@ -25,7 +25,7 @@ def main() -> None:
     if not re.fullmatch(r"\d+\.\d+\.\d+", o.version):
         sys.exit("give a version like 0.3.0")
     run("git", "diff", "--quiet", "HEAD", failure="work tree not clean, commit first")
-    run("git", "fetch", "-q", "--tags", "origin")
+    run("git", "fetch", "-q", "origin")
     head = git("rev-parse", "HEAD")
     if not head or head != git("rev-parse", "origin/master"):
         sys.exit("HEAD is not origin/master, push or pull first")
