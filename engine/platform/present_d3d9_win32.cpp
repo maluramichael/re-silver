@@ -45,7 +45,7 @@ struct D3d9Presenter::Impl {
     IDirect3DTexture9* gpu = nullptr;     // Grafikspeicher, gleiche Größe: daraus wird gezeichnet
     int src_w = 0, src_h = 0;
     UINT tex_w = 0, tex_h = 0;
-    bool pow2 = false;  // alte Karten: nur Texturgrößen aus Zweierpotenzen
+    bool pow2 = false;                   // alte Karten: nur Texturgrößen aus Zweierpotenzen
     IDirect3DTexture9* panel = nullptr;  // performance display; managed pool, so it survives a Reset
     UINT panel_w = 0, panel_h = 0;
     int image_w = 0, image_h = 0;

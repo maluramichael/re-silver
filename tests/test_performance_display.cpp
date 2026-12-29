@@ -31,8 +31,7 @@ SILVER_TEST(performance_display_settings) {
     check(def.performance_display == re::perf::Level::Off && def.performance_corner == re::perf::Corner::TopRight,
           "off by default, top right");
     const Settings s = parse_settings("performance_display=Detailed\r\nperformance_corner=bottom_left\r\n");
-    check(s.performance_display == re::perf::Level::Detailed &&
-              s.performance_corner == re::perf::Corner::BottomLeft,
+    check(s.performance_display == re::perf::Level::Detailed && s.performance_corner == re::perf::Corner::BottomLeft,
           "read from silver.ini");
     check(parse_settings(format_settings(s)) == s && s != def, "written to silver.ini and read back");
     std::vector<std::string> warnings;
