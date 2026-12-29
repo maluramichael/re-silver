@@ -10,13 +10,14 @@ namespace {
 
 // Tabelle aus silver.exe 0x6bc730: die Stelle ist die Bildnummer. Stelle 0 ist der Rahmen, VILLAGER steht zweimal.
 constexpr const char* kSpeakers[] = {
-    "FRAME", "DAVID", "JUG", "SILVER", "FUGE", "CAGEN", "JENNIFER", "PROF_VEL", "PEDRO", "YELIMP", "MANNY", "SEKUNE",
-    "TYRONIS", "IMPNERD", "GRANDAD", "PROFESS", "REBELA", "IMP", "WHITTLE", "JANITOR", "VILLAGER", "BUZUKI", "REBEL",
-    "DEMONB", "DUKE", "OLDVILL", "OLDWOMAN", "FRINK", "OLDBEARD", "CLAY", "RICHARD", "WILLIAM", "SGRUNT", "FATBOB",
-    "JOHN", "BEN", "TERRY", "VILOWFAT", "VILLOW", "VILLAGER", "VILLAGRB", "CHIARO", "ICE", "GUARD", "VILLBOY",
-    "VIVIENNE", "DRUNKWIZ", "MAYOR", "FLATNOSE", "OTHIAS", "ORACLE", "JAG", "GLASS", "CAPTAIN", "BOATMAN", "GANITOS",
-    "KHAN", "NEMESIS", "THADDEUS", "PRIEST", "MOSS", "MEDMONK", "STIPE", "TAVMAN", "CHRONICL", "SCRUTTOC", "DEADJOHN",
-    "VILLOLD", "APOCALYP", "JEREMIAH", "WEREWOLF", "ALBERT"};
+    "FRAME",    "DAVID",    "JUG",      "SILVER",   "FUGE",     "CAGEN",    "JENNIFER", "PROF_VEL", "PEDRO",
+    "YELIMP",   "MANNY",    "SEKUNE",   "TYRONIS",  "IMPNERD",  "GRANDAD",  "PROFESS",  "REBELA",   "IMP",
+    "WHITTLE",  "JANITOR",  "VILLAGER", "BUZUKI",   "REBEL",    "DEMONB",   "DUKE",     "OLDVILL",  "OLDWOMAN",
+    "FRINK",    "OLDBEARD", "CLAY",     "RICHARD",  "WILLIAM",  "SGRUNT",   "FATBOB",   "JOHN",     "BEN",
+    "TERRY",    "VILOWFAT", "VILLOW",   "VILLAGER", "VILLAGRB", "CHIARO",   "ICE",      "GUARD",    "VILLBOY",
+    "VIVIENNE", "DRUNKWIZ", "MAYOR",    "FLATNOSE", "OTHIAS",   "ORACLE",   "JAG",      "GLASS",    "CAPTAIN",
+    "BOATMAN",  "GANITOS",  "KHAN",     "NEMESIS",  "THADDEUS", "PRIEST",   "MOSS",     "MEDMONK",  "STIPE",
+    "TAVMAN",   "CHRONICL", "SCRUTTOC", "DEADJOHN", "VILLOLD",  "APOCALYP", "JEREMIAH", "WEREWOLF", "ALBERT"};
 
 }  // namespace
 

@@ -636,24 +636,10 @@ SILVER_TEST_DATA(ui_dialog_speaker_names) {
           "Sprechernamen aus global.eng, sonst der Name der ENG");
 }
 
-// Jeder Sprecher der Dialogdaten hat ein Porträt aus der Tabelle des Originals (ui/speaker_portraits), und das
-// Porträtfeld ändert sich gegenüber einem Sprecher ohne Bild.
-SILVER_TEST_DATA(ui_dialog_portraits) {
+// Die Suche und die Abdeckung: jeder Sprecher der Dialogdaten hat ein Porträt aus der Tabelle des Originals.
+SILVER_TEST_DATA(ui_dialog_speaker_portraits) {
     const GameData data(game_dir);
-    UiAssets assets(data);
-    auto draw_line = [&](const std::string& speaker) {
-        DialogPanel p(assets);
-        DialogScript sc;
-        DialogStep st;
-        st.speaker = speaker;
-        st.text = "Test";
-        sc.steps.push_back(st);
-        p.start(sc);
-        Surface s(640, 480);
-        s.clear(0);
-        p.draw(s);
-        return s;
-    };
+    const UiAssets assets(data);
     check(speaker_portrait("VILLAGER2") == 20 && speaker_portrait("david") == 1 && speaker_portrait("FRAME") == -1 &&
               speaker_portrait("NIEMAND") == -1 && speaker_portrait("") == -1,
           "Suche: Ziffer am Ende fällt weg, erster Treffer, der Rahmen ist kein Porträt");
@@ -673,6 +659,25 @@ SILVER_TEST_DATA(ui_dialog_portraits) {
     }
     check(missing.empty(), std::to_string(speakers.size()) + " Sprecher, " + std::to_string(with_portrait) +
                                " mit Porträt, ohne:" + missing);
+}
+
+// Das Porträtfeld ändert sich gegenüber einem Sprecher ohne Bild, und der Name steht auch ohne Bild da.
+SILVER_TEST_DATA(ui_dialog_portraits) {
+    const GameData data(game_dir);
+    UiAssets assets(data);
+    auto draw_line = [&](const std::string& speaker) {
+        DialogPanel p(assets);
+        DialogScript sc;
+        DialogStep st;
+        st.speaker = speaker;
+        st.text = "Test";
+        sc.steps.push_back(st);
+        p.start(sc);
+        Surface s(640, 480);
+        s.clear(0);
+        p.draw(s);
+        return s;
+    };
     const Surface none = draw_line("NIEMAND");
     const Surface nobody = draw_line("");
     int name_only = 0;
@@ -692,32 +697,35 @@ SILVER_TEST_DATA(ui_dialog_portraits) {
                                                " Zeilen in den Dialogdaten, Porträt oben rechts zeichnet " +
                                                std::to_string(changed) + " Pixel");
     }
-    // Untertitel aus: Porträt bleibt, das Textfeld unten fehlt
-    {
-        DialogPanel p(assets);
-        DialogScript sc;
-        DialogStep st;
-        st.speaker = "DAVID";
-        st.text = "Test";
-        sc.steps.push_back(st);
-        p.start(sc);
-        Surface with(640, 480), without(640, 480);
-        with.clear(0);
-        without.clear(0);
-        p.draw(with, DialogPanel::Subtitles::Show);
-        p.draw(without, DialogPanel::Subtitles::Hide);
-        int box_with = 0, box_without = 0, top_same = 0;
-        for (int y = DialogPanel::kBox.y; y < DialogPanel::kBox.bottom(); ++y)
-            for (int x = DialogPanel::kBox.x; x < DialogPanel::kBox.right(); ++x) {
-                box_with += with.pixels()[y * 640 + x] != 0;
-                box_without += without.pixels()[y * 640 + x] != 0;
-            }
-        for (int y = 0; y < 100; ++y)
-            for (int x = 570; x < 640; ++x) top_same += with.pixels()[y * 640 + x] == without.pixels()[y * 640 + x];
-        check(box_with > 1000 && box_without == 0 && top_same == 100 * 70,
-              "ohne Untertitel: Porträt bleibt, Textfeld fehlt (" + std::to_string(box_with) + "/" +
-                  std::to_string(box_without) + ")");
-    }
+}
+
+// Untertitel aus: Porträt bleibt, das Textfeld unten fehlt.
+SILVER_TEST_DATA(ui_dialog_portrait_without_subtitles) {
+    const GameData data(game_dir);
+    const UiAssets assets(data);
+    DialogPanel p(assets);
+    DialogScript sc;
+    DialogStep st;
+    st.speaker = "DAVID";
+    st.text = "Test";
+    sc.steps.push_back(st);
+    p.start(sc);
+    Surface with(640, 480), without(640, 480);
+    with.clear(0);
+    without.clear(0);
+    p.draw(with, DialogPanel::Subtitles::Show);
+    p.draw(without, DialogPanel::Subtitles::Hide);
+    int box_with = 0, box_without = 0, top_same = 0;
+    for (int y = DialogPanel::kBox.y; y < DialogPanel::kBox.bottom(); ++y)
+        for (int x = DialogPanel::kBox.x; x < DialogPanel::kBox.right(); ++x) {
+            box_with += with.pixels()[y * 640 + x] != 0;
+            box_without += without.pixels()[y * 640 + x] != 0;
+        }
+    for (int y = 0; y < 100; ++y)
+        for (int x = 570; x < 640; ++x) top_same += with.pixels()[y * 640 + x] == without.pixels()[y * 640 + x];
+    check(box_with > 1000 && box_without == 0 && top_same == 100 * 70,
+          "ohne Untertitel: Porträt bleibt, Textfeld fehlt (" + std::to_string(box_with) + "/" +
+              std::to_string(box_without) + ")");
 }
 
 // Karte #3559: Hinweise (Ereignis SYSTEM) im dunkelblauen Kasten oben, ohne Porträt und ohne Feld unten.

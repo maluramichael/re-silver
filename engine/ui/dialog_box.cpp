@@ -53,8 +53,7 @@ std::vector<std::string> dialog_events(const Dialog& d) {
 }
 
 DialogPanel::DialogPanel(const UiAssets& assets)
-    : assets_(assets), hint_font_(assets.sprites("systfont"), Font::Charset::Direct, 1, 12) {
-}
+    : assets_(assets), hint_font_(assets.sprites("systfont"), Font::Charset::Direct, 1, 12) {}
 
 void DialogPanel::start(DialogScript script) {
     script_ = std::move(script);
