@@ -1,11 +1,14 @@
-"""uv run templates/tools/test_xp_check.py"""
+"""uv run --no-project python -I tools/test_xp_check.py"""
 
 from __future__ import annotations
 
 import struct
+import sys
 import unittest
+from pathlib import Path
 
-import xp_check
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import xp_check  # noqa: E402
 
 BASE = 0x1000  # RVA der einzigen Sektion
 RAW = 0x200

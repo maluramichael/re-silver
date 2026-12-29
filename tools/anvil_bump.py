@@ -23,6 +23,7 @@ Lokal live gegen einen Checkout, ohne Tag: -DFETCHCONTENT_SOURCE_DIR_ANVIL=<pfad
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import shlex
 import subprocess
@@ -95,9 +96,10 @@ def default_commands() -> list[list[str]]:
 
 
 def run_checks(root: Path, cmd: str | None) -> bool:
-    commands = [shlex.split(cmd)] if cmd else default_commands()
+    # On Windows CreateProcess splits the line itself; shlex would swallow the \ in paths.
+    commands = [(cmd if os.name == "nt" else shlex.split(cmd))] if cmd else default_commands()
     for c in commands:
-        print("$", " ".join(c), flush=True)
+        print("$", c if isinstance(c, str) else " ".join(c), flush=True)
         if subprocess.run(c, cwd=root).returncode != 0:
             return False
     return True

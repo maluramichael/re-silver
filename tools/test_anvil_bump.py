@@ -1,4 +1,4 @@
-"""Tests für anvil_bump.py: `uv run templates/tools/test_anvil_bump.py` (7 Fälle, ohne Netz)."""
+"""Tests für anvil_bump.py: `uv run --no-project python -I tools/test_anvil_bump.py` (7 Fälle, ohne Netz)."""
 
 from __future__ import annotations
 
@@ -68,7 +68,7 @@ class BumpTest(unittest.TestCase):
     def test_failed_check_restores_the_old_tag(self):
         p = self.write(ONE_LINE)
         with mock.patch.object(ab, "remote_tags", return_value=["v0.1.0", "v0.2.0"]):
-            code = ab.main(["--root", str(self.root), "--to", "latest", "--cmd", f"{sys.executable} -c 'raise SystemExit(3)'"])
+            code = ab.main(["--root", str(self.root), "--to", "latest", "--cmd", f"{sys.executable} -c \"raise SystemExit(3)\""])
         self.assertEqual(code, 1)
         self.assertIn("v0.1.0", p.read_text())
 
