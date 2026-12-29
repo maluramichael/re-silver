@@ -64,10 +64,11 @@ void camera_ground_axes(const GameSession& s, Vec3& right, Vec3& forward) {
     forward = {0, 0, 1};
     if (!s.has_room()) return;
     const CameraProjection& p = s.room().projection;
-    // Bildschirm rechts = Kameraachse right, Bildschirm oben = in die Tiefe = forward, beide in die Bodenebene gelegt.
+    // Bildschirm rechts = gegen die Kameraachse right (project spiegelt), oben = in die Tiefe = forward, beide in die
+    // Bodenebene gelegt.
     float rl = std::sqrt(p.right.x * p.right.x + p.right.z * p.right.z);
     float fl = std::sqrt(p.forward.x * p.forward.x + p.forward.z * p.forward.z);
-    if (rl > 0.001f) right = {p.right.x / rl, 0, p.right.z / rl};
+    if (rl > 0.001f) right = {-p.right.x / rl, 0, -p.right.z / rl};
     if (fl > 0.001f)
         forward = {p.forward.x / fl, 0, p.forward.z / fl};
     else

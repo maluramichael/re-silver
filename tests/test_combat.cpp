@@ -740,19 +740,37 @@ SILVER_TEST_DATA(combat_input_modern) {
     check(out.size() == 1 && out[0].kind == Command::Kind::MoveDir &&
               std::fabs(out[0].direction.x - forward.x) < 0.01f && std::fabs(out[0].direction.z - forward.z) < 0.01f,
           fmt("W: Richtung in die Tiefe des Bildes (%.2f, %.2f)", forward.x, forward.z));
-    const Vec3 p0 = a.david().position;
-    for (int i = 0; i < 20; ++i) {
-        out.clear();
-        in.update(f, a.s, out);
-        for (const Command& c : out) a.s.submit(c);
-        a.s.tick();
+    // Jede Taste läuft im Bild in ihre Richtung, in Räumen mit verschiedenen Kameras (SIL-6207: A und D vertauscht).
+    struct Way {
+        char key;
+        float x, y;
+    };
+    for (const char* room : {"gno/boilarea", "gno/screen6"}) {
+        for (const Way w : {Way{'W', 0, -1}, Way{'A', -1, 0}, Way{'S', 0, 1}, Way{'D', 1, 0}}) {
+            GameSession s(data);
+            s.start_in(room, -1, 2);
+            for (int i = 0; i < 5; ++i) s.tick();
+            const Vec3 p0 = s.primary_actor()->position;
+            InputFrame held;
+            held.key_down[static_cast<uint8_t>(w.key)] = true;
+            for (int i = 0; i < 20; ++i) {
+                out.clear();
+                in.update(held, s, out);
+                for (const Command& c : out) s.submit(c);
+                s.tick();
+            }
+            const Vec3 p1 = s.primary_actor()->position;
+            float px0 = 0, py0 = 0, px1 = 0, py1 = 0, d = 0;
+            s.room().projection.project(p0, px0, py0, d);
+            s.room().projection.project(p1, px1, py1, d);
+            const float dx = px1 - px0, dy = py1 - py0;
+            const float along = dx * w.x + dy * w.y, across = std::fabs(dx * w.y) + std::fabs(dy * w.x);
+            std::printf("     %-12s %c: im Bild %.0f, %.0f, Kamera rechts %.2f, %.2f\n", room, w.key, dx, dy,
+                        s.room().projection.right.x, s.room().projection.right.z);
+            check(along > 5 && along > across,
+                  std::string(1, w.key) + fmt(": im Bild %.0f Pixel in Tastenrichtung, %.0f quer", along, across));
+        }
     }
-    float px0 = 0, py0 = 0, px1 = 0, py1 = 0, d = 0;
-    a.s.room().projection.project(p0, px0, py0, d);
-    a.s.room().projection.project(a.david().position, px1, py1, d);
-    check(dist_xz(p0, a.david().position) > 100 && py1 < py0,
-          fmt("20 Takte W: David %.0f Einheiten weiter, im Bild %.0f Pixel nach oben", dist_xz(p0, a.david().position),
-              py0 - py1));
     f.key_down['W'] = false;
     out.clear();
     const int32_t g = a.spawn(200);

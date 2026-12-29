@@ -106,7 +106,7 @@ Kommt später: WASD relativ zur Kamera, Umschalt rennt, Aktionstasten für Schla
 
 - `Command::Kind::MoveDir` mit Richtung in der Bodenebene und Anteil der Geschwindigkeit (`run` für Rennen), je Takt zu wiederholen; die Logik bewegt ohne Wegsuche über `NavMesh::slide` (Zielpunkt auf einem Boden höchstens 40 Einheiten über oder unter der Figur, sonst nur x oder nur z: Gleiten an Wänden). Test `game_walk`: 40 Takte nach +x bewegen David 304 Einheiten, er bleibt auf dem Boden.
 - `Command::Kind::Action` mit `Command::Action` (Slash, SwipeLeft, SwipeRight, Lunge, Backslash, Special, Dodge, Shield, Cast) und optionaler Zielfigur; ohne Ziel soll die Logik den nächsten Gegner im Blickkegel wählen. Heute geht die Aktion an `CombatSink::attack`.
-- `InputScheme` ist die austauschbare Schnittstelle; ein `ModernInput` braucht nur `update(InputFrame, GameSession, Befehle)`. Kamerarelative Richtung: aus `room().projection` (rechts, vorn in die Bodenebene gelegt).
+- `InputScheme` ist die austauschbare Schnittstelle; ein `ModernInput` braucht nur `update(InputFrame, GameSession, Befehle)`. Kamerarelative Richtung: aus `room().projection` (`camera_ground_axes`: Bildschirm rechts und oben in die Bodenebene gelegt).
 
 ### Vorbereitet: Breitbild und 4K
 
