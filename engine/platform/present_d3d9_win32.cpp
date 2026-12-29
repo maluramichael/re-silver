@@ -46,6 +46,10 @@ struct D3d9Presenter::Impl {
     int src_w = 0, src_h = 0;
     UINT tex_w = 0, tex_h = 0;
     bool pow2 = false;  // alte Karten: nur Texturgrößen aus Zweierpotenzen
+    IDirect3DTexture9* panel = nullptr;  // performance display; managed pool, so it survives a Reset
+    UINT panel_w = 0, panel_h = 0;
+    int image_w = 0, image_h = 0;
+    uint32_t panel_revision = 0;
     UINT max_w = 0, max_h = 0;
     bool linear_ok = false;
     bool failed = false;
@@ -58,6 +62,7 @@ struct D3d9Presenter::Impl {
     Impl& operator=(Impl&&) = delete;
     ~Impl() {
         drop_surfaces();
+        release(panel);
         release(dev);
         release(d3d);
         if (dll) FreeLibrary(dll);
@@ -130,10 +135,53 @@ struct D3d9Presenter::Impl {
         dev->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
     }
 
+    UINT texture_size(int v) const { return pow2 ? next_pow2(static_cast<UINT>(v)) : static_cast<UINT>(v); }
+
+    // The panel of the display in its texture, uploaded only when it changes. false: the game goes on without it.
+    bool upload_panel(const re::perf::Image& i) {
+        if (!panel || image_w != i.width || image_h != i.height) {
+            release(panel);
+            panel_w = texture_size(i.width), panel_h = texture_size(i.height);
+            image_w = i.width, image_h = i.height;
+            panel_revision = 0;
+            if (FAILED(dev->CreateTexture(panel_w, panel_h, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &panel, nullptr)))
+                return false;
+        }
+        if (panel_revision == i.revision) return true;
+        D3DLOCKED_RECT lr = {};
+        if (FAILED(panel->LockRect(0, &lr, nullptr, 0))) return false;
+        const size_t w = static_cast<size_t>(i.width);
+        for (size_t y = 0; y < static_cast<size_t>(i.height); ++y)
+            std::memcpy(static_cast<char*>(lr.pBits) + y * static_cast<size_t>(lr.Pitch), i.pixels + y * w, w * 4);
+        panel->UnlockRect(0);
+        panel_revision = i.revision;
+        return true;
+    }
+
+    // Over the picture, inside its scene: straight alpha, point sampled.
+    void draw_panel(const re::perf::Image& i) {
+        if (!upload_panel(i)) return;
+        const float x0 = static_cast<float>(i.x) - 0.5f, y0 = static_cast<float>(i.y) - 0.5f;
+        const float x1 = x0 + static_cast<float>(i.width * i.scale), y1 = y0 + static_cast<float>(i.height * i.scale);
+        const float u = static_cast<float>(i.width) / static_cast<float>(panel_w);
+        const float v = static_cast<float>(i.height) / static_cast<float>(panel_h);
+        const Vertex quad[4] = {{x0, y0, 0, 1, 0, 0}, {x1, y0, 0, 1, u, 0}, {x0, y1, 0, 1, 0, v}, {x1, y1, 0, 1, u, v}};
+        set_states(D3DTEXF_POINT);
+        dev->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+        dev->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+        dev->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
+        dev->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+        dev->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+        dev->SetTexture(0, panel);
+        dev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, quad, sizeof(Vertex));
+        dev->SetTexture(0, nullptr);
+        dev->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+    }
+
     // Die Textur als Rechteck r zeichnen (ragt es über den Rand, schneidet die Karte ab), Rest schwarz. Die halbe
     // Pixelverschiebung legt Pixelmitte auf Texelmitte: ganzzahlig vergrößert trifft jeder Pixel genau sein Quellpixel
     // (StretchRect tat das nicht: auf einer RTX 3090 wanderte das Bild bis zum rechten Rand um 3 Pixel).
-    bool draw(const ViewRect& r, bool smooth) {
+    bool draw(const ViewRect& r, bool smooth, const re::perf::Image* overlay) {
         const float x0 = static_cast<float>(r.x) - 0.5f, y0 = static_cast<float>(r.y) - 0.5f;
         const float x1 = x0 + static_cast<float>(r.w), y1 = y0 + static_cast<float>(r.h);
         const float u = static_cast<float>(src_w) / static_cast<float>(tex_w);
@@ -147,6 +195,7 @@ struct D3d9Presenter::Impl {
         dev->SetFVF(kVertexFormat);
         const HRESULT hr = dev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, quad, sizeof(Vertex));
         dev->SetTexture(0, nullptr);  // sonst hielte das Gerät die Textur über ein Reset
+        if (overlay) draw_panel(*overlay);
         dev->EndScene();
         return ok(hr, "DrawPrimitiveUP");
     }
@@ -176,8 +225,8 @@ struct D3d9Presenter::Impl {
                  std::to_string(max_w) + "x" + std::to_string(max_h) + ")");
             return false;
         }
-        tex_w = pow2 ? next_pow2(static_cast<UINT>(w)) : static_cast<UINT>(w);
-        tex_h = pow2 ? next_pow2(static_cast<UINT>(h)) : static_cast<UINT>(h);
+        tex_w = need_w;
+        tex_h = need_h;
         if (!ok(dev->CreateTexture(tex_w, tex_h, 1, 0, D3DFMT_X8R8G8B8, D3DPOOL_SYSTEMMEM, &upload, nullptr),
                 "Textur im Systemspeicher") ||
             !ok(dev->CreateTexture(tex_w, tex_h, 1, 0, D3DFMT_X8R8G8B8, D3DPOOL_DEFAULT, &gpu, nullptr),
@@ -264,14 +313,15 @@ const std::string& D3d9Presenter::adapter() const {
     return d_->adapter;
 }
 
-bool D3d9Presenter::present(const Surface& s, const ViewRect& r, const SIZE& client, bool smooth) {
+bool D3d9Presenter::present(const Surface& s, const ViewRect& r, const SIZE& client, bool smooth,
+                            const re::perf::Image* overlay) {
     Impl& d = *d_;
     const int client_w = static_cast<int>(client.cx), client_h = static_cast<int>(client.cy);
     if (d.failed || client_w <= 0 || client_h <= 0 || r.w <= 0 || r.h <= 0) return false;
     if (!d.usable() || !d.ensure_backbuffer(client_w, client_h) || !d.ensure_source(s.width(), s.height()))
         return false;
     if (!d.upload_image(s)) return false;
-    if (!d.draw(r, smooth)) return false;
+    if (!d.draw(r, smooth, overlay)) return false;
     // Present scheitert mit D3DERR_DEVICELOST, solange der Bildschirm gesperrt ist: nicht gezeigt, aber nicht kaputt.
     return d.ok(d.dev->Present(nullptr, nullptr, nullptr, nullptr), "Present");
 }

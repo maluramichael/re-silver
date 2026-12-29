@@ -73,6 +73,14 @@ constexpr Label kLabels[] = {
     {"music_volume", "Music"},
     {"speech_volume", "Speech"},
     {"menu_key", "Menu key"},
+    {"performance_display", "Performance display"},
+    {"performance_corner", "Display corner"},
+    {"small", "Small"},
+    {"detailed", "Detailed"},
+    {"top_left", "Top left"},
+    {"top_right", "Top right"},
+    {"bottom_left", "Bottom left"},
+    {"bottom_right", "Bottom right"},
     {"load_game", "Load game"},
     {"save_game", "Save game"},
     {"combat_bot", "Combat bot"},
@@ -94,7 +102,11 @@ int flag(bool b) {
 }  // namespace
 
 const std::vector<Entry>& settings_menu_entries() {
-    static const std::vector<Entry> entries(std::begin(kEntries), std::end(kEntries));
+    static const std::vector<Entry> entries = [] {
+        std::vector<Entry> all(std::begin(kEntries), std::end(kEntries));
+        for (const Entry& e : re::perf::menu_entries("Graphics", "display")) all.push_back(e);
+        return all;
+    }();
     return entries;
 }
 
@@ -115,6 +127,8 @@ void settings_to_menu(const Settings& s, Menu& m) {
     m.set("music_volume", s.music_volume);
     m.set("speech_volume", s.speech_volume);
     m.set("menu_key", s.menu_key);
+    m.set(re::perf::kLevelKey, static_cast<int>(s.performance_display));
+    m.set(re::perf::kCornerKey, static_cast<int>(s.performance_corner));
 }
 
 void settings_from_menu(const Menu& m, Settings& s) {
@@ -134,6 +148,8 @@ void settings_from_menu(const Menu& m, Settings& s) {
     s.music_volume = m.value("music_volume");
     s.speech_volume = m.value("speech_volume");
     s.menu_key = m.value("menu_key");
+    s.performance_display = static_cast<re::perf::Level>(m.value(re::perf::kLevelKey));
+    s.performance_corner = static_cast<re::perf::Corner>(m.value(re::perf::kCornerKey));
 }
 
 std::string menu_label(std::string_view id) {

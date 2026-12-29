@@ -33,6 +33,10 @@ bool internal_menu_allowed(const MenuRun& run) {
     return !(hidden || run.autopilot || run.combat_bot || run.scripted || run.headless);
 }
 
+bool performance_display_allowed(const MenuRun& run, bool takes_pictures) {
+    return internal_menu_allowed(run) && !takes_pictures;
+}
+
 bool internal_menu_test_switch() {
     return re::background_mode("SILVER_MENU_TEST");
 }

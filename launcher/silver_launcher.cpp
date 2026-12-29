@@ -15,6 +15,7 @@
 #include "game_check.h"
 #include "mods/mod_set.h"
 #include "re/launcher/command.h"
+#include "re/launcher/performance.h"
 
 extern const unsigned char silver_title[], silver_lettering[], silver_spine[], silver_icon[];
 extern const unsigned int silver_title_size, silver_lettering_size, silver_spine_size, silver_icon_size;
@@ -298,6 +299,7 @@ void add_picture_page(Model& model) {
         .with_default("50")
         .with_range(0, 100, 5);
     add_rendering_settings(model);
+    add_performance_display(model, "picture", "silver", "display");
 }
 
 void add_sound_page(Model& model) {

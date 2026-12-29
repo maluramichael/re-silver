@@ -146,6 +146,7 @@ Schlüssel und Werte sind seit Karte 3333 englisch. Eine `silver.ini` mit den de
 | `menu_key` | Name: F4, F9 bis F12, Insert, Home, End, Pause; Vorgabe `F10` (F1 bis F3 und F5 bis F8 gehören im klassischen Schema dem Spiel, belegt in `engine/game/magic_input.cpp` und `combat_input.cpp`) | Taste des internen Menüs (unten), `game/key_names.h`; einstellbar im Menü selbst und im Launcher |
 | `key_held1` bis `key_shield` (29 Aktionen, Namen in `engine/game/key_bindings.cpp`) | Tastenname (A, 5, F6, Space, Tab, Up ...) oder `none` | Tastenbelegung, Optionen > Tastatur konfigurieren (Karte #3386); Vorgabe sind die bisher festen Tasten, `engine/game/key_bindings.cpp`. Zauber auf F1 bis F3 und Schusszahl auf F5 bis F8 sind belegbar |
 | `developer_tabs` | yes/no, Vorgabe no | Reiter Dev im internen Menü, nur mit Haken im Launcher und nie im Original-Modus (`Settings::menu_developer`) |
+| `performance_display`, `performance_corner` | off, small, detailed; top_left, top_right, bottom_left, bottom_right; Vorgabe off, top_right | Leistungsanzeige mit Strg+F11 (`docs/module-anzeige.md`) |
 | `aspect` | 4:3, 16:9, 16:10; Vorgabe 4:3 | Spielansicht im Breitbild (`docs/module-anzeige.md`) |
 | `sharp` | off, auto, 2, 3, 4; Vorgabe off | Szene in Ausgabeauflösung gerastert (`docs/module-anzeige.md`) |
 | `renderer` | gdi, d3d9; Vorgabe gdi | Anzeige per GDI oder Direct3D 9 (`docs/module-anzeige.md`) |

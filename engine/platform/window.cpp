@@ -169,7 +169,7 @@ HWND Window::output_window() {
 }
 
 // true: Direct3D ist zuständig (auch wenn gerade nichts ankam), false: GDI zeichnet.
-bool Window::present_direct3d(const Surface& s) {
+bool Window::present_direct3d(const Surface& s, const re::perf::Image* overlay) {
     presented_ = false;
     if (want_d3d_ && !d3d_tried_) {
         d3d_tried_ = true;
@@ -177,7 +177,7 @@ bool Window::present_direct3d(const Surface& s) {
     }
     if (!d3d_) return false;
     const ViewRect r = fit_view(s.width(), s.height(), width_, height_, integer_);
-    presented_ = d3d_->present(s, r, SIZE{width_, height_}, smooth_);
+    presented_ = d3d_->present(s, r, SIZE{width_, height_}, smooth_, overlay);
     if (presented_ || !d3d_->failed()) return true;  // Bildschirm gesperrt, Gerät verloren: nächstes Bild
     d3d_note_ = "Direct3D 9: " + d3d_->error();
     d3d_.reset();
@@ -188,14 +188,51 @@ void Window::present(const Surface& s) {
     // Minimiert zeigt nur Direct3D im Hintergrundmodus etwas (ins verborgene Fenster, Tests und Bildbelege).
     if (IsIconic(hwnd_) && !(want_d3d_ && background_mode())) return;
     src_w_ = s.width(), src_h_ = s.height();
-    if (present_direct3d(s) || IsIconic(hwnd_)) return;
+    const re::perf::Image* overlay = overlay_ ? overlay_->image(width_, height_) : nullptr;
+    if (present_direct3d(s, overlay) || IsIconic(hwnd_)) return;
     HDC dc = GetDC(hwnd_);
-    present_surface(dc, width_, height_, s, integer_, blur_, backdrop_);
+    present_surface(dc, width_, height_, s, integer_, blur_, backdrop_, overlay);
     ReleaseDC(hwnd_, dc);
 }
 
+namespace {
+
+// The panel of the performance display, composed off screen (the picture under it, then the panel) and copied in one
+// go: the window never shows the place without the panel, so it does not flicker.
+void present_panel(HDC dc, int dst_w, int dst_h, const Surface& s, bool integer, bool blur,
+                   std::vector<uint32_t>& scratch, const re::perf::Image& panel) {
+    const int w = panel.width * panel.scale, h = panel.height * panel.scale;
+    BITMAPINFO bi = {};
+    bi.bmiHeader = {sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB};
+    void* bits = nullptr;
+    HDC mem = CreateCompatibleDC(dc);
+    HBITMAP bmp = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (mem && bmp) {
+        HGDIOBJ old = SelectObject(mem, bmp);
+        SetViewportOrgEx(mem, -panel.x, -panel.y, nullptr);
+        present_surface(mem, dst_w, dst_h, s, integer, blur, scratch);
+        GdiFlush();
+        re::perf::Image at_origin = panel;
+        at_origin.x = at_origin.y = 0;
+        re::perf::blend(at_origin, static_cast<uint32_t*>(bits), w, h, w);
+        SetViewportOrgEx(mem, 0, 0, nullptr);
+        BitBlt(dc, panel.x, panel.y, w, h, mem, 0, 0, SRCCOPY);
+        SelectObject(mem, old);
+    }
+    if (bmp) DeleteObject(bmp);
+    if (mem) DeleteDC(mem);
+}
+
+}  // namespace
+
 void present_surface(HDC dc, int dst_w, int dst_h, const Surface& s, bool integer, bool blur,
-                     std::vector<uint32_t>& scratch) {
+                     std::vector<uint32_t>& scratch, const re::perf::Image* overlay) {
+    if (overlay) {
+        present_panel(dc, dst_w, dst_h, s, integer, blur, scratch, *overlay);
+        SaveDC(dc);
+        ExcludeClipRect(dc, overlay->x, overlay->y, overlay->x + overlay->width * overlay->scale,
+                        overlay->y + overlay->height * overlay->scale);
+    }
     const ViewRect r = fit_view(s.width(), s.height(), dst_w, dst_h, integer);
     BITMAPINFO bi = {};
     bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
@@ -223,6 +260,7 @@ void present_surface(HDC dc, int dst_w, int dst_h, const Surface& s, bool intege
     bi.bmiHeader.biWidth = s.width();
     bi.bmiHeader.biHeight = -s.height();
     StretchDIBits(dc, r.x, r.y, r.w, r.h, 0, 0, s.width(), s.height(), s.pixels(), &bi, DIB_RGB_COLORS, SRCCOPY);
+    if (overlay) RestoreDC(dc, -1);
 }
 
 void Window::mouse_in(int src_w, int src_h, int& x, int& y) const {

@@ -81,6 +81,7 @@ Settings odd_settings() {  // alles anders als die Vorgaben, auch Felder, die da
     odd.sfx_volume = 0, odd.music_volume = 35, odd.speech_volume = 80;
     odd.save_anywhere = false, odd.controls = Settings::ControlScheme::Modern, odd.menu_key = kF4;
     odd.fullscreen = true, odd.integer_scaling = false, odd.blur_borders = false;
+    odd.performance_display = re::perf::Level::Detailed, odd.performance_corner = re::perf::Corner::BottomLeft;
     odd.window_scale = 3, odd.original_mode = true, odd.skip_intro = false, odd.developer_tabs = true;
     return odd;
 }
@@ -166,8 +167,8 @@ std::vector<std::string> tabs_for(const Settings& s) {
 // (1) Settings -> Menü -> Settings ist die Identität, die Vorgaben der Tabelle sind die von Settings, die Schlüssel
 // stehen so in silver.ini.
 SILVER_TEST(menu_settings_roundtrip) {
-    check(keyed_rows() == 16 && default_mismatches().empty(),
-          "Standardwerte der 16 Zeilen mit ini-Schlüssel stimmen mit Settings{} überein:" + default_mismatches());
+    check(keyed_rows() == 18 && default_mismatches().empty(),
+          "Standardwerte der 18 Zeilen mit ini-Schlüssel stimmen mit Settings{} überein:" + default_mismatches());
     check(missing_ini_keys().empty(), "jeder Schlüssel steht in seinem Abschnitt der silver.ini:" + missing_ini_keys());
     check(lost_values().empty(), "jeder Wert jeder Zeile: Menü, Settings, silver.ini, Settings, Menü:" + lost_values());
     check(wrong_choice_names().empty(), "Namen der Auswahlen stehen so in silver.ini:" + wrong_choice_names());

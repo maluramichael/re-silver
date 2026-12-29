@@ -5,6 +5,7 @@
 #include "game/input.h"
 #include "game/menu_hits.h"
 #include "game/settings.h"
+#include "game/settings_menu.h"
 #include "game/teleport.h"
 #include "re/menu.h"
 #include "ui/ui_assets.h"
@@ -28,6 +29,9 @@ struct MenuRun {
     bool test_switch = false;
 };
 bool internal_menu_allowed(const MenuRun& run);
+// The performance display (re/perf.h) stays off in the same runs, and in every run that writes pictures (-shot):
+// test screenshots, autopilot recordings and comparison pictures stay clean.
+bool performance_display_allowed(const MenuRun& run, bool takes_pictures);
 // SILVER_MENU_TEST gesetzt (jeder Wert außer leer und "0"). Eine Umgebungsvariable, kein Startschalter: der Launcher
 // braucht kein Feld dafür (docs/launcher.md), ein Spieler kommt nie in die Lage, sie zu setzen.
 bool internal_menu_test_switch();
@@ -90,6 +94,8 @@ public:
     int tab() const { return menu_.tab(); }
     int row() const { return menu_.row(); }
     bool is_open() const { return menu_.is_open(); }
+    // A setting changed outside the menu (Ctrl+F11): without this the open menu writes its old row back.
+    void refresh(const Settings& settings) { settings_to_menu(settings, menu_); }
 
     // Eingabe eines Takts. Bei geschlossenem Menü öffnet die Menütaste es (Zeilen aus `settings`, Entwicklerreiter
     // nach Settings::menu_developer); bei offenem läuft die Bedienung.

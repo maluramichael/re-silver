@@ -53,6 +53,7 @@ Classic, as in the original manual (pages 6, 7, 13, 14):
 | M | world map |
 | Esc | game menu: save, load, options |
 | F10 | settings menu of re-silver |
+| Ctrl+F11 | frame rate display: small, detailed, off |
 | Alt + Enter | window or fullscreen |
 
 Modern (switch in the launcher or the F10 menu): W, A, S, D moves, Shift runs, J slash, U and O swing, I lunge, K backhand, L special, Space dodge, E shield, F ranged attack, T changes the target.

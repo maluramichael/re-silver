@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "platform/os.h"
+#include "re/perf.h"
 #ifndef _WIN32
 #include "re/sdl/window.h"
 #endif
@@ -32,8 +33,9 @@ void show_error_box(const char* title, const char* text);
 #ifdef _WIN32
 // Zeichnet s in einen DC der Größe dst_w x dst_h: mittig per fit_view (gfx/viewport.h), Ränder schwarz oder
 // unscharf (scratch hält das Randbild). Von Window::present benutzt, im Test mit einem Speicher-DC.
+// overlay: the performance display, drawn over the picture (nullptr: none).
 void present_surface(HDC dc, int dst_w, int dst_h, const Surface& s, bool integer, bool blur,
-                     std::vector<uint32_t>& scratch);
+                     std::vector<uint32_t>& scratch, const re::perf::Image* overlay = nullptr);
 #endif
 
 #ifdef _WIN32
@@ -53,6 +55,9 @@ public:
     // Arbeitet alle anstehenden Nachrichten ab. false, sobald das Fenster geschlossen wurde.
     bool pump_messages();
     void present(const Surface& s);
+    // Performance display (re/perf.h) that present draws on the shown picture, never into s; nullptr: none. It must
+    // live as long as it is set.
+    void set_overlay(re::perf::Display* overlay) { overlay_ = overlay; }
 
     // ---- Anzeige ----
     // Größter ganzzahliger Faktor, mit dem ein Fenster für src_w x src_h samt Rahmen auf die Arbeitsfläche passt
@@ -154,7 +159,8 @@ private:
     std::vector<uint32_t> backdrop_;
     bool want_d3d_ = false, smooth_ = false, d3d_tried_ = false;
     HWND output_window();
-    bool present_direct3d(const Surface& s);
+    bool present_direct3d(const Surface& s, const re::perf::Image* overlay);
+    re::perf::Display* overlay_ = nullptr;
     std::unique_ptr<D3d9Presenter> d3d_;
     HWND probe_ = nullptr;    // Hintergrundmodus: Ziel für Direct3D, nie gezeigt
     bool presented_ = false;  // das letzte Bild kam über Direct3D an
@@ -188,6 +194,7 @@ public:
 
     bool pump_messages() { return win_->pump_messages(); }
     void present(const Surface& s);
+    void set_overlay(re::perf::Display* overlay) { win_->set_overlay(overlay); }
 
     static int fitting_scale(int src_w, int src_h);
     void set_mode(WindowMode m) { win_->set_mode(m); }

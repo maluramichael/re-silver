@@ -147,7 +147,8 @@ bool Settings::operator==(const Settings& o) const {
            window_scale == o.window_scale && fullscreen == o.fullscreen &&
            fullscreen_exclusive == o.fullscreen_exclusive && integer_scaling == o.integer_scaling &&
            blur_borders == o.blur_borders && output_width == o.output_width && output_height == o.output_height &&
-           aspect == o.aspect && filter == o.filter && sharp == o.sharp && direct3d == o.direct3d;
+           aspect == o.aspect && filter == o.filter && sharp == o.sharp && direct3d == o.direct3d &&
+           performance_display == o.performance_display && performance_corner == o.performance_corner;
 }
 
 namespace {
@@ -329,6 +330,12 @@ Settings parse_settings(const std::string& text, std::vector<std::string>* warni
                 s.filter = Settings::Filter::Edge;
             else
                 ok = false;
+        } else if (key == "performance_display") {
+            s.performance_display = re::perf::level_from(lower(val));
+            ok = lower(val) == re::perf::kLevelNames[static_cast<int>(s.performance_display)];
+        } else if (key == "performance_corner") {
+            s.performance_corner = re::perf::corner_from(lower(val));
+            ok = lower(val) == re::perf::kCornerNames[static_cast<int>(s.performance_corner)];
         } else if (parse_key_binding(s.keys, key, val, ok)) {
             // Tastenbelegung, Wert geprüft
         } else {
@@ -433,6 +440,10 @@ std::string format_settings(const Settings& s) {
          "filter=pixel|smooth\r\n";
     o << "renderer=" << (s.direct3d ? "d3d9" : "gdi") << "\r\n";
     o << "filter=" << filter_name(s.filter) << "\r\n";
+    o << "; performance_display=off|small|detailed (Ctrl+F11), performance_corner=top_left|top_right|bottom_left|"
+         "bottom_right\r\n";
+    o << "performance_display=" << re::perf::kLevelNames[static_cast<int>(s.performance_display)] << "\r\n";
+    o << "performance_corner=" << re::perf::kCornerNames[static_cast<int>(s.performance_corner)] << "\r\n";
     return o.str();
 }
 

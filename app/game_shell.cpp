@@ -39,6 +39,7 @@
 #include "gfx/surface.h"
 #include "mods/mod_set.h"
 #include "platform/window.h"
+#include "re/perf.h"
 #include "re/timeline.h"
 #include "ui/credits.h"
 #include "ui/cursor.h"
@@ -325,6 +326,7 @@ int run_game() {
                       : settings.window_scale > 0 ? settings.window_scale
                                                   : Window::fitting_scale(settings.view_max_width(), out_h);
     const bool sized = opt.scale <= 0 && settings.output_width > 0 && settings.output_height > 0;
+    re::perf::Display perf;  // before the window, which draws it
     Window win("Silver (re-silver)", sized ? settings.output_width : settings.view_max_width() * scale,
                sized ? settings.output_height : out_h * scale);
     win.set_exclusive_size(settings.output_width, settings.output_height);
@@ -333,6 +335,13 @@ int run_game() {
     win.set_presentation(settings.integer_scaling, settings.blur_borders);
     win.set_output(settings.direct3d, settings.filter == Settings::Filter::Smooth);
     win.set_content_size(settings.view_max_width(), out_h);
+    win.set_overlay(&perf);
+    perf.set_target_fps(kTicksPerSecond);  // the rate of the game's logic
+    auto apply_performance_display = [&]() {
+        perf.set_level(settings.performance_display);
+        perf.set_corner(settings.performance_corner);
+    };
+    apply_performance_display();
     win.set_cursor_hidden(true);  // das Spiel zeichnet seinen Zeiger selbst (ui::MouseCursor, GameView::draw)
     win.set_fullscreen_kind(settings.fullscreen_exclusive ? WindowMode::Exclusive : WindowMode::Borderless);
     if (settings.fullscreen)
@@ -399,6 +408,7 @@ int run_game() {
     menu_run.background = background_mode(), menu_run.autopilot = opt.autopilot, menu_run.combat_bot = opt.combat_bot;
     menu_run.scripted = scripted, menu_run.headless = opt.headless, menu_run.test_switch = internal_menu_test_switch();
     imenu.set_allowed(internal_menu_allowed(menu_run));
+    perf.set_allowed(performance_display_allowed(menu_run, !opt.shot.empty()));
     if (settings.menu_cheats()) imenu.set_teleporter(teleport_areas(data, load_level_table(data)));
     InputPlayer player(scripted ? parse_input_script(read_input_script(opt.input)) : std::vector<InputEvent>());
     // Feste Schritte (Eingabefolge, Zeitraffer, Takt-Schalter): je Schritt genau ein Logiktakt, die Uhr bremst nur. So
@@ -460,6 +470,7 @@ int run_game() {
         flow.set_save_allowed(settings.save_allowed());
         win.set_presentation(settings.integer_scaling, settings.blur_borders);
         win.set_output(settings.direct3d, settings.filter == Settings::Filter::Smooth);
+        apply_performance_display();
         const WindowMode fullscreen_kind =
             settings.fullscreen_exclusive ? WindowMode::Exclusive : WindowMode::Borderless;
         win.set_fullscreen_kind(fullscreen_kind);
@@ -767,6 +778,13 @@ int run_game() {
                 if (step == 0) typed = typed_from_keys(in.ui, in.shift);
             }
             in.ui.time = clock.seconds();
+            if (in.ui.key(VK_F11) && perf.key(VK_F11, in.ctrl)) {  // the press is used up, game and menu do not see it
+                in.ui.key_pressed[VK_F11] = false;
+                in.key_down[VK_F11] = false;
+                settings.performance_display = perf.level();
+                imenu.refresh(settings);
+                persist_settings();
+            }
             for (const InputEvent& e : events) {
                 switch (e.kind) {
                     case InputKind::Shot:
@@ -996,6 +1014,7 @@ int run_game() {
         }
         if (!opt.headless) {
             render(last_in);
+            perf.frame();
             win.present(shown);
             if (!output_logged) output_logged = true, log_line("Ausgabe: %s", win.output_info().c_str());
         }

@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <string>
@@ -18,6 +19,7 @@
 #include "gfx/viewport.h"
 #include "platform/present_d3d9_win32.h"
 #include "platform/window.h"
+#include "re/perf.h"
 
 using namespace silver;
 using silver::test::check;
@@ -193,6 +195,42 @@ RE_TEST_NEEDS(present_d3d9_window, d3d9_missing()) {
     const int off = differences(got, want);
     check(off == 0, "Direct3D 9 zeigt Pixel für Pixel dasselbe wie GDI, abweichend: " + std::to_string(off));
     check(px(got, 0, 0) == 0 && px(got, 330, 210) != 0, "Rand schwarz, Mitte Bild");
+}
+
+// The performance display over Direct3D 9: the panel is where GDI draws it, with the same colours up to the rounding of
+// the blend, and without it the picture is again exactly the old one.
+RE_TEST_NEEDS(present_d3d9_overlay, d3d9_missing()) {
+    Surface src(160, 100);
+    for (int y = 0; y < src.height(); ++y)
+        for (int x = 0; x < src.width(); ++x)
+            src.pixels()[y * src.width() + x] = uint32_t(x + 1) << 16 | uint32_t(y + 1) << 8 | 0x55;
+    re::perf::Display perf;
+    perf.set_level(re::perf::Level::Detailed);
+    for (int i = 0; i <= 120; ++i) perf.frame(i / 60.0);
+    Window w("present_d3d9_overlay", 660, 420);
+    w.set_presentation(kWholeSteps, kPlain);
+    w.set_output(kDirect3d, kPoint);
+    w.set_overlay(&perf);
+    w.present(src);
+    Surface got(1, 1);
+    const re::perf::Image* panel = perf.image(660, 420);
+    check(panel && w.read_presented(got) && got.width() == 660 && got.height() == 420,
+          "shown over Direct3D 9: " + w.output_info());
+    if (!panel || got.width() != 660 || got.height() != 420) return;
+    Surface want = gdi_picture(src, 660, 420);
+    re::perf::blend(*panel, want.pixels(), 660, 420, 660);
+    int far_off = 0;
+    for (int y = 0; y < 420; ++y)
+        for (int x = 0; x < 660; ++x) {
+            const uint32_t a = px(got, x, y), b = px(want, x, y);
+            for (int shift = 0; shift < 24; shift += 8)
+                if (std::abs(int((a >> shift) & 0xFF) - int((b >> shift) & 0xFF)) > 2) ++far_off;
+        }
+    check(far_off == 0, "panel as blended in software, channels off by more than 2: " + std::to_string(far_off));
+    w.set_overlay(nullptr);
+    w.present(src);
+    check(w.read_presented(got) && differences(got, gdi_picture(src, 660, 420)) == 0,
+          "without the display the picture is exactly the old one");
 }
 
 // Messung, kein Urteil: was die Ausgabe eines 3416x1920-Bilds (16:9 bei Faktor 4) in ein 3840x2160-Fenster kostet,

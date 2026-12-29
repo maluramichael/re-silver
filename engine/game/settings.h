@@ -5,6 +5,7 @@
 
 #include "game/key_bindings.h"
 #include "game/key_names.h"
+#include "re/perf.h"
 
 namespace silver {
 class AudioDevice;
@@ -68,6 +69,9 @@ struct Settings {
     // statt vergrößert (GameView::draw_sharp), der Hintergrund bleibt das vorgerenderte Bild. Im Original-Modus aus.
     // 0 = automatisch: der Faktor folgt der Fensterhöhe (sharp_factor(client_height)).
     int sharp = 1;
+    // Frame rate display like Fraps (re/perf.h), drawn on the shown window only; Ctrl+F11 changes the level.
+    re::perf::Level performance_display = re::perf::kDefaultLevel;
+    re::perf::Corner performance_corner = re::perf::kDefaultCorner;
     int sharp_factor(int client_height = 480) const {
         if (original_mode) return 1;
         if (sharp > 0) return sharp;
