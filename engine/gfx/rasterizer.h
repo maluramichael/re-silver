@@ -20,6 +20,11 @@ struct RasterTexture {
     const uint32_t* palette = nullptr;
 };
 
+// Bildpunkte x0..x1 - 1, y0..y1 - 1.
+struct RasterBounds {
+    int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+};
+
 // Software-Rasterer für die 3D-Figuren: Dreiecke mit Z-Puffer, perspektivisch richtig texturiert (u/z, v/z
 // und 1/z werden über die Fläche interpoliert), Schnitt an der nahen Ebene. Keine Rückseitenentfernung: der
 // Z-Puffer entscheidet, so sind auch beidseitige Flächen richtig. Polygone mit mehr als 3 Ecken werden als
@@ -40,6 +45,8 @@ public:
     const std::vector<float>& depth() const { return depth_; }
     // Zahl der geschriebenen Bildpunkte seit dem Anlegen (für Tests und Statistik).
     size_t pixels_written() const { return written_; }
+    // Rechteck um alles Geschriebene: außerhalb ist der Z-Puffer leer, leer solange nichts gezeichnet wurde.
+    const RasterBounds& bounds() const { return bounds_; }
 
 private:
     void polygon(const RasterVertex* v, int n, const RasterTexture* tex, uint32_t color);
@@ -52,6 +59,7 @@ private:
     float cx_ = 0, cy_ = 0;
     float near_ = 1;
     size_t written_ = 0;
+    RasterBounds bounds_;
 };
 
 }  // namespace silver

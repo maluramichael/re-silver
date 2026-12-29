@@ -687,16 +687,16 @@ void draw_anchored(Surface& s, const Draw& draw) {
 // Effekte und Oberfläche: was sich von der reinen Szene (plain) unterscheidet, vergrößert über hd (ganzzahlig, ohne
 // Filter). Ist plain leer (schwarz), kommt das ganze Bild low hinein.
 void merge_changed(Surface& hd, const Surface& low, const Surface& plain) {
-    std::vector<int> columns;
-    columns.reserve(size_t(hd.width()));
-    for (int column = 0; column < hd.width(); ++column) columns.push_back(column * low.width() / hd.width());
+    // Je Spalte von low die erste Spalte von hd, die aus ihr stammt: verglichen wird in low, gefüllt in Blöcken.
+    std::vector<int> starts(size_t(low.width()) + 1);
+    for (int x = 0; x <= low.width(); ++x) starts[size_t(x)] = (x * hd.width() + low.width() - 1) / low.width();
     for (int y = 0; y < hd.height(); ++y) {
         const size_t row = size_t(y * low.height() / hd.height()) * low.width();
         if (std::equal(low.pixels() + row, low.pixels() + row + low.width(), plain.pixels() + row)) continue;
-        for (int column = 0; column < hd.width(); ++column) {
-            const size_t i = row + size_t(columns[size_t(column)]);
-            if (low.pixels()[i] != plain.pixels()[i]) hd.pixels()[size_t(y) * hd.width() + column] = low.pixels()[i];
-        }
+        uint32_t* out = hd.pixels() + size_t(y) * hd.width();
+        for (int x = 0; x < low.width(); ++x)
+            if (low.pixels()[row + x] != plain.pixels()[row + x])
+                std::fill(out + starts[size_t(x)], out + starts[size_t(x) + 1], low.pixels()[row + x]);
     }
 }
 

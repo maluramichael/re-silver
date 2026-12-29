@@ -340,8 +340,10 @@ SceneStats RoomScene::draw(Surface& s, int scroll_x, int scroll_y, const std::ve
     const std::vector<float>& depth = r.depth();
     const uint32_t* src = fig.pixels();
     uint32_t* dst = s.pixels();
-    for (int y = 0; y < s.height(); ++y)
-        for (int x = 0; x < s.width(); ++x) {
+    // Nur das Rechteck der Figuren: in 4K kostet der Gang über das ganze Bild Millisekunden (docs/module-anzeige.md).
+    const RasterBounds solid = r.bounds();
+    for (int y = solid.y0; y < solid.y1; ++y)
+        for (int x = solid.x0; x < solid.x1; ++x) {
             const size_t i = size_t(y) * s.width() + x;
             if (depth[i] <= 0) continue;
             ++st.figure_pixels;
@@ -360,8 +362,9 @@ SceneStats RoomScene::draw(Surface& s, int scroll_x, int scroll_y, const std::ve
     g.set_projection(proj_.focal_px * zoom, (proj_.cx - float(scroll_x)) * zoom, (proj_.cy - float(scroll_y)) * zoom,
                      kNear);
     st.polygons += draw_figures(g, actors, Layer::Translucent);
-    for (int y = 0; y < s.height(); ++y)
-        for (int x = 0; x < s.width(); ++x) {
+    const RasterBounds clear = g.bounds();
+    for (int y = clear.y0; y < clear.y1; ++y)
+        for (int x = clear.x0; x < clear.x1; ++x) {
             const size_t i = size_t(y) * s.width() + x;
             const float z = g.depth()[i];
             if (z <= 0 || z < depth[i]) continue;

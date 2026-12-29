@@ -26,6 +26,13 @@ inline bool top_left(const Projected& a, const Projected& b) {
     return (dy == 0 && dx > 0) || dy < 0;
 }
 
+void grow(RasterBounds& all, const RasterBounds& add) {
+    if (all.x1 == 0)
+        all = add;
+    else
+        all = {std::min(all.x0, add.x0), std::min(all.y0, add.y0), std::max(all.x1, add.x1), std::max(all.y1, add.y1)};
+}
+
 }  // namespace
 
 Rasterizer::Rasterizer(Surface& target)
@@ -43,6 +50,7 @@ void Rasterizer::set_projection(float focal, float center_x, float center_y, flo
 
 void Rasterizer::clear_depth() {
     std::fill(depth_.begin(), depth_.end(), 0.0f);
+    bounds_ = {};
 }
 
 void Rasterizer::draw_textured(const RasterVertex* v, int n, const RasterTexture& tex) {
@@ -98,6 +106,7 @@ void Rasterizer::triangle(const RasterVertex& va, const RasterVertex& vb, const 
     int y0 = std::max(0, int(std::floor(std::min({a.y, b.y, c.y}))));
     int y1 = std::min(h - 1, int(std::ceil(std::max({a.y, b.y, c.y}))));
     if (x0 > x1 || y0 > y1) return;
+    grow(bounds_, {x0, y0, x1 + 1, y1 + 1});
 
     const bool tl0 = top_left(b, c), tl1 = top_left(c, a), tl2 = top_left(a, b);
     const float inv_area = 1.0f / area;

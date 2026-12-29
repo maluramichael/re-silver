@@ -36,6 +36,23 @@ Anlass: Karte #3318. Alle Spiele-Nachbauten sollen sich bei Anzeige und Steuerun
 - **Hintergrundmodus** (re-playbook Abschnitt 18): Läufe mit `-shot`, `-quit`, `-quit-tick`, `-headless` oder `-input` (oder `SILVER_BACKGROUND=1`, gesetzt auch von `tools/build.py` für `silver_test`) öffnen das Fenster minimiert ohne Fokus (`SW_SHOWMINNOACTIVE`), schalten nie ins Vollbild, fangen die Maus nie ein, bleiben still (`AudioDevice` öffnet kein DirectSound, der Mischer läuft wie ohne Tonausgabe weiter) und lesen oder schreiben `silver.ini` neben der Exe nicht (nur ein ausdrückliches `-ini`). `-shot` liest das Surface (unter `renderer=d3d9` das Bild aus dem Gerät), nicht den Bildschirm, darum stört das minimierte Fenster nicht. Testläufe sollen niemandem den Bildschirm, die Maus oder den Ton nehmen.
 - **Sperre gegen sichtbare Fenster** (Karte #4092): Fenster, Meldungen und Dialoge gehen nur über `engine/platform/quiet.h` (Spiel, Launcher, Setup). Ohne Aufsicht landet ein Hauptfenster außerhalb aller Bildschirme, `MessageBox` und Dialoge entfallen, Windows zeigt kein Fehlerfenster (`SetErrorMode`); der Launcher gibt den Modus an das gestartete Spiel weiter. Skripte und Befehlszeilen starten silver.exe, Launcher und Setup über `tools/hidden.py` (verborgenes Startfenster, Zeitlimit), Ausnahme `tools/try.py` zum Anspielen von Hand. Der Test `quiet_windows_and_starts` verbietet andere Aufrufe in Programm, Skripten und Tests; jede Ausnahme steht dort mit Grund.
 
+## 4K: Zeit je Bild (Karte SIL-6629)
+
+Gemessen am 29. und 30.12.2026 auf einem MacBook mit Apple M5 Max (18 Kerne), nativ mit SDL2 (Metal), Raum `haven/h_camptp`, `-sharp 4`, Fläche 3840x2160 echte Pixel (`-res 1920x1080` auf Retina). Zeichnen ist `render` in `app/game_shell.cpp`, Zeigen ist `Window::present`, je der Median über 290 Bilder, der beste von fünf Läufen. Der Rechner war dabei voll belegt (Last 16 bis 44), die Werte schwanken stark. Gemessen mit vorübergehenden Zeitmarken und einer lokalen anvil-Kopie, die im verborgenen Fenster wirklich zeichnet.
+
+| Bild | | Zeichnen | Zeigen | zusammen | Median der Läufe |
+|---|---|---|---|---|---|
+| 16:9 (3416x1920), Ränder unscharf | vorher | 9,4 ms | 8,5 ms | 18,0 ms | 19,6 ms |
+| 16:9, Ränder unscharf | nachher | 7,3 ms | 8,5 ms | 15,8 ms | 16,9 ms |
+| 4:3 (2560x1920) | vorher | 7,9 ms | 6,8 ms | 14,9 ms | 15,8 ms |
+| 4:3 | nachher | 6,0 ms | 6,5 ms | 12,4 ms | 14,4 ms |
+| 16:9, Ränder schwarz | vorher | 8,5 ms | 2,6 ms | 11,2 ms | 13,5 ms |
+| 16:9, Ränder schwarz | nachher | 6,9 ms | 2,8 ms | 9,8 ms | 10,9 ms |
+
+Geändert: `RoomScene::draw` überträgt die Figuren nur noch innerhalb von `Rasterizer::bounds`, `merge_changed` füllt Blöcke statt jeden Bildpunkt zu vergleichen. Die Bilder sind byte-gleich (`-shot-tick` 40 und 200 in `haven/h_camptp` 16:9 und 4:3, `gno/boilarea`, `palace/s_throne`). Test `rasterizer_bounds_hold_every_written_pixel`.
+
+Offen: Der unscharfe Rand kostet etwa 5 ms je Bild, weil `re::make_backdrop` (anvil) in jedem Bild das ganze Bild mittelt. Ein zweiter Render-Backend ändert daran nichts (re-playbook Abschnitt 50). Nicht gemessen: Windows, XP, schwächere Macs.
+
 ## Tests
 
 Alle laufen unsichtbar und ohne Spieldaten (re-playbook Abschnitt 22, Karte #3358). Im Hintergrundmodus spielt `Window` Fenstermodi, exklusives Vollbild und Mausfang nur durch und merkt sich das Ergebnis (`planned_rect`, `planned_style`, `exclusive_width`, `clip_rect`): kein Popup, kein Moduswechsel (nur `ChangeDisplaySettingsEx` mit `CDS_TEST`), kein `ClipCursor`. "Vorne" heißt dort: per `WM_ACTIVATE` aktiviert. Die Tests schicken Alt+Enter, Aktivieren, Klicks und Fokusverlust per `SendMessage` an das minimierte Testfenster.

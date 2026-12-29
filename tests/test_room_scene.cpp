@@ -470,3 +470,22 @@ SILVER_TEST_DATA(scene_selection_ring) {
           fmt("Ring zeichnet %.0f Pixel, grün gegen blau %.0f, außerhalb %.0f", double(changed), double(differ),
               double(outside)));
 }
+
+SILVER_TEST(rasterizer_bounds_hold_every_written_pixel) {
+    Surface s(64, 48);
+    Rasterizer r(s);
+    r.set_projection(10.0f, 32.0f, 24.0f);
+    check(r.bounds().x1 == 0 && r.bounds().y1 == 0, "empty");
+    const RasterVertex low[3] = {{-20, 0, 10}, {-10, 0, 10}, {-20, -10, 10}};
+    const RasterVertex high[3] = {{10, 15, 10}, {20, 15, 10}, {10, 5, 10}};
+    r.draw_flat(low, 3, 0xffffff);
+    r.draw_flat(high, 3, 0xffffff);
+    const RasterBounds b = r.bounds();
+    size_t inside = 0;
+    for (int y = b.y0; y < b.y1; ++y)
+        for (int x = b.x0; x < b.x1; ++x) inside += r.depth()[size_t(y) * 64 + x] > 0;
+    check(inside > 0, "pixels in the box");
+    check(inside == r.pixels_written(), "box holds all");
+    r.clear_depth();
+    check(r.bounds().x1 == 0, "cleared");
+}
