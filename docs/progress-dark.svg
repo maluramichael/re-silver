@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="820" height="330" viewBox="0 0 820 330" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
 <rect width="820" height="330" rx="10" fill="#0d1117" stroke="#30363d"/>
 <text x="28.0" y="36.0" font-size="17" fill="#e6edf3" text-anchor="start" font-weight="600">Silver</text>
-<text x="792.0" y="36.0" font-size="14" fill="#9198a1" text-anchor="end" font-weight="400">97 of 97 known features tested</text>
+<text x="792.0" y="36.0" font-size="14" fill="#9198a1" text-anchor="end" font-weight="400">98 of 98 known features tested</text>
 <rect x="28" y="54" width="764" height="16" rx="8" fill="#30363d"/>
 <rect x="28" y="54" width="764.0" height="16" rx="8" fill="#4493f8"/>
 <text x="28.0" y="112.0" font-size="13" fill="#e6edf3" text-anchor="start" font-weight="600">Features over time</text>
@@ -13,9 +13,9 @@
 <text x="54.0" y="215.0" font-size="11" fill="#9198a1" text-anchor="end" font-weight="400">50</text>
 <line x1="62" x2="792" y1="136.0" y2="136.0" stroke="#30363d"/>
 <text x="54.0" y="140.0" font-size="11" fill="#9198a1" text-anchor="end" font-weight="400">100</text>
-<path d="M62.0,182.5C86.3,182.0 110.7,181.9 135.0,181.0C147.2,180.5 159.3,177.4 171.5,173.5C183.7,169.6 195.8,147.4 208.0,146.5C220.2,145.6 232.3,145.3 244.5,145.0C268.8,144.3 293.2,143.7 317.5,143.5C475.7,142.0 633.8,141.5 792.0,140.5L792.0,286L62.0,286Z" fill="#4493f8" opacity=".14"/>
-<path d="M62.0,143.5C86.3,143.5 110.7,143.5 135.0,143.5C147.2,143.5 159.3,143.5 171.5,143.5C183.7,143.5 195.8,143.5 208.0,143.5C220.2,143.5 232.3,143.5 244.5,143.5C268.8,143.5 293.2,143.5 317.5,143.5C475.7,143.5 633.8,141.5 792.0,140.5" fill="none" stroke="#9198a1" stroke-width="1.5" stroke-dasharray="4 4"/>
-<path d="M62.0,182.5C86.3,182.0 110.7,181.9 135.0,181.0C147.2,180.5 159.3,177.4 171.5,173.5C183.7,169.6 195.8,147.4 208.0,146.5C220.2,145.6 232.3,145.3 244.5,145.0C268.8,144.3 293.2,143.7 317.5,143.5C475.7,142.0 633.8,141.5 792.0,140.5" fill="none" stroke="#4493f8" stroke-width="2.5" stroke-linecap="round"/>
-<text x="792.0" y="308.0" font-size="11" fill="#9198a1" text-anchor="end" font-weight="400">22 Dec 2026</text>
+<path d="M62.0,182.5C80.0,182.0 98.0,181.9 116.1,181.0C125.1,180.5 134.1,177.4 143.1,173.5C152.1,169.6 161.1,147.4 170.1,146.5C179.2,145.6 188.2,145.3 197.2,145.0C215.2,144.3 233.2,143.7 251.3,143.5C368.4,142.0 485.6,141.5 602.7,140.5C665.8,140.0 728.9,139.5 792.0,139.0L792.0,286L62.0,286Z" fill="#4493f8" opacity=".14"/>
+<path d="M62.0,143.5C80.0,143.5 98.0,143.5 116.1,143.5C125.1,143.5 134.1,143.5 143.1,143.5C152.1,143.5 161.1,143.5 170.1,143.5C179.2,143.5 188.2,143.5 197.2,143.5C215.2,143.5 233.2,143.5 251.3,143.5C368.4,143.5 485.6,141.5 602.7,140.5C665.8,140.0 728.9,139.5 792.0,139.0" fill="none" stroke="#9198a1" stroke-width="1.5" stroke-dasharray="4 4"/>
+<path d="M62.0,182.5C80.0,182.0 98.0,181.9 116.1,181.0C125.1,180.5 134.1,177.4 143.1,173.5C152.1,169.6 161.1,147.4 170.1,146.5C179.2,145.6 188.2,145.3 197.2,145.0C215.2,144.3 233.2,143.7 251.3,143.5C368.4,142.0 485.6,141.5 602.7,140.5C665.8,140.0 728.9,139.5 792.0,139.0" fill="none" stroke="#4493f8" stroke-width="2.5" stroke-linecap="round"/>
+<text x="792.0" y="308.0" font-size="11" fill="#9198a1" text-anchor="end" font-weight="400">29 Dec 2026</text>
 <text x="62.0" y="308.0" font-size="11" fill="#9198a1" text-anchor="start" font-weight="400">2 Dec 2026</text>
 </svg>
