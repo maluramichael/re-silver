@@ -27,6 +27,14 @@ sh tools/build-mac.sh -t
 
 See [macos.md](macos.md) (German).
 
+## Linux
+
+```
+sh tools/build-linux.sh -t
+```
+
+Packages and how to start it: [linux.md](linux.md).
+
 ## Checks
 
 | Command | What it does |

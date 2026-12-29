@@ -18,10 +18,11 @@ re-silver is an engine of its own in C++ for Silver (1999). It runs down to Wind
 |---|---|
 | Windows | `uv run --no-project python -I tools/build.py` (CMake, Visual Studio 2022, `-A Win32 -T v141_xp`) builds into `.local/bin/`, then runs the tests against `game_dir` |
 | macOS (native, SDL2) | `sh tools/build-mac.sh -t` (clang, `brew install cmake sdl2`) builds into `.local/bin-mac/`, see [docs/macos.md](docs/macos.md) |
+| Linux (native, SDL2) | `sh tools/build-linux.sh -t` (clang or gcc, cmake, `libsdl2-dev`) builds into `.local/bin-linux/`, see [docs/linux.md](docs/linux.md) |
 | Checks | Windows `uv run --no-project python -I tools/check.py`, macOS and Linux `sh tools/check.sh`; everywhere `uv run --no-project python -I tools/check_files.py`; after a change in `tools/`: `uv run --no-project --with pillow python -I tools/test_tools.py` |
 | Setup, as the release builds it | `uv run --no-project python -I tools/build_setup.py [--full]` |
 
-Tests that need game data are skipped without it: report the number of skipped cases. On macOS `fixed.pal` and `silver.exe` of the game have to lie beside its `silver/` folder. More in [docs/building.md](docs/building.md).
+Tests that need game data are skipped without it: report the number of skipped cases. On macOS and Linux `fixed.pal` and `silver.exe` of the game have to lie beside its `silver/` folder. More in [docs/building.md](docs/building.md).
 
 See a change without opening a window (needs game data):
 

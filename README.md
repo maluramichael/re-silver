@@ -104,6 +104,8 @@ The pictures are from the engine itself and show data of the original game.
 
 It is made for Windows XP SP3 and later and tested most with the German GOG release 1.23; the English and Russian GOG releases finish the automated run too. Windows SmartScreen may warn about the unsigned file: "More info", then "Run anyway". Everything else is in the [manual](docs/manual.md).
 
+macOS and Linux have no download yet, you build the game and its launcher yourself: [macOS](docs/macos.md) (German), [Linux](docs/linux.md). On Linux it has not run on a real desktop yet.
+
 ## Documentation
 
 | Document | What is in it |
@@ -113,6 +115,7 @@ It is made for Windows XP SP3 and later and tested most with the German GOG rele
 | [Building](docs/building.md) | tools, command line, checks, folders |
 | [Architecture](docs/architecture.md) | how the engine is built |
 | [Launcher](docs/launcher.md), [Modding](docs/modding.md) | every setting, mods and the Lua interface |
+| [Linux](docs/linux.md) | native build on Linux |
 | [Installer](docs/installer.md), [macOS](docs/macos.md) | setup and release, native build on a Mac (German) |
 | [File formats](docs/formate.md), [all docs](docs/README.md) | formats, engine modules (German) |
 

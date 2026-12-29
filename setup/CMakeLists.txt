@@ -2,12 +2,13 @@
 # (RCDATA), keine Spieldateien. Gleiche XP-Bauweise wie die Engine (v141_xp, statische Runtime).
 set(SILVER_VERSION "dev" CACHE STRING "Versionsnummer in Setup und Apps-Eintrag (tools/build.py --version)")
 
-# Prüfung der Spielfassung, auch für silver_test (tests/test_setup.cpp).
+# Prüfung der Spielfassung, für Setup, Launcher und silver_test (tests/test_game_check.cpp).
 add_library(silver_setup_check STATIC game_check.cpp game_check.h)
 target_include_directories(silver_setup_check PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 if(NOT WIN32)
-  target_link_libraries(silver_setup_check PRIVATE anvil::launcher_ui)  # UTF-8
-  return()  # the Mac needs only the check of the game folder, for the launcher
+  target_sources(silver_setup_check PRIVATE sha256.cpp sha256.h)
+  target_link_libraries(silver_setup_check PRIVATE anvil::launcher_ui)  # UTF-8, ci_path
+  return()  # macOS and Linux need only the check of the game folder, for the launcher
 endif()
 target_sources(silver_setup_check PRIVATE self_delete.cpp self_delete.h)
 target_link_libraries(silver_setup_check PUBLIC advapi32)

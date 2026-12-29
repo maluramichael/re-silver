@@ -4,6 +4,8 @@
 #include <windows.h>
 #elif defined(__APPLE__)
 #include <CoreGraphics/CoreGraphics.h>
+#else
+#include <SDL.h>
 #endif
 
 #include <algorithm>
@@ -210,6 +212,16 @@ std::vector<Choice> screen_sizes() {
         }
         CFRelease(all);
     }
+#else
+    // The window of the launcher does not exist yet. Without a desktop only "Automatic" is left.
+    if (SDL_InitSubSystem(SDL_INIT_VIDEO) == 0) {
+        for (int i = 0; i < SDL_GetNumDisplayModes(0); ++i) {
+            SDL_DisplayMode mode = {};
+            if (SDL_GetDisplayMode(0, i, &mode) == 0 && mode.w >= 640 && mode.h >= 480)
+                modes.emplace_back(mode.w, mode.h);
+        }
+        SDL_QuitSubSystem(SDL_INIT_VIDEO);
+    }
 #endif
     std::sort(modes.begin(), modes.end());
     modes.erase(std::unique(modes.begin(), modes.end()), modes.end());
@@ -252,7 +264,14 @@ void add_rendering_settings(Model& model) {
     add_setting(model, "picture", Kind::Choice, {"renderer", "Output", "Rendering", "display"})
         .with_choices({{"gdi", "GDI"}, {"d3d9", "Direct3D 9"}})
         .with_default("gdi")
-        .with_help("GDI works everywhere. With Direct3D 9 the graphics card scales and the borders are black.");
+        .with_help("GDI works everywhere. With Direct3D 9 the graphics card scales and the borders are black.")
+        .disabled_when([](const Model&) {
+#ifdef _WIN32
+            return std::string();
+#else
+            return std::string("Windows only. SDL draws on this system.");
+#endif
+        });
     add_setting(model, "picture", Kind::Choice, {"filter", "Scaling", "Rendering", "display"})
         .with_choices({{"pixel", "Sharp pixels"}, {"smooth", "Smooth"}})
         .with_default("pixel")

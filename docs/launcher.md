@@ -1,11 +1,11 @@
 # Launcher
 
-As of 2026-12-26. `re-silver-launcher.exe` (source `launcher/`) is the window where players choose settings instead of typing switches (re-playbook section 11). It is the launcher of [anvil](https://github.com/maluramichael/anvil) (`anvil::launcher` and its view, `anvil::launcher_ui`): window, widgets, ini handling, mod list and messages come from there (anvil `docs/launcher.md`, `docs/launcher-ui.md`). This repo only declares what belongs to Silver:
+As of 2026-12-26. `re-silver-launcher` (`.exe` on Windows, source `launcher/`; also built on macOS and [Linux](linux.md)) is the window where players choose settings instead of typing switches (re-playbook section 11). It is the launcher of [anvil](https://github.com/maluramichael/anvil) (`anvil::launcher` and its view, `anvil::launcher_ui`): window, widgets, ini handling, mod list and messages come from there (anvil `docs/launcher.md`, `docs/launcher-ui.md`). This repo only declares what belongs to Silver:
 
 - `launcher/silver_launcher.cpp`: pages and controls, the two ini files, the game folder check, key names, pictures, the command line of `re-silver.exe`.
 - `launcher/art/title.png` (the start page, edge to edge), `lettering.png` (the logo) and `spine.png` (the DVD spine beside the settings pages), plus `docs/images/icon.png`, all built into the exe. The pictures are composed from the artwork of the original game; the raw art is not in the repository.
 
-Setup and the portable zip put it beside `re-silver.exe`; the shortcuts of the Start menu and the desktop point to it. It needs no admin rights (Win32, `v141_xp`, static runtime). Something the launcher cannot do is added in anvil for all games, not here.
+On Windows setup and the portable zip put it beside `re-silver.exe`; the shortcuts of the Start menu and the desktop point to it. It needs no admin rights (Win32, `v141_xp`, static runtime). Something the launcher cannot do is added in anvil for all games, not here.
 
 ## Where it writes
 

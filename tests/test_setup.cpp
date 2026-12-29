@@ -1,5 +1,5 @@
-// Prüfung der Spielfassung im Setup (setup/game_check.h): SHA256 gegen einen Normwert, echte GOG-Fassung bekannt,
-// leerer Ordner ohne Spieldaten, Ordner mit fremden Dateien als unbekannte Fassung.
+// Die Windows-Teile der Prüfung im Setup (setup/game_check.h): Spielordner ohne -data, Zielordner, Selbstlöschen.
+// Fassung und Hashes: test_game_check.cpp.
 #include <windows.h>
 
 #include <cstdio>
@@ -14,12 +14,6 @@ using silver::test::check;
 
 namespace {
 
-std::wstring widen(const std::string& s) {
-    wchar_t buf[MAX_PATH] = {};
-    MultiByteToWideChar(CP_ACP, 0, s.c_str(), -1, buf, MAX_PATH);
-    return buf;
-}
-
 void write(const std::wstring& path, const char* text) {
     FILE* f = _wfopen(path.c_str(), L"wb");
     if (!f) return;
@@ -28,44 +22,6 @@ void write(const std::wstring& path, const char* text) {
 }
 
 }  // namespace
-
-SILVER_TEST_DATA(setup_game_check) {
-    wchar_t tmp[MAX_PATH];
-    GetTempPathW(MAX_PATH, tmp);
-    const std::wstring dir = std::wstring(tmp) + L"re-silver-test-setup";
-    CreateDirectoryW(dir.c_str(), nullptr);
-
-    // SHA256("abc") laut FIPS 180-2, Anhang B.1.
-    write(dir + L"\\silver.exe", "abc");
-    check(sha256_file(dir + L"\\silver.exe") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
-          "SHA256 von \"abc\" stimmt");
-
-    GameCheck c = check_game_dir(dir);
-    check(c.state == GameState::Missing && c.missing == L"fixed.pal", "Ordner ohne Spieldaten: fehlt fixed.pal");
-
-    const wchar_t* sub[] = {L"\\silver", L"\\silver\\levels", L"\\silver\\levels\\global",
-                            L"\\silver\\levels\\global\\global"};
-    for (const wchar_t* s : sub) CreateDirectoryW((dir + s).c_str(), nullptr);
-    write(dir + L"\\fixed.pal", "x");
-    write(dir + L"\\silver\\levels\\menu.raw", "x");
-    write(dir + L"\\silver\\levels\\global\\global\\global.eng", "x");
-    c = check_game_dir(dir);
-    check(c.state == GameState::Unknown && c.version.empty(), "fremde Dateien: unbekannte Fassung");
-
-    DeleteFileW((dir + L"\\silver\\levels\\global\\global\\global.eng").c_str());
-    DeleteFileW((dir + L"\\silver\\levels\\menu.raw").c_str());
-    DeleteFileW((dir + L"\\fixed.pal").c_str());
-    DeleteFileW((dir + L"\\silver.exe").c_str());
-    for (int i = 3; i >= 0; --i) RemoveDirectoryW((dir + sub[i]).c_str());
-    RemoveDirectoryW(dir.c_str());
-
-    c = check_game_dir(widen(game_dir));
-    // Jede bekannte Fassung zählt (deutsch, englisch, russisch), damit die Suite gegen alle Daten läuft. Welche es ist,
-    // steht in der Ausgabe.
-    std::printf("   Fassung: %ls\n", c.version.c_str());
-    check(c.state == GameState::Known && c.version.rfind(L"GOG 1.23 ", 0) == 0,
-          "Spielverzeichnis als GOG 1.23 erkannt (silver.exe " + c.exe_sha256 + ", global.eng " + c.text_sha256 + ")");
-}
 
 // Karte 4030: re-silver.exe ohne -data aus dem Zip oder der Installation (dort liegen keine Spieldaten) nimmt den
 // Ordner, den der Launcher in launcher.ini gemerkt hat, sonst die GOG-Installation.

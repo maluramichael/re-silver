@@ -4,7 +4,8 @@ cmake_minimum_required(VERSION 3.20)
 project(silver LANGUAGES C CXX)
 
 # Windows: nur mit dem XP-Toolset (tools/build.py). Die Prüf-Builds von tools/check.py (RE_CHECK, Ninja mit v143,
-# 32 Bit) sind ausgenommen. macOS (Apple Silicon) baut nativ mit clang und SDL2 (tools/build-mac.sh, docs/macos.md).
+# 32 Bit) sind ausgenommen. macOS (Apple Silicon) baut nativ mit clang und SDL2 (tools/build-mac.sh, docs/macos.md),
+# Linux ebenso (tools/build-linux.sh, docs/linux.md).
 if(WIN32 AND NOT RE_CHECK AND (NOT CMAKE_GENERATOR_TOOLSET STREQUAL "v141_xp" OR NOT CMAKE_SIZEOF_VOID_P EQUAL 4))
   message(FATAL_ERROR "Nur mit -A Win32 -T v141_xp konfigurieren (tools/build.py)")
 endif()
@@ -21,7 +22,7 @@ if(MSVC)
   add_compile_options(/utf-8 /EHsc /Zc:threadSafeInit- /Zc:__cplusplus)
   add_compile_definitions(WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0501 WINVER=0x0501 _CRT_SECURE_NO_WARNINGS)
 else()
-  # clang auf macOS: keine FMA-Zusammenfassung, damit Gleitkommarechnung wie unter MSVC x86 bleibt (Koop-Gleichlauf).
+  # clang auf macOS und Linux: keine FMA-Zusammenfassung, damit Gleitkommarechnung wie unter MSVC x86 bleibt (Koop-Gleichlauf).
   add_compile_options(-ffp-contract=off)
 endif()
 # XP verlangt Subsystem-Version 5.01 im PE-Kopf, gesetzt je Ziel (app/, tests/).
@@ -85,8 +86,6 @@ include(cmake/ReWarnings.cmake)
 
 add_subdirectory(engine)
 add_subdirectory(app)
-if(WIN32 OR APPLE)
-  add_subdirectory(setup)  # on the Mac only the check of the game folder
-  add_subdirectory(launcher)
-endif()
+add_subdirectory(setup)  # outside Windows only the check of the game folder
+add_subdirectory(launcher)
 add_subdirectory(tests)

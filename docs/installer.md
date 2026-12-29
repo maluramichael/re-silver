@@ -56,7 +56,7 @@ Full values in `setup/game_check.cpp`. German measured on 2026-12-04, English an
 
 ## Tests (4.12.2026, Entwicklungsrechner, Windows 11)
 
-- `silver_test` Fall `setup_game_check`: SHA256 von "abc" gegen FIPS 180-2, leerer Ordner (fehlt `fixed.pal`), Ordner mit fremden Dateien (unbekannt), echtes Spielverzeichnis (GOG 1.23 deutsch). Volle Suite bestanden.
+- `silver_test` (`tests/test_game_check.cpp`): `setup_sha256` (SHA-256 gegen FIPS 180-2), `setup_check_missing_and_any_case` (leerer Ordner: fehlt `fixed.pal`; fremde Dateien in beliebiger Schreibweise: unbekannt), `setup_game_check` (echtes Spielverzeichnis, GOG 1.23). Volle Suite bestanden.
 - Frische Kopie der GOG-Installation ohne gewandelte Filme nach `C:\Program Files (x86)\GOG Galaxy\Games\Silver re-test` (Leerzeichen und Klammern im Pfad), für den eigenen Benutzer schreibgeschützt (Deny auf WriteData, AppendData, Attribute, Delete; nicht `icacls (W)`: das verweigert auch SYNCHRONIZE, dann lässt sich keine Datei mehr lesen). Setup aus einem Download-Ordner, ohne Adminrechte und ohne vorherige Installation:
   - still installiert (Exit 0), Startmenü- und Desktop-Verknüpfung mit `-shell -data "<ordner>"`, Apps-Eintrag mit Version 0.1.0;
   - `re-silver.exe` wie über die Verknüpfung gestartet: Firmenlogo, Hauptmenü (Bildbeleg), Intro ohne Wandlung als Platzhalter mit Ton; `silver.log` und `saves\` landen im Installationsordner;

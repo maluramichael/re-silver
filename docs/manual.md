@@ -24,6 +24,8 @@ No installer wanted: download `re-silver-<version>-portable.zip`, extract it any
 
 More in [installer.md](installer.md) (German).
 
+macOS and Linux have no download yet. There you build the game and its launcher yourself: [macos.md](macos.md) (German), [linux.md](linux.md).
+
 ## Launcher
 
 The start page holds the Silver folder with the result of its check, and Play. Behind it: Game, Picture, Sound, Controls, Mods and Workshop (test switches, for one start). Every setting is listed in [launcher.md](launcher.md). What you change in the game is stored in `silver.ini` next to the program.

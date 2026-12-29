@@ -4,12 +4,15 @@
 #include <windows.h>
 #include <wincrypt.h>
 #else
-#include <CommonCrypto/CommonDigest.h>
 #include <sys/stat.h>
 
 #include <fstream>
+#include <vector>
+
+#include <re/ci_path.h>
 
 #include "re/launcher/canvas.h"  // append_utf8
+#include "sha256.h"
 #endif
 
 // SDK 7.1A blendet CALG_SHA_256 bei _WIN32_WINNT=0x0501 aus (gilt dort erst ab XP SP3). Der Anbieter PROV_RSA_AES
@@ -43,11 +46,11 @@ const wchar_t* const kRequired[] = {L"fixed.pal", L"silver\\levels\\menu.raw",
                                     L"silver\\levels\\global\\global\\global.eng"};
 
 #ifndef _WIN32
-// The names in here are Windows paths.
+// The names in here are Windows paths, and the game data may be spelled in any case (Linux tells them apart).
 std::string native(const std::wstring& path) {
     std::string out;
-    for (const wchar_t c : path) re::launcher::ui::append_utf8(&out, static_cast<uint32_t>(c == L'\\' ? L'/' : c));
-    return out;
+    for (const wchar_t c : path) re::launcher::ui::append_utf8(&out, static_cast<uint32_t>(c));
+    return re::ci_path(out);
 }
 #endif
 
@@ -95,18 +98,13 @@ std::string sha256_file(const std::wstring& path) {
 std::string sha256_file(const std::wstring& path) {
     std::ifstream file(native(path), std::ios::binary);
     if (!file) return std::string();
-    CC_SHA256_CTX hash;
-    CC_SHA256_Init(&hash);
-    static char buf[1 << 16];
+    Sha256 hash;
+    std::vector<char> part(1 << 16);
     while (file) {
-        file.read(buf, sizeof(buf));
-        CC_SHA256_Update(&hash, buf, static_cast<CC_LONG>(file.gcount()));
+        file.read(part.data(), std::streamsize(part.size()));
+        hash.update(reinterpret_cast<const uint8_t*>(part.data()), size_t(file.gcount()));
     }
-    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
-    CC_SHA256_Final(digest, &hash);
-    std::string hex;
-    for (const unsigned char b : digest) hex += "0123456789abcdef"[b >> 4], hex += "0123456789abcdef"[b & 15];
-    return hex;
+    return file.bad() ? std::string() : hash.finish();
 }
 #endif
 

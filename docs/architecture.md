@@ -8,13 +8,13 @@ Build constraints (`CMakeLists.txt`): 32-bit, toolset `v141_xp`, C++17, static r
 
 | Directory | Output | Links | Purpose |
 |---|---|---|---|
-| `engine/` | `silver_engine` (static lib) | `anvil::core`, `anvil::lua` (private), gdi32, user32, dsound (macOS: `anvil::sdl`) | Everything reusable |
+| `engine/` | `silver_engine` (static lib) | `anvil::core`, `anvil::lua` (private), gdi32, user32, dsound (macOS and Linux: `anvil::sdl`) | Everything reusable |
 | `app/` | `silver.exe` | engine | Window loops, drawing the game, developer viewers |
 | `launcher/` | `re-silver-launcher.exe` | `anvil::launcher_ui`, engine, `silver_setup_check` (static lib `silver_launcher`) | What the launcher of anvil shows and starts for Silver |
 | `setup/` | `re-silver-setup.exe` | `silver_setup_check` only | Per-user installer; embeds `silver.exe` and the launcher, no game files |
 | `tests/` | `silver_test.exe` | engine, both helper libs | All tests in one program |
 | `tools/` | scripts | | Build, code check, release, progress chart, video conversion, XP test run, speed-mode probe |
-| anvil (not in this repo) | `anvil::core`, `anvil::sdl` (macOS) | | Code shared with the other re-implementations, fetched by CMake (`FetchContent`) from [anvil](https://github.com/maluramichael/anvil) on a fixed tag: log, background mode, `re::Timeline`, screen scaling, test framework with memory limit and leak check, on macOS the SDL2 window, audio output and key map. Raise the tag with `uv run --no-project python -I tools/anvil_bump.py --to latest --cmd "uv run --no-project python -I tools/build.py"` (macOS: `--cmd "sh tools/build-mac.sh -t"`; the game has no ctest, so `--cmd` is what gates the bump) |
+| anvil (not in this repo) | `anvil::core`, `anvil::sdl` (macOS, Linux) | | Code shared with the other re-implementations, fetched by CMake (`FetchContent`) from [anvil](https://github.com/maluramichael/anvil) on a fixed tag: log, background mode, `re::Timeline`, screen scaling, test framework with memory limit and leak check, on macOS and Linux the SDL2 window, audio output and key map. Raise the tag with `uv run --no-project python -I tools/anvil_bump.py --to latest --cmd "uv run --no-project python -I tools/build.py"` (macOS: `--cmd "sh tools/build-mac.sh -t"`; the game has no ctest, so `--cmd` is what gates the bump) |
 
 `classes/` and `patches/` are notes and a patch for the original executable. They are not part of the build.
 

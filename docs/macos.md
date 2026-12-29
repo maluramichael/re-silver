@@ -54,4 +54,6 @@ Only Windows and the CI check for leaks, 32 bit and the files that only the Wind
 
 ## Launcher
 
+Linux baut mit denselben POSIX- und SDL-Teilen ([linux.md](linux.md)).
+
 `re-silver-launcher` is built too, its window comes from SDL. It finds the game in its own folder. The program beside the game data must be called `re-silver`: the data has a folder `silver`.

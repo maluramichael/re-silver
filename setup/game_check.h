@@ -1,6 +1,6 @@
 #pragma once
-// Erkennt die Silver-Installation des Spielers für re-silver-setup.exe (docs/installer.md). Nur Windows-API
-// (Registry, CryptoAPI), damit Setup und silver_test dieselbe Prüfung benutzen (tests/test_setup.cpp).
+// Recognises the player's Silver installation, for re-silver-setup.exe (docs/installer.md) and for the launcher on
+// every system (docs/launcher.md). Tests: tests/test_game_check.cpp.
 #include <string>
 
 namespace silver::setup {
@@ -21,7 +21,8 @@ struct GameCheck {
 
 GameCheck check_game_dir(const std::wstring& dir);
 
-// SHA256 einer Datei als Hex (klein), leer bei Lesefehler. CryptoAPI mit PROV_RSA_AES, ab XP SP3.
+// SHA-256 of a file in lower case hex, empty if it cannot be read. Windows: CryptoAPI with PROV_RSA_AES, from XP SP3
+// on; elsewhere sha256.h.
 std::string sha256_file(const std::wstring& path);
 
 // Without a UTF-16 byte order mark the profile API writes an ini in the code page of the process: a game folder outside

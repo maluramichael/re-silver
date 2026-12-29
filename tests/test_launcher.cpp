@@ -1,9 +1,12 @@
 // What re-silver declares to the launcher of anvil (launcher/silver_launcher.cpp, docs/launcher.md), without a window:
 // the command line from the controls, the two ini files of a player, and the comparison with the sources: every start
 // switch of the engine and every key of silver.ini has a control or an exception with a reason.
+#ifdef _WIN32
 #include <windows.h>
+#endif
 
 #include <algorithm>
+#include <cstdio>
 #include <set>
 #include <string>
 #include <vector>
@@ -66,10 +69,8 @@ struct Temp {
     Temp(Temp&&) = delete;
     Temp& operator=(const Temp&) = delete;
     Temp& operator=(Temp&&) = delete;
-    explicit Temp(const char* name) {
-        char temp[MAX_PATH] = {};
-        GetTempPathA(MAX_PATH, temp);
-        dir = std::string(temp) + "re-silver-" + name + "-" + std::to_string(GetCurrentProcessId());
+    // Beside the test program, so that runs of different builds do not meet.
+    explicit Temp(const char* name) : dir(silver::path_join(silver::exe_directory(), std::string("test_") + name)) {
         re::launcher::make_dirs(dir);
     }
     std::string path(const std::string& name) const { return re::launcher::join_path(dir, name); }
@@ -84,10 +85,10 @@ struct Temp {
     ~Temp() {
         for (const char* file : {"silver.ini", "launcher.ini", "test.ini", "mods/load_order.txt", "mods/a/silver/x",
                                  "mods/b/silver/x", "mods/b/readme.txt", "mods/a/readme.txt"})
-            DeleteFileA(path(file).c_str());
+            silver::remove_file(path(file));
         for (const char* folder : {"mods/a/silver", "mods/b/silver", "mods/a", "mods/b", "mods"})
-            RemoveDirectoryA(path(folder).c_str());
-        RemoveDirectoryA(dir.c_str());
+            silver::remove_directory(path(folder));
+        silver::remove_directory(dir);
     }
 };
 
@@ -122,13 +123,11 @@ bool is_switch_control(const Control& c) {
 // Every start switch the parsers of app/*.cpp know.
 std::set<std::string> engine_switches() {
     std::set<std::string> found;
-    WIN32_FIND_DATAA f;
-    const HANDLE h = FindFirstFileA((std::string(SILVER_SOURCE_DIR) + "/app/*.cpp").c_str(), &f);
-    if (h == INVALID_HANDLE_VALUE) return found;
-    do
-        for (const std::string& name : parser_switches(source(std::string("app/") + f.cFileName))) found.insert(name);
-    while (FindNextFileA(h, &f));
-    FindClose(h);
+    for (const silver::DirEntry& entry : silver::list_directory(std::string(SILVER_SOURCE_DIR) + "/app")) {
+        const std::string& file = entry.name;
+        if (file.size() < 4 || file.compare(file.size() - 4, 4, ".cpp") != 0) continue;
+        for (const std::string& name : parser_switches(source("app/" + file))) found.insert(name);
+    }
     return found;
 }
 
@@ -286,11 +285,19 @@ SILVER_TEST(launcher_reads_and_writes_both_ini_files) {
     for (const char* line : {"brightness=70", "window=borderless", "key_map=none", "key_hero1=K", "width=2560",
                              "height=1080", "original_mode=yes"})
         check(ini.find(line) != std::string::npos, std::string("silver.ini: ") + line);
+#ifdef _WIN32
+    // UTF-8 (app/utf8.manifest), the profile function answers in UTF-16.
     wchar_t stored[MAX_PATH] = {};
     const std::string own = t.path("launcher.ini");
-    GetPrivateProfileStringW(L"launcher", L"game", L"?", stored, MAX_PATH,
-                             std::wstring(own.begin(), own.end()).c_str());
+    std::wstring wide_own(size_t(MultiByteToWideChar(CP_UTF8, 0, own.c_str(), -1, nullptr, 0)), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, own.c_str(), -1, &wide_own[0], int(wide_own.size()));
+    GetPrivateProfileStringW(L"launcher", L"game", L"?", stored, MAX_PATH, wide_own.c_str());
     check(std::wstring(stored) == L"C:\\Spiele\\Silb\u00E4r", "the game reads the folder from launcher.ini");
+#else
+    re::launcher::IniFile own_ini;
+    own_ini.parse(t.read("launcher.ini"));
+    check(own_ini.get("launcher", "game") == folder, "launcher.ini keeps the folder as UTF-8");
+#endif
     const Started again(t.dir, {});
     check(again.box.model.value("key_hero1") == "K" && again.box.model.value("resolution") == "2560x1080",
           "and the launcher reads it all back");
