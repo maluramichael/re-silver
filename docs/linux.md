@@ -27,3 +27,11 @@ Game folder: the files of your own installation (the GOG release, installed on W
 ## Tests
 
 The CI (`.github/workflows/platforms.yml`) builds everything with clang on Ubuntu 24.04, runs the launcher tests with the normal build and all tests without game data with the sanitizers of clang. Left out are the cases for Win32 only: `test_display`, `test_setup`, `test_mem_limit`, `test_menu_window`, `test_unicode_path`.
+
+Tried on Ubuntu 24.04 (x86_64, WSL2, clang 18, software OpenGL, no visible screen), with the GOG release 1.23 German on a file system that tells upper from lower case: the whole test suite passes, the launcher finds the data beside it, and Play starts the game with the chosen settings.
+
+Not tried: a real Linux desktop (window, mouse, keyboard, fullscreen), a graphics card, Wayland, sound output, the folder dialog, Arch Linux and other distributions, gcc.
+
+## Open
+
+- No download, no package, no entry in the menu of the desktop.
