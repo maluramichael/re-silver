@@ -67,5 +67,8 @@ enum : int {
     VK_OEM_5 = re::kVkOem5,
     VK_OEM_6 = re::kVkOem6,
     VK_OEM_7 = re::kVkOem7,
+    // As in windows.h. anvil does not map the numeric keypad yet, so SDL never sends them.
+    VK_NUMPAD0 = 0x60,
+    VK_DECIMAL = 0x6E,
 };
 #endif

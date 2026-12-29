@@ -228,10 +228,10 @@ std::string typed_from_keys(const ui::UiInput& in, bool shift) {
     for (int k = 'A'; k <= 'Z'; ++k)
         if (in.key(k)) s += char(shift ? k : k - 'A' + 'a');
     for (int k = '0'; k <= '9'; ++k)
-        if (in.key(k)) s += char(k);
+        if (in.key(k) || in.key(k - '0' + VK_NUMPAD0)) s += char(k);
     if (in.key(VK_SPACE)) s += ' ';
     if (in.key(VK_OEM_MINUS)) s += shift ? '_' : '-';
-    if (in.key(VK_OEM_PERIOD)) s += '.';
+    if (in.key(VK_OEM_PERIOD) || in.key(VK_DECIMAL)) s += '.';
     if (in.key(VK_OEM_COMMA)) s += ',';
     return s;
 }
