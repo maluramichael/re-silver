@@ -45,9 +45,18 @@ jobs:
         run: |
           if ((Test-Path tools/progress.py) -and (Select-String -Quiet -SimpleMatch -- "--check" tools/progress.py)) { python -I tools/progress.py --check; if ($LASTEXITCODE -ne 0) { throw "Fortschritt veraltet" } }
           python -I tools/shots.py --check; if ($LASTEXITCODE -ne 0) { throw "Galerie veraltet" }
-          python -I tools/test_shots.py; if ($LASTEXITCODE -ne 0) { throw "test_shots" }
-          python -I tools/test_progress.py; if ($LASTEXITCODE -ne 0) { throw "test_progress" }
-          python -I tools/test_tools.py; if ($LASTEXITCODE -ne 0) { throw "test_tools" }
+
+      # Every tools/test_*.py, so a new one is picked up by itself. All of them run, then the step fails with the list.
+      - name: Test the tools
+        shell: pwsh
+        run: |
+          $failed = @()
+          foreach ($test in Get-ChildItem tools/test_*.py) {
+            Write-Host "== $($test.Name)"
+            python -I $test.FullName
+            if ($LASTEXITCODE -ne 0) { $failed += $test.Name }
+          }
+          if ($failed) { throw "failed: $($failed -join ', ')" }
 
       # Kein Runner-Image bringt v141_xp und das Windows SDK 7.1A mit (Liste der Komponenten in
       # actions/runner-images, images/windows/Windows2022-Readme.md). Nachinstallieren dauert einige Minuten.
