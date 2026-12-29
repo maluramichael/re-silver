@@ -44,7 +44,7 @@ Voller `silver_test` gegen die GOG-Daten auf dem Mac: 0 Fehler, 0 übersprungen 
 - Fehlende Plattformtests für Fenster (Fenstermodi, Mausfang) unter macOS.
 - Spielstände und Einstellungen in `~/Library/Application Support` statt neben dem Programm, App-Bundle, Signatur.
 - Gamepad, VSync.
-- Koop mit einem Windows-Rechner: Zeit und Netz sind portabel, ein gemeinsamer Lauf steht aus.
+- Koop mit einem Windows-Rechner (`docs/coop.md`): Zeit und Netz sind portabel, ein gemeinsamer Lauf steht aus.
 
 ## Checks before a push
 

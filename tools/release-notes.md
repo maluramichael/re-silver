@@ -26,7 +26,7 @@ The game is playable from the company logo to the credits. An automated run fini
 
 - Movies need no conversion with the GOG releases. A copy without the `.ogv` files shows a progress bar with sound for four of them unless you convert them once ([how](https://github.com/maluramichael/re-silver#movies)). Press Esc, Space, Enter or click to skip any movie.
 - The picture is drawn in software and scaled to your window. Widescreen is 16:9 and 16:10 only, and the interface stays in the 640x480 area instead of moving to the screen edges. The new resolution setting was tested with windows up to 2560x1440; a real mode switch in exclusive fullscreen has not been tried with it.
-- No multiplayer.
+- Co-op in the home network is new and was only tried with two programs on one computer ([how](https://github.com/maluramichael/re-silver/blob/master/docs/manual.md#co-op)).
 
 More detail: the [README](https://github.com/maluramichael/re-silver#status).
 

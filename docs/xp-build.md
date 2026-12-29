@@ -70,7 +70,7 @@ Jeder Meilenstein endet mit einem Lauf auf dem Entwicklungsrechner (`-shot`) und
 | 7 | Zwischensequenzen: eigener Smacker-Decoder für die SMK (Intro, Raumanimationen) | Intro läuft, animierte Raumteile bewegen sich | Smacker fertig (alle 362, Raumanimationen an Skriptlage); AVI-Wandlung läuft (dritte Runde) |
 | 8 | Ganzes Spiel: Ablauf vom Intro über Menü und alle Gebiete bis zum Abspann, Speichern und Laden, Gefährten, Händler | das Spiel lässt sich von Anfang bis Ende durchspielen | Ablauf mit Menü, Spielmenü, 20 Speicherplätzen und Einstellungen fertig (`docs/module-ablauf.md`); Handlung (`docs/module-handlung.md`): Vorspiel, Skript-Raumwechsel, Raumvarianten, Klickflächen, Karte mit Reise, Filme aus Skripten, Spielende mit Abspann; vom Vorspiel sind 264 von 266 Räumen aus levels.sct erreichbar, je Gebiet ein Übergang im Test; offen: Befehlslisten (277) und Kampfausgänge im Endspiel |
 | 9 | Moderne Steuerung, Breitbild, 4K (02.12.2026) | WASD und Aktionstasten statt Klicken und Mausschwingen; Spiel in 16:9 bis 3840x2160 mit scharfen Figuren | offen |
-| 10 | Koop-Mehrspieler (02.12.2026: "Kirsche auf der Sahne, ganz am Ende", erst nach allen anderen) | zwei bis drei Spieler spielen die Geschichte gemeinsam im LAN | offen |
+| 10 | Koop-Mehrspieler (02.12.2026: "Kirsche auf der Sahne, ganz am Ende", erst nach allen anderen) | zwei bis drei Spieler spielen die Geschichte gemeinsam im LAN | gebaut 29.12.2026 (`docs/coop.md`), geprüft mit zwei Programmen auf einem Windows-Rechner; offen: zwei Rechner, Mac, XP |
 
 ### Meilenstein 9: Moderne Steuerung, Breitbild, 4K (Planskizze)
 
@@ -88,7 +88,9 @@ Breitbild und 4K:
 - Ausgabe: GDI reicht bis etwa 1080p; für 4K wahlweise Direct3D 9 (auf XP vorhanden) zum Hochskalieren und Anzeigen, GDI als Rückfall. Umgesetzt (`renderer=d3d9`, `docs/module-anzeige.md`): Direct3D 9 zeigt nur an und skaliert auf der Grafikkarte, gerechnet wird weiter in Software; Vorgabe bleibt GDI. Auf XP-Hardware ist 4K kaum zu erwarten, dieselbe Exe läuft aber auch auf aktuellen Windows-Rechnern.
 - Vorarbeit ab jetzt: Logik und Szene ohne feste 640x480, Sichtfenster und Ausgabeauflösung als Parameter.
 
-### Meilenstein 10: Koop (Planskizze, erst ganz am Ende)
+### Meilenstein 10: Koop (Planskizze)
+
+Umgesetzt, Regeln und Technik: `docs/coop.md`. Abweichung vom Plan: ein Mitspieler bringt eine eigene Figur mit, statt einen Gefährten zu übernehmen.
 
 - Idee: Silver führt bis zu drei Helden gleichzeitig (Handbuch: Auswahl mit 1 bis 3). Jeder Mitspieler steuert einen Helden der Gruppe, der Gastgeber den Rest; ohne Mitspieler bleibt alles wie im Einzelspiel.
 - Gastgeber führt allein Spiellogik, Skript-VM, Gegner-KI und Zufall; Mitspieler schicken nur Eingaben (Ziele, Angriffe, Kreismenü-Aktionen) und bekommen Zustandsänderungen (Lagen, Animationen, Treffer, Inventar, Raumwechsel). Das verträgt Unterschiede in Bildrate und Rechenleistung besser als Gleichschritt (Lockstep) und passt dazu, dass die Raumskripte Spielvariablen global ändern.

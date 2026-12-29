@@ -18,10 +18,11 @@ Stand 02.12.2026, GOG-Fassung 1.23 deutsch. Der Ablauf legt sich um das Spiel (`
 | Zustand | Inhalt | Weiter mit |
 |---|---|---|
 | Movie | Film läuft, Esc, Leertaste, Eingabe oder Klick überspringt den einen Film | nächster Film, danach Hauptmenü |
-| MainMenu | `ui::MainMenu` auf `levels/menu.raw`: Neues Spiel, Laden, Optionen, Spiel beenden (fragt nach) | Playing, MainLoad, MainOptions, Quit |
+| MainMenu | `ui::MainMenu` auf `levels/menu.raw`: Neues Spiel, Laden, Koop, Optionen, Spiel beenden (fragt nach) | Playing, MainLoad, MainOptions, Quit |
+| MainCoop, GameCoop | Koop-Seite (`ui::CoopPage`, `docs/coop.md`): Spiel öffnen oder beitreten, im Spiel öffnen und schließen | Esc zurück; neues Spiel, Stand oder Beitritt: Playing |
 | MainLoad, MainOptions | Laden-Seite, Optionen (Seiten des Hauptmenüs) | Esc zurück; Laden: Playing |
 | Playing | Spiel läuft (`GameView`, 30 Logiktakte je Sekunde) | Esc: GameMenu; Gruppe tot: GameOver; Spielende: Credits |
-| GameMenu | Spiel angehalten, Menü darüber: Weiter, Speichern, Laden, Optionen, Hauptmenü, Spiel beenden (die letzten beiden fragen SURE) | Esc oder Weiter: Playing |
+| GameMenu | Spiel angehalten, Menü darüber: Weiter, Speichern, Laden, Koop, Optionen, Hauptmenü, Spiel beenden (die letzten beiden fragen SURE) | Esc oder Weiter: Playing |
 | GameSave, GameLoad, GameOptions | Seiten über dem angehaltenen Spiel | Esc zurück ins Spielmenü |
 | GameOver | "Game Over" (GAME_O) mit Laden, Hauptmenü, Spiel beenden | Laden, MainMenu, Quit |
 | Credits | Abspann-Bildschirm (`ui::Credits`, unten); Esc, Leertaste, Eingabe oder Klick bricht ab | MainMenu |

@@ -28,6 +28,7 @@ The frame holds the game folder ("Silver folder", `-data`) with the result of th
 | Game | Original mode | `original_mode`: saving at the chronicler only, intro, classic controls, no mods; the own values stay stored |
 | Game | Allow saving anywhere, Unlimited party | `save_anywhere`, `unlimited_party` |
 | Game | Cheats: teleporter for testers | `cheats` (default off): tab Teleporter in the in-game menu, never in original mode |
+| Game | Your name, Your figure as a guest (co-op) | `player_name`, `player_figure` |
 | Game | Energy bars, next ranged weapon, pie menu closes, Dialogue | `energy_bar_always`, `auto_weapon_change`, `menu_auto_close`, `dialogue` |
 | Picture | Window mode | `window` (window, borderless, fullscreen with a mode change) |
 | Picture | Window size, Resolution | `window_scale`; `width` and `height` (automatic, the screen's modes from 640x480, or typed like `2560x1080`) |

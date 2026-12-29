@@ -31,6 +31,7 @@ Bring your own copy of the game, the engine does the rest.
 - **Modern screens**: widescreen shows more of wide rooms, figures and shadows are drawn at up to 4x the original resolution, any window or screen size, Alt+Enter.
 - **Comfort**: 20 save slots with preview pictures, a marker where you clicked, classic or modern controls, a settings menu on F10, a frame rate display on Ctrl+F11, intro movies skipped by default.
 - **A launcher and a setup without admin rights.** Silver itself is only read, never changed. There is a portable zip as well.
+- **Co-op in the home network**: up to three players in one story, new and only tried on one computer so far ([how](docs/manual.md#co-op)).
 - **Mods**: replace game files and run Lua scripts that react to the game.
 
 ## Status

@@ -21,10 +21,10 @@ Build constraints (`CMakeLists.txt`): 32-bit, toolset `v141_xp`, C++17, static r
 ## Layers
 
 ```
-7  mods
+7  mods       coop
 6  game
 5  video
-4  audio      scene
+4  audio      scene      net
 3  platform   gamedata   ui
 2  gfx        script     world
 1  assets
@@ -47,6 +47,8 @@ A module includes only modules in lower rows, and today only these:
 | `scene` | core, assets, gfx, gamedata, ui | Pre-rendered room plus 3D figures, occlusion, shadows, effects | `room_scene.h` |
 | `video` | core, assets, audio | Smacker, AVI, Theora and Motion JPEG decoding, movie audio and clock | `smacker.h`, `converted_video.h` |
 | `mods` | core, assets, game | Mods (`docs/modding.md`): mod folders, `load_order.txt`, `mod.ini` and the file overlay (`mod_set.h`), one Lua machine per mod with the Lua API and events (`mod_scripts.h`, `mod_api.h`), and the glue to a running session (`session_mods.h`). Only here is Lua linked (`anvil::lua`: Lua 5.4 and the manifest reader) | `mod_set.h`, `session_mods.h` |
+| `net` | core, platform | TCP messages, UDP, finding games in the local network (Winsock 2 or POSIX sockets) | `tcp.h`, `lan.h` |
+| `coop` | core, game, net | Co-op (`docs/coop.md`): messages, host, guest | `host.h`, `guest.h`, `protocol.h` |
 | `game` | core, assets, script, world, gamedata, ui, audio, scene, video | Game state and simulation, script API, savegames, settings, the internal in-game menu (F10: table in `settings_menu.h`, keys and state in `internal_menu.h`), game sound, input scripts, autopilot, playthrough route driver | `game_session.h`, `command.h`, `sinks.h` |
 
 `mods` sits above `game` because Lua mods read and change the session through its interfaces (`apply_heal`, `apply_damage`, `ItemSystem::give`); `game` never includes it and never calls Lua. The application hooks the two together: `GameView::use_mods` (`app/game_view.cpp`) calls `mods::SessionMods::after_tick` after each logic tick and draws the mods' text overlay. The file overlay itself is a plain map inside `GameData` (`assets`), filled from `mods::ModSet::overlay()` before the first read, so `assets` knows nothing about mods.
@@ -152,7 +154,7 @@ Code: `engine/game/savegame.h` and `.cpp`. The format is the project's own, not 
 
 * File: magic `RSAV`, container version (`kSaveVersion`), sections `INFO`, `PREV` (thumbnail), `SESS`, `ITEM`, then a CRC-32. Unknown sections are skipped.
 * `SESS` holds the session and has its own version, `kSessionStateVersion`. This is the number to raise when state is added. Item state is inside `SESS` (`ItemSink::save_state`); the `ITEM` section is reserved and empty.
-* `SaveAccess` reads private state as a friend. Combat, magic, story, items and generators serialize themselves.
+* `SaveAccess` reads private state as a friend. Combat, magic, story, items and generators serialize themselves. The same state goes to the guests of a co-op game (`mirror.h`), so what is not saved is not seen there.
 * Loading parses and validates everything and loads the room before it changes the session. A failed load leaves the session as it was.
 * `can_save` refuses during a dialog, a script movie, a pending room change or a waiting script.
 * `SaveStore`: 20 slots, `<exe>/saves/saveNN.sav`, written to a temporary file first.
@@ -169,7 +171,7 @@ New `.cpp` and `.h` files are picked up by a glob anywhere under `engine/`, and 
 | A parser for a game file | `engine/assets` (take a `ByteView`) | State in the header what is proven and what is assumed |
 | A value from a data script | `engine/gamedata` | A formula that combines values goes to `rules.h` |
 | A script function | Override in `GameApiImpl`; signature is in `script/game_api.h` | Call `handled(n)` |
-| A player action | `Command::Kind`, `describe`, `GameSession::apply`, an input scheme | Do not read keys inside the simulation |
+| A player action | `Command::Kind`, `describe`, `GameSession::apply`, an input scheme | Do not read keys inside the simulation. May a guest of a co-op game do it (`guest_may`)? Then raise `kProtocolVersion` |
 | Game state or behaviour | The owning system in `engine/game` | Save and load it, raise `kSessionStateVersion`, gate the read on it; consider `state_hash` |
 | A widget or window | `engine/ui`: takes `UiInput`, returns an action, draws on a `Surface` | Connect it to the session in `app/game_*.cpp` |
 | Drawing in the room | `engine/scene`; reading it from the session in `app/` | |

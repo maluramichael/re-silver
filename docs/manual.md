@@ -78,6 +78,18 @@ A jump writes no savegame. The room starts in its first state, so story scenes a
 
 20 slots with a preview picture, in `saves\` next to the program. The original saves at the chronicler only; re-silver also lets you save from the game menu unless you switch "Allow saving anywhere" off.
 
+## Co-op
+
+Up to three players play the story together in the home network. Everybody needs re-silver in the same version and an own copy of Silver.
+
+1. The host opens **Co-op** in the main menu and picks "Open a new game" or "Open a saved game". In a running game: Esc, Co-op, "Open for other players".
+2. If Windows asks about the firewall, allow private networks (ports TCP 28840 and UDP 28841).
+3. The others open **Co-op** in the main menu, choose name and figure, pick the game from the list and press Join. If the list stays empty, type the address of the host.
+
+The host leads David and his companions, turns the pages of dialogues and owns the savegames. Every guest leads one figure of their own. A room is left together: who is first at the exit waits for the others. A guest who falls gets up again after 10 seconds.
+
+This is new and was only tried with two programs on one computer. Open a game only in a network you trust, there is no password. Rules and technique: [coop.md](coop.md).
+
 ## Movies
 
 Nothing to do with a GOG copy: it ships every AVI movie a second time as Theora (`silver\intro\*.ogv`), and re-silver plays the picture from there with [libtheora](https://theora.org/), the sound from the AVI. The other cutscenes (`.smk`) play directly.

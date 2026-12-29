@@ -1,6 +1,6 @@
 # Doku-Index
 
-Eine Zeile je Datei. Suchen: `grep -rn <begriff> docs/`. Die Doku ist deutsch, `architecture.md`, `building.md`, `launcher.md`, `linux.md`, `manual.md`, `modding.md`, `testing.md` und `progress.md` sind englisch. Pfade wie `docs/catalog/`, `docs/sct/` oder `docs/console/` in den Modul-Docs meinen das fremde Repo silver-sct, nicht diesen Ordner.
+Eine Zeile je Datei. Suchen: `grep -rn <begriff> docs/`. Die Doku ist deutsch, `architecture.md`, `building.md`, `coop.md`, `launcher.md`, `linux.md`, `manual.md`, `modding.md`, `testing.md` und `progress.md` sind englisch. Pfade wie `docs/catalog/`, `docs/sct/` oder `docs/console/` in den Modul-Docs meinen das fremde Repo silver-sct, nicht diesen Ordner.
 
 ## Überblick und Plan
 
@@ -41,6 +41,7 @@ Eine Zeile je Datei. Suchen: `grep -rn <begriff> docs/`. Die Doku ist deutsch, `
 | [`module-szene.md`](module-szene.md) | Figuren im Raum: Projektion, Maßstab, Verdeckung, Schatten, Waffen |
 | [`module-ton.md`](module-ton.md) | WAV, Mischer, DirectSound, Tontabellen, Musik und Sprache |
 | [`module-video.md`](module-video.md) | Smacker, AVI, Theora der GOG-Fassung, gewandelte Filme, Raumanimationen |
+| [`coop.md`](coop.md) | Co-op in the local network: rules, how it works, checks, trying it (English) |
 | [`module-vm.md`](module-vm.md) | Skript-Interpreter: Werte, Variablen, Warten, Ausdrücke |
 | [`vm/funktionen-figur.md`](vm/funktionen-figur.md) | Skriptfunktionen zu Figuren mit Argumenten |
 | [`vm/funktionen-welt.md`](vm/funktionen-welt.md) | Skriptfunktionen zu Raum, Gegenstand, Kampf, Ton, Kamera, Dialog, Sonstiges |
