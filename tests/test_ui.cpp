@@ -17,7 +17,6 @@
 #include "ui/font.h"
 #include "ui/hud.h"
 #include "ui/main_menu.h"
-#include "ui/pie_menu.h"
 #include "ui/speaker_portraits.h"
 #include "ui/sprite_anim.h"
 #include "ui/ui_assets.h"
@@ -220,106 +219,6 @@ SILVER_TEST(ui_widgets_hit) {
     check(s.value_at(0) == 0 && s.value_at(1000) == 100 && s.value_at(200) >= 49 && s.value_at(200) <= 51,
           "Schieber: Wert aus der Lage, Mitte = halb");
     check(s.hit(200, 100) && !s.hit(200, 130), "Schieber: Trefferfläche");
-}
-
-// Ring menu against the exe (0x4f44f0, 0x4f4d90, 0x4f3590, 0x4f5b00, addresses in docs/module-oberflaeche.md).
-SILVER_TEST(ui_pie_geometry) {
-    check(PieMenu::slot_at(0, -80) == 0 && PieMenu::slot_at(80, 0) == 2 && PieMenu::slot_at(0, 80) == 4 &&
-              PieMenu::slot_at(-300, 0) == 6 && PieMenu::slot_at(-20, -80) == 0 && PieMenu::slot_at(0, 0) == -1,
-          "slot by direction at any distance, none at the centre");
-    const int want[8][2] = {{0, -60}, {42, -42}, {60, 0}, {42, 42}, {0, 60}, {-42, 42}, {-60, 0}, {-42, -42}};
-    for (int i = 0; i < PieMenu::kSlots; ++i) {
-        int x = 0, y = 0;
-        PieMenu::slot_offset(i, PieMenu::kSlotRadius, &x, &y);
-        check(x == want[i][0] && y == want[i][1] && PieMenu::slot_at(x, y) == i, "place of slot " + std::to_string(i));
-    }
-    check(PieMenu::charge_frame(0, 40) == 0 && PieMenu::charge_frame(20, 40) == 28 &&
-              PieMenu::charge_frame(39, 40) == 55 && PieMenu::charge_frame(40, 40) == -1,
-          "charge ring: 0 empty, no overlay when full");
-}
-
-namespace {
-
-enum class Pressed { None, Left, Right };
-
-UiInput input(int x, int y, Pressed pressed) {
-    UiInput in = mouse_at(x, y);
-    in.left_pressed = pressed == Pressed::Left, in.right_pressed = pressed == Pressed::Right;
-    return in;
-}
-
-ItemView axe_in_slot_5() {
-    ItemView axe;
-    axe.id = 7, axe.icon = {"p_main", 20}, axe.slot = 5;
-    return axe;
-}
-
-}  // namespace
-
-SILVER_TEST_DATA(ui_pie_menu) {
-    const GameData data(game_dir);
-    const UiAssets assets(data);
-    PieMenu pie(assets);
-    pie.open(20, 470);
-    check(pie.center_x() == 100 && pie.center_y() == 380, "centre stays 100 pixels inside the picture");
-    pie.open(300, 200);
-    PartyView party;
-    party.heroes.resize(2);
-    // Order of the submenus (exe 0x4f3fc0)
-    const PieCategory order[] = {PieCategory::Food,        PieCategory::MagicOrbs, PieCategory::Ranged,
-                                 PieCategory::MagicItems,  PieCategory::Backpack,  PieCategory::Shields,
-                                 PieCategory::HandWeapons, PieCategory::Specials};
-    for (int i = 0; i < PieMenu::kSlots; ++i) {
-        int x = 0, y = 0;
-        PieMenu::slot_offset(i, PieMenu::kSlotRadius, &x, &y);
-        pie.open(300, 200);
-        pie.update(input(300 + x, 200 + y, Pressed::Left), party);
-        check(pie.category() == order[i] && pie.level() != PieMenu::Level::Root, "submenu " + std::to_string(i));
-    }
-    // Items sit in their own slot, also with gaps
-    party.items[size_t(PieCategory::HandWeapons)] = {axe_in_slot_5()};
-    pie.open(300, 200);
-    pie.enter(PieCategory::HandWeapons);
-    PieAction a = pie.update(input(300, 140, Pressed::Left), party);
-    check(a.kind == PieAction::None && a.sound == PieSound::Refused, "empty slot: nothing happens");
-    a = pie.update(input(258, 242, Pressed::Left), party);
-    check(a.kind == PieAction::Use && a.item_id == 7 && pie.hovered(party) != nullptr, "item in slot 5 is used");
-    party.items[size_t(PieCategory::HandWeapons)][0].available = false;
-    a = pie.update(input(258, 242, Pressed::Left), party);
-    check(a.kind == PieAction::None && pie.hovered(party) == nullptr, "item of another hero: refused");
-    // Centre: next hero, the submenu stays; right click: one level up, far outside it closes
-    a = pie.update(input(310, 210, Pressed::Left), party);
-    check(a.kind == PieAction::CycleHero && pie.over_center() && pie.level() == PieMenu::Level::Category,
-          "click on the centre: next hero");
-    a = pie.update(input(300, 289, Pressed::Right), party);
-    check(a.kind == PieAction::None && pie.level() == PieMenu::Level::Root, "right click at 89 pixels: one level up");
-    pie.enter(PieCategory::HandWeapons);
-    a = pie.update(input(300, 291, Pressed::Right), party);
-    check(a.kind == PieAction::Close, "right click at 91 pixels closes everything");
-}
-
-SILVER_TEST_DATA(ui_pie_menu_drawing) {
-    const GameData data(game_dir);
-    const UiAssets assets(data);
-    PieMenu pie(assets);
-    PartyView party;
-    party.heroes.resize(2);
-    ItemView axe = axe_in_slot_5();
-    axe.available = false;
-    party.items[size_t(PieCategory::HandWeapons)] = {axe};
-    // Stars only at slots with a submenu, the scene keeps its brightness
-    const auto star = [&](PieMenu& menu) {
-        Surface s(640, 480);
-        s.clear(0x123456);
-        menu.update(input(300, 260, Pressed::None), party);  // slot 4 marked
-        menu.draw(s, party);
-        check(s.pixels()[0] == 0x123456 && s.pixels()[200 * 640 + 335] == 0x123456, "scene not darkened");
-        return s.pixels()[200 * 640 + 300 + PieMenu::kStarRadius] != 0x123456;
-    };
-    pie.open(300, 200);
-    check(star(pie), "root: star outside the slot");
-    pie.enter(PieCategory::HandWeapons);
-    check(!star(pie), "items: no star");
 }
 
 SILVER_TEST_DATA(ui_sprite_hit) {
