@@ -290,8 +290,8 @@ SILVER_TEST_DATA(items_ground_pickup) {
     w.items.request_pickup(w.s, d, g);
     w.s.submit(Command::move_to(spot, false));
     int t = 0;
-    for (; t < 400 && w.items.pending_pickup(); ++t) w.s.tick();
-    check(!w.items.pending_pickup() && w.items.party_has(w.s, 40), fmt("Apfel nach %.0f Takten aufgehoben", t));
+    for (; t < 400 && w.items.pending_pickup(d); ++t) w.s.tick();
+    check(!w.items.pending_pickup(d) && w.items.party_has(w.s, 40), fmt("Apfel nach %.0f Takten aufgehoben", t));
     check(dist_xz(w.david().position, spot) <= ItemSystem::kPickupReach + 1, "David stand dabei am Apfel");
     check(w.items.state().picked_up == 40, "aufgehobener Gegenstand oben rechts (Handbuch S. 9)");
     check(w.api.fn_175(40) == 0, "fn_175(40): Apfel liegt nicht mehr");

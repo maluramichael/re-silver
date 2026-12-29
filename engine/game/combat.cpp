@@ -200,8 +200,7 @@ CharStats CombatSystem::stats(const Actor& a) const {
 }
 
 bool CombatSystem::is_primary(int32_t handle) const {
-    const Actor* p = s_->primary_actor();
-    return p && p->handle == handle;
+    return s_->led_by_player(handle);
 }
 
 void CombatSystem::event(CombatEvent::Kind k, int32_t attacker, int32_t target, int32_t code, int damage) {
@@ -1128,7 +1127,7 @@ void CombatSystem::hero_fell(const Actor& a) {
     int alive = -1;
     for (size_t i = 0; i < s_->party_.size(); ++i) {
         const Actor* h = actor(s_->party_[i].handle);
-        if (h && !h->dead && !downed(h->handle)) {
+        if (h && !h->player && !h->dead && !downed(h->handle)) {
             alive = int(i);
             break;
         }
@@ -1140,6 +1139,7 @@ void CombatSystem::hero_fell(const Actor& a) {
         const Actor* g = actor(kv.first);
         stands = stands || (g && grandad(*g) && !g->dead && !downed(g->handle));
     }
+    if (a.player) return;  // the host plays on, the guest gets up again (coop/host.cpp)
     if (grandad(a) || (alive < 0 && (a.dead || !stands))) {
         if (!party_dead_) {
             party_dead_ = true;
@@ -1147,7 +1147,7 @@ void CombatSystem::hero_fell(const Actor& a) {
             log_line("Takt %lld: die Gruppe ist tot", (long long)s_->tick_);
             if (on_party_dead) on_party_dead();
         }
-    } else if (alive >= 0 && is_primary(a.handle)) {
+    } else if (alive >= 0 && a.handle == s_->hero_of(0)) {
         s_->primary_ = alive;
         s_->party_[size_t(alive)].selected = true;
     }

@@ -212,6 +212,7 @@ bool DialogRunner::start(const std::string& event, const std::string& trigger) {
         return false;
     }
     folder_ = src->folder;
+    topic_ = topic;
     saved_input_ = s_.input_system_;
     if (trim_upper(script_.event) != "SYSTEM") s_.input_system_ = 4;
     break_ = 0;
@@ -298,7 +299,7 @@ void DialogRunner::finish_line() {
             candidates_.clear();
             for (const auto& kv : s_.actors()) {
                 const Actor& a = kv.second;
-                if (a.enemy || a.handle == s_.david()) continue;
+                if (a.enemy || a.player || a.handle == s_.david()) continue;
                 const std::string c = code_of(a);
                 if (is_hero_code(c) && c != "DVD") candidates_.push_back(a.handle);
             }

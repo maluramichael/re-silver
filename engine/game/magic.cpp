@@ -280,10 +280,10 @@ Vec3 MagicSystem::actor_point(int32_t handle, float height, bool& ok) const {
 }
 
 void MagicSystem::apply(const Command& c) {
-    const Actor* p = s_.primary_actor();
+    const Actor* p = s_.actor(s_.hero_of(c.player));
     if (c.kind == Command::Kind::SelectOrb) {
         int32_t who = p ? p->handle : 0;
-        if (c.hero >= 0 && size_t(c.hero) < s_.party().size()) who = s_.party()[size_t(c.hero)].handle;
+        if (!c.player && c.hero >= 0 && size_t(c.hero) < s_.party().size()) who = s_.party()[size_t(c.hero)].handle;
         if (!who) return;
         HeroMagic& h = magic_of(who);
         if (c.orb >= 0 && !equip(who, c.orb)) {

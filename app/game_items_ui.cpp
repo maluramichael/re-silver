@@ -111,7 +111,8 @@ std::string GameItemsUi::item_name(int type) const {
 }
 
 int GameItemsUi::current_hero(const GameSession& g) const {
-    const int n = int(g.party().size());
+    if (remote_) return g.primary();  // a guest carries his own things only
+    const int n = int(g.own_heroes());
     if (n == 0) return 0;
     return ((current_ % n) + n) % n;
 }
@@ -180,6 +181,19 @@ void GameItemsUi::play(GameSession& g, ui::PieSound sound) {
     if (sound != ui::PieSound::None) g.audio_sink().play_sound(0, 0, int32_t(sound), false, false, Vec3());
 }
 
+void GameItemsUi::submit(GameSession& g, const Command& c) const {
+    if (remote_)
+        remote_(c);
+    else
+        g.submit(c);
+}
+
+bool GameItemsUi::order(GameSession& g, int32_t hero, const Command& c) {
+    if (!remote_) return items_.order(g, hero, c);
+    remote_(c);
+    return true;  // the host decides, the next state shows it
+}
+
 bool GameItemsUi::take_pointer(int& x, int& y) {
     if (!move_pointer_) return false;
     move_pointer_ = false;
@@ -190,7 +204,7 @@ bool GameItemsUi::take_pointer(int& x, int& y) {
 bool GameItemsUi::update_pie(const InputFrame& in, GameSession& g) {
     cursor_ = ui::MouseCursor::Arrow;
     int shots = 0;
-    if (shots_key(in.ui, keys_, shots)) g.submit(Command::set_shots(shots));  // also with the menu open (0x4f4d90)
+    if (shots_key(in.ui, keys_, shots)) submit(g, Command::set_shots(shots));  // also with the menu open (0x4f4d90)
     ui::PartyView pv;
     pv.heroes.resize(g.party().size());
     fill_item_view(g, items_, current_hero(g), pv);
@@ -212,7 +226,7 @@ bool GameItemsUi::update_pie(const InputFrame& in, GameSession& g) {
             const int32_t h = hero_handle(g, current_hero(g));
             const ItemInstance* it = items_.state().find(a.item_id);
             const int type = it ? it->type : -1;
-            const bool ok = items_.use(g, h, a.item_id);
+            const bool ok = order(g, h, Command::about_item(Command::Kind::UseItem, a.item_id));
             const Actor* who = g.actor(h);
             log_line("Kreismenü: %s benutzt %s: %s", who ? who->id.c_str() : "?", item_name(type).c_str(),
                      ok ? "ja" : "nichts geschieht");
@@ -254,33 +268,28 @@ bool GameItemsUi::update_inventory(const InputFrame& in, GameSession& g) {
             const int32_t me = hero_handle(g, current_hero(g));
             const ItemInstance* it = items_.state().find(uid);
             const int type = it ? it->type : -1;
-            const bool locked = it && it->equipped && type == ItemSystem::kLycanAmulet;  // stays on until it is empty
             if (!dragging_) {
-                const bool ok = items_.use(g, me, uid);
+                const bool ok = order(g, me, Command::about_item(Command::Kind::UseItem, uid));
                 log_line("Inventar: benutzt %s: %s", item_name(type).c_str(), ok ? "ja" : "nichts geschieht");
                 return true;
             }
             for (int i = 0; i < int(g.party().size()); ++i) {
                 if (!hud_.portrait_rect(i).contains(in.ui.mouse_x, in.ui.mouse_y)) continue;
                 const Actor* to = g.actor(hero_handle(g, i));
-                if (to && !locked && items_.transfer(uid, ItemSystem::hero_key(*to)))
+                if (to && order(g, me, Command::about_item(Command::Kind::GiveItem, uid, to->handle)))
                     log_line("Inventar: %s an %s gegeben", item_name(type).c_str(), to->id.c_str());
                 return true;
             }
-            if (in.ui.mouse_y < ui::InventoryWindow::kItemsFrame.y && !locked) {
-                const Actor* a = g.actor(me);
-                if (a) {
-                    items_.drop(g, uid, a->position + Vec3{0, 0, 60});
-                    log_line("Inventar: %s abgelegt", item_name(type).c_str());
-                }
-            }
+            if (in.ui.mouse_y < ui::InventoryWindow::kItemsFrame.y &&
+                order(g, me, Command::about_item(Command::Kind::DropItem, uid)))
+                log_line("Inventar: %s abgelegt", item_name(type).c_str());
             return true;
         }
         return true;
     }
     const ui::InventoryAction a = inventory_.update(in.ui, pv);
     cursor_ = inventory_.cursor_kind();
-    if (a.kind == ui::InventoryAction::OpenMap) g.story().request_map();
+    if (a.kind == ui::InventoryAction::OpenMap && !remote_) g.story().request_map();
     if (a.kind == ui::InventoryAction::Close || a.kind == ui::InventoryAction::OpenMap) inventory_open_ = false;
     if (a.kind == ui::InventoryAction::CycleHero) current_ = current_hero(g) + 1;
     return true;
@@ -324,13 +333,11 @@ bool GameItemsUi::update_world(InputFrame& in, GameSession& g) {
     const ui::UiInput& u = in.ui;
     // Schnelltasten (Handbuch S. 14): 7 letzte Waffe, 8 letzte Magie, 9 letzte Fernwaffe in die Hand.
     if (const Actor* p = g.primary_actor()) {
-        const std::string hero = ItemSystem::hero_key(*p);
         const std::pair<int, EquipSlot> keys[] = {{keys_[game::KeyAction::LastWeapon], EquipSlot::Weapon},
                                                   {keys_[game::KeyAction::LastMagic], EquipSlot::Orb},
                                                   {keys_[game::KeyAction::LastRanged], EquipSlot::Ranged}};
         for (const auto& k : keys)
-            if (u.key(k.first) && !items_.hero_transformed(g, *p) && items_.equipped(hero, k.second))
-                items_.state().active[hero] = int(k.second);
+            if (u.key(k.first)) order(g, p->handle, Command::about_item(Command::Kind::HoldSlot, int32_t(k.second)));
     }
     bool over_portrait = false;
     for (int i = 0; i < int(g.party().size()); ++i)
@@ -369,8 +376,8 @@ bool GameItemsUi::update_world(InputFrame& in, GameSession& g) {
         cursor_ = ui::MouseCursor::Take;
         if (u.left_pressed && !in.ctrl && p) {
             const ItemInstance* it = items_.state().find(best);
-            items_.request_pickup(g, p->handle, best);
-            g.submit(Command::move_to(it->pos, false));
+            order(g, p->handle, Command::about_item(Command::Kind::PickUp, best));
+            submit(g, Command::move_to(it->pos, false));
             log_line("Takt %lld: aufheben %s", (long long)g.ticks(), item_name(it->type).c_str());
             return true;
         }
@@ -380,8 +387,8 @@ bool GameItemsUi::update_world(InputFrame& in, GameSession& g) {
         cursor_ = ui::MouseCursor::Take;          // Handbuch S. 9: auch über Truhen die Hand
         hover_key_ = items_.chest_key(g, chest);  // verschlossen: Schlüsselsymbol wie an Türen
         if (u.left_pressed && !in.ctrl && p) {
-            if (items_.request_loot(g, p->handle, chest)) {
-                g.submit(Command::move_to(g.actor(chest)->position, false));
+            if (order(g, p->handle, Command::about_item(Command::Kind::OpenChest, 0, chest))) {
+                submit(g, Command::move_to(g.actor(chest)->position, false));
                 log_line("Takt %lld: Truhe öffnen", (long long)g.ticks());
             }
             return true;
@@ -394,7 +401,8 @@ bool GameItemsUi::update_world(InputFrame& in, GameSession& g) {
         const DoorKey* k = items_.lock_of(g, e);
         hover_key_ = k ? k->item : -1;
     }
-    if (u.left_pressed && !in.ctrl) items_.cancel_pickup();  // anderer Klick: Aufheben vergessen
+    if (u.left_pressed && !in.ctrl && p)
+        order(g, p->handle, Command::simple(Command::Kind::CancelPickUp));  // anderer Klick: Aufheben vergessen
     return false;
 }
 

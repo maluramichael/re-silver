@@ -44,7 +44,8 @@ constexpr uint32_t kSaveVersion = 1;
 // Version 21 (07.12.2026): start_tick einer wartenden Raumanimation zählt mit. Ältere bleiben lesbar.
 // Version 22 (07.12.2026): Weg ans Türschloss (Actor::pending_unlock). Ältere bleiben lesbar.
 // Version 23 (22.12.2026): loot of the enemy generators (command 10). Older ones stay readable.
-constexpr uint32_t kSessionStateVersion = 23;  // 7: Befehlslisten der Figuren (game/char_script.h)
+// Version 24 (29.12.2026): Actor::player, the guest who leads a hero (co-op). Older ones stay readable.
+constexpr uint32_t kSessionStateVersion = 24;  // 7: Befehlslisten der Figuren (game/char_script.h)
 
 // Plätze: das Handbuch (S. 4) nennt keine Zahl, sagt aber "To scroll through the saved game slots, use the up and
 // down cursor keys", also mehr Plätze als die Liste auf einmal zeigt. 20 ist eigene Wahl (offen).

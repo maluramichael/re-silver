@@ -38,6 +38,13 @@ struct Command {
                        // sonst Fernzauber auf `target_actor` oder, ohne Ziel, auf den Punkt `target`
         SetShots,      // F5 bis F8 (Handbuch S. 7): die gewählten Helden dürfen `shots` Schüsse selbst abgeben
                        // (1, 3, 5, -1 unbegrenzt), solange der Spieler einen anderen Helden führt
+        UseItem,       // put on, take off, eat or drink item `item` (its uid)
+        GiveItem,      // item `item` to the hero `target_actor`
+        DropItem,      // item `item` to the ground in front of the hero
+        HoldSlot,      // take what is in equipment slot `item` (EquipSlot) into the hand
+        PickUp,        // pick up item `item` when the hero has come to it
+        OpenChest,     // open chest `target_actor` when the hero has come to it
+        CancelPickUp,  // forget the last two
     };
 
     // Aktionen nach Handbuch S. 6 und 7 (klassisch: Strg plus Maus; modern: eigene Tasten). Ranged: Fernwaffe
@@ -58,7 +65,7 @@ struct Command {
     };
 
     Kind kind = Kind::None;
-    int player = 0;    // Spieler, der den Befehl gibt (Koop später; heute immer 0)
+    int player = 0;    // who gives the order: 0 the host or the only player, from 1 on guests (docs/coop.md)
     Vec3 target;       // MoveTo: Bodenpunkt in Raumkoordinaten
     Vec3 direction;    // MoveDir: Richtung in der Bodenebene (x, z), Länge 0 bis 1 = Anteil der Geschwindigkeit
     bool run = false;  // MoveTo, MoveDir, UseExit: laufen statt gehen
@@ -91,6 +98,7 @@ struct Command {
     int orb = -1;            // SelectOrb: Kugel 0 bis 7 (Reihenfolge der item_table: Feuer ... Licht)
     int level = -1;          // SelectOrb: Stufe 0 bis 2
     int shots = 0;           // SetShots
+    int32_t item = 0;        // UseItem to PickUp
     bool area = false;       // CastSpell: Flächenzauber
     bool has_point = false;  // Action: `target` ist ein Bodenpunkt, zu dem sich der Held dreht (Klick ins Leere)
 
@@ -149,6 +157,13 @@ struct Command {
         c.area = area;
         c.target_actor = target;
         c.target = point;
+        return c;
+    }
+    static Command about_item(Kind kind, int32_t item, int32_t target_actor = 0) {
+        Command c;
+        c.kind = kind;
+        c.item = item;
+        c.target_actor = target_actor;
         return c;
     }
     static Command simple(Kind k) {

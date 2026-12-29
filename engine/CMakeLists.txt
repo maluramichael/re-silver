@@ -20,6 +20,8 @@ if(WIN32)
   target_link_libraries(silver_engine PUBLIC gdi32 user32)
   # dsound: Tonausgabe (engine/audio/audio_device_dsound.cpp, DirectSoundCreate8), auf XP SP3 vorhanden.
   target_link_libraries(silver_engine PUBLIC dsound)
+  # ws2_32: Winsock 2 for co-op (engine/net), on every XP.
+  target_link_libraries(silver_engine PUBLIC ws2_32)
   # Schnittstellen von DirectX 8 (auf XP SP3 immer da): als Compile-Definition statt #define in der Quelle.
   target_compile_definitions(silver_engine PRIVATE DIRECTSOUND_VERSION=0x0800)
 else()

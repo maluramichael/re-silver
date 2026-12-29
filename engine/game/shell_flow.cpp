@@ -81,6 +81,7 @@ void ShellFlow::back() {
     switch (state_) {
         case State::MainLoad:
         case State::MainOptions:
+        case State::MainCoop:
             go(State::MainMenu);
             break;
         case State::GameSave:
@@ -90,6 +91,7 @@ void ShellFlow::back() {
             go(load_return_);
             break;
         case State::GameOptions:
+        case State::GameCoop:
             go(State::GameMenu);
             break;
         default:
@@ -98,7 +100,7 @@ void ShellFlow::back() {
 }
 
 void ShellFlow::new_game() {
-    if (state_ != State::MainMenu) return;
+    if (state_ != State::MainMenu && state_ != State::MainCoop) return;
     in_game_ = true;
     request(Request::Kind::NewGame);
     go(State::Playing);
@@ -107,6 +109,7 @@ void ShellFlow::new_game() {
 void ShellFlow::open_load() {
     switch (state_) {
         case State::MainMenu:
+        case State::MainCoop:
             load_return_ = State::MainMenu;
             go(State::MainLoad);
             break;
@@ -125,6 +128,30 @@ void ShellFlow::open_options() {
         go(State::MainOptions);
     else if (state_ == State::GameMenu)
         go(State::GameOptions);
+}
+
+void ShellFlow::open_coop() {
+    if (state_ == State::MainMenu)
+        go(State::MainCoop);
+    else if (state_ == State::GameMenu)
+        go(State::GameCoop);
+}
+
+void ShellFlow::join_game() {
+    if (state_ != State::MainCoop) return;
+    in_game_ = true;
+    request(Request::Kind::JoinGame);
+    go(State::Playing);
+}
+
+void ShellFlow::host_gone() {
+    if (!in_game_) return;
+    movies_.clear();
+    movie_.clear();
+    game_movie_ = false;
+    in_game_ = false;
+    request(Request::Kind::EndGame);
+    go(State::MainCoop);
 }
 
 void ShellFlow::open_save() {
@@ -232,6 +259,10 @@ const char* state_name(ShellFlow::State s) {
             return "Laden (Spiel)";
         case ShellFlow::State::GameOptions:
             return "Optionen (Spiel)";
+        case ShellFlow::State::MainCoop:
+            return "Koop (Hauptmenü)";
+        case ShellFlow::State::GameCoop:
+            return "Koop (Spiel)";
         case ShellFlow::State::GameOver:
             return "Gruppe besiegt";
         case ShellFlow::State::Credits:

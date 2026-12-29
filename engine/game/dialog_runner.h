@@ -151,6 +151,7 @@ private:
     DialogPhase phase_ = DialogPhase::None;
     ui::DialogScript script_;
     std::string folder_;  // Ordner der ENG des laufenden Dialogs (Sprachdateien)
+    int32_t topic_ = 0;   // number of the topic in script_
     size_t step_ = 0;
     int32_t break_ = 0;
     bool missed_ = false;  // script_start found no event

@@ -148,7 +148,8 @@ bool Settings::operator==(const Settings& o) const {
            fullscreen_exclusive == o.fullscreen_exclusive && integer_scaling == o.integer_scaling &&
            blur_borders == o.blur_borders && output_width == o.output_width && output_height == o.output_height &&
            aspect == o.aspect && filter == o.filter && sharp == o.sharp && direct3d == o.direct3d &&
-           performance_display == o.performance_display && performance_corner == o.performance_corner;
+           performance_display == o.performance_display && performance_corner == o.performance_corner &&
+           player_name == o.player_name && player_figure == o.player_figure;
 }
 
 namespace {
@@ -336,6 +337,10 @@ Settings parse_settings(const std::string& text, std::vector<std::string>* warni
         } else if (key == "performance_corner") {
             s.performance_corner = re::perf::corner_from(lower(val));
             ok = lower(val) == re::perf::kCornerNames[static_cast<int>(s.performance_corner)];
+        } else if (key == "player_name") {
+            s.player_name = val.substr(0, Settings::kLongestPlayerName);
+        } else if (key == "player_figure") {
+            set_int(s.player_figure, 0, Settings::kPlayerFigures - 1);
         } else if (parse_key_binding(s.keys, key, val, ok)) {
             // Tastenbelegung, Wert geprüft
         } else {
@@ -444,6 +449,9 @@ std::string format_settings(const Settings& s) {
          "bottom_right\r\n";
     o << "performance_display=" << re::perf::kLevelNames[static_cast<int>(s.performance_display)] << "\r\n";
     o << "performance_corner=" << re::perf::kCornerNames[static_cast<int>(s.performance_corner)] << "\r\n";
+    o << "[coop]\r\n; player_figure=0..4: Cagen, Chiaro, Vivienne, Jug, Sekune\r\n";
+    o << "player_name=" << s.player_name << "\r\n";
+    o << "player_figure=" << s.player_figure << "\r\n";
     return o.str();
 }
 

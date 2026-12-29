@@ -119,6 +119,7 @@ public:
     uint64_t hash() const;
 
 private:
+    friend class SaveAccess;  // game/mirror.cpp
     GameSession& s_;
     int32_t entry_door_ = -1;
     std::set<std::string> visited_;

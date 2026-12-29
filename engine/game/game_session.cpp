@@ -55,6 +55,23 @@ void fnv(uint64_t& h, const void* p, size_t n) {
 void fnv_i(uint64_t& h, int64_t v) {
     fnv(h, &v, sizeof(v));
 }
+// What a guest may order: his own hero. The story, the selection and the dialogs belong to the host.
+bool guest_may(Command::Kind k) {
+    switch (k) {
+        case Command::Kind::SelectHero:
+        case Command::Kind::SelectAll:
+        case Command::Kind::CycleHero:
+        case Command::Kind::Talk:
+        case Command::Kind::DialogNext:
+        case Command::Kind::DialogAnswer:
+        case Command::Kind::DialogHeroes:
+        case Command::Kind::DialogClose:
+            return false;
+        default:
+            return true;
+    }
+}
+
 void fnv_f(uint64_t& h, float v) {
     fnv_i(h, int64_t(std::lround(double(v) * 16.0)));
 }
@@ -149,6 +166,7 @@ void GameSession::reset_state() {
     force_scroll_ = false;
     input_system_ = 1;
     pending_room_.clear();
+    waiting_exit_ = -1;
     room_changes_ = 0;
     handled_.clear();
     placeholder_.clear();
@@ -217,7 +235,7 @@ void GameSession::set_companions(const std::vector<int32_t>& handles) {
     next.push_back({david_, true});
     for (int32_t h : handles) {
         Actor* a = find(h);
-        if (!a || h == david_ || next.size() >= party_limit_) continue;
+        if (!a || h == david_ || a->player || next.size() >= party_limit_) continue;
         a->hero = true;
         a->follow = 0;
         a->waypoints.clear();
@@ -227,6 +245,10 @@ void GameSession::set_companions(const std::vector<int32_t>& handles) {
         bool kept = false;
         for (const PartyMember& n : next) kept = kept || n.handle == m.handle;
         Actor* a = find(m.handle);
+        if (a && a->player) {
+            next.push_back(m);
+            continue;
+        }
         if (!kept && a) {
             a->hero = false;
             a->path.clear();
@@ -239,7 +261,7 @@ void GameSession::set_companions(const std::vector<int32_t>& handles) {
 }
 
 int32_t GameSession::add_hero(const std::string& id) {
-    if (party_.size() >= party_limit_) return 0;
+    if (own_heroes() >= party_limit_) return 0;
     const Actor* p = primary_actor();
     Vec3 pos = p ? p->position : Vec3();
     Actor& a = create_actor(id, pos, p ? p->yaw : 0);
@@ -247,7 +269,7 @@ int32_t GameSession::add_hero(const std::string& id) {
     const float off = 70.0f * float(party_.size());
     Vec3 g;
     if (room_ && room_->mesh.ground(pos + Vec3{off, 0, -off}, g)) a.position = g;
-    party_.push_back({a.handle, false});
+    join_party(a.handle, false);
     log_line("Gruppe: %s kommt dazu (%zu Helden)", id.c_str(), party_.size());
     return a.handle;
 }
@@ -377,8 +399,10 @@ void GameSession::finish_path(Actor& a) {
             // 193 send_char_to_scene: der Ausgang führt in den Raum aus dem Skript, auch für Nebenfiguren (story.h)
         } else if (a.hero) {
             if (ex && !ex->target.empty() && pending_room_.empty()) {
-                pending_room_ = ex->target;
-                pending_arrival_ = ex->target_exit;
+                if (players_near(*ex))
+                    use_exit(*ex);
+                else
+                    waiting_exit_ = e, waiting_hero_ = a.handle;
             }
         } else {
             a.gone = true;  // nach dem Takt entfernen (Figur hat den Raum verlassen)
@@ -421,7 +445,7 @@ void GameSession::update_actor(Actor& a) {
         // folgenden Großvater die Treppe hinauf und wartet auf ihn, während David unten stehen bleibt).
     } else if (a.engaged) {
         // Im Kampf führt CombatSystem die Figur (annähern, zurückweichen): kein Folgen, keine Streife.
-    } else if (a.hero && !party_.empty() && a.handle != party_[size_t(primary_)].handle && a.pending_exit < 0 &&
+    } else if (a.hero && !party_.empty() && !led_by_player(a.handle) && a.pending_exit < 0 &&
                (a.pending_unlock < 0 || a.path.empty())) {
         lead = actor(party_[size_t(primary_)].handle);
         int slot = 1;
@@ -496,15 +520,18 @@ void GameSession::update_actor(Actor& a) {
 }
 
 void GameSession::apply(const Command& c) {
-    Actor* p = party_.empty() ? nullptr : find(party_[size_t(primary_)].handle);
+    Actor* p = find(hero_of(c.player));
+    if (c.player && (input_system_ != 1 || !guest_may(c.kind))) return;  // not into a scene
     // Während eines Dialogs (Eingabesystem 4) bewegt der Spieler niemanden (docs/module-dialoge.md).
     if (dialog_->blocks_input() &&
         (c.kind == Command::Kind::MoveTo || c.kind == Command::Kind::MoveDir || c.kind == Command::Kind::UseExit ||
          c.kind == Command::Kind::Action || c.kind == Command::Kind::Talk))
         return;
     if (c.kind == Command::Kind::MoveTo || c.kind == Command::Kind::MoveDir || c.kind == Command::Kind::UseExit ||
-        c.kind == Command::Kind::Stop)
-        dialog_->cancel_talk();
+        c.kind == Command::Kind::Stop) {
+        if (!c.player) dialog_->cancel_talk();
+        if (p && p->handle == waiting_hero_) waiting_exit_ = -1;
+    }
     // Tote und bewusstlose Helden nehmen keine Befehle an.
     if (p && (p->dead || (combat_ && combat_->downed(p->handle)))) p = nullptr;
     switch (c.kind) {
@@ -566,12 +593,12 @@ void GameSession::apply(const Command& c) {
                 sinks_.combat->attack(p->handle, c.target_actor, int(c.action));
             break;
         case Command::Kind::SelectHero:
-            if (c.hero < 0 || c.hero >= int(party_.size())) break;
+            if (c.hero < 0 || c.hero >= int(own_heroes())) break;
             if (c.add) {
                 PartyMember& m = party_[size_t(c.hero)];
                 m.selected = !m.selected || c.hero == primary_;
             } else {
-                for (PartyMember& m : party_) m.selected = false;
+                for (size_t i = 0; i < own_heroes(); ++i) party_[i].selected = false;
                 party_[size_t(c.hero)].selected = true;
                 primary_ = c.hero;
             }
@@ -580,8 +607,8 @@ void GameSession::apply(const Command& c) {
             for (PartyMember& m : party_) m.selected = true;
             break;
         case Command::Kind::CycleHero:
-            for (size_t k = 1; k <= party_.size(); ++k) {
-                const size_t i = (size_t(primary_) + k) % party_.size();
+            for (size_t k = 1; k <= own_heroes(); ++k) {
+                const size_t i = (size_t(primary_) + k) % own_heroes();
                 if (party_[i].selected) {
                     primary_ = int(i);
                     break;
@@ -608,10 +635,19 @@ void GameSession::apply(const Command& c) {
             if (p && sinks_.items && sinks_.items->hero_transformed(*this, *p)) break;
             magic_->apply(c);
             break;
+        case Command::Kind::UseItem:
+        case Command::Kind::GiveItem:
+        case Command::Kind::DropItem:
+        case Command::Kind::HoldSlot:
+        case Command::Kind::PickUp:
+        case Command::Kind::OpenChest:
+        case Command::Kind::CancelPickUp:
+            if (p) sinks_.items->order(*this, p->handle, c);
+            break;
         case Command::Kind::SetShots:
             for (const PartyMember& m : party_) {
                 const Actor* a = m.selected ? actor(m.handle) : nullptr;
-                if (a && !(sinks_.items && sinks_.items->hero_transformed(*this, *a)))
+                if (a && a->player == c.player && !(sinks_.items && sinks_.items->hero_transformed(*this, *a)))
                     sinks_.combat->set_auto_shots(m.handle, c.shots);
             }
             break;
@@ -748,6 +784,11 @@ void GameSession::place_party(int arrival_exit) {
         a->position = p;
         a->yaw = yaw_towards(start, arrive, a->yaw);
         if (i == size_t(primary_) && walk) walk_to(*a, arrive);
+        if (a->player && walk) {  // nobody leads a guest away from the door
+            Vec3 beside;
+            const bool room = room_->mesh.ground(arrive + Vec3{80.0f * float(a->player), 0, 0}, beside);
+            walk_to(*a, room ? beside : arrive);
+        }
         update_move_anim(*a);
     }
 }
@@ -794,6 +835,7 @@ void GameSession::enter_room(const std::string& name, int arrival_exit, bool pla
     }
     if (room_ && vm_->loaded()) vm_->leave();
     if (room_) sinks_.audio->stop_room_sounds();
+    waiting_exit_ = -1;
     loop_sounds_.clear();
     // 230: Zielzustand nach on_exit des alten Raums (vermutet; kein Fall in den Skripten, wo die Reihenfolge zählt).
     if (change && change->set_state) vars_.set_scene_field(name, GameVars::kRoomState, change->state);
@@ -916,6 +958,8 @@ void GameSession::tick() {
     charscripts_->tick();
     generators_->tick();
     for (auto& kv : actors_) update_actor(kv.second);
+    update_waiting_exit();
+    match_guest_levels();
     magic_->tick();
     for (auto it = actors_.begin(); it != actors_.end();) {
         if (!it->second.hero && it->second.gone)

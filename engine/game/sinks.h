@@ -80,6 +80,7 @@ public:
 class GameSession;
 class GameApiImpl;
 struct Actor;
+struct Command;
 
 // Gegenstände: Rucksack, Ausrüstung, Gegenstände im Raum, Schlösser (docs/module-gegenstaende.md). Anders als die
 // übrigen Schnittstellen bestimmt sie den Ablauf der Skripte mit (create_item, get_char_item_if_equiped liefern
@@ -125,6 +126,10 @@ public:
     virtual void hero_falls(GameSession& /*s*/, Actor& /*hero*/) {}
     // Nach jedem Takt (Aufheben am Ziel, Anzeigen, Figuren, die mit Gegenständen verschwinden).
     virtual void tick(GameSession& /*s*/) {}
+    // Order of a player about items (UseItem to CancelPickUp in game/command.h) for this hero. false: nothing happened.
+    virtual bool order(GameSession& /*s*/, int32_t /*hero*/, const Command& /*c*/) { return false; }
+    // Everything one hero carries goes to another (ItemSystem::hero_key), a co-op guest leaves.
+    virtual void hand_over(const std::string& /*from*/, const std::string& /*to*/) {}
     // Neuer Gegner: die Gegenstände seines Typs (chartemp.sct), die er beim Tod fallen lässt.
     virtual void enemy_created(const GameSession& /*s*/, int32_t /*actor*/, int32_t /*enemy_type*/) {}
     // Neues Spiel, nach den Raumfeldern aus levels.sct: die Türen der Schlösser verschließen.

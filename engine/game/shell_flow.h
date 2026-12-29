@@ -32,6 +32,8 @@ public:
         GameSave,     // Speichern-Seite (aus dem Spielmenü oder beim Chronisten)
         GameLoad,     // Laden-Seite im Spiel
         GameOptions,  // Optionen im Spiel
+        MainCoop,     // co-op page of the main menu: host or join (ui::CoopPage)
+        GameCoop,     // co-op page of the game menu: open the running game
         GameOver,     // Gruppe tot (CombatSystem::party_dead über GameView::party_dead): Laden, Hauptmenü, Beenden
         Credits,      // Abspann-Bildschirm nach dem Spielende
         Quit,         // Programm beenden
@@ -40,7 +42,7 @@ public:
     struct Request {
         // GameMovieDone: ein Film aus einem Raumskript ist zu Ende oder übersprungen, die Ansicht ruft
         // GameSession::finish_movie() (docs/module-handlung.md).
-        enum class Kind { PlayMovie, NewGame, LoadGame, EndGame, Quit, GameMovieDone };
+        enum class Kind { PlayMovie, NewGame, LoadGame, JoinGame, EndGame, Quit, GameMovieDone };
         Kind kind;
         int slot = -1;      // LoadGame
         std::string movie;  // PlayMovie
@@ -66,6 +68,9 @@ public:
     void new_game();              // MainMenu: START
     void open_load();             // MainMenu/GameMenu/GameOver: LOAD
     void open_options();          // MainMenu/GameMenu: OPTIONS
+    void open_coop();             // MainMenu/GameMenu: co-op page
+    void join_game();             // MainCoop: the host has let us in
+    void host_gone();             // guest: the game is over, wherever he is, back to the co-op page
     void open_save();             // GameMenu: SAVE (nur wenn save_allowed)
     void open_chronicler_save();  // Playing: der Chronist bietet Speichern an (Handbuch S. 4), zurück ins Spiel
     void load(int slot);          // Laden-Seite: Stand gewählt

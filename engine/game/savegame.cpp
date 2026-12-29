@@ -6,6 +6,8 @@
 #include "game/dialog_runner.h"
 #include "game/generators.h"
 #include "game/magic.h"
+#include "game/save_access.h"
+#include "game/state_io.h"
 #include "game/story.h"
 #include "game/werewolf.h"
 
@@ -28,82 +30,6 @@ namespace silver::game {
 
 namespace {
 
-// ---------------------------------------------------------------------------------------------------------
-// Schreiben und Lesen einfacher Werte (little-endian wie x86).
-
-class Writer {
-public:
-    std::vector<uint8_t> bytes;
-
-    template <typename T>
-    void raw(const T& v) {
-        const uint8_t* p = reinterpret_cast<const uint8_t*>(&v);
-        bytes.insert(bytes.end(), p, p + sizeof(T));
-    }
-    void u8(uint8_t v) { raw(v); }
-    void b(bool v) { raw(uint8_t(v ? 1 : 0)); }
-    void u16(uint16_t v) { raw(v); }
-    void i32(int32_t v) { raw(v); }
-    void u32(uint32_t v) { raw(v); }
-    void i64(int64_t v) { raw(v); }
-    void f32(float v) { raw(v); }  // Bitmuster, damit das Laden exakt ist
-    void f64(double v) { raw(v); }
-    void vec(const Vec3& v) { f32(v.x), f32(v.y), f32(v.z); }
-    void str(const std::string& s) {
-        u32(uint32_t(s.size()));
-        bytes.insert(bytes.end(), s.begin(), s.end());
-    }
-    void count(size_t n) { u32(uint32_t(n)); }
-};
-
-class Reader {
-public:
-    explicit Reader(ByteView v) : r_(v) {}
-
-    uint8_t u8() { return r_.u8(); }
-    bool b() { return r_.u8() != 0; }
-    uint16_t u16() { return r_.u16(); }
-    int32_t i32() { return r_.i32(); }
-    uint32_t u32() { return r_.u32(); }
-    int64_t i64() { return r_.read<int64_t>(); }
-    float f32() { return r_.read<float>(); }
-    double f64() { return r_.read<double>(); }
-    Vec3 vec() {
-        Vec3 v;
-        v.x = f32(), v.y = f32(), v.z = f32();
-        return v;
-    }
-    std::string str() {
-        const uint32_t n = u32();
-        if (n > r_.remaining()) throw std::runtime_error("Spielstand: Zeichenkette abgeschnitten");
-        return r_.chars(n);
-    }
-    // Anzahl mit Plausibilitätsprüfung (jedes Element braucht mindestens `min_bytes`).
-    size_t count(size_t min_bytes = 1) {
-        const uint32_t n = u32();
-        if (min_bytes && n > r_.remaining() / min_bytes) throw std::runtime_error("Spielstand: Anzahl unplausibel");
-        return n;
-    }
-    size_t remaining() const { return r_.remaining(); }
-    ByteView take(size_t n) {
-        if (n > r_.remaining()) throw std::runtime_error("Spielstand: Abschnitt abgeschnitten");
-        const size_t at = r_.pos();
-        r_.skip(n);
-        return view_.sub(at, n);
-    }
-    void set_view(ByteView v) { view_ = v; }
-
-private:
-    ByteReader r_;
-    ByteView view_;
-};
-
-Reader make_reader(ByteView v) {
-    Reader r(v);
-    r.set_view(v);
-    return r;
-}
-
 uint32_t tag(const char (&t)[5]) {
     return uint32_t(uint8_t(t[0])) | uint32_t(uint8_t(t[1])) << 8 | uint32_t(uint8_t(t[2])) << 16 |
            uint32_t(uint8_t(t[3])) << 24;
@@ -111,27 +37,25 @@ uint32_t tag(const char (&t)[5]) {
 
 }  // namespace
 
-// Zugriff auf die inneren Teile von GameSession und GameApiImpl (dort als friend eingetragen).
-class SaveAccess {
-public:
-    static std::vector<uint8_t> save(const GameSession& s);
-    static void load(GameSession& s, ByteView state);
-    static bool can_save(const GameSession& s) {
-        // Nicht mitten in einem Dialog: dessen Ablauf (Zeile, Sprache) ist kein Teil des Spielstands; das Original
-        // speichert beim Chronisten nach dem Gespräch (Handbuch S. 4).
-        // Nicht während eines Films aus einem Skript, nach dem Spielende oder mit anstehendem Raumwechsel (230, 193).
-        return s.room_ && s.pending_room_.empty() && !(s.vm_ && s.vm_->waiting()) && !s.dialog_->active() &&
-               !s.story_->waiting() && !s.story_->has_change() && !(s.combat() && s.combat()->intro_running());
-    }
-};
+bool SaveAccess::can_save(const GameSession& s) {
+    // Nicht mitten in einem Dialog: dessen Ablauf (Zeile, Sprache) ist kein Teil des Spielstands; das Original
+    // speichert beim Chronisten nach dem Gespräch (Handbuch S. 4).
+    // Nicht während eines Films aus einem Skript, nach dem Spielende oder mit anstehendem Raumwechsel (230, 193).
+    return s.room_ && s.pending_room_.empty() && !(s.vm_ && s.vm_->waiting()) && !s.dialog_->active() &&
+           !s.story_->waiting() && !s.story_->has_change() && !(s.combat() && s.combat()->intro_running());
+}
 
-std::vector<uint8_t> SaveAccess::save(const GameSession& s) {
-    if (!s.room_) throw std::runtime_error("Spielstand: kein Raum geladen");
+void SaveAccess::check_savable(const GameSession& s) {
     if (s.vm_ && s.vm_->waiting())
         throw std::runtime_error("Spielstand: Raumskript wartet mitten in einem Lauf (im nächsten Takt speichern)");
     if (s.dialog_->active()) throw std::runtime_error("Spielstand: mitten in einem Dialog (danach speichern)");
     if (s.story_->waiting() || s.story_->has_change())
         throw std::runtime_error("Spielstand: Film, Spielende oder Raumwechsel steht an");
+}
+
+std::vector<uint8_t> SaveAccess::save(const GameSession& s, Purpose purpose) {
+    if (!s.room_) throw std::runtime_error("Spielstand: kein Raum geladen");
+    if (purpose == Purpose::SaveGame) check_savable(s);
     Writer w;
     w.u32(kSessionStateVersion);
     w.str(s.room_->name);
@@ -180,6 +104,7 @@ std::vector<uint8_t> SaveAccess::save(const GameSession& s) {
         w.b(a.hold), w.b(a.dead);
         w.i32(a.engaged);
         w.i32(a.pending_unlock);  // Version 22
+        w.i32(a.player);          // Version 24
     }
 
     w.count(s.room_anims_.size());
@@ -302,8 +227,36 @@ std::vector<uint8_t> SaveAccess::save(const GameSession& s) {
     return w.bytes;
 }
 
-void SaveAccess::load(GameSession& s, ByteView state) {
-    Reader r = make_reader(state);
+void SaveAccess::fill_script_data(ScriptVm& vm, const std::vector<int32_t>& data) {
+    const uint32_t words = std::min(uint32_t(data.size()), vm.loaded() ? vm.data_words() : 0);
+    for (uint32_t i = 0; i < words; ++i) vm.set_data_var(i, data[i]);
+}
+
+std::unique_ptr<ScriptVm> SaveAccess::load_vm(GameSession& s, const Room& room, bool loaded,
+                                              const std::vector<int32_t>& data, Purpose purpose) {
+    std::unique_ptr<ScriptVm> vm(new ScriptVm(*s.api_, s.vars_));
+    if (loaded && room.has_script) {
+        const int32_t keep_level = s.vars_.global(GameVars::kCurrentLevel);
+        const int32_t keep_scene = s.vars_.global(GameVars::kCurrentScene);
+        vm->load(room.script, room.name, room.zone);  // setzt CURRENT_LEVEL/SCENE, die Werte kommen unten zurück
+        // The guest of a co-op game may have another edition. He runs no script, so what fits is enough.
+        if (vm->data_words() != data.size() && purpose == Purpose::SaveGame) {
+            s.vars_.set_global(GameVars::kCurrentLevel, keep_level);
+            s.vars_.set_global(GameVars::kCurrentScene, keep_scene);
+            throw std::runtime_error("Spielstand: Datenabschnitt des Raumskripts " + room.name + " hat " +
+                                     std::to_string(vm->data_words()) + " Wörter, gespeichert " +
+                                     std::to_string(data.size()) + " (andere Spieldaten?)");
+        }
+        fill_script_data(*vm, data);
+    } else if (loaded || !data.empty()) {
+        throw std::runtime_error("Spielstand: Raum " + room.name + " hat kein Skript, der Stand erwartet eins");
+    }
+    return vm;
+}
+
+void SaveAccess::load(GameSession& s, ByteView state, Purpose purpose) {
+    const bool mirror = purpose == Purpose::Mirror;
+    Reader r(state);
     const uint32_t version = r.u32();
     if (version == 0 || version > kSessionStateVersion)
         throw std::runtime_error("Spielstand: Zustand in Version " + std::to_string(version) + ", erwartet bis " +
@@ -359,6 +312,7 @@ void SaveAccess::load(GameSession& s, ByteView state) {
             a.engaged = r.i32();
         }
         if (version >= 22) a.pending_unlock = r.i32();
+        if (version >= 24) a.player = r.i32();
         if (actors.count(a.handle)) throw std::runtime_error("Spielstand: Figur doppelt");
         actors[a.handle] = a;
     }
@@ -538,31 +492,22 @@ void SaveAccess::load(GameSession& s, ByteView state) {
     if (primary < 0 || (!party.empty() && primary >= int(party.size())))
         throw std::runtime_error("Spielstand: primärer Held außerhalb der Gruppe");
 
-    // Raum laden (kann werfen; die Session ist bis hier unverändert).
-    std::unique_ptr<Room> next = load_room(s.data_, s.levels_, room, variant);
+    // Raum laden (kann werfen; die Session ist bis hier unverändert). A mirror keeps the room it already shows.
+    const bool same_room = mirror && s.room_ && s.room_->name == room && s.room_->variant == variant;
     for (auto& kv : actors) kv.second.set = &s.chars_.get(kv.second.id);
-    std::unique_ptr<ScriptVm> vm(new ScriptVm(*s.api_, s.vars_));
-    const int32_t keep_level = s.vars_.global(GameVars::kCurrentLevel);
-    const int32_t keep_scene = s.vars_.global(GameVars::kCurrentScene);
-    if (vm_loaded && next->has_script) {
-        vm->load(next->script, next->name, next->zone);  // setzt CURRENT_LEVEL/SCENE, die Werte kommen unten zurück
-        if (vm->data_words() != data.size()) {
-            s.vars_.set_global(GameVars::kCurrentLevel, keep_level);
-            s.vars_.set_global(GameVars::kCurrentScene, keep_scene);
-            throw std::runtime_error("Spielstand: Datenabschnitt des Raumskripts " + room + " hat " +
-                                     std::to_string(vm->data_words()) + " Wörter, gespeichert " +
-                                     std::to_string(data.size()) + " (andere Spieldaten?)");
-        }
-        for (uint32_t i = 0; i < data.size(); ++i) vm->set_data_var(i, data[i]);
-    } else if (vm_loaded || !data.empty()) {
-        throw std::runtime_error("Spielstand: Raum " + room + " hat kein Skript, der Stand erwartet eins");
+    if (same_room) {
+        fill_script_data(*s.vm_, data);
+        s.waiting_exit_ = -1;
+    } else {
+        std::unique_ptr<Room> next = load_room(s.data_, s.levels_, room, variant);
+        std::unique_ptr<ScriptVm> vm = load_vm(s, *next, vm_loaded, data, purpose);
+        // Ab hier wird ersetzt.
+        if (!mirror) s.sinks_.audio->stop_room_sounds();
+        s.reset_state();
+        s.vm_ = std::move(vm);
+        s.room_ = std::move(next);
+        s.dialog_->enter_room(room);  // ENG des Raums laden wie beim Betreten
     }
-
-    // Ab hier wird ersetzt.
-    s.sinks_.audio->stop_room_sounds();
-    s.reset_state();
-    s.vm_ = std::move(vm);
-    s.room_ = std::move(next);
     s.tick_ = tick;
     s.scroll_x_ = scroll_x, s.scroll_y_ = scroll_y;
     s.force_scroll_ = force_scroll, s.force_x_ = force_x, s.force_y_ = force_y;
@@ -589,9 +534,8 @@ void SaveAccess::load(GameSession& s, ByteView state) {
     s.api_->next_sound_ = next_sound;
     s.api_->next_room_anim_ = next_room_anim;
     s.api_->set_state(ns);
-    // Dialog: ENG des Raums laden wie beim Betreten, dann den Zustand der Skriptseite zurücksetzen.
+    // Dialog: Zustand der Skriptseite.
     DialogRunner& d = *s.dialog_;
-    d.enter_room(room);
     d.topics_ = std::move(topics);
     d.char_triggers_ = std::move(char_triggers);
     d.room_trigger_ = room_trigger;
@@ -619,17 +563,24 @@ void SaveAccess::load(GameSession& s, ByteView state) {
         s.story_->entered(room, -1);  // ältere Stände: Eingangstür unbekannt, nur der Raum gilt als besucht
     }
 
+    if (mirror) return;
+    s.remove_guests();  // whoever is connected gets a hero from the host again
+
     // Ton: Musik und Raumgeräusche in Schleife wieder anwerfen (gleiche Kennungen wie vorher).
+    start_loops(s);
+}
+
+void SaveAccess::start_loops(const GameSession& s) {
     s.sinks_.audio->play_music(s.music_);
     for (const auto& kv : s.loop_sounds_)
         s.sinks_.audio->play_sound(kv.first, kv.second.set, kv.second.number, true, kv.second.has_pos, kv.second.pos);
 }
 
 std::vector<uint8_t> save_session(const GameSession& s) {
-    return SaveAccess::save(s);
+    return SaveAccess::save(s, SaveAccess::Purpose::SaveGame);
 }
 void load_session(GameSession& s, ByteView state) {
-    SaveAccess::load(s, state);
+    SaveAccess::load(s, state, SaveAccess::Purpose::SaveGame);
 }
 bool can_save(const GameSession& s) {
     return SaveAccess::can_save(s);
@@ -737,7 +688,7 @@ SaveGame decode_save(ByteView file, bool info_only) {
     const uint32_t stored = file.read<uint32_t>(file.size - 4);
     if (crc32(file.sub(0, file.size - 4)) != stored)
         throw std::runtime_error("Spielstand: Prüfsumme falsch (Datei beschädigt)");
-    Reader r = make_reader(file.sub(0, file.size - 4));
+    Reader r = Reader(file.sub(0, file.size - 4));
     r.u32();
     SaveGame g;
     g.info.version = r.u32();
@@ -750,7 +701,7 @@ SaveGame decode_save(ByteView file, bool info_only) {
         const uint32_t t = r.u32();
         const uint32_t n = r.u32();
         ByteView body = r.take(n);
-        Reader b = make_reader(body);
+        Reader b = Reader(body);
         if (t == tag("INFO")) {
             g.info.name = b.str();
             g.info.saved_at = b.i64();

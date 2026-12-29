@@ -63,6 +63,8 @@ public:
     bool item_call(GameSession& s, const GameApiImpl& api, uint32_t function, const int32_t* args, size_t argc,
                    int32_t& result) override;
     void tick(GameSession& s) override;
+    bool order(GameSession& s, int32_t hero, const Command& c) override;
+    void hand_over(const std::string& from, const std::string& to) override;
     void enemy_created(const GameSession& s, int32_t actor, int32_t enemy_type) override;
     int32_t spawn_ground_item(GameSession& s, const std::string& model_name, const Vec3& pos) override;
     int special_code(const GameSession& s, const Actor& hero) const override;
@@ -150,8 +152,8 @@ public:
     // in kPickupReach ist und steht.
     // Klick auf einen liegenden Gegenstand: das Raumskript sieht ihn als clicked_character.
     void request_pickup(GameSession& s, int32_t hero_actor, int32_t uid);
-    int32_t pending_pickup() const { return pending_uid_; }
-    void cancel_pickup() { pending_uid_ = 0, pending_actor_ = 0, pending_chest_ = 0; }
+    int32_t pending_pickup(int32_t hero_actor) const;
+    void cancel_pickup(int32_t hero_actor) { pending_.erase(hero_actor); }
     // Truhen (Handbuch S. 9 "Opening chests") sind Figuren mit Vorsilbe b ("btreasure"), denen das Skript Gegenstände
     // gibt. Zustand in object_p+20 wie im Original: 14 zu, 11 klappt auf, 12 wirft aus, 15 offen. Verschlossen:
     // object_p+24 Bit 12, Schlüssel in character_misc_p+0 (spires/entrance). docs/module-gegenstaende.md, "Truhen".
@@ -169,7 +171,6 @@ public:
     bool loot(GameSession& s, int32_t hero_actor, int32_t chest);
     // Öffnen nach dem Hinlaufen (wie beim Aufheben). false = verschlossen oder schon offen: nicht hinlaufen.
     bool request_loot(GameSession& s, int32_t hero_actor, int32_t chest);
-    int32_t pending_loot() const { return pending_chest_; }
     // Schlösser: Schlüssel des Ausgangs (door_key.sct), nullptr ohne Schloss.
     const DoorKey* lock_of(const GameSession& s, int exit) const;
     // unlock_point: die Gruppe hat den Schlüssel und der Satz erlaubt das Aufschließen per Klick (Merker Bit 0).
@@ -216,7 +217,13 @@ private:
     const GameDatabase& db_;
     ItemsData data_;
     ItemsState state_;
-    int32_t pending_uid_ = 0, pending_actor_ = 0, pending_chest_ = 0;
+    // Where a hero is walking to: an item or a chest.
+    struct Errand {
+        int32_t item = 0, chest = 0;
+    };
+    void run_errands(GameSession& s);
+    void run_errand(GameSession& s, int32_t hero, Errand errand);
+    std::map<int32_t, Errand> pending_;
     int last_room_changes_ = -1;
     std::string room_;
     std::map<int32_t, Vec3> actor_pos_;  // letzte Lage der Figuren mit Gegenständen

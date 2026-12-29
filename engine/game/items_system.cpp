@@ -69,6 +69,7 @@ std::string ItemSystem::hero_key_of(const std::string& id) {
 }
 
 std::string ItemSystem::hero_key(const Actor& a) {
+    if (a.player) return "guest" + std::to_string(a.player);  // not the bag of the companion of the same shape
     if (a.set && !a.set->folder.empty()) return a.set->folder;
     return hero_key_of(a.id);
 }
@@ -312,7 +313,7 @@ std::string ItemSystem::lock_room_key(const std::string& room, int exit) const {
 
 void ItemSystem::new_game() {
     state_ = ItemsState();
-    pending_uid_ = pending_actor_ = 0;
+    pending_.clear();
     last_room_changes_ = -1;
     actor_pos_.clear();
 }
@@ -617,7 +618,7 @@ bool ItemSystem::pick_up(GameSession& s, int32_t hero_actor, int32_t uid) {
     }
     play(s, *hero, "duck");  // Aufheben: "Duck" (gen_anim.sct Platz 33), vermutet, eine eigene gibt es nicht
     picked_up(s, type);
-    if (pending_uid_ == uid) cancel_pickup();
+    if (pending_pickup(hero_actor) == uid) cancel_pickup(hero_actor);
     return true;
 }
 
@@ -652,7 +653,7 @@ bool ItemSystem::may_open(GameSession& s, int32_t hero_actor, int32_t chest) {
 }
 
 bool ItemSystem::loot(GameSession& s, int32_t hero_actor, int32_t chest) {
-    if (pending_chest_ == chest) cancel_pickup();
+    cancel_pickup(hero_actor);
     if (!may_open(s, hero_actor, chest)) return false;
     s.vars().set_object_field(chest, GameVars::kObject, GameVars::kObjectState, kChestOpening);
     // Die Truhe klappt auf (Stehanimation flipopen des Figurenskripts, einmal) und bleibt offen (#3383).
@@ -733,23 +734,6 @@ void ItemSystem::reveal_hidden(GameSession& s) {
             v.set_object_field(
                 kv.first, GameVars::kObject, GameVars::kObjectMarks,
                 v.object_field(kv.first, GameVars::kObject, GameVars::kObjectMarks) & ~GameVars::kObjectHidden);
-}
-
-bool ItemSystem::request_loot(GameSession& s, int32_t hero_actor, int32_t chest) {
-    cancel_pickup();
-    if (!may_open(s, hero_actor, chest)) return false;
-    pending_actor_ = hero_actor;
-    pending_chest_ = chest;
-    return true;
-}
-
-void ItemSystem::request_pickup(GameSession& s, int32_t hero_actor, int32_t uid) {
-    cancel_pickup();
-    // Belegt (0x49a4e0, 0x498e70): auch der Klick auf einen Gegenstand setzt clicked_character (0x6d39ec), anders als
-    // CLICKED_DOOR bleibt es stehen. winter/ice_tomb holt die Kugel des Eises erst nach diesem Klick herab.
-    s.vars().set_global(GameVars::kClickedCharacter, uid);
-    pending_actor_ = hero_actor;
-    pending_uid_ = uid;
 }
 
 const DoorKey* ItemSystem::lock_of(const GameSession& s, int exit) const {
@@ -1004,37 +988,7 @@ void ItemSystem::tick(GameSession& s) {
     }
     reveal_hidden(s);
     tick_chests(s);
-    // Aufheben nach dem Hinlaufen.
-    if (pending_uid_) {
-        const ItemInstance* it = state_.find(pending_uid_);
-        const Actor* a = s.actor(pending_actor_);
-        if (!it || !a || it->place != ItemPlace::Ground || it->room != s.room().name) {
-            cancel_pickup();
-        } else if (dist_xz(a->position, it->pos) <= kPickupReach) {
-            if (Actor* m = s.mutable_actor(pending_actor_)) {
-                m->path.clear();
-                m->path_index = 0;
-            }
-            pick_up(s, pending_actor_, pending_uid_);
-        } else if (!a->moving()) {
-            cancel_pickup();  // steht, aber nicht angekommen (Weg versperrt)
-        }
-    }
-    if (pending_chest_) {
-        const Actor* a = s.actor(pending_actor_);
-        const Actor* c = s.actor(pending_chest_);
-        if (!a || !c) {
-            cancel_pickup();
-        } else if (dist_xz(a->position, c->position) <= kPickupReach + 80) {  // Truhen sind breiter (eigene Wahl)
-            if (Actor* m = s.mutable_actor(pending_actor_)) {
-                m->path.clear();
-                m->path_index = 0;
-            }
-            loot(s, pending_actor_, pending_chest_);
-        } else if (!a->moving()) {
-            cancel_pickup();
-        }
-    }
+    run_errands(s);
     // Ablauf der Trankwirkungen.
     state_.effects.erase(std::remove_if(state_.effects.begin(), state_.effects.end(),
                                         [&](const PotionEffect& e) { return e.until_tick <= s.ticks(); }),

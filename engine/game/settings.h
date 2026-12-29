@@ -72,6 +72,12 @@ struct Settings {
     // Frame rate display like Fraps (re/perf.h), drawn on the shown window only; Ctrl+F11 changes the level.
     re::perf::Level performance_display = re::perf::kDefaultLevel;
     re::perf::Corner performance_corner = re::perf::kDefaultCorner;
+    // Co-op (docs/coop.md), set on its page: what others read, and the figure as a guest (coop::kFigures).
+    std::string player_name = kDefaultPlayerName;
+    int player_figure = 0;
+    static constexpr const char* kDefaultPlayerName = "Silver";
+    static constexpr int kPlayerFigures = 5;
+    static constexpr size_t kLongestPlayerName = 16;
     int sharp_factor(int client_height = 480) const {
         if (original_mode) return 1;
         if (sharp > 0) return sharp;

@@ -55,6 +55,16 @@ std::string describe(const Command& c) {
         case Command::Kind::DialogClose:
             std::snprintf(buf, sizeof(buf), "Händler verlassen");
             break;
+        case Command::Kind::UseItem:
+        case Command::Kind::GiveItem:
+        case Command::Kind::DropItem:
+        case Command::Kind::HoldSlot:
+        case Command::Kind::PickUp:
+        case Command::Kind::OpenChest:
+        case Command::Kind::CancelPickUp:
+            std::snprintf(buf, sizeof(buf), "item order %d, item %d, target %d", int(c.kind), int(c.item),
+                          int(c.target_actor));
+            break;
         default:
             std::snprintf(buf, sizeof(buf), "nichts");
             break;

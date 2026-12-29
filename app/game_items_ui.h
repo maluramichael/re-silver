@@ -1,10 +1,13 @@
 #pragma once
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "game/command.h"
 #include "game/items_system.h"
 #include "game/key_bindings.h"
 #include "ui/hud.h"
@@ -59,6 +62,8 @@ public:
     // The ring menu opened near an edge and wants the pointer at its centre (exe 0x4f6020), coordinates of the ui.
     // Once.
     bool take_pointer(int& x, int& y);
+    // Guest of a co-op game: orders go to the host instead of to the session (docs/coop.md).
+    void set_remote(std::function<void(const game::Command&)> remote) { remote_ = std::move(remote); }
     void set_keys(const game::KeyBindings& k) { keys_ = k; }  // vorige Waffen (Karte #3386)
     void set_auto_close(bool on) { auto_close_ = on; }        // ring menu closes after using an item
     void set_room_white(int sum) { room_white_ = sum; }       // hellste Farbe der Raumpalette, fürs Entfärben
@@ -67,6 +72,7 @@ public:
     bool trade_open() const { return trade_.valid(); }
 
 private:
+    std::function<void(const game::Command&)> remote_;
     game::KeyBindings keys_;
     struct ModelFile;
     const Model* model(const std::string& rel);
@@ -75,6 +81,8 @@ private:
     int32_t hero_handle(const game::GameSession& g, int index) const;
     void log_room(const game::GameSession& g);
     static void play(game::GameSession& g, ui::PieSound sound);
+    void submit(game::GameSession& g, const game::Command& c) const;
+    bool order(game::GameSession& g, int32_t hero, const game::Command& c);
     bool update_pie(const game::InputFrame& in, game::GameSession& g);
     bool update_inventory(const game::InputFrame& in, game::GameSession& g);
     bool update_trade(const game::InputFrame& in, game::GameSession& g);

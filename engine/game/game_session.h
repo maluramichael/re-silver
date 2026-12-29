@@ -53,6 +53,8 @@ struct Actor {
     const AnimationSet* look = nullptr;
     bool hero = false;
     bool enemy = false;
+    // Co-op (game/party.cpp): number of the guest who leads this hero, 0 for everybody else.
+    int player = 0;
     bool gone = false;       // hat den Raum verlassen (char_exit_door), wird nach dem Takt entfernt
     std::string stand_anim;  // Pfad unter silver/, leer = keiner
     uint32_t stand_frames = 1;
@@ -220,6 +222,19 @@ public:
     // Zwischenszene oder Dialog (Eingabesystem 2 oder 4): die Gegner-KI ruht (Exe 0x4983d0, 0x45fe60, 0x456e60).
     bool enemies_paused() const { return input_system_ == 2 || input_system_ == 4; }
     void leave_party(int32_t handle);
+    // Co-op (game/party.cpp, docs/coop.md): guests stand behind the heroes of the host in the party. The scripts
+    // do not count them and they take no place away from a companion.
+    int32_t add_guest(int player, const std::string& id);  // 0: not now (no room, no hero of the host)
+    void remove_guest(int player);                         // his items go to the first hero
+    void remove_guests();
+    int32_t revive_guest(int player);  // a dead one stands beside the host again
+    const Actor* guest(int player) const;
+    size_t own_heroes() const;  // the party without the guests
+    // Hero that obeys this player: 0 is the host with his primary hero.
+    int32_t hero_of(int player) const;
+    bool led_by_player(int32_t handle) const;  // not by the AI
+    // Exit a hero stands at until the others are there too, -1 for none.
+    int waiting_exit() const { return waiting_exit_; }
     // Gefährtenwahl (Dialog '+', Handbuch S. 15): Gruppe = David und diese Figuren (höchstens 2). Figuren aus dem
     // Raum werden Helden und folgen; abgewählte bleiben als Figuren im Raum.
     void set_companions(const std::vector<int32_t>& handles);
@@ -229,6 +244,8 @@ public:
 
     // Befehl für den nächsten Takt.
     void submit(const Command& c) { queue_.push_back(c); }
+    // What was submitted since the last tick, for somebody else to carry out (guest of a co-op game).
+    std::vector<Command> take_commands() { return std::exchange(queue_, {}); }
     // Ein Logiktakt: Befehle, Figuren, Skript 1, Kamera, Raumwechsel.
     void tick();
     int64_t ticks() const { return tick_; }
@@ -339,6 +356,12 @@ private:
     // Art 18 bis 25, steht sie danach in global_collision_type.
     bool strike_along(const Vec3& from, const Vec3& to);
     void finish_path(Actor& a);
+    void join_party(int32_t handle, bool selected);  // before the guests
+    void drop_guest(int32_t handle);
+    void use_exit(const RoomExit& exit);
+    void update_waiting_exit();
+    void match_guest_levels();
+    bool players_near(const RoomExit& exit) const;
     void set_anim(Actor& a, const std::string& path, uint32_t frames, bool one_shot);
     void stand(Actor& a);  // sets the standing animation of the present shape
     void update_move_anim(Actor& a);
@@ -411,6 +434,8 @@ private:
     int32_t input_system_ = 1;
     std::string pending_room_;
     int pending_arrival_ = -1;
+    int waiting_exit_ = -1;
+    int32_t waiting_hero_ = 0;
     int room_changes_ = 0;
     std::map<uint32_t, uint64_t> handled_, placeholder_;
 };
