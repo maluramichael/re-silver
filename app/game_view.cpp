@@ -1,4 +1,5 @@
 #include "game_view.h"
+#include "coop_link.h"
 #include "game_combat.h"
 #include "game_dialog.h"
 #include "game_items_ui.h"
@@ -21,8 +22,6 @@
 #include "assets/room_pak.h"
 #include "assets/sprite_sheet.h"
 #include "coop/guest.h"
-#include "coop/host.h"
-#include "coop/sound_tap.h"
 #include "core/file.h"
 #include "core/log.h"
 #include "game/autopilot.h"
@@ -35,7 +34,6 @@
 #include "game/magic.h"
 #include "game/magic_input.h"
 #include "game/magic_items.h"
-#include "game/mirror.h"
 #include "game/savegame.h"
 #include "game/story.h"
 #include "game/wide_camera.h"
@@ -43,7 +41,7 @@
 #include "gfx/surface.h"
 #include "magic_view.h"
 #include "mods/session_mods.h"
-#include "platform/clock.h"
+#include "room_log.h"
 #include "scene/room_scene.h"
 #include "ui/cursor.h"
 #include "ui/hud.h"
@@ -292,41 +290,6 @@ ui::PartyView party_view(const GameSession& g) {
     return p;
 }
 
-// Ausgänge mit Lage im Bild (für Eingabeskripte: wohin klicken).
-void log_room(const GameSession& g) {
-    for (const RoomExit& e : g.room().exits) {
-        float x = 0, y = 0, d = 0;
-        g.room().projection.project(e.center, x, y, d);
-        log_line("  Ausgang %d -> %s (Ankunft %d)%s, Mitte im Bild %d,%d", e.exit, e.target.c_str(), e.target_exit,
-                 g.exit_blocked(e.exit) ? " gesperrt" : "", int(x) - g.scroll_x(), int(y) - g.scroll_y());
-    }
-    for (const RoomZone& z : g.room().zones) {
-        float x = 0, y = 0, d = 0;
-        g.room().projection.project(z.center, x, y, d);
-        log_line("  Klickfläche Art %d bei %.0f %.0f %.0f, Mitte im Bild %d,%d", z.type, z.center.x, z.center.y,
-                 z.center.z, int(x) - g.scroll_x(), int(y) - g.scroll_y());
-    }
-    for (const auto& kv : g.actors()) {
-        const Actor& a = kv.second;
-        float x = 0, y = 0, d = 0;
-        g.room().projection.project(a.position, x, y, d);
-        log_line("  Figur %s (%s) bei %.0f %.0f %.0f, im Bild %d,%d", a.id.c_str(),
-                 a.set && !a.set->model.empty() ? a.set->model.c_str() : "unsichtbar", a.position.x, a.position.y,
-                 a.position.z, int(x) - g.scroll_x(), int(y) - g.scroll_y());
-    }
-}
-
-void log_counts(const char* title, const std::map<uint32_t, uint64_t>& m) {
-    std::vector<std::pair<uint64_t, uint32_t>> v;
-    v.reserve(m.size());
-    for (const auto& kv : m) v.push_back({kv.second, kv.first});
-    std::sort(v.rbegin(), v.rend());
-    std::string line;
-    for (size_t i = 0; i < v.size() && i < 25; ++i)
-        line += " " + std::to_string(v[i].second) + ":" + std::to_string(v[i].first);
-    log_line("%s (%zu Funktionen):%s", title, m.size(), line.c_str());
-}
-
 }  // namespace
 
 // ---------------------------------------------------------------------------------------------------------
@@ -338,14 +301,6 @@ void draw_mod_texts(Surface& s, const ui::UiAssets& assets, const std::vector<mo
     for (const mods::ModText& t : texts) font.draw(s, assets.palette(), t.x, t.y, t.text);
 }
 
-void draw_notice(Surface& s, const ui::UiAssets& assets, const std::string& text) {
-    constexpr int kTop = 60;
-    const ui::Font& font = assets.font("systfont");
-    const int width = font.text_width(text), x = (s.width() - width) / 2;
-    ui::shade_rect(s, ui::Rect{x - 8, kTop - 4, width + 16, font.line_height() + 8}, 0, 150);
-    font.draw(s, assets.text_palette(ui::TextColor::Brown), x, kTop, text);
-}
-
 constexpr int64_t kGameOverDelayTicks = 40;  // Todesanimation des letzten Helden zeigen, dann Game Over (eigene Wahl)
 }  // namespace
 
@@ -355,8 +310,8 @@ struct GameView::Impl {
           db(load_game_database(d)),
           items(db, load_items_data(d)),
           audio(sound ? new GameAudio(*sound, d) : nullptr),
-          tap(audio.get()),
-          session(d, sinks_for(&tap, &items, &bot)),
+          coop(audio.get()),
+          session(d, sinks_for(&coop.sounds(), &items, &bot)),
           assets(d),
           hud(assets),
           cursor(assets.sprites("mouse")),
@@ -413,8 +368,8 @@ struct GameView::Impl {
     const GameDatabase db;
     ItemSystem items;
     std::unique_ptr<GameAudio> audio;
-    coop::SoundTap tap;  // what the guests of a co-op game hear
-    CombatBot bot;       // vor der Session: sie bekommt ihn als DialogSink
+    CoopLink coop;  // vor der Session: sie spielt ihre Töne hinein
+    CombatBot bot;  // vor der Session: sie bekommt ihn als DialogSink
     GameSession session;
     std::string wide_room;  // draw_hd: Raum und nachgeführter Ausschnitt
     float wide_y = 0;
@@ -434,8 +389,6 @@ struct GameView::Impl {
     game::KeyBindings keys;      // wählbare Tasten, an jedes neue Eingabeschema weitergegeben
     GameMapOverlay map_overlay;  // Weltkarte (docs/module-handlung.md)
     std::string last_room;
-    coop::Host* host = nullptr;
-    coop::Guest* guest = nullptr;
     int64_t dead_ticks = 0;                   // Takte seit dem Tod der Gruppe
     std::unique_ptr<mods::SessionMods> mods;  // Lua-Mods, nur mit Skripten (use_mods)
     bool starting = false;                    // start() läuft: load() meldet den Beginn nicht selbst
@@ -630,10 +583,10 @@ void GameView::update(const InputFrame& frame, int ticks) {
     InputFrame in = frame;
     // Weltkarte offen: kein Takt (docs/module-handlung.md). Film aus einem Skript: die Logik steht von selbst.
     if (m.autopilot_on) g.story().take_map_request();  // die Karte hielte den Lauf an
-    if (!m.guest && m.map_overlay.update(in, g)) return;
+    if (!m.coop.is_guest() && m.map_overlay.update(in, g)) return;
     std::unique_ptr<WideSwap> wide(new WideSwap(g, frame.output_w));
     center_ui(in);
-    if (!m.guest && !m.items_ui.window_open()) story_click_zones(in, g);
+    if (!m.coop.is_guest() && !m.items_ui.window_open()) story_click_zones(in, g);
     // Reihenfolge: Dialog zuerst (docs/module-dialoge.md), dann Gegenstände (Kreismenü, Inventar, Handel verbrauchen
     // die Eingabe; Klick auf Gegenstände im Raum), dann Porträts (Handbuch S. 6: Klick auf einen Helden), dann die
     // Welt.
@@ -656,28 +609,25 @@ void GameView::update(const InputFrame& frame, int ticks) {
         log_line("Takt %lld: Befehl %s", (long long)g.ticks(), describe(c).c_str());
         g.submit(c);
     }
-    if (m.guest) {  // the rest is up to the host, exchange shows it
-        for (const Command& c : g.take_commands()) m.guest->order(c);
-        return;
-    }
-    wide.reset();  // die Takte laufen mit dem Sichtfenster des Originals
-    const bool alone = !m.host || !m.host->guests();
-    if (m.items_ui.inventory_open() && alone) ticks = 0;  // Exe 0x4f4810: eigene Schleife, kein Spieltakt
+    if (m.coop.is_guest()) return m.coop.order(g);  // the rest is up to the host, exchange shows it
+    wide.reset();                                   // die Takte laufen mit dem Sichtfenster des Originals
+    if (m.items_ui.inventory_open() && !m.coop.has_guests())
+        ticks = 0;  // Exe 0x4f4810: eigene Schleife, kein Spieltakt
     if (m.mods) m.mods->keys(frame.ui.key_pressed);
-    m.tap.record(!alone);  // only what the logic plays, not the clicks of the host
+    m.coop.begin_ticks();
     for (int i = 0; i < ticks; ++i) {
         if (m.autopilot_on && g.has_room()) m.autopilot.step(g);
         g.tick();
         if (m.mods) m.mods->after_tick();  // Lua-Ereignisse zwischen zwei Takten, nie mittendrin
     }
-    m.tap.record(false);
+    m.coop.end_ticks();
     if (const CombatSystem* cs = g.combat()) m.dead_ticks = cs->party_dead() ? m.dead_ticks + ticks : 0;
     m.after_ticks();
 }
 
 void GameView::set_coop(coop::Host* host, coop::Guest* guest) {
     Impl& m = *impl_;
-    m.host = host, m.guest = guest;
+    m.coop.connect(host, guest);
     if (guest)
         m.items_ui.set_remote([guest](const Command& c) { guest->order(c); });
     else
@@ -686,33 +636,10 @@ void GameView::set_coop(coop::Host* host, coop::Guest* guest) {
 
 void GameView::exchange(bool running) {
     Impl& m = *impl_;
-    if (m.guest) return show_host();
-    if (!m.host) return;
-    const bool goes_on = running && !m.map_overlay.is_open();
-    m.host->receive(&m.session, goes_on, now_seconds());
-    m.host->send(m.session, m.tap.take(), goes_on, now_seconds());
-}
-
-void GameView::show_host() {
-    Impl& m = *impl_;
-    m.guest->update(now_seconds());
-    const auto picture = m.guest->take_state();
-    if (picture) {
-        try {
-            show_mirror(m.session, {picture->state.data(), picture->state.size()}, m.guest->player());
-        } catch (const std::exception& e) {
-            log_line("Koop: %s", e.what());
-            m.guest->end(coop::Guest::End::Broken);
-            return;
-        }
-        if (picture->new_game) {
-            m.tap.stop_room_sounds();
-            start_mirror_loops(m.session);
-            reset_view();
-        }
-    }
-    for (const coop::SoundEvent& e : m.guest->take_sounds()) coop::play_event(m.tap, e);
-    if (picture) m.after_ticks();
+    if (!m.coop.is_guest()) return m.coop.serve(m.session, running && !m.map_overlay.is_open());
+    const CoopLink::Shown shown = m.coop.show_host(m.session);
+    if (shown == CoopLink::Shown::NewGame) reset_view();
+    if (shown != CoopLink::Shown::Nothing) m.after_ticks();
 }
 
 bool GameView::take_pointer(int output_w, int& x, int& y) {
@@ -797,15 +724,13 @@ void GameView::draw(Surface& s, const InputFrame& in, bool overlay) {
     const bool inventory = m.items_ui.inventory_open();
     if (!inventory) draw_combat_overlay(s, g);  // Lebensbalken über Gegnern im Kampf (app/game_combat.h)
     const ui::PartyView pv = m.party(energy_always_);
-    const bool paused = m.guest && !m.guest->host_running();
     auto draw_ui = [&](Surface& ui) {
         if (!inventory && g.combat()) ui::draw_level_up(ui, m.assets, g.combat()->level_up_left());
         if (!inventory) m.hud.draw(ui, pv, in.ui.time);
         if (m.mods)
             draw_mod_texts(ui, m.assets, m.mods->texts());  // ui.text der Mods: über Szene und HUD, unter den Fenstern
         m.items_ui.draw(ui, g, pv);
-        if (paused || g.waiting_exit() >= 0)
-            draw_notice(ui, m.assets, m.assets.own(paused ? ui::Own::CoopPaused : ui::Own::CoopWaiting));
+        m.coop.draw(ui, m.assets, g);
     };
     // Breitbild: die für 640x480 gesetzte Oberfläche mittig. Die 360 Zeilen der Aufnahme (draw_hd) bleiben, wie sie
     // sind, sonst fiele die Leiste oben heraus.

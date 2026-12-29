@@ -39,6 +39,7 @@ using silver::test::wait_doors;
 
 namespace {
 
+constexpr bool kRun = true, kWalk = false, kAlone = false, kEquipped = true;
 constexpr int32_t kGrunt = 156;  // chartemp.sct, as in test_combat.cpp
 
 float dist_xz(const Vec3& a, const Vec3& b) {
@@ -101,7 +102,7 @@ struct Pair {
         hello.version = version;
         hello.name = name;
         hello.figure = 1;
-        return coop::Guest::join("127.0.0.1", host->port(), hello, now_seconds(), error);
+        return coop::Guest::join({"127.0.0.1", host->port()}, hello, now_seconds(), error);
     }
     // One tick of the host, then the guest shows it.
     void step(bool running = true) {
@@ -183,7 +184,7 @@ SILVER_TEST(coop_delta_round_trip) {
 }
 
 SILVER_TEST(coop_messages_are_checked) {
-    Command walk = Command::move_dir({3, 0, 4}, true);
+    Command walk = Command::move_dir({3, 0, 4}, kRun);
     walk.player = 2;
     const coop::Bytes good = coop::pack_orders({walk, Command::about_item(Command::Kind::GiveItem, 7, 9)});
     const auto orders = [](const coop::Bytes& b) {
@@ -250,7 +251,7 @@ SILVER_TEST(coop_refuses_strangers) {
     const auto join = [&](uint32_t version) {
         coop::Hello hello;
         hello.version = version, hello.name = "Guest";
-        return coop::Guest::join("127.0.0.1", host->port(), hello, now_seconds(), error);
+        return coop::Guest::join({"127.0.0.1", host->port()}, hello, now_seconds(), error);
     };
     const auto settle = [&](coop::Guest& g) {
         wait_for([&] {
@@ -299,18 +300,18 @@ SILVER_TEST_DATA(coop_two_players_in_one_room) {
 
     // He walks, David stays.
     const Vec3 from = p.hero()->position, david = h.primary_actor()->position;
-    p.order(Command::move_to(from + Vec3{200, 0, 200}, false));
+    p.order(Command::move_to(from + Vec3{200, 0, 200}, kWalk));
     for (int i = 0; i < 60; ++i) p.step();
     check(dist_xz(p.hero()->position, from) > 100 && dist_xz(h.primary_actor()->position, david) < 1,
           "the guest walks, David stays");
     check(dist_xz(g.guest(1)->position, p.hero()->position) < 0.01f, "the guest sees it");
-    h.submit(Command::move_to(david + Vec3{-100, 0, 100}, false));
+    h.submit(Command::move_to(david + Vec3{-100, 0, 100}, kWalk));
     const Vec3 guest_at = p.hero()->position;
     for (int i = 0; i < 40; ++i) p.step();
     check(dist_xz(p.hero()->position, guest_at) < 1, "and he does not run after the host");
 
     // Orders which are not his.
-    p.order(Command::select_hero(1, false));
+    p.order(Command::select_hero(1, kAlone));
     p.order(Command::simple(Command::Kind::CycleHero));
     p.order(Command::talk(david_handle));
     for (int i = 0; i < 5; ++i) p.step();
@@ -320,7 +321,7 @@ SILVER_TEST_DATA(coop_two_players_in_one_room) {
     p.order(Command::about_item(Command::Kind::GiveItem, sword, p.hero()->handle));
     for (int i = 0; i < 5; ++i) p.step();
     check(p.host_side.items.state().find(sword)->owner == "david", "and so does the bag of David");
-    p.host_side.items.give("guest1", 16, 1, true);
+    p.host_side.items.give("guest1", 16, 1, kEquipped);
     p.step();
     check(p.guest_side.items.equipped("guest1", EquipSlot::Weapon) != nullptr, "the guest sees his own");
 
@@ -352,10 +353,10 @@ SILVER_TEST_DATA(coop_leaving_together) {
     if (!e) return;
     const std::string first = h.room().name;
     const int exit = e->exit;
-    p.order(Command::use_exit(exit, true));
+    p.order(Command::use_exit(exit, kRun));
     check(p.steps_until([&] { return h.waiting_exit() == exit; }, 900), "the guest waits at the exit");
     check(h.room().name == first && g.waiting_exit() == exit, "the room stays, both know it");
-    h.submit(Command::use_exit(exit, true));
+    h.submit(Command::use_exit(exit, kRun));
     check(p.steps_until([&] { return h.room().name != first; }, 900), "the host comes, and off they go");
     p.step();
     check(g.room().name == h.room().name && p.hero() && g.guest(1), "together into the next room");

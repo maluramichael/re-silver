@@ -104,7 +104,8 @@ bool TcpLink::connected() {
     FD_ZERO(&failed);
     FD_SET(raw(socket_), &write);
     FD_SET(raw(socket_), &failed);
-    timeval now = {0, 0};
+    timeval now{};  // not const: POSIX takes a plain pointer
+    now.tv_sec = 0;
     const int n = select(nfds_of(raw(socket_)), nullptr, &write, &failed, &now);
     if (n == SOCKET_ERROR || FD_ISSET(raw(socket_), &failed)) {
         drop();
@@ -183,7 +184,7 @@ TcpListener::~TcpListener() {
     WSACleanup();
 }
 
-std::unique_ptr<TcpLink> TcpListener::accept(size_t max_message) {
+std::unique_ptr<TcpLink> TcpListener::accept(size_t max_message) const {
     const SOCKET s = ::accept(raw(socket_), nullptr, nullptr);
     if (s == INVALID_SOCKET) return nullptr;
     if (!set_nonblocking(s) || !wsa_start()) {

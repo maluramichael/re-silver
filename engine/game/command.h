@@ -38,6 +38,7 @@ struct Command {
                        // sonst Fernzauber auf `target_actor` oder, ohne Ziel, auf den Punkt `target`
         SetShots,      // F5 bis F8 (Handbuch S. 7): die gewählten Helden dürfen `shots` Schüsse selbst abgeben
                        // (1, 3, 5, -1 unbegrenzt), solange der Spieler einen anderen Helden führt
+        // UseItem to CancelPickUp: about_items()
         UseItem,       // put on, take off, eat or drink item `item` (its uid)
         GiveItem,      // item `item` to the hero `target_actor`
         DropItem,      // item `item` to the ground in front of the hero
@@ -76,6 +77,9 @@ struct Command {
     int32_t target_actor = 0;     // Action: Kennung einer Figur, 0 = automatisch; Talk: angesprochene Figur
     bool yes = false;             // DialogAnswer
     std::vector<int32_t> heroes;  // DialogHeroes
+
+    // An order for ItemSink::order.
+    bool about_items() const { return kind >= Kind::UseItem && kind <= Kind::CancelPickUp; }
 
     static Command talk(int32_t actor) {
         Command c;

@@ -13,7 +13,6 @@
 #include "check.h"
 #include "core/file.h"
 #include "gfx/surface.h"
-#include "ui/coop_page.h"
 #include "ui/dialog_box.h"
 #include "ui/font.h"
 #include "ui/hud.h"
@@ -239,21 +238,33 @@ SILVER_TEST(ui_pie_geometry) {
           "charge ring: 0 empty, no overlay when full");
 }
 
+namespace {
+
+enum class Pressed { None, Left, Right };
+
+UiInput input(int x, int y, Pressed pressed) {
+    UiInput in = mouse_at(x, y);
+    in.left_pressed = pressed == Pressed::Left, in.right_pressed = pressed == Pressed::Right;
+    return in;
+}
+
+ItemView axe_in_slot_5() {
+    ItemView axe;
+    axe.id = 7, axe.icon = {"p_main", 20}, axe.slot = 5;
+    return axe;
+}
+
+}  // namespace
+
 SILVER_TEST_DATA(ui_pie_menu) {
-    GameData data(game_dir);
-    UiAssets assets(data);
+    const GameData data(game_dir);
+    const UiAssets assets(data);
     PieMenu pie(assets);
     pie.open(20, 470);
     check(pie.center_x() == 100 && pie.center_y() == 380, "centre stays 100 pixels inside the picture");
     pie.open(300, 200);
     PartyView party;
     party.heroes.resize(2);
-    enum class Button { None, Left, Right };
-    const auto input = [](int x, int y, Button pressed) {
-        UiInput in = mouse_at(x, y);
-        in.left_pressed = pressed == Button::Left, in.right_pressed = pressed == Button::Right;
-        return in;
-    };
     // Order of the submenus (exe 0x4f3fc0)
     const PieCategory order[] = {PieCategory::Food,        PieCategory::MagicOrbs, PieCategory::Ranged,
                                  PieCategory::MagicItems,  PieCategory::Backpack,  PieCategory::Shields,
@@ -262,36 +273,45 @@ SILVER_TEST_DATA(ui_pie_menu) {
         int x = 0, y = 0;
         PieMenu::slot_offset(i, PieMenu::kSlotRadius, &x, &y);
         pie.open(300, 200);
-        pie.update(input(300 + x, 200 + y, Button::Left), party);
+        pie.update(input(300 + x, 200 + y, Pressed::Left), party);
         check(pie.category() == order[i] && pie.level() != PieMenu::Level::Root, "submenu " + std::to_string(i));
     }
     // Items sit in their own slot, also with gaps
-    ItemView axe;
-    axe.id = 7, axe.icon = {"p_main", 20}, axe.slot = 5;
-    party.items[size_t(PieCategory::HandWeapons)] = {axe};
+    party.items[size_t(PieCategory::HandWeapons)] = {axe_in_slot_5()};
     pie.open(300, 200);
     pie.enter(PieCategory::HandWeapons);
-    PieAction a = pie.update(input(300, 140, Button::Left), party);
+    PieAction a = pie.update(input(300, 140, Pressed::Left), party);
     check(a.kind == PieAction::None && a.sound == PieSound::Refused, "empty slot: nothing happens");
-    a = pie.update(input(258, 242, Button::Left), party);
+    a = pie.update(input(258, 242, Pressed::Left), party);
     check(a.kind == PieAction::Use && a.item_id == 7 && pie.hovered(party) != nullptr, "item in slot 5 is used");
     party.items[size_t(PieCategory::HandWeapons)][0].available = false;
-    a = pie.update(input(258, 242, Button::Left), party);
+    a = pie.update(input(258, 242, Pressed::Left), party);
     check(a.kind == PieAction::None && pie.hovered(party) == nullptr, "item of another hero: refused");
     // Centre: next hero, the submenu stays; right click: one level up, far outside it closes
-    a = pie.update(input(310, 210, Button::Left), party);
+    a = pie.update(input(310, 210, Pressed::Left), party);
     check(a.kind == PieAction::CycleHero && pie.over_center() && pie.level() == PieMenu::Level::Category,
           "click on the centre: next hero");
-    a = pie.update(input(300, 289, Button::Right), party);
+    a = pie.update(input(300, 289, Pressed::Right), party);
     check(a.kind == PieAction::None && pie.level() == PieMenu::Level::Root, "right click at 89 pixels: one level up");
     pie.enter(PieCategory::HandWeapons);
-    a = pie.update(input(300, 291, Button::Right), party);
+    a = pie.update(input(300, 291, Pressed::Right), party);
     check(a.kind == PieAction::Close, "right click at 91 pixels closes everything");
-    // Drawing: stars only at slots with a submenu, the scene keeps its brightness
+}
+
+SILVER_TEST_DATA(ui_pie_menu_drawing) {
+    const GameData data(game_dir);
+    const UiAssets assets(data);
+    PieMenu pie(assets);
+    PartyView party;
+    party.heroes.resize(2);
+    ItemView axe = axe_in_slot_5();
+    axe.available = false;
+    party.items[size_t(PieCategory::HandWeapons)] = {axe};
+    // Stars only at slots with a submenu, the scene keeps its brightness
     const auto star = [&](PieMenu& menu) {
         Surface s(640, 480);
         s.clear(0x123456);
-        menu.update(input(300, 260, Button::None), party);  // slot 4 marked
+        menu.update(input(300, 260, Pressed::None), party);  // slot 4 marked
         menu.draw(s, party);
         check(s.pixels()[0] == 0x123456 && s.pixels()[200 * 640 + 335] == 0x123456, "scene not darkened");
         return s.pixels()[200 * 640 + 300 + PieMenu::kStarRadius] != 0x123456;
@@ -536,61 +556,6 @@ SILVER_TEST_DATA(ui_menu) {
     esc.key_pressed[kKeyEscape] = true;
     menu.update(esc);
     check(menu.page() == MainMenu::Page::Main, "Esc geht zurück");
-}
-
-// Co-op page (docs/coop.md): name, figure, host and join from the main menu, open and close from the game.
-SILVER_TEST_DATA(ui_coop_page) {
-    const GameData data(game_dir);
-    const UiAssets assets(data);
-    CoopPage page(assets, {{"Cagen", 1}, {"Chiaro", 2}});
-    const auto click = [&](const Rect& r) {
-        UiInput in = mouse_at(r.x + r.w / 2, r.y + r.h / 2);
-        in.left_down = in.left_pressed = true;
-        const CoopAction pressed = page.update(in, "");
-        in.left_down = in.left_pressed = false;
-        in.left_released = true;
-        const CoopAction released = page.update(in, "");
-        return released.kind == CoopAction::None ? pressed : released;
-    };
-    const auto press = [&](const char* label) {
-        for (const Button& b : page.buttons())
-            if (b.label() == label) return click(b.rect());
-        return CoopAction{};
-    };
-    page.set_player("Silver", 0);
-    page.open(CoopPage::Mode::MainMenu, false);
-    check(press("Neues Spiel \xf6"
-                "ffnen")
-                      .kind == CoopAction::HostNewGame &&
-              press("Spielstand \xf6"
-                    "ffnen")
-                      .kind == CoopAction::HostSavedGame,
-          "main menu: host a new or a saved game");
-    check(press("Beitreten").kind == CoopAction::None, "nothing to join yet");
-    page.set_games({"Host 1/3", "Other 2/3"});
-    CoopAction a = press("Beitreten");
-    check(a.kind == CoopAction::JoinListed && a.index == 0, "the first game found is chosen");
-    check(click(page.figure_rect(1)).kind == CoopAction::Changed && page.figure() == 1, "a click picks the figure");
-    click(page.name_rect());
-    check(page.update(UiInput(), " 2").kind == CoopAction::Changed && page.name() == "Silver 2", "the name is typed");
-    page.update(UiInput(), std::string(100, 'x'));
-    check(page.name().size() == 16, "and has an end");
-    click(page.address_rect());
-    page.update(UiInput(), "192.0.2.7");
-    check(page.address() == "192.0.2.7" && press("Beitreten").kind == CoopAction::JoinAddress, "an address goes first");
-    page.open(CoopPage::Mode::Game, false);
-    check(press("F\xfcr Mitspieler \xf6"
-                "ffnen")
-                  .kind == CoopAction::OpenGame,
-          "in the game: open it");
-    page.open(CoopPage::Mode::Game, true);
-    check(press("Spiel schlie\xdf"
-                "en")
-                  .kind == CoopAction::CloseGame,
-          "and close it again");
-    UiInput esc;
-    esc.key_pressed[kKeyEscape] = true;
-    check(page.update(esc, "").kind == CoopAction::Back, "Esc goes back");
 }
 
 // Karte #3299: Zeile "Steuerung" auf der Einstellungsseite (klassisch/modern), Klick schaltet um und meldet

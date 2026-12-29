@@ -356,7 +356,7 @@ private:
     // Art 18 bis 25, steht sie danach in global_collision_type.
     bool strike_along(const Vec3& from, const Vec3& to);
     void finish_path(Actor& a);
-    void join_party(int32_t handle, bool selected);  // before the guests
+    void join_party(int32_t handle);  // not selected, before the guests
     void drop_guest(int32_t handle);
     void use_exit(const RoomExit& exit);
     void update_waiting_exit();

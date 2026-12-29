@@ -107,7 +107,6 @@ public:
     void use_mods(std::shared_ptr<const mods::ModSet> set, int menu_key);
 
 private:
-    void show_host();
     struct Impl;
     std::unique_ptr<Impl> impl_;
     bool energy_always_ = true;

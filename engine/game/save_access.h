@@ -34,10 +34,14 @@ public:
     static void show(GameSession& s, ByteView state, int player);
 
 private:
+    struct SavedScript {
+        bool loaded = false;
+        std::vector<int32_t> data;
+    };
     static void check_savable(const GameSession& s);
     static void fill_script_data(ScriptVm& vm, const std::vector<int32_t>& data);
-    static std::unique_ptr<ScriptVm> load_vm(GameSession& s, const Room& room, bool loaded,
-                                             const std::vector<int32_t>& data, Purpose purpose);
+    static std::unique_ptr<ScriptVm> load_vm(GameSession& s, const Room& room, const SavedScript& saved,
+                                             Purpose purpose);
     static void write_dialog(Writer& w, const DialogRunner& d);
     static void read_dialog(Reader& r, DialogRunner& d);
 };

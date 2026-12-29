@@ -37,11 +37,10 @@ public:
     CoopShell(CoopShell&&) = delete;
     CoopShell& operator=(CoopShell&&) = delete;
 
+    // ClosedGame becomes OpenGame when there is a host already.
     void open_page(ui::CoopPage::Mode mode, const game::Settings& settings);
-    // game: the running one on the page of the game menu, otherwise nullptr. Name and figure go into settings, changed
-    // says so.
-    Next update_page(const ui::UiInput& in, const std::string& typed, game::Settings& settings, bool& changed,
-                     GameView* game);
+    // game: the running one on the page of the game menu, otherwise nullptr. Name and figure go into settings.
+    Next update_page(const ui::UiInput& in, const std::string& typed, game::Settings& settings, GameView* game);
     void draw_page(Surface& s) const { page_.draw(s); }
 
     bool host(const game::Settings& settings);

@@ -32,14 +32,14 @@ struct CoopAction {
 // game and see who is there. The page knows nothing about the network, app/game_coop fills it.
 class CoopPage {
 public:
-    enum class Mode { MainMenu, Game };
+    enum class Mode { MainMenu, ClosedGame, OpenGame };  // the running game is open for guests or not
     struct Figure {
         std::string name;
         int portrait = 0;  // c_ports.spr
     };
 
     CoopPage(const UiAssets& assets, std::vector<Figure> figures);
-    void open(Mode mode, bool hosting);
+    void open(Mode mode);
     void set_player(const std::string& name, int figure);
     void set_games(std::vector<std::string> games);  // found in the network, one line each
     void set_guests(std::vector<std::string> names) { guests_ = std::move(names); }
@@ -49,9 +49,9 @@ public:
     const std::string& address() const { return address_; }
     int figure() const { return figure_; }
     const std::vector<Button>& buttons() const { return buttons_; }
-    Rect figure_rect(int i) const;
-    Rect name_rect() const;
-    Rect address_rect() const;
+    static Rect figure_rect(int i);
+    static Rect name_rect();
+    static Rect address_rect();
 
     // typed: characters of this tick (Windows-1252), backspace comes as kKeyBack in `in`.
     CoopAction update(const UiInput& in, const std::string& typed);
@@ -62,12 +62,11 @@ private:
     void build();
     bool type(const UiInput& in, const std::string& typed);
     CoopAction button(int id) const;
-    void draw_field(Surface& s, Field field, Own label, const Rect& r, const std::string& text) const;
+    void draw_field(Surface& s, Field field) const;
 
     const UiAssets& assets_;
     std::vector<Figure> figures_;
     Mode mode_ = Mode::MainMenu;
-    bool hosting_ = false;
     Field field_ = Field::None;
     std::string name_, address_, message_;
     int figure_ = 0;

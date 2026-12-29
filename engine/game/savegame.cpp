@@ -232,10 +232,11 @@ void SaveAccess::fill_script_data(ScriptVm& vm, const std::vector<int32_t>& data
     for (uint32_t i = 0; i < words; ++i) vm.set_data_var(i, data[i]);
 }
 
-std::unique_ptr<ScriptVm> SaveAccess::load_vm(GameSession& s, const Room& room, bool loaded,
-                                              const std::vector<int32_t>& data, Purpose purpose) {
+std::unique_ptr<ScriptVm> SaveAccess::load_vm(GameSession& s, const Room& room, const SavedScript& saved,
+                                              Purpose purpose) {
+    const std::vector<int32_t>& data = saved.data;
     std::unique_ptr<ScriptVm> vm(new ScriptVm(*s.api_, s.vars_));
-    if (loaded && room.has_script) {
+    if (saved.loaded && room.has_script) {
         const int32_t keep_level = s.vars_.global(GameVars::kCurrentLevel);
         const int32_t keep_scene = s.vars_.global(GameVars::kCurrentScene);
         vm->load(room.script, room.name, room.zone);  // setzt CURRENT_LEVEL/SCENE, die Werte kommen unten zurück
@@ -248,7 +249,7 @@ std::unique_ptr<ScriptVm> SaveAccess::load_vm(GameSession& s, const Room& room, 
                                      std::to_string(data.size()) + " (andere Spieldaten?)");
         }
         fill_script_data(*vm, data);
-    } else if (loaded || !data.empty()) {
+    } else if (saved.loaded || !data.empty()) {
         throw std::runtime_error("Spielstand: Raum " + room.name + " hat kein Skript, der Stand erwartet eins");
     }
     return vm;
@@ -372,9 +373,10 @@ void SaveAccess::load(GameSession& s, ByteView state, Purpose purpose) {
         levels[std::make_pair(k, off)] = r.i32();
     }
 
-    const bool vm_loaded = r.b();
-    std::vector<int32_t> data(r.count(4));
-    for (int32_t& d : data) d = r.i32();
+    SavedScript script;
+    script.loaded = r.b();
+    script.data.resize(r.count(4));
+    for (int32_t& d : script.data) d = r.i32();
 
     std::vector<std::string> api_anims(r.count(4));
     for (std::string& n : api_anims) n = r.str();
@@ -496,11 +498,11 @@ void SaveAccess::load(GameSession& s, ByteView state, Purpose purpose) {
     const bool same_room = mirror && s.room_ && s.room_->name == room && s.room_->variant == variant;
     for (auto& kv : actors) kv.second.set = &s.chars_.get(kv.second.id);
     if (same_room) {
-        fill_script_data(*s.vm_, data);
+        fill_script_data(*s.vm_, script.data);
         s.waiting_exit_ = -1;
     } else {
         std::unique_ptr<Room> next = load_room(s.data_, s.levels_, room, variant);
-        std::unique_ptr<ScriptVm> vm = load_vm(s, *next, vm_loaded, data, purpose);
+        std::unique_ptr<ScriptVm> vm = load_vm(s, *next, script, purpose);
         // Ab hier wird ersetzt.
         if (!mirror) s.sinks_.audio->stop_room_sounds();
         s.reset_state();

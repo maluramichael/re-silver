@@ -24,8 +24,8 @@ size_t GameSession::own_heroes() const {
     }));
 }
 
-void GameSession::join_party(int32_t handle, bool selected) {
-    party_.insert(party_.begin() + std::ptrdiff_t(own_heroes()), PartyMember{handle, selected});
+void GameSession::join_party(int32_t handle) {
+    party_.insert(party_.begin() + std::ptrdiff_t(own_heroes()), PartyMember{handle, false});
 }
 
 const Actor* GameSession::guest(int player) const {

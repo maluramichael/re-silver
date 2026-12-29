@@ -42,7 +42,7 @@ void CharHistory::enter(const std::string& room) {
         a.handle_id = e.handle_id;
         if (e.hero && s_.own_heroes() < s_.party_limit_) {
             a.hero = true;
-            s_.join_party(a.handle, false);
+            s_.join_party(a.handle);
             restore_hero(a);
         }
     }

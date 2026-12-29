@@ -51,7 +51,7 @@ public:
     TcpListener(TcpListener&&) = delete;
     TcpListener& operator=(TcpListener&&) = delete;
 
-    std::unique_ptr<TcpLink> accept(size_t max_message);
+    std::unique_ptr<TcpLink> accept(size_t max_message) const;
     uint16_t port() const { return port_; }
 
 private:

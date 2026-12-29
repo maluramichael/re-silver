@@ -20,9 +20,8 @@ CoopPage::CoopPage(const UiAssets& assets, std::vector<Figure> figures)
     build();
 }
 
-void CoopPage::open(Mode mode, bool hosting) {
+void CoopPage::open(Mode mode) {
     mode_ = mode;
-    hosting_ = hosting;
     field_ = Field::None;
     build();
 }
@@ -39,15 +38,15 @@ void CoopPage::set_games(std::vector<std::string> games) {
     games_.set_selected(selected < 0 ? 0 : selected);
 }
 
-Rect CoopPage::name_rect() const {
+Rect CoopPage::name_rect() {
     return {130, 76, 200, 24};
 }
 
-Rect CoopPage::address_rect() const {
+Rect CoopPage::address_rect() {
     return {330, 364, 270, 24};
 }
 
-Rect CoopPage::figure_rect(int i) const {
+Rect CoopPage::figure_rect(int i) {
     return {130 + i * 92, 110, 84, 62};
 }
 
@@ -58,8 +57,8 @@ void CoopPage::build() {
         buttons_.emplace_back(kSavedGame, Rect{40, 262, 260, 30}, assets_.own(Own::CoopSavedGame));
         buttons_.emplace_back(kJoin, Rect{330, 392, 270, 28}, assets_.own(Own::CoopJoin));
     } else {
-        buttons_.emplace_back(hosting_ ? kClose : kOpen, Rect{170, 226, 300, 30},
-                              assets_.own(hosting_ ? Own::CoopClose : Own::CoopOpen));
+        buttons_.emplace_back(mode_ == Mode::OpenGame ? kClose : kOpen, Rect{170, 226, 300, 30},
+                              assets_.own(mode_ == Mode::OpenGame ? Own::CoopClose : Own::CoopOpen));
     }
     buttons_.emplace_back(kBack, Rect{240, 442, 160, 30}, assets_.strings().get("BACK"));
 }
@@ -120,14 +119,15 @@ CoopAction CoopPage::update(const UiInput& in, const std::string& typed) {
     return {changed ? CoopAction::Changed : CoopAction::None};
 }
 
-void CoopPage::draw_field(Surface& s, Field field, Own label, const Rect& r, const std::string& text) const {
-    const Font& sys = assets_.font("systfont");
-    const Palette& normal = assets_.text_palette(TextColor::Grey);
-    const Palette& hot = assets_.text_palette(TextColor::Brown);
-    if (label != Own::Count) sys.draw(s, normal, r.x - 90, r.y + 6, assets_.own(label));
+void CoopPage::draw_field(Surface& s, Field field) const {
+    const bool typing = field_ == field;
+    const Rect r = field == Field::Name ? name_rect() : address_rect();
+    const std::string& text = field == Field::Name ? name_ : address_;
     shade_rect(s, r, kFieldColor, 160);
-    if (field_ == field) frame_rect(s, r, assets_.palette().color(9));
-    sys.draw(s, field_ == field ? hot : normal, r.x + 6, r.y + 6, text + (field_ == field ? "_" : ""));
+    if (typing) frame_rect(s, r, assets_.palette().color(9));
+    assets_.font("systfont")
+        .draw(s, assets_.text_palette(typing ? TextColor::Brown : TextColor::Grey), r.x + 6, r.y + 6,
+              text + (typing ? "_" : ""));
 }
 
 void CoopPage::draw(Surface& s) const {
@@ -141,7 +141,8 @@ void CoopPage::draw(Surface& s) const {
         f.draw(s, p, x + (w - f.text_width(text)) / 2, y, text);
     };
     centered(big, hot, 0, kScreenW, 30, assets_.own(Own::Coop));
-    draw_field(s, Field::Name, Own::CoopName, name_rect(), name_);
+    sys.draw(s, normal, 40, name_rect().y + 6, assets_.own(Own::CoopName));
+    draw_field(s, Field::Name);
     sys.draw(s, normal, 40, figure_rect(0).y + 20, assets_.own(Own::CoopFigure));
     for (int i = 0; i < int(figures_.size()); ++i) {
         const Rect r = figure_rect(i);
@@ -159,8 +160,8 @@ void CoopPage::draw(Surface& s) const {
         else
             games_.draw(s, sys, normal, hot);
         sys.draw(s, normal, 330, 340, assets_.own(Own::CoopAddress));
-        draw_field(s, Field::Address, Own::Count, address_rect(), address_);
-    } else if (hosting_) {
+        draw_field(s, Field::Address);
+    } else if (mode_ == Mode::OpenGame) {
         centered(sys, hot, 0, kScreenW, 280, assets_.own(guests_.empty() ? Own::CoopNobody : Own::CoopGuests));
         int y = 304;
         for (const std::string& n : guests_) centered(sys, normal, 0, kScreenW, y, n), y += 22;

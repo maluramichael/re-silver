@@ -663,7 +663,7 @@ int run_game() {
                     break;
                 case ShellFlow::Request::Kind::JoinGame:
                     stop_sounds();
-                    game.reset(new GameView(data, device.get()));
+                    game = std::make_unique<GameView>(data, device.get());
                     configure(*game);
                     jump();
                     break;
@@ -1019,7 +1019,7 @@ int run_game() {
                             break;
                         case ui::GameMenuAction::Coop:
                             flow.open_coop();
-                            coop.open_page(ui::CoopPage::Mode::Game, settings);
+                            coop.open_page(ui::CoopPage::Mode::ClosedGame, settings);
                             break;
                         case ui::GameMenuAction::Options:
                             flow.open_options();
@@ -1048,9 +1048,9 @@ int run_game() {
                 }
                 case State::MainCoop:
                 case State::GameCoop: {
-                    bool changed = false;
-                    const CoopShell::Next next = coop.update_page(in.ui, typed, settings, changed, game.get());
-                    if (changed) persist_settings();
+                    const Settings before = settings;
+                    const CoopShell::Next next = coop.update_page(in.ui, typed, settings, game.get());
+                    if (!(settings == before)) persist_settings();
                     if (next == CoopShell::Next::Back) {
                         flow.back();
                         if (flow.state() == State::GameMenu)

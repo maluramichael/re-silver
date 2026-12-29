@@ -10,6 +10,11 @@
 
 namespace silver::coop {
 
+struct HostAddress {
+    std::string name;  // IPv4 or a name
+    uint16_t port = kGamePort;
+};
+
 // The side that watches and orders: sends what its player wants and gets the state of the game back
 // (docs/coop.md).
 class Guest {
@@ -24,8 +29,7 @@ public:
     };
 
     // nullptr with a message for the log if the address makes no sense.
-    static std::unique_ptr<Guest> join(const std::string& address, uint16_t port, const Hello& hello, double now,
-                                       std::string& error);
+    static std::unique_ptr<Guest> join(const HostAddress& at, const Hello& hello, double now, std::string& error);
 
     void update(double now);  // once per frame
     struct Picture {

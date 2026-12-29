@@ -269,7 +269,7 @@ int32_t GameSession::add_hero(const std::string& id) {
     const float off = 70.0f * float(party_.size());
     Vec3 g;
     if (room_ && room_->mesh.ground(pos + Vec3{off, 0, -off}, g)) a.position = g;
-    join_party(a.handle, false);
+    join_party(a.handle);
     log_line("Gruppe: %s kommt dazu (%zu Helden)", id.c_str(), party_.size());
     return a.handle;
 }
@@ -635,15 +635,6 @@ void GameSession::apply(const Command& c) {
             if (p && sinks_.items && sinks_.items->hero_transformed(*this, *p)) break;
             magic_->apply(c);
             break;
-        case Command::Kind::UseItem:
-        case Command::Kind::GiveItem:
-        case Command::Kind::DropItem:
-        case Command::Kind::HoldSlot:
-        case Command::Kind::PickUp:
-        case Command::Kind::OpenChest:
-        case Command::Kind::CancelPickUp:
-            if (p) sinks_.items->order(*this, p->handle, c);
-            break;
         case Command::Kind::SetShots:
             for (const PartyMember& m : party_) {
                 const Actor* a = m.selected ? actor(m.handle) : nullptr;
@@ -651,7 +642,8 @@ void GameSession::apply(const Command& c) {
                     sinks_.combat->set_auto_shots(m.handle, c.shots);
             }
             break;
-        case Command::Kind::None:
+        default:
+            if (p && c.about_items()) sinks_.items->order(*this, p->handle, c);
             break;
     }
 }

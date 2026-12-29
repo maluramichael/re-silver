@@ -14,9 +14,8 @@ constexpr double kAnswerWithin = 8.0;      // seconds until a host has to be the
 constexpr size_t kMaxSoundsWaiting = 512;  // a guest in a menu does not hear them
 }  // namespace
 
-std::unique_ptr<Guest> Guest::join(const std::string& address, uint16_t port, const Hello& hello, double now,
-                                   std::string& error) {
-    std::unique_ptr<net::TcpLink> link = net::tcp_connect(address, port, kMaxState, error);
+std::unique_ptr<Guest> Guest::join(const HostAddress& at, const Hello& hello, double now, std::string& error) {
+    std::unique_ptr<net::TcpLink> link = net::tcp_connect(at.name, at.port, kMaxState, error);
     if (!link) return nullptr;
     link->send(pack_hello(hello));
     return std::unique_ptr<Guest>(new Guest(std::move(link), now));
@@ -35,8 +34,9 @@ void Guest::order(const game::Command& c) {
 
 std::optional<Guest::Picture> Guest::take_state() {
     if (!fresh_) return std::nullopt;
-    fresh_ = false;
-    return Picture{state_, std::exchange(new_game_, false)};
+    Picture picture{state_, new_game_};
+    fresh_ = new_game_ = false;
+    return picture;
 }
 
 std::vector<SoundEvent> Guest::take_sounds() {

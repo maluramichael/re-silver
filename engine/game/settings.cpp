@@ -390,6 +390,12 @@ void write_flow(std::ostringstream& o, const Settings& s) {
     o << "cheats=" << yes_no(s.cheats) << "\r\n";
 }
 
+void write_coop(std::ostringstream& o, const Settings& s) {
+    o << "[coop]\r\n; player_figure=0..4: Cagen, Chiaro, Vivienne, Jug, Sekune\r\n";
+    o << "player_name=" << s.player_name << "\r\n";
+    o << "player_figure=" << s.player_figure << "\r\n";
+}
+
 }  // namespace
 
 std::string format_settings(const Settings& s) {
@@ -449,9 +455,7 @@ std::string format_settings(const Settings& s) {
          "bottom_right\r\n";
     o << "performance_display=" << re::perf::kLevelNames[static_cast<int>(s.performance_display)] << "\r\n";
     o << "performance_corner=" << re::perf::kCornerNames[static_cast<int>(s.performance_corner)] << "\r\n";
-    o << "[coop]\r\n; player_figure=0..4: Cagen, Chiaro, Vivienne, Jug, Sekune\r\n";
-    o << "player_name=" << s.player_name << "\r\n";
-    o << "player_figure=" << s.player_figure << "\r\n";
+    write_coop(o, s);
     return o.str();
 }
 

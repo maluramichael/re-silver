@@ -471,7 +471,7 @@ void GameApiImpl::join_if_hero(Actor& a, const std::string& id) {
     if (l.empty() || l[0] != 'h' || l.back() == '.' || s_.own_heroes() >= s_.party_limit_) return;
     a.hero = true;
     a.enemy = false;
-    s_.join_party(a.handle, false);
+    s_.join_party(a.handle);
 }
 
 int32_t GameApiImpl::load_anim(int32_t anim_name_ptr) {

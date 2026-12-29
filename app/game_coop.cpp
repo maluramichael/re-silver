@@ -49,7 +49,7 @@ CoopShell::~CoopShell() = default;
 void CoopShell::open_page(CoopPage::Mode mode, const game::Settings& settings) {
     page_.set_player(settings.player_name, settings.player_figure);
     page_.set_message({});
-    page_.open(mode, host_ != nullptr);
+    page_.open(mode == CoopPage::Mode::ClosedGame && host_ ? CoopPage::Mode::OpenGame : mode);
     if (mode != CoopPage::Mode::MainMenu || search_) return;
     std::string error;
     search_ = net::LanSearch::open(coop::kSearchPort, error);
@@ -72,7 +72,7 @@ void CoopShell::join(const std::string& address, unsigned short port, const game
     hello.name = settings.player_name;
     hello.figure = uint8_t(settings.player_figure);
     std::string error;
-    guest_ = coop::Guest::join(address, port, hello, now_seconds(), error);
+    guest_ = coop::Guest::join({address, port}, hello, now_seconds(), error);
     if (!guest_) log_line("Koop: %s", error.c_str());
     page_.set_message(assets_.own(guest_ ? Own::CoopConnecting : Own::CoopNoAnswer));
 }
@@ -141,15 +141,12 @@ void CoopShell::search() {
 }
 
 CoopShell::Next CoopShell::update_page(const ui::UiInput& in, const std::string& typed, game::Settings& settings,
-                                       bool& changed, GameView* game) {
+                                       GameView* game) {
     if (page_.mode() == CoopPage::Mode::MainMenu) search();
     if (host_) page_.set_guests(host_->names());
     const CoopAction a = page_.update(in, typed);
-    if (settings.player_name != page_.name() || settings.player_figure != page_.figure()) {
-        settings.player_name = page_.name();
-        settings.player_figure = page_.figure();
-        changed = true;
-    }
+    settings.player_name = page_.name();
+    settings.player_figure = page_.figure();
     switch (a.kind) {
         case CoopAction::Back:
             search_.reset();
@@ -161,11 +158,11 @@ CoopShell::Next CoopShell::update_page(const ui::UiInput& in, const std::string&
             return host(settings) ? Next::SavedGame : Next::None;
         case CoopAction::OpenGame:
             if (game && host(settings)) attach(*game);
-            page_.open(page_.mode(), host_ != nullptr);
+            if (host_) page_.open(CoopPage::Mode::OpenGame);
             break;
         case CoopAction::CloseGame:
             close(game);
-            page_.open(page_.mode(), false);
+            page_.open(CoopPage::Mode::ClosedGame);
             break;
         case CoopAction::JoinListed:
             if (a.index >= 0 && size_t(a.index) < found_.size())
