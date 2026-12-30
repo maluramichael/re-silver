@@ -13,7 +13,7 @@ Formats | Decode 3D models | models,model_face_coords,model_david_rest_pose
 Formats | Decode figure animations | animations
 Formats | Decode dialog files | dialogs,ui_eng_charset
 Formats | Read script files | script_files,script_checksum_known
-Formats | Decode Smacker movies | smacker_all,smacker_frame_hashes,smacker_known
+Formats | Decode Smacker movies | smacker_all,smacker_frame_hashes,smacker_known,report_movies
 Formats | Decode and convert AVI movies | avi_headers,video_convert_jpeg_color,video_convert_files
 Formats | Read sound files | audio_wav_all,audio_ima_reference
 Formats | Read game tables (items, spells, enemies, rules) | gamedata_items,gamedata_spells,gamedata_enemies,gamedata_rules
@@ -103,11 +103,11 @@ Flow | Settings file | settings_ini
 Flow | Play from the start to the credits | playthrough
 
 Audio | Sound effects and music mixing | audio_mixer,audio_stream_vs_clip,audio_sound_table
-Video | Play movies | video_audio_bridge,smacker_dump
+Video | Play movies | video_audio_bridge,smacker_dump,report_movies_broken_film_skipped
 Video | GOG movies without conversion (Theora) | video_theora_clip,video_theora_files
 
 Display | Window modes and Alt+Enter | display_window_modes,display_alt_enter
-Display | Scaling and borders | display_scale_table,display_borders,viewport_fit
+Display | Scaling and borders | display_scale_table,display_borders,viewport_fit,report_wide_screen
 Display | Mouse capture and input | display_mouse_roundtrip,display_mouse_capture,display_input
 Display | Hidden test runs | display_background_never_foreground
 
@@ -115,6 +115,8 @@ Extras | Installer | setup_game_check
 Extras | Portable zip, saves and settings beside the program | report_portable_files_beside_program,report_portable_game_beside_program
 Extras | Other releases and folder names with any letters | report_other_edition_missing_file,report_other_edition_needed_file,report_folder_names_cyrillic_and_space
 Extras | Log head with version, system and release | report_start_failure_log,report_start_failure_log_edition
+Extras | Right after weeks without a restart | report_long_uptime
+Extras | Nothing of the original in the repository | report_no_original_content
 Extras | Co-op in the local network | coop_delta_round_trip,coop_messages_are_checked,coop_found_in_the_network,coop_refuses_strangers,coop_two_players_in_one_room,coop_leaving_together,coop_guest_leaves_and_saves,coop_dialog_is_seen_by_both,coop_cost_of_a_state,ui_coop_page,ui_coop_page_in_the_game,shell_coop
 Extras | Launcher | launcher_command_line
 Extras | Mods | mods_overlay_priority,mods_overlay_rooms_and_case,mods_conflicts,mods_original_mode_loads_nothing,mods_default_is_no_mods,mods_load_order_format,mods_scan_and_save,mods_manifest_versions,mods_lua_events_call_handlers_and_change_state,mods_lua_state_api_values,mods_lua_sandbox,mods_lua_fault_of_one_mod_stops_only_that_mod,mods_lua_misuse_stops_the_mod,mods_lua_event_order_and_randomness_are_deterministic,mods_lua_text_overlay,mods_lua_keys_only_the_free_ones,mods_lua_script_problems_do_not_crash,mods_session_events_and_state,mods_session_hero_death_event,mods_session_idle_mod_keeps_the_game_identical,mods_overlay_changes_a_real_game_file,mods_interface_events,mods_interface_api_functions,mods_interface_ini_keys,mods_interface_files_order_and_versions,mods_interface_example_mod_runs,mods_setup_keeps_the_mods_folder

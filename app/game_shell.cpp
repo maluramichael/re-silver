@@ -738,8 +738,14 @@ int run_game() {
             case State::Movie:
                 screen.clear(0);
                 if (video) {
-                    video->update(t - video_start);
-                    video->draw(screen);
+                    try {
+                        video->update(t - video_start);
+                        video->draw(screen);
+                    } catch (const std::exception& e) {
+                        log_line("Film %s: %s", flow.movie().c_str(), e.what());
+                        video.reset();
+                        movie_failed = true;  // broken further in: skipped like one that does not open
+                    }
                 }
                 menu_cursor = false;
                 break;
@@ -820,7 +826,7 @@ int run_game() {
         if (opt.direct) win.set_escape_closes(!imenu.is_open() && !(game && game->trade_open()));
         const double wall = wall_now();
         int steps = fixed ? opt.speed : 1, ticks = 1;
-        if (!fixed) ticks = clock.due(std::max(0.0, wall - last_wall));
+        if (!fixed) ticks = frame_ticks(clock, last_wall, wall);
         last_wall = wall;
 
         for (int step = 0; step < steps && running; ++step) {

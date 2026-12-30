@@ -59,6 +59,7 @@ Eine Zeile je Datei. Suchen: `grep -rn <begriff> docs/`. Die Doku ist deutsch, `
 | [`linux.md`](linux.md) | Native Linux build: packages, launcher, tests, what was tried (English) |
 | [`modding.md`](modding.md) | Mods: Daten ersetzen, Lua-Schnittstelle |
 | `examples/room-hint/` | Beispiel-Mod |
+| [`herkunft.md`](herkunft.md) | Origin of every picture in the repository, what keeps original content out (English) |
 
 ## Durchspielen
 

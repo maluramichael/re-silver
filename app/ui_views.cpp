@@ -391,7 +391,7 @@ int run_ui_view() {
     const uint32_t start = tick_ms();
     bool running = true;
     while (running && win.pump_messages()) {
-        const double t = (tick_ms() - start) / 1000.0;
+        const double t = seconds_between(start, tick_ms());
         UiInput in = tracker.poll(win, screen.width(), screen.height(), opt, t);
         ss.cursor.set_kind(MouseCursor::Arrow);
 

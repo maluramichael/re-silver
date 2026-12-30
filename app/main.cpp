@@ -227,7 +227,7 @@ int run() {
     const uint32_t start = tick_ms();
     bool page_held = false;
     while (win.pump_messages()) {
-        const double t = (tick_ms() - start) / 1000.0;
+        const double t = seconds_between(start, tick_ms());
         bool page = win.key_down(VK_NEXT) || win.key_down(VK_PRIOR);
         if (page && !page_held && !rooms.empty()) {
             room_index = (room_index + (win.key_down(VK_NEXT) ? 1 : rooms.size() - 1)) % rooms.size();

@@ -1,5 +1,6 @@
 // One case per kind of report players send, under the name every rebuild uses (re-playbook chapter 57). A file is taken
 // away through the overlay of GameData, never on disk. Filter: report_
+#include <regex>
 #include <string>
 #include <vector>
 
@@ -9,11 +10,13 @@
 #include "core/file.h"
 #include "core/log.h"
 #include "game/game_audio.h"
+#include "game/game_session.h"
 #include "game/savegame.h"
 #include "game/settings.h"
 #include "game_check.h"
 #include "log_head.h"
 #include "mods/mod_set.h"
+#include "platform/clock.h"
 #include "ui/ui_assets.h"
 #include "widen.h"
 
@@ -65,7 +68,142 @@ GameData without_file(const std::string& game_dir, const std::string& rel, const
     return data;
 }
 
+// All files below a folder of the source tree, as paths relative to the tree.
+void collect(const std::string& dir, std::vector<std::string>& files) {
+    for (const DirEntry& e : list_directory(path_join(SILVER_SOURCE_DIR, dir))) {
+        if (e.is_directory)
+            collect(dir + "/" + e.name, files);
+        else
+            files.push_back(dir + "/" + e.name);
+    }
+}
+
+std::string source(const std::string& file) {
+    const std::vector<uint8_t> raw = read_file(path_join(SILVER_SOURCE_DIR, file));
+    return {raw.begin(), raw.end()};
+}
+
+bool ends_with(const std::string& text, const std::string& end) {
+    return text.size() >= end.size() && text.compare(text.size() - end.size(), end.size(), end) == 0;
+}
+
+// The C++ files of the four program folders, comments cut off at //.
+std::vector<std::pair<std::string, std::string>> program_sources() {
+    std::vector<std::string> files;
+    for (const char* dir : {"engine", "app", "launcher", "setup"}) collect(dir, files);
+    std::vector<std::pair<std::string, std::string>> out;
+    for (const std::string& file : files)
+        if (ends_with(file, ".cpp") || ends_with(file, ".h") || ends_with(file, ".inl"))
+            out.emplace_back(file, source(file));
+    return out;
+}
+
+std::string without_line_comments(const std::string& text) {
+    std::string out;
+    for (size_t start = 0, end = 0; end != std::string::npos; start = end + 1) {
+        end = text.find('\n', start);
+        const std::string line = text.substr(start, end == std::string::npos ? end : end - start);
+        out += line.substr(0, line.find("//")) + "\n";
+    }
+    return out;
+}
+
+// Byte tables with more than 256 numbers need a comment above that names them as a constant of a format.
+std::vector<int> unexplained_byte_tables(const std::string& text) {
+    static const std::regex table(
+        R"(\b(uint8_t|int8_t|unsigned char|char|BYTE)\b[^;(){}]*(\[[^\]]*\]|>\s*\w+)\s*=?\s*\{)");
+    static const std::regex number(R"(\b(0x[0-9a-fA-F]+|[0-9]+)\b)");
+    std::vector<int> lines;
+    if (std::count(text.begin(), text.end(), ',') < 256) return lines;  // too short for such a table
+    for (auto it = std::sregex_iterator(text.begin(), text.end(), table); it != std::sregex_iterator(); ++it) {
+        const size_t start = size_t(it->position()), open = start + size_t(it->length()) - 1;
+        size_t end = open;
+        for (int depth = 0; end < text.size(); ++end) {
+            depth += text[end] == '{' ? 1 : text[end] == '}' ? -1 : 0;
+            if (depth == 0) break;
+        }
+        const auto first = text.begin() + ptrdiff_t(open), last = text.begin() + ptrdiff_t(end);
+        if (std::distance(std::sregex_iterator(first, last, number), std::sregex_iterator()) <= 256) continue;
+        size_t above = start;
+        for (int i = 0; i < 6 && above > 0; ++i) {
+            const size_t previous = text.rfind('\n', above - 1);
+            above = previous == std::string::npos ? 0 : previous;
+        }
+        const std::string before = text.substr(above, start - above);
+        if (before.find("//") == std::string::npos || before.find("format") == std::string::npos)
+            lines.push_back(int(std::count(text.begin(), text.begin() + ptrdiff_t(start), '\n')) + 1);
+    }
+    return lines;
+}
+
 }  // namespace
+
+// Player report: the game stutters or stands still after weeks without a restart. The loop works with differences of
+// two clock readings, and no float holds a time since the start of the system.
+SILVER_TEST(report_long_uptime) {
+    const auto ticks_of_ten_seconds = [](double since_start) {
+        re::Timeline clock(game::kTicksPerSecond, 10);
+        int ticks = 0;
+        double last = since_start;
+        for (int frame = 1; frame <= 600; ++frame) {
+            const double now = since_start + frame / 60.0;
+            ticks += frame_ticks(clock, last, now);
+            last = now;
+        }
+        return ticks;
+    };
+    const double day = 86400;
+    const int at_start = ticks_of_ten_seconds(0);
+    check(at_start == int(10 * game::kTicksPerSecond), "ten seconds of frames: " + std::to_string(at_start));
+    check(ticks_of_ten_seconds(28 * day) == at_start, "the same after 28 days");
+    check(ticks_of_ten_seconds(4294967.296 - 5) == at_start, "the same across 49.7 days");
+    check(seconds_between(0xFFFFFF00u, 0x00000100u) == 0.512, "tick_ms wraps after 49.7 days, the difference holds");
+
+    static const std::regex narrow(R"(\bfloat\b[^;\n]*\b(now_seconds|tick_ms|wall_now)\s*\()");
+    for (const auto& [file, text] : program_sources())
+        if (contains(text, "float"))
+            check(!std::regex_search(without_line_comments(text), narrow), file + ": no time since start in a float");
+}
+
+// Player report: a rebuild must hold nothing of the original. No machine code, no large unexplained tables, every
+// picture listed with its origin (docs/herkunft.md), and the setup writes only what it brought itself.
+SILVER_TEST(report_no_original_content) {
+    const std::string long_table = "const uint8_t kT[] = {" + std::string(257 * 2, ' ') + "};";
+    std::string numbers = "const uint8_t kT[] = {";
+    for (int i = 0; i < 257; ++i) numbers += "1,";
+    check(unexplained_byte_tables(long_table).empty() && unexplained_byte_tables(numbers + "};").size() == 1 &&
+              unexplained_byte_tables("// A constant of the file format.\n" + numbers + "};").empty(),
+          "the table scan finds a long table without its source");
+
+    static const std::regex machine(R"(\b(__asm|_asm|__emit|_emit)\b)");
+    size_t files = 0;
+    for (const auto& [file, text] : program_sources()) {
+        ++files;
+        if (contains(text, "asm") || contains(text, "emit"))
+            check(!std::regex_search(without_line_comments(text), machine), file + ": no machine code");
+        for (const int line : unexplained_byte_tables(text))
+            check(false, file + ":" + std::to_string(line) + " byte table without its source");
+    }
+    check(files > 100, "the sources were read: " + std::to_string(files));
+
+    const std::string origins = source("docs/herkunft.md");
+    std::vector<std::string> pictures;
+    for (const char* dir : {"app", "launcher", "setup", "docs"}) collect(dir, pictures);
+    for (const std::string& file : pictures)
+        for (const char* type : {".png", ".jpg", ".jpeg", ".ico", ".bmp", ".gif", ".webp"})
+            if (ends_with(file, type))
+                check(contains(origins, "`" + file + "`"), file + ": listed in docs/herkunft.md");
+
+    // The setup writes its embedded payload and a copy of itself, never a file made from one of the game.
+    const std::string setup = without_line_comments(source("setup/setup.cpp"));
+    const auto count = [&](const char* call) {
+        const std::regex r(call);
+        return std::distance(std::sregex_iterator(setup.begin(), setup.end(), r), std::sregex_iterator());
+    };
+    check(count(R"(\bWriteFile\s*\()") == 1, "one WriteFile, the one of write_payload");
+    check(count(R"(\bCopyFileW?\s*\()") == 1 && contains(setup, "CopyFileW(self_path().c_str()"),
+          "one copy, of the setup itself");
+}
 
 // Portable: settings, saves and mods lie beside the program (the zip of the release holds no more than the programs).
 SILVER_TEST(report_portable_files_beside_program) {

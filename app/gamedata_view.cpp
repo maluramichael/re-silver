@@ -368,7 +368,7 @@ int run_gamedata_view() {
     opt.out.own_shots = opt.out.shot.find("%d") != std::string::npos;
     size_t shots_taken = 0;
     while (win.pump_messages()) {
-        const double t = (tick_ms() - start) / 1000.0;
+        const double t = seconds_between(start, tick_ms());
         if (fig && !opt.sheet && !list.empty()) {
             size_t i = size_t(t / opt.anim_seconds) % list.size();
             if (i != current) {

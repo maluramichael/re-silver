@@ -18,10 +18,12 @@
 #include "check.h"
 #include "core/file.h"
 #include "core/fnv.h"
+#include "game/shell_flow.h"
 #include "game_check.h"
 #include "video/avi.h"
 #include "video/room_anim.h"
 #include "video/smacker.h"
+#include "video/theora_film.h"
 #include "widen.h"
 
 using namespace silver;
@@ -62,6 +64,106 @@ SILVER_TEST(video_game_flow_sound) {
     const std::vector<uint8_t> bytes = read_file(std::string(SILVER_SOURCE_DIR) + "/app/game_shell.cpp");
     const std::string shell(bytes.begin(), bytes.end());
     check(shell.find("video->start_audio(*device") != std::string::npos, "game flow gives its films the audio device");
+}
+
+// Player report: films do not play. Every film of the installed edition opens, gives a first frame and, where it has
+// sound, samples. The AVI films get their picture from the .ogv that the GOG releases ship beside them.
+SILVER_TEST_DATA(report_movies) {
+    const GameData data(game_dir);
+    size_t opened = 0, sounding = 0, samples = 0;
+    for (const std::string& f : data.find("smk")) {
+        try {
+            const MappedFile file(f);
+            SmackerDecoder dec(file.view());
+            size_t heard = 0;
+            dec.set_audio_callback([&](const PcmBlock& b) { heard += b.frames; });
+            check(dec.next_frame(false) && !dec.image().pixels.empty(), f + ": first frame");
+            bool audio = false;
+            for (const uint32_t rate : dec.header().audio_rate) audio = audio || rate != 0;
+            if (audio) ++sounding, samples += heard, check(heard > 0, f + ": samples");
+            ++opened;
+        } catch (const std::exception& e) {
+            check(false, f + ": " + e.what());
+        }
+    }
+    const bool gog = setup::check_game_dir(silver::test::widen(game_dir)).version.rfind(L"GOG", 0) == 0;
+    for (const char* name : {"info", "intro", "out2", "outcomp"}) {
+        const std::string avi_name = std::string("intro/") + name + ".avi";
+        try {
+            const MappedFile file(data.path(avi_name));
+            const AviFile avi = parse_avi(file.view());
+            for (size_t i = 0; i < avi.streams.size(); ++i) {
+                if (avi.streams[i].type != "auds") continue;
+                AviAudioDecoder dec(file.view(), avi.streams[i], int(i));
+                size_t heard = 0;
+                check(dec.next([&](const PcmBlock& b) { heard += b.frames; }) && heard > 0, avi_name + ": samples");
+                ++sounding, samples += heard;
+            }
+            const std::string ogv = data.path(std::string("intro/") + name + ".ogv");
+            if (file_exists(ogv)) {
+                const MappedFile picture(ogv);
+                TheoraFilm film(picture.view());
+                check(!film.frame(0).empty(), ogv + ": first frame");
+            } else {
+                check(!gog, avi_name + ": a GOG release ships its .ogv");
+                std::printf("     note: %s without .ogv, needs tools/convert_videos.py\n", avi_name.c_str());
+            }
+            ++opened;
+        } catch (const std::exception& e) {
+            check(false, avi_name + ": " + e.what());
+        }
+    }
+    check(opened > 4 && sounding > 0 && samples > 0,
+          std::to_string(opened) + " films opened, " + std::to_string(sounding) + " sound tracks");
+
+    // Broken data further in: the film opens and throws while it plays. Frame 30 gets a palette block of length 0.
+    std::vector<uint8_t> broken = read_file(data.path("intro/silver2.smk"));
+    const SmackerHeader h = parse_smacker_header(view(broken));
+    const size_t n = h.frames + (h.has_ring_frame() ? 1 : 0);
+    size_t at = kSmackerHeaderSize + 5 * n + h.trees_size;
+    for (size_t i = 0; i < 30; ++i) at += view(broken).read<uint32_t>(kSmackerHeaderSize + 4 * i) & ~3u;
+    broken[kSmackerHeaderSize + 4 * n + 30] |= 1;
+    broken[at] = 0;
+    bool thrown = false;
+    int shown = 0;
+    try {
+        SmackerDecoder dec(view(broken));
+        while (dec.next_frame(false)) ++shown;
+    } catch (const std::exception&) {
+        thrown = true;
+    }
+    check(thrown && shown == 30, "a film with a broken frame: " + std::to_string(shown) + " frames, then an exception");
+}
+
+// A film that cannot be read is skipped and the game goes on.
+SILVER_TEST(report_movies_broken_film_skipped) {
+    const std::vector<uint8_t> junk(4096, 0x5A);
+    for (const bool smacker : {true, false}) {
+        bool thrown = false;
+        try {
+            if (smacker)
+                SmackerDecoder dec(view(junk));
+            else
+                parse_avi(view(junk));
+        } catch (const std::exception&) {
+            thrown = true;
+        }
+        check(thrown, std::string(smacker ? "Smacker" : "AVI") + ": an exception, no crash");
+    }
+
+    game::ShellFlow flow;
+    flow.start(true);
+    int films = 0;
+    for (; films < 10 && flow.state() == game::ShellFlow::State::Movie; ++films) flow.movie_finished();
+    check(films == 3 && flow.state() == game::ShellFlow::State::MainMenu, "start films skipped: the main menu");
+
+    // The loop is not linked here: a frame that breaks while the film runs has to be caught there too.
+    const std::vector<uint8_t> bytes = read_file(std::string(SILVER_SOURCE_DIR) + "/app/game_shell.cpp");
+    const std::string shell(bytes.begin(), bytes.end());
+    const size_t update = shell.find("video->update(t - video_start)");
+    const size_t guard = shell.rfind("try {", update), state = shell.rfind("case State::Movie:", update);
+    check(update != std::string::npos && state != std::string::npos && guard != std::string::npos && guard > state,
+          "game flow catches a film that breaks while it plays");
 }
 
 SILVER_TEST_DATA(smacker_all) {

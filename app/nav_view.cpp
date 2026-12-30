@@ -371,7 +371,7 @@ int run_nav_view(const GameData& data, const NavViewOptions& opt) {
     Window win("Silver (re-silver) Navigation", 640 * out.scale, 480 * out.scale);
     const uint32_t start = tick_ms();
     while (win.pump_messages()) {
-        const double t = (tick_ms() - start) / 1000.0;
+        const double t = seconds_between(start, tick_ms());
         if (view.update(win)) view.draw(screen);
         if (!finish_view_frame(win, screen, t, out)) break;
     }

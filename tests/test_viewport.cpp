@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "check.h"
+#include "game/settings.h"
 #include "gfx/surface.h"
 #include "gfx/viewport.h"
 #include "platform/window.h"
@@ -107,6 +108,43 @@ SILVER_TEST(viewport_pointer_roundtrip) {
             }
             check(wrong == 0, std::to_string(s[0]) + "x" + std::to_string(s[1]) + ", image " + std::to_string(width) +
                                   ": " + std::to_string(wrong) + " pixels come back wrong");
+        }
+}
+
+// Player report: wide screens (21:9 and 32:9), full screen and a maximized window, classic and widescreen view.
+SILVER_TEST(report_wide_screen) {
+    const game::Settings automatic = [] {
+        game::Settings s;
+        s.sharp = 0;
+        return s;
+    }();
+    check(automatic.sharp_factor(1440) == 3 && automatic.sharp_factor(1369) == 3, "interface scale 3 at 1440 lines");
+    // client width and height of the screen or of a maximized window on it
+    const int sizes[][2] = {{3440, 1440}, {5120, 1440}, {3440, 1369}, {5120, 1369}};
+    for (const auto& s : sizes)
+        for (const int width : {640, 768, 854}) {
+            const std::string n =
+                std::to_string(s[0]) + "x" + std::to_string(s[1]) + ", image " + std::to_string(width) + ": ";
+            const ViewRect r = fit_view(width, 480, s[0], s[1], kInteger);
+            // A maximized window is 1369 high: 3x overshoots by 5 %, so the 10 % rule cuts 35 window rows each side.
+            const int cut = (1440 - s[1]) / 2;
+            check(is(r, (s[0] - width * 3) / 2, -cut, width * 3, 1440), n + "3x and centred (" + str(r) + ")");
+            const int top = cut ? 11 : 0, bottom = cut ? 467 : 479;  // first and last image row the screen shows
+            const auto hits = [&](int px, int py, int want_x, int want_y) {
+                int x = 0, y = 0;
+                window_to_image(r, width, 480, px, py, x, y);
+                check(x == want_x && y == want_y,
+                      n + "window " + std::to_string(px) + "," + std::to_string(py) + " hits " + std::to_string(x) +
+                          "," + std::to_string(y) + ", want " + std::to_string(want_x) + "," + std::to_string(want_y));
+            };
+            // Corners of the picture and of the whole screen (the borders clamp to the picture).
+            for (const bool screen : {false, true}) {
+                const int left = screen ? 0 : r.x, right = screen ? s[0] - 1 : r.x + r.w - 1;
+                hits(left, 0, 0, top);
+                hits(right, 0, width - 1, top);
+                hits(left, s[1] - 1, 0, bottom);
+                hits(right, s[1] - 1, width - 1, bottom);
+            }
         }
 }
 
