@@ -35,7 +35,7 @@ A module includes only modules in lower rows, and today only these:
 
 | Module | Includes | Responsible for | Start reading at |
 |---|---|---|---|
-| `core` | nothing | Byte views, file I/O, memory mapping, log (forwards to anvil), RNC unpacking, `Vec3` | `bytes.h`, `file.h` |
+| `core` | nothing | Byte views (`re/bytes.h` of anvil), file I/O, memory mapping, log (forwards to anvil), RNC unpacking, `Vec3` | `bytes.h`, `file.h` |
 | `assets` | core | Parsers for the original formats, game directory lookup | `game_data.h`, `room_pak.h`, `script.h` |
 | `script` | assets | Interpreter for `.sct` scripts, game variables, the `GameApi` interface | `vm.h`, `game_api.h`, `game_vars.h` |
 | `gfx` | core, assets | 32-bit software surface, rasterizer, model drawing, window fitting math | `surface.h`, `model_draw.h`, `viewport.h` |

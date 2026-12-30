@@ -23,7 +23,7 @@ std::string cache_key(std::string p) {
 }  // namespace
 
 void AudioDevice::report_once(const std::string& key, const char* what) {
-    ScopedLock guard(cache_lock_);
+    re::LockGuard guard(cache_lock_);
     if (reported_[key]) return;
     reported_[key] = true;
     log_line("Ton: %s: %s", key.c_str(), what);
@@ -83,7 +83,7 @@ void AudioDevice::stop_music() {
 std::shared_ptr<const SoundClip> AudioDevice::clip(const std::string& rel_path) {
     const std::string key = cache_key(rel_path);
     {
-        ScopedLock guard(cache_lock_);
+        re::LockGuard guard(cache_lock_);
         auto it = cache_.find(key);
         if (it != cache_.end()) return it->second;
     }
@@ -94,7 +94,7 @@ std::shared_ptr<const SoundClip> AudioDevice::clip(const std::string& rel_path) 
     } catch (const std::exception& ex) {
         report_once(key, ex.what());
     }
-    ScopedLock guard(cache_lock_);
+    re::LockGuard guard(cache_lock_);
     cache_[key] = c;
     return c;
 }

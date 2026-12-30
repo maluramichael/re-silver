@@ -11,9 +11,9 @@
 #include <memory>
 #include <vector>
 
-#include "audio/lock.h"
 #include "audio/pcm_feed.h"
 #include "audio/wave.h"
+#include "re/lock.h"
 
 namespace silver {
 
@@ -130,7 +130,7 @@ private:
     std::vector<const SoundClip*> started_;  // in diesem Videobild begonnene Effekte
     float category_volume_[kSoundCategories] = {1.0f, 1.0f, 1.0f, 1.0f};
     SoundHandle next_handle_ = 1;
-    CriticalSection lock_;
+    re::Lock lock_;
     std::vector<Voice> voices_;
     std::vector<float> mix_;
     uint64_t clipped_ = 0;

@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <vector>
 
-#include "audio/lock.h"
+#include "re/lock.h"
 
 namespace silver {
 
@@ -44,7 +44,7 @@ public:
 private:
     const uint32_t rate_;
     const uint16_t channels_;
-    mutable CriticalSection lock_;
+    mutable re::Lock lock_;
     std::vector<int16_t> data_;  // ab read_ noch nicht abgeholt
     size_t read_ = 0;            // in Werten (nicht Abtastpunkten)
     uint64_t pushed_ = 0, played_ = 0;

@@ -6,7 +6,7 @@ Stand 02.12.2026, GOG-Fassung 1.23 deutsch (Build 22789). Code: `engine/audio/`,
 
 ## Herkunft
 
-- Aufbau von `wave`, `mixer`, `audio_device`, `lock.h`, `com_ptr.h` aus der Gruntz-Engine desselben Autors (`re-gruntz/engine/audio/`, nur gelesen, dort nichts geändert), angepasst: lose WAV-Dateien statt Archiv, IMA-ADPCM, Streaming langer Dateien, Kategorien mit eigener Lautstärke, Musik aus zwei Teilen, Mischrate 44100 Hz.
+- Aufbau von `wave`, `mixer`, `audio_device`, Sperre und COM-Zeiger aus der Gruntz-Engine desselben Autors (`re-gruntz/engine/audio/`, nur gelesen, dort nichts geändert), angepasst: lose WAV-Dateien statt Archiv, IMA-ADPCM, Streaming langer Dateien, Kategorien mit eigener Lautstärke, Musik aus zwei Teilen, Mischrate 44100 Hz.
 - RIFF/WAVE nach der öffentlichen Microsoft-Beschreibung (Multimedia Programming Interface and Data Specifications 1.0, 1991), IMA-ADPCM nach der IMA-Empfehlung von 1992 (Schritt- und Indextabellen) mit dem Blockaufbau von Microsoft (Kennung 0x11).
 - Namen der Skriptfunktionen 162, 189, 200 und die Aufteilung von `sfxdefs.sct` in Tonsätze aus silver-reversing-sct (`docs/catalog/sound.md`, `functions.md`, `out/sfxdefs.tsct`; ohne Lizenz, nur gelesen, nichts übernommen). Die Tabelle selbst liest die Engine aus der Spieldatei.
 - Gegenprobe für den IMA-Dekoder: CPython 3.12 `audioop.adpcm2lin` (fremde Umsetzung derselben IMA-Rechnung, einmalig mit `uv run --no-project --python 3.12 python -I` über ein Skript im Scratchpad gerechnet, Prüfsummen stehen im Test).
@@ -55,7 +55,7 @@ Belegt:
 | `mixer.h/.cpp` | `Mixer`: bis 48 Stimmen, 44100 Hz 16 Bit Stereo, Lautstärke, lineares Panorama, Schleife, lineare Umrechnung der Abtastrate, Kategorien `Effects`, `Speech`, `Music` mit eigener Lautstärke, Gesamtlautstärke, Begrenzung mit Zähler. Kurze Töne als `SoundClip`, lange als `WaveStream` (Fenster von 4.096 Abtastpunkten, beim Mischen dekodiert). Vorspann plus Schleife unter einer Kennung. Kennt kein Gerät, fadensicher |
 | `audio_device.h/.cpp` | `AudioDevice`: DirectSound 8, Ringpuffer 500 ms, eigener Faden füllt alle 10 ms rund 120 ms voraus. Effekte unter 256 KB (unter `sound/` alle bis auf 54 Dateien) werden einmal dekodiert und zwischengespeichert, Sprache, Musik und größere Dateien aus der eingeblendeten Datei gestreamt (`MappedFile`). Ohne Soundkarte still weiter (Faden mischt im Takt der Uhr in einen Wegwerfpuffer) |
 | `sound_table.h/.cpp` | Tontabelle aus `sound/sfxdefs.sct`, Pfade für Töne, Musik, Sprache |
-| `lock.h`, `com_ptr.h` | `CriticalSection`/`ScopedLock` (XP-tauglich), besitzender `ComPtr` |
+| `re/lock.h`, `re/com_ptr.h` (anvil) | `re::Lock`/`re::LockGuard` (XP-tauglich), besitzender `re::ComPtr` |
 
 44100 Hz als Mischrate, weil 2.185 der 3.231 Dateien so vorliegen, darunter alle Musik und 2.108 der 2.199 Raum-WAV (die übrigen 91: IMA mono 22050 Hz; einmalig mit Python gezählt). Wie das Original mischt (Panorama, Lautstärkekurve, Zahl der Stimmen), ist nicht untersucht.
 

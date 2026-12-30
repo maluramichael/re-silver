@@ -85,7 +85,7 @@ SoundHandle Mixer::play(std::shared_ptr<PcmFeed> feed, const SoundParams& params
 }
 
 SoundHandle Mixer::add(Voice v, const SoundParams& params, uint32_t rate) {
-    ScopedLock guard(lock_);
+    re::LockGuard guard(lock_);
     if (once_per_frame_ && v.clip && !params.loop && params.category == SoundCategory::Effects) {
         if (std::find(started_.begin(), started_.end(), v.clip.get()) != started_.end()) return 0;
         started_.push_back(v.clip.get());
@@ -109,59 +109,59 @@ SoundHandle Mixer::add(Voice v, const SoundParams& params, uint32_t rate) {
 }
 
 void Mixer::stop(SoundHandle h) {
-    ScopedLock guard(lock_);
+    re::LockGuard guard(lock_);
     voices_.erase(std::remove_if(voices_.begin(), voices_.end(), [h](const Voice& v) { return v.handle == h; }),
                   voices_.end());
 }
 
 void Mixer::stop_all() {
-    ScopedLock guard(lock_);
+    re::LockGuard guard(lock_);
     voices_.clear();
 }
 
 void Mixer::set_hold(bool hold) {
-    ScopedLock guard(lock_);
+    re::LockGuard guard(lock_);
     hold_ = hold;
 }
 
 void Mixer::stop_category(SoundCategory c) {
-    ScopedLock guard(lock_);
+    re::LockGuard guard(lock_);
     voices_.erase(std::remove_if(voices_.begin(), voices_.end(), [c](const Voice& v) { return v.category == c; }),
                   voices_.end());
 }
 
 void Mixer::set_volume(SoundHandle h, float volume) {
-    ScopedLock guard(lock_);
+    re::LockGuard guard(lock_);
     if (Voice* v = find(h)) v->volume = volume;
 }
 
 void Mixer::set_pan(SoundHandle h, float pan) {
-    ScopedLock guard(lock_);
+    re::LockGuard guard(lock_);
     if (Voice* v = find(h)) v->pan = (std::max)(-1.0f, (std::min)(1.0f, pan));
 }
 
 bool Mixer::playing(SoundHandle h) {
-    ScopedLock guard(lock_);
+    re::LockGuard guard(lock_);
     return h != 0 && find(h) != nullptr;
 }
 
 size_t Mixer::voice_count() {
-    ScopedLock guard(lock_);
+    re::LockGuard guard(lock_);
     return voices_.size();
 }
 
 void Mixer::set_master_volume(float v) {
-    ScopedLock guard(lock_);
+    re::LockGuard guard(lock_);
     master_ = (std::max)(0.0f, v);
 }
 
 void Mixer::set_category_volume(SoundCategory c, float v) {
-    ScopedLock guard(lock_);
+    re::LockGuard guard(lock_);
     category_volume_[size_t(c)] = (std::max)(0.0f, v);
 }
 
 float Mixer::category_volume(SoundCategory c) {
-    ScopedLock guard(lock_);
+    re::LockGuard guard(lock_);
     return category_volume_[size_t(c)];
 }
 
@@ -272,7 +272,7 @@ bool Mixer::mix_voice(Voice& v, size_t frames) {
 }
 
 void Mixer::render(int16_t* out, size_t frames) {
-    ScopedLock guard(lock_);
+    re::LockGuard guard(lock_);
     mix_.assign(frames * 2, 0.0f);
     for (size_t i = 0; i < voices_.size();) {
         if (hold_ && (voices_[i].category == SoundCategory::Effects || voices_[i].category == SoundCategory::Speech)) {

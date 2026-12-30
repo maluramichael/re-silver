@@ -13,13 +13,13 @@
 #include <memory>
 #include <string>
 
-#include "audio/lock.h"
 #include "audio/mixer.h"
 #include "audio/sound_output.h"
 #include "platform/os.h"
+#include "re/lock.h"
 
 #ifdef _WIN32
-#include "audio/com_ptr.h"
+#include "re/com_ptr.h"
 
 struct IDirectSound8;
 struct IDirectSoundBuffer;
@@ -104,15 +104,15 @@ private:
 
     const GameData& data_;
     Mixer mixer_;
-    CriticalSection cache_lock_;
+    re::Lock cache_lock_;
     std::map<std::string, std::shared_ptr<const SoundClip>> cache_;  // nullptr = fehlt (schon gemeldet)
     std::map<std::string, bool> reported_;
     SoundHandle music_ = 0;
 
 #ifdef _WIN32
-    ComPtr<IDirectSound8> ds_;
-    ComPtr<IDirectSoundBuffer> primary_;
-    ComPtr<IDirectSoundBuffer> buffer_;
+    re::ComPtr<IDirectSound8> ds_;
+    re::ComPtr<IDirectSoundBuffer> primary_;
+    re::ComPtr<IDirectSoundBuffer> buffer_;
     uint32_t buffer_bytes_ = 0;
     uint32_t ahead_bytes_ = 0;
     uint32_t write_pos_ = 0;
