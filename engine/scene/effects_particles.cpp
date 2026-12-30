@@ -4,13 +4,12 @@
 #include <cmath>
 
 #include "assets/room_data.h"
+#include "core/angles.h"
 #include "scene/room_scene.h"
 
 namespace silver {
 
 namespace {
-
-constexpr float kPi = 3.14159265f;
 
 // Zufall ohne Zustand: Wert in [0, 1) aus Saat und drei Zahlen (Mischfunktion nach Art von splitmix).
 float rnd(uint32_t seed, uint32_t a, uint32_t b, uint32_t c) {

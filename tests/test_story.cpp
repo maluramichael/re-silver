@@ -47,7 +47,7 @@ std::string zone_of(const std::string& room) {
     return room.substr(0, room.find('/'));
 }
 
-uint32_t global_index(const char* name) {
+uint32_t global_index_or_zero(const char* name) {
     for (uint32_t b = 0; b < GameVars::kGlobalCount; ++b)
         if (global_var_name(b) && std::string(global_var_name(b)) == name) return b;
     return 0;
@@ -236,7 +236,7 @@ SILVER_TEST_DATA(story_variants) {
 SILVER_TEST_DATA(story_zones) {
     GameData data(game_dir);
     LevelTable levels = load_level_table(data);
-    const uint32_t gzt = global_index("global_zone_type");
+    const uint32_t gzt = global_index_or_zero("global_zone_type");
     size_t rooms = 0, ok = 0;
     std::string list;
     for (const std::string& r : list_rooms(data)) {
@@ -465,7 +465,7 @@ SILVER_TEST_DATA(story_movies_end) {
     d.run(600, [&] { return !s.story().movie().empty(); });
     check(s.story().movie() == "intro/out2.avi" && sink.movies.size() == 1,
           "e_onship: Film intro/out2.avi über MovieSink");
-    const uint32_t active = global_index("MovieActive");
+    const uint32_t active = global_index_or_zero("MovieActive");
     const int64_t t0 = s.ticks();
     const uint64_t h0 = s.state_hash();
     for (int i = 0; i < 20; ++i) s.tick();

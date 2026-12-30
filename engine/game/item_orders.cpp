@@ -11,7 +11,7 @@ namespace silver::game {
 
 namespace {
 
-float dist_xz(const Vec3& a, const Vec3& b) {
+float dist_xz_hypot(const Vec3& a, const Vec3& b) {
     return std::hypot(a.x - b.x, a.z - b.z);
 }
 
@@ -104,7 +104,7 @@ void ItemSystem::run_errand(GameSession& s, int32_t hero, Errand errand) {
         return;
     }
     const float reach = errand.item ? kPickupReach : kPickupReach + 80;  // Truhen sind breiter (eigene Wahl)
-    if (dist_xz(a->position, errand.item ? it->pos : chest->position) <= reach) {
+    if (dist_xz_hypot(a->position, errand.item ? it->pos : chest->position) <= reach) {
         stop_walking(s, hero);
         if (errand.item)
             pick_up(s, hero, errand.item);

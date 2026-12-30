@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/angles.h"
 #include "game/combat.h"
 #include "game/game_session.h"
 #include "game/magic.h"
@@ -56,7 +57,6 @@ constexpr uint32_t kStatWeak = 116;                             // character_sta
 constexpr int32_t kWeakMask = 0x280100;                         // Klingen, Fäuste und der Netz-Angriff
 constexpr bool kHasPoint = true;                                // start_attack: gezielt wird auf die Lage des Helden
 constexpr bool kOneShot = true;                                 // set_anim: die Animation läuft einmal
-constexpr float kPi = 3.14159265f;
 
 float body_radius(const Fighter* f) {
     return f && f->info && f->info->stats.body_radius > 0 ? float(f->info->stats.body_radius) : kDefaultRadius;

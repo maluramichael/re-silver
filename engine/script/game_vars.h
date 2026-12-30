@@ -116,6 +116,8 @@ private:
 
 // Name einer globalen Variable (b) nach dem Katalog, nullptr außerhalb und für das unbenannte b = 101.
 const char* global_var_name(uint32_t b);
+// b of the global with this name, GameVars::kGlobalCount when there is none.
+uint32_t global_index(const char* name);
 // Name eines Zeigers der Art 4 nach gamevar.c, nullptr wenn unbekannt (a = 2 ist unbenannt).
 const char* object_pointer_name(uint32_t a);
 // Lesbarer Name wie in silver-sct: "script_time", "room_state", "STRENGTH", "*character_stats_p+27",

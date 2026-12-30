@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "core/angles.h"
 #include "core/log.h"
 #include "game/animation_set.h"
 #include "game/char_history.h"
@@ -27,11 +28,6 @@ constexpr int kMaxGolemLevel = 3;
 
 int percent_per_shot(const ItemInfo& weapon) {
     return std::max(1, int(std::lround(weapon.drain_per_tick * 100)));
-}
-
-float dist_xz(const Vec3& a, const Vec3& b) {
-    const float dx = a.x - b.x, dz = a.z - b.z;
-    return std::sqrt(dx * dx + dz * dz);
 }
 
 uint32_t global_var(const char* name) {

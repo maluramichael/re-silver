@@ -6,25 +6,13 @@
 #include <cmath>
 #include <limits>
 
+#include "core/angles.h"
 #include "game/combat.h"
 #include "game/game_session.h"
 
 namespace silver::game {
 
 namespace {
-
-constexpr float kPi = 3.14159265358979f;
-
-float dist_xz(const Vec3& a, const Vec3& b) {
-    const float dx = a.x - b.x, dz = a.z - b.z;
-    return std::sqrt(dx * dx + dz * dz);
-}
-
-float yaw_to(const Vec3& from, const Vec3& to, float fallback) {
-    const float dx = to.x - from.x, dz = to.z - from.z;
-    if (std::fabs(dx) < 0.01f && std::fabs(dz) < 0.01f) return fallback;
-    return std::atan2(dx, dz) * 180.0f / kPi;
-}
 
 float radius_of(const Fighter* f) {
     if (f && f->info && f->info->width > 0) return std::max(30.0f, std::max(f->info->width, f->info->depth) * 0.5f);

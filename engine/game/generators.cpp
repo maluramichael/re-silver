@@ -5,6 +5,7 @@
 #include <cstring>
 #include <stdexcept>
 
+#include "core/angles.h"
 #include "core/log.h"
 #include "game/combat.h"
 #include "game/game_api_impl.h"
@@ -20,11 +21,6 @@ constexpr int kMaxEnemies = 8;       // je Klasse F gleichzeitig (0x4c6e10, bele
 constexpr float kFreeSpot = 100.0f;  // an festen Lagen nur erzeugen, wenn keine Figur näher steht (0x4c6b40)
 constexpr int kMagicOrb = 0x53, kGold = 0x55;
 constexpr int kMaxWords = 4096;  // Grenze beim Lesen eines Skripts (die Exe hat keine, dort endet es mit -1)
-
-float dist_xz(const Vec3& a, const Vec3& b) {
-    const float dx = a.x - b.x, dz = a.z - b.z;
-    return std::sqrt(dx * dx + dz * dz);
-}
 
 // Schreiben und Lesen im Spielstand (little-endian).
 struct W {

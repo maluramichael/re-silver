@@ -8,7 +8,9 @@
 #include "assets/game_data.h"
 #include "audio/sound_table.h"
 #include "audio/wave.h"
+#include "core/angles.h"
 #include "core/file.h"
+#include "core/fnv.h"
 #include "core/log.h"
 #include "game/camp.h"
 #include "game/game_session.h"
@@ -29,32 +31,6 @@ std::string trim_upper(const std::string& s) {
 
 bool starts_with(const std::string& s, const char* p) {
     return s.compare(0, std::char_traits<char>::length(p), p) == 0;
-}
-
-float dist_xz(const Vec3& a, const Vec3& b) {
-    const float dx = a.x - b.x, dz = a.z - b.z;
-    return std::sqrt(dx * dx + dz * dz);
-}
-
-float yaw_to(const Vec3& from, const Vec3& to, float fallback) {
-    const float dx = to.x - from.x, dz = to.z - from.z;
-    if (std::fabs(dx) < 0.01f && std::fabs(dz) < 0.01f) return fallback;
-    return std::atan2(dx, dz) * 180.0f / 3.14159265358979f;
-}
-
-uint32_t global_index(const char* name) {
-    for (uint32_t b = 0; b < GameVars::kGlobalCount; ++b) {
-        const char* n = global_var_name(b);
-        if (n && std::string(n) == name) return b;
-    }
-    return GameVars::kGlobalCount;
-}
-
-void fnv(uint64_t& h, int64_t v) {
-    for (int i = 0; i < 8; ++i) {
-        h ^= uint8_t(v >> (8 * i));
-        h *= 1099511628211ull;
-    }
 }
 
 void fnv_s(uint64_t& h, const std::string& s) {

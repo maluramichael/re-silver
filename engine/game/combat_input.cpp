@@ -4,29 +4,13 @@
 #include <cmath>
 #include <limits>
 
+#include "core/angles.h"
 #include "game/combat.h"
 #include "game/game_session.h"
 #include "game/input.h"
 #include "world/navigation.h"
 
 namespace silver::game {
-
-namespace {
-
-constexpr float kPi = 3.14159265358979f;
-
-float wrap180(float d) {
-    while (d > 180.0f) d -= 360.0f;
-    while (d < -180.0f) d += 360.0f;
-    return d;
-}
-
-float dist_xz(const Vec3& a, const Vec3& b) {
-    const float dx = a.x - b.x, dz = a.z - b.z;
-    return std::sqrt(dx * dx + dz * dz);
-}
-
-}  // namespace
 
 bool shots_key(const ui::UiInput& u, const KeyBindings& keys, int& shots) {
     constexpr int kShots[] = {1, 3, 5, -1};

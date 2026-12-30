@@ -13,6 +13,7 @@
 #include <cmath>
 #include <iterator>
 
+#include "core/angles.h"
 #include "core/log.h"
 #include "game/combat.h"
 #include "game/game_session.h"
@@ -55,10 +56,6 @@ constexpr float kGuardRange = 600;  // 0x6aa5e8, measured on the floor plan
 constexpr int kSoundShot = 116, kSoundPortal = 241;
 // Lage der Hände über und neben dem Dämon (eigene Wahl, die Exe nimmt zwei Knoten des Modells).
 constexpr float kHandHeight = 200, kHandSide = 80;
-
-float dist_xz(const Vec3& a, const Vec3& b) {
-    return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z));
-}
 
 }  // namespace
 

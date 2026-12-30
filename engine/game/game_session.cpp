@@ -5,7 +5,9 @@
 #include <stdexcept>
 
 #include "assets/game_data.h"
+#include "core/angles.h"
 #include "core/file.h"
+#include "core/fnv.h"
 #include "core/log.h"
 #include "game/camp.h"
 #include "game/char_history.h"
@@ -17,40 +19,12 @@
 #include "game/magic.h"
 #include "game/story.h"
 #include "scene/room_scene.h"
+#include "script/game_vars.h"
 #include "script/vm.h"
 
 namespace silver::game {
 
 namespace {
-
-constexpr float kPi = 3.14159265358979f;
-
-uint32_t global_index(const char* name) {
-    for (uint32_t b = 0; b < GameVars::kGlobalCount; ++b) {
-        const char* n = global_var_name(b);
-        if (n && std::string(n) == name) return b;
-    }
-    return GameVars::kGlobalCount;
-}
-
-float dist_xz(const Vec3& a, const Vec3& b) {
-    const float dx = a.x - b.x, dz = a.z - b.z;
-    return std::sqrt(dx * dx + dz * dz);
-}
-
-float yaw_towards(const Vec3& from, const Vec3& to, float fallback) {
-    const float dx = to.x - from.x, dz = to.z - from.z;
-    if (std::fabs(dx) < 0.01f && std::fabs(dz) < 0.01f) return fallback;
-    return std::atan2(dx, dz) * 180.0f / kPi;
-}
-
-void fnv(uint64_t& h, const void* p, size_t n) {
-    const uint8_t* b = static_cast<const uint8_t*>(p);
-    for (size_t i = 0; i < n; ++i) {
-        h ^= b[i];
-        h *= 1099511628211ull;
-    }
-}
 
 void fnv_i(uint64_t& h, int64_t v) {
     fnv(h, &v, sizeof(v));
@@ -74,6 +48,15 @@ bool guest_may(Command::Kind k) {
 
 void fnv_f(uint64_t& h, float v) {
     fnv_i(h, int64_t(std::lround(double(v) * 16.0)));
+}
+
+void reset_for_arrival(Actor& a) {
+    a.path.clear();
+    a.path_index = 0;
+    a.pending_exit = -1;
+    a.pending_unlock = -1;
+    a.one_shot = false;
+    a.move_dir_active = false;
 }
 
 }  // namespace
@@ -478,7 +461,7 @@ void GameSession::update_actor(Actor& a) {
             const float k = speed(a) * std::min(1.0f, len) / len;
             Vec3 out;
             room_->mesh.slide(a.position, {a.move_dir.x * k, 0, a.move_dir.z * k}, out);
-            a.yaw = yaw_towards(a.position, a.position + a.move_dir, a.yaw);
+            a.yaw = yaw_to(a.position, a.position + a.move_dir, a.yaw);
             a.position = out;
         }
     } else if (!a.path.empty()) {
@@ -487,7 +470,7 @@ void GameSession::update_actor(Actor& a) {
             const Vec3 t = a.path[a.path_index];
             const Vec3 d = t - a.position;
             const float len = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
-            a.yaw = yaw_towards(a.position, t, a.yaw);
+            a.yaw = yaw_to(a.position, t, a.yaw);
             if (len <= step) {
                 a.position = t;
                 step -= len;
@@ -765,16 +748,11 @@ void GameSession::place_party(int arrival_exit) {
     for (size_t i = 0; i < t.size(); ++i) {
         Actor* a = find(t[i]);
         if (!a) continue;
-        a->path.clear();
-        a->path_index = 0;
-        a->pending_exit = -1;
-        a->pending_unlock = -1;
-        a->one_shot = false;
-        a->move_dir_active = false;
+        reset_for_arrival(*a);
         Vec3 p = start;
         if (i > 0) room_->mesh.ground(start + Vec3{-60.0f * float(i), 0, -60.0f * float(i)}, p);
         a->position = p;
-        a->yaw = yaw_towards(start, arrive, a->yaw);
+        a->yaw = yaw_to(start, arrive, a->yaw);
         if (i == size_t(primary_) && walk) walk_to(*a, arrive);
         if (a->player && walk) {  // nobody leads a guest away from the door
             Vec3 beside;
@@ -804,12 +782,7 @@ void GameSession::place_party_at(const Vec3& pos) {
     for (size_t i = 0; i < t.size(); ++i) {
         Actor* a = find(t[i]);
         if (!a) continue;
-        a->path.clear();
-        a->path_index = 0;
-        a->pending_exit = -1;
-        a->pending_unlock = -1;
-        a->one_shot = false;
-        a->move_dir_active = false;
+        reset_for_arrival(*a);
         Vec3 p = start;
         if (i > 0 && room_->mesh.ground(start + Vec3{-60.0f * float(i), 0, -60.0f * float(i)}, g)) p = g;
         a->position = p;

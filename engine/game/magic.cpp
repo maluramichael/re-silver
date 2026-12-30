@@ -5,7 +5,9 @@
 #include <memory>
 
 #include "assets/game_data.h"
+#include "core/angles.h"
 #include "core/file.h"
+#include "core/fnv.h"
 #include "core/log.h"
 #include "game/damage.h"
 #include "game/game_api_impl.h"
@@ -19,7 +21,6 @@ namespace silver::game {
 
 namespace {
 
-constexpr float kPi = 3.14159265358979f;
 const char* const kOrbNames[kOrbCount] = {"Feuer", "Eis", "Leben", "Blitz", "Erde", "Säure", "Zeit", "Licht"};
 
 // Aussehen und Töne je Kugel. Bilder am Bild gewählt (docs/module-magie.md, Tabelle "Bilder je Kugel"), Töne nach
@@ -97,25 +98,6 @@ const GameDatabase& database(const GameData& data) {
 float dist(const Vec3& a, const Vec3& b) {
     const Vec3 d = a - b;
     return std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
-}
-float dist_xz(const Vec3& a, const Vec3& b) {
-    const float dx = a.x - b.x, dz = a.z - b.z;
-    return std::sqrt(dx * dx + dz * dz);
-}
-
-uint32_t global_index(const char* name) {
-    for (uint32_t b = 0; b < GameVars::kGlobalCount; ++b) {
-        const char* n = global_var_name(b);
-        if (n && std::string(n) == name) return b;
-    }
-    return GameVars::kGlobalCount;
-}
-
-void fnv(uint64_t& h, int64_t v) {
-    for (int i = 0; i < 8; ++i) {
-        h ^= uint8_t(v >> (8 * i));
-        h *= 1099511628211ull;
-    }
 }
 
 // Logiktakte je Bild bei Effekten mit festen Bildfolgen (ohne Animationsprogramm): 60/20 = 3 Animationstakte je

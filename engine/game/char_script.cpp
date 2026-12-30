@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/angles.h"
 #include "core/log.h"
 #include "game/animation_set.h"
 #include "game/combat.h"
@@ -14,8 +15,6 @@
 namespace silver::game {
 
 namespace {
-
-constexpr float kPi = 3.14159265358979f;
 
 // Anzahl der Operanden je Opcode, 0 bis 38 (Tabelle der Exe bei 0x6b8a00).
 const int kArgc[39] = {3, 1, 3, 2, 1, 1, 2, 0, 0, 1, 3, 2, 1, 3, 0, 0, 2, 3, 1, 0,
@@ -48,17 +47,6 @@ const char* const kSpeakGestures[10] = {"gstqustn", "bravado", "fistshak", "angr
                                         "talk15b",  "talk15c", "talk15d",  "talk15e", "ahem"};
 const char* const kReplyGestures[10] = {"no",       "yes",     "confused", "madlaugh", "emph_no",
                                         "head_nod", "bigsigh", "what",     "calmdown", "head_sad"};
-
-float yaw_to(const Vec3& from, const Vec3& to, float fallback) {
-    const float dx = to.x - from.x, dz = to.z - from.z;
-    if (std::fabs(dx) < 0.01f && std::fabs(dz) < 0.01f) return fallback;
-    return std::atan2(dx, dz) * 180.0f / kPi;
-}
-
-float dist_xz(const Vec3& a, const Vec3& b) {
-    const float dx = a.x - b.x, dz = a.z - b.z;
-    return std::sqrt(dx * dx + dz * dz);
-}
 
 }  // namespace
 

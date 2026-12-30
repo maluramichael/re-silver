@@ -10,6 +10,7 @@
 #include "assets/game_data.h"
 #include "assets/script.h"
 #include "core/file.h"
+#include "core/fnv.h"
 #include "core/log.h"
 #include "game/dialog_runner.h"
 #include "game/game_session.h"
@@ -17,14 +18,6 @@
 
 namespace silver::game {
 namespace {
-
-uint32_t global_index(const char* name) {
-    for (uint32_t b = 0; b < GameVars::kGlobalCount; ++b) {
-        const char* n = global_var_name(b);
-        if (n && std::string(n) == name) return b;
-    }
-    return GameVars::kGlobalCount;
-}
 
 std::string lower(std::string s) {
     for (char& c : s)
@@ -91,15 +84,7 @@ private:
     ByteReader r_;
 };
 
-void fnv(uint64_t& h, int64_t v) {
-    const uint8_t* b = reinterpret_cast<const uint8_t*>(&v);
-    for (size_t i = 0; i < sizeof(v); ++i) {
-        h ^= b[i];
-        h *= 1099511628211ull;
-    }
-}
-
-void fnv(uint64_t& h, const std::string& s) {
+void fnv_text(uint64_t& h, const std::string& s) {
     for (unsigned char c : s) fnv(h, c);
     fnv(h, int64_t(s.size()));
 }
@@ -406,15 +391,15 @@ void Story::read_state(ByteView in, bool apply) {
 uint64_t Story::hash() const {
     uint64_t h = 1469598103934665603ull;
     fnv(h, entry_door_);
-    for (const std::string& r : visited_) fnv(h, r);
+    for (const std::string& r : visited_) fnv_text(h, r);
     fnv(h, map_ ? 1 : 0);
-    fnv(h, movie_);
+    fnv_text(h, movie_);
     fnv(h, ended_ ? 1 : 0);
 
     fnv(h, redirect_actor_);
-    for (const Away& a : away_) fnv(h, a.id), fnv(h, a.camp);
+    for (const Away& a : away_) fnv_text(h, a.id), fnv(h, a.camp);
     fnv(h, has_change_ ? 1 : 0);
-    if (has_change_) fnv(h, change_.room);
+    if (has_change_) fnv_text(h, change_.room);
     return h;
 }
 

@@ -1,6 +1,7 @@
 #include "script/game_vars.h"
 
 #include <cstdio>
+#include <string>
 
 // Namen nach silver-reversing-sct sct/game/gamevar.c und docs/catalog/gamevars.md (nur gelesen). Zuordnung zu den
 // Nummern in den Dateien: docs/module-vm.md.
@@ -200,6 +201,14 @@ void GameVars::clear() {
 
 const char* global_var_name(uint32_t b) {
     return b < GameVars::kGlobalCount ? kGlobalNames[b] : nullptr;
+}
+
+uint32_t global_index(const char* name) {
+    for (uint32_t b = 0; b < GameVars::kGlobalCount; ++b) {
+        const char* n = global_var_name(b);
+        if (n && std::string(n) == name) return b;
+    }
+    return GameVars::kGlobalCount;
 }
 
 const char* object_pointer_name(uint32_t a) {

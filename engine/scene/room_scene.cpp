@@ -5,13 +5,13 @@
 #include <cstring>
 #include <stdexcept>
 
+#include "core/angles.h"
 #include "gfx/rasterizer.h"
 #include "gfx/surface.h"
 
 namespace silver {
 namespace {
 
-constexpr float kPi = 3.14159265f;
 // Nahe Schnittebene der Figuren in Raumeinheiten. Die Kameras stehen über 1.000 Einheiten vor dem Boden
 // (gno/boilarea: Auge 1.200 über dem Boden), Figuren kommen der Kamera nie so nah.
 constexpr float kNear = 10.0f;

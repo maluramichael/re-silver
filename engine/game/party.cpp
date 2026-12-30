@@ -12,7 +12,7 @@ namespace silver::game {
 namespace {
 constexpr float kTogether = 450.0f;  // about two bodies, so nobody has to stand on the threshold (own rule)
 
-float dist_xz(const Vec3& a, const Vec3& b) {
+float dist_xz_hypot(const Vec3& a, const Vec3& b) {
     return std::hypot(a.x - b.x, a.z - b.z);
 }
 }  // namespace
@@ -111,7 +111,7 @@ bool GameSession::players_near(const RoomExit& exit) const {
     return std::all_of(party_.begin(), party_.end(), [&](const PartyMember& m) {
         const Actor* a = actor(m.handle);
         if (!a || !led_by_player(m.handle) || a->dead || (combat_ && combat_->downed(m.handle))) return true;
-        return dist_xz(a->position, exit.walk_to) <= kTogether;
+        return dist_xz_hypot(a->position, exit.walk_to) <= kTogether;
     });
 }
 

@@ -2,6 +2,7 @@
 
 #include <cmath>
 
+#include "core/angles.h"
 #include "game/game_session.h"
 #include "game/magic.h"
 
@@ -12,7 +13,6 @@ constexpr int kKeyQ = 0x51;
 constexpr int kKeyE = 0x45;
 constexpr int kMouseRanged = 34;  // ui::MouseCursor::RangedMagic
 constexpr int kMouseArea = 33;    // ui::MouseCursor::AreaMagic
-constexpr float kPi = 3.14159265f;
 
 // Sehstrahl durch ein Hintergrundpixel, geschnitten mit der waagrechten Ebene in Höhe y (wie der Schatten in
 // scene/room_scene.cpp).

@@ -26,14 +26,6 @@ bool matches(const std::string& entry, const std::string& name) {
     return !(next >= 'A' && next <= 'Z');
 }
 
-uint32_t global_index(const char* name) {
-    for (uint32_t b = 0; b < GameVars::kGlobalCount; ++b) {
-        const char* n = global_var_name(b);
-        if (n && std::string(n) == name) return b;
-    }
-    return GameVars::kGlobalCount;
-}
-
 }  // namespace
 
 std::string DialogCodes::code_for(const std::string& name) const {

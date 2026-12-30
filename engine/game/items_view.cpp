@@ -19,25 +19,6 @@ ui::Icon icon_of(const ItemInfo* i) {
     return c;
 }
 
-const char* ammo_kind_of(int type) {
-    switch (type) {
-        case 8:
-        case 10:
-        case 11:
-            return "Arrows";  // Schleuder und Bögen: Pfeile (Schleuder vermutet)
-        case 14:
-            return "Fire";  // Feuerbogen
-        case 9:
-            return "Knives";
-        case 12:
-            return "Axes";
-        case 13:
-            return "Bombs";
-        default:
-            return nullptr;
-    }
-}
-
 // Zweite Zeile unter dem Namen im Inventar (Exe 0x4f3be0). Den Schaden der Nahkampfwaffen (0x496410) nicht.
 void info_of(const ItemInfo& i, int orb_level, ui::ItemView& v) {
     switch (i.type) {
@@ -172,7 +153,9 @@ void fill_item_view(const GameSession& s, const ItemSystem& items, int current, 
             v.charge = std::max(0, str);
             v.charge_max = i->value_a;
         }
-        if (const char* k = ammo_kind_of(type)) {
+        // The ring counts arrows for the sling (type 8) too, a guess; shooting it takes none.
+        const char* k = type == 8 ? "Arrows" : ItemSystem::ammo_kind_of(type);
+        if (*k) {
             const AmmoKind* ak = items.data().ammo_kind(k);
             if (ak && ak->max > 0) {
                 v.charge = std::max(0, items.ammo(k));

@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include "assets/game_data.h"
+#include "core/angles.h"
 #include "core/file.h"
 #include "core/log.h"
 #include "game/camp.h"
@@ -22,17 +23,6 @@
 namespace silver::game {
 
 namespace {
-
-float dist_xz(const Vec3& a, const Vec3& b) {
-    const float dx = a.x - b.x, dz = a.z - b.z;
-    return std::sqrt(dx * dx + dz * dz);
-}
-
-float yaw_to(const Vec3& from, const Vec3& to, float fallback) {
-    const float dx = to.x - from.x, dz = to.z - from.z;
-    if (std::fabs(dx) < 0.01f && std::fabs(dz) < 0.01f) return fallback;
-    return std::atan2(dx, dz) * 180.0f / 3.14159265358979f;
-}
 
 int32_t round_i(float v) {
     return int32_t(std::lround(v));
