@@ -3,7 +3,6 @@
 #include <vector>
 
 #include "game/input.h"
-#include "game/menu_hits.h"
 #include "game/settings.h"
 #include "game/settings_menu.h"
 #include "game/teleport.h"
@@ -42,6 +41,9 @@ struct MenuContext {
     bool save_ok = false;  // Settings::save_allowed, ein Spiel läuft und can_save
 };
 
+// Für das Log (Rauchlauf tools/menu-smoke.py): "Fenster x,y,w,h Reiter x,y,w,h;... Zeilen x,y,w,h;...".
+std::string geometry_text(const re::menu::Layout& layout);
+
 // Das interne Menü aller re-Nachbauten (re-playbook Abschnitt 37): die Zeilen aus game/settings_menu.h, Bedienung mit
 // der Tastatur, Zeichnen mit der Spielschrift (ui/menu_canvas.h). Solange es offen ist, gehört ihm die Eingabe: der
 // Ablauf lässt Spiellogik und Zustandsmaschine stehen (wie beim Spielmenü, die Zeit läuft weiter) und gibt dem Spiel
@@ -57,7 +59,7 @@ struct MenuContext {
 // zurück, rechts davon vor. Reiter anklicken wechselt ihn. Rechtsklick und Linksklick außerhalb des Fensters sind
 // "zurück" wie Esc (beim Tastenfang: abbrechen). Die Maus über einer Zeile wählt sie. Schließt ein Klick das Menü,
 // bekommt das Spiel Druck und Loslassen dieses Klicks nicht. Das Mausrad gibt es nicht (das Fenster meldet es nicht).
-// Die Trefferflächen kommen aus demselben Menu::draw wie das Bild (game/menu_hits.h).
+// Die Trefferflächen kommen aus Menu::layout, derselben Rechnung wie das Bild.
 class InternalMenu {
 public:
     enum class Action { None, LoadGame, SaveGame, Teleport };
@@ -90,7 +92,7 @@ public:
     // Schriftmaße für die Maus; ohne sie bedient nur die Tastatur.
     void set_assets(const ui::UiAssets& assets);
     // Trefferflächen des offenen Menüs auf einer w x h großen Fläche (leer, wenn zu oder ohne set_assets).
-    MenuGeometry geometry(int w, int h) const;
+    re::menu::Layout geometry(int w, int h) const;
     int tab() const { return menu_.tab(); }
     int row() const { return menu_.row(); }
     bool is_open() const { return menu_.is_open(); }
@@ -115,9 +117,7 @@ private:
     void bind_key(const InputFrame& in);
     void navigate(const InputFrame& in);
     void mouse(const InputFrame& in);
-    void click_row(const MenuHit& hit);
-    void select_row(int row);
-    void select_tab(int tab);
+    void click_row(int row, bool right_half);
     bool mouse_still_held(const InputFrame& in);
     Action take_action();
     int area() const;

@@ -1,4 +1,4 @@
-// Maus im internen Menü (engine/game/internal_menu, menu_hits; docs/module-ablauf.md), unsichtbar: Eingabe über
+// Maus im internen Menü (engine/game/internal_menu; docs/module-ablauf.md), unsichtbar: Eingabe über
 // InputFrame, die Trefferflächen gegen das Zeichnen von Menu::draw und gegen echte Pixel. Filter: menu_mouse_
 #include <string>
 #include <vector>
@@ -6,7 +6,6 @@
 #include "assets/game_data.h"
 #include "check.h"
 #include "game/internal_menu.h"
-#include "game/menu_hits.h"
 #include "game/settings.h"
 #include "game/settings_menu.h"
 #include "gfx/surface.h"
@@ -47,17 +46,20 @@ InputFrame key(int vk) {
     return f;
 }
 
-int cx(const ui::Rect& r) {
+int bottom(const re::menu::Rect& r) {
+    return r.y + r.h;
+}
+int cx(const re::menu::Rect& r) {
     return r.x + r.w / 2;
 }
-int cy(const ui::Rect& r) {
+int cy(const re::menu::Rect& r) {
     return r.y + r.h / 2;
 }
 // Linke und rechte Hälfte einer Zeile (Zahlenzeilen).
-int left_x(const ui::Rect& r) {
+int left_x(const re::menu::Rect& r) {
     return r.x + r.w / 4;
 }
-int right_x(const ui::Rect& r) {
+int right_x(const re::menu::Rect& r) {
     return r.x + r.w * 3 / 4;
 }
 
@@ -75,9 +77,9 @@ struct Rig {
     }
     InternalMenu::Result send(const InputFrame& f) { return menu.update(f, settings, ctx); }
     InternalMenu::Result click_at(int x, int y, Button b = Button::Left) { return send(press(x, y, b)); }
-    InternalMenu::Result click(const ui::Rect& r, Button b = Button::Left) { return click_at(cx(r), cy(r), b); }
-    MenuGeometry geometry() const { return menu.geometry(kScreenW, kScreenH); }
-    ui::Rect row(int n) const { return geometry().rows[static_cast<size_t>(n)]; }
+    InternalMenu::Result click(const re::menu::Rect& r, Button b = Button::Left) { return click_at(cx(r), cy(r), b); }
+    re::menu::Layout geometry() const { return menu.geometry(kScreenW, kScreenH); }
+    re::menu::Rect row(int n) const { return geometry().rows[static_cast<size_t>(n)]; }
     void to_tab(int tab) { click(geometry().tabs[static_cast<size_t>(tab)]); }
     Surface drawn(const Surface& base) const {
         Surface s = base;
@@ -93,7 +95,7 @@ struct RecordedText {
 // Was Menu::draw mit dem echten Zeichenstift tut: erste Fläche, dann die Texte. Ein zweites Menü derselben Tabelle in
 // demselben Reiter, denn InternalMenu zeigt seines nicht her.
 struct Recording {
-    ui::Rect panel;
+    re::menu::Rect panel;
     std::vector<RecordedText> texts;
 };
 
@@ -103,7 +105,7 @@ Recording record_real_draw(const re::menu::Menu& menu, const ui::UiAssets& asset
     bool have_panel = false;
     re::menu::Canvas c = ui::make_menu_canvas(dummy, assets, kMenuScale);
     c.fill = [&](int x, int y, int w, int h, std::uint32_t) {
-        if (!have_panel) rec.panel = ui::Rect{x, y, w, h};
+        if (!have_panel) rec.panel = re::menu::Rect{x, y, w, h};
         have_panel = true;
     };
     c.text = [&](int x, int y, const std::string&, std::uint32_t) { rec.texts.push_back({x, y}); };
@@ -111,7 +113,7 @@ Recording record_real_draw(const re::menu::Menu& menu, const ui::UiAssets& asset
     return rec;
 }
 
-bool same_rect(const ui::Rect& a, const ui::Rect& b) {
+bool same_rect(const re::menu::Rect& a, const re::menu::Rect& b) {
     return a.x == b.x && a.y == b.y && a.w == b.w && a.h == b.h;
 }
 
@@ -119,7 +121,7 @@ bool same_rect(const ui::Rect& a, const ui::Rect& b) {
 struct Diff {
     size_t in = 0, out = 0;
 };
-Diff differing(const Surface& a, const Surface& b, const ui::Rect& r1, const ui::Rect& r2) {
+Diff differing(const Surface& a, const Surface& b, const re::menu::Rect& r1, const re::menu::Rect& r2) {
     Diff d;
     for (int y = 0; y < a.height(); ++y)
         for (int x = 0; x < a.width(); ++x) {
@@ -148,10 +150,10 @@ SILVER_TEST_DATA(menu_mouse_geometry) {
         rig.to_tab(static_cast<int>(t));
         check(rig.menu.tab() == static_cast<int>(t) && mirror.tab() == static_cast<int>(t),
               "Reiter " + std::to_string(t) + " gewählt");
-        const MenuGeometry g = rig.geometry();
+        const re::menu::Layout g = rig.geometry();
         const Recording rec = record_real_draw(mirror, rig.assets);
         const std::string where = "Reiter " + mirror.tabs()[t] + ": ";
-        check(same_rect(g.panel, rec.panel), where + "Fenster gleich der ersten gezeichneten Fläche");
+        check(same_rect(g.window, rec.panel), where + "Fenster gleich der ersten gezeichneten Fläche");
         check(g.tabs.size() == tab_count && g.rows.size() == mirror.rows().size(),
               where + "Zahl der Reiter und Zeilen");
         if (g.tabs.size() != tab_count || g.rows.size() != mirror.rows().size()) continue;
@@ -160,10 +162,10 @@ SILVER_TEST_DATA(menu_mouse_geometry) {
                   where + "Reiter " + std::to_string(i));
         for (size_t i = 0; i < g.rows.size(); ++i) {
             const RecordedText& label = rec.texts[tab_count + 2 * i];
-            check(g.rows[i].y == label.y && g.rows[i].x == g.panel.x && g.rows[i].w == g.panel.w,
+            check(g.rows[i].y == label.y && g.rows[i].x == g.window.x && g.rows[i].w == g.window.w,
                   where + "Zeile " + std::to_string(i) + " auf der Höhe ihres Textes, über die Fensterbreite");
-            if (i > 0) check(g.rows[i].y == g.rows[i - 1].bottom(), where + "Zeilen stoßen aneinander");
-            check(g.panel.contains(g.rows[i].x, g.rows[i].y) && g.rows[i].bottom() <= g.panel.bottom(),
+            if (i > 0) check(g.rows[i].y == bottom(g.rows[i - 1]), where + "Zeilen stoßen aneinander");
+            check(g.window.contains(g.rows[i].x, g.rows[i].y) && bottom(g.rows[i]) <= bottom(g.window),
                   where + "Zeile " + std::to_string(i) + " liegt im Fenster");
         }
     }
@@ -177,12 +179,12 @@ SILVER_TEST_DATA(menu_mouse_pixels) {
     base.clear(0);
     for (int tab = 0; tab < 5; ++tab) {
         rig.to_tab(tab);
-        const MenuGeometry g = rig.geometry();
+        const re::menu::Layout g = rig.geometry();
         Surface prev = rig.drawn(base);
         for (size_t n = 1; n < g.rows.size(); ++n) {
             rig.send(key(ui::kKeyDown));
             const Surface cur = rig.drawn(base);
-            const ui::Rect none;
+            const re::menu::Rect none;
             const Diff both = differing(prev, cur, g.rows[n - 1], g.rows[n]);
             const Diff old_row = differing(prev, cur, g.rows[n - 1], none);
             const Diff new_row = differing(prev, cur, g.rows[n], none);
@@ -217,7 +219,7 @@ SILVER_TEST_DATA(menu_mouse_click_rows) {
 
     rig.to_tab(1);  // Graphics: Helligkeit, Zahl in Fünferschritten
     check(rig.menu.tab() == 1 && rig.menu.row() == 0, "Reiter Graphics, erste Zeile");
-    const ui::Rect brightness = rig.row(0);
+    const re::menu::Rect brightness = rig.row(0);
     rig.click_at(left_x(brightness), cy(brightness));
     check(s.brightness == 45, "Zahl: Klick links der Mitte einen Schritt zurück");
     rig.click_at(right_x(brightness), cy(brightness));
@@ -225,7 +227,7 @@ SILVER_TEST_DATA(menu_mouse_click_rows) {
     check(s.brightness == 55, "Zahl: Klick rechts der Mitte einen Schritt vor");
 
     rig.to_tab(2);  // Sound
-    const ui::Rect effects = rig.row(0);
+    const re::menu::Rect effects = rig.row(0);
     rig.click_at(right_x(effects), cy(effects));
     check(s.sfx_volume == 100, "Zahl: am oberen Ende bleibt es");
     rig.click_at(left_x(effects), cy(effects));
@@ -261,7 +263,7 @@ SILVER_TEST_DATA(menu_mouse_tabs_actions_keys) {
     r = rig.click(rig.row(0));
     check(rig.menu.is_open() && r.action == InternalMenu::Action::None, "Laden nicht erreichbar: nichts geschieht");
     rig.ctx.load_ok = true;
-    const ui::Rect load_row = rig.row(0);  // nach dem Schließen gibt es keine Flächen mehr
+    const re::menu::Rect load_row = rig.row(0);  // nach dem Schließen gibt es keine Flächen mehr
     r = rig.click(load_row);
     check(!rig.menu.is_open() && r.action == InternalMenu::Action::LoadGame && r.consumed,
           "Laden erreichbar: Aktion, das Menü schließt");
@@ -277,13 +279,13 @@ SILVER_TEST_DATA(menu_mouse_tabs_actions_keys) {
 // Zurück: Rechtsklick, Klick außerhalb; Mäuse bei geschlossenem Menü und ohne Schriftmaße; Hover.
 SILVER_TEST_DATA(menu_mouse_back_and_hover) {
     Rig rig(game_dir);
-    const MenuGeometry g = rig.geometry();
-    check(g.panel.x > 0 && g.panel.y > 0 && g.panel.contains(320, 240), "das Fenster liegt in der Mitte");
+    const re::menu::Layout g = rig.geometry();
+    check(g.window.x > 0 && g.window.y > 0 && g.window.contains(320, 240), "das Fenster liegt in der Mitte");
 
-    rig.click_at(g.panel.x + 1, g.panel.y + 1);
+    rig.click_at(g.window.x + 1, g.window.y + 1);
     check(rig.menu.is_open(), "Klick auf den Rand des Fensters tut nichts");
-    check(rig.click_at(g.panel.x - 1, 240).consumed && !rig.menu.is_open(), "Klick links außerhalb schließt");
-    InputFrame still = mouse_frame(g.panel.x - 1, 240);
+    check(rig.click_at(g.window.x - 1, 240).consumed && !rig.menu.is_open(), "Klick links außerhalb schließt");
+    InputFrame still = mouse_frame(g.window.x - 1, 240);
     still.ui.left_down = true;
     check(rig.send(still).consumed, "Taste hält noch: gehört dem Menü");
     still.ui.left_down = false, still.ui.left_released = true;
@@ -298,7 +300,7 @@ SILVER_TEST_DATA(menu_mouse_back_and_hover) {
 
     rig.send(key(kF10));
     rig.send(mouse_frame(5, 5));  // die Maus liegt irgendwo
-    const ui::Rect third = rig.row(3);
+    const re::menu::Rect third = rig.row(3);
     rig.send(mouse_frame(cx(third), cy(third)));
     check(rig.menu.row() == 3, "die Maus über einer Zeile wählt sie");
     InputFrame up = key(ui::kKeyUp);  // die Maus liegt dabei, wo sie lag
@@ -311,7 +313,7 @@ SILVER_TEST_DATA(menu_mouse_back_and_hover) {
     Rig opened(game_dir);
     opened.send(key(kF10));
     opened.send(key(kF10));
-    const ui::Rect row2 = opened.row(2);
+    const re::menu::Rect row2 = opened.row(2);
     opened.send(mouse_frame(cx(row2), cy(row2)));  // Maus schon über der Zeile beim Öffnen
     check(opened.menu.row() == 0, "die Maus über einer Zeile beim Öffnen wählt sie nicht von selbst");
 

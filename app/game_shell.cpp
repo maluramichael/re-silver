@@ -26,7 +26,6 @@
 #include "game/input_script.h"
 #include "game/internal_menu.h"
 #include "game/magic.h"
-#include "game/menu_hits.h"
 #include "game/savegame.h"
 #include "game/settings.h"
 #include "game/shell_flow.h"

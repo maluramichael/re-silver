@@ -26,7 +26,19 @@ constexpr const char* kRoomName = "tp_room_name";
 constexpr const char* kGearNames[] = {"tp_carried", "tp_new_game", "tp_everything"};
 constexpr const char* kTab = "Teleporter";
 
+std::string rect_text(const re::menu::Rect& r) {
+    return std::to_string(r.x) + "," + std::to_string(r.y) + "," + std::to_string(r.w) + "," + std::to_string(r.h);
+}
+
 }  // namespace
+
+std::string geometry_text(const re::menu::Layout& layout) {
+    std::string text = "Fenster " + rect_text(layout.window) + " Reiter";
+    for (const re::menu::Rect& r : layout.tabs) text += " " + rect_text(r);
+    text += " Zeilen";
+    for (const re::menu::Rect& r : layout.rows) text += " " + rect_text(r);
+    return text;
+}
 
 bool internal_menu_allowed(const MenuRun& run) {
     const bool hidden = run.background && !run.test_switch;
@@ -112,9 +124,9 @@ void InternalMenu::set_assets(const ui::UiAssets& assets) {
     metrics_ = ui::make_measure_canvas(assets, kMenuScale);
 }
 
-MenuGeometry InternalMenu::geometry(int w, int h) const {
-    if (!metrics_.text_width) return MenuGeometry();
-    return measure_menu(menu_, metrics_, MenuArea{w, h, kMenuScale});
+re::menu::Layout InternalMenu::geometry(int w, int h) const {
+    if (!metrics_.text_width) return {};
+    return menu_.layout(metrics_, re::menu::Menu::style(metrics_, w, h, kMenuScale));
 }
 
 void InternalMenu::open(const Settings& settings) {
@@ -153,24 +165,14 @@ void InternalMenu::navigate(const InputFrame& in) {
     if (in.ui.key(ui::kKeyTab)) menu_.nav(in.shift ? Nav::PrevTab : Nav::NextTab);
 }
 
-void InternalMenu::select_row(int row) {
-    const int count = static_cast<int>(menu_.rows().size());
-    for (int i = 0; i < count && menu_.row() != row; ++i) menu_.nav(Nav::Down);
-}
-
-void InternalMenu::select_tab(int tab) {
-    const int count = static_cast<int>(menu_.tabs().size());
-    for (int i = 0; i < count && menu_.tab() != tab; ++i) menu_.nav(Nav::NextTab);
-}
-
 // Klick auf eine Zeile: wählen und wie Enter auslösen; Zahlenzeilen gehen links der Mitte zurück, rechts vor.
-void InternalMenu::click_row(const MenuHit& hit) {
-    select_row(hit.index);
-    const re::menu::Kind kind = menu_.rows()[static_cast<size_t>(hit.index)]->kind;
+void InternalMenu::click_row(int row, bool right_half) {
+    if (!menu_.select(menu_.tab(), row)) return;  // greyed out
+    const re::menu::Kind kind = menu_.rows()[static_cast<size_t>(row)]->kind;
     // Area and Room have many values: like numbers, the left half goes back.
-    const std::string_view id = menu_.rows()[static_cast<size_t>(hit.index)]->id;
+    const std::string_view id = menu_.rows()[static_cast<size_t>(row)]->id;
     if (kind == re::menu::Kind::Number || id == "tp_area" || id == "tp_room")
-        menu_.nav(hit.right_half ? Nav::Right : Nav::Left);
+        menu_.nav(right_half ? Nav::Right : Nav::Left);
     else
         menu_.nav(Nav::Activate);
 }
@@ -185,24 +187,26 @@ void InternalMenu::mouse(const InputFrame& in) {
         if (click) menu_.nav(Nav::Back);  // bricht das Binden ab
         return;
     }
-    const MenuHit hit = hit_test(geometry(in.output_w, in.output_h), x, y);
-    if (moved && hit.area == MenuHit::Area::Row) select_row(hit.index);
+    const re::menu::Layout layout = geometry(in.output_w, in.output_h);
+    const re::menu::Hit hit = re::menu::hit(layout, x, y);
+    if (moved && hit.area == re::menu::Hit::Area::Row) menu_.select(menu_.tab(), hit.index);
     if (in.ui.right_pressed) {
         menu_.nav(Nav::Back);
         return;
     }
     if (!in.ui.left_pressed) return;
     switch (hit.area) {
-        case MenuHit::Area::Outside:
+        case re::menu::Hit::Area::Outside:
             menu_.close();
             break;
-        case MenuHit::Area::Panel:
+        case re::menu::Hit::Area::Window:
             break;
-        case MenuHit::Area::Tab:
-            select_tab(hit.index);
+        case re::menu::Hit::Area::Tab:
+            // select on the open tab would jump to its first row
+            if (hit.index != menu_.tab()) menu_.select(hit.index, 0);
             break;
-        case MenuHit::Area::Row:
-            click_row(hit);
+        case re::menu::Hit::Area::Row:
+            click_row(hit.index, x >= layout.window.x + layout.window.w / 2);
             break;
     }
 }

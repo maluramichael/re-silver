@@ -175,14 +175,14 @@ SILVER_TEST_DATA(teleport_mouse) {
     r.menu.set_assets(assets);
     r.menu.set_teleporter(two_areas());
     r.press(kF10);
-    const auto click = [&](const ui::Rect& rect, double across) {
+    const auto click = [&](const re::menu::Rect& rect, double across) {
         InputFrame f;
         f.output_w = 640, f.output_h = 480;
         f.ui.mouse_x = rect.x + static_cast<int>(rect.w * across), f.ui.mouse_y = rect.y + rect.h / 2;
         f.ui.left_pressed = true;
         return r.menu.update(f, r.settings, r.ctx);
     };
-    MenuGeometry g = r.menu.geometry(640, 480);
+    re::menu::Layout g = r.menu.geometry(640, 480);
     check(g.tabs.size() == 6, "six tabs");
     if (g.tabs.size() != 6) return;
     click(g.tabs[5], 0.5);

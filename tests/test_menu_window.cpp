@@ -16,7 +16,6 @@
 #include "core/file.h"
 #include "game/game_session.h"
 #include "game/internal_menu.h"
-#include "game/menu_hits.h"
 #include "game/savegame.h"
 #include "game/settings.h"
 #include "game/window_input.h"
@@ -324,10 +323,11 @@ SILVER_TEST(menu_window_no_system_menu) {
 
 namespace {
 
-size_t differing_pixels(const Surface& a, const Surface& b, const ui::Rect& area) {
+size_t differing_pixels(const Surface& a, const Surface& b, const re::menu::Rect& area) {
     size_t n = 0;
-    for (int y = area.y; y < area.bottom(); ++y)
-        for (int x = area.x; x < area.right(); ++x) n += a.pixels()[y * a.width() + x] != b.pixels()[y * b.width() + x];
+    for (int y = area.y; y < area.y + area.h; ++y)
+        for (int x = area.x; x < area.x + area.w; ++x)
+            n += a.pixels()[y * a.width() + x] != b.pixels()[y * b.width() + x];
     return n;
 }
 
@@ -376,7 +376,7 @@ SILVER_TEST_DATA(menu_window_image) {
     Surface base(kScreenW, kScreenH);
     base.clear(0);
     base.blit(title.image, title.palette, (kScreenW - title.image.width) / 2, (kScreenH - title.image.height) / 2);
-    const ui::Rect all{0, 0, kScreenW, kScreenH};
+    const re::menu::Rect all{0, 0, kScreenW, kScreenH};
 
     WinRig r(hidden_run(TestSwitch::On));
     r.menu.set_assets(assets);
@@ -387,7 +387,7 @@ SILVER_TEST_DATA(menu_window_image) {
     check(r.menu.is_open(), "F10 hat das Menü geöffnet");
     Surface open = base;
     r.menu.draw(open, assets);
-    const ui::Rect panel = r.menu.geometry(kScreenW, kScreenH).panel;
+    const re::menu::Rect panel = r.menu.geometry(kScreenW, kScreenH).window;
     const size_t in_panel = differing_pixels(open, base, panel);
     const size_t area = static_cast<size_t>(panel.w) * static_cast<size_t>(panel.h);
     check(panel.w > 0 && in_panel * 100 >= area * 95,
@@ -408,23 +408,23 @@ SILVER_TEST_DATA(menu_window_mouse) {
     WinRig r(hidden_run(TestSwitch::On));
     r.menu.set_assets(assets);
     r.f10();
-    MenuGeometry g = r.menu.geometry(kScreenW, kScreenH);
-    const ui::Rect sound_tab = g.tabs[2];
+    re::menu::Layout g = r.menu.geometry(kScreenW, kScreenH);
+    const re::menu::Rect sound_tab = g.tabs[2];
     r.left_click(sound_tab.x + sound_tab.w / 2, sound_tab.y + sound_tab.h / 2);
     check(r.menu.tab() == 2 && r.menu.is_open(), "Klick auf den Reiter Sound");
     check(!r.seen_on_down.ui.left_pressed, "der Klick gehört dem Menü, das Spiel sieht ihn nicht");
     g = r.menu.geometry(kScreenW, kScreenH);
-    const ui::Rect effects = g.rows[0];
+    const re::menu::Rect effects = g.rows[0];
     r.left_click(effects.x + effects.w / 4, effects.y + effects.h / 2);
     check(r.settings.sfx_volume == 90, "Klick links der Mitte: Effects um einen Schritt zurück");
-    const ui::Rect music = g.rows[1];
+    const re::menu::Rect music = g.rows[1];
     r.left_click(music.x + music.w / 4, music.y + music.h / 2);
     check(r.menu.row() == 1 && r.settings.music_volume == 90 && r.settings.sfx_volume == 90,
           "Zeile Music gewählt und geändert");
     r.left_click(music.x + music.w * 3 / 4, music.y + music.h / 2);
     check(r.settings.music_volume == 100, "Klick rechts der Mitte: einen Schritt vor");
 
-    r.left_click(g.panel.x - 3, g.panel.y - 3);
+    r.left_click(g.window.x - 3, g.window.y - 3);
     check(!r.menu.is_open() && r.result.consumed, "Klick außerhalb schließt; das Loslassen gehört auch noch dem Menü");
     r.frame();
     check(!r.result.consumed && !r.seen.ui.left_released, "danach sieht das Spiel wieder Eingaben, keine halbe Geste");
