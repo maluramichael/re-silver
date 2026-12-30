@@ -201,7 +201,7 @@ void DialogPanel::draw_popup(Surface& s, const std::string& speaker, int y) cons
         cards.draw(s, pal, 0, kPopupX, y);
         name_y = y + 26;
     }
-    draw_centered_words(s, assets_, kPopupX, name_y, display_name(speaker));
+    SmallText(s, assets_).draw_centered_words(kPopupX, name_y, display_name(speaker));
 }
 
 void DialogPanel::draw(Surface& s, Subtitles subtitles, int popup_y) const {

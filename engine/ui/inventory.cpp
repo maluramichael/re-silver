@@ -110,6 +110,7 @@ void InventoryWindow::draw(Surface& s, const PartyView& party, int white) const 
     const Palette& pal = assets_.palette();
     const UiStrings& t = assets_.strings();
     const SpriteSet& items = assets_.sprites("c_items");
+    const SmallText lettering(s, assets_);
 
     grey_out(s, pal, white);
     for (const Rect& r : {kStatsFrame, kPurseFrame, kItemsFrame}) round_frame(s, r, pal.color(kLineColor));
@@ -118,7 +119,7 @@ void InventoryWindow::draw(Surface& s, const PartyView& party, int white) const 
         const HeroView& h = party.heroes[size_t(std::clamp(party.current, 0, int(party.heroes.size()) - 1))];
         if (h.portrait >= 0 && h.portrait < int(std::size(kBigPortraits)))
             assets_.sprites("bigports").draw(s, pal, kBigPortraits[h.portrait], kPortraitX, kPortraitY);
-        draw_centered_words(s, assets_, kPortraitX, kNameY, h.name);
+        lettering.draw_centered_words(kPortraitX, kNameY, h.name);
         struct Stat {
             const char* key;
             std::string value;
@@ -134,21 +135,21 @@ void InventoryWindow::draw(Surface& s, const PartyView& party, int white) const 
                               {"A_CLASS", std::to_string(h.armour)}};
         int y = kStatY;
         for (const Stat& r : left) {
-            draw_small_text(s, assets_, kLeftLabelX, y, t.get(r.key));
-            draw_small_text(s, assets_, kLeftValueX, y, r.value);
+            lettering.draw(kLeftLabelX, y, t.get(r.key));
+            lettering.draw(kLeftValueX, y, r.value);
             y += kStatStep;
         }
         y = kStatY;
         for (const Stat& r : right) {
-            draw_small_text(s, assets_, kRightLabelX, y, t.get(r.key));
-            draw_small_text(s, assets_, kRightValueX, y, r.value);
+            lettering.draw(kRightLabelX, y, t.get(r.key));
+            lettering.draw(kRightValueX, y, r.value);
             y += kStatStep;
         }
     }
 
     auto purse = [&](int frame, int x, int y, int amount) {
         items.draw(s, pal, frame, x, y);
-        draw_centered_words(s, assets_, x, y, std::to_string(amount));
+        lettering.draw_centered_words(x, y, std::to_string(amount));
     };
     if (party.map) items.draw(s, pal, hover_map_ ? kMapHotFrame : kMapFrame, kMapX, kPurseTopY);
     purse(kGoldFrame, kGoldX, kPurseTopY, party.gold);
@@ -156,7 +157,7 @@ void InventoryWindow::draw(Surface& s, const PartyView& party, int white) const 
     if (party.fire_arrows > 0) purse(kFireFrame, kFireX, kPurseBottomY, party.fire_arrows);
 
     for (int c = 0; c < kInventoryColumns; ++c)
-        draw_centered_words(s, assets_, kColumnX + c * kColumnStep, kHeaderY, t.get(kHeaders[c]));
+        lettering.draw_centered_words(kColumnX + c * kColumnStep, kHeaderY, t.get(kHeaders[c]));
     const std::vector<Cell> cells = layout(party.inventory);
     const Font& small = assets_.font("smalfont");
     for (size_t i = 0; i < cells.size(); ++i) {
@@ -165,17 +166,16 @@ void InventoryWindow::draw(Surface& s, const PartyView& party, int white) const 
         if (c.x < 0) continue;
         if (int(i) == hover_) {
             items.draw(s, pal, kRingFrame, c.x, c.y);
-            draw_small_text(s, assets_, kInfoX, kInfoNameY, t.get(it.name_key));
+            lettering.draw(kInfoX, kInfoNameY, t.get(it.name_key));
             if (!it.info_key.empty())
-                draw_small_text(s, assets_, kInfoX, kInfoValueY,
-                                t.get(it.info_key) + " " + std::to_string(it.info_value));
+                lettering.draw(kInfoX, kInfoValueY, t.get(it.info_key) + " " + std::to_string(it.info_value));
             else if (it.info_value > 0)
-                draw_small_text(s, assets_, kInfoX, kInfoValueY, "+" + std::to_string(it.info_value));
+                lettering.draw(kInfoX, kInfoValueY, "+" + std::to_string(it.info_value));
         }
         if (it.icon.valid()) assets_.sprites(it.icon.sheet).draw(s, pal, it.icon.frame, c.x, c.y);
         if (it.count > 1) {
             small.draw_glyph(s, pal, kTimesFrame, c.x + kCountDx, c.y + kCountDy);
-            draw_small_text(s, assets_, c.x + kDigitDx, c.y + kCountDy, std::to_string(it.count));
+            lettering.draw(c.x + kDigitDx, c.y + kCountDy, std::to_string(it.count));
         }
     }
 }
