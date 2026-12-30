@@ -103,7 +103,6 @@ public:
     GameVars& vars() { return vars_; }
     GameApi& api() { return api_; }
     const Stats& stats() const { return stats_; }
-    void reset_stats() { stats_ = Stats(); }
     // Rückruf nach jedem Funktionsaufruf (Protokoll, -script-trace).
     void set_trace(std::function<void(const CallTrace&)> trace) { trace_ = std::move(trace); }
 

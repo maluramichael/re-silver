@@ -46,10 +46,8 @@ public:
     int center_y() const { return cy_; }
     Level level() const { return level_; }
     PieCategory category() const { return category_; }
-    BackpackEntry backpack_entry() const { return entry_; }
     void enter(PieCategory c);
     void enter_backpack(BackpackEntry e);
-    int highlighted() const { return highlight_; }
     bool over_center() const { return over_center_; }  // the pointer shows the winged figure (mouse.spr 14)
     // Item under the mouse that this hero can use; its picture and name appear at the top right.
     const ItemView* hovered(const PartyView& party) const;

@@ -85,7 +85,6 @@ public:
         uint32_t floor = 0;
         Vec3 v[3];
     };
-    const std::vector<Tri>& triangles() const { return tris_; }
 
 private:
     struct TriLink {

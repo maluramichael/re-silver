@@ -258,12 +258,6 @@ bool parse_text_color(const std::string& name, TextColor* out) {
     return false;
 }
 
-const char* text_color_name(TextColor c) {
-    for (const Ramp& r : kRamps)
-        if (r.color == c) return r.name;
-    return "GREY";
-}
-
 Palette text_palette(const Palette& base, TextColor c) {
     Palette p = base;
     const Ramp* ramp = &kRamps[0];

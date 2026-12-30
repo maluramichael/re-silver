@@ -26,18 +26,12 @@ public:
 
     int id() const { return id_; }
     const Rect& rect() const { return rect_; }
-    void set_rect(const Rect& r) { rect_ = r; }
     const std::string& label() const { return label_; }
     void set_label(std::string l) { label_ = std::move(l); }
     bool hover() const { return hover_; }
     bool pressed() const { return pressed_; }
     bool enabled() const { return enabled_; }
     void set_enabled(bool e) { enabled_ = e; }
-    // Optional: Bild als Trefferfläche (pixelgenau), Anker in der Mitte des Rechtecks.
-    void set_sprite(const SpriteSet* set, int frame) {
-        sprite_ = set;
-        frame_ = frame;
-    }
 
     bool hit(int x, int y) const;
     // Verarbeitet die Eingabe; true, wenn der Knopf in diesem Takt ausgelöst wurde.

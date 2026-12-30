@@ -90,7 +90,6 @@ std::vector<std::string> wrap_line(const Font& font, const std::string& text, in
 // wie Farbnamen außer GREY. Die Graustufe wird auf die Rampe abgebildet.
 enum class TextColor { Grey, Red, Brown, Green, Blue1, Blue2, Purple1, Purple2 };
 bool parse_text_color(const std::string& name, TextColor* out);
-const char* text_color_name(TextColor c);
 // Kopie von base, in der die Graurampe 2 bis 15 durch die Rampe der Farbe ersetzt ist.
 Palette text_palette(const Palette& base, TextColor c);
 

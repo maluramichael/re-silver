@@ -3,15 +3,8 @@
 // Argumentzahl je Funktion belegt in engine/script/functions.cpp.
 #include "gamedata/script_refs.h"
 
-#include <cctype>
-
 namespace silver {
 namespace {
-
-std::string lower(std::string s) {
-    for (char& c : s) c = char(std::tolower(static_cast<unsigned char>(c)));
-    return s;
-}
 
 struct Walker {
     const ScriptFile& file;
@@ -65,10 +58,6 @@ void visit_script_calls(const ScriptFile& file, const std::function<void(const S
     Walker w{file, fn};
     for (const Script& s : file.scripts)
         if (s.parent < 0) w.stmts(s.body);
-}
-
-std::string lower_name(const std::string& s) {
-    return lower(s);
 }
 
 }  // namespace silver

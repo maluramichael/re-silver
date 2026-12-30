@@ -47,7 +47,6 @@ public:
 
     const AviFile& avi() const { return avi_; }
     const AviStream& video() const { return avi_.streams[size_t(video_)]; }
-    int video_stream() const { return video_; }
     int audio_stream() const { return audio_; }  // -1: kein Ton
     size_t frame_count() const override { return video().chunks.size(); }
     double frames_per_second() const { return video().frames_per_second(); }

@@ -42,7 +42,6 @@ public:
     GameVars& vars() { return vars_; }
     const NullApi& api() const { return api_; }
     // Zahl der Skripte, die ausgeführt wurden (0 bis 2), und ob einer abbrach.
-    int scripts_run() const { return scripts_run_; }
     bool aborted() const { return aborted_; }
     uint64_t bad_data() const { return vm_->stats().bad_data; }
 

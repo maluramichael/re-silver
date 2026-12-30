@@ -25,6 +25,4 @@ struct ScriptCallRef {
 // auf. Skripte, die im Block eines anderen liegen (lmetalon/black_in), werden nur über ihren äußeren Block besucht.
 void visit_script_calls(const ScriptFile& file, const std::function<void(const ScriptCallRef&)>& fn);
 
-std::string lower_name(const std::string& s);
-
 }  // namespace silver

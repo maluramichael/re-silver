@@ -31,9 +31,6 @@ struct ParticleEmitter {
     int64_t duration = -1;  // Takte, -1 ohne Ende; nach dem Ende entstehen keine neuen Teilchen
 };
 
-// Effektnamen, für die es ein eigenes Teilchenbild gibt; andere zeigen ein allgemeines Funkeln.
-bool known_particle_effect(const std::string& name);
-
 // Erzeugt die Billboards und Striche zum Alter des Emitters. geo darf nullptr sein (dann fallen Tropfen und Regen
 // 1.400 Einheiten tief).
 void build_particles(const ParticleEmitter& e, EffectSprites& sheets, const RoomGeometry* geo,

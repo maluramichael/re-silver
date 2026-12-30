@@ -306,15 +306,6 @@ void door(Ctx& c) {
 
 }  // namespace
 
-bool known_particle_effect(const std::string& n) {
-    static const char* const kKnown[] = {"RAIN",     "SNOW",       "DRIP",  "SJET",      "FIRE",     "FHOLE",
-                                         "FIREHOLE", "FIREHOLEUP", "SPARK", "FIRESPARK", "ROCKFALL", "WISP",
-                                         "AREA",     "DOOR",       "TELE",  "HEAL",      "BOLT",     "PANTOSMOKE"};
-    for (const char* k : kKnown)
-        if (n == k) return true;
-    return false;
-}
-
 int64_t particle_tail_ticks(const std::string& n) {
     if (n == "RAIN" || n == "SNOW") return 40;
     if (n == "DRIP") return 36;

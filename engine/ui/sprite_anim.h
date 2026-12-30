@@ -37,7 +37,6 @@ public:
     bool halted() const { return halted_; }
     uint32_t delay() const { return delay_; }
     // Befehle, die beim Abspielen gesehen wurden (zur Prüfung): Wert -> Anzahl.
-    const std::vector<int32_t>& unknown_commands() const { return unknown_; }
 
     // Führt das Programm bis zum nächsten Bild aus und gibt die Folge der ersten n Bilder zurück (Prüfhilfe).
     static std::vector<int> sequence(const SpriteAnim& anim, size_t frame_count, size_t n);

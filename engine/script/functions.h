@@ -33,7 +33,5 @@ struct FunctionInfo {
 // nullptr für Nummern ab kFunctionCount.
 const FunctionInfo* function_info(uint32_t number);
 const FunctionInfo* find_function(const std::string& name);
-const char* function_group_name(FunctionGroup g);
-const char* function_source_name(FunctionSource s);
 
 }  // namespace silver

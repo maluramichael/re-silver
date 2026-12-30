@@ -356,38 +356,4 @@ const FunctionInfo* find_function(const std::string& name) {
     return nullptr;
 }
 
-const char* function_group_name(FunctionGroup g) {
-    switch (g) {
-        case FunctionGroup::Figur:
-            return "Figur";
-        case FunctionGroup::Raum:
-            return "Raum";
-        case FunctionGroup::Gegenstand:
-            return "Gegenstand";
-        case FunctionGroup::Kampf:
-            return "Kampf";
-        case FunctionGroup::Ton:
-            return "Ton";
-        case FunctionGroup::Kamera:
-            return "Kamera";
-        case FunctionGroup::Dialog:
-            return "Dialog";
-        case FunctionGroup::Sonstiges:
-            return "Sonstiges";
-    }
-    return "?";
-}
-
-const char* function_source_name(FunctionSource s) {
-    switch (s) {
-        case FunctionSource::Katalog:
-            return "Katalog";
-        case FunctionSource::Dateien:
-            return "Dateien";
-        case FunctionSource::Unbekannt:
-            return "unbekannt";
-    }
-    return "?";
-}
-
 }  // namespace silver
