@@ -675,8 +675,8 @@ SILVER_TEST_DATA(ui_dialog_popup_place) {
         Surface s(640, 480);
         s.clear(0);
         draw_centered_words(s, assets, DialogPanel::kPopupX, 76, words);
-        std::vector<Rect> lines;
-        for (int i = 0; i < 4; ++i) lines.push_back(drawn_bounds(s, 73 + 7 * i, 80 + 7 * i));
+        std::vector<Rect> lines(4);
+        for (int i = 0; i < 4; ++i) lines[size_t(i)] = drawn_bounds(s, 73 + 7 * i, 80 + 7 * i);
         return lines;
     };
     const std::vector<Rect> lines = word_lines("ab ab-ab");
