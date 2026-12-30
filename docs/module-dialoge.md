@@ -22,7 +22,7 @@ Stand 02.12.2026, GOG-Fassung 1.23 deutsch (Build 22789). Baut auf dem Spielkern
 | `engine/game/input.*` | `Hover::Kind::Talk`, `talk_actor_at` (Figur unter der Maus), Klick schickt `Talk` |
 | `engine/game/sinks.h` | `AudioSink::play_speech`; `DialogSink` meldet Beginn, Zeile, BREAK, Ende |
 | `engine/game/game_session.*` | `dialog()`, `can_talk`, `set_companions`, `input_system`; Befehle während eines Dialogs gesperrt; `state_hash` mit Dialogzustand |
-| `app/game_dialog.h/.cpp` | `GameDialogView`: zeigt die aktuelle Zeile mit `ui::DialogPanel`, Gefährtenwahl, Händler-Platzhalter, macht aus Eingaben Befehle |
+| `app/game_dialog.h/.cpp` | `GameDialogView`: zeigt die aktuelle Zeile mit `ui::DialogPanel`, Gefährtenwahl, bei Händlern nichts, macht aus Eingaben Befehle |
 | `app/game_view.cpp` | eingehängt: Dialog vor HUD und Welt, Mund-Zeiger, Sprache über `AudioDevice` |
 
 Die Logik bleibt ohne Fenster und deterministisch: die Darstellung schickt nur Befehle, die Sprechdauer rechnet die Logik aus dem WAV-Kopf (nicht aus der Wiedergabe). Koop später: der Gastgeber schickt `DialogNext` usw., alle sehen denselben Zustand.
@@ -106,7 +106,7 @@ Phasen (`DialogPhase`): Zeile, Pause (BREAK), Frage, Gefährtenwahl, Händler.
 - `INTERUPT` und `INTERUP2` (56 und 8 Themen, je Name gezählt): vor ihnen endet die Zeile ohne Pause. Vermutet: der nächste Sprecher fällt ins Wort; 55 der 64 Zeilen davor enden mit "..." (Bürgermeister: "Entschuldigt bitte, könntet ihr..." INTERUPT "Wie könnt ihr es wagen"). `INTERUP2` steht beim Bürgermeister als zweite Unterbrechung im selben Thema; ob die Ziffer mehr bedeutet, ist offen.
 - `?` (Frage, Ja/Nein): nach der Zeile Haken und Kreuz; die Antwort geht an Funktion 74. Belegt an rayalley (Test `dialog_question`): DVDVOM endet mit `?VOMBUY`, ja → das Skript startet `O_HERMON` ("Ich weiß, das ist 'ne Menge Geld", weil das Gold, Funktion 134, noch 0 ist), nein → `O_HERNO`. Fast immer ist `?` die letzte Zeile eines Themas.
 - `+` (Gefährtenwahl): Porträts der Helden im Raum außer David (Handbuch: "The portraits of those heroes present are displayed"), Klick wählt ab oder an (rotes Kreuz), Haken bestätigt; David und höchstens zwei. Gewählte Figuren werden Helden und folgen, abgewählte bleiben als Figuren im Raum (Handbuch: "they will usually return to the Rebel camp", siehe Rebellenlager). Porträts aus `c_ports.spr` nach Ansicht gewählt (vermutet: 0 Cagen, 1 Chiaro, 2 David, 3 Vivienne, 4 Jug, 5 Sekune; eine Zuordnung `ui::hero_portrait` für Dialog und Leiste, Test `ui_hero_portrait`, Karte 3296).
-- `$` (Händler): Platzhalter mit Hinweis, Haken oder Kreuz schließt (Handbuch S. 16 beschreibt Preise, Klick kauft, rechte Taste storniert; kommt mit den Gegenständen).
+- `$` (Händler): kein Dialogfenster, stattdessen das Handelsfenster (`docs/module-gegenstaende.md`, Händler); Haken kauft, Kreuz oder Esc geht ohne Kauf, dann läuft der Dialog weiter (Handbuch S. 16).
 
 ## Gruppe ohne Grenze (`unlimited_party`)
 
@@ -130,7 +130,7 @@ Startet ein Skript einen Dialog, während einer läuft, endet der alte (eigene W
 | `dialog_click_mayor` | verdante/burntedg: Klick auf NMAYOR (Ereignis DVDMAY:NULL), David geht hin; der Bürgermeister spricht zuerst (S_DVDMAY), BREAK1 und 223 durch das Skript, danach Auslöser act2, kein Gespräch mehr |
 | `dialog_question` | rain/rayalley: Klick auf noldvill, Frage ?VOMBUY, 74 = -1, ja und nein, Skript startet O_HERMON bzw. O_HERNO |
 | `dialog_input` | ClassicInput: Mund-Zeiger über dem Bürgermeister, Klick wird `Command::Talk` |
-| `dialog_choose_and_trade` | vivhouse S_VIVJOI: Gefährtenwahl ab- und wieder anwählen; h_orout B_SELECT:ALL: Händler-Platzhalter schließen |
+| `dialog_choose_and_trade` | vivhouse S_VIVJOI: Gefährtenwahl ab- und wieder anwählen; h_orout B_SELECT:ALL: Händler verlassen |
 | `dialog_companions_return_to_camp` | Sekune in vivhouse abgewählt, geht durch Ausgang 0, wartet in haven/h_camptp an ihrem Platz, kommt wieder gewählt mit |
 
 ## Bildbelege

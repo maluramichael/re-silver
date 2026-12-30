@@ -18,6 +18,7 @@
 #include "game/camp.h"
 #include "game/combat.h"
 #include "game/dialog_runner.h"
+#include "game/dialog_trade.h"
 #include "game/game_api_impl.h"
 #include "game/game_session.h"
 #include "game/items_data.h"
@@ -893,6 +894,56 @@ SILVER_TEST_DATA(items_trade_cart) {
     for (const ItemInstance& it : w.items.state().items)
         in_backpack = in_backpack || (it.type == 43 && it.place == ItemPlace::Hero && it.owner == hero);
     check(in_backpack, "cheese in the hero's backpack");
+}
+
+// A '$' answer opens the cart for the trade window and ends the dialogue once, whoever closes the window.
+SILVER_TEST_DATA(items_dialog_trade) {
+    World w(game_dir);
+    w.s.start_in("verdante/burntedg");
+    DialogRunner& d = w.s.dialog();
+    auto reach_trade = [&] {
+        d.enter_room("haven/h_orout");
+        d.start("B_SELECT", "ALL");
+        for (int i = 0; i < 10 && d.phase() == DialogPhase::Line; ++i) {
+            w.s.submit(Command::simple(Command::Kind::DialogNext));
+            w.s.tick();
+        }
+        return d.phase() == DialogPhase::Trade;
+    };
+    auto close_dialog = [&] {
+        w.s.submit(Command::simple(Command::Kind::DialogClose));
+        w.s.tick();
+    };
+    DialogTrade trade;
+    TradeCart cart;
+
+    check(reach_trade(), "merchant answer reached");
+    check(trade.update(w.s, w.items, cart) && !cart.is_open(), "nobody sells: leave at once");
+    check(!trade.update(w.s, w.items, cart), "asked to leave only once");
+    close_dialog();
+    check(!trade.update(w.s, w.items, cart) && !d.active(), "dialogue over");
+
+    int32_t h = 0;
+    for (const auto& kv : w.s.actors())
+        if (!kv.second.hero && !kv.second.enemy) h = kv.first;
+    check(h != 0, "burntedg: a figure besides David");
+    if (!h) return;
+    w.api.add_item_to_char(h, 43, 0, 0);  // cheese
+    w.s.mutable_actor(h)->position = w.david().position;
+
+    check(reach_trade(), "merchant answer again");
+    check(!trade.update(w.s, w.items, cart) && cart.is_open() && cart.request().trader == h,
+          "cart opened with the nearest figure that has goods");
+    check(!trade.update(w.s, w.items, cart) && cart.is_open(), "stays open");
+    cart.cancel();  // the red cross or Esc
+    check(trade.update(w.s, w.items, cart) && !cart.is_open(), "window closed: leave");
+    check(!trade.update(w.s, w.items, cart) && !cart.is_open(), "not opened again before the next tick");
+    close_dialog();
+
+    check(reach_trade(), "merchant answer a third time");
+    check(!trade.update(w.s, w.items, cart) && cart.is_open(), "opened again");
+    close_dialog();  // the autopilot goes on without the window
+    check(!trade.update(w.s, w.items, cart) && !cart.is_open(), "the cart is cancelled, nothing to submit");
 }
 
 // Oberflächendaten: Kreismenü-Untermenüs, grüner Edelstein, Rucksack, Gold.

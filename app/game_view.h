@@ -98,6 +98,7 @@ public:
     void set_running(bool running);
     // Alle Helden tot (CombatSystem::party_dead) und die Todesanimation gezeigt (2 s, eigene Wahl): Game Over.
     bool party_dead() const;
+    bool trade_open() const;  // Esc closes the trade window then, not the game or its menu
     // Zeilen für silver.log am Ende eines Laufs: Lage, Kampf, bediente und fehlende Skriptfunktionen.
     void log_summary() const;
     // Lua-Mods (engine/mods, docs/modding.md): hat einer der aktiven Mods ein Skript, laufen dessen Ereignisse an

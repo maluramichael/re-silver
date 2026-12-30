@@ -28,9 +28,6 @@ constexpr OwnText kOwnTexts[static_cast<int>(Own::Count)] = {
     // Deutsch zeigt die Meldung der Ausnahme selbst (app/game_shell.cpp).
     {Own::SaveFailed, "Speichern fehlgeschlagen, siehe silver.log", "Saving failed, see silver.log"},
     {Own::LoadFailed, "Laden fehlgeschlagen, siehe silver.log", "Loading failed, see silver.log"},
-    {Own::Merchant, "H\xe4ndler", "Merchant"},
-    {Own::GoodsLater, "Die Waren kommen mit den Gegenst\xe4nden.", "The goods come with the items."},
-    {Own::NoBuying, "(Platzhalter: noch kein Kauf m\xf6glich)", "(Placeholder: buying is not possible yet)"},
     {Own::Companions, "Gef\xe4hrten (Klick w\xe4hlt, Haken best\xe4tigt)",
      "Companions (click to pick, tick to confirm)"},
     {Own::NoCompanions, "Keine Gef\xe4hrten im Raum.", "No companions in this room."},

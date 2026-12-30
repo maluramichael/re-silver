@@ -531,6 +531,10 @@ bool GameView::party_dead() const {
     return cs && cs->party_dead() && impl_->dead_ticks >= kGameOverDelayTicks;
 }
 
+bool GameView::trade_open() const {
+    return impl_->items_ui.trade_open();
+}
+
 int GameView::play_width(int max_w) const {
     const Impl& m = *impl_;
     if (!m.session.has_room() || m.map_overlay.is_open() || m.items_ui.inventory_open() || m.items_ui.trade_open())

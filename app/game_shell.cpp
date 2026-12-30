@@ -809,7 +809,8 @@ int run_game() {
         }
         // Maus nur im laufenden Spiel einfangen; Menüs, Filme und Seiten lassen sie frei.
         win.set_mouse_confined(!opt.direct && flow.state() == State::Playing && !imenu.is_open());
-        if (opt.direct) win.set_escape_closes(!imenu.is_open());  // -game: Esc beendet, im Menü ist es "zurück"
+        // -game: Esc beendet, im Menü und im Handel ist es "zurück"
+        if (opt.direct) win.set_escape_closes(!imenu.is_open() && !(game && game->trade_open()));
         const double wall = wall_now();
         int steps = fixed ? opt.speed : 1, ticks = 1;
         if (!fixed) ticks = clock.due(std::max(0.0, wall - last_wall));
@@ -956,7 +957,7 @@ int run_game() {
                     break;
                 }
                 case State::Playing:
-                    if (esc && !opt.direct) {
+                    if (esc && !opt.direct && !(game && game->trade_open())) {
                         capture_preview(in);
                         flow.escape();
                         const bool guest = coop.is_guest();

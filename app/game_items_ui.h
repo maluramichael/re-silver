@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "game/command.h"
+#include "game/dialog_trade.h"
 #include "game/items_system.h"
 #include "game/key_bindings.h"
 #include "game/trade_cart.h"
@@ -37,7 +38,7 @@ struct InputFrame;
 //
 // Einhängen in app/game_view.cpp: update() vor HUD und Eingabeschema (true = Eingabe verbraucht), fill() nach
 // party_view(), decorate()/add_ground() beim Aufbau der Szene, draw() nach dem HUD, cursor_kind()/draw_cursor()
-// beim Mauszeiger. Der Dialog öffnet den Handel mit open_trade() ($-Antworten).
+// beim Mauszeiger. Den Handel einer $-Antwort öffnet update() selbst (game::DialogTrade).
 class GameItemsUi {
 public:
     GameItemsUi(const GameData& data, const ui::UiAssets& assets, game::ItemSystem& items);
@@ -56,7 +57,6 @@ public:
     int cursor_kind() const { return cursor_; }  // -1: keine Vorgabe (Zeiger des Eingabeschemas)
     void draw_cursor(Surface& s, int mx, int my) const;
 
-    void open_trade(const game::GameSession& g, int32_t trader);
     bool window_open() const { return pie_open_ || inventory_open_ || trade_.is_open(); }
     // Das Inventar füllt das Bild: keine Leiste darunter, die Welt steht wie im Original.
     bool inventory_open() const { return inventory_open_; }
@@ -68,8 +68,6 @@ public:
     void set_keys(const game::KeyBindings& k) { keys_ = k; }  // vorige Waffen (Karte #3386)
     void set_auto_close(bool on) { auto_close_ = on; }        // ring menu closes after using an item
     void set_room_white(int sum) { room_white_ = sum; }       // hellste Farbe der Raumpalette, fürs Entfärben
-    // Handelsfenster offen? Der Dialog (DialogPhase::Trade) ruft open_trade und, sobald das hier false wird,
-    // close_trade.
     bool trade_open() const { return trade_.is_open(); }
 
 private:
@@ -84,6 +82,8 @@ private:
     static void play(game::GameSession& g, ui::PieSound sound);
     void submit(game::GameSession& g, const game::Command& c) const;
     bool order(game::GameSession& g, int32_t hero, const game::Command& c);
+    // true: a merchant answer owns the input of this frame.
+    bool follow_dialog(const game::InputFrame& in, game::GameSession& g);
     bool update_pie(const game::InputFrame& in, game::GameSession& g);
     bool update_inventory(const game::InputFrame& in, game::GameSession& g);
     bool update_trade(const game::InputFrame& in, game::GameSession& g);
@@ -108,6 +108,7 @@ private:
     bool dragging_ = false;
     int drag_mx_ = 0, drag_my_ = 0;
     game::TradeCart trade_;
+    game::DialogTrade dialog_trade_;
     int cursor_ = -1;
     int hover_key_ = -1;  // Schlüssel der verschlossenen Tür unter der Maus
     int last_room_changes_ = -1;

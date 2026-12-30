@@ -12,10 +12,10 @@ class GameSession;
 }
 
 // Darstellung der Dialoge im Spiel (docs/module-dialoge.md): liest den Zustand aus GameSession::dialog() und zeigt
-// die aktuelle Zeile mit ui::DialogPanel (Seiten, Sprecherfarbe, Ja/Nein), dazu die Gefährtenwahl ('+') und einen
-// Platzhalter für Händler ('$'). Eingaben werden zu Commands (DialogNext, DialogAnswer, DialogHeroes, DialogClose);
-// die Logik entscheidet. Seiten einer gesprochenen Zeile schalten im Verhältnis ihrer Zeichen zur Sprechdauer weiter
-// (eigene Wahl), ein Klick oder die Leertaste blättert sofort (Handbuch S. 15).
+// die aktuelle Zeile mit ui::DialogPanel (Seiten, Sprecherfarbe, Ja/Nein), dazu die Gefährtenwahl ('+'). Bei
+// Händlern ('$') zeigt es nichts, das Handelsfenster gehört GameItemsUi. Eingaben werden zu Commands (DialogNext,
+// DialogAnswer, DialogHeroes); die Logik entscheidet. Seiten einer gesprochenen Zeile schalten im Verhältnis ihrer
+// Zeichen zur Sprechdauer weiter (eigene Wahl), ein Klick oder die Leertaste blättert sofort (Handbuch S. 15).
 class GameDialogView {
 public:
     explicit GameDialogView(const ui::UiAssets& assets);
@@ -34,7 +34,6 @@ private:
     void sync(const game::GameSession& g);
     ui::Rect portrait_rect(size_t i) const;
     ui::Rect tick_rect() const { return {kPicker.right() - 44, kPicker.bottom() - 38, 32, 30}; }
-    ui::Rect cross_rect() const { return {kPicker.right() - 84, kPicker.bottom() - 38, 32, 30}; }
 
     const ui::UiAssets& assets_;
     ui::DialogPanel panel_;

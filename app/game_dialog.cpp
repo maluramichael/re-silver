@@ -108,11 +108,7 @@ bool GameDialogView::update(const ui::UiInput& in, const GameSession& g, std::ve
             return true;
         }
         case DialogPhase::Trade:
-            if ((in.left_pressed &&
-                 (tick_rect().contains(in.mouse_x, in.mouse_y) || cross_rect().contains(in.mouse_x, in.mouse_y))) ||
-                in.key(ui::kKeyReturn) || in.key(ui::kKeyEscape) || in.key(ui::kKeySpace))
-                out.push_back(Command::simple(Command::Kind::DialogClose));
-            return true;
+            return false;  // the trade window of GameItemsUi takes this input
         default:
             return true;
     }
@@ -127,23 +123,16 @@ bool GameDialogView::shows_text(const GameSession& g) const {
 
 void GameDialogView::draw(Surface& s, const GameSession& g) const {
     const DialogRunner& d = g.dialog();
-    if ((!d.blocks_input() && !d.hint()) || !d.line()) return;
+    // No box over the trade window.
+    if ((!d.blocks_input() && !d.hint()) || !d.line() || d.phase() == DialogPhase::Trade) return;
     panel_.draw(s, shows_text(g) ? ui::DialogPanel::Subtitles::Show : ui::DialogPanel::Subtitles::Hide);
-    if (d.phase() != DialogPhase::ChooseHeroes && d.phase() != DialogPhase::Trade) return;
+    if (d.phase() != DialogPhase::ChooseHeroes) return;
 
     const Palette& pal = assets_.palette();
     const ui::Font& font = assets_.font("font");
     const Palette& text = assets_.text_palette(ui::TextColor::Grey);
     ui::shade_rect(s, kPicker, 0x000000, 190);
     ui::frame_rect(s, kPicker, pal.color(5), 1);
-    if (d.phase() == DialogPhase::Trade) {
-        font.draw(s, text, kPicker.x + 16, kPicker.y + 14, assets_.own(ui::Own::Merchant));
-        font.draw(s, text, kPicker.x + 16, kPicker.y + 44, assets_.own(ui::Own::GoodsLater));
-        font.draw(s, text, kPicker.x + 16, kPicker.y + 64, assets_.own(ui::Own::NoBuying));
-        font.draw_glyph(s, pal, 4, tick_rect().x + tick_rect().w / 2, tick_rect().y + tick_rect().h / 2);
-        font.draw_glyph(s, pal, 3, cross_rect().x + cross_rect().w / 2, cross_rect().y + cross_rect().h / 2);
-        return;
-    }
     font.draw(s, text, kPicker.x + 16, kPicker.y + 12, assets_.own(ui::Own::Companions));
     const ui::SpriteSet& ports = assets_.sprites("c_ports");
     const std::vector<int32_t>& cand = d.hero_candidates();

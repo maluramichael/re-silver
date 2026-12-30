@@ -9,6 +9,7 @@
 #include "assets/model.h"
 #include "core/file.h"
 #include "core/log.h"
+#include "game/dialog_runner.h"
 #include "game/game_session.h"
 #include "game/input.h"
 #include "game/items_view.h"
@@ -141,13 +142,6 @@ void GameItemsUi::log_room(const GameSession& g) {
     }
 }
 
-void GameItemsUi::open_trade(const GameSession& g, int32_t trader) {
-    trade_.open(items_.trade_request(g, trader));
-    pie_open_ = inventory_open_ = false;
-    log_line("Handel mit %s: %zu Waren, %d Gold", trade_.request().trader_id.c_str(), trade_.request().offers.size(),
-             trade_.request().gold);
-}
-
 void GameItemsUi::fill(const GameSession& g, ui::PartyView& pv) const {
     const int cur = (pie_open_ || inventory_open_) ? current_hero(g) : g.primary();
     fill_item_view(g, items_, cur, pv);
@@ -171,10 +165,20 @@ bool GameItemsUi::update(InputFrame& in, GameSession& g) {
         pie_open_ = inventory_open_ = false;
         trade_.cancel();
     }
-    if (trade_.is_open()) return update_trade(in, g);
+    if (follow_dialog(in, g)) return true;
     if (inventory_open_) return update_inventory(in, g);
     if (pie_open_) return update_pie(in, g);
     return update_world(in, g);
+}
+
+bool GameItemsUi::follow_dialog(const InputFrame& in, GameSession& g) {
+    // A guest of a co-op game does not trade: the dialogue and the gold belong to the host.
+    if (!remote_ && dialog_trade_.update(g, items_, trade_)) g.submit(Command::simple(Command::Kind::DialogClose));
+    if (trade_.is_open()) {
+        pie_open_ = inventory_open_ = false;
+        return update_trade(in, g);
+    }
+    return g.dialog().phase() == DialogPhase::Trade;
 }
 
 void GameItemsUi::play(GameSession& g, ui::PieSound sound) {

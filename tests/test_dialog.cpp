@@ -613,8 +613,7 @@ SILVER_TEST_DATA(dialog_choose_and_trade) {
         s.submit(Command::simple(Command::Kind::DialogNext));
         s.tick();
     }
-    check(d.phase() == DialogPhase::Trade && d.line() && d.line()->prompt == '$',
-          "nach $BUZPOT2: Händler (Platzhalter)");
+    check(d.phase() == DialogPhase::Trade && d.line() && d.line()->prompt == '$', "nach $BUZPOT2: Händler");
     s.submit(Command::simple(Command::Kind::DialogClose));
     s.tick();
     check(!d.active() && s.input_system() != 4, "Händler verlassen: Dialog zu Ende, Eingabe frei");
