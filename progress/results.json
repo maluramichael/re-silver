@@ -456,6 +456,7 @@
   "ui_text_colors",
   "ui_widgets_hit",
   "ui_wrap",
+  "unicode_path_command_line",
   "unicode_path_launcher_ini",
   "unicode_path_settings",
   "video_audio_bridge",
