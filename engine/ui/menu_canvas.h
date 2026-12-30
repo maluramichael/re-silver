@@ -10,9 +10,10 @@ namespace silver::ui {
 
 // Zeichenfläche für das interne Menü (re/menu.h, docs/module-ablauf.md) auf einem Surface mit der Spielschrift:
 // Rechtecke als halbdurchsichtige Flächen (shade_rect), Text mit font.spr und den Paletten, die auch das Spielmenü
-// nimmt (Grau normal, Braun für die gewählte Zeile, Violett für Gedämpftes, halbes Grau für gesperrte Zeilen). Menu::draw wählt Farben als ARGB; die
-// Zuordnung zur Palette steht in menu_palette_for. `scale` ist der Maßstab, mit dem Menu::draw ruft: char_h wird so
-// gesetzt, dass eine Zeile die Höhe der Schrift plus zwei Pixel hat, auch wenn Menu::draw sie mit `scale` malnimmt.
+// nimmt (Grau normal, Braun für die gewählte Zeile, Violett für Gedämpftes, halbes Grau für gesperrte Zeilen).
+// Menu::draw wählt Farben als ARGB; die Zuordnung zur Palette steht in menu_palette_for. `scale` ist der Maßstab, mit
+// dem Menu::draw ruft: char_h wird so gesetzt, dass eine Zeile die Höhe der Schrift plus zwei Pixel hat, auch wenn
+// Menu::draw sie mit `scale` malnimmt.
 re::menu::Canvas make_menu_canvas(Surface& s, const UiAssets& assets, int scale);
 
 // Nur die Maße: text_width und char_h wie make_menu_canvas, fill und text zeichnen nichts. Für Menu::layout, ohne ein
