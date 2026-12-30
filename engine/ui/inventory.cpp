@@ -70,6 +70,17 @@ void round_frame(Surface& s, const Rect& r, uint32_t color) {
 
 InventoryWindow::InventoryWindow(const UiAssets& assets) : assets_(assets) {}
 
+std::string InventoryWindow::info_line(const ItemView& item, const UiStrings& texts) {
+    std::string line;
+    if (!item.info_key.empty())
+        line = texts.get(item.info_key) + " " + std::to_string(item.info_value);
+    else if (item.info_value > 0)
+        line = "+" + std::to_string(item.info_value);
+    if (item.info_damage > 0)
+        line += (line.empty() ? "" : "  ") + texts.get("DAMAGE") + " " + std::to_string(item.info_damage);
+    return line;
+}
+
 std::vector<InventoryWindow::Cell> InventoryWindow::layout(const std::vector<ItemView>& items) {
     std::vector<size_t> order(items.size());
     std::iota(order.begin(), order.end(), size_t(0));
@@ -180,10 +191,7 @@ void InventoryWindow::draw(Surface& s, const PartyView& party, int white) const 
         if (int(i) == hover_) {
             items.draw(s, pal, kRingFrame, c.x, c.y);
             lettering.draw(kInfoX, kInfoNameY, t.get(it.name_key));
-            if (!it.info_key.empty())
-                lettering.draw(kInfoX, kInfoValueY, t.get(it.info_key) + " " + std::to_string(it.info_value));
-            else if (it.info_value > 0)
-                lettering.draw(kInfoX, kInfoValueY, "+" + std::to_string(it.info_value));
+            lettering.draw(kInfoX, kInfoValueY, info_line(it, t));
         }
         if (it.icon.valid()) assets_.sprites(it.icon.sheet).draw(s, pal, it.icon.frame, c.x, c.y);
         if (it.count > 1) {

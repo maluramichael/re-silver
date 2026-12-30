@@ -87,10 +87,14 @@ float grown(float v, int level, double rate) {
     return v;
 }
 
+bool is_melee_weapon(const ItemInfo& w) {
+    return w.type == 1 || w.type == 7;
+}
+
 // Waffenklasse der Figur (0x48dfa0): sie muss zur Lieblingsklasse passen (+ 0xd8).
 int32_t weapon_class(const ItemInfo& w) {
     if (w.raw[5] == 2 && w.type != 6 && w.type != 16) return w.raw[7] ? 0x40000 : 0x20000;
-    return w.type == 1 || w.type == 7 ? 0x30000 : 0x10000;
+    return is_melee_weapon(w) ? 0x30000 : 0x10000;
 }
 
 // Welche der vier Zahlen der Waffe ein Angriffscode nimmt (Sprungtabelle 0x496e3c).
@@ -100,14 +104,21 @@ int melee_slot(int code) {
     return code == 16 || code == 17 ? 2 : 0;
 }
 
-// Hieb mit Nahkampfwaffe (Typ 1 und 7) vor den gemeinsamen Schritten.
-float armed_swing(const CharStats& a, const ItemInfo& w, const MeleeHit& h) {
+// Blow of a melee weapon with the given damage number, without rolls.
+float weapon_swing(const CharStats& a, const ItemInfo& w, const MeleeHit& h, float value) {
     int level = a.level;
     float str = float(a.strength);
     // Über der Grenze der Waffe (Wort 21) zählt die Grenze, mit der Grundstärke; außer die Waffe trifft eine Schwäche.
     if (!(w.element & h.victim_weak) && w.raw[21] < a.level)
         level = w.raw[21], str = grown(float(h.base_strength), damage_level(level), 0.3);
     level = damage_level(level);
+    float d = str / kDamageDivisor[level] * grown(value, level, 0.2) * 0.5f;
+    if (weapon_class(w) == h.pref_class && w.id == h.pref_item) d = float(double(d) * 1.7);
+    return d;
+}
+
+// Hieb mit Nahkampfwaffe (Typ 1 und 7) vor den gemeinsamen Schritten.
+float armed_swing(const CharStats& a, const ItemInfo& w, const MeleeHit& h) {
     float value = float(w.damage[melee_slot(h.code)]);
     int need = 0;
     if (h.code >= 20 && h.code <= 27) {  // Spezialangriffe: feste Werte mit Mindeststufe
@@ -115,8 +126,7 @@ float armed_swing(const CharStats& a, const ItemInfo& w, const MeleeHit& h) {
         static constexpr int kNeed[8] = {1, 2, 3, 6, 7, 9, 10, 10};
         value = kValue[h.code - 20], need = kNeed[h.code - 20];
     }
-    float d = str / kDamageDivisor[level] * grown(value, level, 0.2) * 0.5f;
-    if (weapon_class(w) == h.pref_class && w.id == h.pref_item) d = float(double(d) * 1.7);
+    float d = weapon_swing(a, w, h, value);
     if (h.foe && need > a.level) d = std::max(1.0f, float(a.level) / float(need) * d);
     return d;
 }
@@ -141,7 +151,7 @@ int hit_chance(const CharStats& attacker, const CharStats& victim, int shield) {
 }
 
 int melee_damage(const CharStats& a, const ItemInfo* w, const MeleeHit& h, MeleeRolls dice) {
-    const float swing = w && (w->type == 1 || w->type == 7) ? armed_swing(a, *w, h) : bare_swing(a, h);
+    const float swing = w && is_melee_weapon(*w) ? armed_swing(a, *w, h) : bare_swing(a, h);
     // Die Streuung ist 40 % des Hiebs (mindestens 1), der feste Anteil 80 % des vollen Hiebs (0x496da2).
     const int spread = int(std::max(1.0f, float(double(swing) * 0.4)));
     const double roll = std::max(0.0, std::min(0.999999, dice.roll));
@@ -149,6 +159,12 @@ int melee_damage(const CharStats& a, const ItemInfo* w, const MeleeHit& h, Melee
     const int r = 1 + int(std::max(0.0, std::min(0.999999, dice.crit)) * 100);
     if (r <= (h.foe ? 3 : 5)) dmg = float(double(dmg) * (h.foe ? 1.72 : 1.85));
     return int(std::lround(dmg));
+}
+
+int shown_damage(const CharStats& a, const ItemInfo& w, const MeleeHit& h) {
+    if (!is_melee_weapon(w)) return 0;
+    const int best = std::max(w.damage[0], std::max(w.damage[3], w.damage[1]));  // the exe leaves out damage[2]
+    return int(std::lround(weapon_swing(a, w, h, float(best))));
 }
 
 int apply_armour(int damage, const CharStats& d) {

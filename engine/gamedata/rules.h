@@ -58,6 +58,9 @@ struct MeleeRolls {
 int hit_chance(const CharStats& attacker, const CharStats& victim, int shield);
 // weapon darf nullptr sein.
 int melee_damage(const CharStats& attacker, const ItemInfo* weapon, const MeleeHit& hit, MeleeRolls dice);
+// Damage in the info line of the inventory, from the exe (0x496410): the blow of melee_damage with the strongest number
+// of the weapon and without rolls. hit gives base strength and favourite weapon. 0 when w is no melee weapon.
+int shown_damage(const CharStats& attacker, const ItemInfo& w, const MeleeHit& hit);
 // Eigene Regel, nur noch für Geschossarten ohne direkten Schaden in damage.sct (Mondmine, Zahn): ihre Explosion ist
 // nicht gebaut.
 int ranged_damage(const CharStats& attacker, int base_damage, double roll);

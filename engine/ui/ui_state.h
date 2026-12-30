@@ -48,6 +48,7 @@ struct ItemView {
     int column = -1, slot = 0;  // slot is also the place in the ring menu
     std::string info_key;
     int info_value = 0;
+    int info_damage = 0;  // melee weapon: "DAMAGE 7" in the same line, after "LEVEL 2" if there is one, 0 none
 };
 
 // Die acht Untermenüs (Handbuch S. 11 und 12). Reihenfolge = Lage im Kreis im Uhrzeigersinn ab oben (belegt, Exe

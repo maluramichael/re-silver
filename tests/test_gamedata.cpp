@@ -290,6 +290,19 @@ SILVER_TEST(gamedata_melee_damage) {
     h.victim_weak = 0x200000, sword.element = 0x200000;
     hits(&sword, 8, 10, "Waffe gegen eine Schwäche: Grenze zählt nicht, Stufe 3 mit Stärke 78");
 
+    // The info line of the inventory (0x496410): the same blow with the largest of numbers 0, 1 and 3, no rolls.
+    h = rules::MeleeHit{}, h.base_strength = 46;
+    check(rules::shown_damage(s, sword, h) == 7, "shown above the limit of the weapon: 59.8 / 52 x 12 / 2 = 6.9");
+    s.level = 1, s.strength = 46;
+    check(rules::shown_damage(s, sword, h) == 6, "shown on level 1: 46 / 40 x 10 / 2 = 5.75");
+    h.pref_class = 0x30000, h.pref_item = 16;
+    check(rules::shown_damage(s, sword, h) == 10, "shown for the favourite weapon: 5.75 x 1.7 = 9.8");
+    sword.damage[2] = 90;
+    check(rules::shown_damage(s, sword, h) == 10, "number 2 is left out as in the exe");
+    sword.damage[2] = 5, sword.type = 2;
+    check(rules::shown_damage(s, sword, h) == 0, "no melee weapon, no damage");
+    sword.type = 1;
+
     s.level = 1, s.strength = 30, h = rules::MeleeHit{};
     h.base_strength = 30, h.foe = true, h.pref_class = 0x10000;
     h.code = 10, hits(nullptr, 10, 13, "Golem (Faustkämpfer), Code 10: 10 bis 13");

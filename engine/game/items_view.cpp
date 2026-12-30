@@ -19,15 +19,19 @@ ui::Icon icon_of(const ItemInfo* i) {
     return c;
 }
 
-// Zweite Zeile unter dem Namen im Inventar (Exe 0x4f3be0). Den Schaden der Nahkampfwaffen (0x496410) nicht.
-void info_of(const ItemInfo& i, int orb_level, ui::ItemView& v) {
+// Zweite Zeile unter dem Namen im Inventar (Exe 0x4f3be0).
+// melee_damage: what the shown hero does with it (silver.exe 0x496410), only melee weapons show it.
+void info_of(const ItemInfo& i, int orb_level, int melee_damage, ui::ItemView& v) {
     switch (i.type) {
         case 6:
             v.info_key = "LEVEL", v.info_value = orb_level;
             break;
         case 1:
-        case 2:
         case 7:
+            v.info_damage = melee_damage;
+            if (i.value_b > 0) v.info_key = "LEVEL", v.info_value = i.value_b;
+            break;
+        case 2:
         case 11:
             if (i.value_b > 0) v.info_key = "LEVEL", v.info_value = i.value_b;
             break;
@@ -167,7 +171,8 @@ void fill_item_view(const GameSession& s, const ItemSystem& items, int current, 
         // Exe 0x4f2070: golem and amulet only with a full charge; the werewolf can use nothing but food.
         if (transformed ? i->kind != ItemKind::Food : !items.ready(*g.rep)) v.available = false;
         if (v.icon.valid() && inventory_place(*i, &v.column, &v.slot)) {
-            info_of(*i, std::max(1, g.rep->level), v);
+            const int damage = hero && s.combat() ? s.combat()->shown_damage(hero->handle, *i) : 0;
+            info_of(*i, std::max(1, g.rep->level), damage, v);
             out.inventory.push_back(v);
         }
         const int cat = pie_category_of(items, type);

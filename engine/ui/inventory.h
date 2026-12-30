@@ -47,6 +47,8 @@ public:
     void draw(Surface& s, const PartyView& party, int white = 765) const;
     // Grauindex 1 bis 15 für eine Helligkeit r+g+b.
     static int grey_index(int sum, int white) { return sum >= white ? 15 : sum * 15 / (white + 1) + 1; }
+    // Second line below the name of the item under the mouse, empty: none (0x4f3be0).
+    static std::string info_line(const ItemView& item, const UiStrings& texts);
     int cursor_kind() const { return cursor_; }  // Bild in mouse.spr
 
 private:

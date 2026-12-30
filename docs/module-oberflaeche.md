@@ -127,14 +127,14 @@ Belegt (Adressen der Exe):
 - Kasten rechts `0x4f2980`: Karte `c_items` 10 (11 unter der Maus) um (565, 23), Gold `c_items` 2 um (609, 23), Pfeile `c_items` 0 um (565, 71), Brandpfeile `c_items` 9 um (609, 71), Zahl mittig ab der Bildmitte.
 - Zehn Spalten `0x4f23b0`, Mitte x = 37 + 63 n, Überschrift bei y 106, Gegenstände ab y 148 im Abstand 43: INV_ORBS, RANGED, MAGICAL, BACKPACK, SHIELDS, SWORDS, SPECIALS, POTIONS, FOOD, KEYS. Das sind die Untermenüs 2 bis 11 des Kreismenüs (`0x4f3fc0`). Spalte und Platz stehen in Wort 0 der item_table (Untermenü << 16 | Platz, `0x4f1d60`); Schlüssel (-3) kommen nach KEYS, Story (-2) nach BACKPACK, in der Reihenfolge des Erwerbs (`0x5120c0`). Leere Plätze rücken auf. Test `items_inventory_columns`.
 - Gegenstandsbild wie im Kreismenü (`p_main`, `p_pack`, `p_misc`, `c_items`), ab zwei Stück darunter das Malzeichen (`smalfont` Bild 1) bei (x + 8, y + 12) und die Zahl bei x + 14.
-- Unter der Maus: Ring `c_items` 4, oben bei (94, 68) der Name und bei (94, 78) Stufe, Verteidigung oder Heilung (`0x4f3be0`).
+- Unter der Maus: Ring `c_items` 4, oben bei (94, 68) der Name und bei (94, 78) Stufe, Verteidigung, Heilung oder Schaden (`0x4f3be0`). Nahkampfwaffen (Typ 1 und 7) zeigen `LEVEL n  DAMAGE m`: n ist Wort 21, bei 0 entfällt die Stufe, m der Schaden für den gezeigten Helden (`0x496410`, `docs/module-gegenstaende.md`). Tests `items_view`, `gamedata_melee_damage`.
 - Schrift `smalfont` mit fester Schrittweite 6 (`0x4d7e80`), nur Großbuchstaben; zentrierte Texte ein Wort je Zeile im Abstand 7 (`0x504cf0`). Texte aus `global.eng`.
 - Klick auf den Wertekasten wechselt den Helden (Zeiger `mouse` 14), Klick auf die Karte öffnet sie (Zeiger 22), rechte Taste und Escape schließen. Gegenstände selbst reagieren im Original nur auf das Überfahren.
 - Töne aus Satz 0 (`0x502cb0`): 0x60 beim Öffnen und beim Heldenwechsel (nur mit mehr als einem Helden), 0x61 beim Schließen, auch wenn die Karte aufgeht (alle `0x4f4810`). 0x62, sobald die Maus einen anderen Gegenstand oder die Karte erreicht: einmal je Ziel und ohne Pause, erneut erst nach dem Verlassen (`0x4eaa30`, aufgerufen aus `0x4f23b0` und `0x4f2980`). Der Klick im Kreismenü auf das Inventar ist selbst stumm (`0x4f4d90`). Engine: `ui::MenuSound`, Test `items_inventory_sounds`.
 
 Eigene Regeln: Linksklick auf einen Gegenstand benutzt ihn, Ziehen auf ein Porträt (erscheint beim Ziehen oben links) gibt ihn ab, Loslassen sonst oberhalb der Spalten legt ihn vor dem Helden ab. Pfeile und Brandpfeile erscheinen ab einem Stück (das Original merkt sich, ob die Gruppe sie je hatte). Großes Porträt je Held aus `bigports` nach Ansicht (vermutet: Cagen 5, Chiaro 41, David 1, Vivienne 45, Jug 2, Sekune 11).
 
-Nicht nachgebaut: Schaden der Nahkampfwaffen in der Infozeile (`0x496410`), die Zusatzzeichnung über einer Kugel unter der Maus (`c_items` 12), die Sperre der Karte mit grauem Zeiger, wenn Reisen gerade nicht geht.
+Nicht nachgebaut: die Zusatzzeichnung über einer Kugel unter der Maus (`c_items` 12), die Sperre der Karte mit grauem Zeiger, wenn Reisen gerade nicht geht.
 
 ## Dialoge (`ui/dialog_box`)
 

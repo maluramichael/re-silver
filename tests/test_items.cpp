@@ -965,6 +965,18 @@ SILVER_TEST_DATA(items_view) {
     const auto& hw = v.items[size_t(ui::PieCategory::HandWeapons)];
     check(hw.size() == 1 && hw[0].equipped && hw[0].icon.sheet == "p_main" && hw[0].icon.frame == 40,
           "Handwaffen: Kurzschwert (p_main 40) mit grünem Edelstein");
+    // Info line of a melee weapon (0x4f3be0, 0x496410): its level limit and the damage of its strongest blow.
+    check(hw.size() == 1 && hw[0].info_key == "LEVEL" && hw[0].info_value == 1 && hw[0].info_damage == 6,
+          fmt("short sword of the start equipment: level %.0f, damage %.0f", hw[0].info_value, hw[0].info_damage));
+    const GameData data(game_dir);
+    const ui::UiAssets assets(data);
+    const ui::UiStrings& texts = assets.strings();
+    ui::ItemView weapon = hw.at(0);
+    const std::string damage = texts.get("DAMAGE") + " 6";
+    check(texts.has("DAMAGE") && ui::InventoryWindow::info_line(weapon, texts) == texts.get("LEVEL") + " 1  " + damage,
+          "level and damage in one line, two spaces between");
+    weapon.info_key.clear(), weapon.info_value = 0;
+    check(ui::InventoryWindow::info_line(weapon, texts) == damage, "weapon without a level limit: only the damage");
     const auto& food = v.items[size_t(ui::PieCategory::Food)];
     check(food.size() == 1 && food[0].count == 3, "Nahrung: Apfel x3");
     check(v.items[size_t(ui::PieCategory::Shields)].size() == 1, "Schilde: Holzschild");

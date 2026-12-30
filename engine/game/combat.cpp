@@ -880,6 +880,15 @@ int CombatSystem::swing_damage(int32_t handle, const ItemInfo& w) const {
     return rules::melee_damage(stats(*a), &w, m, {0.5, 0.99});
 }
 
+int CombatSystem::shown_damage(int32_t handle, const ItemInfo& w) const {
+    const Fighter* f = fighter(handle);
+    const Actor* a = actor(handle);
+    if (!f || !a) return 0;
+    rules::MeleeHit m = melee_hit(*f, *a, *a);
+    m.victim_weak = 0;
+    return rules::shown_damage(stats(*a), w, m);
+}
+
 void CombatSystem::resolve_hit(Fighter& f, Actor& a) {
     f.hit_done = true;
     if (f.phase == Phase::Ranged) {

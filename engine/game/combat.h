@@ -268,6 +268,8 @@ public:
     void unequip(int32_t handle, int item);
     // Damage of a quick strike of this figure with weapon w, mid roll, target without a weakness (0x4967e0).
     int swing_damage(int32_t handle, const ItemInfo& w) const;
+    // Damage the inventory shows for weapon w in the hand of this figure (rules::shown_damage), 0: no melee weapon.
+    int shown_damage(int32_t handle, const ItemInfo& w) const;
     // Tests only: blows with fixed rolls (middle of the spread, never critical) and a fixed d100 of the parry roll, 1:
     // nobody defends.
     void set_fixed_rolls(bool v, int parry_dice = 1) { fixed_rolls_ = v, parry_dice_ = v ? parry_dice : 0; }
