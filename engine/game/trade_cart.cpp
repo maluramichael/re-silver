@@ -14,7 +14,7 @@ void TradeCart::open(TradeRequest request) {
 
 int TradeCart::spent(const ItemSystem& items) const {
     int sum = 0;
-    for (int type : items_) sum += items.price(type);
+    for (const int type : items_) sum += items.price(type);
     return sum;
 }
 
@@ -36,7 +36,7 @@ int TradeCart::buy(GameSession& g, ItemSystem& items) {
     const Actor* p = g.primary_actor();
     const std::string hero = p ? ItemSystem::hero_key(*p) : std::string("david");
     int bought = 0;
-    for (int type : items_) bought += items.buy(g, request_.trader, type, hero) ? 1 : 0;
+    for (const int type : items_) bought += items.buy(g, request_.trader, type, hero) ? 1 : 0;
     cancel();
     return bought;
 }
