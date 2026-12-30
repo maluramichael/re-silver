@@ -49,6 +49,23 @@ SILVER_TEST(setup_pick_game_dir) {
     for (const std::wstring& d : {exe, ini_game, gog, root}) RemoveDirectoryW(d.c_str());
 }
 
+// SIL-7791: the setup writes the game folder, the engine reads it back.
+SILVER_TEST(setup_launcher_game_roundtrip) {
+    wchar_t tmp[MAX_PATH];
+    GetTempPathW(MAX_PATH, tmp);
+    const std::wstring dir = std::wstring(tmp) + L"re-silver-test-ini";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    DeleteFileW((dir + L"\\launcher.ini").c_str());
+
+    check(read_launcher_game(dir).empty(), "without launcher.ini: empty");
+    const std::wstring game = L"E:\\Spiele\\M\u00fcller Silver";
+    check(write_launcher_game(dir, game), "write");
+    check(read_launcher_game(dir) == game, "umlaut and space survive");
+
+    DeleteFileW((dir + L"\\launcher.ini").c_str());
+    RemoveDirectoryW(dir.c_str());
+}
+
 // Karte 4030: Zielordner des Setups (/dir und Feld im Fenster) muss ein voller Pfad sein.
 SILVER_TEST(setup_target_folder_is_full_path) {
     check(is_full_path(L"C:\\Games\\re-silver"), "Laufwerkspfad ist voll");

@@ -177,12 +177,22 @@ std::wstring find_gog_dir() {
     return buf;
 }
 
-std::wstring pick_game_dir(const std::wstring& exe_dir, const std::wstring& gog_dir) {
-    wchar_t ini[MAX_PATH] = {};
+std::wstring read_launcher_game(const std::wstring& exe_dir) {
+    wchar_t game[MAX_PATH] = {};
     const std::wstring file = join(exe_dir, L"launcher.ini");
     make_unicode_ini(file, IniUse::Read);
-    GetPrivateProfileStringW(L"launcher", L"game", L"", ini, MAX_PATH, file.c_str());
-    for (const std::wstring& dir : {exe_dir, std::wstring(ini), gog_dir})
+    GetPrivateProfileStringW(L"launcher", L"game", L"", game, MAX_PATH, file.c_str());
+    return game;
+}
+
+bool write_launcher_game(const std::wstring& exe_dir, const std::wstring& game_dir) {
+    const std::wstring file = join(exe_dir, L"launcher.ini");
+    make_unicode_ini(file, IniUse::Write);  // a game folder outside the code page survives
+    return WritePrivateProfileStringW(L"launcher", L"game", game_dir.c_str(), file.c_str()) != 0;
+}
+
+std::wstring pick_game_dir(const std::wstring& exe_dir, const std::wstring& gog_dir) {
+    for (const std::wstring& dir : {exe_dir, read_launcher_game(exe_dir), gog_dir})
         if (!dir.empty() && is_file(join(dir, kRequired[0]))) return dir;
     return exe_dir;
 }

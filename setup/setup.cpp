@@ -184,11 +184,7 @@ bool install(const std::wstring& game, const std::wstring& target, bool desktop,
         err = L"Could not write the license files to " + dir + L".";
         return false;
     }
-    const std::wstring launcher_ini = dir + L"\\launcher.ini";
-    if (!exists(launcher_ini)) {
-        make_unicode_ini(launcher_ini, IniUse::Write);  // a game folder outside the code page survives
-        WritePrivateProfileStringW(L"launcher", L"game", game.c_str(), launcher_ini.c_str());
-    }
+    if (!exists(dir + L"\\launcher.ini")) write_launcher_game(dir, game);
     // Kopie des Setups zum Deinstallieren (Apps-Eintrag). Läuft das Setup schon von dort, bleibt es.
     const std::wstring setup = dir + L"\\" + kSetupName;
     if (lstrcmpiW(self_path().c_str(), setup.c_str()) != 0 && !CopyFileW(self_path().c_str(), setup.c_str(), FALSE)) {

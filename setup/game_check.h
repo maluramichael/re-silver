@@ -35,6 +35,10 @@ void make_unicode_ini(const std::wstring& path, IniUse use);
 // Ordner einer GOG-Installation aus der Registry (GOG.com\Games\1207659041, "path"), sonst leer.
 std::wstring find_gog_dir();
 
+// [launcher] game in the launcher.ini in exe_dir. Reading: empty if nothing is stored. Writing: false if it failed.
+std::wstring read_launcher_game(const std::wstring& exe_dir);
+bool write_launcher_game(const std::wstring& exe_dir, const std::wstring& game_dir);
+
 // Spielordner für re-silver.exe ohne -data: der Ordner der Exe, wenn dort fixed.pal liegt, sonst "game" aus der
 // launcher.ini daneben, sonst gog_dir (find_gog_dir). Passt nichts, bleibt es der Ordner der Exe.
 std::wstring pick_game_dir(const std::wstring& exe_dir, const std::wstring& gog_dir);
