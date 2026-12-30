@@ -7,26 +7,31 @@
 
 re-silver is a new engine for Silver (1999). Test build. No compiler needed, but you need your own copy of Silver.
 
-With this release re-silver has a new launcher: a game box with Play on the front, the same design as the launchers of our other rebuilds.
+With this release you can play the story together in your home network, merchants sell, and every speaker has a face.
 
 ## What's new
 
-- **New launcher:** pages for Game, Picture, Sound, Controls, Mods and Workshop (developer options), a search across all of them, keyboard control, and a layout that still fits 640x480. With your game folder set, the box shows the world map from your own copy of Silver.
-- **Every key can be bound** on the Controls page, not only in the in-game menu.
-- **Mods:** install a mod from a .zip, open the mods folder from the launcher, and see which mod wins when two replace the same file.
-- **Your settings stay.** `silver.ini` and `launcher.ini` from older versions are read as before.
-- **Fixed:** an option in the launcher could start the game without a window, which then only the Task Manager could end.
-- **Combat:** enemies that have no place in the attack now circle their target instead of crowding it.
+- **Co-op:** up to three players, the host plays David and his companions, every guest leads one figure. New and only tried with two programs on one computer ([how](https://github.com/maluramichael/re-silver/blob/master/docs/manual.md#co-op)).
+- **Merchants sell:** choose to trade in a conversation and the trade window opens.
+- **Faces:** every dialogue speaker shows the portrait of the original (59 of 60 in the German data, the last one has a name only).
+- **Teleporter for testers:** jump into any room of the game. Tick "Cheats: teleporter for testers" in the launcher, then press F10 ([how](https://github.com/maluramichael/re-silver/blob/master/docs/manual.md#teleporter-for-testers)).
+- **Frame rate display:** Ctrl+F11 switches between small, detailed and off.
+- **Fixed:** with modern controls A now walks left and D walks right on the screen.
+- **Fixed:** a film with a broken picture is skipped instead of ending the game.
+- **Fixed:** damaged game files or save games end in a message instead of a crash.
+- **F10 menu:** Load and Save are greyed out where they do not work.
+- **Launcher:** it opens in front of other windows and remembers its size.
+- **Bug reports:** `silver.log` now starts with the version, your system and your release of Silver.
+- **If you build it yourself:** the launcher now exists on macOS and Linux, and holding a key on macOS no longer opens the accent popup over the game.
 
-Save games from 0.14.0 still load.
+Save games from 0.15.0 still load. A game saved with 0.16.0 does not load in older versions.
 
 ## What works and what is missing
 
-The game is playable from the company logo to the credits. An automated run finishes the main story with the German, English and Russian GOG releases 1.23; nobody has played it through by hand yet, and combat and some script functions still differ from the original.
+The game is playable from the company logo to the credits. An automated run finishes the main story with the German GOG release 1.23 (the English and Russian ones were last run with 0.15.0); nobody has played it through by hand yet, and combat and some script functions still differ from the original.
 
 - Movies need no conversion with the GOG releases. A copy without the `.ogv` files shows a progress bar with sound for four of them unless you convert them once ([how](https://github.com/maluramichael/re-silver#movies)). Press Esc, Space, Enter or click to skip any movie.
 - The picture is drawn in software and scaled to your window. Widescreen is 16:9 and 16:10 only, and the interface stays in the 640x480 area instead of moving to the screen edges. The new resolution setting was tested with windows up to 2560x1440; a real mode switch in exclusive fullscreen has not been tried with it.
-- Co-op in the home network is new and was only tried with two programs on one computer ([how](https://github.com/maluramichael/re-silver/blob/master/docs/manual.md#co-op)).
 
 More detail: the [README](https://github.com/maluramichael/re-silver#status).
 
@@ -51,7 +56,7 @@ If your copy of Silver is a version the setup doesn't know, it shows two hashes 
 
 ## Portable
 
-1. Extract `re-silver-0.15.0-portable.zip` to a folder you can write to (not into Program Files).
+1. Extract `re-silver-0.16.0-portable.zip` to a folder you can write to (not into Program Files).
 2. Start `re-silver-launcher.exe`, pick your Silver folder on the front of the box, press Play.
 
 Saves and settings stay in the extracted folder.

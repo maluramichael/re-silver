@@ -64,7 +64,7 @@ Every key can be changed on the Controls page of the launcher.
 
 Jump into any room of the game, without playing up to it.
 
-The teleporter comes with the release after 0.15.0. With 0.15.0, play from a new game or from your saves.
+The teleporter is there since release 0.16.0.
 
 1. In the launcher tick "Cheats: teleporter for testers" on the Game page, then start the game.
 2. Press F10 (or your menu key), in the main menu or anywhere in the game, and open the tab Teleporter.
