@@ -5,14 +5,16 @@
 
 #include "platform/os.h"
 #include "re/perf.h"
-#ifndef _WIN32
+#ifdef _WIN32
+#include "platform/present_gdi_win32.h"
+#include "platform/presenter_win32.h"
+#else
 #include "re/sdl/window.h"
 #endif
 
 namespace silver {
 
 class Surface;
-class D3d9Presenter;
 
 // Fenster, randlos (Popup in Monitorgröße) oder exklusives Vollbild (Bildschirmmodus gewechselt).
 #ifdef _WIN32
@@ -29,14 +31,6 @@ bool background_mode();
 // Fehlermeldung für den Nutzer (Windows: MessageBox, macOS: SDL-Meldungsfenster über anvil, sonst stderr). Nur für
 // Läufe mit Aufsicht.
 void show_error_box(const char* title, const char* text);
-
-#ifdef _WIN32
-// Zeichnet s in einen DC der Größe dst_w x dst_h: mittig per fit_view (gfx/viewport.h), Ränder schwarz oder
-// unscharf (scratch hält das Randbild). Von Window::present benutzt, im Test mit einem Speicher-DC.
-// overlay: the performance display, drawn over the picture (nullptr: none).
-void present_surface(HDC dc, int dst_w, int dst_h, const Surface& s, bool integer, bool blur,
-                     std::vector<uint32_t>& scratch, const re::perf::Image* overlay = nullptr);
-#endif
 
 #ifdef _WIN32
 // Hauptfenster mit Nachrichtenschleife, Tasten- und Mauszustand. Zeigt einen Surface per GDI (StretchDIBits, auf
@@ -81,11 +75,11 @@ public:
     // Ausgabe: Direct3D 9 (nur anzeigen und auf der Grafikkarte skalieren, smooth: bilinear statt Punkt) oder GDI. Ohne
     // Gerät und bei Fehlern bleibt es bei GDI. Direct3D füllt Ränder schwarz (kein blur_borders). Im Hintergrundmodus
     // zeigt Direct3D in ein verborgenes Fenster der gleichen Größe: nichts erscheint, read_presented liest das Bild.
-    void set_output(bool direct3d, bool smooth);
+    void set_output(bool direct3d, bool smooth) { presenter_.set_output(direct3d, smooth); }
     // Womit zuletzt gezeigt wurde, für das Protokoll: "GDI", "Direct3D 9, <Karte>" oder "GDI (Grund)".
-    std::string output_info() const;
+    std::string output_info() const { return presenter_.output_info(); }
     // Was Direct3D zuletzt gezeigt hat, in Fenstergröße (GetRenderTargetData). false unter GDI.
-    bool read_presented(Surface& out);
+    bool read_presented(Surface& out) { return presenter_.read_presented(out); }
 
     // ---- Maus ----
     // Maus im Bild halten (ClipCursor), solange want gilt, das Fenster vorne ist und (im Fenstermodus) seit der
@@ -156,15 +150,8 @@ private:
     bool integer_ = true;
     bool blur_ = true;
     int src_w_ = 0, src_h_ = 0;  // zuletzt gezeigtes Bild
-    std::vector<uint32_t> backdrop_;
-    bool want_d3d_ = false, smooth_ = false, d3d_tried_ = false;
-    HWND output_window();
-    bool present_direct3d(const Surface& s, const re::perf::Image* overlay);
     re::perf::Display* overlay_ = nullptr;
-    std::unique_ptr<D3d9Presenter> d3d_;
-    HWND probe_ = nullptr;    // Hintergrundmodus: Ziel für Direct3D, nie gezeigt
-    bool presented_ = false;  // das letzte Bild kam über Direct3D an
-    std::string d3d_note_;    // warum GDI, wenn Direct3D gewünscht war
+    Presenter presenter_;  // ~Window closes it before hwnd_
 
     bool cursor_hidden_ = false;
     bool active_ = false;

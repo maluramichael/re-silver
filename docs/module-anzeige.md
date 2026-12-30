@@ -11,7 +11,7 @@ Anlass: Karte #3318. Alle Spiele-Nachbauten sollen sich bei Anzeige und Steuerun
 | Teil | Datei | Aufgabe |
 |---|---|---|
 | Rechnung | `engine/gfx/viewport.h` (Rechnung in anvil, `re/viewport.h`) | `fit_view` (Lage und Größe des Bildes), `make_backdrop` (unscharfes Randbild), ohne Fenster, getestet |
-| Ausgabe | `engine/platform/window.cpp` `present_surface` | Bild mittig, Ränder schwarz oder unscharf, ohne Flackern (Bildrechteck per `ExcludeClipRect` ausgespart) |
+| Ausgabe | `engine/platform/presenter_win32.cpp` `Presenter`, `engine/platform/present_gdi_win32.cpp` `present_surface` | Bild mittig, Ränder schwarz oder unscharf, ohne Flackern (Bildrechteck per `ExcludeClipRect` ausgespart) |
 | Fenster | `engine/platform/window.h/.cpp` `Window` | Modi, Alt+Enter, DPI, Maus-Umrechnung `mouse_in`, Einfangen `set_mouse_confined`, Hintergrundmodus |
 | Spiel | `app/game_shell.cpp` | Werte aus `silver.ini`, speichert nach Alt+Enter, fängt die Maus nur im Zustand `Playing` |
 | Hintergrundmodus | `app/main.cpp` | `-shot`, `-quit`, `-quit-tick`, `-headless`, `-input` setzen `SILVER_BACKGROUND=1`; steht dort `0` (Start aus dem Launcher), nur noch `-headless` und `-background` (`hides_window`) |

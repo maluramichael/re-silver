@@ -8,7 +8,6 @@
 
 #include "gfx/surface.h"
 #include "gfx/viewport.h"
-#include "platform/present_d3d9_win32.h"
 #include "platform/quiet.h"
 #include "re/background.h"
 
@@ -110,10 +109,9 @@ Window::Window(const std::string& title, int client_width, int client_height, co
 }
 
 Window::~Window() {
-    d3d_.reset();  // vor dem Fenster
+    presenter_.close();  // vor dem Fenster
     release_mouse();
     restore_display();
-    if (probe_) DestroyWindow(probe_);
     if (hwnd_) DestroyWindow(hwnd_);
 }
 
@@ -139,129 +137,12 @@ bool Window::pump_messages() {
     return !closed_;
 }
 
-void Window::set_output(bool direct3d, bool smooth) {
-    smooth_ = smooth;
-    if (want_d3d_ == direct3d) return;
-    want_d3d_ = direct3d;
-    d3d_tried_ = false;
-    d3d_note_.clear();
-    d3d_.reset();
-}
-
-std::string Window::output_info() const {
-    if (d3d_) return "Direct3D 9, " + d3d_->adapter();
-    return d3d_note_.empty() ? "GDI" : "GDI (" + d3d_note_ + ")";
-}
-
-bool Window::read_presented(Surface& out) {
-    return d3d_ && presented_ && d3d_->read_back(out);
-}
-
-// Direct3D-Ziel: im Hintergrundmodus ist das Spielfenster minimiert, dann ein eigenes Fenster außerhalb aller
-// Bildschirme, das nie gezeigt wird und weder Fokus noch Eintrag in der Taskleiste bekommt.
-HWND Window::output_window() {
-    if (!background_mode()) return hwnd_;
-    if (!probe_)
-        probe_ =
-            CreateWindowExA(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, "STATIC", "", WS_POPUP, re::kBackgroundPos,
-                            re::kBackgroundPos, width_, height_, nullptr, nullptr, GetModuleHandleA(nullptr), nullptr);
-    return probe_;
-}
-
-// true: Direct3D ist zuständig (auch wenn gerade nichts ankam), false: GDI zeichnet.
-bool Window::present_direct3d(const Surface& s, const re::perf::Image* overlay) {
-    presented_ = false;
-    if (want_d3d_ && !d3d_tried_) {
-        d3d_tried_ = true;
-        d3d_ = D3d9Presenter::create(output_window(), d3d_note_);
-    }
-    if (!d3d_) return false;
-    const ViewRect r = fit_view(s.width(), s.height(), width_, height_, integer_);
-    d3d_->set_overlay(overlay);
-    presented_ = d3d_->present(s, r, SIZE{width_, height_}, smooth_);
-    if (presented_ || !d3d_->failed()) return true;  // Bildschirm gesperrt, Gerät verloren: nächstes Bild
-    d3d_note_ = "Direct3D 9: " + d3d_->error();
-    d3d_.reset();
-    return false;
-}
-
 void Window::present(const Surface& s) {
     // Minimiert zeigt nur Direct3D im Hintergrundmodus etwas (ins verborgene Fenster, Tests und Bildbelege).
-    if (IsIconic(hwnd_) && !(want_d3d_ && background_mode())) return;
+    if (IsIconic(hwnd_) && !(presenter_.wants_direct3d() && background_mode())) return;
     src_w_ = s.width(), src_h_ = s.height();
     const re::perf::Image* overlay = overlay_ ? overlay_->image(width_, height_) : nullptr;
-    if (present_direct3d(s, overlay) || IsIconic(hwnd_)) return;
-    HDC dc = GetDC(hwnd_);
-    present_surface(dc, width_, height_, s, integer_, blur_, backdrop_, overlay);
-    ReleaseDC(hwnd_, dc);
-}
-
-namespace {
-
-// The panel of the performance display, composed off screen (the picture under it, then the panel) and copied in one
-// go: the window never shows the place without the panel, so it does not flicker. picture draws the window into a DC.
-template <class Picture>
-void present_panel(HDC dc, const re::perf::Image& panel, const Picture& picture) {
-    const int w = panel.width * panel.scale, h = panel.height * panel.scale;
-    BITMAPINFO bi = {};
-    bi.bmiHeader = {sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB};
-    void* bits = nullptr;
-    HDC mem = CreateCompatibleDC(dc);
-    HBITMAP bmp = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
-    if (mem && bmp) {
-        HGDIOBJ old = SelectObject(mem, bmp);
-        SetViewportOrgEx(mem, -panel.x, -panel.y, nullptr);
-        picture(mem);
-        GdiFlush();
-        re::perf::Image at_origin = panel;
-        at_origin.x = at_origin.y = 0;
-        re::perf::blend(at_origin, static_cast<uint32_t*>(bits), w, h, w);
-        SetViewportOrgEx(mem, 0, 0, nullptr);
-        BitBlt(dc, panel.x, panel.y, w, h, mem, 0, 0, SRCCOPY);
-        SelectObject(mem, old);
-    }
-    if (bmp) DeleteObject(bmp);
-    if (mem) DeleteDC(mem);
-}
-
-}  // namespace
-
-void present_surface(HDC dc, int dst_w, int dst_h, const Surface& s, bool integer, bool blur,
-                     std::vector<uint32_t>& scratch, const re::perf::Image* overlay) {
-    if (overlay) {
-        present_panel(dc, *overlay, [&](HDC to) { present_surface(to, dst_w, dst_h, s, integer, blur, scratch); });
-        SaveDC(dc);
-        ExcludeClipRect(dc, overlay->x, overlay->y, overlay->x + overlay->width * overlay->scale,
-                        overlay->y + overlay->height * overlay->scale);
-    }
-    const ViewRect r = fit_view(s.width(), s.height(), dst_w, dst_h, integer);
-    BITMAPINFO bi = {};
-    bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
-    bi.bmiHeader.biPlanes = 1;
-    bi.bmiHeader.biBitCount = 32;
-    bi.bmiHeader.biCompression = BI_RGB;
-    SetStretchBltMode(dc, COLORONCOLOR);
-    if (r.x > 0 || r.y > 0 || r.x + r.w < dst_w || r.y + r.h < dst_h) {
-        // Ränder ohne Flackern: das Bildrechteck ausgespart, dann die Ränder, dann das Bild.
-        SaveDC(dc);
-        ExcludeClipRect(dc, r.x, r.y, r.x + r.w, r.y + r.h);
-        if (blur) {
-            // Randbild in einem Viertel der Auflösung gerechnet und gestreckt: unscharf ist es ohnehin.
-            const int bw = (dst_w + 3) / 4, bh = (dst_h + 3) / 4;
-            make_backdrop(s.pixels(), s.width(), s.height(), bw, bh, scratch);
-            bi.bmiHeader.biWidth = bw;
-            bi.bmiHeader.biHeight = -bh;  // oben nach unten
-            StretchDIBits(dc, 0, 0, dst_w, dst_h, 0, 0, bw, bh, scratch.data(), &bi, DIB_RGB_COLORS, SRCCOPY);
-        } else {
-            RECT all = {0, 0, dst_w, dst_h};
-            FillRect(dc, &all, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
-        }
-        RestoreDC(dc, -1);
-    }
-    bi.bmiHeader.biWidth = s.width();
-    bi.bmiHeader.biHeight = -s.height();
-    StretchDIBits(dc, r.x, r.y, r.w, r.h, 0, 0, s.width(), s.height(), s.pixels(), &bi, DIB_RGB_COLORS, SRCCOPY);
-    if (overlay) RestoreDC(dc, -1);
+    presenter_.present(hwnd_, SIZE{width_, height_}, s, integer_, blur_, overlay, background_mode());
 }
 
 void Window::mouse_in(int src_w, int src_h, int& x, int& y) const {
