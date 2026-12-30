@@ -244,6 +244,12 @@ SILVER_TEST(ima_adpcm_block) {
     check(n == 9 && out.size() == 9, "IMA ADPCM: 1 + 8 Werte je Block");
     // 100 + 11 = 111, Index 0 + 8 = 8 (Schritt 16): diff = 2 + 16 + 8 + 4 = 30 → 81.
     check(out[0] == 100 && out[1] == 111 && out[2] == 81, "IMA ADPCM: Schritte nach der IMA-Tabelle");
+
+    // A second block is appended, the samples of the first one stay.
+    const std::vector<int16_t> first = out;
+    n = decode_ima_adpcm_block({block, sizeof block}, 1, out);
+    check(n == 9 && out.size() == 18, "IMA ADPCM: blocks append to the same vector");
+    check(std::equal(first.begin(), first.end(), out.begin()), "IMA ADPCM: the first block stays");
 }
 
 SILVER_TEST(ms_adpcm_block) {

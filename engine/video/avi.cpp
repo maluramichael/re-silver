@@ -4,6 +4,8 @@
 #include <climits>
 #include <stdexcept>
 
+#include "audio/wave.h"
+
 namespace silver {
 namespace {
 
@@ -72,32 +74,6 @@ void walk_movi(ByteView file, size_t pos, size_t end, AviFile& avi) {
         pos += 8 + size + (size & 1);  // RIFF: Blöcke auf gerade Länge aufgefüllt
     }
 }
-
-// IMA-Tabellen (IMA "Recommended Practices for Enhancing Digital Audio Compatibility in Multimedia Systems", 1992).
-const int16_t kImaStep[89] = {7,     8,     9,     10,    11,    12,    13,    14,    16,    17,    19,   21,    23,
-                              25,    28,    31,    34,    37,    41,    45,    50,    55,    60,    66,   73,    80,
-                              88,    97,    107,   118,   130,   143,   157,   173,   190,   209,   230,  253,   279,
-                              307,   337,   371,   408,   449,   494,   544,   598,   658,   724,   796,  876,   963,
-                              1060,  1166,  1282,  1411,  1552,  1707,  1878,  2066,  2272,  2499,  2749, 3024,  3327,
-                              3660,  4026,  4428,  4871,  5358,  5894,  6484,  7132,  7845,  8630,  9493, 10442, 11487,
-                              12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767};
-const int8_t kImaIndex[8] = {-1, -1, -1, -1, 2, 4, 6, 8};
-
-struct ImaChannel {
-    int pred = 0;
-    int index = 0;
-    int16_t step(int nibble) {
-        int s = kImaStep[index];
-        int diff = s >> 3;
-        if (nibble & 4) diff += s;
-        if (nibble & 2) diff += s >> 1;
-        if (nibble & 1) diff += s >> 2;
-        pred += (nibble & 8) ? -diff : diff;
-        pred = std::max(-32768, std::min(32767, pred));
-        index = std::max(0, std::min(88, index + kImaIndex[nibble & 7]));
-        return int16_t(pred);
-    }
-};
 
 constexpr int kMsAdapt[16] = {230, 230, 230, 230, 307, 409, 512, 614, 768, 614, 512, 409, 307, 230, 230, 230};
 constexpr int kMsMaxDelta = INT_MAX / 768;  // 768 is the biggest factor; only broken sound gets that far
@@ -200,28 +176,15 @@ size_t decode_ima_adpcm_block(ByteView block, int channels, std::vector<int16_t>
     if (channels < 1 || channels > 2) throw std::runtime_error("IMA ADPCM: nur Mono und Stereo");
     const size_t head = 4 * size_t(channels);
     if (block.size < head) throw std::runtime_error("IMA ADPCM: Block kürzer als sein Kopf");
-    ImaChannel ch[2];
-    for (int c = 0; c < channels; ++c) {
-        ch[c].pred = block.read<int16_t>(4 * c);
-        ch[c].index = block[4 * c + 2];
-        if (ch[c].index > 88) throw std::runtime_error("IMA ADPCM: Schrittindex über 88");
-        out.push_back(int16_t(ch[c].pred));
-    }
-    // Danach Gruppen zu 4 Byte je Kanal (8 Werte), Kanäle abwechselnd.
-    const size_t groups = (block.size - head) / (4 * size_t(channels));
+    // Checked here as well, so that a broken film does not report "WAV:".
+    for (int c = 0; c < channels; ++c)
+        if (block[4 * size_t(c) + 2] > 88) throw std::runtime_error("IMA ADPCM: Schrittindex über 88");
+    // Whole groups only: a partial tail of a mono block is dropped.
+    const size_t groups = (block.size - head) / head;
+    const size_t max_frames = 1 + groups * 8;
     const size_t base = out.size();
-    out.resize(base + groups * 8 * size_t(channels));
-    for (size_t g = 0; g < groups; ++g) {
-        for (int c = 0; c < channels; ++c) {
-            const uint8_t* p = block.data + head + (g * size_t(channels) + size_t(c)) * 4;
-            for (int i = 0; i < 4; ++i) {
-                size_t k = g * 8 + size_t(i) * 2;  // Wert k dieses Kanals in dieser Gruppe
-                out[base + k * channels + c] = ch[c].step(p[i] & 0x0f);
-                out[base + (k + 1) * channels + c] = ch[c].step(p[i] >> 4);
-            }
-        }
-    }
-    return 1 + groups * 8;
+    out.resize(base + max_frames * size_t(channels));
+    return decode_ima_block(block, uint16_t(channels), out.data() + base, max_frames);
 }
 
 size_t decode_ms_adpcm_block(ByteView block, int channels, std::vector<int16_t>& out) {
