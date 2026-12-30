@@ -54,6 +54,8 @@ struct FakeGame {
     }
     FakeGame(const FakeGame&) = delete;
     FakeGame& operator=(const FakeGame&) = delete;
+    FakeGame(FakeGame&&) = delete;
+    FakeGame& operator=(FakeGame&&) = delete;
 };
 
 // A GameData on the real game folder that lacks one file, by the name relative to the game folder.
