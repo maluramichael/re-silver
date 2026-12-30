@@ -1,14 +1,19 @@
 #pragma once
-// Kommandozeile und Umgebung des Prozesses ohne Windows-Kopf. Windows: __argc/__argv der CRT (kein Neuaufbau aus
-// WinMain nötig); sonst setzt main() sie mit set_process_args.
+// Command line and environment of the process without <windows.h>. The arguments come from re::command_line().
+#include <string>
+#include <vector>
+
 namespace silver {
 
+// argv[0] is a placeholder, the arguments start at 1.
 int process_argc();
 char** process_argv();
-// Nur außerhalb von Windows: vom main() der Exe gerufen, bevor jemand die Kommandozeile liest.
+// Outside Windows: called by main() before anybody reads the command line.
 void set_process_args(int argc, char** argv);
+// UTF-8 arguments in the encoding the file functions of the engine take (core/file.h).
+std::vector<std::string> engine_arguments(std::vector<std::string> utf8);
 
-// Setzt eine Umgebungsvariable im eigenen Prozess (Windows: _putenv_s, sonst setenv).
+// Sets an environment variable of this process (Windows: _putenv_s, else setenv).
 void set_process_env(const char* name, const char* value);
 
 }  // namespace silver

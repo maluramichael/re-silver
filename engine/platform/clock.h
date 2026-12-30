@@ -1,18 +1,16 @@
 #pragma once
-// Zeit und Pause ohne Windows-Kopf: Millisekundentakt für Ansichten und Hauptschleife, Sekundenzähler für die
-// Bildbremse. Windows: GetTickCount, QueryPerformanceCounter, Sleep (auf XP vorhanden); sonst std::chrono.
+// Time and pause are anvil's (re/clock.h); here only what this game adds for its frame loops.
 #include <algorithm>
 #include <cstdint>
 
+#include "re/clock.h"
 #include "re/timeline.h"
 
 namespace silver {
 
-// Millisekunden seit einem festen Zeitpunkt (läuft nach rund 49 Tagen über wie GetTickCount, nur Differenzen nutzen).
-uint32_t tick_ms();
-// Sekunden seit einem festen Zeitpunkt, hochauflösend und monoton.
-double now_seconds();
-void sleep_ms(uint32_t ms);
+using re::now_seconds;
+using re::sleep_ms;
+using re::tick_ms;
 
 // Logic ticks due for a frame, from the clock readings of the last and of this frame. Only their difference counts: a
 // double holds it to well under a microsecond after months of uptime, a float would lose whole frames after a day.

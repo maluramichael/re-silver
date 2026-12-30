@@ -21,6 +21,10 @@ bool file_size(const std::string& path, uint64_t& size);
 // Trenner enthalten.
 std::string path_join(const std::string& a, const std::string& b);
 
+// A UTF-8 string in the encoding these functions take. Windows: the code page of the process, which is UTF-8 from
+// Windows 10 1903 (app/utf8.manifest) and the ANSI one on XP. Goes away with the move to re/file.h (UTF-8 everywhere).
+std::string from_utf8(const std::string& text);
+
 // Verzeichnis der laufenden Exe (ohne abschließenden Trenner).
 std::string exe_directory();
 

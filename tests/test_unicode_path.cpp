@@ -9,6 +9,8 @@
 #include "core/file.h"
 #include "game/settings.h"
 #include "game_check.h"
+#include "platform/args.h"
+#include "re/launcher/command.h"
 #include "re/launcher/system.h"
 #include "silver_launcher.h"
 
@@ -96,4 +98,17 @@ SILVER_TEST(unicode_path_launcher_ini) {
     DeleteFileW(ini.c_str());
     DeleteFileW((dir + L"\\fixed.pal").c_str());
     RemoveDirectoryW(dir.c_str());
+}
+
+SILVER_TEST(unicode_path_command_line) {
+    const std::string dir = path_join(exe_directory(), kName);
+    make_directory(dir);
+    write_text(path_join(dir, "fixed.pal"), "x");
+    // The launcher's quoting and Windows' splitting of a whole line, then what the engine makes of the arguments.
+    const std::vector<std::string> args =
+        engine_arguments(re::launcher::split_command_line("-data \"" + dir + "\" -quit 1"));
+    check(args.size() == 4 && args[0] == "-data" && args[1] == dir, "the folder after -data is parsed unchanged");
+    check(args.size() > 1 && file_exists(path_join(args[1], "fixed.pal")), "the file functions find the game there");
+    remove_file(path_join(dir, "fixed.pal"));
+    remove_directory(dir);
 }

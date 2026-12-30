@@ -31,6 +31,16 @@ std::string path_join(const std::string& a, const std::string& b) {
     return a + "\\" + b;
 }
 
+std::string from_utf8(const std::string& text) {
+    if (GetACP() == CP_UTF8 || text.empty()) return text;
+    std::vector<wchar_t> wide(text.size());
+    const int w = MultiByteToWideChar(CP_UTF8, 0, text.data(), int(text.size()), wide.data(), int(wide.size()));
+    std::string out(size_t(w) * 2, '\0');
+    const int n = WideCharToMultiByte(CP_ACP, 0, wide.data(), w, &out[0], int(out.size()), nullptr, nullptr);
+    out.resize(size_t(n));
+    return out;
+}
+
 std::string exe_directory() {
     char buf[MAX_PATH * 3] = {};  // UTF-8 (app/utf8.manifest): up to three bytes per character
     const DWORD n = GetModuleFileNameA(nullptr, buf, sizeof(buf));

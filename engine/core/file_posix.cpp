@@ -41,6 +41,10 @@ std::string path_join(const std::string& a, const std::string& b) {
     return a + "/" + b;
 }
 
+std::string from_utf8(const std::string& text) {
+    return text;
+}
+
 std::string exe_directory() {
     char buf[PATH_MAX] = {};
 #ifdef __APPLE__
