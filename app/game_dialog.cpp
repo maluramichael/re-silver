@@ -4,6 +4,7 @@
 
 #include "game/dialog_codes.h"
 #include "game/dialog_runner.h"
+#include "game/dialog_speaker.h"
 #include "game/game_session.h"
 #include "gfx/surface.h"
 #include "ui/sprite_set.h"
@@ -53,7 +54,12 @@ void GameDialogView::sync(const GameSession& g) {
     one.trigger = d.script().trigger;
     one.topic = d.script().topic;
     one.steps.push_back(*line);
-    panel_.start(one);
+    const bool talking = d.phase() == DialogPhase::Line || d.phase() == DialogPhase::Question;
+    ui::SpeakerAnchor speaker;
+    if (at_speaker_ && talking && speaker_anchor(g, line->speaker, speaker))
+        panel_.start(one, speaker);
+    else
+        panel_.start(one);
     if (d.phase() == DialogPhase::Question)
         for (int guard = 0; guard < 64 && panel_.active() && !panel_.asking(); ++guard) panel_.advance();
     if (d.phase() == DialogPhase::ChooseHeroes) {
@@ -67,8 +73,19 @@ void GameDialogView::sync(const GameSession& g) {
         for (int guard = 0; guard < 64 && panel_.page() + 1 < panel_.page_count(); ++guard) panel_.advance();
 }
 
+// The original places the box once (silver.exe 0x4a2c10). Our camera still glides for up to a second when a line
+// begins, so the box would end up on top of the speaker.
+void GameDialogView::follow_camera(const GameSession& g) {
+    if (scroll_x_ == g.scroll_x() && scroll_y_ == g.scroll_y()) return;
+    scroll_x_ = g.scroll_x(), scroll_y_ = g.scroll_y();
+    ui::SpeakerAnchor speaker;
+    const ui::DialogStep* line = g.dialog().line();
+    if (line && speaker_anchor(g, line->speaker, speaker)) panel_.move_box(speaker);
+}
+
 bool GameDialogView::update(const ui::UiInput& in, const GameSession& g, std::vector<Command>& out) {
     sync(g);
+    follow_camera(g);
     const DialogRunner& d = g.dialog();
     if (!d.blocks_input()) return false;
     switch (d.phase()) {

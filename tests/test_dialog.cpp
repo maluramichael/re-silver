@@ -17,6 +17,7 @@
 #include "core/file.h"
 #include "game/dialog_codes.h"
 #include "game/dialog_runner.h"
+#include "game/dialog_speaker.h"
 #include "game/game_session.h"
 #include "game/input.h"
 #include "game/story.h"
@@ -573,6 +574,23 @@ SILVER_TEST_DATA(dialog_input) {
     check(in.hover().kind == Hover::Kind::Talk, "Mauszeiger: Sprechen (Mund)");
     check(out.size() == 1 && out[0].kind == Command::Kind::Talk && out[0].target_actor == mayor->handle,
           "Klick: Command::Talk");
+}
+
+// The figure behind the speaker of a line, and where it stands in the window (silver.exe 0x49e410, 0x4a2110).
+SILVER_TEST_DATA(dialog_speaker_in_the_room) {
+    const GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("verdante/burntedg");
+    const Actor* mayor = find_id(s, "NMAYOR");
+    check(mayor && find_speaker(s, "MAYOR") == mayor, "MAYOR is NMAYOR");
+    check(find_speaker(s, "David") == s.primary_actor(), "DAVID is the hero, in any case");
+    check(!find_speaker(s, "MAYOR2") && !find_speaker(s, "NIEMAND") && !find_speaker(s, ""), "digit and name count");
+    ui::SpeakerAnchor at;
+    if (!mayor || !speaker_anchor(s, "MAYOR", at)) return check(false, "MAYOR has a place in the window");
+    float x = 0, y = 0, depth = 0;
+    s.room().projection.project(mayor->position, x, y, depth);
+    check(at.x == int(x) - s.scroll_x() && at.bottom == int(y) - s.scroll_y() && at.top < at.bottom - 40,
+          fmt("MAYOR at %.0f, head %.0f, feet %.0f", at.x, at.top, at.bottom));
 }
 
 // Gefährtenwahl ('+', verdante/vivhouse S_VIVJOI) und Händler ('$', haven/h_orout B_SELECT:ALL) im Ablauf der Logik.

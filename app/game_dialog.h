@@ -26,12 +26,15 @@ public:
     // Einstellung Dialog (Settings::Dialogue): ohne Untertitel bleibt das Fenster bei gesprochenen Zeilen unsichtbar,
     // Fragen, Gefährtenwahl und Zeilen ohne Sprachdatei zeigen den Text weiter (sonst ginge es nicht weiter).
     void set_subtitles(bool on) { subtitles_ = on; }
+    // Off: the text stays at the bottom, for pictures that cut off the upper rows of the 640x480 window.
+    void set_at_speaker(bool on) { at_speaker_ = on; }
     bool shows_text(const game::GameSession& g) const;
 
     static constexpr ui::Rect kPicker{120, 150, 400, 150};
 
 private:
     void sync(const game::GameSession& g);
+    void follow_camera(const game::GameSession& g);
     ui::Rect portrait_rect(size_t i) const;
     ui::Rect tick_rect() const { return {kPicker.right() - 44, kPicker.bottom() - 38, 32, 30}; }
 
@@ -39,6 +42,8 @@ private:
     ui::DialogPanel panel_;
     uint32_t serial_ = 0xffffffffu;
     bool subtitles_ = true;
+    bool at_speaker_ = true;
+    int scroll_x_ = 0, scroll_y_ = 0;  // camera when the box was placed
     std::vector<int32_t> picked_;
 };
 

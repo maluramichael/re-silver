@@ -655,6 +655,7 @@ bool GameView::take_pointer(int output_w, int& x, int& y) {
 void GameView::follow() {
     Impl& m = *impl_;
     GameSession& g = m.session;
+    m.dialog_view.set_at_speaker(false);  // draw_hd shows only the lower 360 rows
     if (g.has_room()) {
         ui::UiInput nobody;  // ohne Eingabe; was das Dialogfenster daraus befehlen will, verfällt
         nobody.time = double(g.ticks()) / kTicksPerSecond;
