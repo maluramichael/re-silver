@@ -2,7 +2,6 @@
 // Kartenorte, Menütexte. Filter: silver_test.exe <spiel> ui
 #include <cstdio>
 #include <map>
-#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -13,6 +12,7 @@
 #include "assets/sprite_sheet.h"
 #include "check.h"
 #include "core/file.h"
+#include "drawn_bounds.h"
 #include "gfx/surface.h"
 #include "ui/dialog_box.h"
 #include "ui/font.h"
@@ -28,6 +28,7 @@
 using namespace silver;
 using namespace silver::ui;
 using silver::test::check;
+using silver::test::drawn_bounds;
 
 namespace {
 
@@ -624,20 +625,6 @@ SILVER_TEST_DATA(ui_dialog_portraits) {
     }
 }
 
-namespace {
-// Smallest rectangle around everything drawn between the rows top and bottom.
-Rect drawn_bounds(const Surface& s, int top, int bottom) {
-    int x0 = 640, y0 = 480, x1 = 0, y1 = 0;
-    for (int y = top; y < bottom; ++y)
-        for (int x = 0; x < 640; ++x) {
-            if (!s.pixels()[y * 640 + x]) continue;
-            x0 = std::min(x0, x), x1 = std::max(x1, x + 1);
-            y0 = std::min(y0, y), y1 = std::max(y1, y + 1);
-        }
-    return {x0, y0, x1 - x0, y1 - y0};
-}
-}  // namespace
-
 // Popup of a spoken line as in the original (silver.exe 0x504a00, 0x504cf0, 0x505360).
 SILVER_TEST_DATA(ui_dialog_popup_place) {
     const GameData data(game_dir);
@@ -687,93 +674,6 @@ SILVER_TEST_DATA(ui_dialog_popup_place) {
     // 12 letters are 36 pixels to each side: the centre moves from 608 to 601 and stays there.
     const std::vector<Rect> moved = word_lines("abababababab ab");
     check(moved[0].right() <= 640 && moved[1].x == lines[0].x - 7, "a long word moves the centre away from the edge");
-}
-
-// Box with the text beside the figure that speaks (silver.exe 0x4a2110, 0x4a2350, 0x4a2430).
-SILVER_TEST_DATA(ui_dialog_box_at_speaker) {
-    const GameData data(game_dir);
-    const UiAssets assets(data);
-    const auto start = [&](const std::optional<SpeakerAnchor>& speaker, const std::string& name) {
-        DialogPanel p(assets);
-        DialogScript sc;
-        DialogStep st;
-        st.speaker = "GRANDAD";
-        st.text = "Test";
-        st.color = TextColor::Red;
-        st.prompt = name[0] == '?' ? '?' : char(0);
-        sc.steps.push_back(st);
-        p.start(sc, speaker);
-        return p;
-    };
-    const auto text = [](const Rect& r) {
-        return std::to_string(r.x) + "," + std::to_string(r.y) + " " + std::to_string(r.w) + "x" + std::to_string(r.h);
-    };
-    const auto drawn = [](const DialogPanel& p) {
-        Surface s(640, 480);
-        s.clear(0);
-        p.draw(s);
-        return s;
-    };
-
-    const Rect middle = start(SpeakerAnchor{320, 250, 400}, "LINE").box();
-    check(middle.w == 515 && middle.x == 320 - 515 / 2 && middle.bottom() == 250 - 12,
-          "in the middle: centred above the head, " + text(middle));
-    const DialogPanel at_left = start(SpeakerAnchor{40, 250, 400}, "LINE");
-    const DialogPanel at_right = start(SpeakerAnchor{600, 250, 400}, "LINE");
-    check(at_left.box().x == 8 && at_right.box().right() == 632, "left and right: 8 pixels off the edge");
-    const Rect below = start(SpeakerAnchor{320, 90, 250}, "LINE").box();
-    check(below.y == 250 + 12, "no room above: below the feet, " + text(below));
-    const Rect high = start(SpeakerAnchor{320, 90, 460}, "LINE").box();
-    const Rect low = start(SpeakerAnchor{320, 70, 380}, "LINE").box();
-    check(high.y == 68 && low.bottom() == 472,
-          "no room at all: at the end with more room, " + text(high) + " and " + text(low));
-    const Rect outro = start(SpeakerAnchor{320, 330, 400, true}, "LINE").box();
-    check(outro.y >= 196 && outro.bottom() <= 344, "end sequence: between the black bars, " + text(outro));
-
-    DialogPanel moved = start(SpeakerAnchor{40, 250, 400}, "LINE");
-    moved.move_box({320, 250, 400});
-    check(moved.box().x == middle.x && moved.box().y == middle.y, "the camera rolls: the box goes along");
-
-    // Everything lies inside the box, the portrait on the left, or on the right at the right edge.
-    const Surface left = drawn(at_left), right = drawn(at_right);
-    const Rect seen = drawn_bounds(left, 0, 480);
-    const Rect& box = at_left.box();
-    check(seen.x == box.x && seen.y == box.y && seen.w == box.w && seen.h == box.h,
-          "no portrait at the top right, all inside the box, " + text(seen));
-    const uint32_t fill = assets.palette().color(21);
-    const auto covered = [&](const Surface& s, int x, int y) {
-        int n = 0;
-        for (int row = y; row < y + 60; ++row)
-            for (int col = x; col < x + 44; ++col) n += s.pixels()[row * 640 + col] != fill;
-        return n;
-    };
-    const int y = box.y + 14, from_left = 10, from_right = 34 + 22;
-    check(covered(left, box.x + from_left, y) > 2000 && covered(left, box.right() - from_right, y) == 0,
-          "portrait on the left, red fill");
-    check(covered(right, at_right.box().x + from_left, y) < 1500 &&
-              covered(right, at_right.box().right() - from_right, y) > 2000,
-          "right edge: portrait on the right");
-
-    // Question: both answers inside the box, away from the portrait, and a click on the tick says yes.
-    for (const int x : {40, 600}) {
-        DialogPanel p = start(SpeakerAnchor{x, 250, 400}, "?LINE");
-        p.advance();
-        const Rect yes = p.yes_rect(), no = p.no_rect();
-        const int limit = x == 600 ? p.box().right() - 60 : p.box().right();
-        check(p.asking() && no.x > p.box().x && no.right() <= yes.x && yes.right() <= limit &&
-                  yes.bottom() <= p.box().bottom(),
-              "answers inside the box: " + text(no) + ", " + text(yes));
-        UiInput in;
-        in.left_pressed = true, in.mouse_x = yes.x + 5, in.mouse_y = yes.y + 5;
-        const DialogAction a = p.update(in);
-        check(a.kind == DialogAction::Answer && a.yes, "click on the tick: yes");
-    }
-
-    const DialogPanel nobody = start(std::nullopt, "LINE");
-    const Rect& old = nobody.box();
-    check(old.x == 20 && old.y == 340 && old.w == 600 && old.h == 128, "no figure in the room: field at the bottom");
-    const Surface popup = drawn(nobody);
-    check(drawn_bounds(popup, 0, 100).x >= 570, "no figure in the room: portrait at the top right");
 }
 
 // Untertitel aus: Porträt bleibt, das Textfeld unten fehlt.

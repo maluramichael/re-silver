@@ -89,7 +89,7 @@ Dialogue | Companions returning to the camp | dialog_companions_return_to_camp
 Interface | Main menu and options | ui_menu,shell_pages
 Interface | Heads-up display | ui_hud_bars,ui_hero_portrait
 Interface | Pie menu and inventory | items_view,ui_widgets_hit
-Interface | Dialogue panel and portraits | ui_dialog_structure,ui_dialog_portraits,ui_dialog_box_at_speaker,dialog_speaker_in_the_room
+Interface | Dialogue panel and portraits | ui_dialog_structure,ui_dialog_portraits,ui_dialog_box_at_speaker,ui_dialog_box_portrait_side,ui_dialog_box_answers,ui_dialog_box_without_speaker,dialog_speaker_in_the_room
 Interface | Fonts and text | ui_font_coverage,ui_font_mapping,ui_wrap,ui_text_colors
 Interface | Mouse pointers | ui_sprite_hit
 
