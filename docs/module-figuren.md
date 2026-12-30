@@ -97,13 +97,22 @@ Abweichungen (belegt):
 - Lagespuren: Knoten 0 trägt die Fortbewegung (`walk.anm`: z von 0 auf 228 in 30 Bildern), Knoten 1 das Wippen der Hüfte. Die absoluten Lagen gehören zum Skelett, für das die Animation gemacht wurde: in `anims/apocwalk.anm` sitzt Knoten 1 auf y = 109, in `apocalyp.chr` auf 325, und mit den Lagen aus der Datei fällt der Dämon in sich zusammen (`m3-apocalyp-apocwalk-lagen-aus-anm`; bei David ist der Unterschied kaum zu sehen, `m3-david-anim-*` gegen `m3b-david-*`). Die Engine nimmt deshalb die Knotenlage aus dem CHR und addiert nur die Änderung der Lagespur seit ihrem ersten Schlüssel (vermutet; am Bild richtig bei David und beim Dämon).
 - Größenspuren: Davids `stdstill.anm` atmet über Knoten 2 (bis 1,1) und 3 (bis 0,9) (belegt). 79.407 Größenschlüssel sind gleichmäßig, 1.813 nicht (z. B. `angus/angkik.anm`); in welchen Achsen die ungleichmäßigen gelten, ist offen.
 
-### Achsen der Drehungen (belegt am Bild)
+### Achsen der Drehungen (belegt an der Exe)
 
-Die Lagen in ANM und CHR stehen in den Achsen der Engine (y oben, Blick nach +z). Die Quaternionen nicht: Sie stehen in den Achsen von 3D Studio und als Gegendrehung. Die Quellnetze in `chars/anims/shapes/*.as` zeigen die 3D-Studio-Achsen: z oben (Kopf `Head` bei z 180 bis 225), die Figur schaut nach -y (Nase bei y -11, Fußspitzen `LFoot` bei y -51), der linke Fuß liegt bei x = +12 wie in `david.chr` (Knoten 29). Also (x, y, z) in 3D Studio = (x, z, -y) in der Engine, eine echte Drehung. Das Quaternion der Datei (x, y, z, w) wird damit zu (x, z, -y, w) und, weil 3D Studio die Gegendrehung speichert, zum Kehrwert (-x, -z, y, w).
+Die Lagen in ANM und CHR stehen in den Achsen der Engine (y oben, Blick nach +z), die Quaternionen nicht. Das Original rechnet sie in `0x4da150` von `silver.exe` um: aus (x, y, z, w) der Datei wird (-x, z, -y, w), dann macht `0x4dbf40` daraus die übliche Drehmatrix. `0x46c050` ruft beides je Knoten auf.
 
-Gegenprobe: Mit dieser Umrechnung läuft David mit Vorlage, Armschwung und gestrecktem hinterem Bein (`m3b-david-run`), geht mit abrollenden Füßen (`m3b-david-walk-seite`), und der Dämon geht aufrecht (`m3b-apocalyp-apocwalk`). Die Rohwerte und die Umrechnung ohne Kehrwert ergeben verdrehte Glieder (`m3-quat-vergleich-walk-roh`, `m3-quat-vergleich-run-ohne-kehrwert`, `tmp-qmode1` bis `tmp-qmode5` für `stdstill.anm` in weiteren Varianten). Zahlen dazu (Test): Der tiefste Punkt von David bleibt in allen 30 Bildern von `stdstill.anm` bei 2,6 und in `walk.anm` zwischen 1,2 und 13,2; beim Rennen zwischen -13,4 und 34,9 (Flugphase).
+Bis SIL-6205 stand hier (-x, -z, y, w), aus den Achsen der Quellnetze in `chars/anims/shapes/*.as` hergeleitet und "am Bild" für richtig gehalten. Zwei Vorzeichen waren falsch, die Figuren standen und gingen mit gekreuzten Füßen. Zahlen (x von `LFoot`, Knoten 31, minus x von `RFoot`, Knoten 34, in Bild 0 von `stdstill.anm`):
 
-`stdstill.anm` zeigt David mit beiden Händen vor dem Körper und eng stehenden Knien (`m3b-david-stdstill`); vermutlich hält er dort das Schwert, das als eigenes Modell (`chars/daveswrd`) an einem Handknoten hängt (Knoten 39 bis 41 tragen keine Netze und hängen an den Händen). Das Anhängen von Waffen ist offen.
+| | vorher | jetzt |
+|---|---|---|
+| David | -4 und +11, also gekreuzt (-15) | +26 und -34, Abstand 60 |
+| Mittel über 35 Figuren mit 46 Knoten | -10 | +67 |
+
+Test `model_anim_feet_apart`: bei jeder dieser 35 Figuren stehen die Füße mindestens 20 auseinander, auf derselben Seite wie in der Ruhelage; mit der alten Umrechnung schlägt er fehl. Der tiefste Punkt von David (Test `animations`) liegt in `stdstill.anm` bei 3,6, in `walk.anm` zwischen 3,0 und 12,7, beim Rennen zwischen -13,1 und 32,5 (Flugphase). Er war mit der falschen Umrechnung fast gleich und taugt deshalb nicht als Beleg.
+
+Gegenprobe am Original: Im Übungskampf vor Davids Haus ([Video](https://www.youtube.com/watch?v=_j9ytNQxBio&t=714s)) stimmen Davids Kampfhaltung (`headchop.an2`, Bild 0, Kurzschwert) und der Schwung nach links Bild für Bild überein: Stellung der Füße, Lage der Klinge, abgewandter Kopf im Schwung.
+
+Die Namen `LFoot` und `RFoot` sind im Bild vertauscht, siehe "Maßstab und Lage" in `docs/module-szene.md`.
 
 ### Bildrate (belegt: 30 je Sekunde)
 
@@ -125,9 +134,10 @@ Im Bilderordner (`screenshots` in `.local/machine.json`), alle vom Entwicklungsr
 | `tmp-qmode1.png` bis `tmp-qmode5.png` | `stdstill.anm` mit weiteren Achsenvarianten (Vergleich) |
 | `m3-quat-vergleich-walk-roh.png`, `m3-quat-vergleich-run-ohne-kehrwert.png` | Gehen und Rennen mit falscher Achsenwahl |
 | `m3-david-anim-*.png`, `m3-apocalyp-apocwalk-lagen-aus-anm.png` | richtige Drehungen, aber noch absolute Lagen aus der ANM |
-| `m3b-david-stdstill.png`, `m3b-david-walk-seite.png`, `m3b-david-run.png`, `m3b-david-revslice.png` | Endstand: David mit `stdstill.anm`, `walk.anm`, `run.anm`, `revslice.an2` |
+| `m3b-david-stdstill.png`, `m3b-david-walk-seite.png`, `m3b-david-run.png`, `m3b-david-revslice.png` | Stand vor SIL-6205, Drehungen noch falsch: David mit `stdstill.anm`, `walk.anm`, `run.anm`, `revslice.an2` |
 | `m3b-apocalyp-ruhelage.png`, `m3b-apocalyp-apocwalk.png` | Dämon in Ruhelage und mit `apocwalk.anm` (Kopffeld 0 = 4) |
 | `m3b-beth-bethwalk.png` | Beth mit `bethwalk.anm` |
+| `SIL-6205/*-before.png`, `SIL-6205/*-after.png` | David, ein Grunt und Sekune, stehend und gehend, vor und nach der Korrektur; `2-david-fighting-stance-original.png` das Original |
 
 ## Offen
 
@@ -136,6 +146,5 @@ Im Bilderordner (`screenshots` in `.local/machine.json`), alle vom Entwicklungsr
 - Bildrate, Übergänge zwischen Animationen, Nutzung der Fortbewegung in Knoten 0.
 - Achsen ungleichmäßiger Größenspuren; die 4 ANM in `chars/pig`; S3D.
 - Flags 0x01, 0x04, 0x10 und 0x00 der Flächen; 3.939 Farbindizes außerhalb der Materialspalte; Zusatz hinter den Flächen (Zerlegung nicht konvexer Flächen?).
-- Waffen und Schilde an Handknoten (`daveswrd.chr`, `daveshld.chr`).
 - Kamera und Maßstab im Raum (PAK-Abschnitt 5), Verdeckung durch den Hintergrund: Meilenstein 3, zweiter Teil.
 - Lauf auf dem XP-Testrechner (zurzeit in der Werkstatt).

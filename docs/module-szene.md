@@ -22,7 +22,7 @@ a.model = &model;                             // CHR
 a.pose = model_anim_pose(model, sample_animation(anim, model.nodes.size(), frame));
 a.position = {x, y, z};                       // Fußpunkt in Raumkoordinaten (y aus floor_height_at)
 a.yaw_deg = 90;                               // 0 = Blick nach +z des Raums, 90 = nach +x
-a.attachments.push_back({&sword, 39, Mat4()});// Modell am Knoten 39 (Davids rechte Hand)
+a.attachments.push_back({&sword, 19, Mat4()});// Modell am Knoten 19 (Davids rechte Hand)
 SceneStats st = scene.draw(screen, scroll_x, scroll_y, {a});
 ```
 
@@ -45,7 +45,7 @@ Belegt:
 
 Am Bild (Maßstab 1, David 231 Einheiten): David ist je nach Raum und Tiefe 8 bis 102 Pixel hoch (Test `scene_rooms`, Bilder). In chains/moss steht er vor einer Rundbogentür, die etwa anderthalbmal so hoch ist wie er, hinter einem Tisch, der ihm bis zur Brust reicht (der Tisch steht näher an der Kamera), und neben Blumentöpfen; in atro/atro10 steht er im blauen Kreis auf dem Boden, dessen Durchmesser gut seiner Größe entspricht; in gno/boilarea passt er zu Treppe, Kisten und Bodenplatten. Die Füße stehen in allen Bildern auf dem Boden, keine Figur schwebt oder sinkt ein. Größe und Lage halte ich damit für richtig; eine Gegenprobe gegen ein Bild des Originals fehlt.
 
-Vermutet (abgeleitet): Die Figur wird beim Einsetzen in den Raum an der x-Achse gespiegelt (`actor_to_world`: Verschiebung x Drehung um y x Spiegelung x). Begründung: Die CHR stehen gegenüber den Quellnetzen aus 3D Studio in einer echten Drehung (Fuß `LFoot` bei x = +12 in `.as` und CHR, `docs/module-figuren.md`), die Raumkoordinaten dagegen sind gegenüber dem gerenderten Bild gespiegelt (Abschnitt 5). Ohne Spiegelung erschiene jede Figur seitenverkehrt, David hielte das Schwert links. Mit ihr liegt die rechte Hand (Knoten 22 bei x = -30, an ihr Knoten 39) im Bild dort, wo eine rechte Hand liegen muss (am Bild: David von vorn, Schwert im Bild links, `szene-palace-s_throne-zoom`). Welche Achse gespiegelt wird, ist gleichwertig bis auf die Zählung der Blickrichtung.
+Belegt am Original: Die Figur wird nur gedreht und verschoben, nicht gespiegelt (`actor_to_world`). Die Raumkoordinaten sind im Bild linkshändig (Abschnitt 5), die CHR sind es auch: Eine Figur mit Blick nach +z hat im Bild ihre rechte Hand bei +x, obwohl der Fuß dort `LFoot` heißt (die Namen stammen aus 3D Studio). Bis SIL-6205 wurde an der x-Achse gespiegelt, begründet nur mit diesem Namen. Gegenprobe: Davids Schwung nach links, Bild für Bild neben dem Original (Video in `docs/module-figuren.md`), mit und ohne Spiegelung und mit dem Schwert an beiden Händen. Nur ohne Spiegelung und mit dem Schwert an Knoten 19 passt er. Dazu passt der Weg von Knoten 0: `DodgeR` geht nach +x, `DodgeL` nach -x. Test `combat_swing_side`.
 
 Offen: Bezug der Blickrichtung zu den Skripten. `create_char` nennt eine Richtung in Grad (silver-sct: `face_direction_radius_counter_clockwise`, in boilarea 90 und 340), Nullrichtung und Drehsinn sind nicht abgeglichen. Hier gilt: 0 = Blick nach +z des Raums, 90 = nach +x.
 
@@ -100,9 +100,9 @@ Nicht belegbar. In den Raumdaten ist keine Lichtquelle erkannt: Abschnitt 5 enth
 
 Belegt an der Datei: `chars/daveswrd/daveswrd.chr` hat 4 Netze und 2 Knoten (beide in der Ruhelage im Ursprung), Hülle x -4 bis 4, y -32 bis 32, z -64 bis 176: die Klinge zeigt nach +z, der Griff liegt bei z < 0, die Parierstange quer in y. `chars/targshld/targshld.chr` ist eine flache Scheibe bei x = -10 (64 x 64 in y und z). Ein `daveshld` gibt es nicht.
 
-David hat drei Knoten ohne Netze an den Händen (`docs/module-figuren.md`): 39 und 40 an Knoten 22 (rechter Unterarm, x = -30; links ist +x nach `LFoot`), 41 an Knoten 18 (linker Unterarm). 39 liegt fast auf Knoten 23 (Hand), 40 dieselbe Höhe, 15,7 Einheiten weiter hinten.
+David hat drei Knoten ohne Netze an den Händen (`docs/module-figuren.md`): 41 an Knoten 18 (x = +30, im Bild der rechte Unterarm), 39 und 40 an Knoten 22 (x = -30, der linke). 41 liegt auf der Hand 19, 39 auf der Hand 23, 40 auf derselben Höhe, 15,7 Einheiten weiter hinten.
 
-Vermutet: Das Schwert hängt an Knoten 39 ohne weiteren Versatz (`SceneAttachment::offset` = Einheitsmatrix). Am Bild folgt es der Hand: in `revslice.an2` holt David aus, schlägt quer und führt die Klinge nach oben (`szene-david-revslice-schwert`); in `stdstill.anm` hält er es waagrecht nach vorn vor dem Körper. Ob das Original einen Versatz oder eine Drehung am Griff kennt, wozu Knoten 40 dient und ob Schilde an Knoten 41 hängen, ist offen; welche Waffe welche Figur trägt, steht vermutlich in den Skripten (`create_char`, Ausrüstung).
+Belegt an der Exe: `0x5119e0` hängt einen Gegenstand an den Knoten aus Wort 6 seines Eintrags in der `item_table`, die zweite Waffe an den aus Wort 7. Das sind 19 für Handwaffen, also die rechte Hand, und 23 für Bögen und Schilde. So machen es Helden (`GameItemsUi::decorate`) und alle anderen Kämpfer (`combat_attachments`), ohne weiteren Versatz (`SceneAttachment::offset` = Einheitsmatrix). Am Bild liegt das Kurzschwert damit in Davids Kampfhaltung wie im Original.
 
 ## Bilder
 
@@ -119,10 +119,10 @@ Im Bilderordner (`screenshots` in `.local/machine.json`), Entwicklungsrechner, 6
 
 ## Offen
 
-- Blickrichtung gegen die Gradzahlen der Skripte; Achse der Spiegelung gegen das Original.
+- Blickrichtung gegen die Gradzahlen der Skripte.
 - Versatz zwischen Abschnitt 3 und gerechneter Bodentiefe in einigen Räumen (palace/s_throne rund 300); Prüfung je Pixel oder je Figur im Original.
 - Schatten: Bedeutung der 8 Flecken, Größe und Stärke; Ringe unter gewählten Figuren.
 - Licht und Tönung der Figuren je Raum.
-- Waffen: Versatz am Griff, Knoten 40 und 41, Schilde, Zuordnung Figur zu Waffe.
+- Waffen: wozu Knoten 39 bis 41 dienen.
 - Bodenflächen unter Gegenständen; Laufnetz (Meilenstein 4).
 - Lauf auf dem XP-Testrechner (zurzeit in der Werkstatt).
