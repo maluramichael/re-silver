@@ -32,6 +32,7 @@
 #include "script/game_vars.h"
 #include "ui/hud.h"
 #include "ui/inventory.h"
+#include "ui/pie_menu.h"
 
 using namespace silver;
 using namespace silver::game;
@@ -1360,4 +1361,64 @@ SILVER_TEST(items_inventory_grey_scale) {
     check(InventoryWindow::grey_index(645, 765) == 13 && InventoryWindow::grey_index(645, 645) == 15,
           "dunkle Raumpalette: dasselbe Grau wird heller");
     check(InventoryWindow::grey_index(765, 645) == 15, "heller als die Raumpalette bleibt 15");
+}
+
+// Sounds of the inventory (exe 0x4f4810, 0x4eaa30): open, each new item once, close.
+SILVER_TEST_DATA(items_inventory_sounds) {
+    using ui::MenuSound;
+    const GameData data(game_dir);
+    const ui::UiAssets assets(data);
+    ui::PartyView party;
+    party.heroes.resize(1);
+    party.map = true;
+    party.inventory.resize(2);
+    party.inventory[0].column = 0, party.inventory[1].column = 5;
+    const auto cells = ui::InventoryWindow::layout(party.inventory);
+
+    ui::PieMenu pie(assets);
+    pie.open(300, 200);
+    pie.enter(ui::PieCategory::Backpack);
+    int dx = 0, dy = 0;
+    ui::PieMenu::slot_offset(int(ui::BackpackEntry::Inventory), ui::PieMenu::kSlotRadius, &dx, &dy);
+    ui::UiInput on_inventory;
+    on_inventory.mouse_x = 300 + dx, on_inventory.mouse_y = 200 + dy, on_inventory.left_pressed = true;
+    const ui::PieAction opened = pie.update(on_inventory, party);
+    check(opened.kind == ui::PieAction::OpenInventory && opened.sound == MenuSound::None,
+          "the ring menu leaves the sound of opening to the inventory");
+
+    ui::InventoryWindow window(assets);
+    std::vector<MenuSound> heard{ui::InventoryWindow::kOpenSound};
+    enum class Click { None, Left, Right };
+    const auto update = [&](int x, int y, Click button = Click::None) {
+        ui::UiInput in;
+        in.mouse_x = x, in.mouse_y = y, in.left_pressed = button == Click::Left,
+        in.right_pressed = button == Click::Right;
+        const ui::InventoryAction a = window.update(in, party);
+        if (a.sound != MenuSound::None) heard.push_back(a.sound);
+        return a.kind;
+    };
+    update(cells[0].x, cells[0].y);
+    update(cells[0].x + 2, cells[0].y + 2);  // inside the same item
+    update(cells[1].x, cells[1].y);
+    update(cells[1].x, cells[1].y);
+    update(cells[1].x, cells[1].y, Click::Right);
+    check(heard == std::vector<MenuSound>{MenuSound::Open, MenuSound::Move, MenuSound::Move, MenuSound::Back},
+          "open, two items, close: 0x60, 0x62, 0x62, 0x61");
+
+    heard.clear();
+    update(320, 400);  // between the items
+    check(heard.empty(), "no item, no sound");
+    update(cells[1].x, cells[1].y);
+    check(heard == std::vector<MenuSound>{MenuSound::Move}, "back on the item after leaving it: sounds again");
+
+    heard.clear();
+    check(update(100, 40, Click::Left) == ui::InventoryAction::CycleHero && heard.empty(), "a single hero: silent");
+    party.heroes.resize(2);
+    update(100, 40, Click::Left);
+    check(heard == std::vector<MenuSound>{MenuSound::Open}, "next hero: 0x60");
+
+    heard.clear();
+    update(565, 23);
+    update(565, 23, Click::Left);
+    check(heard == std::vector<MenuSound>{MenuSound::Move, MenuSound::Back}, "map: 0x62 on it, 0x61 when it opens");
 }

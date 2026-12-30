@@ -130,10 +130,11 @@ Belegt (Adressen der Exe):
 - Unter der Maus: Ring `c_items` 4, oben bei (94, 68) der Name und bei (94, 78) Stufe, Verteidigung oder Heilung (`0x4f3be0`).
 - Schrift `smalfont` mit fester Schrittweite 6 (`0x4d7e80`), nur Großbuchstaben; zentrierte Texte ein Wort je Zeile im Abstand 7 (`0x504cf0`). Texte aus `global.eng`.
 - Klick auf den Wertekasten wechselt den Helden (Zeiger `mouse` 14), Klick auf die Karte öffnet sie (Zeiger 22), rechte Taste und Escape schließen. Gegenstände selbst reagieren im Original nur auf das Überfahren.
+- Töne aus Satz 0 (`0x502cb0`): 0x60 beim Öffnen und beim Heldenwechsel (nur mit mehr als einem Helden), 0x61 beim Schließen, auch wenn die Karte aufgeht (alle `0x4f4810`). 0x62, sobald die Maus einen anderen Gegenstand oder die Karte erreicht: einmal je Ziel und ohne Pause, erneut erst nach dem Verlassen (`0x4eaa30`, aufgerufen aus `0x4f23b0` und `0x4f2980`). Der Klick im Kreismenü auf das Inventar ist selbst stumm (`0x4f4d90`). Engine: `ui::MenuSound`, Test `items_inventory_sounds`.
 
 Eigene Regeln: Linksklick auf einen Gegenstand benutzt ihn, Ziehen auf ein Porträt (erscheint beim Ziehen oben links) gibt ihn ab, Loslassen sonst oberhalb der Spalten legt ihn vor dem Helden ab. Pfeile und Brandpfeile erscheinen ab einem Stück (das Original merkt sich, ob die Gruppe sie je hatte). Großes Porträt je Held aus `bigports` nach Ansicht (vermutet: Cagen 5, Chiaro 41, David 1, Vivienne 45, Jug 2, Sekune 11).
 
-Nicht nachgebaut: Schaden der Nahkampfwaffen in der Infozeile (`0x496410`), die Zusatzzeichnung über einer Kugel unter der Maus (`c_items` 12), die Töne beim Öffnen, Schließen und Überfahren (0x60 bis 0x62), die Sperre der Karte mit grauem Zeiger, wenn Reisen gerade nicht geht.
+Nicht nachgebaut: Schaden der Nahkampfwaffen in der Infozeile (`0x496410`), die Zusatzzeichnung über einer Kugel unter der Maus (`c_items` 12), die Sperre der Karte mit grauem Zeiger, wenn Reisen gerade nicht geht.
 
 ## Dialoge (`ui/dialog_box`)
 

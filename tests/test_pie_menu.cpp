@@ -87,7 +87,7 @@ SILVER_TEST_DATA(ui_pie_menu_food_only) {
         party.food_only = true;
         const PieAction a = click(i);
         check((pie.level() != PieMenu::Level::Root) == allowed &&
-                  a.sound == (allowed ? PieSound::Open : PieSound::Refused),
+                  a.sound == (allowed ? MenuSound::Open : MenuSound::Refused),
               "root " + std::to_string(i) + ": opens only food and backpack");
     }
     for (const BackpackEntry e : {BackpackEntry::Inventory, BackpackEntry::Potions, BackpackEntry::Keys}) {
@@ -98,7 +98,7 @@ SILVER_TEST_DATA(ui_pie_menu_food_only) {
         party.food_only = true;
         const PieAction a = click(int(e));
         check((a.kind == PieAction::OpenInventory) == allowed && pie.level() == PieMenu::Level::Backpack &&
-                  (a.sound == PieSound::Refused) != allowed,
+                  (a.sound == MenuSound::Refused) != allowed,
               "backpack " + std::to_string(int(e)) + ": only the inventory opens");
     }
 }
@@ -144,7 +144,7 @@ SILVER_TEST_DATA(ui_pie_menu) {
     pie.open(300, 200);
     pie.enter(PieCategory::HandWeapons);
     PieAction a = pie.update(input(300, 140, Pressed::Left), party);
-    check(a.kind == PieAction::None && a.sound == PieSound::Refused, "empty slot: nothing happens");
+    check(a.kind == PieAction::None && a.sound == MenuSound::Refused, "empty slot: nothing happens");
     a = pie.update(input(258, 242, Pressed::Left), party);
     check(a.kind == PieAction::Use && a.item_id == 7 && pie.hovered(party) != nullptr, "item in slot 5 is used");
     party.items[size_t(PieCategory::HandWeapons)][0].available = false;

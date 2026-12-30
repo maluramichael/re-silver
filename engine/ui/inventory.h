@@ -1,6 +1,7 @@
 #pragma once
 #include <vector>
 
+#include "ui/menu_sound.h"
 #include "ui/ui_assets.h"
 #include "ui/ui_input.h"
 #include "ui/ui_state.h"
@@ -14,6 +15,7 @@ namespace silver::ui {
 struct InventoryAction {
     enum Kind { None, Close, CycleHero, OpenMap };
     Kind kind = None;
+    MenuSound sound = MenuSound::None;
 };
 
 // Inventarfenster wie im Original (Handbuch S. 12, Exe 0x4f4810; docs/module-oberflaeche.md): die Szene dahinter in
@@ -38,6 +40,8 @@ public:
     // Index des Gegenstands unter der Maus (-1 keiner).
     int item_at(int x, int y, const PartyView& party) const;
 
+    // Sound of opening (0x4f4810).
+    static constexpr MenuSound kOpenSound = MenuSound::Open;
     InventoryAction update(const UiInput& in, const PartyView& party);
     // white: Summe r+g+b der hellsten Farbe der Raumpalette (danach entfärbt das Original, 0x49e760).
     void draw(Surface& s, const PartyView& party, int white = 765) const;
@@ -46,9 +50,13 @@ public:
     int cursor_kind() const { return cursor_; }  // Bild in mouse.spr
 
 private:
+    // Sound when the mouse reaches another item or the map (0x4eaa30): once per target, without a pause.
+    MenuSound hover_sound(const PartyView& party);
+
     const UiAssets& assets_;
     int hover_ = -1;
     bool hover_map_ = false;
+    int sounded_ = 0;  // target that already had its sound: place of the item or kMapTarget, 0 none
     int cursor_ = 0;
 };
 

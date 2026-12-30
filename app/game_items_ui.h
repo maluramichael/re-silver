@@ -79,7 +79,7 @@ private:
     int current_hero(const game::GameSession& g) const;
     int32_t hero_handle(const game::GameSession& g, int index) const;
     void log_room(const game::GameSession& g);
-    static void play(game::GameSession& g, ui::PieSound sound);
+    static void play(game::GameSession& g, ui::MenuSound sound);
     void submit(game::GameSession& g, const game::Command& c) const;
     bool order(game::GameSession& g, int32_t hero, const game::Command& c);
     // true: a merchant answer owns the input of this frame.

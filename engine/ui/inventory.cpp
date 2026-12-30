@@ -26,8 +26,9 @@ constexpr int kRingFrame = 4, kArrowFrame = 0, kGoldFrame = 2, kFireFrame = 9, k
 constexpr int kTimesFrame = 1;    // smalfont: Malzeichen
 // Mauszeiger in mouse.spr (0x4f4810): Heldenwechsel über den Werten, Hand über der Karte.
 constexpr int kSwapCursor = 14, kHandCursor = 22;
-constexpr int kLineColor = 15;  // heller Grauton von fixed.pal (Farbargument 0x0f0f0f0f der Rahmen)
-constexpr int kCorner = 6;      // Eckenradius, nach dem Bild des Originals geschätzt
+constexpr int kMapTarget = 0x17;  // 0x4f2980, an item has y << 16 | x (0x4f23b0)
+constexpr int kLineColor = 15;    // heller Grauton von fixed.pal (Farbargument 0x0f0f0f0f der Rahmen)
+constexpr int kCorner = 6;        // Eckenradius, nach dem Bild des Originals geschätzt
 
 // Porträt in bigports.spr je c_ports-Bild (nach Ansicht, dieselben Gesichter; vermutet).
 constexpr int kBigPortraits[] = {5, 41, 1, 45, 2, 11};
@@ -94,16 +95,28 @@ int InventoryWindow::item_at(int x, int y, const PartyView& party) const {
     return -1;
 }
 
+MenuSound InventoryWindow::hover_sound(const PartyView& party) {
+    int target = hover_map_ ? kMapTarget : 0;
+    if (hover_ >= 0) {
+        const Cell c = layout(party.inventory)[size_t(hover_)];
+        target = c.y << 16 | c.x;
+    }
+    const bool reached = target != 0 && target != sounded_;
+    sounded_ = target;
+    return reached ? MenuSound::Move : MenuSound::None;
+}
+
 InventoryAction InventoryWindow::update(const UiInput& in, const PartyView& party) {
     hover_ = item_at(in.mouse_x, in.mouse_y, party);
     hover_map_ =
         party.map && hit_sprite(assets_.sprites("c_items"), kMapFrame, kMapX, kPurseTopY, in.mouse_x, in.mouse_y);
     const bool on_stats = kStatsFrame.contains(in.mouse_x, in.mouse_y);
     cursor_ = hover_map_ ? kHandCursor : on_stats ? kSwapCursor : int(MouseCursor::Arrow);
-    if (in.right_pressed || in.key(kKeyEscape)) return {InventoryAction::Close};
-    if (in.key(kKeyM) || (in.left_pressed && hover_map_)) return {InventoryAction::OpenMap};
-    if (in.key(kKeyTab) || (in.left_pressed && on_stats)) return {InventoryAction::CycleHero};
-    return {};
+    if (in.right_pressed || in.key(kKeyEscape)) return {InventoryAction::Close, MenuSound::Back};
+    if (in.key(kKeyM) || (in.left_pressed && hover_map_)) return {InventoryAction::OpenMap, MenuSound::Back};
+    if (in.key(kKeyTab) || (in.left_pressed && on_stats))
+        return {InventoryAction::CycleHero, party.heroes.size() > 1 ? MenuSound::Open : MenuSound::None};
+    return {InventoryAction::None, hover_sound(party)};
 }
 
 void InventoryWindow::draw(Surface& s, const PartyView& party, int white) const {

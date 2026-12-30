@@ -173,8 +173,8 @@ bool GameItemsUi::follow_dialog(const InputFrame& in, GameSession& g) {
     return g.dialog().phase() == DialogPhase::Trade;
 }
 
-void GameItemsUi::play(GameSession& g, ui::PieSound sound) {
-    if (sound != ui::PieSound::None) g.audio_sink().play_sound(0, 0, int32_t(sound), false, false, Vec3());
+void GameItemsUi::play(GameSession& g, ui::MenuSound sound) {
+    if (sound != ui::MenuSound::None) g.audio_sink().play_sound(0, 0, int32_t(sound), false, false, Vec3());
 }
 
 void GameItemsUi::submit(GameSession& g, const Command& c) const {
@@ -206,7 +206,7 @@ bool GameItemsUi::update_pie(const InputFrame& in, GameSession& g) {
     fill_item_view(g, items_, current_hero(g), pv);
     const ui::PieAction a = pie_.update(in.ui, pv);
     if (pie_.over_center()) cursor_ = ui::MouseCursor::Hero;
-    ui::PieSound sound = a.sound;
+    ui::MenuSound sound = a.sound;
     switch (a.kind) {
         case ui::PieAction::Close:
             pie_open_ = false;
@@ -217,6 +217,7 @@ bool GameItemsUi::update_pie(const InputFrame& in, GameSession& g) {
         case ui::PieAction::OpenInventory:
             pie_open_ = false;
             inventory_open_ = true;
+            sound = ui::InventoryWindow::kOpenSound;
             break;
         case ui::PieAction::Use: {
             const int32_t h = hero_handle(g, current_hero(g));
@@ -226,7 +227,7 @@ bool GameItemsUi::update_pie(const InputFrame& in, GameSession& g) {
             const Actor* who = g.actor(h);
             log_line("Kreismenü: %s benutzt %s: %s", who ? who->id.c_str() : "?", item_name(type).c_str(),
                      ok ? "ja" : "nichts geschieht");
-            if (!ok) sound = ui::PieSound::Refused;
+            if (!ok) sound = ui::MenuSound::Refused;
             if (ok && auto_close_) pie_open_ = false;
             break;
         }
@@ -285,6 +286,7 @@ bool GameItemsUi::update_inventory(const InputFrame& in, GameSession& g) {
     }
     const ui::InventoryAction a = inventory_.update(in.ui, pv);
     cursor_ = inventory_.cursor_kind();
+    play(g, a.sound);
     if (a.kind == ui::InventoryAction::OpenMap && !remote_) g.story().request_map();
     if (a.kind == ui::InventoryAction::Close || a.kind == ui::InventoryAction::OpenMap) inventory_open_ = false;
     if (a.kind == ui::InventoryAction::CycleHero) current_ = current_hero(g) + 1;
@@ -327,7 +329,7 @@ bool GameItemsUi::update_world(InputFrame& in, GameSession& g) {
         over_portrait = over_portrait || hud_.portrait_rect(i).contains(u.mouse_x, u.mouse_y);
     if (u.right_pressed && !in.ctrl && !over_portrait) {  // Handbuch S. 10: rechte Taste öffnet das Kreismenü
         move_pointer_ = pie_.open(u.mouse_x, u.mouse_y);
-        play(g, ui::PieSound::Open);
+        play(g, ui::MenuSound::Open);
         pie_open_ = true;
         current_ = g.primary();
         return true;

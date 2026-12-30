@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 
+#include "ui/menu_sound.h"
 #include "ui/ui_assets.h"
 #include "ui/ui_input.h"
 #include "ui/ui_state.h"
@@ -11,9 +12,6 @@ class Surface;
 
 namespace silver::ui {
 
-// Sounds of the menu, number in sound set 0 (sound/sfxdefs.sct), proven in the exe (calls of 0x502cb0).
-enum class PieSound : int { None = 0, Open = 0x60, Back = 0x61, Move = 0x62, Used = 0x63, Hero = 0x65, Refused = 0x66 };
-
 struct PieAction {
     enum Kind { None, Close, Use, OpenInventory, CycleHero };
     Kind kind = None;
@@ -21,7 +19,7 @@ struct PieAction {
     bool backpack = false;  // Use from the backpack (potions, keys, story items)
     BackpackEntry entry = BackpackEntry::Potions;
     int item_id = 0;  // ItemView::id
-    PieSound sound = PieSound::None;
+    MenuSound sound = MenuSound::None;
 };
 
 // Ring menu (manual p. 10 to 13), built like the original (exe GOG 1.23, input 0x4f4d90, drawing 0x4f2bd0, geometry

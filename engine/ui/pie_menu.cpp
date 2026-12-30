@@ -179,10 +179,10 @@ PieAction PieMenu::update(const UiInput& in, const PartyView& party) {
     const int at = slot_at(dx, dy);  // at the centre itself the last slot stays marked
     if (at >= 0 && at != highlight_) {
         highlight_ = at;
-        a.sound = PieSound::Move;
+        a.sound = MenuSound::Move;
     }
     if (in.right_pressed || in.key(kKeyEscape)) {
-        a.sound = PieSound::Back;
+        a.sound = MenuSound::Back;
         if (level_ == Level::Root || (in.right_pressed && dist2 > kCloseRadius * kCloseRadius))
             a.kind = PieAction::Close;
         else if (level_ == Level::Category && category_ == PieCategory::Backpack)
@@ -193,30 +193,32 @@ PieAction PieMenu::update(const UiInput& in, const PartyView& party) {
     }
     if (in.key(kKeyTab) || (in.left_pressed && over_center_)) {
         a.kind = PieAction::CycleHero;
-        a.sound = PieSound::Hero;
+        a.sound = MenuSound::Hero;
         return a;
     }
     if (!in.left_pressed) return a;
     const Slot s = slots(party)[size_t(highlight_)];
     if (s.locked) {
-        a.sound = PieSound::Refused;
+        a.sound = MenuSound::Refused;
     } else if (s.submenu) {
-        a.sound = PieSound::Open;
-        if (level_ == Level::Root)
+        a.sound = MenuSound::Open;
+        if (level_ == Level::Root) {
             enter(PieCategory(highlight_));
-        else if (highlight_ == int(BackpackEntry::Inventory))
+        } else if (highlight_ == int(BackpackEntry::Inventory)) {
             a.kind = PieAction::OpenInventory;
-        else
+            a.sound = MenuSound::None;  // the inventory plays its own (0x4f4810)
+        } else {
             enter_backpack(BackpackEntry(highlight_));
+        }
     } else if (s.item && s.item->available) {
         a.kind = PieAction::Use;
         a.category = category_;
         a.backpack = category_ == PieCategory::Backpack;
         a.entry = entry_;
         a.item_id = s.item->id;
-        a.sound = PieSound::Used;
+        a.sound = MenuSound::Used;
     } else {
-        a.sound = PieSound::Refused;
+        a.sound = MenuSound::Refused;
     }
     return a;
 }
