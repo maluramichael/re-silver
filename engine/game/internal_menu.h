@@ -113,6 +113,7 @@ public:
 private:
     re::menu::Hooks make_hooks();
     std::string label(std::string_view id) const;
+    void grey_saves();  // Load and Save as the context allows
     void open(const Settings& settings);
     void bind_key(const InputFrame& in);
     void navigate(const InputFrame& in);

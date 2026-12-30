@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "assets/image.h"
 #include "gfx/surface.h"
 #include "ui/sprite_set.h"
 
@@ -11,6 +12,7 @@ namespace {
 
 constexpr int kAlphaOpaque = 255;
 constexpr int kAlphaSteps = 256;
+constexpr std::uint32_t kDisabledRow = 0xFF606060;  // the colour Menu::draw (re/menu.h) gives a disabled row
 
 int channel(std::uint32_t argb, int shift) {
     return static_cast<int>((argb >> shift) & 0xff);
@@ -46,7 +48,13 @@ re::menu::Canvas make_menu_canvas(Surface& s, const UiAssets& assets, int scale)
         shade_rect(s, Rect{x, y, w, h}, argb & 0xffffffu, alpha);
     };
     c.text = [&s, &assets, &font](int x, int y, const std::string& text, std::uint32_t argb) {
-        font.draw(s, menu_palette_for(assets, argb), x, y, latin(assets.lang(), text));
+        if (argb != kDisabledRow) {
+            font.draw(s, menu_palette_for(assets, argb), x, y, latin(assets.lang(), text));
+            return;
+        }
+        Palette dim = assets.text_palette(TextColor::Grey);  // the game's font has no dark grey of its own
+        for (std::uint8_t& value : dim.rgb) value /= 2;
+        font.draw(s, dim, x, y, latin(assets.lang(), text));
     };
     return c;
 }

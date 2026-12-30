@@ -175,6 +175,7 @@ SILVER_TEST_DATA(menu_mouse_geometry) {
 // Texte in diesen beiden Zeilen (Farbe), in jeder der beiden mindestens eines, und sonst keines.
 SILVER_TEST_DATA(menu_mouse_pixels) {
     Rig rig(game_dir);
+    rig.ctx.load_ok = rig.ctx.save_ok = true;  // greyed rows of the tab Saves take no selection
     Surface base(kScreenW, kScreenH);
     base.clear(0);
     for (int tab = 0; tab < 5; ++tab) {

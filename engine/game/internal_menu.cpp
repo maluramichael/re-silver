@@ -85,6 +85,12 @@ void InternalMenu::set_teleporter(std::vector<TeleportArea> areas) {
     }
     menu_ = re::menu::Menu(std::move(entries), make_hooks());
     menu_.set_allowed(allowed_);
+    grey_saves();  // the new Menu has every row enabled
+}
+
+void InternalMenu::grey_saves() {
+    menu_.set_enabled("load_game", ctx_.load_ok);
+    menu_.set_enabled("save_game", ctx_.save_ok);
 }
 
 int InternalMenu::area() const {
@@ -115,9 +121,7 @@ std::string InternalMenu::label(std::string_view id) const {
         const std::string target = teleport_target();
         return target.substr(target.find('/') + 1);
     }
-    std::string text = menu_label(id);
-    if ((id == "load_game" && !ctx_.load_ok) || (id == "save_game" && !ctx_.save_ok)) text += " (not here)";
-    return text;
+    return menu_label(id);
 }
 
 void InternalMenu::set_assets(const ui::UiAssets& assets) {
@@ -229,7 +233,7 @@ InternalMenu::Action InternalMenu::take_action() {
         return a;
     }
     const bool ok = a == Action::LoadGame ? ctx_.load_ok : ctx_.save_ok;
-    if (!ok) return Action::None;  // die Zeile zeigt "(not here)"
+    if (!ok) return Action::None;
     menu_.close();
     return a;
 }
@@ -237,6 +241,7 @@ InternalMenu::Action InternalMenu::take_action() {
 InternalMenu::Result InternalMenu::update(const InputFrame& in, Settings& settings, const MenuContext& ctx) {
     Result r;
     ctx_ = ctx;
+    grey_saves();
     const bool was_open = menu_.is_open();
     const Settings before = settings;
     const bool bot = combat_bot(), pilot = autopilot();

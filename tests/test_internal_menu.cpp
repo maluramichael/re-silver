@@ -361,16 +361,18 @@ SILVER_TEST(menu_input_actions) {
     run.press(kF10);
     run.press_times(kKeyE, 4);  // Reiter Saves, erste Zeile "Load game"
     InternalMenu::Result r = run.press(ui::kKeyReturn);
-    check(run.open() && r.action == InternalMenu::Action::None, "Laden nicht erreichbar: nichts geschieht");
-    run.ctx.load_ok = true;
-    r = run.press(ui::kKeyReturn);
-    check(!run.open() && r.action == InternalMenu::Action::LoadGame && r.consumed,
-          "Laden erreichbar: Aktion Laden, das Menü schließt");
-    run.press(kF10);  // das Menü merkt sich Reiter und Zeile
+    check(run.open() && r.action == InternalMenu::Action::None, "beide Zeilen gesperrt: nichts geschieht");
     run.press(ui::kKeyDown);
     r = run.press(ui::kKeyReturn);
-    check(run.open() && r.action == InternalMenu::Action::None, "Speichern nicht erlaubt: nichts geschieht");
+    check(run.open() && r.action == InternalMenu::Action::None, "beide Zeilen gesperrt: auch nach Runter nichts");
+    run.ctx.load_ok = true;
+    run.press(ui::kKeyDown);  // "Save game" ist gesperrt und wird übersprungen
+    r = run.press(ui::kKeyReturn);
+    check(!run.open() && r.action == InternalMenu::Action::LoadGame && r.consumed,
+          "Runter überspringt die gesperrte Zeile: Aktion Laden, das Menü schließt");
     run.ctx.save_ok = true;
+    run.press(kF10);  // das Menü merkt sich Reiter und Zeile
+    run.press(ui::kKeyDown);
     r = run.press(ui::kKeyReturn);
     check(!run.open() && r.action == InternalMenu::Action::SaveGame, "Speichern erlaubt: Aktion Speichern");
 
