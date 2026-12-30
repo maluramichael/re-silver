@@ -74,7 +74,7 @@ Magic | Blue orbs of enemies | items_enemy_orbs
 Items | Item table and backpack | items_tables,items_equip,items_view
 Items | Eating and drinking | items_consume
 Items | Equipment in combat | items_combat_equipment
-Items | Merchants | items_actors_trade
+Items | Merchants | items_actors_trade, items_trade_cart
 Items | Locked chests | items_locked_chest
 Items | Story items at doors and in the scenery | items_story_at_doors_and_scenery
 Items | Ferry to Deadgate | items_ferry_to_deadgate
