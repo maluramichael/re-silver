@@ -112,13 +112,13 @@ SILVER_TEST(scene_projection_synthetic) {
     check(rastered && std::fabs(rx - 384) < 0.6f && std::fabs(ry - 208) < 0.6f,
           fmt("Rasterer zeichnet den Punkt bei %.2f,%.2f (erwartet 384,208)", rx, ry));
     // Figurenraum -> Welt: Fußpunkt (10,20,30), Blick 90 Grad: +z der Figur zeigt nach +x der Welt, +x der Figur
-    // (ihre linke Seite) wird gespiegelt nach +z.
+    // (im Bild ihre rechte Seite) nach -z.
     const Mat4 a2w = RoomScene::actor_to_world({10, 20, 30}, 90);
     const Vec3 fwd = a2w.transform({0, 0, 1}) - Vec3{10, 20, 30};
     const Vec3 side = a2w.transform({1, 0, 0}) - Vec3{10, 20, 30};
     const Vec3 up = a2w.transform({0, 1, 0}) - Vec3{10, 20, 30};
-    check(std::fabs(fwd.x - 1) < 1e-5f && std::fabs(side.z - 1) < 1e-5f && std::fabs(up.y - 1) < 1e-5f,
-          fmt("Figurenraum -> Welt bei 90 Grad: vorn %.2f %.2f %.2f, links z %.2f", fwd.x, fwd.y, fwd.z, side.z));
+    check(std::fabs(fwd.x - 1) < 1e-5f && std::fabs(side.z + 1) < 1e-5f && std::fabs(up.y - 1) < 1e-5f,
+          fmt("Figurenraum -> Welt bei 90 Grad: vorn %.2f %.2f %.2f, rechts z %.2f", fwd.x, fwd.y, fwd.z, side.z));
 }
 
 SILVER_TEST_DATA(scene_projection_room) {
@@ -351,7 +351,7 @@ SILVER_TEST_DATA(scene_rooms) {
     a.pose = model_anim_pose(david.model, sample_animation(anim, david.model.nodes.size(), 0));
     SceneAttachment at;
     at.model = &sword.model;
-    at.node = 39;
+    at.node = 19;
     a.attachments.push_back(at);
 
     Surface s(640, 480);

@@ -13,7 +13,7 @@ class Window;
 //   silver.exe -room gno/boilarea -actor chars/david/david.chr[:anim[:x,z[:grad[:waffe[@knoten]]]]] [-actor ...]
 // anim: Pfad unter silver/ oder nur Dateiname (dann im Ordner des CHR, sonst in chars/anims). Ohne Lage steht die
 // Figur in der Mitte der größten sichtbaren Bodenfläche (RoomScene::default_position); die Höhe kommt immer aus der
-// Bodenfläche unter (x, z). waffe: CHR, das am Knoten hängt (Vorgabe 39, Davids rechte Hand), z. B.
+// Bodenfläche unter (x, z). waffe: CHR, das am Knoten hängt (Vorgabe 19, Davids rechte Hand), z. B.
 // chars/daveswrd/daveswrd.chr. Ohne -scroll wird der Ausschnitt auf die erste Figur gelegt. Pfeile scrollen, Tab
 // schaltet die Verdeckung durch den Hintergrund aus und an (Vergleich).
 class RoomSceneView {

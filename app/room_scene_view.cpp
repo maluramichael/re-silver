@@ -139,7 +139,7 @@ RoomSceneView::RoomSceneView(const GameData& gd, const std::string& room, const 
             const std::vector<std::string> w = split(f[4], '@');
             SceneAttachment at;
             at.model = st.load_model(gd, w[0]);
-            at.node = w.size() > 1 ? std::atoi(w[1].c_str()) : 39;
+            at.node = w.size() > 1 ? std::atoi(w[1].c_str()) : 19;
             slot.actor.attachments.push_back(at);
         }
         st.slots.push_back(std::move(slot));

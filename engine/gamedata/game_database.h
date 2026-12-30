@@ -256,8 +256,8 @@ struct ItemInfo {
                              // Ziele prüfen genau diese Bits (rules::element_damage)
     int hands = 0;           // Wort 5: 2 bei Kugeln, Bögen und Doppelschwertern, 3 bei Handwaffen (vermutet:
                              // 2 = beidhändig, Handbuch S. 11: Kugeln und Fernwaffen brauchen zwei Hände)
-    int hand_node = 0;       // Wort 6 (19 Waffen, 23 Bögen und Schilde, 40 Tränke; vermutet Knoten zum Anhängen)
-    int second_node = 0;     // Wort 7 (23 nur bei den Doppelschwertern)
+    int hand_node = 0;       // Wort 6 (19 Waffen, 23 Bögen und Schilde, 40 Tränke), Knoten zum Anhängen (0x5119e0)
+    int second_node = 0;     // Wort 7 (23 nur bei den Doppelschwertern): Knoten der Zweitwaffe
     std::string model_name;  // Wort 8 ("shrtswrd")
     std::string model;       // chars/items/<name>.chr oder chars/<name>/<name>.chr, leer wenn keine Datei
     std::string key;         // Wort 9, Schlüssel in global.eng ("S_SWORD"), leer wenn keiner

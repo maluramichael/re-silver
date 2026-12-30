@@ -88,9 +88,8 @@ public:
     // Raum -> Kameraraum des Rasterers. Bildpunkt = (Mitte x + f * x / z, Mitte y - f * y / z) mit f =
     // projection().focal_px; das ist dieselbe Abbildung wie CameraProjection::project (gespiegelt in x).
     Mat4 world_to_camera() const;
-    // Figurenraum -> Raum: Spiegelung der x-Achse, Drehung um y, Verschiebung zum Fußpunkt. Die Spiegelung gleicht
-    // aus, dass die Raumkoordinaten gegenüber dem gerenderten Bild gespiegelt sind (Abschnitt 5), die CHR aber nicht
-    // (vermutet, abgeleitet; docs/module-szene.md).
+    // Figure -> room: turn around y, then move to the foot point. Both are left-handed on screen: a figure that looks
+    // along +z has its right hand at +x, although the node there is called LFoot (docs/module-szene.md).
     static Mat4 actor_to_world(Vec3 position, float yaw_deg);
 
     // Weltpunkt -> Hintergrundpixel (ohne Scroll) und Kameratiefe. false hinter der Kamera.

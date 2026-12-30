@@ -112,7 +112,7 @@ Mat4 RoomScene::world_to_camera() const {
 }
 
 Mat4 RoomScene::actor_to_world(Vec3 position, float yaw_deg) {
-    return Mat4::translation(position) * Mat4::rotation_y(yaw_deg * kPi / 180.0f) * Mat4::scale({-1, 1, 1});
+    return Mat4::translation(position) * Mat4::rotation_y(yaw_deg * kPi / 180.0f);
 }
 
 bool RoomScene::project(Vec3 world, float& px, float& py, float& depth) const {

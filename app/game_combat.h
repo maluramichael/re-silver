@@ -10,6 +10,7 @@
 namespace silver {
 
 class Surface;
+struct ItemInfo;
 struct Model;
 
 namespace game {
@@ -21,7 +22,11 @@ struct Actor;
 // Kampf in der Ansicht -game (docs/module-kampf.md): Waffe und Schild an der Figur, Lebensbalken über Gegnern im
 // Kampf, Rückrufe für Heldentod und Tod der Gruppe, Zusammenfassung für das Log, Autopilot.
 
-// Waffe an Knoten 39, Schild an Knoten 41 (docs/module-szene.md: vermutet), nur wenn das Skelett so viele Knoten hat.
+// Node of a figure that carries an item: word 6 of the item table, 19 (right hand) for weapons, 23 (left hand) for bows
+// and shields (docs/module-gegenstaende.md).
+int attach_node(const ItemInfo* item, size_t node_count);
+
+// Weapon and shield of a fighter, only for figures with the human skeleton.
 void combat_attachments(const game::GameSession& g, const game::Actor& a, size_t node_count,
                         const std::function<const Model*(const std::string&)>& load, std::vector<SceneAttachment>& out);
 

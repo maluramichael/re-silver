@@ -385,15 +385,15 @@ SILVER_TEST_DATA(animations) {
     std::vector<AnimSample> smp = sample_animation(s, 46, 14);
     check(smp[2].has_scale && std::fabs(smp[2].scale[0] - 1.1f) < 1e-3f && std::fabs(smp[3].scale[0] - 0.9f) < 1e-3f,
           "stdstill.anm Bild 14: Knoten 2 auf 1,1, Knoten 3 auf 0,9 skaliert");
-    // Achsenwechsel der Drehung: Datei (x, y, z, w) -> Engine (-x, -z, y, w), am ersten Schlüssel von Knoten 2.
+    // Achsenwechsel der Drehung: Datei (x, y, z, w) -> Engine (-x, z, -y, w), am ersten Schlüssel von Knoten 2.
     const AnimRotTrack* chest = nullptr;
     for (const AnimRotTrack& t : s.rotations)
         if (t.node == 2) chest = &t;
     std::vector<AnimSample> s0 = sample_animation(s, 46, float(chest ? chest->keys.front().frame : 0));
     const float* fq = chest ? chest->keys.front().q : s0[2].rot;
-    check(chest && std::fabs(s0[2].rot[0] + fq[0]) < 1e-5f && std::fabs(s0[2].rot[1] + fq[2]) < 1e-5f &&
-              std::fabs(s0[2].rot[2] - fq[1]) < 1e-5f && std::fabs(s0[2].rot[3] - fq[3]) < 1e-5f,
-          "Drehung in Engine-Achsen = (-x, -z, y, w) der Datei");
+    check(chest && std::fabs(s0[2].rot[0] + fq[0]) < 1e-5f && std::fabs(s0[2].rot[1] - fq[2]) < 1e-5f &&
+              std::fabs(s0[2].rot[2] + fq[1]) < 1e-5f && std::fabs(s0[2].rot[3] - fq[3]) < 1e-5f,
+          "Drehung in Engine-Achsen = (-x, z, -y, w) der Datei");
 
     // David mit seinen Animationen: der tiefste Punkt bleibt nahe dem Boden (y = 0 in der Ruhelage).
     std::vector<uint8_t> cf = read_file(data.path("chars/david/david.chr"));
@@ -413,4 +413,29 @@ SILVER_TEST_DATA(animations) {
         if (std::string(name).find("run") == std::string::npos)
             check(lo_min > -15 && lo_max < 15, std::string(name) + ": Füße bleiben in jedem Bild nahe y = 0");
     }
+}
+
+// Every human figure (46 nodes) stands with its feet apart: LFoot (node 31) at +x, RFoot (node 34) at -x, as in
+// the rest pose. With the rotations mirrored (before SIL-6205) the feet of most figures crossed.
+SILVER_TEST_DATA(model_anim_feet_apart) {
+    GameData data(game_dir);
+    int figures = 0;
+    float sum = 0;
+    std::string crossed;
+    for (const std::string& f : data.find("anm")) {
+        const std::string name = rel(data, f), figure = name.substr(0, name.find('/'));
+        const std::string chr = data.path("chars/" + figure + "/" + figure + ".chr");
+        if (name != figure + "/stdstill.anm" || !file_exists(chr)) continue;
+        const std::vector<uint8_t> model_file = read_file(chr), anim_file = read_file(f);
+        const Model m = parse_model(view(model_file));
+        if (m.nodes.size() != 46) continue;
+        const Pose pose = model_anim_pose(m, sample_animation(parse_animation(view(anim_file)), m.nodes.size(), 0));
+        const float width = pose[31].m[3] - pose[34].m[3];
+        std::printf("     %-12s LFoot %.0f, RFoot %.0f\n", figure.c_str(), pose[31].m[3], pose[34].m[3]);
+        ++figures;
+        sum += width;
+        if (width < 20) crossed += " " + figure;
+    }
+    std::printf("     %d figures, mean stance %.0f\n", figures, figures ? sum / float(figures) : 0.0f);
+    check(figures > 0 && crossed.empty(), "LFoot beside RFoot as in the rest pose, crossed or together:" + crossed);
 }

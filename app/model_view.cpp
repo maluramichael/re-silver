@@ -100,9 +100,8 @@ void ModelView::draw(Surface& s) {
     // Kamera auf der +z-Seite der Figur, Blick nach -z (die Figur schaut nach +z: walk.anm bewegt Knoten 0
     // nach +z). Kameraraum: x rechts, y oben, z = Abstand.
     const float dist = focal * st.size / (0.8f * s.height()) + st.size * 0.5f;
-    Mat4 flip;
-    flip.m[10] = -1;
-    const Mat4 to_camera = Mat4::translation({0, 0, dist}) * flip * Mat4::rotation_x(st.pitch) *
+    // Eine halbe Drehung, keine Spiegelung: von vorn liegt die Schwerthand (+x) im Bild links wie im Raum.
+    const Mat4 to_camera = Mat4::translation({0, 0, dist}) * Mat4::scale({-1, 1, -1}) * Mat4::rotation_x(st.pitch) *
                            Mat4::rotation_y(st.yaw) * Mat4::translation(st.center * -1.0f);
     ModelDrawStats stats = draw_model(r, st.model, pose, to_camera, st.palette);
     if (!st.logged) {

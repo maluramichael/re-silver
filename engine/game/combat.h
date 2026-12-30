@@ -120,7 +120,7 @@ struct Fighter {
     uint32_t turn = 0;                  // place in the attack round of its target (combat_round.cpp), 0: not in it
     Circling circling;                  // waits around the target for a place in the round (combat_circle.cpp)
     float reach = 0;                    // Reichweite des laufenden Angriffs (Mitte Angreifer bis Rand des Ziels)
-    float arc_min = -50, arc_max = 50;  // Winkelbereich relativ zur Blickrichtung, + = links (+x bei Blick +z)
+    float arc_min = -50, arc_max = 50;  // Winkelbereich relativ zur Blickrichtung, + = rechts (+x bei Blick +z)
     int32_t victim = 0;                 // gezieltes Opfer (Fernkampf)
     bool has_aim = false;               // Fernkampf auf einen Punkt (Klickfläche) statt auf eine Figur
     Vec3 aim;
@@ -249,7 +249,7 @@ public:
     int32_t nearest_hostile(int32_t from, float max_dist, float cone_deg, bool active_only = false) const;
     // Reichweite eines Nahkampfangriffs mit der Waffe der Figur (ohne Rand des Ziels).
     float melee_reach(int32_t handle) const;
-    // Gegenstand in der Hand (für die Darstellung: Modell aus ItemInfo::model, Knoten 39, docs/module-szene.md).
+    // Gegenstand in der Hand (für die Darstellung: Modell aus ItemInfo::model, Knoten aus hand_node).
     const ItemInfo* weapon_item(int32_t handle) const;
     const ItemInfo* shield_item(int32_t handle) const;
     // Hat die Figur eine Ausweichanimation? Ohne sie tut der Befehl "Ausweichen" nichts (start_dodge).

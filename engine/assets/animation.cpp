@@ -189,14 +189,11 @@ std::vector<AnimSample> sample_animation(const Animation& anim, size_t node_coun
         s.has_rot = true;
         float q[4];
         slerp(tr.keys[i0].q, tr.keys[i1].q, t, q);
-        // Die Quaternionen stehen in den Achsen von 3D Studio (z oben, Figur schaut nach -y; so liegen die
-        // Quellnetze in chars/anims/shapes/*.as) und als Gegendrehung. Die Lagen in ANM und CHR stehen schon in
-        // den Achsen der Engine (y oben, Figur schaut nach +z): (x, y, z) -> (x, z, -y). Gedreht wird also mit
-        // dem Kehrwert von (x, z, -y, w) = (-x, -z, y, w). Belegt am Bild (Lauf, Gehen, Stehen,
-        // docs/module-figuren.md).
+        // Rotations are stored in other axes than positions, the original converts them in 0x4da150 of silver.exe
+        // (docs/module-figuren.md).
         s.rot[0] = -q[0];
-        s.rot[1] = -q[2];
-        s.rot[2] = q[1];
+        s.rot[1] = q[2];
+        s.rot[2] = -q[1];
         s.rot[3] = q[3];
     }
     return out;

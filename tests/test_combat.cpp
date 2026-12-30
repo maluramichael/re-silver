@@ -29,6 +29,7 @@
 #include "gamedata/script_refs.h"
 #include "gfx/model_draw.h"
 #include "gfx/surface.h"
+#include "scene/room_scene.h"
 #include "script/vm.h"
 #include "ui/hud.h"
 #include "ui/ui_assets.h"
@@ -809,7 +810,7 @@ SILVER_TEST_DATA(combat_hit_frame) {
             std::vector<AnimSample> smp = sample_animation(an, m.nodes.size(), frame);
             if (!smp.empty()) smp[0].pos[0] = smp[0].pos[2] = smp[0].pos_first[0] = smp[0].pos_first[2] = 0;
             Pose p = model_anim_pose(m, smp);
-            const Mat4& w = p[39];                                  // Schwertknoten (docs/module-szene.md)
+            const Mat4& w = p[19];                                  // Schwerthand (docs/module-szene.md)
             return std::sqrt(w.m[3] * w.m[3] + w.m[11] * w.m[11]);  // waagrechter Abstand von der Körperachse
         };
         const float r0 = reach(0), rh = reach(float(e.attack.hit_from));
@@ -819,6 +820,60 @@ SILVER_TEST_DATA(combat_hit_frame) {
     }
     check(total == 4 && ok == total,
           fmt("%.0f von %.0f Angriffen: Hand im Trefferbild weiter draußen als zu Beginn", ok, total));
+}
+
+// A left swing goes to the hero's left: on screen, where the blade sweeps past his front, and in the foe it hits.
+SILVER_TEST_DATA(combat_swing_side) {
+    GameData data(game_dir);
+    struct Swing {
+        int slot;
+        Command::Action action;
+        float side;  // -1 left, 1 right
+    };
+    for (const Swing& swing : {Swing{12, Command::Action::SwipeLeft, -1}, Swing{14, Command::Action::SwipeRight, 1}}) {
+        Arena a(data);
+        const CharacterInfo* david = a.cs->database()->character("david");
+        const std::vector<uint8_t> model_file = read_file(data.path(david->model));
+        const Model model = parse_model({model_file.data(), model_file.size()});
+        // The hero looks away from the camera, so his left is left on screen.
+        const CameraProjection& camera = a.s.room().projection;
+        const float yaw = std::atan2(camera.forward.x, camera.forward.z) * 180.0f / 3.14159265f;
+        const Mat4 to_world = RoomScene::actor_to_world(a.david().position, yaw);
+        for (const AnimEntry& e : david->anims.attack) {
+            if (e.group != 2 || e.slot != swing.slot) continue;
+            const std::vector<uint8_t> anim_file = read_file(data.path(e.file));
+            const Animation anim = parse_animation({anim_file.data(), anim_file.size()});
+            auto tip = [&](int frame) {  // blade tip in the axes of the figure, daveswrd.chr is 176 long
+                std::vector<AnimSample> samples = sample_animation(anim, model.nodes.size(), float(frame));
+                samples[0].pos[0] = samples[0].pos[2] = samples[0].pos_first[0] = samples[0].pos_first[2] = 0;
+                return model_anim_pose(model, samples)[19].transform({0, 0, 176});
+            };
+            int front = 2;
+            for (int f = 2; f + 2 <= int(anim.last_frame); ++f)
+                if (tip(f).z > tip(front).z) front = f;
+            auto screen_x = [&](const Vec3& p) {
+                float x = 0, y = 0, depth = 0;
+                camera.project(to_world.transform(p), x, y, depth);
+                return x;
+            };
+            const float middle = screen_x({0, 0, 0});
+            const float from = screen_x(tip(front - 2)) - middle, to = screen_x(tip(front + 2)) - middle;
+            check(from * swing.side < 0 && to * swing.side > 0,
+                  e.name + fmt(": blade passes the front in frame %.0f, on screen from %.0f to %.0f", front, from, to));
+        }
+        for (float side : {-1.0f, 1.0f}) {
+            Arena b(data);
+            b.cs->set_fixed_rolls(true);
+            const int32_t foe = b.spawn(180, 80 * side);
+            check(foe != 0, "foe placed");
+            if (!foe) continue;
+            const int hp = b.s.actor(foe)->hp;
+            b.s.submit(Command::act(swing.action, 0));
+            b.run(40);
+            check((b.s.actor(foe)->hp < hp) == (side == swing.side),
+                  fmt("swing to side %.0f, foe on side %.0f: only the same side is hit", swing.side, side));
+        }
+    }
 }
 
 namespace {

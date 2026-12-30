@@ -38,14 +38,14 @@ Rooms | Room variants | story_variants
 Rooms | World map | story_map,ui_map_locations
 Rooms | Doors with keys | items_key_opens_exit
 
-Figures | Figures with stand, walk and run | game_characters,game_walk
+Figures | Figures with stand, walk and run | game_characters,game_walk,model_anim_feet_apart
 Figures | Walking speed of the original (30 ticks) | game_speed_per_second
 Figures | Party and hero selection | game_party
 Figures | Shadows and figure colours | scene_shadow_sprite,scene_figure_colors
 Figures | Chests that stay closed until opened | items_chest_stays_closed_until_opened,items_stand_without_loop
 Figures | Items lying in the room | items_char_prefix_i_is_ground_item,items_ground_pickup
 
-Combat | Melee attacks and reach | combat_reach,combat_hit_frame
+Combat | Melee attacks and reach | combat_reach,combat_hit_frame,combat_swing_side
 Combat | Shield and dodge | combat_defense
 Combat | Death of fighters | combat_death
 Combat | Enemy behaviour | combat_enemy_ai,combat_data

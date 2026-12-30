@@ -68,7 +68,7 @@ rules::AttackKind kind_for_code(int32_t code) {
 }
 
 // Treffergeometrie je Angriff (eigene Regel, nach den Namen der Animationen und Handbuch S. 6, 7): Winkelbereich
-// relativ zur Blickrichtung (+ = links, +x bei Blick nach +z; David hat LFoot bei +x, docs/module-szene.md) und
+// relativ zur Blickrichtung (+ = rechts, +x bei Blick nach +z, docs/module-szene.md) und
 // Faktor auf die Reichweite. arc_min > arc_max heißt "außerhalb": Hieb nach hinten (Drehung um 180 Grad).
 void geometry_for_code(int32_t code, float& arc_min, float& arc_max, float& reach_mult) {
     reach_mult = 1.0f;
@@ -77,10 +77,10 @@ void geometry_for_code(int32_t code, float& arc_min, float& arc_max, float& reac
             arc_min = -30, arc_max = 30, reach_mult = 1.35f;
             break;  // Stoß, Schritt nach vorn
         case attack_code::kSwipeLeft:
-            arc_min = -30, arc_max = 110;
+            arc_min = -110, arc_max = 30;
             break;
         case attack_code::kSwipeRight:
-            arc_min = -110, arc_max = 30;
+            arc_min = -30, arc_max = 110;
             break;
         case attack_code::kTurnA:
         case attack_code::kTurnC:
@@ -644,16 +644,15 @@ int32_t CombatSystem::code_for_action(const Fighter& f, const Actor& a, int acti
         case Command::Action::SwipeRight:
             return attack_code::kSwipeRight;
         case Command::Action::Backslash: {
-            // Drehung zur Seite des Ziels: a gegen den Uhrzeigersinn (links), c im Uhrzeigersinn (vermutet nach den
-            // Namen wie Stan90a/Stan90c, docs/module-spieldaten.md).
+            // Turn towards the side of the target: a goes anticlockwise (blade right, front, left), c clockwise.
             Vec3 p;
             bool has = false;
             if (const Actor* t = target ? actor(target) : nullptr)
                 p = t->position, has = true;
             else if (has_point)
                 p = point, has = true;
-            const float rel = has ? wrap180(yaw_to(a.position, p, a.yaw) - a.yaw) : -1.0f;
-            return rel > 0 ? attack_code::kTurnA : attack_code::kTurnC;
+            const float rel = has ? wrap180(yaw_to(a.position, p, a.yaw) - a.yaw) : 1.0f;
+            return rel < 0 ? attack_code::kTurnA : attack_code::kTurnC;
         }
         case Command::Action::Special:  // braucht einen ausgerüsteten, aufgeladenen Spezialangriff
                                         // (Gegenstände-Baustein)
@@ -1018,9 +1017,9 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
     int slot = 21;
     if (std::fabs(from) > 135)
         slot = 65;
-    else if (from > 45)
-        slot = 66;
     else if (from < -45)
+        slot = 66;
+    else if (from > 45)
         slot = 67;
     const AnimEntry* e = move_entry(v, slot);
     if (!e) e = move_entry(v, 21);

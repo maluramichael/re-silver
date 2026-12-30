@@ -20,7 +20,13 @@ namespace {
 bool side_is_neutral(const CombatSystem& cs, const Actor& a) {
     return cs.side(a.handle) == Side::Neutral;
 }
+constexpr size_t kHumanNodes = 46;  // the skeleton whose nodes 19 and 23 are the hands
 }  // namespace
+
+int attach_node(const ItemInfo* item, size_t node_count) {
+    const int node = item && item->hand_node > 0 ? item->hand_node : 19;
+    return std::min(node, int(node_count) - 1);
+}
 
 void combat_attachments(const GameSession& g, const Actor& a, size_t node_count,
                         const std::function<const Model*(const std::string&)>& load,
@@ -28,12 +34,12 @@ void combat_attachments(const GameSession& g, const Actor& a, size_t node_count,
     const CombatSystem* cs = g.combat();
     if (!cs) return;
     if (const ItemInfo* w = cs->weapon_item(a.handle)) {
-        if (!w->model.empty() && node_count > 39)
-            if (const Model* m = load(w->model)) out.push_back({m, 39, Mat4()});
+        if (!w->model.empty() && node_count >= kHumanNodes)
+            if (const Model* m = load(w->model)) out.push_back({m, attach_node(w, node_count), Mat4()});
     }
     if (const ItemInfo* sh = cs->shield_item(a.handle)) {
-        if (!sh->model.empty() && node_count > 41)
-            if (const Model* m = load(sh->model)) out.push_back({m, 41, Mat4()});
+        if (!sh->model.empty() && node_count >= kHumanNodes)
+            if (const Model* m = load(sh->model)) out.push_back({m, attach_node(sh, node_count), Mat4()});
     }
 }
 

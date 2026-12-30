@@ -14,6 +14,7 @@
 #include "game/input.h"
 #include "game/items_view.h"
 #include "game/story.h"
+#include "game_combat.h"
 #include "gamedata/game_database.h"
 #include "gfx/model_draw.h"
 #include "gfx/surface.h"
@@ -50,15 +51,6 @@ bool screen_of(const GameSession& g, const Vec3& p, int& x, int& y, float& depth
     x = int(std::lround(px)) - g.scroll_x();
     y = int(std::lround(py)) - g.scroll_y();
     return true;
-}
-
-// Knoten zum Anhängen: Wort 6 der Gegenstandstabelle (19 Waffen, 23 Bögen und Schilde; vermutet Anhängepunkt). Im
-// Skelett der Helden (46 Knoten, alle gleich gebaut) sind 19 und 23 die beiden Hände, 39 und 41 Knoten ohne Netz
-// an denselben Stellen (Erhebung über die Heldenmodelle, docs/module-gegenstaende.md).
-int attach_node(const ItemInfo* i, const Model& m) {
-    int n = i && i->hand_node > 0 ? i->hand_node : 19;
-    if (n >= int(m.nodes.size())) n = int(m.nodes.size()) - 1;
-    return n;
 }
 
 }  // namespace
@@ -448,7 +440,7 @@ void GameItemsUi::decorate(const GameSession& g, const Actor& a, SceneActor& sa)
         if (!m) continue;
         SceneAttachment at;
         at.model = m;
-        at.node = attach_node(i, *sa.model);
+        at.node = attach_node(i, sa.model->nodes.size());
         sa.attachments.push_back(at);
     }
 }
