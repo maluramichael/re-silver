@@ -793,23 +793,23 @@ SILVER_TEST_DATA(combat_input_modern) {
 // Trefferzeitpunkt: im Bild hit_from (Wort 5) ist die Waffenhand weiter vorn als zu Beginn der Animation (Beleg für
 // die Deutung von Wort 5 als Trefferbild, gemessen an Davids Schwertangriffen).
 SILVER_TEST_DATA(combat_hit_frame) {
-    GameData data(game_dir);
+    const GameData data(game_dir);
     GameSession s(data);
     s.start_in("gno/boilarea");
     const CharacterInfo* dc = s.combat()->database()->character("david");
-    std::vector<uint8_t> mb = read_file(data.path(dc->model));
-    Model m = parse_model({mb.data(), mb.size()});
+    const std::vector<uint8_t> mb = read_file(data.path(dc->model));
+    const Model m = parse_model({mb.data(), mb.size()});
     int ok = 0, total = 0;
     for (const AnimEntry& e : dc->anims.attack) {
         if (e.group != 2 || e.file.empty() || e.attack.hit_from <= 0) continue;
         if (e.slot != 0 && e.slot != 10 && e.slot != 12 && e.slot != 14) continue;
-        std::vector<uint8_t> ab = read_file(data.path(e.file));
-        Animation an = parse_animation({ab.data(), ab.size()});
+        const std::vector<uint8_t> ab = read_file(data.path(e.file));
+        const Animation an = parse_animation({ab.data(), ab.size()});
         if (an.other_layout) continue;
         auto reach = [&](float frame) {
             std::vector<AnimSample> smp = sample_animation(an, m.nodes.size(), frame);
             if (!smp.empty()) smp[0].pos[0] = smp[0].pos[2] = smp[0].pos_first[0] = smp[0].pos_first[2] = 0;
-            Pose p = model_anim_pose(m, smp);
+            const Pose p = model_anim_pose(m, smp);
             const Mat4& w = p[19];                                  // Schwerthand (docs/module-szene.md)
             return std::sqrt(w.m[3] * w.m[3] + w.m[11] * w.m[11]);  // waagrechter Abstand von der Körperachse
         };
@@ -824,7 +824,7 @@ SILVER_TEST_DATA(combat_hit_frame) {
 
 // A left swing goes to the hero's left: on screen, where the blade sweeps past his front, and in the foe it hits.
 SILVER_TEST_DATA(combat_swing_side) {
-    GameData data(game_dir);
+    const GameData data(game_dir);
     struct Swing {
         int slot;
         Command::Action action;
@@ -861,7 +861,7 @@ SILVER_TEST_DATA(combat_swing_side) {
             check(from * swing.side < 0 && to * swing.side > 0,
                   e.name + fmt(": blade passes the front in frame %.0f, on screen from %.0f to %.0f", front, from, to));
         }
-        for (float side : {-1.0f, 1.0f}) {
+        for (const float side : {-1.0f, 1.0f}) {
             Arena b(data);
             b.cs->set_fixed_rolls(true);
             const int32_t foe = b.spawn(180, 80 * side);

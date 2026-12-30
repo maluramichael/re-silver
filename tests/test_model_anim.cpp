@@ -418,7 +418,7 @@ SILVER_TEST_DATA(animations) {
 // Every human figure (46 nodes) stands with its feet apart: LFoot (node 31) at +x, RFoot (node 34) at -x, as in
 // the rest pose. With the rotations mirrored (before SIL-6205) the feet of most figures crossed.
 SILVER_TEST_DATA(model_anim_feet_apart) {
-    GameData data(game_dir);
+    const GameData data(game_dir);
     int figures = 0;
     float sum = 0;
     std::string crossed;
