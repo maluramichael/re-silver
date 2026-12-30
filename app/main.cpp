@@ -37,6 +37,7 @@
 #include "game_shell.h"
 #include "gamedata_view.h"
 #include "gfx/surface.h"
+#include "log_head.h"
 #include "model_view.h"
 #include "nav_view.h"
 #include "platform/start_mode.h"
@@ -180,6 +181,7 @@ int run() {
     if (gamedata_view_requested()) return run_gamedata_view();  // -gamedata (app/gamedata_view.h)
     Options opt = parse_options();
     log_open(path_join(exe_directory(), "silver.log"));
+    for (const std::string& line : setup::log_head(opt.data)) log_line("%s", line.c_str());
     GameData data(opt.data);
     log_line("silver.exe, Daten: %s", data.root().c_str());
     if (!opt.script_trace.empty()) run_script_trace(data, opt.script_trace);

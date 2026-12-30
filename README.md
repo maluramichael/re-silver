@@ -37,12 +37,12 @@ Bring your own copy of the game, the engine does the rest.
 ## Status
 
 <!-- status:start -->
-**98 of 98 known features tested.** As of 29 Dec 2026, details in [docs/progress.md](docs/progress.md).
+**101 of 101 known features tested.** As of 30 Dec 2026, details in [docs/progress.md](docs/progress.md).
 
 <p align="center">
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="docs/progress-dark.svg">
-<img src="docs/progress.svg" alt="98 of 98 known features tested" width="100%">
+<img src="docs/progress.svg" alt="101 of 101 known features tested" width="100%">
 </picture>
 </p>
 <!-- status:end -->
@@ -103,7 +103,9 @@ The pictures are from the engine itself and show data of the original game.
 2. The setup finds a GOG installation of Silver. With the zip, choose the folder of your installed game in the launcher.
 3. Start the launcher and press Play.
 
-It is made for Windows XP SP3 and later and tested most with the German GOG release 1.23; the English and Russian GOG releases finish the automated run too. Windows SmartScreen may warn about the unsigned file: "More info", then "Run anyway". Everything else is in the [manual](docs/manual.md).
+It is made for Windows XP SP3 and later: the program is 32-bit and also runs on 64-bit Windows 10 and 11. It is tested most with the German GOG release 1.23; the English and Russian GOG releases finish the automated run too. Windows SmartScreen may warn about the unsigned file: "More info", then "Run anyway". Everything else is in the [manual](docs/manual.md).
+
+Something wrong? Open an [issue](https://github.com/maluramichael/re-silver/issues/new/choose) and attach `silver.log`. It lies beside the program (the install folder or the folder you unzipped) and starts with the version, your system and your release of Silver.
 
 macOS and Linux have no download yet, you build the game and its launcher yourself: [macOS](docs/macos.md) (German), [Linux](docs/linux.md). On Linux it has not run on a real desktop yet.
 

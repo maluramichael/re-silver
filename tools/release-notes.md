@@ -32,8 +32,9 @@ More detail: the [README](https://github.com/maluramichael/re-silver#status).
 
 ## What you need
 
-- Windows XP SP3 (32-bit) or newer. XP is checked statically (version and imports of the setup), this build has not been run on XP hardware.
+- Windows XP SP3 (32-bit) or newer, also 64-bit Windows 10 and 11 (the program is 32-bit). XP is checked statically (version and imports of the setup), this build has not been run on XP hardware.
 - Silver installed on your PC. The German GOG release 1.23 is the most tested one, the English and Russian ones work too. Other versions may work, the setup tells you if your copy is unknown.
+- macOS and Linux have no download yet, you build the game yourself: [macOS](https://github.com/maluramichael/re-silver/blob/master/docs/macos.md), [Linux](https://github.com/maluramichael/re-silver/blob/master/docs/linux.md).
 
 ## Install with the setup
 
@@ -50,7 +51,7 @@ If your copy of Silver is a version the setup doesn't know, it shows two hashes 
 
 ## Portable
 
-1. Extract `re-silver-0.15.0-portable.zip` to a folder you can write to (not into the Silver folder, not into Program Files).
+1. Extract `re-silver-0.15.0-portable.zip` to a folder you can write to (not into Program Files).
 2. Start `re-silver-launcher.exe`, pick your Silver folder on the front of the box, press Play.
 
 Saves and settings stay in the extracted folder.
@@ -58,7 +59,8 @@ Saves and settings stay in the extracted folder.
 ## Good to know
 
 - To see the intro, untick "Skip the intro movies" on the Game page of the launcher.
-- Save games, `silver.ini` and the log `silver.log` are in the install folder. Please attach `silver.log` when you report a problem.
+- Save games, `silver.ini` and the log `silver.log` are in the install folder (portable: the unzipped folder).
+- Report a problem as an [issue](https://github.com/maluramichael/re-silver/issues/new/choose) and attach `silver.log`: it starts with the version, your system and your release of Silver.
 - Uninstall the setup version through Windows "Installed apps" or the "Uninstall" button in the setup. Save games are kept.
 - If the setup says your version is unknown, please open an issue with the two SHA256 values it shows. The setup log is `%TEMP%\re-silver-setup.log`.
 

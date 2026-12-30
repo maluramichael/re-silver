@@ -38,6 +38,7 @@
 #include "game_story.h"
 #include "game_view.h"
 #include "gfx/surface.h"
+#include "log_head.h"
 #include "mods/mod_set.h"
 #include "platform/window.h"
 #include "re/perf.h"
@@ -297,6 +298,9 @@ bool game_requested() {
 int run_game() {
     const Options opt = parse_options();
     log_open(path_join(exe_directory(), "silver.log"));
+    for (const std::string& line : setup::log_head(opt.data)) log_line("%s", line.c_str());
+    // The last "Step:" line of a log that ends early says where the start stopped.
+    log_line("Step: settings and mods");
     GameData data(opt.data);
     std::vector<std::string> warnings;
     // Hintergrundmodus ohne ausdrückliches -ini: silver.ini neben der Exe weder lesen noch schreiben, Testläufe
@@ -333,6 +337,7 @@ int run_game() {
                       : settings.window_scale > 0 ? settings.window_scale
                                                   : Window::fitting_scale(settings.view_max_width(), out_h);
     const bool sized = opt.scale <= 0 && settings.output_width > 0 && settings.output_height > 0;
+    log_line("Step: window");
     re::perf::Display perf;  // before the window, which draws it
     Window win("Silver (re-silver)", sized ? settings.output_width : settings.view_max_width() * scale,
                sized ? settings.output_height : out_h * scale);
@@ -353,12 +358,14 @@ int run_game() {
     win.set_fullscreen_kind(settings.fullscreen_exclusive ? WindowMode::Exclusive : WindowMode::Borderless);
     if (settings.fullscreen)
         win.set_mode(settings.fullscreen_exclusive ? WindowMode::Exclusive : WindowMode::Borderless);
+    log_line("Step: sound");
     std::unique_ptr<AudioDevice> device;
     if (!opt.mute && !opt.headless) {
         device.reset(new AudioDevice(win.handle(), data));
         apply_audio_settings(settings, *device);
     }
 
+    log_line("Step: menu data");
     ui::UiAssets assets(data);
     ui::MainMenu menu(assets);
     menu.set_key_rows(menu_key_rows(assets.lang()));
@@ -438,6 +445,7 @@ int run_game() {
     bool shot_done = opt.shot.empty() || opt.shot_tick >= 0;  // -shot nach der Uhr (-shot-at)
     State logged = State::Quit;
     bool running = true;
+    log_line("Step: running");
     // Log des internen Menüs: Öffnen und Schließen mit Takt und Spieltakt, Trefferflächen bei Änderung (menu-smoke.py).
     bool menu_was_on = false;
     std::string menu_layout;

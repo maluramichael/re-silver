@@ -14,6 +14,8 @@ On Windows setup and the portable zip put it beside `re-silver.exe`; the shortcu
 - **`mods\load_order.txt`**: order and ticks of the mod list.
 - Without a stored folder it looks for the GOG installation and then beside the launcher. A stored folder that fails the check is replaced by one of these, if one passes.
 
+**`silver.log`** begins with the version, the system and the release of Silver (`setup::log_head`, `setup/log_head.cpp`), and the game writes a `Step:` line before each part of its start: the last one in a log that ends early says where it stopped. Tests `report_start_failure_log*`, `tests/test_reports.cpp`.
+
 **One-time switches are not stored** (re-playbook section 11): they go along with the next Play and never into `launcher.ini`, also not when typed under "More switches". Capture, input, autopilot, snapshot, speed and showcase switches are of this kind: an ordinary start must not run unseen, quit by itself, play itself, overwrite files, begin at an old state or run fast and silent. Test `launcher_one_shot_switches` lists them.
 
 **Every game started from the launcher has a window** (SIL-6035). `-background` and `-headless` are no controls and are dropped from "More switches": Play would start a game nobody sees. A launcher that itself runs unattended hands its background mode on to the game (tests). Test `launcher_never_hides_the_game`.

@@ -3,7 +3,8 @@
 set(SILVER_VERSION "dev" CACHE STRING "Versionsnummer in Setup und Apps-Eintrag (tools/build.py --version)")
 
 # Prüfung der Spielfassung, für Setup, Launcher und silver_test (tests/test_game_check.cpp).
-add_library(silver_setup_check STATIC game_check.cpp game_check.h)
+add_library(silver_setup_check STATIC game_check.cpp game_check.h log_head.cpp log_head.h)
+target_compile_definitions(silver_setup_check PRIVATE SILVER_VERSION="${SILVER_VERSION}")
 target_include_directories(silver_setup_check PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 if(NOT WIN32)
   target_sources(silver_setup_check PRIVATE sha256.cpp sha256.h)
