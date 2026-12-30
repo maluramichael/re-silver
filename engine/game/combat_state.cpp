@@ -9,6 +9,7 @@
 
 #include "game/combat.h"
 #include "game/game_session.h"
+#include "game/state_bytes.h"
 
 namespace silver::game {
 namespace {
@@ -17,50 +18,10 @@ namespace {
 // läuft
 constexpr uint32_t kCombatStateVersion = 23;  // 7: Fighter::behaviour, 8: Geschosse, Schussziel, 9: Sprünge
 
-class Out {
-public:
-    explicit Out(std::vector<uint8_t>& b) : b_(b) {}
-    template <typename T>
-    void raw(const T& v) {
-        const uint8_t* p = reinterpret_cast<const uint8_t*>(&v);
-        b_.insert(b_.end(), p, p + sizeof(T));
-    }
-    void i32(int32_t v) { raw(v); }
-    void u32(uint32_t v) { raw(v); }
-    void i64(int64_t v) { raw(v); }
-    void f32(float v) { raw(v); }
-    void u8(uint8_t v) { raw(v); }
-    void b(bool v) { u8(v ? 1 : 0); }
-
-private:
-    std::vector<uint8_t>& b_;
-};
-
-class In {
-public:
-    explicit In(ByteView v) : r_(v) {}
-    int32_t i32() { return r_.i32(); }
-    uint32_t u32() { return r_.u32(); }
-    int64_t i64() { return r_.read<int64_t>(); }
-    float f32() { return r_.read<float>(); }
-    uint8_t u8() { return r_.u8(); }
-    bool b() { return r_.u8() != 0; }
-    size_t count(size_t min_bytes) {
-        const uint32_t n = u32();
-        if (n > r_.remaining() / (min_bytes ? min_bytes : 1))
-            throw std::runtime_error("Kampf im Spielstand: Anzahl unplausibel");
-        return n;
-    }
-    size_t remaining() const { return r_.remaining(); }
-
-private:
-    ByteReader r_;
-};
-
 }  // namespace
 
 void CombatSystem::write_state(std::vector<uint8_t>& out) const {
-    Out o(out);
+    StateWriter o(out);
     o.u32(kCombatStateVersion);
     o.u32(rng_);
     o.b(party_dead_);
@@ -211,7 +172,7 @@ void CombatSystem::write_state(std::vector<uint8_t>& out) const {
 }
 
 void CombatSystem::read_state(ByteView view, bool apply) {
-    In in(view);
+    StateReader in(view, "Kampf im Spielstand");
     const uint32_t version = in.u32();
     if (version < 1 || version > kCombatStateVersion)
         throw std::runtime_error("Kampf im Spielstand: unbekannte Fassung");

@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstring>
 #include <stdexcept>
 
 #include "core/angles.h"
@@ -10,6 +9,7 @@
 #include "game/combat.h"
 #include "game/game_api_impl.h"
 #include "game/game_session.h"
+#include "game/state_bytes.h"
 #include "script/vm.h"
 #include "world/exits.h"
 
@@ -22,56 +22,19 @@ constexpr float kFreeSpot = 100.0f;  // an festen Lagen nur erzeugen, wenn keine
 constexpr int kMagicOrb = 0x53, kGold = 0x55;
 constexpr int kMaxWords = 4096;  // Grenze beim Lesen eines Skripts (die Exe hat keine, dort endet es mit -1)
 
-// Schreiben und Lesen im Spielstand (little-endian).
-struct W {
-    std::vector<uint8_t>& o;
-    void i32(int32_t v) {
-        const uint8_t* p = reinterpret_cast<const uint8_t*>(&v);
-        o.insert(o.end(), p, p + 4);
-    }
-    void i64(int64_t v) {
-        const uint8_t* p = reinterpret_cast<const uint8_t*>(&v);
-        o.insert(o.end(), p, p + 8);
-    }
-    void f32(float v) {
-        const uint8_t* p = reinterpret_cast<const uint8_t*>(&v);
-        o.insert(o.end(), p, p + 4);
-    }
-    void vec(const Vec3& v) { f32(v.x), f32(v.y), f32(v.z); }
-    void ints(const std::vector<int>& v) {
-        i32(int32_t(v.size()));
-        for (int x : v) i32(x);
-    }
-};
+void write_ints(StateWriter& w, const std::vector<int>& v) {
+    w.count(v.size());
+    for (int x : v) w.i32(x);
+}
 
-struct R {
-    ByteView v;
-    size_t pos = 0;
-    template <typename T>
-    T read() {
-        if (pos + sizeof(T) > v.size) throw std::runtime_error("Spielstand: Generatoren abgeschnitten");
-        T x;
-        std::memcpy(&x, v.data + pos, sizeof(T));
-        pos += sizeof(T);
-        return x;
-    }
-    int32_t i32() { return read<int32_t>(); }
-    int64_t i64() { return read<int64_t>(); }
-    float f32() { return read<float>(); }
-    Vec3 vec() {
-        Vec3 r;
-        r.x = f32(), r.y = f32(), r.z = f32();
-        return r;
-    }
-    std::vector<int> ints() {
-        const int32_t n = i32();
-        if (n < 0 || size_t(n) * 4 > v.size - pos) throw std::runtime_error("Spielstand: Generatoren unlesbar");
-        std::vector<int> r;
-        r.reserve(size_t(n));
-        for (int32_t i = 0; i < n; ++i) r.push_back(i32());
-        return r;
-    }
-};
+std::vector<int> read_ints(StateReader& r) {
+    const int32_t n = r.i32();
+    if (n < 0 || size_t(n) * 4 > r.remaining()) r.fail("Generatoren unlesbar");
+    std::vector<int> v;
+    v.reserve(size_t(n));
+    for (int32_t i = 0; i < n; ++i) v.push_back(r.i32());
+    return v;
+}
 
 }  // namespace
 
@@ -593,15 +556,15 @@ void Generators::tick_wandering(Gen& g) {
 // Spielstand
 
 void Generators::write_state(std::vector<uint8_t>& out) const {
-    W w{out};
+    StateWriter w(out);
     w.i32(next_);
     w.i32(int32_t(gens_.size()));
     for (const Gen& g : gens_) {
         w.i32(g.wandering), w.i32(g.id), w.i32(g.state), w.i64(g.start_tick);
-        w.i32(g.where), w.ints(g.doors);
+        w.i32(g.where), write_ints(w, g.doors);
         w.i32(int32_t(g.points.size()));
         for (const Vec3& p : g.points) w.vec(p);
-        w.i32(g.ring_min), w.i32(g.ring_max), w.i32(g.order), w.i32(g.waves), w.ints(g.types), w.i32(g.per_wave);
+        w.i32(g.ring_min), w.i32(g.ring_max), w.i32(g.order), w.i32(g.waves), write_ints(w, g.types), w.i32(g.per_wave);
         w.i32(g.start_mode), w.i32(g.target_kind);
         w.i32(int32_t(g.target_points.size()));
         for (const Vec3& p : g.target_points) w.vec(p);
@@ -609,17 +572,17 @@ void Generators::write_state(std::vector<uint8_t>& out) const {
         w.i32(g.trigger), w.i32(g.trigger_n), w.i32(g.trigger_var), w.i32(g.percent);
         w.i32(g.count_kind), w.i32(g.count_a), w.i32(g.count_b);
         w.i32(int32_t(g.conditions.size()));
-        for (const auto& c : g.conditions) w.ints(c);
+        for (const auto& c : g.conditions) write_ints(w, c);
         w.i32(g.wave), w.i32(g.rest), w.i32(g.slot), w.i32(g.pause), w.i32(g.cursor), w.i32(g.target_cursor);
         w.i32(int32_t(g.rng));
         w.i32(int32_t(g.members.size()));
         for (int32_t m : g.members) w.i32(m);
-        w.ints(g.loot), w.i32(int32_t(g.loot_mask));
+        write_ints(w, g.loot), w.i32(int32_t(g.loot_mask));
     }
 }
 
 void Generators::read_state(ByteView in, bool apply, bool with_loot) {
-    R r{in};
+    StateReader r(in, "Spielstand", "Generatoren abgeschnitten");
     std::vector<Gen> gens;
     const int32_t next = r.i32();
     const int32_t n = r.i32();
@@ -627,11 +590,11 @@ void Generators::read_state(ByteView in, bool apply, bool with_loot) {
     for (int32_t k = 0; k < n; ++k) {
         Gen g;
         g.wandering = r.i32() != 0, g.id = r.i32(), g.state = r.i32(), g.start_tick = r.i64();
-        g.where = r.i32(), g.doors = r.ints();
+        g.where = r.i32(), g.doors = read_ints(r);
         const int32_t np = r.i32();
         if (np < 0 || np > 64) throw std::runtime_error("Spielstand: Generatoren unlesbar");
         for (int32_t i = 0; i < np; ++i) g.points.push_back(r.vec());
-        g.ring_min = r.i32(), g.ring_max = r.i32(), g.order = r.i32(), g.waves = r.i32(), g.types = r.ints(),
+        g.ring_min = r.i32(), g.ring_max = r.i32(), g.order = r.i32(), g.waves = r.i32(), g.types = read_ints(r),
         g.per_wave = r.i32();
         g.start_mode = r.i32(), g.target_kind = r.i32();
         const int32_t nt = r.i32();
@@ -642,17 +605,17 @@ void Generators::read_state(ByteView in, bool apply, bool with_loot) {
         g.count_kind = r.i32(), g.count_a = r.i32(), g.count_b = r.i32();
         const int32_t nc = r.i32();
         if (nc < 0 || nc > 64) throw std::runtime_error("Spielstand: Generatoren unlesbar");
-        for (int32_t i = 0; i < nc; ++i) g.conditions.push_back(r.ints());
+        for (int32_t i = 0; i < nc; ++i) g.conditions.push_back(read_ints(r));
         g.wave = r.i32(), g.rest = r.i32(), g.slot = r.i32(), g.pause = r.i32(), g.cursor = r.i32(),
         g.target_cursor = r.i32();
         g.rng = uint32_t(r.i32());
         const int32_t nm = r.i32();
         if (nm < 0 || nm > 64) throw std::runtime_error("Spielstand: Generatoren unlesbar");
         for (int32_t i = 0; i < nm; ++i) g.members.push_back(r.i32());
-        if (with_loot) g.loot = r.ints(), g.loot_mask = uint32_t(r.i32());
+        if (with_loot) g.loot = read_ints(r), g.loot_mask = uint32_t(r.i32());
         gens.push_back(g);
     }
-    if (r.pos != in.size) throw std::runtime_error("Spielstand: Daten hinter den Generatoren");
+    if (r.remaining() != 0) throw std::runtime_error("Spielstand: Daten hinter den Generatoren");
     if (apply) gens_ = std::move(gens), next_ = next;
 }
 

@@ -4,13 +4,13 @@
 #include <cmath>
 #include <stdexcept>
 
-#include "game/state_io.h"
+#include "game/state_bytes.h"
 #include "net/lan.h"
 
 namespace silver::coop {
 
 using game::Command;
-using game::Writer;
+using game::StateWriter;
 
 namespace {
 
@@ -60,7 +60,7 @@ std::string file_name(ByteReader& r) {
     return s;
 }
 
-void write_order(Writer& w, const Command& c) {
+void write_order(StateWriter& w, const Command& c) {
     w.u8(uint8_t(c.kind));
     w.vec(c.target), w.vec(c.direction);
     w.b(c.run), w.b(c.area), w.b(c.has_point);
@@ -87,8 +87,8 @@ Command read_order(ByteReader& r) {
     return c;
 }
 
-Writer begin(Message kind) {
-    Writer w;
+StateWriter begin(Message kind) {
+    StateWriter w;
     w.u8(uint8_t(kind));
     return w;
 }
@@ -96,10 +96,10 @@ Writer begin(Message kind) {
 }  // namespace
 
 Bytes pack_hello(const Hello& hello) {
-    Writer w = begin(Message::Hello);
+    StateWriter w = begin(Message::Hello);
     w.u32(kMagic), w.u32(hello.version);
     w.str(net::printable(hello.name, kMaxName)), w.u8(hello.figure);
-    return w.bytes;
+    return w.bytes();
 }
 
 // The version comes first and is checked by the caller: behind it another version may look different.
@@ -119,11 +119,11 @@ Bytes pack_byte(Message kind, uint8_t value) {
 }
 
 Bytes pack_orders(const std::vector<Command>& orders) {
-    Writer w = begin(Message::Orders);
+    StateWriter w = begin(Message::Orders);
     const size_t n = std::min(orders.size(), kMaxOrders);
     w.u8(uint8_t(n));
     for (size_t i = 0; i < n; ++i) write_order(w, orders[i]);
-    return w.bytes;
+    return w.bytes();
 }
 
 std::vector<Command> read_orders(ByteReader& r) {
@@ -136,7 +136,7 @@ std::vector<Command> read_orders(ByteReader& r) {
 }
 
 Bytes pack_sounds(const std::vector<SoundEvent>& sounds) {
-    Writer w = begin(Message::Sounds);
+    StateWriter w = begin(Message::Sounds);
     const size_t n = std::min(sounds.size(), kMaxSounds);
     w.u32(uint32_t(n));
     for (size_t i = 0; i < n; ++i) {
@@ -146,7 +146,7 @@ Bytes pack_sounds(const std::vector<SoundEvent>& sounds) {
         w.b(e.loop), w.b(e.has_pos), w.vec(e.pos);
         w.str(e.name);
     }
-    return w.bytes;
+    return w.bytes();
 }
 
 std::vector<SoundEvent> read_sounds(ByteReader& r) {

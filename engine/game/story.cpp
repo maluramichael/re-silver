@@ -14,6 +14,7 @@
 #include "core/log.h"
 #include "game/dialog_runner.h"
 #include "game/game_session.h"
+#include "game/state_bytes.h"
 #include "script/game_vars.h"
 
 namespace silver::game {
@@ -25,64 +26,27 @@ std::string lower(std::string s) {
     return s;
 }
 
-// Schreiben und Lesen einfacher Werte (little-endian wie x86), wie in game/magic_state.cpp.
-class Out {
-public:
-    explicit Out(std::vector<uint8_t>& b) : b_(b) {}
-    void i32(int32_t v) {
-        const uint8_t* p = reinterpret_cast<const uint8_t*>(&v);
-        b_.insert(b_.end(), p, p + sizeof(v));
-    }
-    void u8(uint8_t v) { b_.push_back(v); }
-    void str(const std::string& s) {
-        i32(int32_t(s.size()));
-        b_.insert(b_.end(), s.begin(), s.end());
-    }
-    void scene(const SceneChange& c) {
-        str(c.room);
-        u8(c.has_pos ? 1 : 0);
-        i32(int32_t(c.pos.x)), i32(int32_t(c.pos.y)), i32(int32_t(c.pos.z));
-        i32(c.arrival), i32(c.entry_door);
-        u8(c.set_state ? 1 : 0);
-        i32(c.state);
-        str(c.why);
-    }
+void write_scene(StateWriter& w, const SceneChange& c) {
+    w.str(c.room);
+    w.b(c.has_pos);
+    w.i32(int32_t(c.pos.x)), w.i32(int32_t(c.pos.y)), w.i32(int32_t(c.pos.z));
+    w.i32(c.arrival), w.i32(c.entry_door);
+    w.b(c.set_state);
+    w.i32(c.state);
+    w.str(c.why);
+}
 
-private:
-    std::vector<uint8_t>& b_;
-};
-
-class In {
-public:
-    explicit In(ByteView v) : r_(v) {}
-    int32_t i32() { return r_.i32(); }
-    uint8_t u8() { return r_.u8(); }
-    std::string str() {
-        const uint32_t n = r_.u32();
-        if (n > r_.remaining()) throw std::runtime_error("Handlung im Spielstand: Zeichenkette abgeschnitten");
-        return r_.chars(n);
-    }
-    size_t count(size_t min_bytes) {
-        const uint32_t n = r_.u32();
-        if (n > r_.remaining() / min_bytes) throw std::runtime_error("Handlung im Spielstand: Anzahl unplausibel");
-        return n;
-    }
-    SceneChange scene() {
-        SceneChange c;
-        c.room = str();
-        c.has_pos = u8() != 0;
-        c.pos.x = float(i32()), c.pos.y = float(i32()), c.pos.z = float(i32());
-        c.arrival = i32(), c.entry_door = i32();
-        c.set_state = u8() != 0;
-        c.state = i32();
-        c.why = str();
-        return c;
-    }
-    size_t remaining() const { return r_.remaining(); }
-
-private:
-    ByteReader r_;
-};
+SceneChange read_scene(StateReader& r) {
+    SceneChange c;
+    c.room = r.str();
+    c.has_pos = r.b();
+    c.pos.x = float(r.i32()), c.pos.y = float(r.i32()), c.pos.z = float(r.i32());
+    c.arrival = r.i32(), c.entry_door = r.i32();
+    c.set_state = r.b();
+    c.state = r.i32();
+    c.why = r.str();
+    return c;
+}
 
 void fnv_text(uint64_t& h, const std::string& s) {
     for (unsigned char c : s) fnv(h, c);
@@ -346,7 +310,7 @@ bool Story::in_camp(int32_t camp) const {
 }
 
 void Story::write_state(std::vector<uint8_t>& out) const {
-    Out o(out);
+    StateWriter o(out);
     o.i32(entry_door_);
     o.i32(int32_t(visited_.size()));
     for (const std::string& r : visited_) o.str(r);
@@ -354,14 +318,14 @@ void Story::write_state(std::vector<uint8_t>& out) const {
     o.u8(ended_ ? 1 : 0);
     o.i32(0);  // bis Version 18 eine Kopie der Türmerker aus 113; sie stehen in den Raumfeldern
     o.i32(redirect_actor_);
-    o.scene(redirect_);
+    write_scene(o, redirect_);
     o.i32(int32_t(away_.size()));  // Version 9
     for (const Away& a : away_) o.str(a.id);
     for (const Away& a : away_) o.i32(a.camp);  // Version 10
 }
 
 void Story::read_state(ByteView in, bool apply) {
-    In r(in);
+    StateReader r(in, "Handlung im Spielstand");
     const int32_t entry = r.i32();
     std::set<std::string> visited;
     for (size_t n = r.count(4); n > 0; --n) visited.insert(r.str());
@@ -369,7 +333,7 @@ void Story::read_state(ByteView in, bool apply) {
     const bool ended = r.u8() != 0;
     for (size_t n = r.count(12); n > 0; --n) r.str(), r.i32(), r.i32();
     const int32_t redirect_actor = r.i32();
-    SceneChange redirect = r.scene();
+    SceneChange redirect = read_scene(r);
     std::vector<Away> away;
     if (r.remaining() != 0)  // ab Version 9
         for (size_t n = r.count(4); n > 0; --n) away.push_back({r.str(), 0});

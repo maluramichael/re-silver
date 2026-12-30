@@ -15,8 +15,8 @@ namespace silver::game {
 
 class GameSession;
 class DialogRunner;
-class Reader;
-class Writer;
+class StateReader;
+class StateWriter;
 struct Room;
 
 class SaveAccess {
@@ -42,8 +42,8 @@ private:
     static void fill_script_data(ScriptVm& vm, const std::vector<int32_t>& data);
     static std::unique_ptr<ScriptVm> load_vm(GameSession& s, const Room& room, const SavedScript& saved,
                                              Purpose purpose);
-    static void write_dialog(Writer& w, const DialogRunner& d);
-    static void read_dialog(Reader& r, DialogRunner& d);
+    static void write_dialog(StateWriter& w, const DialogRunner& d);
+    static void read_dialog(StateReader& r, DialogRunner& d);
 };
 
 }  // namespace silver::game

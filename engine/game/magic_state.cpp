@@ -5,69 +5,12 @@
 #include <stdexcept>
 
 #include "game/magic.h"
+#include "game/state_bytes.h"
 
 namespace silver::game {
 namespace {
 
-class Out {
-public:
-    explicit Out(std::vector<uint8_t>& b) : b_(b) {}
-    template <typename T>
-    void raw(const T& v) {
-        const uint8_t* p = reinterpret_cast<const uint8_t*>(&v);
-        b_.insert(b_.end(), p, p + sizeof(T));
-    }
-    void i32(int32_t v) { raw(v); }
-    void u32(uint32_t v) { raw(v); }
-    void i64(int64_t v) { raw(v); }
-    void u64(uint64_t v) { raw(v); }
-    void f32(float v) { raw(v); }
-    void u8(uint8_t v) { raw(v); }
-    void b(bool v) { u8(v ? 1 : 0); }
-    void vec(const Vec3& v) { f32(v.x), f32(v.y), f32(v.z); }
-    void str(const std::string& s) {
-        u32(uint32_t(s.size()));
-        b_.insert(b_.end(), s.begin(), s.end());
-    }
-    void count(size_t n) { u32(uint32_t(n)); }
-
-private:
-    std::vector<uint8_t>& b_;
-};
-
-class In {
-public:
-    explicit In(ByteView v) : r_(v) {}
-    int32_t i32() { return r_.i32(); }
-    uint32_t u32() { return r_.u32(); }
-    int64_t i64() { return r_.read<int64_t>(); }
-    uint64_t u64() { return r_.read<uint64_t>(); }
-    float f32() { return r_.read<float>(); }
-    uint8_t u8() { return r_.u8(); }
-    bool b() { return r_.u8() != 0; }
-    Vec3 vec() {
-        Vec3 v;
-        v.x = f32(), v.y = f32(), v.z = f32();
-        return v;
-    }
-    std::string str() {
-        const uint32_t n = u32();
-        if (n > r_.remaining()) throw std::runtime_error("Magie im Spielstand: Zeichenkette abgeschnitten");
-        return r_.chars(n);
-    }
-    size_t count(size_t min_bytes) {
-        const uint32_t n = u32();
-        if (n > r_.remaining() / (min_bytes ? min_bytes : 1))
-            throw std::runtime_error("Magie im Spielstand: Anzahl unplausibel");
-        return n;
-    }
-    size_t remaining() const { return r_.remaining(); }
-
-private:
-    ByteReader r_;
-};
-
-void write_look(Out& o, const SpriteLook& l) {
+void write_look(StateWriter& o, const SpriteLook& l) {
     o.str(l.sheet);
     o.i32(l.anim), o.i32(l.first), o.i32(l.count);
     o.u8(uint8_t(l.blend));
@@ -75,7 +18,7 @@ void write_look(Out& o, const SpriteLook& l) {
     o.f32(l.scale);
 }
 
-SpriteLook read_look(In& in) {
+SpriteLook read_look(StateReader& in) {
     SpriteLook l;
     l.sheet = in.str();
     l.anim = in.i32(), l.first = in.i32(), l.count = in.i32();
@@ -85,7 +28,7 @@ SpriteLook read_look(In& in) {
     return l;
 }
 
-void write_emitter(Out& o, const ParticleEmitter& e) {
+void write_emitter(StateWriter& o, const ParticleEmitter& e) {
     o.str(e.name);
     o.count(e.points.size());
     for (const Vec3& p : e.points) o.vec(p);
@@ -97,7 +40,7 @@ void write_emitter(Out& o, const ParticleEmitter& e) {
     o.i64(e.age), o.i64(e.duration);
 }
 
-ParticleEmitter read_emitter(In& in) {
+ParticleEmitter read_emitter(StateReader& in) {
     ParticleEmitter e;
     e.name = in.str();
     e.points.resize(in.count(12));
@@ -112,7 +55,7 @@ ParticleEmitter read_emitter(In& in) {
 }
 
 template <typename K, typename V>
-void write_map_i64(Out& o, const std::map<K, V>& m) {
+void write_map_i64(StateWriter& o, const std::map<K, V>& m) {
     o.count(m.size());
     for (const auto& kv : m) o.i32(int32_t(kv.first)), o.i64(int64_t(kv.second));
 }
@@ -120,7 +63,7 @@ void write_map_i64(Out& o, const std::map<K, V>& m) {
 }  // namespace
 
 void MagicSystem::write_state(std::vector<uint8_t>& out) const {
-    Out o(out);
+    StateWriter o(out);
     o.u32(2);  // eigene Fassung, 2: Geschosse mit festem Schaden
     o.count(owned_.size());
     for (int k : owned_) o.i32(k);
@@ -179,7 +122,7 @@ void MagicSystem::write_state(std::vector<uint8_t>& out) const {
 }
 
 void MagicSystem::read_state(ByteView in_view, bool apply) {
-    In in(in_view);
+    StateReader in(in_view, "Magie im Spielstand");
     const uint32_t version = in.u32();
     if (version < 1 || version > 2) throw std::runtime_error("Magie im Spielstand: unbekannte Fassung");
     std::set<int> owned;

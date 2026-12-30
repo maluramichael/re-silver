@@ -7,7 +7,7 @@
 #include "game/generators.h"
 #include "game/magic.h"
 #include "game/save_access.h"
-#include "game/state_io.h"
+#include "game/state_bytes.h"
 #include "game/story.h"
 #include "game/werewolf.h"
 
@@ -56,7 +56,7 @@ void SaveAccess::check_savable(const GameSession& s) {
 std::vector<uint8_t> SaveAccess::save(const GameSession& s, Purpose purpose) {
     if (!s.room_) throw std::runtime_error("Spielstand: kein Raum geladen");
     if (purpose == Purpose::SaveGame) check_savable(s);
-    Writer w;
+    StateWriter w;
     w.u32(kSessionStateVersion);
     w.str(s.room_->name);
     w.i32(
@@ -168,25 +168,25 @@ std::vector<uint8_t> SaveAccess::save(const GameSession& s, Purpose purpose) {
     const bool has_items = s.sinks_.items && s.sinks_.items->save_state(items);
     w.b(has_items);
     w.count(items.size());
-    w.bytes.insert(w.bytes.end(), items.begin(), items.end());
+    w.bytes().insert(w.bytes().end(), items.begin(), items.end());
 
     // Version 4: Magie (Kugeln, Stufen, Effekte, Geschosse, laufende Zauber, Verlangsamung, Zufall).
     std::vector<uint8_t> magic;
     s.magic_->write_state(magic);
     w.count(magic.size());
-    w.bytes.insert(w.bytes.end(), magic.begin(), magic.end());
+    w.bytes().insert(w.bytes().end(), magic.begin(), magic.end());
 
     // Version 5: Kampf (Kämpfer je Figur mit Seite, KI, Ausrüstung, laufendem Angriff, Zeitpunkten; Zufall;
     // Gruppe tot). Leer, wenn die Session einen fremden CombatSink hat.
     std::vector<uint8_t> combat;
     if (s.combat_) s.combat_->write_state(combat);
     w.count(combat.size());
-    w.bytes.insert(w.bytes.end(), combat.begin(), combat.end());
+    w.bytes().insert(w.bytes().end(), combat.begin(), combat.end());
     // Version 6: Handlung (Eingangstür, besuchte Räume, Karte, Türmerker, 193 unterwegs).
     std::vector<uint8_t> story;
     s.story_->write_state(story);
     w.count(story.size());
-    w.bytes.insert(w.bytes.end(), story.begin(), story.end());
+    w.bytes().insert(w.bytes().end(), story.begin(), story.end());
     // Version 7: Befehlslisten der Figuren (263, 277).
     const std::vector<CharScripts::Entry> lists = s.charscripts_->snapshot();
     w.count(lists.size());
@@ -200,7 +200,7 @@ std::vector<uint8_t> SaveAccess::save(const GameSession& s, Purpose purpose) {
     std::vector<uint8_t> gens;
     s.generators_->write_state(gens);
     w.count(gens.size());
-    w.bytes.insert(w.bytes.end(), gens.begin(), gens.end());
+    w.bytes().insert(w.bytes().end(), gens.begin(), gens.end());
     // Version 11: Truhen in verlassenen Räumen (game/char_history.h).
     w.count(s.history_->rooms_.size());
     for (const auto& kv : s.history_->rooms_) {
@@ -224,7 +224,7 @@ std::vector<uint8_t> SaveAccess::save(const GameSession& s, Purpose purpose) {
         for (const Vec3& p : t.targets) w.vec(p);
     }
     w.i32(s.doors_.frames), w.i32(s.doors_.index), w.i32(s.doors_.unreachable), w.b(s.doors_.open);  // Version 19
-    return w.bytes;
+    return w.bytes();
 }
 
 void SaveAccess::fill_script_data(ScriptVm& vm, const std::vector<int32_t>& data) {
@@ -257,7 +257,7 @@ std::unique_ptr<ScriptVm> SaveAccess::load_vm(GameSession& s, const Room& room, 
 
 void SaveAccess::load(GameSession& s, ByteView state, Purpose purpose) {
     const bool mirror = purpose == Purpose::Mirror;
-    Reader r(state);
+    StateReader r(state);
     const uint32_t version = r.u32();
     if (version == 0 || version > kSessionStateVersion)
         throw std::runtime_error("Spielstand: Zustand in Version " + std::to_string(version) + ", erwartet bis " +
@@ -651,37 +651,37 @@ uint32_t crc32(ByteView data, uint32_t crc) {
 }
 
 std::vector<uint8_t> encode_save(const SaveGame& g) {
-    Writer w;
+    StateWriter w;
     w.raw(tag("RSAV"));
     w.u32(kSaveVersion);
     w.u32(4);
     auto section = [&](const char(&t)[5], const std::vector<uint8_t>& body) {
         w.raw(tag(t));
         w.u32(uint32_t(body.size()));
-        w.bytes.insert(w.bytes.end(), body.begin(), body.end());
+        w.bytes().insert(w.bytes().end(), body.begin(), body.end());
     };
-    Writer info;
+    StateWriter info;
     info.str(g.info.name.substr(0, kMaxSaveName));
     info.i64(g.info.saved_at);
     info.str(g.info.room);
     info.i64(g.info.ticks);
-    section("INFO", info.bytes);
-    Writer prev;
+    section("INFO", info.bytes());
+    StateWriter prev;
     const bool has_preview = g.preview.width > 0 && g.preview.height > 0 &&
                              g.preview.pixels.size() == size_t(g.preview.width) * g.preview.height;
     prev.u16(uint16_t(has_preview ? g.preview.width : 0));
     prev.u16(uint16_t(has_preview ? g.preview.height : 0));
     if (has_preview)
         for (uint32_t c : g.preview.pixels) prev.u8(uint8_t(c >> 16)), prev.u8(uint8_t(c >> 8)), prev.u8(uint8_t(c));
-    section("PREV", prev.bytes);
+    section("PREV", prev.bytes());
     section("SESS", g.session);
-    Writer items;
+    StateWriter items;
     items.count(g.items.size());
     for (const SaveItem& it : g.items)
         items.i32(it.owner), items.i32(it.type), items.i32(it.count), items.i32(it.charge), items.u32(it.flags);
-    section("ITEM", items.bytes);
-    w.u32(crc32({w.bytes.data(), w.bytes.size()}));
-    return w.bytes;
+    section("ITEM", items.bytes());
+    w.u32(crc32({w.bytes().data(), w.bytes().size()}));
+    return w.bytes();
 }
 
 SaveGame decode_save(ByteView file, bool info_only) {
@@ -690,7 +690,7 @@ SaveGame decode_save(ByteView file, bool info_only) {
     const uint32_t stored = file.read<uint32_t>(file.size - 4);
     if (crc32(file.sub(0, file.size - 4)) != stored)
         throw std::runtime_error("Spielstand: Prüfsumme falsch (Datei beschädigt)");
-    Reader r = Reader(file.sub(0, file.size - 4));
+    StateReader r = StateReader(file.sub(0, file.size - 4));
     r.u32();
     SaveGame g;
     g.info.version = r.u32();
@@ -703,7 +703,7 @@ SaveGame decode_save(ByteView file, bool info_only) {
         const uint32_t t = r.u32();
         const uint32_t n = r.u32();
         ByteView body = r.take(n);
-        Reader b = Reader(body);
+        StateReader b = StateReader(body);
         if (t == tag("INFO")) {
             g.info.name = b.str();
             g.info.saved_at = b.i64();

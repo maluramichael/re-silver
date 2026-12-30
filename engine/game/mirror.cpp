@@ -9,13 +9,13 @@
 #include "game/dialog_runner.h"
 #include "game/game_session.h"
 #include "game/save_access.h"
-#include "game/state_io.h"
+#include "game/state_bytes.h"
 #include "game/story.h"
 
 namespace silver::game {
 
 // The lines stay out: the guest reads them from his own game, in his language.
-void SaveAccess::write_dialog(Writer& w, const DialogRunner& d) {
+void SaveAccess::write_dialog(StateWriter& w, const DialogRunner& d) {
     w.u8(uint8_t(d.phase_));
     if (!d.active()) return;
     w.str(d.folder_), w.str(d.script_.event), w.str(d.script_.trigger);
@@ -27,7 +27,7 @@ void SaveAccess::write_dialog(Writer& w, const DialogRunner& d) {
     for (const int32_t c : d.candidates_) w.i32(c);
 }
 
-void SaveAccess::read_dialog(Reader& r, DialogRunner& d) {
+void SaveAccess::read_dialog(StateReader& r, DialogRunner& d) {
     const uint8_t phase = r.u8();
     if (phase > uint8_t(DialogPhase::Trade)) throw std::runtime_error("Mirror: unknown phase of a dialog");
     d.phase_ = DialogPhase(phase);
@@ -57,18 +57,18 @@ void SaveAccess::read_dialog(Reader& r, DialogRunner& d) {
 
 std::vector<uint8_t> SaveAccess::mirror(const GameSession& s) {
     const std::vector<uint8_t> state = save(s, Purpose::Mirror);
-    Writer w;
+    StateWriter w;
     w.count(state.size());
-    w.bytes.insert(w.bytes.end(), state.begin(), state.end());
+    w.bytes().insert(w.bytes().end(), state.begin(), state.end());
     write_dialog(w, *s.dialog_);
     w.str(s.story_->movie());
     w.i32(s.waiting_exit_);
     for (const auto& kv : s.actors_) w.b(kv.second.ordered);
-    return std::move(w.bytes);
+    return std::move(w.bytes());
 }
 
 void SaveAccess::show(GameSession& s, ByteView state, int player) {
-    Reader r(state);
+    StateReader r(state);
     const ByteView session = r.take(r.count());
     const int room_before = s.room_ ? s.room_changes_ : -1;
     const int x = s.scroll_x_, y = s.scroll_y_;
