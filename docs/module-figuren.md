@@ -81,15 +81,15 @@ Spurkopf: u8 Art (0 Lage, 1 Drehung, 2 Größe, immer gleich der Liste), u8 Knot
 Schlüssel: u32 Bildnummer, dann
 
 - Lage und Größe: f32[3].
-- Drehung: f32[3] Achse, s32 Winkel in 1/256 Grad, f32[4] Quaternion (x, y, z, w) mit Länge 1. Achse und Winkel beschreiben die Drehung seit dem vorigen Schlüssel: q = q_vorher * Delta(Achse, Winkel). Belegt an 234.429 Schlüsseln, 17 passen nicht (Rundung bei sehr kleinen Winkeln). Das ist die Art der Drehschlüssel von 3D Studio; die Engine nutzt nur das absolute Quaternion.
+- Drehung: f32[3] Achse, s32 Winkel in 1/256 Grad, f32[4] Quaternion (x, y, z, w) mit Länge 1. Achse und Winkel beschreiben die Drehung seit dem vorigen Schlüssel: q = q_vorher * Delta(Achse, Winkel). Belegt an 244.805 Schlüsseln, 18 passen nicht (Rundung bei sehr kleinen Winkeln). Das ist die Art der Drehschlüssel von 3D Studio; die Engine nutzt nur das absolute Quaternion.
 
-Die Werte sind Gleitkomma, kein Festkomma. Es gibt keine Matrizen und keine Euler-Winkel.
+The values are floating point, except in the 86 files below. Es gibt keine Matrizen und keine Euler-Winkel.
 
 Abweichungen (belegt):
 
 - 11 Dateien bestehen nur aus dem 56-Byte-Kopf ohne Spuren: `anims/human.anm`, `anims/lark.anm`, `anims/lift.anm`, `anims/silv_orb.anm`, `draco/draco.anm`, `dragade/draco.anm`, `firel/human.anm`, `firesprt/human.anm`, `lark/lark.anm`, `silv_orb/silv_orb.anm`, `yimpboss/yimpboss.anm`.
 - 4 Dateien in `chars/pig` (`runf`, `sitdown`, `standup`, `walkf`) haben einen anderen Aufbau: Feld 2 = 20, Spurzahlen 0, ab Feld 9 andere Werte. Offen; der Leser meldet sie als `other_layout`.
-- 21.177 Schlüssel enthalten NaN oder kein Einheitsquaternion (z. B. `anims/2hurrtmp.anm`, `anims/beefly.anm`, `gbee/beefly.anm`); der Leser verwirft sie.
+- 86 files (for example `anims/2hurrtmp.anm`, `anims/beefly.anm`, `gbee/beefly.anm`) hold positions, axes, quaternions and scales as 16.16 fixed point instead of f32. Nothing in the head says so; the reader decides by the first rotation, which has length 1 in only one of the two readings (tests `animations`, `animation_fixed_point`). Until then these 21,177 keys counted as broken and were dropped.
 
 ### Zuordnung zum Skelett
 

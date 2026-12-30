@@ -19,8 +19,10 @@ namespace silver {
 //                  Achse und Winkel beschreiben die Drehung seit dem vorigen Schlüssel: q = q_vorher * Delta
 //                  (Art der 3D-Studio-Schlüssel); gelesen wird nur das Quaternion.
 // Abweichungen (alle belegt): 11 Dateien bestehen nur aus dem Kopf (keine Spuren), 4 Dateien in chars/pig
-// haben einen anderen Aufbau (Feld 3 = 20, keine Versatzlisten). Einige Schlüssel enthalten NaN oder kein
-// Einheitsquaternion (Exportfehler, z. B. anims/2hurrtmp.anm, gbee/beefly.anm); sie werden verworfen.
+// haben einen anderen Aufbau (Feld 3 = 20, keine Versatzlisten).
+// 86 files (gbee/beefly.anm, stag/strut.anm, chiaro/knockdwn.anm ...) hold every number that is a float elsewhere
+// as 16.16 fixed point. Read that way all their rotations have length 1, read as float none has. Keys that fit neither
+// are dropped, the game has none.
 struct AnimVecKey {
     uint32_t frame = 0;
     float v[3] = {};
@@ -51,6 +53,7 @@ struct Animation {
     std::vector<AnimVecTrack> positions;
     std::vector<AnimRotTrack> rotations;
     std::vector<AnimVecTrack> scales;
+    bool fixed_point = false;      // numbers were stored as 16.16
     bool other_layout = false;     // chars/pig/*.anm: Aufbau unbekannt, keine Spuren gelesen
     size_t tracks_with_byte3 = 0;  // Spuren mit Byte 3 ungleich 0 (nur knockdwn.anm)
     size_t dropped_keys = 0;       // verworfene Schlüssel (NaN, kein Einheitsquaternion)

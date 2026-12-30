@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <map>
 #include <set>
 #include <stdexcept>
@@ -282,12 +283,57 @@ SILVER_TEST_DATA(model_david_rest_pose) {
     check(r.pixels_written() > 3000, "David bedeckt Bildpunkte");
 }
 
+namespace {
+
+// One node, one key each for position, rotation and scale.
+std::vector<uint8_t> small_animation(bool fixed_point) {
+    std::vector<uint8_t> out;
+    const auto u32 = [&](uint32_t v) {
+        for (int i = 0; i < 4; ++i) out.push_back(uint8_t(v >> (8 * i)));
+    };
+    const auto number = [&](float f) {
+        uint32_t v = uint32_t(int32_t(f * 65536));
+        if (!fixed_point) std::memcpy(&v, &f, 4);
+        u32(v);
+    };
+    for (const uint32_t h : {0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0}) u32(h);
+    for (const uint32_t offset : {0, 20, 60}) u32(offset);
+    const auto track = [&](uint8_t kind) {
+        for (const uint8_t b : {kind, uint8_t(0), uint8_t(1), uint8_t(0)}) out.push_back(b);
+        u32(0);  // frame
+    };
+    track(0);
+    for (const float f : {12.5f, -300.0f, 0.25f}) number(f);
+    track(1);
+    for (const float f : {0.0f, 1.0f, 0.0f}) number(f);
+    u32(90 * 256);
+    for (const float f : {0.0f, 0.6f, 0.0f, -0.8f}) number(f);
+    track(2);
+    for (const float f : {1.0f, 0.5f, 2.0f}) number(f);
+    return out;
+}
+
+}  // namespace
+
+SILVER_TEST(animation_fixed_point) {
+    for (const bool fixed_point : {false, true}) {
+        const std::vector<uint8_t> file = small_animation(fixed_point);
+        const Animation a = parse_animation(view(file));
+        const std::string name = fixed_point ? "16.16: " : "float: ";
+        check(a.fixed_point == fixed_point && a.dropped_keys == 0, name + "recognised, no key dropped");
+        const AnimSample s = sample_animation(a, 1, 0).at(0);
+        check(s.has_pos && s.pos[0] == 12.5f && s.pos[1] == -300.0f && s.pos[2] == 0.25f, name + "position");
+        check(s.has_scale && s.scale[0] == 1.0f && s.scale[1] == 0.5f && s.scale[2] == 2.0f, name + "scale");
+        check(s.has_rot && std::fabs(a.rotations.at(0).keys.at(0).q[1] - 0.6f) < 0.0001f, name + "rotation");
+    }
+}
+
 // Alle ANM und AN2.
 SILVER_TEST_DATA(animations) {
     GameData data(game_dir);
     std::vector<std::string> files = data.find("anm");
     for (const std::string& f : data.find("an2")) files.push_back(f);
-    size_t ok = 0, bad = 0, other = 0, empty = 0, dropped = 0, keys_after_last = 0;
+    size_t ok = 0, bad = 0, other = 0, empty = 0, dropped = 0, keys_after_last = 0, fixed_point = 0;
     size_t delta_match = 0, delta_other = 0, rot_keys = 0;
     size_t node_beyond_chr = 0, with_chr = 0, same_nodes = 0;
     std::set<std::string> other_files, byte3_files;
@@ -312,6 +358,7 @@ SILVER_TEST_DATA(animations) {
         if (a.positions.empty() && a.rotations.empty() && a.scales.empty()) ++empty;
         if (a.tracks_with_byte3) byte3_files.insert(rel(data, f));
         dropped += a.dropped_keys;
+        fixed_point += a.fixed_point ? 1 : 0;
         uint32_t max_node = 0;
         auto scan = [&](const AnimVecTrack& t) {
             max_node = std::max<uint32_t>(max_node, t.node);
@@ -362,11 +409,12 @@ SILVER_TEST_DATA(animations) {
     for (const auto& k : kinds) std::printf("     Kopffeld 0 = %u: %zu Dateien\n", k.first, k.second);
     std::printf("     Drehschlüssel %zu, davon nach dem ersten mit Winkel: Delta passt %zu, passt nicht %zu\n",
                 rot_keys, delta_match, delta_other);
-    std::printf("     verworfene Schlüssel (NaN, kein Einheitsquaternion): %zu\n", dropped);
     std::printf("     mit CHR im Ordner: %zu, Kopf-Knotenzahl gleich CHR: %zu, Knoten jenseits des CHR: %zu\n",
                 with_chr, same_nodes, node_beyond_chr);
     check(files.size() == 1591 + 14, "1.591 ANM und 14 AN2 (" + std::to_string(files.size()) + ")");
     check(bad == 0, "alle ANM/AN2 lesbar (" + std::to_string(bad) + " Fehler)");
+    check(dropped == 0, "every rotation has length 1 (" + std::to_string(dropped) + " keys dropped)");
+    check(fixed_point == 86, "86 files in 16.16 (" + std::to_string(fixed_point) + ")");
     check(other_files == std::set<std::string>{"pig/runf.anm", "pig/sitdown.anm", "pig/standup.anm", "pig/walkf.anm"},
           "anderer Aufbau nur in chars/pig (" + std::to_string(other) + ")");
     check(byte3_files == std::set<std::string>{"cagen/knockdwn.anm", "chiaro/knockdwn.anm", "fastmonk/knockdwn.anm"},

@@ -17,6 +17,14 @@ bool finite(const float* v, int n) {
     return true;
 }
 
+bool unit_length(const float* q) {
+    return finite(q, 4) && std::fabs(std::sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]) - 1) <= 0.01f;
+}
+
+float read_number(ByteReader& r, bool fixed_point) {
+    return fixed_point ? float(r.i32()) / 65536.0f : r.read<float>();
+}
+
 struct TrackHead {
     uint8_t kind, node, keys, unknown;
     size_t data;  // Anfang des ersten Schlüssels
@@ -34,6 +42,22 @@ TrackHead read_track_head(ByteView file, size_t at, uint8_t expected_kind) {
                                  std::to_string(expected_kind));
     t.data = at + 4;
     return t;
+}
+
+// Some files hold all their numbers as 16.16 fixed point and nothing in the head tells so. The first rotation does:
+// only one of the two readings gives a quaternion of length 1.
+bool stores_fixed_point(ByteView file, size_t lists, size_t base, uint32_t rotation_tracks) {
+    for (uint32_t i = 0; i < rotation_tracks; ++i) {
+        const TrackHead t = read_track_head(file, base + file.read<uint32_t>(lists + 4 * size_t(i)), 1);
+        if (t.keys == 0) continue;
+        const size_t quaternion = t.data + 5 * 4;  // behind frame, axis and angle
+        float as_float[4], as_fixed[4];
+        ByteReader floats(file, quaternion), fixed(file, quaternion);
+        for (float& f : as_float) f = read_number(floats, false);
+        for (float& f : as_fixed) f = read_number(fixed, true);
+        return !unit_length(as_float) && unit_length(as_fixed);
+    }
+    return false;
 }
 
 float lerp(float a, float b, float t) {
@@ -109,6 +133,8 @@ Animation parse_animation(ByteView file) {
     const size_t base = kHeaderSize + 4 * lists;
     if (base > file.size) throw std::runtime_error("ANM: Versatzlisten länger als die Datei");
 
+    a.fixed_point = stores_fixed_point(file, kHeaderSize + 4 * size_t(counts[0]), base, counts[1]);
+
     size_t end = base;  // Ende der am weitesten hinten liegenden Spur
     size_t at = kHeaderSize;
     for (uint8_t kind = 0; kind < 3; ++kind) {
@@ -127,12 +153,10 @@ Animation parse_animation(ByteView file) {
                     ByteReader r(file, t.data + k * key_size);
                     AnimRotKey key;
                     key.frame = r.u32();
-                    for (float& f : key.axis) f = r.read<float>();
+                    for (float& f : key.axis) f = read_number(r, a.fixed_point);
                     key.delta_angle = r.i32();
-                    for (float& f : key.q) f = r.read<float>();
-                    float n = std::sqrt(key.q[0] * key.q[0] + key.q[1] * key.q[1] + key.q[2] * key.q[2] +
-                                        key.q[3] * key.q[3]);
-                    if (!finite(key.q, 4) || std::fabs(n - 1) > 0.01f) {
+                    for (float& f : key.q) f = read_number(r, a.fixed_point);
+                    if (!unit_length(key.q)) {
                         ++a.dropped_keys;
                         continue;
                     }
@@ -146,7 +170,7 @@ Animation parse_animation(ByteView file) {
                     ByteReader r(file, t.data + k * key_size);
                     AnimVecKey key;
                     key.frame = r.u32();
-                    for (float& f : key.v) f = r.read<float>();
+                    for (float& f : key.v) f = read_number(r, a.fixed_point);
                     if (!finite(key.v, 3)) {
                         ++a.dropped_keys;
                         continue;
