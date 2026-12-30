@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="820" height="330" viewBox="0 0 820 330" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
 <rect width="820" height="330" rx="10" fill="#ffffff" stroke="#d1d9e0"/>
 <text x="28.0" y="36.0" font-size="17" fill="#1f2328" text-anchor="start" font-weight="600">Silver</text>
-<text x="792.0" y="36.0" font-size="14" fill="#59636e" text-anchor="end" font-weight="400">98 of 98 known features tested</text>
+<text x="792.0" y="36.0" font-size="14" fill="#59636e" text-anchor="end" font-weight="400">97 of 98 known features tested</text>
 <rect x="28" y="54" width="764" height="16" rx="8" fill="#d1d9e0"/>
-<rect x="28" y="54" width="764.0" height="16" rx="8" fill="#0969da"/>
+<rect x="28" y="54" width="756.2" height="16" rx="8" fill="#0969da"/>
 <text x="28.0" y="112.0" font-size="13" fill="#1f2328" text-anchor="start" font-weight="600">Features over time</text>
 <text x="168.0" y="112.0" font-size="12" fill="#0969da" text-anchor="start" font-weight="600">tested</text>
 <text x="218.0" y="112.0" font-size="12" fill="#59636e" text-anchor="start" font-weight="400">known</text>
