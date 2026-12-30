@@ -125,7 +125,9 @@ void GameDialogView::draw(Surface& s, const GameSession& g) const {
     const DialogRunner& d = g.dialog();
     // No box over the trade window.
     if ((!d.blocks_input() && !d.hint()) || !d.line() || d.phase() == DialogPhase::Trade) return;
-    panel_.draw(s, shows_text(g) ? ui::DialogPanel::Subtitles::Show : ui::DialogPanel::Subtitles::Hide);
+    const bool outro = g.vars().global(GameVars::kOutroActive) != 0;
+    panel_.draw(s, shows_text(g) ? ui::DialogPanel::Subtitles::Show : ui::DialogPanel::Subtitles::Hide,
+                outro ? ui::DialogPanel::kPopupOutroY : ui::DialogPanel::kPopupY);
     if (d.phase() != DialogPhase::ChooseHeroes) return;
 
     const Palette& pal = assets_.palette();

@@ -4,6 +4,8 @@
 #include <stdexcept>
 
 #include "gfx/surface.h"
+#include "ui/hud.h"
+#include "ui/small_text.h"
 #include "ui/speaker_portraits.h"
 
 namespace silver::ui {
@@ -154,16 +156,9 @@ bool DialogPanel::is_hint() const {
 }
 
 std::string DialogPanel::display_name(const std::string& speaker) const {
-    auto upper = [](const std::string& text) {
-        std::string out;
-        for (const char ch : text) {
-            const unsigned char c = static_cast<unsigned char>(ch);
-            if (c == 0xdf)
-                out += "SS";
-            else  // a bis z und die Kleinbuchstaben mit Zeichen (0xe0 bis 0xfe ohne 0xf7) liegen 32 über den großen
-                out += char((c >= 'a' && c <= 'z') || (c >= 0xe0 && c <= 0xfe && c != 0xf7) ? c - 32 : c);
-        }
-        return out;
+    auto upper = [](std::string text) {
+        for (char& c : text) c = char(upper_1252(uint8_t(c)));
+        return text;
     };
     const std::string key = upper(speaker);
     const UiStrings& t = assets_.strings();
@@ -190,7 +185,26 @@ void hint_box(Surface& s, const Rect& r, uint32_t fill, uint32_t edge) {
 
 }  // namespace
 
-void DialogPanel::draw(Surface& s, Subtitles subtitles) const {
+// Portrait without a frame and the name below it (silver.exe 0x504a00). A speaker without a portrait gets the back of a
+// card in the silver frame, and the name moves up.
+void DialogPanel::draw_popup(Surface& s, const std::string& speaker, int y) const {
+    if (speaker.empty()) return;
+    const Palette& pal = assets_.palette();
+    const int portrait = speaker_portrait(speaker);
+    const SpriteSet& ports = assets_.sprites("bigports");
+    int name_y = y + 44;
+    if (portrait > 0 && ports.valid(portrait)) {
+        ports.draw(s, pal, portrait, kPopupX, y + 8);
+    } else {
+        const SpriteSet& cards = assets_.sprites("c_cards");
+        cards.draw(s, pal, 5, kPopupX, y);
+        cards.draw(s, pal, 0, kPopupX, y);
+        name_y = y + 26;
+    }
+    draw_centered_words(s, assets_, kPopupX, name_y, display_name(speaker));
+}
+
+void DialogPanel::draw(Surface& s, Subtitles subtitles, int popup_y) const {
     if (!active_ || pending_action_) return;
     const DialogStep& st = script_.steps[step_];
     const Palette& pal = assets_.palette();
@@ -206,19 +220,7 @@ void DialogPanel::draw(Surface& s, Subtitles subtitles) const {
         }
         return;
     }
-    const int portrait = speaker_portrait(st.speaker);
-    const SpriteSet& ports = assets_.sprites("bigports");
-    if (portrait > 0 && ports.valid(portrait)) {
-        ports.draw(s, pal, portrait, kPortraitX, kPortraitY);
-        ports.draw(s, pal, 0, kPortraitX, kPortraitY);  // Rahmen (Bild 0, 52x80)
-    }
-    if (!st.speaker.empty()) {
-        const std::string name = display_name(st.speaker);
-        const Font& small = assets_.font("smalfont");  // Pixel-Versalien wie im Original
-        const int w = small.text_width(name);
-        small.draw(s, assets_.text_palette(TextColor::Grey), std::min(kPortraitX - w / 2, 636 - w), kPortraitY + 44,
-                   name);
-    }
+    draw_popup(s, st.speaker, popup_y);
     if (subtitles == Subtitles::Hide) return;
     shade_rect(s, kBox, 0x000000, 170);
     frame_rect(s, kBox, pal.color(5), 1);

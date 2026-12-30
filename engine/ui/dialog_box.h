@@ -85,8 +85,9 @@ public:
     static constexpr Rect kHint{64, 8, 515, 121};
     static constexpr Rect kHintText{79, 8, 480, 121};
     static constexpr int kHintLine = 21;
-    static constexpr int kHintMaxLines = 12;                 // andere Sprachen: der Kasten wächst, geblättert wird nie
-    static constexpr int kPortraitX = 604, kPortraitY = 50;  // Mitte des Bilds (bigports 0: Rahmen 52x80)
+    static constexpr int kHintMaxLines = 12;  // andere Sprachen: der Kasten wächst, geblättert wird nie
+    // Popup of a spoken line, top right (silver.exe 0x505360): lower while the end sequence runs.
+    static constexpr int kPopupX = 608, kPopupY = 32, kPopupOutroY = 160;
     Rect yes_rect() const { return {kBox.right() - 96, kBox.bottom() - 34, 36, 30}; }
     Rect no_rect() const { return {kBox.right() - 52, kBox.bottom() - 34, 36, 30}; }
 
@@ -98,15 +99,16 @@ public:
     DialogAction answer(bool yes);
     // Subtitles::Hide: nur Porträt und Name (Untertitel aus). Hinweise zeigen immer ihren Kasten.
     enum class Subtitles { Show, Hide };
-    void draw(Surface& s, Subtitles subtitles = Subtitles::Show) const;
+    void draw(Surface& s, Subtitles subtitles = Subtitles::Show, int popup_y = kPopupY) const;
     // Ist das Ereignis ein Hinweis (SYSTEM)?
     bool is_hint() const;
     // Name unter dem Porträt: der Text aus global.eng zum Sprecher (GRANDAD: Großvater), sonst der Name der ENG, in
-    // Versalien (Latin-1, ß als SS).
+    // Versalien (ß bleibt wie im Original, smalfont hat das Zeichen; Tabelle 0x6c87f0).
     std::string display_name(const std::string& speaker) const;
 
 private:
     void enter_step();
+    void draw_popup(Surface& s, const std::string& speaker, int y) const;
 
     const UiAssets& assets_;
     Font hint_font_;  // systfont mit 1 Pixel Abstand und Leerzeichen 11+1 wie die Exe (0x49ee00)

@@ -17,6 +17,7 @@
 #include "ui/font.h"
 #include "ui/hud.h"
 #include "ui/main_menu.h"
+#include "ui/small_text.h"
 #include "ui/speaker_portraits.h"
 #include "ui/sprite_anim.h"
 #include "ui/ui_assets.h"
@@ -548,14 +549,15 @@ SILVER_TEST_DATA(ui_hud_bars) {
     check(a.kind == HudAction::SelectHero && a.hero == 1, "Klick aufs Porträt wählt den Helden");
 }
 
-// Karte #3560: deutsche Sprechernamen aus global.eng, in Versalien.
+// Karte #3560: deutsche Sprechernamen aus global.eng, in Versalien; ß bleibt (Bild des Originals: GROßVATER).
 SILVER_TEST_DATA(ui_dialog_speaker_names) {
     const GameData data(game_dir);
     const UiAssets assets(data);
     const DialogPanel names(assets);
-    check(names.display_name("GRANDAD") == "GROSSVATER" && names.display_name("chronicl") == "SCHREIBER" &&
+    check(names.display_name("GRANDAD") == "GRO\xdfVATER" && names.display_name("chronicl") == "SCHREIBER" &&
               names.display_name("REBEL") == "REBELL" && names.display_name("VIVIENNE") == "VIVIENNE",
           "Sprechernamen aus global.eng, sonst der Name der ENG");
+    check(assets.font("smalfont").has_glyph(0xdf), "smalfont hat ein \xdf");
 }
 
 // Die Suche und die Abdeckung: jeder Sprecher der Dialogdaten hat ein Porträt aus der Tabelle des Originals.
@@ -619,6 +621,71 @@ SILVER_TEST_DATA(ui_dialog_portraits) {
                                                " Zeilen in den Dialogdaten, Porträt oben rechts zeichnet " +
                                                std::to_string(changed) + " Pixel");
     }
+}
+
+namespace {
+// Smallest rectangle around everything drawn between the rows top and bottom.
+Rect drawn_bounds(const Surface& s, int top, int bottom) {
+    int x0 = 640, y0 = 480, x1 = 0, y1 = 0;
+    for (int y = top; y < bottom; ++y)
+        for (int x = 0; x < 640; ++x) {
+            if (!s.pixels()[y * 640 + x]) continue;
+            x0 = std::min(x0, x), x1 = std::max(x1, x + 1);
+            y0 = std::min(y0, y), y1 = std::max(y1, y + 1);
+        }
+    return {x0, y0, x1 - x0, y1 - y0};
+}
+}  // namespace
+
+// Popup of a spoken line as in the original (silver.exe 0x504a00, 0x504cf0, 0x505360).
+SILVER_TEST_DATA(ui_dialog_popup_place) {
+    const GameData data(game_dir);
+    const UiAssets assets(data);
+    const auto popup = [&](const std::string& speaker, int y) {
+        DialogPanel p(assets);
+        DialogScript sc;
+        DialogStep st;
+        st.speaker = speaker;
+        st.text = "Test";
+        sc.steps.push_back(st);
+        p.start(sc);
+        Surface s(640, 480);
+        s.clear(0);
+        p.draw(s, DialogPanel::Subtitles::Hide, y);
+        return s;
+    };
+    const auto is = [](const Rect& r, int x, int y, int w, int h) {
+        return r.x == x && r.y == y && r.w == w && r.h == h;
+    };
+    const auto text = [](const Rect& r) {
+        return std::to_string(r.x) + "," + std::to_string(r.y) + " " + std::to_string(r.w) + "x" + std::to_string(r.h);
+    };
+    // The outermost pixels of the pictures are black, so 44x60 shows as 42x58, as in the picture of the original.
+    const Surface top = popup("GRANDAD", DialogPanel::kPopupY);
+    const Rect face = drawn_bounds(top, 0, 71), name = drawn_bounds(top, 71, 480);
+    check(is(face, 588, 12, 42, 58), "GRANDAD: portrait without a frame at " + text(face));
+    check(is(name, 581, 73, 54, 7), "GRANDAD: name on one line at " + text(name));
+    const Surface low = popup("GRANDAD", DialogPanel::kPopupOutroY);
+    const Rect low_face = drawn_bounds(low, 0, 199);
+    check(is(low_face, 588, 140, 42, 58), "end sequence: portrait at " + text(low_face));
+    const Rect card = drawn_bounds(popup("NIEMAND", DialogPanel::kPopupY), 0, 480);
+    check(card.w > 0 && card.bottom() <= 64, "no portrait: card with the name right below it, " + text(card));
+
+    const auto word_lines = [&](const char* words) {
+        Surface s(640, 480);
+        s.clear(0);
+        draw_centered_words(s, assets, DialogPanel::kPopupX, 76, words);
+        std::vector<Rect> lines;
+        for (int i = 0; i < 4; ++i) lines.push_back(drawn_bounds(s, 73 + 7 * i, 80 + 7 * i));
+        return lines;
+    };
+    const std::vector<Rect> lines = word_lines("ab ab-ab");
+    check(lines[0].w > 0 && lines[1].x == lines[0].x - 3 && lines[1].w > lines[0].w && lines[2].x == lines[0].x &&
+              lines[2].w == lines[0].w && lines[3].w <= 0,
+          "one word per line, centred, the hyphen stays with its word");
+    // 12 letters are 36 pixels to each side: the centre moves from 608 to 601 and stays there.
+    const std::vector<Rect> moved = word_lines("abababababab ab");
+    check(moved[0].right() <= 640 && moved[1].x == lines[0].x - 7, "a long word moves the centre away from the edge");
 }
 
 // Untertitel aus: Porträt bleibt, das Textfeld unten fehlt.
