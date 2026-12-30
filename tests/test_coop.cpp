@@ -95,6 +95,14 @@ struct Pair {
         host = coop::Host::open("Host", 0, 0, error);
         if (!host) throw std::runtime_error("host: " + error);
         guest = join("Guest");
+        // The welcome takes a few round trips of real time. Without the wait a fast computer has played all ticks of a
+        // case before the guest has a hero.
+        const bool welcome = guest && wait_for([&] {
+                                 host->receive(nullptr, false, now_seconds());
+                                 guest->update(now_seconds());
+                                 return guest->player() > 0 || guest->ended() != coop::Guest::End::None;
+                             });
+        if (!welcome || guest->player() == 0) throw std::runtime_error("the guest was not let in: " + error);
     }
     std::unique_ptr<coop::Guest> join(const std::string& name, uint32_t version = coop::kProtocolVersion) const {
         std::string error;
@@ -223,10 +231,15 @@ SILVER_TEST(coop_messages_are_checked) {
 SILVER_TEST(coop_found_in_the_network) {
     std::string error;
     // A port of its own, so that a game running on this computer does not disturb.
-    const uint16_t port = net::UdpSocket::open(0, error)->port();
+    std::unique_ptr<net::UdpSocket> probe = net::UdpSocket::open(0, error);
+    check(probe != nullptr, "UDP: " + error);
+    if (!probe) return;
+    const uint16_t port = probe->port();
+    probe.reset();  // the host needs the port
     const std::unique_ptr<net::LanHost> host = net::LanHost::open(port, error);
     const std::unique_ptr<net::LanSearch> search = net::LanSearch::open(port, error);
     check(host && search, "sockets: " + error);
+    if (!host || !search) return;
     net::LanGame game;
     game.port = 1234, game.version = 5, game.players = 1, game.max_players = 3;
     game.name = "Host\n", game.place = "gno/boilarea";
@@ -263,8 +276,13 @@ SILVER_TEST(coop_refuses_strangers) {
     const auto old = join(coop::kProtocolVersion + 1);
     settle(*old);
     check(old->ended() == coop::Guest::End::Version, "another version");
-    const auto a = join(coop::kProtocolVersion), b = join(coop::kProtocolVersion), c = join(coop::kProtocolVersion);
-    settle(*a), settle(*b), settle(*c);
+    // One after the other: the host greets in the order in which the connections arrive.
+    const auto a = join(coop::kProtocolVersion);
+    settle(*a);
+    const auto b = join(coop::kProtocolVersion);
+    settle(*b);
+    const auto c = join(coop::kProtocolVersion);
+    settle(*c);
     check(a->player() == 1 && b->player() == 2 && c->ended() == coop::Guest::End::Full, "two guests and no more");
 
     // Somebody who talks nonsense is thrown out, the others stay.
