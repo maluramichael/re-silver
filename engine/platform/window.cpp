@@ -142,7 +142,14 @@ void Window::present(const Surface& s) {
     if (IsIconic(hwnd_) && !(presenter_.wants_direct3d() && background_mode())) return;
     src_w_ = s.width(), src_h_ = s.height();
     const re::perf::Image* overlay = overlay_ ? overlay_->image(width_, height_) : nullptr;
-    presenter_.present(hwnd_, SIZE{width_, height_}, s, integer_, blur_, overlay, background_mode());
+    PresentTarget target;
+    target.window = hwnd_;
+    target.client = {width_, height_};
+    target.integer = integer_;
+    target.blur = blur_;
+    target.background = background_mode();
+    target.overlay = overlay;
+    presenter_.present(s, target);
 }
 
 void Window::mouse_in(int src_w, int src_h, int& x, int& y) const {

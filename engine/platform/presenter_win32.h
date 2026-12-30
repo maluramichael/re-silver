@@ -14,6 +14,16 @@ namespace silver {
 class D3d9Presenter;
 class Surface;
 
+// Where and how a picture is shown.
+struct PresentTarget {
+    HWND window = nullptr;
+    SIZE client = {};  // size of its client area
+    bool integer = true;
+    bool blur = true;
+    bool background = false;  // Direct3D shows in a hidden window of its own; a minimised window gets nothing from GDI
+    const re::perf::Image* overlay = nullptr;  // the performance display, nullptr: none
+};
+
 class Presenter {
 public:
     Presenter();
@@ -29,17 +39,13 @@ public:
     bool read_presented(Surface& out);
 
     bool wants_direct3d() const { return want_d3d_; }
-    // Shows s in the client area of window. overlay: the performance display (nullptr: none). background: Direct3D
-    // shows in a hidden window of its own; a minimised window gets nothing from GDI.
-    void present(HWND window, const SIZE& client, const Surface& s, bool integer, bool blur,
-                 const re::perf::Image* overlay, bool background);
+    void present(const Surface& s, const PresentTarget& target);
     // Frees the Direct3D device and the hidden window. Must happen before the window of present is destroyed.
     void close();
 
 private:
-    HWND output_window(HWND window, const SIZE& client, bool background);
-    bool present_direct3d(HWND window, const SIZE& client, const Surface& s, bool integer,
-                          const re::perf::Image* overlay, bool background);
+    HWND output_window(const PresentTarget& target);
+    bool present_direct3d(const Surface& s, const PresentTarget& target);
 
     bool want_d3d_ = false, smooth_ = false, d3d_tried_ = false;
     std::unique_ptr<D3d9Presenter> d3d_;

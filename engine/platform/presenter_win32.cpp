@@ -40,39 +40,37 @@ bool Presenter::read_presented(Surface& out) {
 
 // Target for Direct3D: in background mode the game window is minimised, so a window of its own outside all screens
 // that is never shown and gets neither the focus nor an entry in the taskbar.
-HWND Presenter::output_window(HWND window, const SIZE& client, bool background) {
-    if (!background) return window;
+HWND Presenter::output_window(const PresentTarget& target) {
+    if (!target.background) return target.window;
     if (!probe_)
         probe_ = CreateWindowExA(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, "STATIC", "", WS_POPUP, re::kBackgroundPos,
-                                 re::kBackgroundPos, client.cx, client.cy, nullptr, nullptr, GetModuleHandleA(nullptr),
-                                 nullptr);
+                                 re::kBackgroundPos, target.client.cx, target.client.cy, nullptr, nullptr,
+                                 GetModuleHandleA(nullptr), nullptr);
     return probe_;
 }
 
 // true: Direct3D is in charge (also when nothing arrived just now), false: GDI draws.
-bool Presenter::present_direct3d(HWND window, const SIZE& client, const Surface& s, bool integer,
-                                 const re::perf::Image* overlay, bool background) {
+bool Presenter::present_direct3d(const Surface& s, const PresentTarget& target) {
     presented_ = false;
     if (want_d3d_ && !d3d_tried_) {
         d3d_tried_ = true;
-        d3d_ = D3d9Presenter::create(output_window(window, client, background), d3d_note_);
+        d3d_ = D3d9Presenter::create(output_window(target), d3d_note_);
     }
     if (!d3d_) return false;
-    const ViewRect r = fit_view(s.width(), s.height(), client.cx, client.cy, integer);
-    d3d_->set_overlay(overlay);
-    presented_ = d3d_->present(s, r, client, smooth_);
+    const ViewRect r = fit_view(s.width(), s.height(), target.client.cx, target.client.cy, target.integer);
+    d3d_->set_overlay(target.overlay);
+    presented_ = d3d_->present(s, r, target.client, smooth_);
     if (presented_ || !d3d_->failed()) return true;  // screen locked, device lost: next picture
     d3d_note_ = "Direct3D 9: " + d3d_->error();
     d3d_.reset();
     return false;
 }
 
-void Presenter::present(HWND window, const SIZE& client, const Surface& s, bool integer, bool blur,
-                        const re::perf::Image* overlay, bool background) {
-    if (present_direct3d(window, client, s, integer, overlay, background) || IsIconic(window)) return;
-    HDC dc = GetDC(window);
-    present_surface(dc, client.cx, client.cy, s, integer, blur, backdrop_, overlay);
-    ReleaseDC(window, dc);
+void Presenter::present(const Surface& s, const PresentTarget& target) {
+    if (present_direct3d(s, target) || IsIconic(target.window)) return;
+    HDC dc = GetDC(target.window);
+    present_surface(dc, target.client.cx, target.client.cy, s, target.integer, target.blur, backdrop_, target.overlay);
+    ReleaseDC(target.window, dc);
 }
 
 }  // namespace silver

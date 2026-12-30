@@ -61,7 +61,7 @@ void present_surface(HDC dc, int dst_w, int dst_h, const Surface& s, bool intege
             bi.bmiHeader.biHeight = -bh;  // top to bottom
             StretchDIBits(dc, 0, 0, dst_w, dst_h, 0, 0, bw, bh, scratch.data(), &bi, DIB_RGB_COLORS, SRCCOPY);
         } else {
-            RECT all = {0, 0, dst_w, dst_h};
+            const RECT all = {0, 0, dst_w, dst_h};
             FillRect(dc, &all, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
         }
         RestoreDC(dc, -1);
