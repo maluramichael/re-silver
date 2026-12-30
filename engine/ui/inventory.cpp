@@ -167,7 +167,8 @@ void InventoryWindow::draw(Surface& s, const PartyView& party, int white) const 
             items.draw(s, pal, kRingFrame, c.x, c.y);
             draw_small_text(s, assets_, kInfoX, kInfoNameY, t.get(it.name_key));
             if (!it.info_key.empty())
-                draw_small_text(s, assets_, kInfoX, kInfoValueY, t.get(it.info_key) + " " + std::to_string(it.info_value));
+                draw_small_text(s, assets_, kInfoX, kInfoValueY,
+                                t.get(it.info_key) + " " + std::to_string(it.info_value));
             else if (it.info_value > 0)
                 draw_small_text(s, assets_, kInfoX, kInfoValueY, "+" + std::to_string(it.info_value));
         }
