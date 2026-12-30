@@ -423,6 +423,7 @@
   "ui_coop_page",
   "ui_coop_page_in_the_game",
   "ui_dialog_hint",
+  "ui_dialog_popup_place",
   "ui_dialog_portrait_without_subtitles",
   "ui_dialog_portraits",
   "ui_dialog_speaker_names",
