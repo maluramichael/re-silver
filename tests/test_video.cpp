@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <map>
 #include <memory>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 
@@ -16,9 +17,12 @@
 #include "assets/script.h"
 #include "check.h"
 #include "core/file.h"
+#include "core/fnv.h"
+#include "game_check.h"
 #include "video/avi.h"
 #include "video/room_anim.h"
 #include "video/smacker.h"
+#include "widen.h"
 
 using namespace silver;
 using silver::test::check;
@@ -32,6 +36,22 @@ ByteView view(const std::vector<uint8_t>& v) {
 std::string lower(std::string s) {
     for (char& c : s) c = c == '\\' ? '/' : char(std::tolower(static_cast<unsigned char>(c)));
     return s;
+}
+
+// Frame count and FNV-1a 64 over palette and pixels of every frame, the ring frame left out.
+std::string frame_hash(const std::string& file) {
+    const MappedFile mf(file);
+    SmackerDecoder dec(mf.view());
+    uint64_t h = 14695981039346656037ull;
+    int frames = 0;
+    while (dec.next_frame(false)) {
+        fnv(h, dec.palette().rgb, sizeof dec.palette().rgb);
+        fnv(h, dec.image().pixels.data(), dec.image().pixels.size());
+        ++frames;
+    }
+    char text[40];
+    std::snprintf(text, sizeof text, "%d\t%016llx", frames, static_cast<unsigned long long>(h));
+    return text;
 }
 
 }  // namespace
@@ -130,6 +150,62 @@ SILVER_TEST_DATA(smacker_all) {
                   "schlechteste %.1f %% gleich)",
                   ring_equal, ring, ring_closer, 100.0 * ring_min);
     check(ring_equal == 182, ring_text);
+}
+
+// Pins the decoded films to tests/data/smacker_frames.tsv, so that another decoder has to give the same frames.
+// SILVER_SMACKER_HASHES=<file> writes the table there instead of comparing.
+SILVER_TEST_DATA(smacker_frame_hashes) {
+    GameData data(game_dir);
+    std::string base = lower(data.path("x"));
+    base.pop_back();
+    std::map<std::string, std::string> found;  // path below silver/ -> "frames<TAB>hash"
+    for (const std::string& f : data.find("smk")) {
+        const std::string rel = lower(f).substr(base.size());
+        try {
+            found[rel] = frame_hash(f);
+        } catch (const std::exception& e) {
+            check(false, rel + ": " + e.what());
+        }
+    }
+    if (const char* out = std::getenv("SILVER_SMACKER_HASHES")) {
+        std::string table =
+            "# GOG 1.23 German: path below silver/, frames, FNV-1a 64 of palette and pixels of all frames\n";
+        for (const auto& [rel, value] : found) table += rel + "\t" + value + "\n";
+        write_file(out, std::vector<uint8_t>(table.begin(), table.end()));
+        check(!found.empty(), std::to_string(found.size()) + " films written to " + out);
+        return;
+    }
+    // The table holds the films of one release, others may ship other ones: there a file on one side only is a note.
+    const bool same_release = setup::check_game_dir(silver::test::widen(game_dir)).version == L"GOG 1.23 German";
+    const auto one_sided = [&](const std::string& text) {
+        if (same_release)
+            check(false, text);
+        else
+            std::printf("     note: %s\n", text.c_str());
+    };
+    const std::vector<uint8_t> bytes = read_file(std::string(SILVER_SOURCE_DIR) + "/tests/data/smacker_frames.tsv");
+    std::istringstream table(std::string(bytes.begin(), bytes.end()));
+    size_t compared = 0, different = 0;
+    for (std::string line; std::getline(table, line);) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.empty() || line.front() == '#') continue;
+        const size_t tab = line.find('\t');
+        const std::string rel = line.substr(0, tab);
+        const auto it = found.find(rel);
+        if (it == found.end()) {
+            one_sided(rel + ": in the table, not in the game");
+            continue;
+        }
+        ++compared;
+        if (tab == std::string::npos || line.substr(tab + 1) != it->second) {
+            ++different;
+            check(false, rel + ": frames differ from the table, now " + it->second);
+        }
+        found.erase(it);
+    }
+    for (const auto& kv : found) one_sided(kv.first + ": not in the table");
+    check(compared > 300 && different == 0,
+          "smk: " + std::to_string(compared) + " films compared, " + std::to_string(different) + " differ");
 }
 
 SILVER_TEST_DATA(smacker_known) {

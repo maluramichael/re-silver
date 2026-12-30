@@ -49,6 +49,8 @@ Palette: Länge in 4-Byte-Einheiten im ersten Byte; dann Befehle: Bit 7 = Eintr�
 
 ### Befunde an allen 362 Dateien (Test `smacker_all`, `smacker_known`)
 
+- Die dekodierten Bilder sind festgehalten: je Datei Bildzahl und FNV-1a 64 über Palette und Pixel aller Bilder (ohne Ringbild), Tabelle `tests/data/smacker_frames.tsv` aus GOG 1.23 deutsch (Test `smacker_frame_hashes`; mit `SILVER_SMACKER_HASHES=<Datei>` schreibt er die Tabelle neu).
+
 - Nur `SMK2`, kein `SMK4`. Kein Film hat Ton: alle Tongrößen und Tonraten im Kopf sind 0. Die Engine spielt den Raumton also nicht über die Filme.
 - Kopf + Tabellen + Bäume + Summe der Bildgrößen ergeben bei allen Dateien genau die Dateigröße. Die unteren 2 Bit der Bildgrößen sind überall 0 (das Schlüsselbild-Flag wird nicht benutzt), die Bildarten tragen nur das Palettenbit (370 Palettenblöcke).
 - Alle 21.058 Bilder und die 269 Ringbilder dekodieren; der Videobitstrom jedes Bilds geht bis auf weniger als 32 Bit auf (vermutet: Bilder auf 4 Byte aufgefüllt). Blöcke: Mono 7,7 Mio., Voll 13,6 Mio., Leer 52,7 Mio., Füllung 2,4 Mio.

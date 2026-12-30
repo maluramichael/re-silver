@@ -370,6 +370,7 @@
   "showcase_banner",
   "smacker_all",
   "smacker_dump",
+  "smacker_frame_hashes",
   "smacker_known",
   "snapshot_write_load_and_rooms",
   "sprite_sheet_stale_size_field",

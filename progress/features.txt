@@ -13,7 +13,7 @@ Formats | Decode 3D models | models,model_face_coords,model_david_rest_pose
 Formats | Decode figure animations | animations
 Formats | Decode dialog files | dialogs,ui_eng_charset
 Formats | Read script files | script_files,script_checksum_known
-Formats | Decode Smacker movies | smacker_all,smacker_known
+Formats | Decode Smacker movies | smacker_all,smacker_frame_hashes,smacker_known
 Formats | Decode and convert AVI movies | avi_headers,video_convert_jpeg_color,video_convert_files
 Formats | Read sound files | audio_wav_all,audio_ima_reference
 Formats | Read game tables (items, spells, enemies, rules) | gamedata_items,gamedata_spells,gamedata_enemies,gamedata_rules

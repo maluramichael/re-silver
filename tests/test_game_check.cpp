@@ -7,19 +7,14 @@
 #include "check.h"
 #include "core/file.h"
 #include "game_check.h"
-#include "re/launcher/canvas.h"  // next_utf8
+#include "widen.h"
 
 using namespace silver::setup;
 using silver::path_join;
 using silver::test::check;
+using silver::test::widen;
 
 namespace {
-
-std::wstring widen(const std::string& utf8) {
-    std::wstring out;
-    for (size_t at = 0; at < utf8.size();) out += static_cast<wchar_t>(re::launcher::ui::next_utf8(utf8, &at));
-    return out;
-}
 
 void write(const std::string& path, const std::string& text) {
     silver::write_file(path, std::vector<uint8_t>(text.begin(), text.end()));
