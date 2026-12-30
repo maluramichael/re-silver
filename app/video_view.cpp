@@ -283,6 +283,17 @@ bool VideoView::update(double wall_total) {
     return false;
 }
 
+bool VideoView::show(double wall_total, Surface& s) {
+    try {
+        update(wall_total);
+        draw(s);
+        return true;
+    } catch (const std::exception& e) {
+        log_line("Film %s: %s", rel_.c_str(), e.what());
+        return false;
+    }
+}
+
 void VideoView::draw(Surface& s) const {
     if (smk_) {
         const IndexedImage& img = smk_->image();

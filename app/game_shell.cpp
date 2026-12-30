@@ -737,16 +737,8 @@ int run_game() {
         switch (ds) {
             case State::Movie:
                 screen.clear(0);
-                if (video) {
-                    try {
-                        video->update(t - video_start);
-                        video->draw(screen);
-                    } catch (const std::exception& e) {
-                        log_line("Film %s: %s", flow.movie().c_str(), e.what());
-                        video.reset();
-                        movie_failed = true;  // broken further in: skipped like one that does not open
-                    }
-                }
+                // broken further in: skipped like one that does not open
+                if (video && !video->show(t - video_start, screen)) video.reset(), movie_failed = true;
                 menu_cursor = false;
                 break;
             case State::MainMenu:

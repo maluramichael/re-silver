@@ -21,7 +21,7 @@ inline int frame_ticks(re::Timeline& clock, double last, double now) {
 }
 // Seconds between two tick_ms() readings. Unsigned difference, so it stays right across the wrap after 49.7 days.
 inline double seconds_between(uint32_t start_ms, uint32_t now_ms) {
-    return uint32_t(now_ms - start_ms) / 1000.0;
+    return (now_ms - start_ms) / 1000.0;
 }
 
 }  // namespace silver

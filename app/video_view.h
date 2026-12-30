@@ -46,6 +46,8 @@ public:
     // Springt vor dem ersten update() an die Filmzeit s (silver.exe -video-start s, für Bildbelege).
     void seek(double s);
     void draw(Surface& s) const;
+    // update() and draw() for the game loop; false if the film broke while playing (logged), so it is skipped.
+    bool show(double wall_total, Surface& s);
     bool finished() const { return finished_; }
     // Länge in Sekunden (Bildzahl durch Bildrate): ab t >= duration() meldet update(t) das Ende. So kennt die
     // Spielschleife das Filmende, ohne zu dekodieren.
