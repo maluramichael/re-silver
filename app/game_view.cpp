@@ -3,6 +3,7 @@
 #include "game_combat.h"
 #include "game_dialog.h"
 #include "game_items_ui.h"
+#include "game_pointer.h"
 #include "game_story.h"
 
 #include <algorithm>
@@ -43,7 +44,6 @@
 #include "mods/session_mods.h"
 #include "room_log.h"
 #include "scene/room_scene.h"
-#include "ui/cursor.h"
 #include "ui/hud.h"
 #include "ui/ui_assets.h"
 #include "video/smacker.h"
@@ -314,7 +314,7 @@ struct GameView::Impl {
           session(d, sinks_for(&coop.sounds(), &items, &bot)),
           assets(d),
           hud(assets),
-          cursor(assets.sprites("mouse")),
+          pointer(assets),
           renderer(new GameRenderer(d)),
           dialog_view(assets),
           items_ui(d, assets, items),
@@ -375,7 +375,7 @@ struct GameView::Impl {
     float wide_y = 0;
     ui::UiAssets assets;
     ui::Hud hud;
-    ui::MouseCursor cursor;
+    GamePointer pointer;
     std::unique_ptr<GameRenderer> renderer;
     GameDialogView dialog_view;
     GameItemsUi items_ui;
@@ -392,20 +392,6 @@ struct GameView::Impl {
     int64_t dead_ticks = 0;                   // Takte seit dem Tod der Gruppe
     std::unique_ptr<mods::SessionMods> mods;  // Lua-Mods, nur mit Skripten (use_mods)
     bool starting = false;                    // start() läuft: load() meldet den Beginn nicht selbst
-    // Zeiger nach dem, was unter der Maus liegt; Magie und Gegenstände haben Vorrang. in: Maus in Bildpixeln.
-    void draw_pointer(Surface& s, const InputFrame& in) {
-        const Hover hv = session.dialog().blocks_input() ? Hover() : input->hover();
-        cursor.set_kind(hv.kind == Hover::Kind::Talk          ? ui::MouseCursor::Talk
-                        : hv.kind == Hover::Kind::Enemy       ? ui::MouseCursor::Attack
-                        : hv.kind == Hover::Kind::Exit        ? ui::MouseCursor::Exit
-                        : hv.kind == Hover::Kind::ExitBlocked ? ui::MouseCursor::ExitBlocked
-                                                              : ui::MouseCursor::Arrow);
-        if (magic_input->cursor() >= 0) cursor.set_kind(magic_input->cursor());
-        if (items_ui.cursor_kind() >= 0) cursor.set_kind(items_ui.cursor_kind());
-        items_ui.draw_cursor(s, in.ui.mouse_x, in.ui.mouse_y);
-        cursor.update(in.ui.time);
-        cursor.draw(s, assets.palette(), in.ui.mouse_x, in.ui.mouse_y);
-    }
     void restart_mods() const {
         if (mods && session.has_room()) mods->start();
     }
@@ -717,9 +703,7 @@ void GameView::draw(Surface& s, const InputFrame& in, bool overlay) {
     if (m.map_overlay.is_open()) {
         m.map_overlay.draw(s);
         if (!overlay) return;
-        m.cursor.set_kind(ui::MouseCursor::Arrow);
-        m.cursor.update(in.ui.time);
-        m.cursor.draw(s, m.assets.palette(), in.ui.mouse_x, in.ui.mouse_y);
+        m.pointer.draw_arrow(s, in.ui);
         return;
     }
     const WideSwap wide(g, s.width());
@@ -745,7 +729,7 @@ void GameView::draw(Surface& s, const InputFrame& in, bool overlay) {
         draw_ui(s);
     if (g.dialog().blocks_input() || g.dialog().hint())
         draw_anchored(s, [&](Surface& window) { m.dialog_view.draw(window, g); });
-    m.draw_pointer(s, in);
+    m.pointer.draw(s, {m.session, *m.input, *m.magic_input, m.items_ui}, in.ui);
 }
 
 int GameView::draw_hd(Surface& hd, const InputFrame& in) {

@@ -20,6 +20,7 @@
 #include "game/dialog_speaker.h"
 #include "game/game_session.h"
 #include "game/input.h"
+#include "game/scene_pointer.h"
 #include "game/story.h"
 #include "script/game_vars.h"
 #include "ui/dialog_box.h"
@@ -591,6 +592,32 @@ SILVER_TEST_DATA(dialog_speaker_in_the_room) {
     s.room().projection.project(mayor->position, x, y, depth);
     check(at.x == int(x) - s.scroll_x() && at.bottom == int(y) - s.scroll_y() && at.top < at.bottom - 40,
           fmt("MAYOR at %.0f, head %.0f, feet %.0f", at.x, at.top, at.bottom));
+}
+
+// The pointer of a scene (silver.exe 0x4997d0, 0x499a20, 0x49996c): the book in a cutscene and while somebody
+// speaks, the arrow on a line that wants an answer, nothing in the end sequence.
+SILVER_TEST_DATA(dialog_scene_pointer) {
+    const GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("gno/boilarea");
+    check(s.input_system() == 1 && scene_pointer(s) == ScenePointer::Free, "the player acts: free pointer");
+    s.start_in("verdante/vivhouse");
+    s.add_hero("hsekune");
+    check(s.input_system() == 2 && scene_pointer(s) == ScenePointer::Watch, "cutscene at the start of the room: book");
+    DialogRunner& d = s.dialog();
+    check(d.start("S_VIVJOI", "NULL"), "S_VIVJOI starts");
+    int spoken = 0;
+    for (int i = 0; i < 50 && d.phase() == DialogPhase::Line; ++i) {
+        const bool prompt = d.line() && d.line()->prompt;
+        spoken += !prompt;
+        check(scene_pointer(s) == (prompt ? ScenePointer::Choose : ScenePointer::Watch), "book on a spoken line");
+        s.submit(Command::simple(Command::Kind::DialogNext));
+        s.tick();
+    }
+    check(spoken > 0, "S_VIVJOI has spoken lines");
+    check(d.phase() == DialogPhase::ChooseHeroes && scene_pointer(s) == ScenePointer::Choose, "companions: arrow");
+    s.vars().set_global(GameVars::kOutroActive, 1);
+    check(scene_pointer(s) == ScenePointer::Hidden, "end sequence: no pointer");
 }
 
 // Gefährtenwahl ('+', verdante/vivhouse S_VIVJOI) und Händler ('$', haven/h_orout B_SELECT:ALL) im Ablauf der Logik.

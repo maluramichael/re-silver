@@ -278,6 +278,8 @@ public:
     // Eingabesystem der Skripte (273/118): 4 während eines Dialogs; davhouse setzt 1, wenn der Spieler handeln soll,
     // und 2 in Zwischenszenen. Ob 2 die Eingabe sperrt, ist offen (docs/module-kampf.md); der Kern sperrt nicht.
     int32_t input_system() const { return input_system_; }
+    // A script moves the camera (255, 256, 287, 288) and has not arrived yet.
+    bool force_scrolling() const { return force_scroll_; }
     // Animation by name for the present shape of the figure. nullptr: none, a general human one does not fit the wolf.
     const AnimInfo* char_anim(const Actor& a, const std::string& name);
     // Plays an animation once, then the figure stands again.

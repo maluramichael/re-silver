@@ -14,8 +14,9 @@ namespace silver::ui {
 //   0 Pfeil, 1-8 Rollpfeile (oben, unten, links, rechts, dann die vier Ecken), 9 Mund (Sprechen), 10 Tür mit
 //   Sperrzeichen (Ausgang gesperrt), 11 Tür mit Pfeil (Ausgang), 12 Schwert (Angriff), 13 Lupe, 14 Figur mit
 //   Flügeln, 15 Truhe, 16 Hand (Aufheben), 17 greifende Hand, 18 Hand gerastert, 21 rotes Kreuz, 22 zeigende Hand,
-//   23 Buch, 24 Tür, 29 Schwert, 32 dunkle Hand, 33 Hand mit grünem Schein (Flächenzauber, Handbuch S. 13),
-//   34 Hand mit rotem Schein (Fernzauber), 37 dunkle greifende Hand, 38 dunkles Schwert.
+//   23 Buch (nur zuschauen, belegt: silver.exe 0x49996c, game/scene_pointer.h), 24 Tür, 29 Schwert, 32 dunkle Hand,
+//   33 Hand mit grünem Schein (Flächenzauber, Handbuch S. 13), 34 Hand mit rotem Schein (Fernzauber),
+//   37 dunkle greifende Hand, 38 dunkles Schwert.
 // Die einzige Animation (Bilder 25 26 27 28 27 26, Verzögerung 12, Schleife) zeigt auf 1x1-Platzhalter: belegt,
 // Zweck offen. Der Zeiger spielt sie trotzdem ab (Kind::Animated), sichtbar ist dann nichts.
 // Hotspot ist der Anker des Bildes (links/oben im Bildkopf, sprite_set.h).
