@@ -518,7 +518,7 @@ SILVER_TEST_DATA(combat_knocked_out) {
     check(b.cs->party_dead(), "fällt auch der Großvater, ist es verloren");
 }
 
-// Schild fängt ab, Ausweichen verhindert Schaden.
+// Schild fängt ab, Ausweichen halbiert den Schaden (silver.exe 0x4bbf66).
 SILVER_TEST_DATA(combat_defense) {
     GameData data(game_dir);
     Arena a(data);
@@ -543,21 +543,33 @@ SILVER_TEST_DATA(combat_defense) {
     check(a.david().hp == hp0 && a.david().shield < sh0,
           fmt("keine Lebenspunkte verloren, Schild %.0f -> %.0f", sh0, a.david().shield));
 
-    Arena b(data);
-    b.cs->set_fixed_rolls(true);
-    const int32_t g2 = b.spawn(170);
-    b.cs->attack(g2, b.david().handle, 0);
-    int dodges = 0;
-    for (int i = 0; i < 120 && b.count(CombatEvent::Swing, g2) < 3; ++i) {
-        const Fighter* f = b.cs->fighter(g2);
-        if (f && f->phase == Phase::Attack && !f->hit_done && b.cs->fighter(b.david().handle)->phase == Phase::Idle) {
-            b.s.submit(Command::act(Command::Action::Dodge, 0));
-            ++dodges;
+    // The same first blow of a grunt, once taken standing and once during the commanded dodge.
+    struct Blow {
+        int damage = 0;
+        bool dodging = false;
+    };
+    const auto first_blow = [&](bool dodge) {
+        Arena b(data);
+        b.cs->set_fixed_rolls(true);
+        const int32_t foe = b.spawn(170);
+        const int hp = b.david().hp;
+        b.cs->attack(foe, b.david().handle, 0);
+        Blow blow;
+        for (int i = 0; i < 120 && b.david().hp == hp; ++i) {
+            const Fighter* f = b.cs->fighter(foe);
+            const Phase phase = b.cs->fighter(b.david().handle)->phase;
+            if (dodge && phase == Phase::Idle && f && f->phase == Phase::Attack && !f->hit_done)
+                b.s.submit(Command::act(Command::Action::Dodge, 0));
+            blow.dodging = phase == Phase::Dodge;
+            b.s.tick();
         }
-        b.s.tick();
-    }
-    check(dodges > 0 && b.count(CombatEvent::Dodged) >= 1,
-          fmt("Ausweichen: %.0f ausgewichene Hiebe", b.count(CombatEvent::Dodged)));
+        blow.damage = hp - b.david().hp;
+        return blow;
+    };
+    const Blow plain = first_blow(false), dodged = first_blow(true);
+    check(plain.damage > 1 && !plain.dodging, fmt("im Stehen: %.0f Schaden", plain.damage));
+    check(dodged.dodging && dodged.damage == std::max(1, plain.damage / 2),
+          fmt("befohlenes Ausweichen halbiert: %.0f statt %.0f", dodged.damage, plain.damage));
 }
 
 // Gegner bemerkt David, nähert sich und greift an.

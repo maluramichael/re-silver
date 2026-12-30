@@ -89,32 +89,34 @@ Der Lauf geht vom neuen Spiel in einer Linie bis zum Ende: `end_game` in outro/e
 
 Card #5813, measured on 23.12.2026 (macOS, GOG 1.23 German) with seeds 1 to 200: all reach the credits, with at most 40 counted heals (28 on average, section "Hilfen"). Seeds 1 to 60 needed 1856 heals before the parry roll (61 at most) and 1654 with it (40 at most). Card #5790 brought all 200 seeds to the credits. Before that card 199 did: seed 162 stood in chains/bigroom7 for 12000 ticks, five lizards around David, because he spread his few blows over all of them. Now he strikes the weakest foe in reach first (`docs/kampf/gruppen-autopilot.md`). Seeds 71, 83 and 183, which missed the credits under the old damage rule of our own (card #4087), passed already before the change. Single seed: `SILVER_PLAY_SEED=<n>` with the test `playthrough`.
 
-Card #5997 (foes circle their target, `docs/module-kampf.md`, "Parry roll"), seeds 1 to 200: all reach the credits with 2807 heals, 14.0 on average and 18 at most; seeds 1 to 60 take 847 (14.1 on average, 17 at most), as before. Two seeds first got stuck because waiting foes live longer: in lmetalon/metleft (53) David stood below a bat out of reach while the last guard fought a companion, now the driver strikes foes on the ground first; in winter/icecave4 (148) he clicked the door while two wampas were alive, now `10_winter.route` fights them to the end first. The table below is from card #5989.
+Card #5997 (foes circle their target, `docs/module-kampf.md`, "Parry roll"), seeds 1 to 200: all reach the credits with 2807 heals, 14.0 on average and 18 at most; seeds 1 to 60 take 847 (14.1 on average, 17 at most), as before. Two seeds first got stuck because waiting foes live longer: in lmetalon/metleft (53) David stood below a bat out of reach while the last guard fought a companion, now the driver strikes foes on the ground first; in winter/icecave4 (148) he clicked the door while two wampas were alive, now `10_winter.route` fights them to the end first.
 
-Card #5989 (attack round, `docs/module-kampf.md`, "Parry roll"), seeds 1 to 60: all reach the credits with 847 heals, 14.1 on average and 18 at most. Before it, after card #5974, it was 16.1 on average and 20 at most. The first 20:
+Card #5989 (attack round, `docs/module-kampf.md`, "Parry roll"), seeds 1 to 60: all reach the credits with 847 heals, 14.1 on average and 18 at most. Before it, after card #5974, it was 16.1 on average and 20 at most.
+
+SIL-7802 (a commanded dodge halves the damage, `docs/module-kampf.md`), measured on 30.12.2026 with seeds 1 to 20: all reach the credits with 490 heals, 24.5 on average and 29 at most. On the commit before it the same seeds took 294, 14.7 on average and 17 at most: the driver dodges a lot, and each dodged blow now costs life.
 
 | Startwert | Takt am Ende | Hilfen |
 |---|---|---|
-| 1 (Vorgabe) | 381706 | 14 |
-| 2 | 382046 | 15 |
-| 3 | 376118 | 12 |
-| 4 | 379026 | 13 |
-| 5 | 373890 | 13 |
-| 6 | 381458 | 17 |
-| 7 | 378862 | 13 |
-| 8 | 379062 | 14 |
-| 9 | 377878 | 14 |
-| 10 | 375766 | 13 |
-| 11 | 376394 | 14 |
-| 12 | 381702 | 16 |
-| 13 | 386366 | 14 |
-| 14 | 381450 | 15 |
-| 15 | 380870 | 13 |
-| 16 | 383042 | 13 |
-| 17 | 381058 | 15 |
-| 18 | 386066 | 16 |
-| 19 | 376362 | 14 |
-| 20 | 381842 | 13 |
+| 1 (Vorgabe) | 389678 | 22 |
+| 2 | 384218 | 23 |
+| 3 | 388206 | 24 |
+| 4 | 384770 | 24 |
+| 5 | 384214 | 23 |
+| 6 | 393534 | 24 |
+| 7 | 383910 | 23 |
+| 8 | 388934 | 27 |
+| 9 | 387110 | 25 |
+| 10 | 386898 | 26 |
+| 11 | 384626 | 25 |
+| 12 | 383062 | 26 |
+| 13 | 390942 | 29 |
+| 14 | 387790 | 26 |
+| 15 | 386950 | 25 |
+| 16 | 390146 | 22 |
+| 17 | 390150 | 24 |
+| 18 | 390026 | 26 |
+| 19 | 382542 | 22 |
+| 20 | 385902 | 24 |
 
 Startwert 12 blieb mit der Beute der Generatoren (Karte #4093) zunächst in chains/room2 hängen: ein Fehler der Türregel, den auch die Exe hat (`docs/module-gegenstaende.md`, "Türregel"). Die Takte ändern sich mit jeder Änderung an Kampf, Magie, Generatoren, Autopilot oder Route.
 
@@ -124,7 +126,7 @@ Weltkarte: sie reist nur zu besuchten Räumen. Die Routen laufen deshalb beim er
 
 ## Hilfen
 
-Nur Heilen, gezählt (Karte #4091). Seit der Nahkampf den Schaden der Exe macht (`docs/module-kampf.md`), übersteht der Autopilot die Kämpfe ab den Imps und Golems von Gno nicht mehr: David macht mit dem schnellen Hieb 4 Schaden gegen 30 Lebenspunkte eines Golems und hat bis dahin weder Gold noch genug Essen. Versucht ohne Erfolg (je 11 Startwerte): Ausfall statt schnellem Hieb, Schwünge in der Menge, den Schamanen zuerst. Die Route schaltet deshalb mit `heal on` in 05_bibliothek die Hilfe ein, sie gilt bis zum Ende: wer von den Helden oder der Großvater (kämpft mit, steht nicht in der Gruppe, sein Fall beendet das Spiel) unter ein Drittel der Lebenspunkte fällt und nichts zu essen hat, wird voll geheilt. Ein bewusstloser Held steht durch die Heilung auch wieder auf, ein Teil der gezählten Heilungen ist also ein Wiederbeleben. Nach dem Lauf nennt der Test je Raum eine Zeile "Hilfe: n-mal geheilt in <Raum>". Sonst setzt, schenkt und überspringt der Lauf nichts. Eine zweite Einschränkung bleibt: das Ausweichen verhindert den ganzen Schaden einer Hiebanimation (eigene Regel der Engine, nicht an der Exe belegt, `docs/module-kampf.md`). Without the heals 12 of 12 seeds fail in gno/screen2 (22.12.2026, with the loot of card #4093 and the better defence of card #4087). Since card #5813 foes and companions parry or dodge by the dice roll of the exe (`docs/module-kampf.md`, "Parry roll"). The soldiers of Verdante now parry David's weak blows, so 02_dorf has the heals on as well: without them 1 of 60 seeds came to the gate of Haven with one hit point and was knocked out in the scene.
+Nur Heilen, gezählt (Karte #4091). Seit der Nahkampf den Schaden der Exe macht (`docs/module-kampf.md`), übersteht der Autopilot die Kämpfe ab den Imps und Golems von Gno nicht mehr: David macht mit dem schnellen Hieb 4 Schaden gegen 30 Lebenspunkte eines Golems und hat bis dahin weder Gold noch genug Essen. Versucht ohne Erfolg (je 11 Startwerte): Ausfall statt schnellem Hieb, Schwünge in der Menge, den Schamanen zuerst. Die Route schaltet deshalb mit `heal on` in 05_bibliothek die Hilfe ein, sie gilt bis zum Ende: wer von den Helden oder der Großvater (kämpft mit, steht nicht in der Gruppe, sein Fall beendet das Spiel) unter ein Drittel der Lebenspunkte fällt und nichts zu essen hat, wird voll geheilt. Ein bewusstloser Held steht durch die Heilung auch wieder auf, ein Teil der gezählten Heilungen ist also ein Wiederbeleben. Nach dem Lauf nennt der Test je Raum eine Zeile "Hilfe: n-mal geheilt in <Raum>". Sonst setzt, schenkt und überspringt der Lauf nichts. Das Ausweichen halbiert den Schaden wie in der Exe (`docs/module-kampf.md`). Without the heals 12 of 12 seeds fail in gno/screen2 (22.12.2026, with the loot of card #4093 and the better defence of card #4087). Since card #5813 foes and companions parry or dodge by the dice roll of the exe (`docs/module-kampf.md`, "Parry roll"). The soldiers of Verdante now parry David's weak blows, so 02_dorf has the heals on as well: without them 1 of 60 seeds came to the gate of Haven with one hit point and was knocked out in the scene.
 
 What lowers the number of heals with player commands: `equip best` takes the melee weapon in David's bag that strikes hardest at his level (`Playthrough::best_weapon`). Every weapon has a level limit (word 21); the short sword stops at level 1 and does 4 damage per quick strike for the whole game, so the routes from 10_winter on change swords as a player would.
 

@@ -192,8 +192,8 @@ void CombatSystem::start_parry(Fighter& f, Actor& a) {
     if (info) play_combat_anim(f, a, info->path, info->frames, Phase::Parry, kHoldLastFrame);
 }
 
-// A dodge by the roll halves what still hits it (0x4bbf66). The dodge the
-// player commands stays the engine's own rule: on the spot, without any damage.
+// A dodge by the roll moves the figure (silver.exe 0x47d300). Own rule: the dodge the player commands stays on the
+// spot, in the original it moves as well (0x47d380).
 void CombatSystem::start_evade(Fighter& f, Actor& a, int slot) {
     const AnimEntry* e = move_entry(f, slot);
     const AnimInfo* info = e ? s_->chars_.anim_file(e->file) : nullptr;

@@ -916,13 +916,8 @@ void CombatSystem::resolve_hit(Fighter& f, Actor& a) {
 
 void CombatSystem::apply_hit(Fighter& v, Actor& va, int32_t source, const Vec3& from_pos, int damage, int32_t code,
                              bool animate, bool armoured, uint32_t element, bool physical) {
-    if (v.phase == Phase::Dodge && v.evading) {
-        damage = std::max(1, damage / 2);  // 0x4bbf66
-    } else if (v.phase == Phase::Dodge) {
-        // Handbuch S. 7: Ausweichen; eigene Regel: kein Schaden während der ganzen Ausweichanimation.
-        event(CombatEvent::Dodged, source, va.handle, code, 0);
-        return;
-    }
+    // Every dodge halves, whether commanded, scripted or rolled: all of them are state 0x1a (silver.exe 0x4bbf66).
+    if (v.phase == Phase::Dodge) damage = std::max(1, damage / 2);
     const float from = wrap180(yaw_to(va.position, from_pos, va.yaw) - va.yaw);  // Angreifer aus Sicht des Opfers
     if (demon_guards(va.handle, from)) {
         sound_block(va);

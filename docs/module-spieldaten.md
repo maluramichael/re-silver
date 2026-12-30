@@ -176,7 +176,7 @@ Das Original ist nicht belegbar: das Handbuch beschreibt nur die Bedienung, die 
 | Zauber | Formel der Exe aus damage.sct, WISDOM und Stufe; Kosten aus Wort 20 | Schaden belegt (Flächensätze vermutet), Kosten vermutet |
 | Rüstung | Hiebe, Geschosse und Zauber ohne Rüstung | belegt |
 | Schild | fängt Treffer ganz ab und verliert so viele Stärkepunkte; bei 0 bricht er, der Rest kommt durch | Handbuch S. 11, Stärke vermutet aus Wort 20 |
-| Ausweichen | kein Schaden während der Ausweichanimation | Handbuch S. 7, eigene Regel |
+| Ausweichen | halber Schaden während der Ausweichanimation, mindestens 1 | belegt (`docs/module-kampf.md`, `0x4BBF66`) |
 | Magie | erholt sich mit 0,5 + 0,02 x WISDOM Punkten/s (David 1,0) | Handbuch S. 13 "slowly recharges", Zahlen eigene Regel |
 | Lebenspunkte | keine Erholung von selbst; Nahrung und Heiltrank heilen Wort 20 | Handbuch S. 11, 16 |
 | Spezial | voll aufgeladen nach 30 s | Handbuch S. 8, 11, Zahlen eigene Regel |

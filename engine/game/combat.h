@@ -109,7 +109,8 @@ struct Fighter {
     int hit_frame = 0;  // Bild des Treffers (Wort 5 des Angriffssatzes)
     bool hit_done = false;
     // Parry roll (combat_parry.cpp). Of the swing: word 3 of its attack record and the victims already asked. Of the
-    // victim: the tick its weapon parry starts (0 none), the slot that moves it, and whether it dodges by the roll.
+    // victim: the tick its weapon parry starts (0 none), the slot that moves it, and whether its dodge moves it (only
+    // the rolled one).
     int contact_frame = 0;
     std::vector<int32_t> rolled;
     int64_t parry_at = 0;
@@ -176,7 +177,7 @@ struct Shot {
 
 // Ereignis für Protokoll, Tests und Darstellung.
 struct CombatEvent {
-    enum Kind : uint8_t { Swing, Hit, Blocked, Dodged, Death, HeroDeath, PartyDead, Parried };
+    enum Kind : uint8_t { Swing, Hit, Blocked, Death, HeroDeath, PartyDead, Parried };
     Kind kind = Swing;
     int64_t tick = 0;
     int32_t attacker = 0, target = 0;
