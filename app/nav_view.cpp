@@ -367,20 +367,13 @@ int run_nav_view(const GameData& data, const NavViewOptions& opt) {
     if (opt.click) view.click(opt.click_x, opt.click_y);
     Surface screen(640, 480);
     view.draw(screen);
-    Window win("Silver (re-silver) Navigation", 640 * opt.scale, 480 * opt.scale);
+    ViewShot out = opt.out;
+    Window win("Silver (re-silver) Navigation", 640 * out.scale, 480 * out.scale);
     const uint32_t start = tick_ms();
-    bool shot_done = opt.shot.empty();
     while (win.pump_messages()) {
         const double t = (tick_ms() - start) / 1000.0;
         if (view.update(win)) view.draw(screen);
-        win.present(screen);
-        if (!shot_done && t >= opt.shot_at) {
-            screen.save_bmp(opt.shot);
-            log_line("Bild gespeichert: %s", opt.shot.c_str());
-            shot_done = true;
-        }
-        if (opt.quit_after > 0 && t >= opt.quit_after) break;
-        sleep_ms(15);
+        if (!finish_view_frame(win, screen, t, out)) break;
     }
     return 0;
 }

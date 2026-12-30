@@ -48,6 +48,7 @@
 #include "ui/own_text.h"
 #include "ui_views.h"
 #include "video_view.h"
+#include "view_loop.h"
 
 using namespace silver;
 
@@ -61,10 +62,7 @@ struct Options {
     std::string model;
     std::string anim;
     double model_yaw = 0;
-    int scale = 1;
-    double quit_after = 0;
-    std::string shot;
-    double shot_at = 1;
+    ViewShot out;  // -scale, -quit, -shot, -shot-at
     bool overlay = false;
     NavViewOptions nav;  // -nav, -nav-path x,y, -nav-exit n (app/nav_view.h)
     bool nav_on = false;
@@ -104,14 +102,8 @@ Options parse_options() {
             o.anim = next();
         else if (a == "-model-yaw")
             o.model_yaw = std::atof(next().c_str());
-        else if (a == "-scale")
-            o.scale = std::atoi(next().c_str());
-        else if (a == "-quit")
-            o.quit_after = std::atof(next().c_str());
-        else if (a == "-shot")
-            o.shot = next();
-        else if (a == "-shot-at")
-            o.shot_at = std::atof(next().c_str());
+        else if (parse_view_shot(a, next, o.out))
+            continue;
         else if (a == "-overlay")
             o.overlay = true;
         else if (a == "-sound")
@@ -146,7 +138,6 @@ Options parse_options() {
             throw std::runtime_error("unbekannte Option " + a);
     }
     if (o.data.empty()) o.data = exe_directory();
-    if (o.scale < 1) o.scale = 1;
     return o;
 }
 
@@ -194,8 +185,7 @@ int run() {
     if (!opt.script_trace.empty()) run_script_trace(data, opt.script_trace);
     if (opt.nav_on && !opt.room.empty()) {
         NavViewOptions n = opt.nav;
-        n.room = opt.room, n.scroll_x = opt.scroll_x, n.scroll_y = opt.scroll_y, n.scale = opt.scale;
-        n.quit_after = opt.quit_after, n.shot = opt.shot, n.shot_at = opt.shot_at;
+        n.room = opt.room, n.scroll_x = opt.scroll_x, n.scroll_y = opt.scroll_y, n.out = opt.out;
         return run_nav_view(data, n);
     }
 
@@ -229,11 +219,10 @@ int run() {
         screen.blit(img.image, img.palette, 0, 0);
     }
 
-    Window win("Silver (re-silver)", 640 * opt.scale, 480 * opt.scale);
+    Window win("Silver (re-silver)", 640 * opt.out.scale, 480 * opt.out.scale);
     AudioPreview audio(win.handle(), data, opt.sound, opt.music);
     if (video_view) video_view->start_audio(win.handle());
     const uint32_t start = tick_ms();
-    bool shot_done = opt.shot.empty();
     bool page_held = false;
     while (win.pump_messages()) {
         const double t = (tick_ms() - start) / 1000.0;
@@ -259,14 +248,7 @@ int run() {
         } else if (room_view.loaded() && room_view.update(win, screen.width(), screen.height())) {
             room_view.draw(screen);
         }
-        win.present(screen);
-        if (!shot_done && t >= opt.shot_at) {
-            screen.save_bmp(opt.shot);
-            log_line("Bild gespeichert: %s", opt.shot.c_str());
-            shot_done = true;
-        }
-        if (opt.quit_after > 0 && t >= opt.quit_after) break;
-        sleep_ms(15);
+        if (!finish_view_frame(win, screen, t, opt.out)) break;
     }
     return 0;
 }

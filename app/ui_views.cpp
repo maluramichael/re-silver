@@ -27,6 +27,7 @@
 #include "ui/pie_menu.h"
 #include "ui/ui_assets.h"
 #include "ui/world_map.h"
+#include "view_loop.h"
 
 namespace silver {
 namespace {
@@ -39,10 +40,7 @@ struct ViewOptions {
     std::string arg;   // Dialog oder Schrift
     std::string page;  // -menu-page / -ui-page
     int steps = 0;     // -ui-steps
-    int scale = 1;
-    double quit_after = 0;
-    std::string shot;
-    double shot_at = 1;
+    ViewShot out;      // -scale, -quit, -shot, -shot-at
     int mouse_x = -1, mouse_y = -1;
 };
 
@@ -72,14 +70,8 @@ ViewOptions parse_view_options() {
             o.page = next();
         else if (a == "-ui-steps")
             o.steps = std::atoi(next().c_str());
-        else if (a == "-scale")
-            o.scale = std::atoi(next().c_str());
-        else if (a == "-quit")
-            o.quit_after = std::atof(next().c_str());
-        else if (a == "-shot")
-            o.shot = next();
-        else if (a == "-shot-at")
-            o.shot_at = std::atof(next().c_str());
+        else if (parse_view_shot(a, next, o.out))
+            continue;
         else if (a == "-mouse")
             std::sscanf(next().c_str(), "%d,%d", &o.mouse_x, &o.mouse_y);
         else if (a == "-background")
@@ -88,7 +80,6 @@ ViewOptions parse_view_options() {
             throw std::runtime_error("unbekannte Option " + a);
     }
     if (o.data.empty()) o.data = exe_directory();
-    if (o.scale < 1) o.scale = 1;
     return o;
 }
 
@@ -393,12 +384,11 @@ int run_ui_view() {
         assets.font(n);  // früh laden, damit Fehler vor dem Fenster kommen
     }
 
-    Window win("Silver (re-silver) Oberfläche", 640 * opt.scale, 480 * opt.scale);
+    Window win("Silver (re-silver) Oberfläche", 640 * opt.out.scale, 480 * opt.out.scale);
     win.set_escape_closes(opt.view == "font" || opt.view == "dialog");
     win.set_cursor_hidden(true);
     InputTracker tracker;
     const uint32_t start = tick_ms();
-    bool shot_done = opt.shot.empty();
     bool running = true;
     while (running && win.pump_messages()) {
         const double t = (tick_ms() - start) / 1000.0;
@@ -498,14 +488,7 @@ int run_ui_view() {
 
         ss.cursor.update(t);
         ss.cursor.draw(screen, assets.palette(), in.mouse_x, in.mouse_y);
-        win.present(screen);
-        if (!shot_done && t >= opt.shot_at) {
-            screen.save_bmp(opt.shot);
-            log_line("Bild gespeichert: %s", opt.shot.c_str());
-            shot_done = true;
-        }
-        if (opt.quit_after > 0 && t >= opt.quit_after) break;
-        sleep_ms(15);
+        if (!finish_view_frame(win, screen, t, opt.out)) break;
     }
     win.set_cursor_hidden(false);
     return 0;

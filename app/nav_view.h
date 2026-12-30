@@ -1,6 +1,8 @@
 #pragma once
 #include <string>
 
+#include "view_loop.h"
+
 namespace silver {
 
 class GameData;
@@ -20,10 +22,7 @@ struct NavViewOptions {
     int click_x = 0, click_y = 0;
     int exit = -1;
     int scroll_x = 0, scroll_y = 0;
-    int scale = 1;
-    double quit_after = 0;
-    std::string shot;
-    double shot_at = 1;
+    ViewShot out;
 };
 
 int run_nav_view(const GameData& data, const NavViewOptions& opt);

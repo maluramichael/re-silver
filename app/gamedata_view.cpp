@@ -24,6 +24,7 @@
 #include "model_view.h"
 #include "platform/window.h"
 #include "ui/ui_assets.h"
+#include "view_loop.h"
 
 namespace silver {
 namespace {
@@ -34,10 +35,7 @@ struct Options {
     double anim_seconds = 2.0;
     bool sheet = false;  // -gamedata-sheet: Animationen einer Figur als Kachelbild
     int sheet_page = 0;  // -gamedata-page n: Seite des Kachelbilds (je 20 Animationen)
-    int scale = 1;
-    double quit_after = 0;
-    std::string shot;
-    double shot_at = 1;
+    ViewShot out;        // -scale, -quit, -shot, -shot-at
 };
 
 Options parse() {
@@ -58,14 +56,8 @@ Options parse() {
             o.sheet = true;
         else if (a == "-gamedata-page")
             o.sheet_page = std::max(0, std::atoi(next().c_str()));
-        else if (a == "-scale")
-            o.scale = std::max(1, std::atoi(next().c_str()));
-        else if (a == "-quit")
-            o.quit_after = std::atof(next().c_str());
-        else if (a == "-shot")
-            o.shot = next();
-        else if (a == "-shot-at")
-            o.shot_at = std::atof(next().c_str());
+        else if (parse_view_shot(a, next, o.out))
+            continue;
         else if (a == "-background")
             continue;  // wirkt über SILVER_BACKGROUND (app/main.cpp)
         else
@@ -371,10 +363,9 @@ int run_gamedata_view() {
     if (items) draw_item_sheet(screen, db, assets);
     if (fig && opt.sheet) draw_anim_sheet(screen, data, assets, *fig, list, size_t(opt.sheet_page) * 20);
 
-    Window win("Silver Spieldaten (re-silver)", sw * opt.scale, sh * opt.scale);
+    Window win("Silver Spieldaten (re-silver)", sw * opt.out.scale, sh * opt.out.scale);
     const uint32_t start = tick_ms();
-    bool shot_done = opt.shot.empty();
-    const bool shot_each = opt.shot.find("%d") != std::string::npos;
+    const bool shot_each = opt.out.shot.find("%d") != std::string::npos;
     size_t shots_taken = 0;
     while (win.pump_messages()) {
         const double t = (tick_ms() - start) / 1000.0;
@@ -392,19 +383,12 @@ int run_gamedata_view() {
             label(screen, assets, 4, 24, list[i]->file + " (" + list[i]->source + ")");
             if (shot_each && i == shots_taken && t - double(i) * opt.anim_seconds >= opt.anim_seconds * 0.5) {
                 char name[512];
-                std::snprintf(name, sizeof(name), opt.shot.c_str(), int(i));
+                std::snprintf(name, sizeof(name), opt.out.shot.c_str(), int(i));
                 screen.save_bmp(name);
                 ++shots_taken;
             }
         }
-        win.present(screen);
-        if (!shot_done && !shot_each && t >= opt.shot_at) {
-            screen.save_bmp(opt.shot);
-            log_line("Bild gespeichert: %s", opt.shot.c_str());
-            shot_done = true;
-        }
-        if (opt.quit_after > 0 && t >= opt.quit_after) break;
-        sleep_ms(15);
+        if (!finish_view_frame(win, screen, t, opt.out, !shot_each)) break;
     }
     return 0;
 }
