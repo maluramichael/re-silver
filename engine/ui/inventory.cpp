@@ -6,6 +6,7 @@
 #include "gfx/surface.h"
 #include "ui/cursor.h"
 #include "ui/hud.h"
+#include "ui/small_text.h"
 #include "ui/widgets.h"
 
 namespace silver::ui {
@@ -15,7 +16,6 @@ namespace {
 constexpr int kColumnX = 37, kColumnStep = 63, kHeaderY = 106;  // 0x4f4c17
 constexpr int kRowY = kHeaderY + 42, kRowStep = 43;             // 0x4f23b0
 constexpr int kCountDx = 8, kDigitDx = 14, kCountDy = 12;
-constexpr int kGlyphStep = 6, kWordStep = 7;  // 0x4d7e80, 0x504cf0
 constexpr int kPortraitX = 44, kPortraitY = 32, kNameY = 66;
 constexpr int kLeftLabelX = 94, kLeftValueX = 262, kRightLabelX = 340, kRightValueX = 508;
 constexpr int kStatY = 8, kStatStep = 11;
@@ -34,22 +34,6 @@ constexpr int kBigPortraits[] = {5, 41, 1, 45, 2, 11};
 
 constexpr const char* kHeaders[kInventoryColumns] = {"INV_ORBS", "RANGED",   "MAGICAL", "BACKPACK", "SHIELDS",
                                                      "SWORDS",   "SPECIALS", "POTIONS", "FOOD",     "KEYS"};
-
-void print(Surface& s, const UiAssets& a, int x, int y, const std::string& text) {
-    const Font& f = a.font("smalfont");
-    for (size_t i = 0; i < text.size(); ++i) {
-        const uint8_t c = upper_1252(uint8_t(text[i]));
-        if (c != ' ') f.draw_glyph(s, a.palette(), c, x + int(i) * kGlyphStep, y);
-    }
-}
-
-// Mittig um x, ein Wort je Zeile.
-void print_centered(Surface& s, const UiAssets& a, int x, int y, const std::string& text) {
-    for (const std::string& word : item_name_lines(text)) {
-        print(s, a, x + kGlyphStep / 2 - int(word.size()) * (kGlyphStep / 2), y, word);
-        y += kWordStep;
-    }
-}
 
 // Alles bisher Gezeichnete in die Graurampe 1 bis 15 nach der Helligkeit (0x49e760, 0x4d7a60).
 void grey_out(Surface& s, const Palette& pal, int white) {
@@ -134,7 +118,7 @@ void InventoryWindow::draw(Surface& s, const PartyView& party, int white) const 
         const HeroView& h = party.heroes[size_t(std::clamp(party.current, 0, int(party.heroes.size()) - 1))];
         if (h.portrait >= 0 && h.portrait < int(std::size(kBigPortraits)))
             assets_.sprites("bigports").draw(s, pal, kBigPortraits[h.portrait], kPortraitX, kPortraitY);
-        print_centered(s, assets_, kPortraitX, kNameY, h.name);
+        draw_centered_words(s, assets_, kPortraitX, kNameY, h.name);
         struct Stat {
             const char* key;
             std::string value;
@@ -150,21 +134,21 @@ void InventoryWindow::draw(Surface& s, const PartyView& party, int white) const 
                               {"A_CLASS", std::to_string(h.armour)}};
         int y = kStatY;
         for (const Stat& r : left) {
-            print(s, assets_, kLeftLabelX, y, t.get(r.key));
-            print(s, assets_, kLeftValueX, y, r.value);
+            draw_small_text(s, assets_, kLeftLabelX, y, t.get(r.key));
+            draw_small_text(s, assets_, kLeftValueX, y, r.value);
             y += kStatStep;
         }
         y = kStatY;
         for (const Stat& r : right) {
-            print(s, assets_, kRightLabelX, y, t.get(r.key));
-            print(s, assets_, kRightValueX, y, r.value);
+            draw_small_text(s, assets_, kRightLabelX, y, t.get(r.key));
+            draw_small_text(s, assets_, kRightValueX, y, r.value);
             y += kStatStep;
         }
     }
 
     auto purse = [&](int frame, int x, int y, int amount) {
         items.draw(s, pal, frame, x, y);
-        print_centered(s, assets_, x, y, std::to_string(amount));
+        draw_centered_words(s, assets_, x, y, std::to_string(amount));
     };
     if (party.map) items.draw(s, pal, hover_map_ ? kMapHotFrame : kMapFrame, kMapX, kPurseTopY);
     purse(kGoldFrame, kGoldX, kPurseTopY, party.gold);
@@ -172,7 +156,7 @@ void InventoryWindow::draw(Surface& s, const PartyView& party, int white) const 
     if (party.fire_arrows > 0) purse(kFireFrame, kFireX, kPurseBottomY, party.fire_arrows);
 
     for (int c = 0; c < kInventoryColumns; ++c)
-        print_centered(s, assets_, kColumnX + c * kColumnStep, kHeaderY, t.get(kHeaders[c]));
+        draw_centered_words(s, assets_, kColumnX + c * kColumnStep, kHeaderY, t.get(kHeaders[c]));
     const std::vector<Cell> cells = layout(party.inventory);
     const Font& small = assets_.font("smalfont");
     for (size_t i = 0; i < cells.size(); ++i) {
@@ -181,16 +165,16 @@ void InventoryWindow::draw(Surface& s, const PartyView& party, int white) const 
         if (c.x < 0) continue;
         if (int(i) == hover_) {
             items.draw(s, pal, kRingFrame, c.x, c.y);
-            print(s, assets_, kInfoX, kInfoNameY, t.get(it.name_key));
+            draw_small_text(s, assets_, kInfoX, kInfoNameY, t.get(it.name_key));
             if (!it.info_key.empty())
-                print(s, assets_, kInfoX, kInfoValueY, t.get(it.info_key) + " " + std::to_string(it.info_value));
+                draw_small_text(s, assets_, kInfoX, kInfoValueY, t.get(it.info_key) + " " + std::to_string(it.info_value));
             else if (it.info_value > 0)
-                print(s, assets_, kInfoX, kInfoValueY, "+" + std::to_string(it.info_value));
+                draw_small_text(s, assets_, kInfoX, kInfoValueY, "+" + std::to_string(it.info_value));
         }
         if (it.icon.valid()) assets_.sprites(it.icon.sheet).draw(s, pal, it.icon.frame, c.x, c.y);
         if (it.count > 1) {
             small.draw_glyph(s, pal, kTimesFrame, c.x + kCountDx, c.y + kCountDy);
-            print(s, assets_, c.x + kDigitDx, c.y + kCountDy, std::to_string(it.count));
+            draw_small_text(s, assets_, c.x + kDigitDx, c.y + kCountDy, std::to_string(it.count));
         }
     }
 }
