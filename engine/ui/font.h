@@ -85,9 +85,8 @@ std::vector<TextPage> layout_text(const Font& font, const std::string& text, int
 std::vector<std::string> wrap_line(const Font& font, const std::string& text, int max_width);
 
 // Sprecherfarbe aus dem Antwortfeld "color" (belegt: in allen 2.483 Antworten nur diese 8 Namen, test_ui.cpp).
-// Umsetzung vermutet: die Schrift nutzt die Graurampe 2 bis 15 von fixed.pal; fixed.pal hat dazu sieben Farbrampen
-// mit 10 bis 13 Stufen in den Indizes 16 bis 119 (dem Teil, der in allen Raumpaletten gleich ist), genau so viele
-// wie Farbnamen außer GREY. Die Graustufe wird auf die Rampe abgebildet.
+// Each name has a ramp of 10 to 13 steps in fixed.pal, indices 16 to 119, the same in all rooms (silver.exe 0x4a27c0).
+// The original fills the text box with it (DialogPanel). Tinting the letters is our own choice.
 enum class TextColor { Grey, Red, Brown, Green, Blue1, Blue2, Purple1, Purple2 };
 bool parse_text_color(const std::string& name, TextColor* out);
 // Kopie von base, in der die Graurampe 2 bis 15 durch die Rampe der Farbe ersetzt ist.

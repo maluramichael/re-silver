@@ -1,9 +1,11 @@
 #pragma once
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "assets/dialog.h"
 #include "ui/font.h"
+#include "ui/speaker_box.h"
 #include "ui/ui_assets.h"
 #include "ui/ui_input.h"
 
@@ -58,9 +60,12 @@ struct DialogAction {
     bool yes = false;  // bei Answer
 };
 
-// Dialogfenster: oben rechts das Porträt des Sprechers mit dem Namen darunter (Original, Karte #3560), unten ein
-// dunkles Feld mit dem Text in font.spr in der Farbe des Sprechers (der Untertitel, im Original nicht da, abschaltbar),
-// Seite für Seite. Linke Taste oder Leertaste blättert weiter (Handbuch S. 15); bei einer Frage erscheinen Ja/Nein.
+// Dialogue window, page by page. The left button or space goes on (manual p. 15), a question shows yes and no.
+//   Text:         a box beside the figure that speaks, filled with the colour of the speaker, portrait and name inside
+//                 (silver.exe 0x4a2350, 0x4a2430, 0x4a2110). It stands still, only a rolling camera takes it along.
+//   Speech only:  portrait and name at the top right (0x504a00).
+//   No figure in the room for the speaker (own choice, the original drops the line): portrait at the top right and a
+//                 dark field with the text at the bottom.
 // Hinweise des Ereignisses SYSTEM (Übungskampf: "Halten Sie gleichzeitig die STRG- ...", Karte #3559) stehen im
 // Original in einem dunkelblauen Kasten mit hellem, abgerundetem Rand oben über der Szene, ohne Porträt. Lage und
 // Schrift beider Teile nach der Beschreibung des Originalbilds, Maße vermutet.
@@ -68,7 +73,9 @@ class DialogPanel {
 public:
     explicit DialogPanel(const UiAssets& assets);
 
-    void start(DialogScript script);
+    void start(DialogScript script, const std::optional<SpeakerAnchor>& speaker = std::nullopt);
+    // The camera moved the speaker of the current line: puts the box beside him again.
+    void move_box(const SpeakerAnchor& speaker);
     bool active() const { return active_; }
     const DialogScript& script() const { return script_; }
     size_t step() const { return step_; }
@@ -77,6 +84,7 @@ public:
     const TextPage& current_page() const;
     bool asking() const { return asking_; }
 
+    // Field at the bottom for a speaker without a figure.
     static constexpr Rect kBox{20, 340, 600, 128};
     static constexpr Rect kText{36, 352, 568, 104};
     // Hinweiskasten oben und Porträt oben rechts.
@@ -88,8 +96,10 @@ public:
     static constexpr int kHintMaxLines = 12;  // andere Sprachen: der Kasten wächst, geblättert wird nie
     // Popup of a spoken line, top right (silver.exe 0x505360): lower while the end sequence runs.
     static constexpr int kPopupX = 608, kPopupY = 32, kPopupOutroY = 160;
-    Rect yes_rect() const { return {kBox.right() - 96, kBox.bottom() - 34, 36, 30}; }
-    Rect no_rect() const { return {kBox.right() - 52, kBox.bottom() - 34, 36, 30}; }
+    // Box of the current line, beside the speaker or kBox.
+    const Rect& box() const { return place_.box; }
+    Rect yes_rect() const;
+    Rect no_rect() const;
 
     // Rückt weiter; liefert, was die Spiellogik tun soll. Aktionen (BREAK) halten den Dialog nicht an, sie werden
     // gemeldet und der nächste Schritt folgt im nächsten Takt.
@@ -108,10 +118,20 @@ public:
 
 private:
     void enter_step();
+    void place_box(char prompt);
     void draw_popup(Surface& s, const std::string& speaker, int y) const;
+    void draw_speaker_box(Surface& s, const DialogStep& st) const;
+    void draw_bottom_field(Surface& s, const DialogStep& st) const;
+    void draw_answers(Surface& s) const;
+    int answer_x(int from_right) const;
 
     const UiAssets& assets_;
     Font hint_font_;  // systfont mit 1 Pixel Abstand und Leerzeichen 11+1 wie die Exe (0x49ee00)
+    Font box_font_;   // font.spr with the same spacing
+    int box_line_ = 0;
+    std::optional<SpeakerAnchor> speaker_;
+    SpeakerBox place_{kBox};
+    Rect box_text_;  // text inside the box beside the speaker, seen from its corner
     DialogScript script_;
     bool active_ = false;
     size_t step_ = 0;
