@@ -1,6 +1,6 @@
 # Anzeige: Fenster, Vollbild, Skalierung, Ränder, Maus (Stand 5.12.2026)
 
-Anlass: Karte #3318. Alle Spiele-Nachbauten sollen sich bei Anzeige und Steuerung gleich verhalten. Vorbild für Regeln und Namen ist re-sacredgold (`engine/gfx/viewport.cpp`, `engine/platform/window.cpp`, `app/display.cpp`, `re-sacredgold/docs/module-ui.md`); re-silver bleibt bei GDI, weil das Spielbild ohnehin ein 640x480-Surface aus dem Software-Renderer ist.
+Anlass: Karte #3318. Alle Spiele-Nachbauten sollen sich bei Anzeige und Steuerung gleich verhalten. Vorbild für Regeln und Namen ist re-sacredgold (dort: `engine/gfx/viewport.cpp`, `engine/platform/window.cpp`, `app/display.cpp`, `re-sacredgold/docs/module-ui.md`, alles Dateien jenes Repos); re-silver bleibt bei GDI, weil das Spielbild ohnehin ein 640x480-Surface aus dem Software-Renderer ist.
 
 ## Vorher
 
@@ -10,7 +10,7 @@ Anlass: Karte #3318. Alle Spiele-Nachbauten sollen sich bei Anzeige und Steuerun
 
 | Teil | Datei | Aufgabe |
 |---|---|---|
-| Rechnung | `engine/gfx/viewport.h/.cpp` | `fit_view` (Lage und Größe des Bildes), `make_backdrop` (unscharfes Randbild), ohne Fenster, getestet |
+| Rechnung | `engine/gfx/viewport.h` (Rechnung in anvil, `re/viewport.h`) | `fit_view` (Lage und Größe des Bildes), `make_backdrop` (unscharfes Randbild), ohne Fenster, getestet |
 | Ausgabe | `engine/platform/window.cpp` `present_surface` | Bild mittig, Ränder schwarz oder unscharf, ohne Flackern (Bildrechteck per `ExcludeClipRect` ausgespart) |
 | Fenster | `engine/platform/window.h/.cpp` `Window` | Modi, Alt+Enter, DPI, Maus-Umrechnung `mouse_in`, Einfangen `set_mouse_confined`, Hintergrundmodus |
 | Spiel | `app/game_shell.cpp` | Werte aus `silver.ini`, speichert nach Alt+Enter, fängt die Maus nur im Zustand `Playing` |
