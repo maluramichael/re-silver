@@ -365,7 +365,7 @@ int run_gamedata_view() {
 
     Window win("Silver Spieldaten (re-silver)", sw * opt.out.scale, sh * opt.out.scale);
     const uint32_t start = tick_ms();
-    const bool shot_each = opt.out.shot.find("%d") != std::string::npos;
+    opt.out.own_shots = opt.out.shot.find("%d") != std::string::npos;
     size_t shots_taken = 0;
     while (win.pump_messages()) {
         const double t = (tick_ms() - start) / 1000.0;
@@ -381,14 +381,14 @@ int run_gamedata_view() {
             view->draw(screen);
             label(screen, assets, 4, 4, fig->name + ": " + list[i]->name + " - " + anim_action_name(list[i]->action));
             label(screen, assets, 4, 24, list[i]->file + " (" + list[i]->source + ")");
-            if (shot_each && i == shots_taken && t - double(i) * opt.anim_seconds >= opt.anim_seconds * 0.5) {
+            if (opt.out.own_shots && i == shots_taken && t - double(i) * opt.anim_seconds >= opt.anim_seconds * 0.5) {
                 char name[512];
                 std::snprintf(name, sizeof(name), opt.out.shot.c_str(), int(i));
                 screen.save_bmp(name);
                 ++shots_taken;
             }
         }
-        if (!finish_view_frame(win, screen, t, opt.out, !shot_each)) break;
+        if (!finish_view_frame(win, screen, t, opt.out)) break;
     }
     return 0;
 }

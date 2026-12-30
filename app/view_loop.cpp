@@ -26,9 +26,9 @@ bool parse_view_shot(const std::string& a, const std::function<std::string()>& n
     return true;
 }
 
-bool finish_view_frame(Window& win, const Surface& screen, double t, ViewShot& o, bool allow_shot) {
+bool finish_view_frame(Window& win, const Surface& screen, double t, ViewShot& o) {
     win.present(screen);
-    if (allow_shot && !o.shot.empty() && !o.shot_done && t >= o.shot_at) {
+    if (!o.own_shots && !o.shot.empty() && !o.shot_done && t >= o.shot_at) {
         screen.save_bmp(o.shot);
         log_line("Bild gespeichert: %s", o.shot.c_str());
         o.shot_done = true;
