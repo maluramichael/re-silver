@@ -11,6 +11,8 @@
 #include "check.h"
 #include "core/file.h"
 #include "game/char_script.h"
+#include "game/dialog_runner.h"
+#include "game/game_session.h"
 #include "gamedata/script_refs.h"
 
 using namespace silver;
@@ -61,4 +63,37 @@ SILVER_TEST_DATA(charscript_lists) {
     std::printf("\n");
     check(calls > 300, "Aufrufe von 263 und 277 gefunden: " + std::to_string(calls));
     check(bad == 0, "jede Liste besteht aus bekannten Opcodes und endet mit 8, unlesbar: " + std::to_string(bad));
+}
+
+// In gno/tosecret a figure starts a dialogue from its command list. The name of the dialogue is an address in the data
+// of the script, but no script runs at that moment, and the game crashed when David entered the room.
+SILVER_TEST_DATA(charscript_starts_dialog) {
+    const GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("gno/tosecret");
+    bool talked = false;
+    for (int i = 0; i < 300 && !talked; ++i) {
+        s.tick();
+        talked = s.dialog().active();
+    }
+    check(talked, "the figure starts to talk");
+}
+
+// Every room runs for a while after somebody entered it, also those the playthrough never sees.
+SILVER_TEST_DATA(charscript_every_room_runs) {
+    const GameData data(game_dir);
+    size_t rooms = 0;
+    for (const std::string& room : list_rooms(data)) {
+        for (int32_t state = 0; state < 2; ++state) {
+            GameSession s(data);
+            try {
+                s.start_in(room, -1, state);
+                for (int i = 0; i < 100; ++i) s.tick();
+            } catch (const std::exception& e) {
+                check(false, room + ": " + e.what());
+            }
+        }
+        ++rooms;
+    }
+    check(rooms > 200, "rooms: " + std::to_string(rooms));
 }

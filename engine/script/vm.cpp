@@ -376,6 +376,14 @@ int32_t ScriptVm::operand(const ScriptOperand& o) {
     return v;
 }
 
+int32_t ScriptVm::call(uint32_t function, const int32_t* args, size_t argc) {
+    ScriptVm* outer = api_.vm_;
+    api_.vm_ = this;
+    const int32_t r = call_game_function(api_, function, args, argc);
+    api_.vm_ = outer;
+    return r;
+}
+
 int32_t ScriptVm::call(const ScriptOperand& o) {
     int32_t args[64];  // der Leser lässt höchstens 64 Argumente zu
     size_t n = o.args.size() < 64 ? o.args.size() : 64;
@@ -383,10 +391,7 @@ int32_t ScriptVm::call(const ScriptOperand& o) {
     ++stats_.calls;
     ++stats_.calls_per_function[o.value];
     ++stats_.argc_per_function[o.value][n];
-    ScriptVm* outer = api_.vm_;
-    api_.vm_ = this;
-    int32_t r = call_game_function(api_, o.value, args, n);
-    api_.vm_ = outer;
+    const int32_t r = call(o.value, args, n);
     if (trace_) trace_(CallTrace{o.value, args, n, r, calling_script_});
     return r;
 }
