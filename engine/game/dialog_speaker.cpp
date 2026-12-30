@@ -3,6 +3,7 @@
 #include <cctype>
 
 #include "game/dialog_codes.h"
+#include "game/dialog_runner.h"
 #include "game/game_session.h"
 #include "gamedata/game_database.h"
 #include "script/game_vars.h"
@@ -30,6 +31,13 @@ const Actor* find_speaker(const GameSession& g, const std::string& speaker) {
         if (!actor.gone && number_of(actor.id) == number && ui::equals_nocase(dialog_name_for(actor.id, {}), name))
             return &actor;
     return nullptr;
+}
+
+std::optional<ui::SpeakerLook> speaker_look(const GameSession& g, const std::string& speaker) {
+    const Actor* actor = find_speaker(g, speaker);
+    const NameOverride* given = actor ? g.dialog().name_override(actor->handle) : nullptr;
+    if (!given) return std::nullopt;
+    return ui::SpeakerLook{given->name, given->portrait};
 }
 
 bool speaker_anchor(const GameSession& g, const std::string& speaker, ui::SpeakerAnchor& out) {

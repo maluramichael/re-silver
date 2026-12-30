@@ -77,6 +77,13 @@ DialogCodes load_dialog_codes(const GameData& data) {
         out.entries.push_back({upper(vm.read_string(code)), vm.is_data_address(name) ? vm.read_string(name) : ""});
     }
     if (out.entries.empty()) throw std::runtime_error("charstat.sct: Kürzelliste leer");
+    static const uint32_t overrides_var = global_index("char_override_names_pp");
+    const int32_t overrides = vars.global(overrides_var);
+    for (int32_t i = 0; vm.is_data_address(overrides) && i < 64; i += 2) {
+        const int32_t name = vm.read_word(overrides, i);
+        if (!vm.is_data_address(name)) break;
+        out.overrides.push_back({vm.read_string(name), vm.read_word(overrides, i + 1)});
+    }
     return out;
 }
 

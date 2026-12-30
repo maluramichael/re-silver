@@ -17,8 +17,16 @@ namespace silver::game {
 // gelesen). Die Namen haben teils Reste hinter dem eigentlichen Namen ("MAYORri", "CHRONICLpts", "JENNIFER180"):
 // vermutet feste Felder, deren Rest nicht gelöscht wurde. Darum passt ein Name, wenn er der Anfang des Eintrags ist
 // und danach kein Großbuchstabe folgt ("REBEL" passt zu "REBEL\c", nicht zu "REBELA4").
+// Name and portrait a script gives a figure with function 265.
+struct NameOverride {
+    std::string name;
+    int portrait = -1;  // frame in sprites/bigports.spr, -1 keeps the one of the figure
+};
+
 struct DialogCodes {
     std::vector<std::pair<std::string, std::string>> entries;  // (Kürzel, Name wie in der Datei)
+    // char_override_names_pp of the same script: pairs (name, portrait) up to 0 (silver.exe 0x4ca4a0).
+    std::vector<NameOverride> overrides;
 
     // Kürzel zu einem Figurnamen ("MAYOR" -> "MAY", "DAVID" -> "DVD"), leer wenn keiner.
     std::string code_for(const std::string& name) const;

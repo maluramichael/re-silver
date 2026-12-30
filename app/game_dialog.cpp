@@ -54,6 +54,7 @@ void GameDialogView::sync(const GameSession& g) {
     one.trigger = d.script().trigger;
     one.topic = d.script().topic;
     one.steps.push_back(*line);
+    one.steps.back().look = speaker_look(g, line->speaker);
     const bool talking = d.phase() == DialogPhase::Line || d.phase() == DialogPhase::Question;
     ui::SpeakerAnchor speaker;
     if (at_speaker_ && talking && speaker_anchor(g, line->speaker, speaker))

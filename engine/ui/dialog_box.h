@@ -28,6 +28,12 @@ namespace silver::ui {
 //      B_DVDYES und B_DVDNO.
 //   +  Gefährtenwahl ("Wählt Eure Gefährten aus.", 10 Antworten)
 //   $  Händler ("Sucht euch aus, was ihr gebrauchen könnt.", 4 Antworten)
+// Name and portrait that take the place of those of the speaker (script function 265).
+struct SpeakerLook {
+    std::string name;   // empty: no name
+    int portrait = -1;  // frame in bigports.spr, -1: the one of the speaker
+};
+
 struct DialogStep {
     enum Kind { Line, Action };
     Kind kind = Line;
@@ -37,6 +43,7 @@ struct DialogStep {
     bool color_known = true;
     std::string text;  // Windows-1252 mit \f und \r
     char prompt = 0;   // '?', '+', '$' oder 0
+    std::optional<SpeakerLook> look;
 };
 
 struct DialogScript {
@@ -117,9 +124,10 @@ public:
     std::string display_name(const std::string& speaker) const;
 
 private:
+    std::string shown_name(const DialogStep& st) const;
     void enter_step();
-    void place_box(char prompt);
-    void draw_popup(Surface& s, const std::string& speaker, int y) const;
+    void place_box(const SpeakerAnchor& speaker, char prompt);
+    void draw_popup(Surface& s, const DialogStep& st, int y) const;
     void draw_speaker_box(Surface& s, const DialogStep& st) const;
     void draw_bottom_field(Surface& s, const DialogStep& st) const;
     void draw_answers(Surface& s) const;

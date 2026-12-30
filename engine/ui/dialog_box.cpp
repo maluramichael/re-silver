@@ -73,7 +73,7 @@ void DialogPanel::start(DialogScript script, const std::optional<SpeakerAnchor>&
 void DialogPanel::move_box(const SpeakerAnchor& speaker) {
     if (!active_ || !speaker_ || pending_action_) return;
     speaker_ = speaker;
-    place_box(script_.steps[step_].prompt);
+    place_box(speaker, script_.steps[step_].prompt);
 }
 
 const TextPage& DialogPanel::current_page() const {
@@ -84,7 +84,7 @@ const TextPage& DialogPanel::current_page() const {
 // Sizes of the original for a line (0x4a2350) and a question (0x4a2430). They depend on the first line of its
 // language.txt; the German GOG release has no such file and gets the English size, where a name of two words does not
 // fit. Here German texts have the German size (own choice).
-void DialogPanel::place_box(char prompt) {
+void DialogPanel::place_box(const SpeakerAnchor& speaker, char prompt) {
     const bool tall = assets_.lang() == Lang::German;
     int width = 515, height = tall ? 116 : 104;
     box_text_ = {68, tall ? 32 : 26, 432, 66};
@@ -92,7 +92,7 @@ void DialogPanel::place_box(char prompt) {
         width = 547, height = 137;
         box_text_ = {68, 26, 432, 91};
     }
-    place_ = place_speaker_box(*speaker_, width, height);
+    place_ = place_speaker_box(speaker, width, height);
     if (place_.portrait_right) box_text_.x -= 53;
 }
 
@@ -117,7 +117,7 @@ void DialogPanel::enter_step() {
         // Ein Hinweis steht ganz im Kasten oben (Kasten wächst mit); nur ein Gespräch blättert in Seiten zum Textfeld.
         font = &hint_font_, width = kHintText.w, max_lines = kHintMaxLines;
     } else if (speaker_) {
-        place_box(st.prompt);
+        place_box(*speaker_, st.prompt);
         // The page ends after the line that passes the text field (0x49ee00).
         font = &box_font_, width = box_text_.w, max_lines = box_text_.h / box_line_ + 1;
     }
@@ -199,7 +199,15 @@ std::string DialogPanel::display_name(const std::string& speaker) const {
     return t.has(key) ? upper(t.get(key)) : key;
 }
 
+std::string DialogPanel::shown_name(const DialogStep& st) const {
+    return display_name(st.look ? st.look->name : st.speaker);
+}
+
 namespace {
+
+int shown_portrait(const DialogStep& st) {
+    return st.look && st.look->portrait >= 0 ? st.look->portrait : speaker_portrait(st.speaker);
+}
 
 // Kasten mit Rand von einem Pixel und Ecken von etwa 6 Pixeln Radius (Exe 0x4d9760).
 void rounded_box(Surface& s, const Rect& r, uint32_t fill, uint32_t edge) {
@@ -261,10 +269,10 @@ Rect DialogPanel::no_rect() const {
 
 // Portrait without a frame and the name below it (silver.exe 0x504a00). A speaker without a portrait gets the back of a
 // card in the silver frame, and the name moves up.
-void DialogPanel::draw_popup(Surface& s, const std::string& speaker, int y) const {
-    if (speaker.empty()) return;
+void DialogPanel::draw_popup(Surface& s, const DialogStep& st, int y) const {
+    if (st.speaker.empty()) return;
     const Palette& pal = assets_.palette();
-    const int portrait = speaker_portrait(speaker);
+    const int portrait = shown_portrait(st);
     const SpriteSet& ports = assets_.sprites("bigports");
     int name_y = y + 44;
     if (portrait > 0 && ports.valid(portrait)) {
@@ -275,7 +283,7 @@ void DialogPanel::draw_popup(Surface& s, const std::string& speaker, int y) cons
         cards.draw(s, pal, 0, kPopupX, y);
         name_y = y + 26;
     }
-    SmallText(s, assets_).draw_centered_words(kPopupX, name_y, display_name(speaker));
+    SmallText(s, assets_).draw_centered_words(kPopupX, name_y, shown_name(st));
 }
 
 void DialogPanel::draw(Surface& s, Subtitles subtitles, int popup_y) const {
@@ -293,7 +301,7 @@ void DialogPanel::draw(Surface& s, Subtitles subtitles, int popup_y) const {
         return;
     }
     if (subtitles == Subtitles::Show && speaker_) return draw_speaker_box(s, st);
-    draw_popup(s, st.speaker, popup_y);
+    draw_popup(s, st, popup_y);
     if (subtitles == Subtitles::Show) draw_bottom_field(s, st);
 }
 
@@ -313,10 +321,10 @@ void DialogPanel::draw_speaker_box(Surface& s, const DialogStep& st) const {
     // Portrait in its frame, below it the name (0x4d9a40). A speaker without a portrait has the empty frame.
     const SpriteSet& ports = assets_.sprites("bigports");
     const int x = place_.portrait_right ? box.right() - 34 : box.x + 32, y = box.y + 44;
-    const int portrait = speaker_portrait(st.speaker);
-    if (portrait > 0) ports.draw(s, pal, portrait, x, y);
+    const int portrait = shown_portrait(st);
+    if (portrait > 0 && ports.valid(portrait)) ports.draw(s, pal, portrait, x, y);
     ports.draw(s, pal, 0, x, y);
-    SmallText(s, assets_).draw_centered_words(x, y + 46, display_name(st.speaker));
+    SmallText(s, assets_).draw_centered_words(x, y + 46, shown_name(st));
 
     // The lines stand in the middle of the text field (0x49ee00).
     const std::vector<std::string>& lines = current_page().lines;

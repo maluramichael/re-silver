@@ -162,6 +162,8 @@ std::vector<uint8_t> SaveAccess::save(const GameSession& s, Purpose purpose) {
     w.str(d.room_trigger_);
     w.i32(d.break_), w.i32(d.answer_), w.i32(d.saved_input_);
     w.u32(d.serial_), w.i32(d.next_speech_);
+    w.count(d.name_overrides_.size());
+    for (const auto& kv : d.name_overrides_) w.i32(kv.first), w.i32(kv.second);
 
     // Version 3: Gegenstände (Rucksäcke, Ausrüstung, Boden, Gold, Munition, Schlösser) über die Senke.
     std::vector<uint8_t> items;
@@ -391,6 +393,7 @@ void SaveAccess::load(GameSession& s, ByteView state, Purpose purpose) {
         throw std::runtime_error("Spielstand: Nummer des nächsten Objekts unplausibel");
     std::map<std::string, int32_t> topics;
     std::map<int32_t, std::string> char_triggers;
+    std::map<int32_t, int32_t> name_overrides;
     std::string room_trigger = "NULL";
     int32_t brk = 0, answer = -1, saved_input = 1, next_speech = 1;
     uint32_t serial = 0;
@@ -406,6 +409,12 @@ void SaveAccess::load(GameSession& s, ByteView state, Purpose purpose) {
         room_trigger = r.str();
         brk = r.i32(), answer = r.i32(), saved_input = r.i32();
         serial = r.u32(), next_speech = r.i32();
+    }
+    if (version >= 25) {
+        for (size_t n = r.count(8); n > 0; --n) {
+            const int32_t a = r.i32();
+            name_overrides[a] = r.i32();
+        }
     }
     bool has_items = false;
     ByteView items_state;
@@ -540,6 +549,7 @@ void SaveAccess::load(GameSession& s, ByteView state, Purpose purpose) {
     DialogRunner& d = *s.dialog_;
     d.topics_ = std::move(topics);
     d.char_triggers_ = std::move(char_triggers);
+    d.name_overrides_ = std::move(name_overrides);
     d.room_trigger_ = room_trigger;
     d.break_ = brk, d.answer_ = answer, d.saved_input_ = saved_input;
     d.serial_ = serial, d.next_speech_ = next_speech;

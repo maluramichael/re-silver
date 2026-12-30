@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdio>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -20,6 +21,7 @@
 #include "game/dialog_speaker.h"
 #include "game/game_session.h"
 #include "game/input.h"
+#include "game/savegame.h"
 #include "game/scene_pointer.h"
 #include "game/story.h"
 #include "script/game_vars.h"
@@ -592,6 +594,58 @@ SILVER_TEST_DATA(dialog_speaker_in_the_room) {
     s.room().projection.project(mayor->position, x, y, depth);
     check(at.x == int(x) - s.scroll_x() && at.bottom == int(y) - s.scroll_y() && at.top < at.bottom - 40,
           fmt("MAYOR at %.0f, head %.0f, feet %.0f", at.x, at.top, at.bottom));
+}
+
+// Function 265 (silver.exe 0x4ca4a0): the script gives a figure another name, and "Flo" another portrait too.
+SILVER_TEST_DATA(dialog_override_names) {
+    const GameData data(game_dir);
+    GameSession s(data);
+    const std::vector<NameOverride>& list = s.dialog().codes().overrides;
+    check(list.size() == 4 && list[0].name == "Edith" && list[1].name == "George" && list[2].name == "Flo" &&
+              list[3].name == "Longjohn",
+          "four names in charstat.sct");
+    check(list.size() == 4 && list[1].portrait == -1 && list[2].portrait == 40, "only Flo has a portrait of her own");
+
+    const auto shown = [](const GameSession& g, const std::string& speaker) {
+        const std::optional<ui::SpeakerLook> look = speaker_look(g, speaker);
+        return look ? look->name + " " + std::to_string(look->portrait) : std::string("-");
+    };
+    s.start_in("verdante/subarch");
+    check(find_speaker(s, "VILLBOY") && shown(s, "VILLBOY") == " -1", "subarch, -1: the villager has no name");
+    check(shown(s, "DAVID") == "-", "no call: name and portrait of the speaker");
+    s.start_in("rain/outertav", -1, 1);
+    check(shown(s, "CAPTAIN") == "Longjohn -1", "outertav: " + shown(s, "CAPTAIN"));
+    s.start_in("verdante/dockside", -1, 2);
+    check(shown(s, "ALBERT") == "George -1" && shown(s, "OLDWOMAN") == "Flo 40",
+          "dockside: " + shown(s, "ALBERT") + ", " + shown(s, "OLDWOMAN"));
+
+    const std::vector<uint8_t> save = save_session(s);
+    GameSession loaded(data);
+    loaded.start_in("gno/boilarea");
+    load_session(loaded, {save.data(), save.size()});
+    check(shown(loaded, "ALBERT") == "George -1" && shown(loaded, "OLDWOMAN") == "Flo 40", "loaded: the same names");
+    check(loaded.state_hash() == s.state_hash() && save_session(loaded) == save, "loaded: the same state");
+
+    // A savegame of version 24 is the same without the list. One changed entry shows where the list lies.
+    const Actor* albert = find_speaker(s, "ALBERT");
+    if (!albert) return check(false, "ALBERT stands in dockside");
+    s.dialog().set_name_override(albert->handle, 99);
+    check(shown(s, "ALBERT") == "George -1", "an entry that is not in the list changes nothing");
+    s.dialog().set_name_override(albert->handle, 0);
+    const std::vector<uint8_t> renamed = save_session(s);
+    check(renamed.size() == save.size() && s.state_hash() != loaded.state_hash(), "the name counts in the state");
+    const auto entry = std::mismatch(save.begin(), save.end(), renamed.begin()).first - save.begin();
+    const bool albert_first = albert->handle < find_speaker(s, "OLDWOMAN")->handle;
+    const auto list_at = entry - (albert_first ? 8 : 16);  // number of entries, then figure and entry of each
+    std::vector<uint8_t> old = save;
+    check(old[size_t(list_at)] == 2, "two names in the savegame");
+    old.erase(old.begin() + list_at, old.begin() + list_at + 4 + 2 * 8);
+    old[0] = 24;
+    load_session(loaded, {old.data(), old.size()});
+    check(find_speaker(loaded, "ALBERT") && shown(loaded, "ALBERT") == "-", "version 24 loads, without the names");
+
+    s.start_in("verdante/burntedg");
+    check(!s.dialog().name_override(albert->handle), "the names end with the room");
 }
 
 // The pointer of a scene (silver.exe 0x4997d0, 0x499a20, 0x49996c): the book in a cutscene and while somebody

@@ -17,12 +17,14 @@ using silver::test::drawn_bounds;
 
 namespace {
 
-DialogPanel start(const UiAssets& assets, const std::optional<SpeakerAnchor>& speaker, char prompt = 0) {
+DialogPanel start(const UiAssets& assets, const std::optional<SpeakerAnchor>& speaker, char prompt = 0,
+                  const std::optional<SpeakerLook>& look = std::nullopt) {
     DialogStep step;
     step.speaker = "GRANDAD";
     step.text = "Test";
     step.color = TextColor::Red;
     step.prompt = prompt;
+    step.look = look;
     DialogScript script;
     script.steps.push_back(step);
     DialogPanel panel(assets);
@@ -118,4 +120,30 @@ SILVER_TEST_DATA(ui_dialog_box_without_speaker) {
     const Rect& box = nobody.box();
     check(box.x == 20 && box.y == 340 && box.w == 600 && box.h == 128, "field at the bottom");
     check(drawn_bounds(drawn(nobody), 0, 100).x >= 570, "portrait at the top right");
+}
+
+// Function 265 (silver.exe 0x4ca4a0): the given name stands below the portrait, an empty one leaves the place free.
+SILVER_TEST_DATA(ui_dialog_box_given_name) {
+    const GameData data(game_dir);
+    const UiAssets assets(data);
+    const std::optional<SpeakerAnchor> at = SpeakerAnchor{320, 250, 400};
+    const auto differing = [](const Surface& a, const Surface& b, const Rect& r) {
+        int n = 0;
+        for (int y = r.y; y < r.bottom(); ++y)
+            for (int x = r.x; x < r.right(); ++x) n += a.pixels()[y * 640 + x] != b.pixels()[y * 640 + x];
+        return n;
+    };
+    const Rect box = start(assets, at).box();
+    const Rect face{box.x + 10, box.y + 14, 44, 60}, name{box.x + 6, box.y + 86, 52, 16};
+    const Surface plain = drawn(start(assets, at));
+    const Surface george = drawn(start(assets, at, 0, SpeakerLook{"George", -1}));
+    const Surface flo = drawn(start(assets, at, 0, SpeakerLook{"Flo", 40}));
+    const Surface nameless = drawn(start(assets, at, 0, SpeakerLook{}));
+    check(differing(plain, george, face) == 0 && differing(plain, george, name) > 0, "another name, the same face");
+    check(differing(plain, flo, face) > 500 && differing(george, flo, name) > 0, "another name and another face");
+    int letters = 0;
+    for (int y = name.y; y < name.bottom(); ++y)
+        for (int x = name.x; x < name.right(); ++x)
+            letters += nameless.pixels()[y * 640 + x] != nameless.pixels()[name.y * 640 + name.x];
+    check(letters == 0 && differing(plain, nameless, face) == 0, "no name: only the face");
 }

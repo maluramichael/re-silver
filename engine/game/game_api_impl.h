@@ -167,6 +167,7 @@ public:
     int32_t load_next_dialog(int32_t dialog_name_ptr_1, int32_t dialog_name_ptr_2) override;
     int32_t resume_conversation() override;
     int32_t fn_264(int32_t a0) override;
+    int32_t fn_265(int32_t a0, int32_t a1) override;
     int32_t fn_268(int32_t a0, int32_t a1) override;
     int32_t load_dialog_by_number(int32_t dialog_name_ptr_1, int32_t dialog_name_ptr_2, int32_t dialog) override;
     int32_t fn_74() override;

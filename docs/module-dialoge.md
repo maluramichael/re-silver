@@ -96,6 +96,14 @@ Handbuch S. 15: über einer Figur wird der Mauszeiger zum Mund (`mouse.spr` Bild
 - Ablauf: steht der Held weiter als 260 Einheiten weg, geht er erst hin (eigene Wahl), dann drehen sich beide zueinander, `clicked_character` wird die Figur, der Dialog startet. Dass der Held sich zuwendet, ist indirekt belegt (burntedg dreht bei Klickdialogen nur die übrigen Helden per Skript, beim Skriptdialog auch den Sprecher); dass die Figur sich zuwendet, ist vermutet. Beginnt unterwegs ein Skriptdialog (burntedg: nach 120 Takten im Umkreis spricht der Bürgermeister zuerst), bleibt der Held stehen.
 - Mund-Zeiger nur, wenn es zum Helden, zur Figur und zum Auslöser ein Ereignis gibt (eigene Wahl); Helden der eigenen Gruppe und Gegner spricht man nicht an (Figuren mit Vorsilbe n sind keine, siehe Chronist). Trefferfläche: Rechteck um Füße und Kopf im Bild (Höhe 220 Einheiten).
 
+## Andere Namen (265)
+
+Belegt an der Exe (`silver.exe 0x4ca4a0`): Funktion 265 gibt einer Figur einen anderen Namen und, wenn der Eintrag eins nennt, ein anderes Porträt. Kasten (`0x4d9a40`) und Einblendung oben rechts (`0x504a00`) zeichnen beides von der Figur. Die Einträge stehen als Paare (Name, Bild in `bigports.spr`) in `char_override_names_pp`, gesetzt in `charstat.sct`: 0 Edith, 1 George, 2 Flo mit Bild 40, 3 Longjohn; Bild -1 lässt das Porträt stehen. Die Nummer -1 nimmt den Namen weg.
+
+- Aufrufe: Albert heißt in verdante/dockside George, die alte Frau Flo, der Kapitän in rain/outertav Longjohn, die vier Dorfbewohner in verdante/subarch haben keinen Namen. Edith wird nie benutzt.
+- Engine: `DialogRunner::set_name_override` merkt die Nummer je Figur (Spielstand ab Version 25), `game::speaker_look` gibt Name und Porträt an das Dialogfenster. Es endet mit dem Raum: im Original steht es in der Figur, und die Räume legen diese Nebenfiguren neu an.
+- Eigene Wahl: eine Nummer außerhalb der Liste ändert nichts, das Original prüft sie nicht.
+
 ## Ablauf eines Dialogs
 
 Phasen (`DialogPhase`): Zeile, Pause (BREAK), Frage, Gefährtenwahl, Händler.
@@ -130,6 +138,7 @@ Startet ein Skript einen Dialog, während einer läuft, endet der alte (eigene W
 | `dialog_click_mayor` | verdante/burntedg: Klick auf NMAYOR (Ereignis DVDMAY:NULL), David geht hin; der Bürgermeister spricht zuerst (S_DVDMAY), BREAK1 und 223 durch das Skript, danach Auslöser act2, kein Gespräch mehr |
 | `dialog_question` | rain/rayalley: Klick auf noldvill, Frage ?VOMBUY, 74 = -1, ja und nein, Skript startet O_HERMON bzw. O_HERNO |
 | `dialog_input` | ClassicInput: Mund-Zeiger über dem Bürgermeister, Klick wird `Command::Talk` |
+| `dialog_override_names` | subarch ohne Namen, dockside George und Flo (Bild 40), outertav Longjohn; Speichern und Laden, Stand der Version 24, Ende mit dem Raum |
 | `dialog_choose_and_trade` | vivhouse S_VIVJOI: Gefährtenwahl ab- und wieder anwählen; h_orout B_SELECT:ALL: Händler verlassen |
 | `dialog_companions_return_to_camp` | Sekune in vivhouse abgewählt, geht durch Ausgang 0, wartet in haven/h_camptp an ihrem Platz, kommt wieder gewählt mit |
 

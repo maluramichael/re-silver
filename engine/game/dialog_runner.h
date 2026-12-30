@@ -68,6 +68,7 @@ public:
     void abort();                                                                          // 210
     void set_room_trigger(const std::string& trigger);                                     // 264
     void set_char_trigger(int32_t actor, const std::string& trigger);                      // 268, leer = Raum
+    void set_name_override(int32_t actor, int32_t index);                                  // 265, -1 = no name
     int32_t break_number() const { return break_; }                                        // 109
     int32_t answer() const { return answer_; }                                             // 74
     void clear_answer() { answer_ = -1; }                                                  // 219
@@ -113,6 +114,8 @@ public:
     int32_t pending_talk() const { return pending_talk_; }
     const std::string& room_trigger() const { return room_trigger_; }
     const DialogCodes& codes() const { return codes_; }
+    // Name and portrait from 265 for this figure, nullptr without a call. An empty name is not drawn.
+    const NameOverride* name_override(int32_t actor) const;
     // Alle Zeilen, die bisher gezeigt wurden (Antwortname), und alle Pausen (BREAKn) - für Protokoll und Tests.
     const std::vector<std::string>& history() const { return history_; }
     uint64_t hash() const;
@@ -145,6 +148,7 @@ private:
     Source room_, global_;
     std::map<std::string, int32_t> topics_;         // "EREIGNIS:AUSLÖSER" -> Thema
     std::map<int32_t, std::string> char_triggers_;  // Figur -> Auslöser (268)
+    std::map<int32_t, int32_t> name_overrides_;     // figure -> entry of codes_.overrides or -1 (265)
     std::string room_trigger_ = "NULL";             // 264
     std::map<std::string, int32_t> durations_;
 

@@ -91,6 +91,7 @@ void DialogRunner::reset() {
     script_ = ui::DialogScript();
     topics_.clear();
     char_triggers_.clear();
+    name_overrides_.clear();
     room_trigger_ = "NULL";
     step_ = 0;
     break_ = 0;
@@ -111,6 +112,7 @@ void DialogRunner::enter_room(const std::string& room) {
     pending_talk_ = 0;
     topics_.clear();
     char_triggers_.clear();
+    name_overrides_.clear();
     room_trigger_ = "NULL";
     room_ = Source();
     room_.folder = room;
@@ -374,6 +376,19 @@ void DialogRunner::set_char_trigger(int32_t actor, const std::string& trigger) {
         char_triggers_[actor] = trim_upper(trigger);
 }
 
+void DialogRunner::set_name_override(int32_t actor, int32_t index) {
+    if (index >= -1 && index < int32_t(codes_.overrides.size())) name_overrides_[actor] = index;
+}
+
+const NameOverride* DialogRunner::name_override(int32_t actor) const {
+    static const NameOverride no_name;
+    const auto it = name_overrides_.find(actor);
+    if (it == name_overrides_.end()) return nullptr;
+    // The index can come from a savegame.
+    const bool listed = it->second >= 0 && size_t(it->second) < codes_.overrides.size();
+    return listed ? &codes_.overrides[size_t(it->second)] : &no_name;
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // Spielerseite
 
@@ -486,6 +501,7 @@ uint64_t DialogRunner::hash() const {
     fnv(h, pending_talk_);
     fnv_s(h, room_trigger_);
     for (const auto& kv : char_triggers_) fnv(h, kv.first), fnv_s(h, kv.second);
+    for (const auto& kv : name_overrides_) fnv(h, kv.first), fnv(h, kv.second);
     for (const auto& kv : topics_) fnv_s(h, kv.first), fnv(h, kv.second);
     return h;
 }

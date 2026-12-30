@@ -1068,6 +1068,13 @@ int32_t GameApiImpl::fn_264(int32_t a0) {
     return 0;
 }
 
+// 265 (silver.exe 0x4ca4a0): another name for a figure, with some entries another portrait too; -1 takes the name away.
+int32_t GameApiImpl::fn_265(int32_t a0, int32_t a1) {
+    handled(265);
+    if (actor(a0)) s_.dialog_->set_name_override(a0, a1);
+    return 0;
+}
+
 // 268 (silver-sct func_10c): Auslöser einer Figur (burntedg: NMAYOR "act2" nach dem Gespräch, dazu gibt es kein
 // Ereignis, er spricht also nicht mehr); 0 = wieder der Auslöser des Raums (Chronist: 0, Ereignis DVDCHR:NULL).
 int32_t GameApiImpl::fn_268(int32_t a0, int32_t a1) {

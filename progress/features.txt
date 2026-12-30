@@ -79,7 +79,7 @@ Items | Locked chests | items_locked_chest
 Items | Story items at doors and in the scenery | items_story_at_doors_and_scenery
 Items | Ferry to Deadgate | items_ferry_to_deadgate
 
-Dialogue | Dialogue lines, speakers and breaks | dialog_codes,dialog_script_events,dialog_boilintr
+Dialogue | Dialogue lines, speakers and breaks | dialog_codes,dialog_script_events,dialog_boilintr,dialog_override_names
 Dialogue | Clicking on characters | dialog_click_mayor,dialog_input
 Dialogue | Questions | dialog_question
 Dialogue | Choosing companions | dialog_choose_and_trade
@@ -89,7 +89,7 @@ Dialogue | Companions returning to the camp | dialog_companions_return_to_camp
 Interface | Main menu and options | ui_menu,shell_pages
 Interface | Heads-up display | ui_hud_bars,ui_hero_portrait
 Interface | Pie menu and inventory | items_view,ui_widgets_hit
-Interface | Dialogue panel and portraits | ui_dialog_structure,ui_dialog_portraits,ui_dialog_box_at_speaker,ui_dialog_box_portrait_side,ui_dialog_box_answers,ui_dialog_box_without_speaker,dialog_speaker_in_the_room,dialog_scene_pointer
+Interface | Dialogue panel and portraits | ui_dialog_structure,ui_dialog_portraits,ui_dialog_box_at_speaker,ui_dialog_box_portrait_side,ui_dialog_box_answers,ui_dialog_box_without_speaker,ui_dialog_box_given_name,dialog_speaker_in_the_room,dialog_scene_pointer
 Interface | Fonts and text | ui_font_coverage,ui_font_mapping,ui_wrap,ui_text_colors
 Interface | Mouse pointers | ui_sprite_hit
 

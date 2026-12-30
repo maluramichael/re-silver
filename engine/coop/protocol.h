@@ -16,7 +16,7 @@ using Bytes = std::vector<uint8_t>;
 
 // Raise it with every change of a message or of the state (kSessionStateVersion and the versions inside it): both
 // sides need the same one.
-constexpr uint32_t kProtocolVersion = 1;
+constexpr uint32_t kProtocolVersion = 2;
 constexpr uint16_t kGamePort = 28840;    // TCP
 constexpr uint16_t kSearchPort = 28841;  // UDP, search in the home network
 constexpr int kMaxGuests = 2;
