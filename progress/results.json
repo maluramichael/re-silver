@@ -114,6 +114,7 @@
   "dialog_input",
   "dialog_missing_event_releases_script",
   "dialog_question",
+  "dialog_scene_pointer",
   "dialog_script_events",
   "dialog_speaker_in_the_room",
   "dialog_speech_setting",
