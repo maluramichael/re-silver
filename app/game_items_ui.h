@@ -10,6 +10,7 @@
 #include "game/command.h"
 #include "game/items_system.h"
 #include "game/key_bindings.h"
+#include "game/trade_cart.h"
 #include "ui/hud.h"
 #include "ui/inventory.h"
 #include "ui/pie_menu.h"
@@ -56,7 +57,7 @@ public:
     void draw_cursor(Surface& s, int mx, int my) const;
 
     void open_trade(const game::GameSession& g, int32_t trader);
-    bool window_open() const { return pie_open_ || inventory_open_ || trade_.valid(); }
+    bool window_open() const { return pie_open_ || inventory_open_ || trade_.is_open(); }
     // Das Inventar füllt das Bild: keine Leiste darunter, die Welt steht wie im Original.
     bool inventory_open() const { return inventory_open_; }
     // The ring menu opened near an edge and wants the pointer at its centre (exe 0x4f6020), coordinates of the ui.
@@ -69,7 +70,7 @@ public:
     void set_room_white(int sum) { room_white_ = sum; }       // hellste Farbe der Raumpalette, fürs Entfärben
     // Handelsfenster offen? Der Dialog (DialogPhase::Trade) ruft open_trade und, sobald das hier false wird,
     // close_trade.
-    bool trade_open() const { return trade_.valid(); }
+    bool trade_open() const { return trade_.is_open(); }
 
 private:
     std::function<void(const game::Command&)> remote_;
@@ -106,8 +107,7 @@ private:
     int drag_x_ = 0, drag_y_ = 0;
     bool dragging_ = false;
     int drag_mx_ = 0, drag_my_ = 0;
-    game::TradeRequest trade_;
-    std::vector<int> cart_;  // Handel: angeklickte Waren (Gegenstandsnummern), erst mit dem Haken gekauft
+    game::TradeCart trade_;
     int cursor_ = -1;
     int hover_key_ = -1;  // Schlüssel der verschlossenen Tür unter der Maus
     int last_room_changes_ = -1;

@@ -142,10 +142,10 @@ void GameItemsUi::log_room(const GameSession& g) {
 }
 
 void GameItemsUi::open_trade(const GameSession& g, int32_t trader) {
-    trade_ = items_.trade_request(g, trader);
-    cart_.clear();
+    trade_.open(items_.trade_request(g, trader));
     pie_open_ = inventory_open_ = false;
-    log_line("Handel mit %s: %zu Waren, %d Gold", trade_.trader_id.c_str(), trade_.offers.size(), trade_.gold);
+    log_line("Handel mit %s: %zu Waren, %d Gold", trade_.request().trader_id.c_str(), trade_.request().offers.size(),
+             trade_.request().gold);
 }
 
 void GameItemsUi::fill(const GameSession& g, ui::PartyView& pv) const {
@@ -169,9 +169,9 @@ bool GameItemsUi::update(InputFrame& in, GameSession& g) {
         last_room_changes_ = g.room_changes();
         log_room(g);
         pie_open_ = inventory_open_ = false;
-        trade_ = TradeRequest();
+        trade_.cancel();
     }
-    if (trade_.valid()) return update_trade(in, g);
+    if (trade_.is_open()) return update_trade(in, g);
     if (inventory_open_) return update_inventory(in, g);
     if (pie_open_) return update_pie(in, g);
     return update_world(in, g);
@@ -297,33 +297,20 @@ bool GameItemsUi::update_inventory(const InputFrame& in, GameSession& g) {
 
 bool GameItemsUi::update_trade(const InputFrame& in, GameSession& g) {
     cursor_ = ui::MouseCursor::Arrow;
-    int spent = 0;
-    for (int t : cart_) spent += items_.price(t);
     if (in.ui.key(ui::kKeyEscape) || (in.ui.left_pressed && kTradeNo.contains(in.ui.mouse_x, in.ui.mouse_y))) {
         log_line("Handel: abgebrochen, nichts gekauft");
-        trade_ = TradeRequest();
-        cart_.clear();
+        trade_.cancel();
         return true;
     }
     if (in.ui.left_pressed && kTradeYes.contains(in.ui.mouse_x, in.ui.mouse_y)) {
-        const Actor* p = g.primary_actor();
-        const std::string hero = p ? ItemSystem::hero_key(*p) : std::string("david");
-        int n = 0;
-        for (int t : cart_) n += items_.buy(g, trade_.trader, t, hero) ? 1 : 0;
+        const int n = trade_.buy(g, items_);
         log_line("Handel: %d Waren gekauft, %d Gold übrig", n, items_.state().gold);
-        trade_ = TradeRequest();
-        cart_.clear();
         return true;
     }
-    if (in.ui.right_pressed && !cart_.empty()) {  // Handbuch S. 16: rechte Taste nimmt den Kauf zurück
-        cart_.pop_back();
-        return true;
-    }
+    if (in.ui.right_pressed && trade_.take_back()) return true;
     if (in.ui.left_pressed) {
-        for (size_t i = 0; i < trade_.offers.size(); ++i) {
-            if (!trade_cell(int(i)).contains(in.ui.mouse_x, in.ui.mouse_y)) continue;
-            const TradeOffer& o = trade_.offers[i];
-            if (o.price > 0 && spent + o.price <= items_.state().gold) cart_.push_back(o.item);
+        for (size_t i = 0; i < trade_.request().offers.size(); ++i) {
+            if (trade_cell(int(i)).contains(in.ui.mouse_x, in.ui.mouse_y)) trade_.add(i, items_);
         }
     }
     return true;
@@ -512,7 +499,7 @@ void GameItemsUi::draw(Surface& s, const GameSession& g, const ui::PartyView& pv
             }
         }
     }
-    if (trade_.valid()) draw_trade(s, g);
+    if (trade_.is_open()) draw_trade(s, g);
 }
 
 void GameItemsUi::draw_trade(Surface& s, const GameSession& g) const {
@@ -526,13 +513,12 @@ void GameItemsUi::draw_trade(Surface& s, const GameSession& g) const {
     ui::shade_rect(s, ui::Rect{0, 0, s.width(), s.height()}, 0, 100);
     ui::shade_rect(s, kTradeFrame, 0x1b140a, 215);
     ui::frame_rect(s, kTradeFrame, pal.color(47), 2);
-    const std::string title = trade_.trader_id;
+    const std::string title = trade_.request().trader_id;
     big.draw(s, gold, kTradeFrame.x + (kTradeFrame.w - big.text_width(title)) / 2, kTradeFrame.y + 12, title);
-    int spent = 0;
     std::map<int, int> in_cart;
-    for (int t : cart_) spent += items_.price(t), in_cart[t] += 1;
-    for (size_t i = 0; i < trade_.offers.size(); ++i) {
-        const TradeOffer& o = trade_.offers[i];
+    for (int t : trade_.items()) in_cart[t] += 1;
+    for (size_t i = 0; i < trade_.request().offers.size(); ++i) {
+        const TradeOffer& o = trade_.request().offers[i];
         const ui::Rect c = trade_cell(int(i));
         ui::shade_rect(s, ui::Rect{c.x + 2, c.y + 12, c.w - 4, c.h - 12}, in_cart.count(o.item) ? 0x306020 : 0, 80);
         const ItemInfo* info = items_.info(o.item);
@@ -546,7 +532,7 @@ void GameItemsUi::draw_trade(Surface& s, const GameSession& g) const {
     const int by = kTradeFrame.bottom() - 40;
     assets_.sprites("c_items").draw(s, pal, 2, kTradeFrame.x + 30, by + 10);
     sys.draw(s, grey, kTradeFrame.x + 52, by,
-             assets_.strings().get("GOLD") + "  " + std::to_string(items_.state().gold - spent));
+             assets_.strings().get("GOLD") + "  " + std::to_string(items_.state().gold - trade_.spent(items_)));
     big.draw_glyph(s, pal, 4, kTradeYes.x + kTradeYes.w / 2, kTradeYes.y + kTradeYes.h / 2);  // Haken: kaufen
     big.draw_glyph(s, pal, 3, kTradeNo.x + kTradeNo.w / 2, kTradeNo.y + kTradeNo.h / 2);      // Kreuz: gehen
 }

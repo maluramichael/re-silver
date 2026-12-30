@@ -26,6 +26,7 @@
 #include "game/items_view.h"
 #include "game/savegame.h"
 #include "game/story.h"
+#include "game/trade_cart.h"
 #include "gamedata/game_database.h"
 #include "script/game_vars.h"
 #include "ui/hud.h"
@@ -854,6 +855,44 @@ SILVER_TEST_DATA(items_actors_trade) {
     const auto ground = w.items.ground_items("verdante/burntedg");
     check(loot > 0 && ground.size() == loot, fmt("Figur entfernt: nur die Beute fällt (%.0f)", double(ground.size())));
     check(!ground.empty() && dist_xz(ground[0]->pos, where) < 1, "an ihrer letzten Lage");
+}
+
+// The cart of the trade window: only what the gold covers goes in, nothing is bought before buy().
+SILVER_TEST_DATA(items_trade_cart) {
+    World w(game_dir);
+    w.s.start_in("verdante/burntedg");
+    const Actor* npc = nullptr;
+    for (const auto& kv : w.s.actors())
+        if (!kv.second.hero) npc = &kv.second;
+    check(npc != nullptr, "burntedg: a figure besides David");
+    if (!npc) return;
+    const int32_t h = npc->handle;
+    w.api.add_item_to_char(h, 43, 0, 0);                                         // cheese, 20 gold
+    w.api.add_item_to_char(w.david_handle(), ItemSystem::kGold, 0x00190201, 0);  // 25 gold
+    TradeCart cart;
+    cart.open(w.items.trade_request(w.s, h));
+    const std::vector<TradeOffer>& offers = cart.request().offers;
+    size_t cheese = 0;  // the figure carries goods of its own
+    while (cheese < offers.size() && offers[cheese].item != 43) ++cheese;
+    check(cart.is_open() && cheese < offers.size(), "open, cheese on offer");
+    if (cheese >= offers.size()) return;
+    check(!cart.add(offers.size(), w.items), "no such offer");
+    check(cart.add(cheese, w.items) && cart.spent(w.items) == 20, "cheese in the cart");
+    check(!cart.add(cheese, w.items) && cart.items().size() == 1, "second cheese costs more than the gold left");
+    check(cart.take_back() && cart.spent(w.items) == 0 && !cart.take_back(), "taken back once");
+    check(cart.add(cheese, w.items), "gold is free again");
+    cart.cancel();
+    check(!cart.is_open() && cart.items().empty(), "cancel closes and empties");
+    check(w.items.state().gold == 25 && !w.items.party_has(w.s, 43), "cancel changes nothing");
+    cart.open(w.items.trade_request(w.s, h));
+    cart.add(cheese, w.items);  // the same index: nothing was bought in between
+    check(cart.buy(w.s, w.items) == 1 && !cart.is_open() && cart.items().empty(), "one bought, then closed");
+    check(w.items.state().gold == 5, "gold 25 - 20 = 5");
+    const std::string hero = ItemSystem::hero_key(w.david());
+    bool in_backpack = false;
+    for (const ItemInstance& it : w.items.state().items)
+        in_backpack = in_backpack || (it.type == 43 && it.place == ItemPlace::Hero && it.owner == hero);
+    check(in_backpack, "cheese in the hero's backpack");
 }
 
 // Oberflächendaten: Kreismenü-Untermenüs, grüner Edelstein, Rucksack, Gold.
