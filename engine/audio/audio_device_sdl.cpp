@@ -9,8 +9,8 @@
 
 namespace silver {
 
-AudioDevice::AudioDevice(HWND, const GameData& data, uint32_t rate, AudioOutput output) : data_(data), mixer_(rate) {
-    if (output == AudioOutput::Offline) return;
+AudioDevice::AudioDevice(HWND, const GameData& data, uint32_t rate, AudioTarget output) : data_(data), mixer_(rate) {
+    if (output == AudioTarget::Offline) return;
     out_.reset(new re::sdl::AudioOutput(
         mixer_.rate(), [this](int16_t* stereo_frames, size_t frames) { mixer_.render(stereo_frames, frames); },
         "SILVER_BACKGROUND"));

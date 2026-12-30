@@ -35,7 +35,7 @@ class GameData;
 
 // Offline (Aufnahme, app/showcase.cpp): keine Ausgabe und kein Faden, den Mischer zieht allein der Aufrufer,
 // sonst nähme der Faden ihm Tonproben weg.
-enum class AudioOutput : uint8_t { Device, Offline };
+enum class AudioTarget : uint8_t { Device, Offline };
 
 class AudioDevice : public SoundOutput {
 public:
@@ -46,7 +46,7 @@ public:
     // `window`: Fenster für SetCooperativeLevel (nullptr: Desktop). Der Puffer spielt mit DSBCAPS_GLOBALFOCUS
     // auch ohne Fokus. Wirft nie wegen fehlender Hardware.
     AudioDevice(HWND window, const GameData& data, uint32_t rate = Mixer::kDefaultRate,
-                AudioOutput output = AudioOutput::Device);
+                AudioTarget output = AudioTarget::Device);
     ~AudioDevice();
     AudioDevice(const AudioDevice&) = delete;
     AudioDevice& operator=(const AudioDevice&) = delete;

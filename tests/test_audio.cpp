@@ -219,7 +219,7 @@ SILVER_TEST_DATA(audio_ima_reference) {
 // Aufnahme (app/showcase.cpp): ohne Ausgabe und ohne Faden darf nichts außer dem Aufrufer den Mischer ziehen.
 SILVER_TEST_DATA(audio_offline) {
     const GameData data(game_dir);
-    AudioDevice device(nullptr, data, Mixer::kDefaultRate, AudioOutput::Offline);
+    AudioDevice device(nullptr, data, Mixer::kDefaultRate, AudioTarget::Offline);
     const SoundHandle h = device.play("sound/hoot.wav");
     sleep_ms(1500);  // länger als der Ton
     std::vector<int16_t> out(2 * 44100);
@@ -233,7 +233,7 @@ SILVER_TEST_DATA(audio_offline) {
 SILVER_TEST_DATA(audio_showcase_nomusic) {
     const GameData data(game_dir);
     for (const bool music : {false, true}) {
-        AudioDevice device(nullptr, data, Mixer::kDefaultRate, AudioOutput::Offline);
+        AudioDevice device(nullptr, data, Mixer::kDefaultRate, AudioTarget::Offline);
         game::apply_showcase_audio(device, music);
         std::vector<int16_t> out(2 * 44100);
         auto audible = [&]() {
