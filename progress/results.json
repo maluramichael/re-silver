@@ -327,6 +327,7 @@
   "playthrough_seeds",
   "playthrough_weakest_first",
   "present_d3d9",
+  "present_d3d9_fallback",
   "present_d3d9_overlay",
   "present_d3d9_timing",
   "present_d3d9_window",
