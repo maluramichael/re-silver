@@ -27,7 +27,6 @@ private:
     enum class Pick { Nearest, Next };
     // Die Schritte von update nach dem klassischen Schema.
     void update_target(const InputFrame& in, const GameSession& s, const Actor& hero);
-    void face_pointer(const InputFrame& in, const GameSession& s, const Actor& hero, std::vector<Command>& out) const;
     void walk(const InputFrame& in, const GameSession& s, const Actor& hero, std::vector<Command>& out) const;
     void press_actions(const InputFrame& in, std::vector<Command>& out) const;
     int32_t pick_target(const GameSession& s, Pick pick) const;

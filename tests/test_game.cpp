@@ -261,6 +261,8 @@ SILVER_TEST_DATA(game_walk) {
 
 namespace {
 
+constexpr bool kWalk = false, kRun = true;  // Command::move_dir, move_to, use_exit
+
 float degrees_off(const Actor& a, const Vec3& point) {
     const Vec3 d = point - a.position;
     return std::fabs(std::remainder(std::atan2(d.x, d.z) * 180.0f / 3.14159265f - a.yaw, 360.0f));
@@ -285,52 +287,66 @@ SILVER_TEST_DATA(game_face_command) {
               fmt("standing: turned to %.0f, %.0f, still on the spot", to.x, to.z));
     }
 
-    // To the side, facing up. The point is far, so the angle hardly changes on the way.
     const Vec3 right = {1, 0, 0};
     const Vec3 up = from + Vec3{0, 0, 5000};
     bool kept = true;
     for (int i = 0; i < 20; ++i) {
         s.submit(Command::face(up));
-        s.submit(Command::move_dir(right, false));
+        s.submit(Command::move_dir(right, kWalk));
         s.tick();
         kept = kept && degrees_off(david, up) < 0.1f;
     }
     check(kept && david.position.x - from.x > 100,
           fmt("walks %.0f to the right and keeps looking up", david.position.x - from.x));
-    s.submit(Command::move_dir(right, false));
+    s.submit(Command::move_dir(right, kWalk));
     s.tick();
     check(degrees_off(david, david.position + right) < 0.1f, "without Face he looks where he walks");
+}
 
-    // Legs: backwards when the way is more than 90 degrees away from the facing.
+// Backwards when the way is more than 90 degrees away from the facing.
+SILVER_TEST_DATA(game_face_legs) {
+    const GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("gno/boilarea", -1, 2);
+    for (int i = 0; i < 5; ++i) s.tick();
+    const Actor& david = *s.primary_actor();
     const auto legs = [&](const Vec3& look, const Vec3& way, bool run) {
         s.submit(Command::face(david.position + look * 1000.0f));
         s.submit(Command::move_dir(way, run));
         s.tick();
         return david.anim;
     };
-    check(legs(right, right, false) == david.set->walk, "forwards: " + david.anim);
-    check(legs({0.8f, 0, 0.6f}, right, false) == david.set->walk, "37 degrees: " + david.anim);
-    check(legs(right, {-1, 0, 0}, false) == "chars/anims/stepb.anm", "backwards: " + david.anim);
-    check(legs({0.1f, 0, 1}, {-1, 0, 0}, true) == "chars/anims/stepb.anm", "96 degrees, running: " + david.anim);
-    check(legs({-0.1f, 0, 1}, {-1, 0, 0}, true) == "chars/anims/stepb.anm", "84 degrees, no flicker: " + david.anim);
-    check(legs({-0.5f, 0, 1}, {-1, 0, 0}, true) == david.set->run, "63 degrees: " + david.anim);
-    const float frame = (legs(right, {-1, 0, 0}, true), david.frame);
-    legs(right, {-1, 0, 0}, true);
+    const std::string back = "chars/anims/stepb.anm";
+    const Vec3 right = {1, 0, 0}, left = {-1, 0, 0};
+    check(legs(right, right, kWalk) == david.set->walk, "forwards: " + david.anim);
+    check(legs({0.8f, 0, 0.6f}, right, kWalk) == david.set->walk, "37 degrees: " + david.anim);
+    check(legs(right, left, kWalk) == back, "backwards: " + david.anim);
+    check(legs({0.1f, 0, 1}, left, kRun) == back, "96 degrees, running: " + david.anim);
+    check(legs({-0.1f, 0, 1}, left, kRun) == back, "84 degrees, no flicker: " + david.anim);
+    check(legs({-0.5f, 0, 1}, left, kRun) == david.set->run, "63 degrees: " + david.anim);
+    legs(right, left, kRun);
+    const float frame = david.frame;
+    legs(right, left, kRun);
     check(std::fabs(david.frame - frame - david.set->run_speed / 6.225f) < 0.1f,
           fmt("running backwards: %.2f pictures a tick, the feet keep up", david.frame - frame));
+}
 
-    // A click of the player: he walks there and looks at the pointer. The way through a door is not his.
-    for (int i = 0; i < 40; ++i) s.tick();
-    const Vec3 goal = from;
+// On the way to a click he looks at the pointer, on the way through a door ahead.
+SILVER_TEST_DATA(game_face_on_a_path) {
+    const GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("gno/boilarea", -1, 2);
+    silver::test::wait_doors(s);
+    const Actor& david = *s.primary_actor();
     const Vec3 look = david.position + Vec3{0, 0, 5000};
-    s.submit(Command::move_to(goal, false));
+    s.submit(Command::move_to(david.position + Vec3{200, 0, 0}, kWalk));
     s.submit(Command::face(look));
     s.tick();
     check(!david.path.empty() && degrees_off(david, look) < 0.1f, "on a clicked way he looks at the point");
     const RoomExit* door = usable_exit(s);
     check(door != nullptr, "a door is open");
     if (!door) return;
-    s.submit(Command::use_exit(door->exit, false));
+    s.submit(Command::use_exit(door->exit, kWalk));
     s.submit(Command::face(look));
     s.tick();
     check(!david.path.empty() && degrees_off(david, david.path[david.path_index]) < 1,

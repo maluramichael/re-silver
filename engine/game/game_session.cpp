@@ -401,12 +401,10 @@ void GameSession::update_move_anim(Actor& a, const AnimInfo* backwards) {
     const AnimationSet* body = a.body();
     if (!body) return;
     if (a.moving()) {
-        if (backwards)
-            set_anim(a, backwards->path, backwards->frames, false);
-        else if (a.running && !body->run.empty())
-            set_anim(a, body->run, body->run_frames, false);
-        else if (!body->walk.empty())
-            set_anim(a, body->walk, body->walk_frames, false);
+        const bool run = a.running && !body->run.empty();
+        const std::string& path = backwards ? backwards->path : run ? body->run : body->walk;
+        const uint32_t frames = backwards ? backwards->frames : run ? body->run_frames : body->walk_frames;
+        if (!path.empty()) set_anim(a, path, frames, false);
         a.state = a.running ? ActorState::Running : ActorState::Walking;
     } else if (!a.one_shot) {
         stand(a);

@@ -29,6 +29,14 @@ Vec3 level_point(const GameSession& s, int bg_x, int bg_y, float height) {
     return p;
 }
 
+Command face_pointer(const InputFrame& in, const GameSession& s, const Actor& hero) {
+    int x = 0, y = 0;
+    output_to_background(s, in, in.ui.mouse_x, in.ui.mouse_y, x, y);
+    Vec3 point;
+    if (!floor_point_at(s, x, y, point)) point = level_point(s, x, y, hero.position.y);
+    return Command::face(point);
+}
+
 }  // namespace
 
 int32_t ModernInput::pick_target(const GameSession& s, Pick pick) const {
@@ -61,7 +69,7 @@ void ModernInput::update(const InputFrame& in, const GameSession& s, std::vector
     const Actor* hero = s.primary_actor();
     if (!hero) return;
     update_target(in, s, *hero);
-    face_pointer(in, s, *hero, out);
+    out.push_back(face_pointer(in, s, *hero));
     walk(in, s, *hero, out);
     press_actions(in, out);
 }
@@ -76,15 +84,6 @@ void ModernInput::update_target(const InputFrame& in, const GameSession& s, cons
         hover_.kind = Hover::Kind::Enemy;
         hover_.actor = target_;
     }
-}
-
-void ModernInput::face_pointer(const InputFrame& in, const GameSession& s, const Actor& hero,
-                               std::vector<Command>& out) const {
-    int x = 0, y = 0;
-    output_to_background(s, in, in.ui.mouse_x, in.ui.mouse_y, x, y);
-    Vec3 point;
-    if (!floor_point_at(s, x, y, point)) point = level_point(s, x, y, hero.position.y);
-    out.push_back(Command::face(point));
 }
 
 void ModernInput::walk(const InputFrame& in, const GameSession& s, const Actor& hero, std::vector<Command>& out) const {

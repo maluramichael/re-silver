@@ -751,49 +751,59 @@ SILVER_TEST_DATA(combat_input_rebound) {
     check(out.size() == 1 && out[0].kind == Command::Kind::SetShots, "F9 setzt sie");
 }
 
-// Modern controls: the hero looks at the point under the mouse pointer (Command::Face), except while he strikes.
+namespace {
+
+// How far David looks past a point, in degrees.
+float degrees_off(const Actor& a, const Vec3& point) {
+    const Vec3 d = point - a.position;
+    return std::fabs(std::remainder(std::atan2(d.x, d.z) * 180.0f / 3.14159265f - a.yaw, 360.0f));
+}
+
+// Is the target of the command the floor under the pointer, without a floor there a point at the height of the hero?
+bool under_pointer(const GameSession& s, const InputFrame& f, const Command& face, bool& on_floor) {
+    int x = 0, y = 0;
+    output_to_background(s, f, f.ui.mouse_x, f.ui.mouse_y, x, y);
+    Vec3 floor;
+    on_floor = floor_point_at(s, x, y, floor);
+    if (on_floor) return dist_xz(face.target, floor) < 0.01f;
+    return std::fabs(face.target.y - s.primary_actor()->position.y) < 0.5f;
+}
+
+}  // namespace
+
+// Modern controls: the hero looks at the point under the mouse pointer (Command::Face).
 SILVER_TEST_DATA(combat_input_modern_facing) {
     const GameData data(game_dir);
     Arena a(data);
     ModernInput modern;
     ClassicInput classic;
-    std::vector<Command> out;
     int floors = 0, walls = 0, wrong = 0, off = 0, classic_faces = 0;
-    for (int y = 20; y < 480; y += 40) {
-        for (int x = 20; x < 640; x += 40) {
-            InputFrame f;
-            f.ui.mouse_x = x, f.ui.mouse_y = y;
-            out.clear();
-            classic.update(f, a.s, out);
-            if (find_command(out, Command::Kind::Face)) ++classic_faces;
-            out.clear();
-            modern.update(f, a.s, out);
-            const Command* face = find_command(out, Command::Kind::Face);
-            int bx = 0, by = 0;
-            output_to_background(a.s, f, x, y, bx, by);
-            Vec3 floor;
-            const bool on_floor = floor_point_at(a.s, bx, by, floor);
-            ++(on_floor ? floors : walls);
-            if (!face) {
-                ++wrong;
-                continue;
-            }
-            const float height = a.david().position.y;
-            if (on_floor ? dist_xz(face->target, floor) > 0.01f : std::fabs(face->target.y - height) > 0.5f) ++wrong;
-            for (const Command& c : out) a.s.submit(c);
-            a.s.tick();
-            const Vec3 d = face->target - a.david().position;
-            const float want = std::atan2(d.x, d.z) * 180.0f / 3.14159265f;
-            if (std::fabs(std::remainder(want - a.david().yaw, 360.0f)) > 0.1f) ++off;
-        }
+    for (int i = 0; i < 16 * 12; ++i) {
+        InputFrame f;
+        f.ui.mouse_x = 20 + i % 16 * 40, f.ui.mouse_y = 20 + i / 16 * 40;
+        std::vector<Command> out;
+        classic.update(f, a.s, out);
+        classic_faces += find_command(out, Command::Kind::Face) != nullptr;
+        out.clear();
+        modern.update(f, a.s, out);
+        const Command* face = find_command(out, Command::Kind::Face);
+        bool on_floor = false;
+        if (!face || !under_pointer(a.s, f, *face, on_floor)) ++wrong;
+        ++(on_floor ? floors : walls);
+        for (const Command& c : out) a.s.submit(c);
+        a.s.tick();
+        if (!face || degrees_off(a.david(), face->target) > 0.1f) ++off;
     }
-    check(floors > 20 && walls > 5, fmt("pointer over floor %.0f times, over walls %.0f times", floors, walls));
-    check(wrong == 0,
-          fmt("Face with the point under the pointer, on walls at the height of the hero (%.0f wrong)", wrong));
+    check(floors > 20 && walls > 100, fmt("pointer over floor %.0f times, over walls %.0f times", floors, walls));
+    check(wrong == 0, fmt("Face with the point under the pointer (%.0f wrong)", wrong));
     check(off == 0, fmt("David looks at the point (%.0f times not)", off));
     check(classic_faces == 0, "the classic scheme never sends Face");
+}
 
-    // The raised shield turns with him.
+// The raised shield turns with the pointer. A blow turns him to the foe, the pointer waits until it is over.
+SILVER_TEST_DATA(combat_face_priority) {
+    const GameData data(game_dir);
+    Arena a(data);
     a.cs->equip(a.david().handle, 48);  // woodshld, as in combat_defense
     const Vec3 side = ahead(a.david(), 300, 90);
     for (int i = 0; i < 20; ++i) {
@@ -801,35 +811,27 @@ SILVER_TEST_DATA(combat_input_modern_facing) {
         if (i >= 15) a.s.submit(Command::face(side));
         a.s.tick();
     }
-    const Vec3 to_side = side - a.david().position;
-    const float side_yaw = std::atan2(to_side.x, to_side.z) * 180.0f / 3.14159265f;
-    check(a.david().hold && std::fabs(std::remainder(side_yaw - a.david().yaw, 360.0f)) < 0.1f,
-          "the raised shield turns with the pointer");
+    check(a.david().hold && degrees_off(a.david(), side) < 0.1f, "the raised shield turns with the pointer");
     for (int i = 0; i < 60; ++i) a.s.tick();
 
-    // A blow turns him to the foe, the pointer behind his back waits until it is over.
     const int32_t g = a.spawn(150);
     const Vec3 behind = ahead(a.david(), -300);
-    const auto toward = [&](const Vec3& p) {
-        const Vec3 d = p - a.david().position;
-        return std::fabs(std::remainder(std::atan2(d.x, d.z) * 180.0f / 3.14159265f - a.david().yaw, 360.0f));
-    };
     a.s.submit(Command::face(behind));
     a.s.submit(Command::act(Command::Action::Slash, g));
     a.s.tick();
-    check(a.david().one_shot && toward(a.s.actor(g)->position) < 1, "the blow turns David to the grunt");
+    check(a.david().one_shot && degrees_off(a.david(), a.s.actor(g)->position) < 1,
+          "the blow turns David to the grunt");
     int ticks = 0;
     bool kept = true;
     for (; ticks < 200 && a.david().one_shot; ++ticks) {
         a.s.submit(Command::face(behind));
-        const bool striking = a.david().one_shot;
         a.s.tick();
-        if (striking && a.david().one_shot) kept = kept && toward(a.s.actor(g)->position) < 5;
+        kept = kept && (!a.david().one_shot || degrees_off(a.david(), a.s.actor(g)->position) < 5);
     }
     check(ticks > 5 && kept, fmt("Face does not turn him during the blow (%.0f ticks)", ticks));
     a.s.submit(Command::face(behind));
     a.s.tick();
-    check(toward(behind) < 0.1f, "after it he looks at the pointer again");
+    check(degrees_off(a.david(), behind) < 0.1f, "after it he looks at the pointer again");
 }
 
 // Modernes Schema: WASD relativ zur Kamera, Aktionstasten mit automatischem Ziel.

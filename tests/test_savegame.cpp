@@ -2,7 +2,6 @@
 // Laden stellt den Zustand exakt wieder her (gleiche Befehle danach, gleicher Zustand wie ohne Speichern), Format mit
 // Prüfsumme und Version, Ablage, Vorschaubild, silver.ini.
 #include <algorithm>
-#include <array>
 #include <cstdio>
 #include <cstring>
 #include <functional>
@@ -19,6 +18,7 @@
 #include "game/savegame.h"
 #include "game/settings.h"
 #include "game/story.h"
+#include "old_state.h"
 #include "script/vm.h"
 #include "ui/main_menu.h"
 
@@ -146,33 +146,27 @@ SILVER_TEST_DATA(savegame_contents) {
                 s.vars().scene_fields().size());
 }
 
-// Version 26 added Actor::face_point: a state of version 25 has 13 bytes less per figure and still loads.
+// A state of version 25, without Actor::face_point, still loads.
 SILVER_TEST_DATA(savegame_before_face_point) {
     const GameData data(game_dir);
     GameSession s(data);
     s.start_in("gno/boilarea", -1, 2);
-    for (int i = 0; i < 5; ++i) s.tick();
-    check(s.actors().size() == 1, "David alone");
+    s.add_hero("hsekune");
     const Vec3 mark = {1234.5f, -77.25f, 4321.75f};
     s.submit(Command::face(mark));
     s.tick();
     std::vector<uint8_t> state = save_session(s);
-    GameSession now(data);
-    now.new_game();
-    load_session(now, {state.data(), state.size()});
-    check(now.primary_actor()->face_point.x == mark.x && save_session(now) == state, "version 26 keeps the point");
+    GameSession loaded(data);
+    loaded.new_game();
+    load_session(loaded, {state.data(), state.size()});
+    check(loaded.primary_actor()->face_point.x == mark.x && save_session(loaded) == state, "version 26: the point too");
 
-    std::array<uint8_t, 12> bytes{};
-    std::memcpy(bytes.data(), &mark, bytes.size());
-    const auto at = std::search(state.begin(), state.end(), bytes.begin(), bytes.end());
-    check(at != state.end(), "the point is in the state");
-    if (at == state.end()) return;
-    state.erase(at, at + std::ptrdiff_t(bytes.size()) + 1);  // the point and face_active
+    const size_t size = state.size();
+    check(silver::test::drop_face_points(state, s) && size - state.size() == 2 * 13, "two figures without a point");
     state[0] = 25;
-    GameSession old(data);
-    old.new_game();
-    load_session(old, {state.data(), state.size()});
-    check(old.state_hash() == s.state_hash() && !old.primary_actor()->face_active, "version 25 loads the same game");
+    load_session(loaded, {state.data(), state.size()});
+    check(loaded.state_hash() == s.state_hash() && loaded.primary_actor()->face_point.x == 0,
+          "version 25 loads the same game");
 }
 
 // Fehler beim Laden lassen die Session unverändert.
