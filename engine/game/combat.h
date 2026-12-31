@@ -315,6 +315,9 @@ private:
     void init_fighter(Fighter& f, Actor& a);
     void sync_actor(Fighter& f, Actor& a);
     void sync_equipment(Fighter& f, Actor& a);
+    void phase_tick(Fighter& f, Actor& a, int64_t now, int64_t elapsed);
+    void behave(Fighter& f, Actor& a, int64_t now);
+    void keep_distance(const Fighter& f, Actor& a);
 
     // Kampfhandlungen
     bool start_attack(Fighter& f, Actor& a, int32_t code, int32_t target, bool has_point, const Vec3& point);

@@ -1162,6 +1162,85 @@ void CombatSystem::effect(uint32_t function, const int32_t* args, size_t argc) {
 // ---------------------------------------------------------------------------------------------------------
 // Takt
 
+// Ende der Kampfphasen: Hieb und Schuss treffen und enden, Ausweichen, Parieren und Treffer laufen aus, der Schild
+// sinkt.
+void CombatSystem::phase_tick(Fighter& f, Actor& a, int64_t now, int64_t elapsed) {
+    switch (f.phase) {
+        case Phase::Attack:
+        case Phase::Ranged:
+            if (f.phase == Phase::Attack) parry_round(f, a);
+            if (!f.hit_done && elapsed >= f.hit_frame) resolve_hit(f, a);
+            if (a.dead) return;
+            if (elapsed >= f.phase_frames) {
+                if (f.phase == Phase::Attack) end_turn(f);
+                f.phase = Phase::Idle;
+                // Hiebe mit Drehung um 180 Grad (rslc180a/c) enden mit dem Rücken zur alten Richtung (eigene Wahl
+                // nach den Namen; die Darstellung dreht Knoten 0 nicht mit, docs/module-kampf.md).
+                if (f.code == attack_code::kTurnA || f.code == attack_code::kTurnC) a.yaw = wrap180(a.yaw + 180);
+            }
+            break;
+        case Phase::Dodge:
+        case Phase::Parry:
+        case Phase::Hit:
+            if (elapsed >= f.phase_frames) f.phase = Phase::Idle;
+            break;
+        case Phase::Shield:
+            if (now > f.shield_until) {
+                f.phase = Phase::Idle;
+                const AnimEntry* e = move_entry(f, 108);  // shlddown
+                if (const AnimInfo* info = e ? s_->chars_.anim_file(e->file) : nullptr) {
+                    s_->set_anim(a, info->path, info->frames, true);
+                } else {
+                    a.one_shot = false;
+                    a.hold = false;
+                }
+            }
+            break;
+        default:
+            break;
+    }
+}
+
+void CombatSystem::behave(Fighter& f, Actor& a, int64_t now) {
+    if (frozen(f)) {
+        // Vereist: kein Verhalten, kein Folgen.
+        a.path.clear();
+        a.path_index = 0;
+        a.engaged = a.handle;
+    } else if (is_primary(a.handle))
+        update_player(f, a);
+    else if (s_->enemies_paused() && !f.forced) {
+        // Zwischenszene und Dialog: auch die Gefährten kämpfen nicht (Exe 0x45fe60, 0x456e60) und geben die Figur
+        // frei, damit Befehlslisten laufen.
+        a.engaged = 0;
+    } else {
+        teleport_tick(f, a);
+        if (f.tele_state < 6 && !f.halted && a.handle != demon_.handle && !rend_busy(a.handle) &&
+            !plague_busy(a.handle) && !shaman_busy(a.handle) && !tarra_busy(a.handle) && a.handle != firel_.handle &&
+            !lying(a.handle) && (f.forced || f.ai) && now >= f.next_think) {
+            think(f, a);
+            f.next_think = now + kThinkTicks;
+        }
+    }
+}
+
+// Abstand im Kampf (eigene Regel): eine kämpfende KI-Figur steht nicht in ihrem Ziel, sie weicht bis auf 70 % der
+// Summe beider Körperradien zurück (Figuren haben sonst keine Kollision, docs/module-kampf.md).
+void CombatSystem::keep_distance(const Fighter& f, Actor& a) {
+    if (a.engaged && !is_primary(a.handle) && s_->room_) {
+        if (const Actor* t = actor(a.engaged)) {
+            const float min_d = 0.7f * (body_radius(&f) + body_radius(fighter(t->handle)));
+            const float dx = a.position.x - t->position.x, dz = a.position.z - t->position.z;
+            const float d = std::sqrt(dx * dx + dz * dz);
+            if (d > 0.5f && d < min_d) {
+                Vec3 p = a.position + Vec3{dx / d * (min_d - d), 0, dz / d * (min_d - d)};
+                Vec3 g;
+                if (s_->room_->mesh.ground(p, g) && std::fabs(g.y - a.position.y) < 40) a.position = g;
+            }
+        }
+    }
+}
+
 void CombatSystem::tick() {
     if (!s_) return;
     const int64_t now = s_->tick_;
@@ -1199,74 +1278,9 @@ void CombatSystem::tick() {
         parry_tick(f, *a);
         circle_tick(f, *a);
         elapsed = now - f.phase_start;  // a parry may have begun
-        switch (f.phase) {
-            case Phase::Attack:
-            case Phase::Ranged:
-                if (f.phase == Phase::Attack) parry_round(f, *a);
-                if (!f.hit_done && elapsed >= f.hit_frame) resolve_hit(f, *a);
-                if (a->dead) break;
-                if (elapsed >= f.phase_frames) {
-                    if (f.phase == Phase::Attack) end_turn(f);
-                    f.phase = Phase::Idle;
-                    // Hiebe mit Drehung um 180 Grad (rslc180a/c) enden mit dem Rücken zur alten Richtung (eigene Wahl
-                    // nach den Namen; die Darstellung dreht Knoten 0 nicht mit, docs/module-kampf.md).
-                    if (f.code == attack_code::kTurnA || f.code == attack_code::kTurnC) a->yaw = wrap180(a->yaw + 180);
-                }
-                break;
-            case Phase::Dodge:
-            case Phase::Parry:
-            case Phase::Hit:
-                if (elapsed >= f.phase_frames) f.phase = Phase::Idle;
-                break;
-            case Phase::Shield:
-                if (now > f.shield_until) {
-                    f.phase = Phase::Idle;
-                    const AnimEntry* e = move_entry(f, 108);  // shlddown
-                    if (const AnimInfo* info = e ? s_->chars_.anim_file(e->file) : nullptr) {
-                        s_->set_anim(*a, info->path, info->frames, true);
-                    } else {
-                        a->one_shot = false;
-                        a->hold = false;
-                    }
-                }
-                break;
-            default:
-                break;
-        }
-        if (frozen(f)) {
-            // Vereist: kein Verhalten, kein Folgen.
-            a->path.clear();
-            a->path_index = 0;
-            a->engaged = a->handle;
-        } else if (is_primary(a->handle))
-            update_player(f, *a);
-        else if (s_->enemies_paused() && !f.forced) {
-            // Zwischenszene und Dialog: auch die Gefährten kämpfen nicht (Exe 0x45fe60, 0x456e60) und geben die Figur
-            // frei, damit Befehlslisten laufen.
-            a->engaged = 0;
-        } else {
-            teleport_tick(f, *a);
-            if (f.tele_state < 6 && !f.halted && a->handle != demon_.handle && !rend_busy(a->handle) &&
-                !plague_busy(a->handle) && !shaman_busy(a->handle) && !tarra_busy(a->handle) &&
-                a->handle != firel_.handle && !lying(a->handle) && (f.forced || f.ai) && now >= f.next_think) {
-                think(f, *a);
-                f.next_think = now + kThinkTicks;
-            }
-        }
-        // Abstand im Kampf (eigene Regel): eine kämpfende KI-Figur steht nicht in ihrem Ziel, sie weicht bis auf
-        // 70 % der Summe beider Körperradien zurück (Figuren haben sonst keine Kollision, docs/module-kampf.md).
-        if (a->engaged && !is_primary(a->handle) && s_->room_) {
-            if (const Actor* t = actor(a->engaged)) {
-                const float min_d = 0.7f * (body_radius(&f) + body_radius(fighter(t->handle)));
-                const float dx = a->position.x - t->position.x, dz = a->position.z - t->position.z;
-                const float d = std::sqrt(dx * dx + dz * dz);
-                if (d > 0.5f && d < min_d) {
-                    Vec3 p = a->position + Vec3{dx / d * (min_d - d), 0, dz / d * (min_d - d)};
-                    Vec3 g;
-                    if (s_->room_->mesh.ground(p, g) && std::fabs(g.y - a->position.y) < 40) a->position = g;
-                }
-            }
-        }
+        phase_tick(f, *a, now, elapsed);
+        behave(f, *a, now);
+        keep_distance(f, *a);
         sync_actor(f, *a);
     }
     shots_tick();
