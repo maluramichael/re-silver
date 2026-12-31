@@ -463,6 +463,8 @@ private:
     bool firel_untouchable(int32_t handle) const;
     bool firel_steady(int32_t handle) const;
     void firel_tick();
+    int32_t firel_nearest_hole() const;
+    Vec3 firel_throw_spot(const Actor& a, const Actor& hero) const;
     // Luftangriffe von apocalypse (engine/game/combat_apoc.cpp).
     void apoc_start(Fighter& f, Actor& a, bool second_life);
     void apoc_tick();

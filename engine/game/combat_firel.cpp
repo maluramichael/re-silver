@@ -85,6 +85,40 @@ bool CombatSystem::firel_steady(int32_t handle) const {
     return firel_.handle == handle && (firel_.state == kShooting || firel_.state == kThrowing);
 }
 
+// Das Loch, das einem Helden am nächsten ist (0x45b2b0).
+int32_t CombatSystem::firel_nearest_hole() const {
+    const FirelRun& r = firel_;
+    int32_t pick = r.hole;
+    float best = 1e9f;
+    for (size_t i = 0; i < r.holes.size(); ++i)
+        for (const int32_t handle : hero_list()) {
+            const float d = flat(r.holes[i], actor(handle)->position);
+            if (d < best) best = d, pick = int32_t(i);
+        }
+    return pick;
+}
+
+// Wurfplatz (0x45b0a0): näher am Boss als der Held, möglichst nah beim Helden, aber nicht auf ihm, und frei.
+Vec3 CombatSystem::firel_throw_spot(const Actor& a, const Actor& hero) const {
+    const FirelRun& r = firel_;
+    Vec3 pick = r.target;
+    const float reach = flat(a.position, hero.position);
+    float best = 1e9f;
+    for (const Vec3& p : r.spots) {
+        const float d = flat(hero.position, p);
+        if (flat(a.position, p) >= reach || d >= best || d <= 4 * 60) continue;
+        bool taken = false;
+        for (const auto& kv : s_->actors_)
+            if (!kv.second.dead && !kv.second.gone && flat(kv.second.position, p) < kFreeSpot) taken = true;
+        if (!taken) best = d, pick = p;
+    }
+    // Steht der Held direkt davor, findet sich kein Platz: dann der nächste am Boss.
+    if (best == 1e9f)
+        for (const Vec3& p : r.spots)
+            if (flat(a.position, p) < best) best = flat(a.position, p), pick = p;
+    return pick;
+}
+
 void CombatSystem::firel_tick() {
     if (!firel_.handle) return;
     Fighter* f = get(firel_.handle);
@@ -144,17 +178,10 @@ void CombatSystem::firel_tick() {
             r.phase = 1;
             to(kLurk);
             break;
-        case kLurk: {
-            // Das Loch, das einem Helden am nächsten ist (0x45b2b0).
-            float best = 1e9f;
-            for (size_t i = 0; i < r.holes.size(); ++i)
-                for (const int32_t handle : hero_list()) {
-                    const float d = flat(r.holes[i], actor(handle)->position);
-                    if (d < best) best = d, r.hole = int32_t(i);
-                }
+        case kLurk:
+            r.hole = firel_nearest_hole();
             to(kDive);
             break;
-        }
         case kDive:
             play(kAnimSink);
             to(kSinking);
@@ -212,28 +239,12 @@ void CombatSystem::firel_tick() {
                 to(kAim);
             }
             break;
-        case kAim: {
-            // Wurfplatz (0x45b0a0): näher am Boss als der Held, möglichst nah beim Helden, aber nicht auf ihm, und
-            // frei.
-            const float reach = flat(a->position, hero->position);
-            float best = 1e9f;
-            for (const Vec3& p : r.spots) {
-                const float d = flat(hero->position, p);
-                if (flat(a->position, p) >= reach || d >= best || d <= 4 * 60) continue;
-                bool taken = false;
-                for (const auto& kv : s_->actors_)
-                    if (!kv.second.dead && !kv.second.gone && flat(kv.second.position, p) < kFreeSpot) taken = true;
-                if (!taken) best = d, r.target = p;
-            }
-            // Steht der Held direkt davor, findet sich kein Platz: dann der nächste am Boss.
-            if (best == 1e9f)
-                for (const Vec3& p : r.spots)
-                    if (flat(a->position, p) < best) best = flat(a->position, p), r.target = p;
+        case kAim:
+            r.target = firel_throw_spot(*a, *hero);
             face(*a, r.target);
             play(kAnimShoot);
             to(kThrowing);
             break;
-        }
         case kThrowing:
             face(*a, r.target);
             if (passed == kFirstShot) shoot(r.target);
