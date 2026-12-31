@@ -221,7 +221,10 @@ private:
     HeroMagic& magic_of(int32_t handle);
     void regenerate(int64_t t);
     void fly_projectiles(int64_t t);
+    void steer_to_target(Projectile& p) const;
     void update_effects(int64_t t);
+    void follow_actor(Effect& e) const;
+    void run_effect_script(Effect& e, int64_t t, const FxScriptTables& tables);
     void release(const Pending& p);
     void hit(const Projectile& p, const Vec3& at);
     void area_effect(int32_t caster, int orb, int level, const Vec3& center);

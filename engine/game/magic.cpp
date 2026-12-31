@@ -898,21 +898,24 @@ void MagicSystem::regenerate(int64_t t) {
     }
 }
 
+void MagicSystem::steer_to_target(Projectile& p) const {
+    if (!p.target) return;
+    bool alive = false;
+    const Vec3 d = actor_point(p.target, kChestHeight, alive);
+    const Actor* c = s_.actor(p.caster);
+    const bool lost = c && c->enemy && magic_items::unseen(s_, p.target);  // 0x475b10
+    if (alive && !lost && !defeated(p.target))
+        p.dest = d;
+    else if (p.target != p.caster)
+        p.target = 0;  // Ziel weg: fliegt zum letzten Punkt
+}
+
 // Geschosse fliegen und treffen.
 void MagicSystem::fly_projectiles(int64_t t) {
     std::vector<Projectile> keep;
     std::vector<std::pair<Projectile, Vec3>> hits;
     for (Projectile& p : projectiles_) {
-        bool alive = false;
-        if (p.target) {
-            const Vec3 d = actor_point(p.target, kChestHeight, alive);
-            const Actor* c = s_.actor(p.caster);
-            const bool lost = c && c->enemy && magic_items::unseen(s_, p.target);  // 0x475b10
-            if (alive && !lost && !defeated(p.target))
-                p.dest = d;
-            else if (p.target != p.caster)
-                p.target = 0;  // Ziel weg: fliegt zum letzten Punkt
-        }
+        steer_to_target(p);
         if (p.beam) {
             if (t - p.start == 1) {
                 hits.push_back({p, p.dest});
@@ -941,24 +944,31 @@ void MagicSystem::fly_projectiles(int64_t t) {
     for (const auto& h : hits) hit(h.first, h.second);
 }
 
+void MagicSystem::follow_actor(Effect& e) const {
+    const Actor* a = e.follow ? s_.actor(e.follow) : nullptr;
+    if (!a) return;
+    e.pos = a->position + e.offset;
+    if (e.kind == Effect::Kind::Emitter && !e.emitter.points.empty()) e.emitter.points[0] = a->position;
+}
+
+// Sounds of the effect script at the effect's age.
+void MagicSystem::run_effect_script(Effect& e, int64_t t, const FxScriptTables& tables) {
+    const FxScript* sc = tables.get(e.table, e.script);
+    if (!sc) return;
+    const int32_t age = int32_t(t - e.start);
+    for (const FxCommand& c : sc->commands)
+        if (c.time == age && c.op == 5 && !c.args.empty())
+            s_.sinks_.audio->play_sound(next_handle(), c.args[0] >> 16, c.args[0] & 0xffff, false, true, e.pos);
+    // Ausgeblendet bis zum Ende (char_gen 8): bleibt ausgeblendet, solange die Figur da ist.
+    if (e.end >= 0 && t + 1 >= e.end && e.follow && fx_state_at(*sc, age).fade >= 7) e.end = -1;
+}
+
 // Effekte: mitgeführte Lage, Töne der Effektskripte, Ende.
 void MagicSystem::update_effects(int64_t t) {
     const FxScriptTables& tables = fx_scripts(s_.data());
     for (Effect& e : effects_) {
-        if (e.follow)
-            if (const Actor* a = s_.actor(e.follow)) {
-                e.pos = a->position + e.offset;
-                if (e.kind == Effect::Kind::Emitter && !e.emitter.points.empty()) e.emitter.points[0] = a->position;
-            }
-        if (e.kind != Effect::Kind::Script) continue;
-        const FxScript* sc = tables.get(e.table, e.script);
-        if (!sc) continue;
-        const int32_t age = int32_t(t - e.start);
-        for (const FxCommand& c : sc->commands)
-            if (c.time == age && c.op == 5 && !c.args.empty())
-                s_.sinks_.audio->play_sound(next_handle(), c.args[0] >> 16, c.args[0] & 0xffff, false, true, e.pos);
-        // Ausgeblendet bis zum Ende (char_gen 8): bleibt ausgeblendet, solange die Figur da ist.
-        if (e.end >= 0 && t + 1 >= e.end && e.follow && fx_state_at(*sc, age).fade >= 7) e.end = -1;
+        follow_actor(e);
+        if (e.kind == Effect::Kind::Script) run_effect_script(e, t, tables);
     }
     for (auto it = effects_.begin(); it != effects_.end();) {
         const bool follow_gone = it->follow && (!s_.actor(it->follow) || s_.actor(it->follow)->gone);
