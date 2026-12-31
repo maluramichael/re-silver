@@ -4,14 +4,13 @@ through the installed launcher, let the autopilot play the first section.
     uv run --no-project python -I tools/slice.py [--no-build] [--game <Silver folder>] [--to 01_verdante]
 
 Nothing shows on screen and nothing makes a sound (tools/hidden.py, background mode), the whole process tree runs
-under a memory limit. The per-user Uninstall entry and Start menu shortcut of a real installation are saved before
-and put back after. Writes .local/slice/slice.log and two pictures. Needs Windows and an installed Silver.
+under a memory limit. /testroot isolates the installation and its shortcuts and Apps entry from the player's profile.
+Writes .local/slice/slice.log and two pictures. Needs Windows and an installed Silver.
 """
 
 from __future__ import annotations
 
 import argparse
-import base64
 import ctypes
 import json
 import os
@@ -20,7 +19,6 @@ import shutil
 import subprocess
 import sys
 import time
-import winreg
 from ctypes import wintypes
 from pathlib import Path
 
@@ -29,7 +27,6 @@ import hidden  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 OUT = REPO / ".local" / "slice"
-UNINSTALL = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\re-silver"
 GIB = 1 << 30
 
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -38,7 +35,7 @@ for function in (kernel32.CreateJobObjectW, kernel32.GetCurrentProcess):
 
 
 class Failed(Exception):
-    """A step failed. Raised instead of sys.exit, so the restore below always runs."""
+    """A step of the installed-game check failed."""
 
 
 def say(text: str) -> None:
@@ -72,48 +69,6 @@ def limit_memory(process_gib: int = 3, total_gib: int = 12):
             and kernel32.AssignProcessToJobObject(job, wintypes.HANDLE(kernel32.GetCurrentProcess()))):
         raise ctypes.WinError(ctypes.get_last_error())
     return job
-
-
-# --- the player's own installation entry ----------------------------------------------------------------------------
-
-
-def start_menu_link() -> Path:
-    buffer = ctypes.create_unicode_buffer(260)
-    ctypes.windll.shell32.SHGetFolderPathW(None, 2, None, 0, buffer)  # CSIDL_PROGRAMS
-    return Path(buffer.value) / "re-silver" / "re-silver.lnk"
-
-
-def read_entry() -> list | None:
-    try:
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, UNINSTALL) as key:
-            return [list(winreg.EnumValue(key, i)) for i in range(winreg.QueryInfoKey(key)[1])]
-    except FileNotFoundError:
-        return None
-
-
-def save_user_state(backup: Path) -> None:
-    link = start_menu_link()
-    state = {"entry": read_entry(), "link": base64.b64encode(link.read_bytes()).decode() if link.exists() else None}
-    backup.write_text(json.dumps(state), encoding="utf-8")
-
-
-def restore_user_state(backup: Path) -> None:
-    state = json.loads(backup.read_text(encoding="utf-8"))
-    if read_entry() is not None:
-        winreg.DeleteKey(winreg.HKEY_CURRENT_USER, UNINSTALL)
-    if state["entry"] is not None:
-        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, UNINSTALL) as key:
-            for name, data, kind in state["entry"]:
-                winreg.SetValueEx(key, name, 0, kind, data)
-    link = start_menu_link()
-    if state["link"] is None:
-        link.unlink(missing_ok=True)
-        if link.parent.is_dir() and not any(link.parent.iterdir()):
-            link.parent.rmdir()
-    else:
-        link.parent.mkdir(parents=True, exist_ok=True)
-        link.write_bytes(base64.b64decode(state["link"]))
-    backup.unlink()
 
 
 # --- the launcher, driven by its own switches -----------------------------------------------------------------------
@@ -170,6 +125,16 @@ def snapshot(folder: Path) -> dict:
     return {str(p): (p.stat().st_size, p.stat().st_mtime_ns) for p in folder.rglob("*") if p.is_file()}
 
 
+def run_setup(setup: Path, *args: str) -> int:
+    process = hidden.popen([str(setup), "/S", *args])
+    try:
+        return process.wait(120)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+        raise Failed("silent setup did not finish in 120 seconds") from None
+
+
 def run(args) -> None:
     game = game_dir(args.game)
     if not args.no_build:
@@ -178,22 +143,21 @@ def run(args) -> None:
     built = REPO / ".local" / "bin"
     setup = built / "re-silver-setup.exe"
     need(setup.exists(), f"setup exists: {setup}")
+    need(run_setup(setup, "/testroot") == 1, "setup requires a value for /testroot")
 
     target = OUT / "install"
     shutil.rmtree(target, ignore_errors=True)
     need(not target.exists(), "install folder is empty")
     before = snapshot(game)
 
-    code = hidden.popen([str(setup), "/S", "/game", str(game), "/dir", str(target)]).wait(120)
+    code = run_setup(setup, "/game", str(game), "/dir", str(target), "/testroot", str(OUT))
     need(code == 0, f"silent setup ended with exit code {code}")
     installed = sorted(p.name for p in target.iterdir())
     need({"re-silver.exe", "re-silver-launcher.exe", "re-silver-setup.exe", "launcher.ini", "LICENSE.txt",
           "NOTICE.txt"} <= set(installed), f"installed: {', '.join(installed)}")
     for name, original in (("re-silver.exe", "silver.exe"), ("re-silver-launcher.exe", "re-silver-launcher.exe")):
         need((target / name).read_bytes() == (built / original).read_bytes(), f"installed {name} is the one just built")
-    entry = {name: value for name, value, _ in read_entry() or []}
-    need(entry.get("InstallLocation") == str(target), "Apps entry points at the install folder")
-    link = start_menu_link()
+    link = OUT / "startmenu" / "re-silver" / "re-silver.lnk"
     data = link.read_bytes() if link.exists() else b""
     # a .lnk splits the target path, the working folder is stored whole (UTF-16)
     need(b"re-silver-launcher.exe" in data and str(target).encode("utf-16-le") in data,
@@ -214,6 +178,16 @@ def run(args) -> None:
     need((target / "playthrough" / f"{args.to}.sav").exists(), "section save lies inside the install folder")
     picture(OUT / "autopilot.bmp")
 
+    mods = target / "mods"
+    mods.mkdir(exist_ok=True)
+    (mods / "keep.txt").write_text("player mod", encoding="utf-8")
+    save = target / "playthrough" / f"{args.to}.sav"
+    kept = {p: p.read_bytes() for p in (target / "launcher.ini", mods / "keep.txt", save)}
+    code = run_setup(setup, "/uninstall", "/testroot", str(OUT))
+    need(code == 0, f"silent uninstall ended with exit code {code}")
+    need(not link.exists() and all(not (target / p).exists() for p in set(installed) - {"launcher.ini"}) and
+         not (target / "silver.log").exists(), "uninstall removed the shortcut, programs, licences and log")
+    need(all(p.is_file() and p.read_bytes() == data for p, data in kept.items()), "uninstall kept settings, saves and mods")
     need(snapshot(game) == before, f"the Silver folder is unchanged ({len(before)} files)")
 
 
@@ -228,10 +202,6 @@ def main() -> int:
     (OUT / "slice.log").unlink(missing_ok=True)
     job = limit_memory()  # keep the handle: closing it ends the tree
     os.environ["SILVER_TEST_MEM_MB"] = "2048"
-    backup = OUT / "user-state.json"
-    if backup.exists():  # an earlier run was killed before it could restore
-        restore_user_state(backup)
-    save_user_state(backup)
     started = time.time()
     try:
         run(args)
@@ -241,7 +211,6 @@ def main() -> int:
         say(f"FAIL  {failure}")
         return 1
     finally:
-        restore_user_state(backup)
         del job
 
 

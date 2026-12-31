@@ -231,22 +231,3 @@ SILVER_TEST(mods_interface_example_mod_runs) {
     ms.tick(405);
     check(ms.texts().size() == 1, "und wieder ein");
 }
-
-// mods/ gehört dem Spieler: das Setup löscht nur, was es selbst anlegt (feste Dateinamen), und entfernt den
-// Installationsordner nur, wenn er leer ist. Geprüft am Quelltext von setup/setup.cpp und setup/self_delete.cpp (das
-// Setup selbst lässt sich hier nicht ausführen); docs/installer.md beschreibt dasselbe.
-SILVER_TEST(mods_setup_keeps_the_mods_folder) {
-    const std::string setup = source("setup/setup.cpp");
-    const size_t from = setup.find("bool uninstall(");
-    const size_t to = setup.find("std::wstring status_text(", from);
-    check(from != std::string::npos && to != std::string::npos && to > from, "die Funktion uninstall ist zu finden");
-    if (from == std::string::npos || to == std::string::npos || to < from) return;
-    const std::string body = setup.substr(from, to - from);
-    for (const char* forbidden : {"mods", "SHFileOperation", "FindFirstFile", "FindNextFile", "\\*"})
-        check(body.find(forbidden) == std::string::npos, std::string("uninstall enthält kein '") + forbidden + "'");
-    check(body.find("RemoveDirectoryW(dir.c_str())") != std::string::npos, "der Ordner wird nur leer entfernt");
-    const std::string self = source("setup/self_delete.cpp");
-    check(self.find("rd \\\"") != std::string::npos && self.find("rd /s") == std::string::npos &&
-              self.find("rmdir") == std::string::npos,
-          "auch die Selbstlöschung entfernt den Ordner nur, wenn er leer ist (rd ohne /s)");
-}

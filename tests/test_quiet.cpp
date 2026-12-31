@@ -40,8 +40,7 @@ struct Rule {
 Rule program_rule() {
     return {R"(\b(ShowWindow\w*\s*\(|MessageBox\w*\s*\(|DialogBox\w*\s*\(|CreateDialog\w*\s*\(|SetForegroundWindow)"
             R"(|SWP_SHOWWINDOW|ShellExecute\w*\s*\(|SDL_Show\w+))",
-            {{"engine/platform/quiet.h", "", "die Sperre selbst"},
-             {"setup/setup.cpp", "ShellExecuteW(dlg", "Launcher nach der Installation, nur aus dem Dialog"}}};
+            {{"engine/platform/quiet.h", "", "die Sperre selbst"}}};
 }
 
 // Start über eine Funktion (erste Zeile) oder als Befehl: PowerShell-Aufrufoperator, Zeile, die mit dem Programm

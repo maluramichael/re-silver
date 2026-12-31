@@ -2,27 +2,14 @@
 
 #ifdef _WIN32
 #include <windows.h>
-#include <wincrypt.h>
 
-#include <re/file.h>
 #include <re/ini.h>
 #else
-#include <sys/stat.h>
-
-#include <fstream>
-#include <vector>
-
-#include <re/ci_path.h>
-
-#include "re/launcher/canvas.h"  // append_utf8
-#include "sha256.h"
+#include <re/utf8.h>
 #endif
 
-// SDK 7.1A blendet CALG_SHA_256 bei _WIN32_WINNT=0x0501 aus (gilt dort erst ab XP SP3). Der Anbieter PROV_RSA_AES
-// kann SHA256 ab XP SP3, der Mindestversion des Projekts. ALG_SID_SHA_256 = 12 laut wincrypt.h.
-#if defined(_WIN32) && !defined(CALG_SHA_256)
-#define CALG_SHA_256 (ALG_CLASS_HASH | ALG_TYPE_ANY | 12)
-#endif
+#include <re/file.h>
+#include <re/sha256.h>
 
 namespace silver::setup {
 namespace {
@@ -48,38 +35,24 @@ const KnownVersion kKnown[] = {
 const wchar_t* const kRequired[] = {L"fixed.pal", L"silver\\levels\\menu.raw",
                                     L"silver\\levels\\global\\global\\global.eng"};
 
-#ifndef _WIN32
-// The names in here are Windows paths, and the game data may be spelled in any case (Linux tells them apart).
-std::string native(const std::wstring& path) {
-    std::string out;
-    for (const wchar_t c : path) re::launcher::ui::append_utf8(&out, static_cast<uint32_t>(c));
-    return re::ci_path(out);
-}
-#endif
-
-bool is_file(const std::wstring& path) {
-#ifdef _WIN32
-    DWORD a = GetFileAttributesW(path.c_str());
-    return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
-#else
-    struct stat st = {};
-    return stat(native(path).c_str(), &st) == 0 && S_ISREG(st.st_mode);
-#endif
-}
-
 std::wstring join(std::wstring dir, const wchar_t* rel) {
     if (!dir.empty() && dir.back() != L'\\' && dir.back() != L'/') dir += L'\\';
     return dir + rel;
 }
 
-#ifdef _WIN32
 std::string utf8(const std::wstring& w) {
+#ifdef _WIN32
     const int n = WideCharToMultiByte(CP_UTF8, 0, w.data(), int(w.size()), nullptr, 0, nullptr, nullptr);
     std::string out(size_t(n), '\0');
     if (n > 0) WideCharToMultiByte(CP_UTF8, 0, w.data(), int(w.size()), &out[0], n, nullptr, nullptr);
+#else
+    std::string out;
+    for (const wchar_t c : w) re::append_utf8(out, static_cast<char32_t>(c));
+#endif
     return out;
 }
 
+#ifdef _WIN32
 std::wstring wide(const std::string& s) {
     const int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), int(s.size()), nullptr, 0);
     std::wstring out(size_t(n), L'\0');
@@ -90,54 +63,17 @@ std::wstring wide(const std::string& s) {
 
 }  // namespace
 
-#ifdef _WIN32
-std::string sha256_file(const std::wstring& path) {
-    std::string hex;
-    HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
-    if (f == INVALID_HANDLE_VALUE) return hex;
-    HCRYPTPROV prov = 0;
-    HCRYPTHASH hash = 0;
-    bool ok = CryptAcquireContextW(&prov, nullptr, nullptr, PROV_RSA_AES, CRYPT_VERIFYCONTEXT) &&
-              CryptCreateHash(prov, CALG_SHA_256, 0, 0, &hash);
-    static BYTE buf[1 << 16];
-    DWORD got = 0;
-    while (ok && ReadFile(f, buf, sizeof(buf), &got, nullptr) && got > 0) ok = CryptHashData(hash, buf, got, 0) != 0;
-    BYTE digest[32];
-    DWORD len = sizeof(digest);
-    if (ok && CryptGetHashParam(hash, HP_HASHVAL, digest, &len, 0) && len == sizeof(digest)) {
-        static const char kHex[] = "0123456789abcdef";
-        for (BYTE b : digest) hex += kHex[b >> 4], hex += kHex[b & 15];
-    }
-    if (hash) CryptDestroyHash(hash);
-    if (prov) CryptReleaseContext(prov, 0);
-    CloseHandle(f);
-    return hex;
-}
-#else
-std::string sha256_file(const std::wstring& path) {
-    std::ifstream file(native(path), std::ios::binary);
-    if (!file) return std::string();
-    Sha256 hash;
-    std::vector<char> part(1 << 16);
-    while (file) {
-        file.read(part.data(), std::streamsize(part.size()));
-        hash.update(reinterpret_cast<const uint8_t*>(part.data()), size_t(file.gcount()));
-    }
-    return file.bad() ? std::string() : hash.finish();
-}
-#endif
-
 GameCheck check_game_dir(const std::wstring& dir) {
     GameCheck c;
     if (dir.empty()) return c;
     for (const wchar_t* rel : kRequired) {
-        if (!is_file(join(dir, rel))) {
+        if (!re::file_exists(re::native_path(utf8(join(dir, rel))))) {
             c.missing = rel;
             return c;
         }
     }
-    c.exe_sha256 = sha256_file(join(dir, L"silver.exe"));
-    c.text_sha256 = sha256_file(join(dir, kRequired[2]));
+    c.exe_sha256 = re::sha256_file(re::native_path(utf8(join(dir, L"silver.exe"))));
+    c.text_sha256 = re::sha256_file(re::native_path(utf8(join(dir, kRequired[2]))));
     c.state = GameState::Unknown;
     for (const KnownVersion& k : kKnown) {
         if (c.exe_sha256 == k.exe_sha256 && c.text_sha256 == k.text_sha256) {
@@ -197,13 +133,10 @@ bool write_launcher_game(const std::wstring& exe_dir, const std::wstring& game_d
 
 std::wstring pick_game_dir(const std::wstring& exe_dir, const std::wstring& gog_dir) {
     for (const std::wstring& dir : {exe_dir, read_launcher_game(exe_dir), gog_dir})
-        if (!dir.empty() && is_file(join(dir, kRequired[0]))) return dir;
+        if (!dir.empty() && re::file_exists(utf8(join(dir, kRequired[0])))) return dir;
     return exe_dir;
 }
 
-bool is_full_path(const std::wstring& p) {
-    return p.size() >= 3 && ((p[1] == L':' && (p[2] == L'\\' || p[2] == L'/')) || (p[0] == L'\\' && p[1] == L'\\'));
-}
 #endif
 
 }  // namespace silver::setup

@@ -20,26 +20,7 @@ void write(const std::string& path, const std::string& text) {
     silver::write_file(path, std::vector<uint8_t>(text.begin(), text.end()));
 }
 
-std::string hash_of(const std::string& content) {
-    const std::string path = join_path(silver::executable_dir(), "test_sha256.bin");
-    write(path, content);
-    const std::string hash = sha256_file(widen(path));
-    silver::remove_file(path);
-    return hash;
-}
-
 }  // namespace
-
-// Values of FIPS 180-2: a short text, one that needs a second block for its length, and one longer than a read.
-SILVER_TEST(setup_sha256) {
-    check(hash_of("abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "SHA-256 of abc");
-    check(hash_of("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq") ==
-              "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
-          "SHA-256 of 56 letters");
-    check(hash_of(std::string(1000000, 'a')) == "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0",
-          "SHA-256 of a million letters");
-    check(sha256_file(widen(join_path(silver::executable_dir(), "test_sha256.none"))).empty(), "no file: no hash");
-}
 
 // A copy of the game may spell its files in any case, and Linux tells them apart.
 SILVER_TEST(setup_check_missing_and_any_case) {

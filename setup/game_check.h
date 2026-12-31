@@ -21,10 +21,6 @@ struct GameCheck {
 
 GameCheck check_game_dir(const std::wstring& dir);
 
-// SHA-256 of a file in lower case hex, empty if it cannot be read. Windows: CryptoAPI with PROV_RSA_AES, from XP SP3
-// on; elsewhere sha256.h.
-std::string sha256_file(const std::wstring& path);
-
 // Up to release 0.14.0 launcher.ini was written in the code page of the system. Such a file (no byte order mark, no
 // UTF-8) is converted to UTF-8, so that umlauts in the game folder survive; every other file stays as it is.
 void upgrade_ansi_ini(const std::wstring& path);
@@ -39,9 +35,5 @@ bool write_launcher_game(const std::wstring& exe_dir, const std::wstring& game_d
 // Spielordner für re-silver.exe ohne -data: der Ordner der Exe, wenn dort fixed.pal liegt, sonst "game" aus der
 // launcher.ini daneben, sonst gog_dir (find_gog_dir). Passt nichts, bleibt es der Ordner der Exe.
 std::wstring pick_game_dir(const std::wstring& exe_dir, const std::wstring& gog_dir);
-
-// Ein Zielordner muss ein voller Pfad sein (Laufwerk "C:\..." oder "\\Server\..."): ein relativer hinge vom Startordner
-// des Setups ab.
-bool is_full_path(const std::wstring& p);
 
 }  // namespace silver::setup

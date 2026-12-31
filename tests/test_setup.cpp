@@ -1,4 +1,4 @@
-// Die Windows-Teile der Prüfung im Setup (setup/game_check.h): Spielordner ohne -data, Zielordner, Selbstlöschen.
+// Windows game-folder selection shared by the engine and installer (setup/game_check.h).
 // Fassung und Hashes: test_game_check.cpp.
 #include <windows.h>
 
@@ -7,7 +7,6 @@
 
 #include "check.h"
 #include "game_check.h"
-#include "self_delete.h"
 
 using namespace silver::setup;
 using silver::test::check;
@@ -64,36 +63,4 @@ SILVER_TEST(setup_launcher_game_roundtrip) {
 
     DeleteFileW((dir + L"\\launcher.ini").c_str());
     RemoveDirectoryW(dir.c_str());
-}
-
-// Karte 4030: Zielordner des Setups (/dir und Feld im Fenster) muss ein voller Pfad sein.
-SILVER_TEST(setup_target_folder_is_full_path) {
-    check(is_full_path(L"C:\\Games\\re-silver"), "Laufwerkspfad ist voll");
-    check(is_full_path(L"D:/Games"), "auch mit Schrägstrich");
-    check(is_full_path(L"\\\\server\\share\\re-silver"), "Netzpfad ist voll");
-    check(!is_full_path(L""), "leer ist nicht voll");
-    check(!is_full_path(L"re-silver"), "relativer Name ist nicht voll");
-    check(!is_full_path(L"C:re-silver"), "Laufwerk ohne Wurzel ist nicht voll");
-    check(!is_full_path(L"..\\x"), "relativ mit .. ist nicht voll");
-    check(!is_full_path(L"\\Programs\\re-silver"), "ohne Laufwerk (LOCALAPPDATA leer, #3291) ist nicht voll");
-}
-
-// Karte 3460: Die Datei ist 4 s gesperrt (wie die laufende Setup-Exe hinter der Abschlussmeldung) und verschwindet
-// danach samt Ordner.
-SILVER_TEST(setup_self_delete_waits_for_lock) {
-    wchar_t temp[MAX_PATH] = {};
-    GetTempPathW(MAX_PATH, temp);
-    const std::wstring dir = std::wstring(temp) + L"resilver_del_" + std::to_wstring(GetCurrentProcessId());
-    CreateDirectoryW(dir.c_str(), nullptr);
-    const std::wstring file = dir + L"\\setup.exe";
-    HANDLE h = CreateFileW(file.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    check(h != INVALID_HANDLE_VALUE, "Probedatei angelegt");
-    check(start_self_delete(file, dir), "Löschprozess gestartet");
-    Sleep(4000);
-    check(GetFileAttributesW(file.c_str()) != INVALID_FILE_ATTRIBUTES, "gesperrte Datei noch da");
-    CloseHandle(h);
-    // Bis zu 60 s: das cmd läuft unter Last (Prüf-Build, ASan) mit niedriger Priorität; im Erfolgsfall endet die
-    // Schleife früh.
-    for (int i = 0; i < 600 && GetFileAttributesW(dir.c_str()) != INVALID_FILE_ATTRIBUTES; ++i) Sleep(100);
-    check(GetFileAttributesW(dir.c_str()) == INVALID_FILE_ATTRIBUTES, "Datei und Ordner nach dem Ende der Sperre weg");
 }

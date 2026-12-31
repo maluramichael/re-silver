@@ -194,15 +194,16 @@ SILVER_TEST(report_no_original_content) {
             if (ends_with(file, type))
                 check(contains(origins, "`" + file + "`"), file + ": listed in docs/herkunft.md");
 
-    // The setup writes its embedded payload and a copy of itself, never a file made from one of the game.
-    const std::string setup = without_line_comments(source("setup/setup.cpp"));
-    const auto count = [&](const char* call) {
-        const std::regex r(call);
-        return std::distance(std::sregex_iterator(setup.begin(), setup.end(), r), std::sregex_iterator());
-    };
-    check(count(R"(\bWriteFile\s*\()") == 1, "one WriteFile, the one of write_payload");
-    check(count(R"(\bCopyFileW?\s*\()") == 1 && contains(setup, "CopyFileW(self_path().c_str()"),
-          "one copy, of the setup itself");
+    // The shared setup packs only our targets and the two licence files.
+    const std::string setup = source("setup/CMakeLists.txt");
+    check(
+        contains(setup, "ENGINE silver ENGINE_NAME re-silver.exe") &&
+            contains(setup, "LAUNCHER re_silver_launcher LAUNCHER_NAME re-silver-launcher.exe") &&
+            std::regex_search(
+                setup,
+                std::regex(
+                    R"re(FILES "\$\{PROJECT_SOURCE_DIR\}/LICENSE=LICENSE\.txt" "\$\{PROJECT_SOURCE_DIR\}/NOTICE=NOTICE\.txt"\s+ICON)re")),
+        "setup payload is the engine, launcher and licences");
 }
 
 // Portable: settings, saves and mods lie beside the program (the zip of the release holds no more than the programs).
