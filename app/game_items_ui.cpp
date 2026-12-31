@@ -327,7 +327,9 @@ bool GameItemsUi::update_world(InputFrame& in, GameSession& g) {
     bool over_portrait = false;
     for (int i = 0; i < int(g.party().size()); ++i)
         over_portrait = over_portrait || hud_.portrait_rect(i).contains(u.mouse_x, u.mouse_y);
-    if (u.right_pressed && !in.ctrl && !over_portrait) {  // Handbuch S. 10: rechte Taste öffnet das Kreismenü
+    // Handbuch S. 10: rechte Taste öffnet das Kreismenü.
+    const bool menu_asked = modern_ ? u.key(keys_[game::KeyAction::RingMenu]) : u.right_pressed;
+    if (menu_asked && !in.ctrl && !over_portrait) {
         move_pointer_ = pie_.open(u.mouse_x, u.mouse_y);
         play(g, ui::MenuSound::Open);
         pie_open_ = true;

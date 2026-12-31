@@ -42,6 +42,7 @@ enum class KeyAction : int {
     Ranged,
     Dodge,
     Shield,
+    RingMenu,
     Count
 };
 constexpr int kKeyActionCount = int(KeyAction::Count);

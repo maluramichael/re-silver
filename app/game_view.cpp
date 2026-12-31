@@ -341,6 +341,7 @@ struct GameView::Impl {
         input.reset(modern ? static_cast<InputScheme*>(new ModernInput) : new ClassicInput);
         magic_input.reset(
             new MagicInput(modern || magic_modern ? MagicInput::Scheme::Modern : MagicInput::Scheme::Classic));
+        items_ui.set_modern(modern);
         apply_keys();
     }
     void apply_keys() {

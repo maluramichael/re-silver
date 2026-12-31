@@ -68,6 +68,7 @@ constexpr ActionInfo kActions[kKeyActionCount] = {
     {"ranged", "fernkampf", "Fernkampf (modern)", "Ranged attack (modern)", 'F'},
     {"dodge", "ausweichen", "Ausweichen (modern)", "Dodge (modern)", 0x20},
     {"shield", "schild", "Schild (modern)", "Shield (modern)", 'E'},
+    {"ring_menu", "kreismenue", "Kreismen\xfc (modern)", "Ring menu (modern)", 'R'},
 };
 
 bool same(const std::string& a, const std::string& b) {

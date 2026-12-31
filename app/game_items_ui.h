@@ -31,10 +31,11 @@ struct InputFrame;
 }  // namespace game
 
 // Gegenstände im Fenster des Spiels (docs/module-gegenstaende.md): Kreismenü (ui::PieMenu, rechte Taste, Handbuch
-// S. 10), Inventarfenster (ui::InventoryWindow, Rucksack > Inventar, Handbuch S. 12) mit Benutzen per Klick und
-// Abgeben per Ziehen auf ein Porträt (docs/module-oberflaeche.md), Handelsfenster (Handbuch S. 16), Gegenstände und
-// Truhen im Raum mit Handzeiger und Aufheben per Klick (S. 9), Schlüsselsymbol über verschlossenen Türen (S. 9),
-// Modelle am Boden und in der Hand. Die Logik steckt im ItemSystem (engine/game), hier nur Eingabe und Darstellung.
+// S. 10; moderne Steuerung: KeyAction::RingMenu), Inventarfenster (ui::InventoryWindow, Rucksack > Inventar, Handbuch
+// S. 12) mit Benutzen per Klick und Abgeben per Ziehen auf ein Porträt (docs/module-oberflaeche.md), Handelsfenster
+// (Handbuch S. 16), Gegenstände und Truhen im Raum mit Handzeiger und Aufheben per Klick (S. 9), Schlüsselsymbol über
+// verschlossenen Türen (S. 9), Modelle am Boden und in der Hand. Die Logik steckt im ItemSystem (engine/game), hier nur
+// Eingabe und Darstellung.
 //
 // Einhängen in app/game_view.cpp: update() vor HUD und Eingabeschema (true = Eingabe verbraucht), fill() nach
 // party_view(), decorate()/add_ground() beim Aufbau der Szene, draw() nach dem HUD, cursor_kind()/draw_cursor()
@@ -65,9 +66,11 @@ public:
     bool take_pointer(int& x, int& y);
     // Guest of a co-op game: orders go to the host instead of to the session (docs/coop.md).
     void set_remote(std::function<void(const game::Command&)> remote) { remote_ = std::move(remote); }
-    void set_keys(const game::KeyBindings& k) { keys_ = k; }  // vorige Waffen (Karte #3386)
-    void set_auto_close(bool on) { auto_close_ = on; }        // ring menu closes after using an item
-    void set_room_white(int sum) { room_white_ = sum; }       // hellste Farbe der Raumpalette, fürs Entfärben
+    void set_keys(const game::KeyBindings& k) { keys_ = k; }  // vorige Waffen (Karte #3386), Kreismenü
+    // Modern controls: the ring menu opens with its key, the right button stays free (it gets the shield).
+    void set_modern(bool on) { modern_ = on; }
+    void set_auto_close(bool on) { auto_close_ = on; }   // ring menu closes after using an item
+    void set_room_white(int sum) { room_white_ = sum; }  // hellste Farbe der Raumpalette, fürs Entfärben
     bool trade_open() const { return trade_.is_open(); }
 
 private:
@@ -100,6 +103,7 @@ private:
     bool pie_open_ = false, inventory_open_ = false;
     bool move_pointer_ = false;
     bool auto_close_ = true;
+    bool modern_ = false;
     int current_ = 0;      // Held im Kreismenü/Inventar (Platz in der Gruppe)
     int drag_index_ = -1;  // Inventar: gedrückte Zelle
     int32_t drag_uid_ = 0;
