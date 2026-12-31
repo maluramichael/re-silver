@@ -1,6 +1,7 @@
 {
  "cases": [
   "animations",
+  "audio_background_is_silent",
   "audio_ima_reference",
   "audio_mixer",
   "audio_offline",
