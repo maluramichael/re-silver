@@ -400,10 +400,12 @@ private:
     bool demon_sees_ice(const Actor& a) const;
     bool demon_guards(int32_t handle, float from) const;
     // Rend (engine/game/combat_rend.cpp): eigene KI, nur im Nahkampf läuft die der Engine mit.
+    struct RendStep;
     void rend_bind(Fighter& f, Actor& a);
     bool rend_busy(int32_t handle) const;
     bool rend_stunned(int32_t handle) const;
     void rend_tick();
+    void rend_spawn_mines(float yaw, int64_t now);
     void charge_hits(const Actor& boss, float radius);
     // Die Heldenliste der Exe (0x7f0510): Helden und mitkämpfende Freunde, lebend und im Raum.
     std::vector<int32_t> hero_list() const;

@@ -160,6 +160,368 @@ void CombatSystem::mine_explodes(const Actor& a) {
     }
 }
 
+// Ein Takt von Rend nach dem Auftritt: Ziel, Vorrat und die Zustände der Exe.
+struct CombatSystem::RendStep {
+    CombatSystem& cs;
+    Fighter* f;
+    Actor* a;
+    RendRun& r;
+    const int64_t now;
+    const Actor* nearest = nullptr;
+    const Actor* reachable = nullptr;
+    const Actor* t = nullptr;
+    int ammo = 0;
+    bool facing = false;
+    float radius = 0;
+
+    RendStep(CombatSystem& c, Fighter* fighter, Actor* actor, int64_t tick)
+        : cs(c), f(fighter), a(actor), r(c.rend_), now(tick) {}
+
+    void mask(uint32_t offset, int32_t v) { cs.set_stat(*a, offset, v); }
+    void play(int slot, bool loop) {
+        if (!f->info || slot >= int(f->info->anims.move.size())) return;
+        const std::string& file = f->info->anims.move[size_t(slot)].file;
+        if (const AnimInfo* i = file.empty() ? nullptr : cs.s_->chars_.anim_file(file))
+            cs.s_->set_anim(*a, i->path, i->frames, !loop);
+    }
+    void stop() {
+        a->path.clear();
+        a->path_index = 0;
+        a->engaged = 0;
+        f->ai = false;
+    }
+    // 0x465fe0: alles abbrechen, Masken wie im Grundzustand.
+    void reset() {
+        stop();
+        mask(112, kHeals);
+        mask(168, kDamped);
+        r.speed = kSpeedOne;
+    }
+    void to(int32_t state) {
+        r.state = state;
+        r.since = now;
+    }
+
+    // Auftritt; true: der Takt ist damit fertig.
+    bool entrance() {
+        if (r.state == kStart) {
+            r = {};
+            r.handle = a->handle;
+            mask(112, kHeals);
+            mask(168, kDamped);
+            cs.s_->input_system_ = 2;
+            to(kEntryWait);
+            return true;
+        }
+        if (r.state == kEntryWait) {
+            if (now - r.since <= kEnterWait) return true;
+            cs.s_->walk_to(*a, kEntrySpot);
+            to(kEntryWalk);
+            return true;
+        }
+        if (r.state == kEntryWalk) {
+            if (a->moving()) return true;
+            cs.s_->input_system_ = 1;
+            play(kAnimEntry, false);
+            f->alarmed = true;
+            to(kWaitHero);
+            return true;
+        }
+        return false;
+    }
+
+    // Ziel: der nächste Held der Gruppe, erreichbar vor unerreichbar (0x466680, 0x466660). false: keiner.
+    bool choose_target() {
+        for (const PartyMember& m : cs.s_->party_) {
+            const Actor* h = cs.actor(m.handle);
+            if (!h || h->dead || h->gone) continue;
+            if (!nearest || gap(*a, *h) < gap(*a, *nearest)) nearest = h;
+            if (reachable && gap(*a, *h) >= gap(*a, *reachable)) continue;
+            if (cs.s_->room_ && cs.s_->room_->mesh.find_path(a->position, h->position).found) reachable = h;
+        }
+        const bool free_choice =
+            r.state == kWaitHero || r.state == kDecide || r.state == kMelee || r.state == kApproach;
+        if (free_choice) {
+            r.unreachable = reachable == nullptr;
+            if (reachable) r.target = reachable->handle;
+        }
+        t = r.target ? cs.actor(r.target) : nullptr;
+        if (!t || t->dead || t->gone) t = reachable ? reachable : nearest;
+        if (!t) return false;
+        r.target = t->handle;
+        return true;
+    }
+
+    // Vorrat an Spuckern, abwechselnd gegen den Helden und als Mine (0x464d.., Zähler 0x1cc bis 0x1dc).
+    void reload() {
+        const bool spits = r.state != kCrash && r.state != kStunned && r.state != kCharge && r.state != kRun &&
+                           r.state != kPrepare && r.state != kRoar;
+        if (!spits || (r.mode == 0 ? r.ammo : r.mine_ammo) >= 1 || r.reload-- >= 1) return;
+        r.reload = kReload;
+        if (r.mode == 0 && cs.mines_alive() <= kMaxMines)
+            r.mode = 1, r.mine_ammo = kSpits;
+        else
+            r.mode = 0, r.ammo = kSpits;
+        reset();
+        to(kDecide);
+    }
+
+    void look_at_target() {
+        ammo = r.mode == 0 ? r.ammo : r.mine_ammo;
+        const Vec3 look = heading(a->yaw);
+        const float away = std::max(1.0f, flat(a->position, t->position));
+        facing = (look.x * (t->position.x - a->position.x) + look.z * (t->position.z - a->position.z)) / away > kFacing;
+        radius = f->info && f->info->stats.body_radius > 0 ? float(f->info->stats.body_radius) : 60.0f;
+    }
+
+    void hide() {
+        // Der Platz, von dem aus ein Held am nächsten und frei erreichbar ist, nicht der letzte (0x466530).
+        float best = 1e30f;
+        int pick = (r.spot + 1) % 8;
+        for (int i = 0; i < 8; ++i) {
+            if (i == r.spot || flat(kHideSpots[i], t->position) >= best) continue;
+            if (!cs.floor_clear(kHideSpots[i], t->position, 0)) continue;
+            best = flat(kHideSpots[i], t->position);
+            pick = i;
+        }
+        r.spot = pick;
+        reset();
+        cs.s_->walk_to(*a, kHideSpots[pick]);
+        to(kWalkAway);
+    }
+    void spit_now() {
+        cs.face(*a, t->position);
+        play(kAnimSpit, false);
+        r.shot = false;
+        to(kSpitting);
+    }
+    void face_or_spit() {
+        if (!facing)
+            cs.face(*a, t->position);
+        else
+            spit_now();
+    }
+
+    void decide() {
+        mask(116, 0);
+        mask(168, kDamped);
+        if (!facing) {
+            if (!a->one_shot) r.back = kDecide, to(kTurn);
+            return;
+        }
+        if (r.unreachable) {
+            to(nearest ? kSpitFar : kHide);
+        } else {
+            const float d = gap(*a, *t);
+            if (d <= kNear)
+                to(kMelee);
+            else if (d <= kFar)
+                to(int(cs.roll() * 3) == 1 && ammo > 0 ? kSpit : kRoar);
+            else
+                to(ammo > 0 ? kSpit : kApproach);
+        }
+        if (r.state == kRoar || r.state == kSpit || r.state == kSpitFar) stop();
+    }
+
+    void spit() {
+        if (ammo < 1)
+            to(kApproach);
+        else if (r.unreachable)
+            to(kHide);
+        else if (!reachable)
+            to(kSpitFar);
+        else
+            face_or_spit();
+    }
+
+    // Ein Punkt 300 um den Helden, zu dem der Boden von ihm aus frei ist (0x4b2db0), und die Mine, die dort
+    // erscheinen wird.
+    Vec3 mine_spot(const Vec3& from) {
+        Vec3 aim = t->position;
+        const float start = float(cs.roll() * 360.0);
+        for (int i = 0; i < 12; ++i) {
+            Vec3 p = t->position + heading(start + float(i) * 30.0f) * kMineRing, g;
+            if (!cs.floor_clear(t->position, p, 0) || !cs.s_->room_->mesh.ground(p, g)) continue;
+            aim = g;
+            break;
+        }
+        for (int i = 0; i < 4; ++i) {
+            if (r.mine_at[i]) continue;
+            r.mine_pos[i] = aim + Vec3{0, kChestHeight, 0};
+            r.mine_at[i] = now + std::max<int64_t>(1, int64_t(flat(from, aim) / kSpitSpeed));
+            break;
+        }
+        return aim;
+    }
+
+    void spitting() {
+        if (!a->one_shot) {
+            to(ammo != 0 ? (r.unreachable ? kSpitFar : kSpit) : kDecide);
+            return;
+        }
+        if (r.shot || a->frame < float(std::min<int>(kSpitFrame, int(a->anim_frames) - 1))) return;
+        r.shot = true;
+        const float height =
+            f->info && f->info->stats.body_height > 0 ? float(f->info->stats.body_height) : kDefaultHeight;
+        const Vec3 from = a->position + Vec3{0, height * 2.0f / 3.0f, 0};
+        Vec3 aim = t->position + Vec3{0, kChestHeight, 0};
+        if (r.mode == 1)
+            aim = mine_spot(from);
+        else
+            --r.ammo;
+        cs.s_->magic_->enemy_bolt(a->handle, from, aim, 0, kSpitRecord, kLightningOrb, int(kSpitSpeed));
+    }
+
+    void spit_far() {
+        if (!r.unreachable && reachable)
+            to(kDecide);
+        else if (ammo > 0)
+            face_or_spit();
+    }
+
+    void walk_away() {
+        if (!a->moving()) to(kDecide);
+        if (ammo <= 0) return;
+        if (!reachable)
+            stop(), to(kSpitFar);
+        else if (cs.floor_clear(a->position, t->position, radius))
+            stop(), to(kDecide);
+        else if (int(cs.roll() * 121) == 0)
+            stop(), to(kSpit);
+    }
+
+    void prepare() {
+        // Ein Grad je Takt zum Ziel.
+        const float want =
+            std::atan2(t->position.x - a->position.x, t->position.z - a->position.z) * 180.0f / 3.14159265f;
+        float turn = std::fmod(want - a->yaw + 540.0f, 360.0f) - 180.0f;
+        a->yaw += std::max(-1.0f, std::min(1.0f, turn));
+        // Unter halbem Leben bricht er das Brüllen bei Bild 90 ab.
+        if (a->one_shot && (a->hp * 2 >= a->hp_max || a->frame < float(kCutFrame))) return;
+        if (cs.floor_clear(a->position, t->position, radius)) {
+            play(kAnimStartRun, false);
+            to(kRun);
+        } else {
+            hide();
+        }
+    }
+
+    void charge() {
+        if (r.accel-- < 0) {
+            r.accel = kAccelTicks;
+            r.speed = std::min(r.speed + kSpeedStep, r.cap);
+        }
+        const AnimInfo* run = cs.s_->chars_.anim_file(a->anim);
+        const float step = (run && run->root_motion > 0 ? run->root_motion : 20.0f) * float(r.speed) / 65536.0f;
+        const Vec3 next = a->position + heading(a->yaw) * step;
+        Vec3 g;
+        const bool blocked = !cs.floor_clear(a->position, next + heading(a->yaw) * radius, 0) ||
+                             !cs.s_->room_->mesh.ground(next, g) || std::fabs(g.y - a->position.y) > 40;
+        if (blocked) {
+            r.speed = kSpeedOne;
+            r.cap = std::min(r.cap + kCapStep, kCapMax);
+            r.stun = r.cap * kStunTicks / kSpeedOne;
+            play(kAnimFall, false);
+            to(kCrash);
+            return;
+        }
+        a->position = g;
+        cs.charge_hits(*a, radius);
+    }
+
+    void state() {
+        switch (r.state) {
+            case kWaitHero:
+                if (now - r.since > kRoarWait) to(kDecide);
+                break;
+            case kTurn:
+                cs.face(*a, t->position);
+                to(r.back);
+                break;
+            case kDecide:
+                decide();
+                break;
+            case kMelee:
+                f->ai = true;
+                f->alarmed = true;
+                if (gap(*a, *t) > kNear) stop(), to(kDecide);
+                break;
+            case kApproach:
+                if (gap(*a, *t) < kFar && ammo != 0)
+                    stop(), to(kDecide);
+                else
+                    cs.approach(*f, *a, *t, kFar * 0.5f);
+                break;
+            case kSpit:
+                spit();
+                break;
+            case kSpitting:
+                spitting();
+                break;
+            case kSpitFar:
+                spit_far();
+                break;
+            case kHide:
+                if (nearest && !r.unreachable)
+                    to(kDecide);
+                else
+                    hide();
+                break;
+            case kWalkAway:
+                walk_away();
+                break;
+            case kRoar:
+                stop();
+                cs.face(*a, t->position);
+                play(kAnimRoar, false);
+                to(kPrepare);
+                break;
+            case kPrepare:
+                prepare();
+                break;
+            case kRun:
+                if (a->one_shot) break;
+                play(kAnimRun, true);
+                r.accel = kAccelTicks;
+                to(kCharge);
+                break;
+            case kCharge:
+                charge();
+                break;
+            case kCrash:
+                if (a->one_shot) break;
+                play(kAnimDizzy, true);
+                mask(116, kDamped);
+                mask(168, 0);
+                r.flinched = false;
+                to(kStunned);
+                break;
+            case kStunned:
+                if (r.flinched || r.stun-- < 0) {
+                    if (!r.flinched) a->one_shot = false, a->hold = false, play(0, true);
+                    to(kDecide);
+                }
+                break;
+            default:
+                break;
+        }
+    }
+};
+
+// Die Mine erscheint, wenn der Spucker am Boden ankommt (Merker 0x200000, 0x4739b0). Je neuer Mine sinkt der
+// Vorrat (0x4667a0).
+void CombatSystem::rend_spawn_mines(float yaw, int64_t now) {
+    RendRun& r = rend_;
+    for (int i = 0; i < 4; ++i) {
+        if (!r.mine_at[i] || now < r.mine_at[i]) continue;
+        r.mine_at[i] = 0;
+        const int32_t h = spawn_enemy(kMineType, r.mines_made++ % 16, r.mine_pos[i], yaw);
+        if (!h) continue;
+        --r.mine_ammo;
+        if (Fighter* mine = get(h)) mine->ai = false, mine->alarmed = true;
+    }
+}
+
 void CombatSystem::rend_tick() {
     mines_tick();
     if (!rend_.handle) return;
@@ -169,316 +531,20 @@ void CombatSystem::rend_tick() {
         rend_.handle = 0;
         return;
     }
-    RendRun& r = rend_;
     const int64_t now = s_->tick_;
-    // Die Mine erscheint, wenn der Spucker am Boden ankommt (Merker 0x200000, 0x4739b0). Je neuer Mine sinkt der
-    // Vorrat (0x4667a0).
-    for (int i = 0; i < 4; ++i) {
-        if (!r.mine_at[i] || now < r.mine_at[i]) continue;
-        r.mine_at[i] = 0;
-        const int32_t h = spawn_enemy(kMineType, r.mines_made++ % 16, r.mine_pos[i], a->yaw);
-        if (!h) continue;
-        --r.mine_ammo;
-        if (Fighter* mine = get(h)) mine->ai = false, mine->alarmed = true;
-    }
-    f = get(r.handle);
-    a = actor(r.handle);
+    rend_spawn_mines(a->yaw, now);
+    f = get(rend_.handle);
+    a = actor(rend_.handle);
     if (!f || !a) return;
-    const bool entrance = r.state == kStart || r.state == kEntryWait || r.state == kEntryWalk;
+    const int32_t st = rend_.state;
+    const bool entrance = st == kStart || st == kEntryWait || st == kEntryWalk;
     if (f->halted || (!entrance && s_->enemies_paused())) return;
 
-    auto mask = [&](uint32_t offset, int32_t v) { set_stat(*a, offset, v); };
-    auto play = [&](int slot, bool loop) {
-        if (!f->info || slot >= int(f->info->anims.move.size())) return;
-        const std::string& file = f->info->anims.move[size_t(slot)].file;
-        if (const AnimInfo* i = file.empty() ? nullptr : s_->chars_.anim_file(file))
-            s_->set_anim(*a, i->path, i->frames, !loop);
-    };
-    auto stop = [&] {
-        a->path.clear();
-        a->path_index = 0;
-        a->engaged = 0;
-        f->ai = false;
-    };
-    // 0x465fe0: alles abbrechen, Masken wie im Grundzustand.
-    auto reset = [&] {
-        stop();
-        mask(112, kHeals);
-        mask(168, kDamped);
-        r.speed = kSpeedOne;
-    };
-    auto to = [&](int32_t state) {
-        r.state = state;
-        r.since = now;
-    };
-
-    if (r.state == kStart) {
-        r = {};
-        r.handle = a->handle;
-        mask(112, kHeals);
-        mask(168, kDamped);
-        s_->input_system_ = 2;
-        to(kEntryWait);
-        return;
-    }
-    if (r.state == kEntryWait) {
-        if (now - r.since <= kEnterWait) return;
-        s_->walk_to(*a, kEntrySpot);
-        to(kEntryWalk);
-        return;
-    }
-    if (r.state == kEntryWalk) {
-        if (a->moving()) return;
-        s_->input_system_ = 1;
-        play(kAnimEntry, false);
-        f->alarmed = true;
-        to(kWaitHero);
-        return;
-    }
-
-    // Ziel: der nächste Held der Gruppe, erreichbar vor unerreichbar (0x466680, 0x466660).
-    const Actor* nearest = nullptr;
-    const Actor* reachable = nullptr;
-    for (const PartyMember& m : s_->party_) {
-        const Actor* h = actor(m.handle);
-        if (!h || h->dead || h->gone) continue;
-        if (!nearest || gap(*a, *h) < gap(*a, *nearest)) nearest = h;
-        if (reachable && gap(*a, *h) >= gap(*a, *reachable)) continue;
-        if (s_->room_ && s_->room_->mesh.find_path(a->position, h->position).found) reachable = h;
-    }
-    const bool free_choice = r.state == kWaitHero || r.state == kDecide || r.state == kMelee || r.state == kApproach;
-    if (free_choice) {
-        r.unreachable = reachable == nullptr;
-        if (reachable) r.target = reachable->handle;
-    }
-    const Actor* t = r.target ? actor(r.target) : nullptr;
-    if (!t || t->dead || t->gone) t = reachable ? reachable : nearest;
-    if (!t) return;
-    r.target = t->handle;
-
-    // Vorrat an Spuckern, abwechselnd gegen den Helden und als Mine (0x464d.., Zähler 0x1cc bis 0x1dc).
-    const bool spits = r.state != kCrash && r.state != kStunned && r.state != kCharge && r.state != kRun &&
-                       r.state != kPrepare && r.state != kRoar;
-    if (spits) {
-        if ((r.mode == 0 ? r.ammo : r.mine_ammo) < 1 && r.reload-- < 1) {
-            r.reload = kReload;
-            if (r.mode == 0 && mines_alive() <= kMaxMines)
-                r.mode = 1, r.mine_ammo = kSpits;
-            else
-                r.mode = 0, r.ammo = kSpits;
-            reset();
-            to(kDecide);
-        }
-    }
-    const int ammo = r.mode == 0 ? r.ammo : r.mine_ammo;
-
-    const Vec3 look = heading(a->yaw);
-    const float away = std::max(1.0f, flat(a->position, t->position));
-    const bool facing =
-        (look.x * (t->position.x - a->position.x) + look.z * (t->position.z - a->position.z)) / away > kFacing;
-    const float radius = f->info && f->info->stats.body_radius > 0 ? float(f->info->stats.body_radius) : 60.0f;
-    auto hide = [&] {
-        // Der Platz, von dem aus ein Held am nächsten und frei erreichbar ist, nicht der letzte (0x466530).
-        float best = 1e30f;
-        int pick = (r.spot + 1) % 8;
-        for (int i = 0; i < 8; ++i) {
-            if (i == r.spot || flat(kHideSpots[i], t->position) >= best) continue;
-            if (!floor_clear(kHideSpots[i], t->position, 0)) continue;
-            best = flat(kHideSpots[i], t->position);
-            pick = i;
-        }
-        r.spot = pick;
-        reset();
-        s_->walk_to(*a, kHideSpots[pick]);
-        to(kWalkAway);
-    };
-    auto spit_now = [&] {
-        face(*a, t->position);
-        play(kAnimSpit, false);
-        r.shot = false;
-        to(kSpitting);
-    };
-
-    switch (r.state) {
-        case kWaitHero:
-            if (now - r.since > kRoarWait) to(kDecide);
-            break;
-        case kTurn:
-            face(*a, t->position);
-            to(r.back);
-            break;
-        case kDecide: {
-            mask(116, 0);
-            mask(168, kDamped);
-            if (!facing) {
-                if (!a->one_shot) r.back = kDecide, to(kTurn);
-                break;
-            }
-            if (r.unreachable) {
-                to(nearest ? kSpitFar : kHide);
-            } else {
-                const float d = gap(*a, *t);
-                if (d <= kNear)
-                    to(kMelee);
-                else if (d <= kFar)
-                    to(int(roll() * 3) == 1 && ammo > 0 ? kSpit : kRoar);
-                else
-                    to(ammo > 0 ? kSpit : kApproach);
-            }
-            if (r.state == kRoar || r.state == kSpit || r.state == kSpitFar) stop();
-            break;
-        }
-        case kMelee:
-            f->ai = true;
-            f->alarmed = true;
-            if (gap(*a, *t) > kNear) stop(), to(kDecide);
-            break;
-        case kApproach:
-            if (gap(*a, *t) < kFar && ammo != 0)
-                stop(), to(kDecide);
-            else
-                approach(*f, *a, *t, kFar * 0.5f);
-            break;
-        case kSpit:
-            if (ammo < 1)
-                to(kApproach);
-            else if (r.unreachable)
-                to(kHide);
-            else if (!reachable)
-                to(kSpitFar);
-            else if (!facing)
-                face(*a, t->position);
-            else
-                spit_now();
-            break;
-        case kSpitting: {
-            if (!a->one_shot) {
-                to(ammo != 0 ? (r.unreachable ? kSpitFar : kSpit) : kDecide);
-                break;
-            }
-            if (r.shot || a->frame < float(std::min<int>(kSpitFrame, int(a->anim_frames) - 1))) break;
-            r.shot = true;
-            const float height =
-                f->info && f->info->stats.body_height > 0 ? float(f->info->stats.body_height) : kDefaultHeight;
-            const Vec3 from = a->position + Vec3{0, height * 2.0f / 3.0f, 0};
-            Vec3 aim = t->position + Vec3{0, kChestHeight, 0};
-            if (r.mode == 1) {
-                // Ein Punkt 300 um den Helden, zu dem der Boden von ihm aus frei ist (0x4b2db0).
-                aim = t->position;
-                const float start = float(roll() * 360.0);
-                for (int i = 0; i < 12; ++i) {
-                    Vec3 p = t->position + heading(start + float(i) * 30.0f) * kMineRing, g;
-                    if (!floor_clear(t->position, p, 0) || !s_->room_->mesh.ground(p, g)) continue;
-                    aim = g;
-                    break;
-                }
-                for (int i = 0; i < 4; ++i) {
-                    if (r.mine_at[i]) continue;
-                    r.mine_pos[i] = aim + Vec3{0, kChestHeight, 0};
-                    r.mine_at[i] = now + std::max<int64_t>(1, int64_t(flat(from, aim) / kSpitSpeed));
-                    break;
-                }
-            } else {
-                --r.ammo;
-            }
-            s_->magic_->enemy_bolt(a->handle, from, aim, 0, kSpitRecord, kLightningOrb, int(kSpitSpeed));
-            break;
-        }
-        case kSpitFar:
-            if (!r.unreachable && reachable) {
-                to(kDecide);
-            } else if (ammo > 0) {
-                if (!facing)
-                    face(*a, t->position);
-                else
-                    spit_now();
-            }
-            break;
-        case kHide:
-            if (nearest && !r.unreachable)
-                to(kDecide);
-            else
-                hide();
-            break;
-        case kWalkAway:
-            if (!a->moving()) to(kDecide);
-            if (ammo > 0) {
-                if (!reachable)
-                    stop(), to(kSpitFar);
-                else if (floor_clear(a->position, t->position, radius))
-                    stop(), to(kDecide);
-                else if (int(roll() * 121) == 0)
-                    stop(), to(kSpit);
-            }
-            break;
-        case kRoar:
-            stop();
-            face(*a, t->position);
-            play(kAnimRoar, false);
-            to(kPrepare);
-            break;
-        case kPrepare: {
-            // Ein Grad je Takt zum Ziel.
-            const float want =
-                std::atan2(t->position.x - a->position.x, t->position.z - a->position.z) * 180.0f / 3.14159265f;
-            float turn = std::fmod(want - a->yaw + 540.0f, 360.0f) - 180.0f;
-            a->yaw += std::max(-1.0f, std::min(1.0f, turn));
-            // Unter halbem Leben bricht er das Brüllen bei Bild 90 ab.
-            if (a->one_shot && (a->hp * 2 >= a->hp_max || a->frame < float(kCutFrame))) break;
-            if (floor_clear(a->position, t->position, radius)) {
-                play(kAnimStartRun, false);
-                to(kRun);
-            } else {
-                hide();
-            }
-            break;
-        }
-        case kRun:
-            if (a->one_shot) break;
-            play(kAnimRun, true);
-            r.accel = kAccelTicks;
-            to(kCharge);
-            break;
-        case kCharge: {
-            if (r.accel-- < 0) {
-                r.accel = kAccelTicks;
-                r.speed = std::min(r.speed + kSpeedStep, r.cap);
-            }
-            const AnimInfo* run = s_->chars_.anim_file(a->anim);
-            const float step = (run && run->root_motion > 0 ? run->root_motion : 20.0f) * float(r.speed) / 65536.0f;
-            const Vec3 next = a->position + heading(a->yaw) * step;
-            Vec3 g;
-            const bool blocked = !floor_clear(a->position, next + heading(a->yaw) * radius, 0) ||
-                                 !s_->room_->mesh.ground(next, g) || std::fabs(g.y - a->position.y) > 40;
-            if (blocked) {
-                r.speed = kSpeedOne;
-                r.cap = std::min(r.cap + kCapStep, kCapMax);
-                r.stun = r.cap * kStunTicks / kSpeedOne;
-                play(kAnimFall, false);
-                to(kCrash);
-                break;
-            }
-            a->position = g;
-            charge_hits(*a, radius);
-            break;
-        }
-        case kCrash:
-            if (a->one_shot) break;
-            play(kAnimDizzy, true);
-            mask(116, kDamped);
-            mask(168, 0);
-            r.flinched = false;
-            to(kStunned);
-            break;
-        case kStunned:
-            if (r.flinched || r.stun-- < 0) {
-                if (!r.flinched) a->one_shot = false, a->hold = false, play(0, true);
-                to(kDecide);
-            }
-            break;
-        default:
-            break;
-    }
+    RendStep step(*this, f, a, now);
+    if (step.entrance() || !step.choose_target()) return;
+    step.reload();
+    step.look_at_target();
+    step.state();
 }
 
 // 0x4662b0: wer in der Bahn steht (Abstand bis zum eigenen Radius plus zweimal dem von Rend), wird umgerissen. Der
