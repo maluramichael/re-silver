@@ -381,6 +381,13 @@ struct StepInput {
     int ticks = 1;
 };
 
+// The film being shown: its view, when it started, and whether it did not open or broke while it played.
+struct ShellMovie {
+    std::unique_ptr<VideoView> video;
+    double start = 0;
+    bool failed = false;
+};
+
 // Spielablauf und -game in einer Schleife (game_shell.h).
 class GameShell {
 public:
@@ -389,7 +396,7 @@ public:
 
 private:
     double wall_now() const { return now_seconds() - start_; }
-    void jump() { clock.jump(clock.tick()); }
+    void jump() { clock_.jump(clock_.tick()); }
     void persist_settings();
     void apply_settings();
     int view_width() const;
@@ -442,119 +449,118 @@ private:
     void wait_for_next_frame();
     void finish();
 
-    const Options& opt;
-    GameData& data;
-    const bool persist;
-    Settings& settings;
-    const std::shared_ptr<const mods::ModSet> mod_set;
-    re::perf::Display& perf;
-    Window& win;
-    AudioDevice* const device;
-    ui::UiAssets& assets;
+    const Options& opt_;
+    GameData& data_;
+    const bool persist_;
+    Settings& settings_;
+    const std::shared_ptr<const mods::ModSet> mod_set_;
+    re::perf::Display& perf_;
+    Window& win_;
+    AudioDevice* const device_;
+    ui::UiAssets& assets_;
 
-    ui::MainMenu menu;
-    ui::MainMenu options;  // Optionen im Spiel: dieselben Seiten über dem Spiel
-    ui::GameMenu game_menu;
-    ui::SaveLoadPage page;
-    CoopShell coop;
-    std::string host_movie;  // guest: the movie the host is showing
-    ui::MouseCursor cursor;
-    SaveStore store;
-    const RawImage title;
+    ui::MainMenu menu_;
+    ui::MainMenu options_;  // Optionen im Spiel: dieselben Seiten über dem Spiel
+    ui::GameMenu game_menu_;
+    ui::SaveLoadPage page_;
+    CoopShell coop_;
+    std::string host_movie_;  // guest: the movie the host is showing
+    ui::MouseCursor cursor_;
+    SaveStore store_;
+    const RawImage title_;
     // Eine Zeitbasis: Logiktakte zu 1/30 s. Eingabefolge, Oberfläche und Filme richten sich danach, nicht nach der
     // Uhr; die Uhr bestimmt nur, wie viele Takte fällig sind. Der Zähler läuft auch, wenn die Spiellogik steht.
-    re::Timeline clock{kTicksPerSecond, 10};
-    ShellFlow flow;
-    std::unique_ptr<GameView> game;
-    std::unique_ptr<VideoView> video;
-    std::unique_ptr<ui::Credits> credits;
+    re::Timeline clock_{kTicksPerSecond, 10};
+    ShellFlow flow_;
+    std::unique_ptr<GameView> game_;
+    ShellMovie movie_;
+    std::unique_ptr<ui::Credits> credits_;
     // Filme und Spielende aus den Raumskripten (MovieSink, docs/module-handlung.md).
-    MovieRequests story_movies;
-    std::vector<InputEvent> pending;  // Eingriffe in die Session aus der Eingabefolge: im nächsten Spieltakt
-    double video_start = 0;
-    bool movie_failed = false;
-    Snapshots snapshots;
-    SavePreview preview;  // Bild des Spiels beim Öffnen des Spielmenüs, für den nächsten Spielstand
-    Surface screen{kOutW, kOutH}, shown{kOutW, kOutH};
-    bool output_logged = false;
-    unsigned char lut[256] = {};
-    const bool scripted;
+    MovieRequests story_movies_;
+    std::vector<InputEvent> pending_;  // Eingriffe in die Session aus der Eingabefolge: im nächsten Spieltakt
+    Snapshots snapshots_;
+    SavePreview preview_;  // Bild des Spiels beim Öffnen des Spielmenüs, für den nächsten Spielstand
+    Surface screen_{kOutW, kOutH}, shown_{kOutW, kOutH};
+    bool output_logged_ = false;
+    unsigned char lut_[256] = {};
+    const bool scripted_;
     // Internes Menü (F10, game/internal_menu.h): nie im Hintergrundmodus (nur mit SILVER_MENU_TEST, für Tests), im
     // Autopiloten oder bei Eingabefolge.
-    InternalMenu imenu;
-    InputPlayer player;
+    InternalMenu imenu_;
+    InputPlayer player_;
     // Feste Schritte (Eingabefolge, Zeitraffer, Takt-Schalter): je Schritt genau ein Logiktakt, die Uhr bremst nur. So
     // ergibt dieselbe Eingabe am selben Takt dasselbe Bild, bei jedem Tempo und kopflos.
-    const bool fixed;
+    const bool fixed_;
     double start_ = 0;
-    double last_wall = 0;
-    bool shot_done;  // -shot nach der Uhr (-shot-at)
-    State logged = State::Quit;
-    bool running = true;
+    double last_wall_ = 0;
+    bool shot_done_;  // -shot nach der Uhr (-shot-at)
+    State logged_ = State::Quit;
+    bool running_ = true;
     // Log des internen Menüs: Öffnen und Schließen mit Takt und Spieltakt, Trefferflächen bei Änderung (menu-smoke.py).
-    bool menu_was_on = false;
-    std::string menu_layout;
-    int rooms_seen = 0;
-    WindowInput window_in;
+    bool menu_was_on_ = false;
+    std::string menu_layout_;
+    int rooms_seen_ = 0;
+    WindowInput window_in_;
 };
 
 GameShell::GameShell(const ShellStart& start)
-    : opt(start.opt),
-      data(start.data),
-      persist(start.persist),
-      settings(start.settings),
-      mod_set(start.mod_set),
-      perf(start.perf),
-      win(start.win),
-      device(start.device),
-      assets(start.assets),
-      menu(assets),
-      options(assets),
-      game_menu(assets),
-      page(assets),
-      coop(assets),
-      cursor(assets.sprites("mouse")),
-      store(opt.saves),
-      title(load_title(data)),
-      snapshots(opt.snapshot_dir),
-      scripted(!opt.input.empty()),
-      fixed(scripted || opt.speed > 1 || opt.headless || opt.shot_tick >= 0 || opt.quit_tick >= 0 ||
-            opt.snapshot_tick >= 0),
-      shot_done(opt.shot.empty() || opt.shot_tick >= 0) {
-    menu.set_key_rows(menu_key_rows(assets.lang()));
-    menu.set_settings(to_menu(settings));
-    options.set_key_rows(menu_key_rows(assets.lang()));
-    options.set_show_title(false);
-    flow.set_save_allowed(settings.save_allowed());
-    if (opt.coop_host) coop.host(settings);
-    if (!opt.coop_join.empty()) {
-        flow.open_coop();
-        coop.open_page(ui::CoopPage::Mode::MainMenu, settings);
-        coop.join(opt.coop_join, coop::kGamePort, settings);
-    } else if (opt.direct)
-        flow.new_game();
+    : opt_(start.opt),
+      data_(start.data),
+      persist_(start.persist),
+      settings_(start.settings),
+      mod_set_(start.mod_set),
+      perf_(start.perf),
+      win_(start.win),
+      device_(start.device),
+      assets_(start.assets),
+      menu_(assets_),
+      options_(assets_),
+      game_menu_(assets_),
+      page_(assets_),
+      coop_(assets_),
+      cursor_(assets_.sprites("mouse")),
+      store_(opt_.saves),
+      title_(load_title(data_)),
+      snapshots_(opt_.snapshot_dir),
+      scripted_(!opt_.input.empty()),
+      fixed_(scripted_ || opt_.speed > 1 || opt_.headless || opt_.shot_tick >= 0 || opt_.quit_tick >= 0 ||
+             opt_.snapshot_tick >= 0),
+      shot_done_(opt_.shot.empty() || opt_.shot_tick >= 0) {
+    menu_.set_key_rows(menu_key_rows(assets_.lang()));
+    menu_.set_settings(to_menu(settings_));
+    options_.set_key_rows(menu_key_rows(assets_.lang()));
+    options_.set_show_title(false);
+    flow_.set_save_allowed(settings_.save_allowed());
+    if (opt_.coop_host) coop_.host(settings_);
+    if (!opt_.coop_join.empty()) {
+        flow_.open_coop();
+        coop_.open_page(ui::CoopPage::Mode::MainMenu, settings_);
+        coop_.join(opt_.coop_join, coop::kGamePort, settings_);
+    } else if (opt_.direct)
+        flow_.new_game();
     else
-        flow.start(!skip_startup_movies(settings, opt.skip_intro, opt.play_intro));
-    brightness_table(settings.brightness, lut);
+        flow_.start(!skip_startup_movies(settings_, opt_.skip_intro, opt_.play_intro));
+    brightness_table(settings_.brightness, lut_);
 
-    imenu.set_assets(assets);
+    imenu_.set_assets(assets_);
     MenuRun menu_run;
-    menu_run.background = background_mode(), menu_run.autopilot = opt.autopilot, menu_run.combat_bot = opt.combat_bot;
-    menu_run.scripted = scripted, menu_run.headless = opt.headless, menu_run.test_switch = internal_menu_test_switch();
-    imenu.set_allowed(internal_menu_allowed(menu_run));
-    perf.set_allowed(performance_display_allowed(menu_run, !opt.shot.empty()));
-    if (settings.menu_cheats()) imenu.set_teleporter(teleport_areas(data, load_level_table(data)));
-    if (scripted) player = InputPlayer(parse_input_script(read_input_script(opt.input)));
-    if (opt.headless && opt.quit_tick < 0 && opt.quit_after <= 0 && !player.quits())
+    menu_run.background = background_mode(), menu_run.autopilot = opt_.autopilot, menu_run.combat_bot = opt_.combat_bot;
+    menu_run.scripted = scripted_, menu_run.headless = opt_.headless,
+    menu_run.test_switch = internal_menu_test_switch();
+    imenu_.set_allowed(internal_menu_allowed(menu_run));
+    perf_.set_allowed(performance_display_allowed(menu_run, !opt_.shot.empty()));
+    if (settings_.menu_cheats()) imenu_.set_teleporter(teleport_areas(data_, load_level_table(data_)));
+    if (scripted_) player_ = InputPlayer(parse_input_script(read_input_script(opt_.input)));
+    if (opt_.headless && opt_.quit_tick < 0 && opt_.quit_after <= 0 && !player_.quits())
         throw std::runtime_error("-headless braucht ein Ende: -quit-tick, -quit oder quit in der Eingabefolge");
 
     start_ = now_seconds();
     log_line("Step: running");
     // Eine Stelle für Sprünge (neues Spiel, Laden, Raumwechsel auch durch goto, Film zu Ende oder übersprungen):
     // angesammelte Zeit verfällt, nichts wird nachgeholt. Wer eine eigene Position führt, hängt sich an on_jump.
-    clock.on_jump([this](const re::Timeline&) {
-        last_wall = wall_now();
-        rooms_seen = game ? game->session().room_changes() : 0;
+    clock_.on_jump([this](const re::Timeline&) {
+        last_wall_ = wall_now();
+        rooms_seen_ = game_ ? game_->session().room_changes() : 0;
     });
 }
 
@@ -562,18 +568,18 @@ int GameShell::run() {
     run_requests(0);
     // -quit, -shot-at und das Bremsen zählen ab hier: das Laden des ersten Spiels gehört nicht zur Laufzeit.
     start_ = now_seconds();
-    last_wall = 0;
+    last_wall_ = 0;
     InputFrame last_in;
     last_in.output_w = kOutW, last_in.output_h = kOutH;
-    while (running && win.pump_messages()) {
+    while (running_ && win_.pump_messages()) {
         prepare_window();
         const double wall = wall_now();
-        const int steps = fixed ? opt.speed : 1;
-        const int ticks = fixed ? 1 : frame_ticks(clock, last_wall, wall);
-        last_wall = wall;
-        for (int step = 0; step < steps && running; ++step) last_in = logic_step(step, ticks);
+        const int steps = fixed_ ? opt_.speed : 1;
+        const int ticks = fixed_ ? 1 : frame_ticks(clock_, last_wall_, wall);
+        last_wall_ = wall;
+        for (int step = 0; step < steps && running_; ++step) last_in = logic_step(step, ticks);
         show_frame(last_in, wall);
-        if (opt.quit_after > 0 && wall >= opt.quit_after) break;
+        if (opt_.quit_after > 0 && wall >= opt_.quit_after) break;
         wait_for_next_frame();
     }
     finish();
@@ -581,9 +587,9 @@ int GameShell::run() {
 }
 
 void GameShell::persist_settings() {
-    if (!persist) return;
+    if (!persist_) return;
     try {
-        save_settings(opt.ini, settings);  // Handbuch S. 5: "all settings are automatically saved"
+        save_settings(opt_.ini, settings_);  // Handbuch S. 5: "all settings are automatically saved"
     } catch (const std::exception& e) {
         log_line("Einstellungen: %s", e.what());
     }
@@ -591,66 +597,66 @@ void GameShell::persist_settings() {
 
 // Eine Änderung der Einstellungen wirkt sofort, aus dem Optionsmenü des Originals wie aus dem internen Menü.
 void GameShell::apply_settings() {
-    menu.set_settings(to_menu(settings));
-    options.set_settings(to_menu(settings));
-    brightness_table(settings.brightness, lut);
-    if (device) apply_audio_settings(settings, *device);
-    if (game) game->set_energy_bars(settings.energy_always);
-    if (game) game->set_menu_auto_close(settings.menu_auto_close);
-    if (game) game->session().set_party_limit(settings.party_limit());
-    if (game) game->set_dialogue(settings.subtitles(), settings.speech());
-    if (game) game->set_modern_controls(opt.controls == "modern" || settings.modern_controls(), opt.magic_modern);
-    if (game) game->set_key_bindings(settings.keys);
-    flow.set_save_allowed(settings.save_allowed());
-    win.set_presentation(settings.integer_scaling, settings.blur_borders);
-    win.set_output(settings.direct3d, settings.filter == Settings::Filter::Smooth);
-    apply_performance_display(perf, settings);
-    const WindowMode fullscreen_kind = settings.fullscreen_exclusive ? WindowMode::Exclusive : WindowMode::Borderless;
-    win.set_fullscreen_kind(fullscreen_kind);
-    if (settings.fullscreen != (win.mode() != WindowMode::Windowed))
-        win.set_mode(settings.fullscreen ? fullscreen_kind : WindowMode::Windowed);
+    menu_.set_settings(to_menu(settings_));
+    options_.set_settings(to_menu(settings_));
+    brightness_table(settings_.brightness, lut_);
+    if (device_) apply_audio_settings(settings_, *device_);
+    if (game_) game_->set_energy_bars(settings_.energy_always);
+    if (game_) game_->set_menu_auto_close(settings_.menu_auto_close);
+    if (game_) game_->session().set_party_limit(settings_.party_limit());
+    if (game_) game_->set_dialogue(settings_.subtitles(), settings_.speech());
+    if (game_) game_->set_modern_controls(opt_.controls == "modern" || settings_.modern_controls(), opt_.magic_modern);
+    if (game_) game_->set_key_bindings(settings_.keys);
+    flow_.set_save_allowed(settings_.save_allowed());
+    win_.set_presentation(settings_.integer_scaling, settings_.blur_borders);
+    win_.set_output(settings_.direct3d, settings_.filter == Settings::Filter::Smooth);
+    apply_performance_display(perf_, settings_);
+    const WindowMode fullscreen_kind = settings_.fullscreen_exclusive ? WindowMode::Exclusive : WindowMode::Borderless;
+    win_.set_fullscreen_kind(fullscreen_kind);
+    if (settings_.fullscreen != (win_.mode() != WindowMode::Windowed))
+        win_.set_mode(settings_.fullscreen ? fullscreen_kind : WindowMode::Windowed);
     persist_settings();
 }
 
 // Breite des Bildes: im Spiel die Spielansicht (Breitbild), sonst 640.
 int GameShell::view_width() const {
-    return game && flow.state() == State::Playing && !imenu.is_open() ? game->play_width(settings.view_max_width())
-                                                                      : kOutW;
+    return game_ && flow_.state() == State::Playing && !imenu_.is_open() ? game_->play_width(settings_.view_max_width())
+                                                                         : kOutW;
 }
 
 // Faktor, in dem die Szene gerastert wird (Settings::sharp): nur im laufenden Spiel ohne internes Menü.
 int GameShell::sharp_factor() const {
-    return game && flow.state() == State::Playing && !imenu.is_open() ? settings.sharp_factor(win.height()) : 1;
+    return game_ && flow_.state() == State::Playing && !imenu_.is_open() ? settings_.sharp_factor(win_.height()) : 1;
 }
 
 void GameShell::settings_changed(const ui::MenuSettings& m) {
-    from_menu(settings, m);
+    from_menu(settings_, m);
     apply_settings();
 }
 
 void GameShell::open_page(ui::SaveLoadPage::Mode m) {
-    if (game && game->session().has_room())
-        page.set_default_name(place_name(assets.strings(), game->session().room().name));
-    page.open(m, slot_views(store, assets.strings()));
+    if (game_ && game_->session().has_room())
+        page_.set_default_name(place_name(assets_.strings(), game_->session().room().name));
+    page_.open(m, slot_views(store_, assets_.strings()));
 }
 
 void GameShell::capture_preview(const InputFrame& in) {
-    if (!game) return;
+    if (!game_) return;
     // In Spielgröße zeichnen, nicht auf screen: das ist im scharfen Spiel (Faktor über 1) größer.
     Surface frame(view_width(), kOutH);
-    game->draw(frame, in, false);
-    preview = make_preview(frame.pixels(), frame.width(), frame.height());
+    game_->draw(frame, in, false);
+    preview_ = make_preview(frame.pixels(), frame.width(), frame.height());
 }
 
 // Was die Zeilen "Load game" und "Save game" des internen Menüs jetzt dürfen (nicht bei -game: dort gibt es kein
 // Spielmenü).
 MenuContext GameShell::menu_context() const {
     MenuContext c;
-    const State st = flow.state();
+    const State st = flow_.state();
     const bool in_game_menu = st == State::Playing || st == State::GameMenu;
-    if (coop.is_guest()) return c;
-    c.load_ok = !opt.direct && (in_game_menu || st == State::MainMenu || st == State::GameOver);
-    c.save_ok = !opt.direct && in_game_menu && flow.save_allowed() && game && can_save(game->session());
+    if (coop_.is_guest()) return c;
+    c.load_ok = !opt_.direct && (in_game_menu || st == State::MainMenu || st == State::GameOver);
+    c.save_ok = !opt_.direct && in_game_menu && flow_.save_allowed() && game_ && can_save(game_->session());
     return c;
 }
 
@@ -658,118 +664,118 @@ MenuContext GameShell::menu_context() const {
 // Spielmenü).
 void GameShell::menu_action(InternalMenu::Action a, const InputFrame& in) {
     const bool saving = a == InternalMenu::Action::SaveGame;
-    if (flow.state() == State::Playing) {
+    if (flow_.state() == State::Playing) {
         capture_preview(in);
-        flow.escape();
+        flow_.escape();
     }
     if (saving)
-        flow.open_save();
+        flow_.open_save();
     else
-        flow.open_load();
+        flow_.open_load();
     open_page(saving ? ui::SaveLoadPage::Mode::Save : ui::SaveLoadPage::Mode::Load);
 }
 
 // Beim Chronisten (Skriptfunktion 302): Seite "Speichern", danach zurück ins Spiel. Gilt auch ohne save_anywhere.
 void GameShell::chronicler_save(const InputFrame& in) {
     capture_preview(in);
-    flow.open_chronicler_save();
+    flow_.open_chronicler_save();
     open_page(ui::SaveLoadPage::Mode::Save);
 }
 
 // Alter Zustand verlassen: alle Stimmen enden, bevor der neue Musik und Schleifen anwirft.
 void GameShell::stop_sounds() {
-    if (!device) return;
-    device->stop_all();
-    device->set_hold(false);
+    if (!device_) return;
+    device_->stop_all();
+    device_->set_hold(false);
 }
 
 // Entwicklerzeilen des internen Menüs gelten neben den Schaltern -combat-bot und -autopilot.
 void GameShell::apply_dev(GameView& v) {
-    v.set_combat_bot(opt.combat_bot || imenu.combat_bot());
-    v.set_autopilot(opt.autopilot || imenu.autopilot());
-    v.session().set_seed(opt.seed);
+    v.set_combat_bot(opt_.combat_bot || imenu_.combat_bot());
+    v.set_autopilot(opt_.autopilot || imenu_.autopilot());
+    v.session().set_seed(opt_.seed);
 }
 
 void GameShell::configure(GameView& v) {
-    v.set_energy_bars(settings.energy_always);
-    v.set_menu_auto_close(settings.menu_auto_close);
-    v.session().set_party_limit(settings.party_limit());
-    v.set_dialogue(settings.subtitles(), settings.speech());
-    v.set_modern_controls(opt.controls == "modern" || settings.modern_controls(), opt.magic_modern);
+    v.set_energy_bars(settings_.energy_always);
+    v.set_menu_auto_close(settings_.menu_auto_close);
+    v.session().set_party_limit(settings_.party_limit());
+    v.set_dialogue(settings_.subtitles(), settings_.speech());
+    v.set_modern_controls(opt_.controls == "modern" || settings_.modern_controls(), opt_.magic_modern);
     apply_dev(v);
-    v.set_speed(opt.speed);
-    story_movies = MovieRequests();
-    host_movie.clear();
-    v.session().set_movie_sink(&story_movies);
-    if (!coop.is_guest()) v.use_mods(mod_set, settings.menu_key);  // they change the game, that is up to the host
-    coop.attach(v);
+    v.set_speed(opt_.speed);
+    story_movies_ = MovieRequests();
+    host_movie_.clear();
+    v.session().set_movie_sink(&story_movies_);
+    if (!coop_.is_guest()) v.use_mods(mod_set_, settings_.menu_key);  // they change the game, that is up to the host
+    coop_.attach(v);
 }
 
 void GameShell::end_game() {
     stop_sounds();
-    if (game) game->log_summary();
-    game.reset();
+    if (game_) game_->log_summary();
+    game_.reset();
 }
 
 // Teleporter (game/teleport.h): into any room, from the menus as well. Writes no savegame. "As carried" keeps the
 // running game; without one, or with a dead party, it is a new one.
 void GameShell::teleport(const std::string& room, Gear gear) {
-    if (coop.is_guest()) return;
-    const bool carried = gear != Gear::NewGame && flow.in_game() && flow.state() != State::GameOver && game &&
-                         game->session().primary_actor() && !party_defeated(game->session());
-    const bool from_play = flow.state() == State::Playing;
+    if (coop_.is_guest()) return;
+    const bool carried = gear != Gear::NewGame && flow_.in_game() && flow_.state() != State::GameOver && game_ &&
+                         game_->session().primary_actor() && !party_defeated(game_->session());
+    const bool from_play = flow_.state() == State::Playing;
     try {
         if (carried) {
             if (!from_play) stop_sounds();
-            story_movies = MovieRequests();
-            game->session().debug_goto(room);
+            story_movies_ = MovieRequests();
+            game_->session().debug_goto(room);
         } else {
-            std::unique_ptr<GameView> v(new GameView(data, device));
+            std::unique_ptr<GameView> v(new GameView(data_, device_));
             stop_sounds();
             configure(*v);
             GameStart s;
             s.room = room;
             v->start(s);
-            game = std::move(v);
+            game_ = std::move(v);
         }
-        if (gear == Gear::Everything) give_everything(game->session(), game->items());
-        log_line("Teleporter: %s, equipment %d", game->session().room().name.c_str(), int(gear));
-        menu.open(ui::MainMenu::Page::Main);
-        flow.jumped();
+        if (gear == Gear::Everything) give_everything(game_->session(), game_->items());
+        log_line("Teleporter: %s, equipment %d", game_->session().room().name.c_str(), int(gear));
+        menu_.open(ui::MainMenu::Page::Main);
+        flow_.jumped();
         jump();
     } catch (const std::exception& e) {
         log_line("Teleporter %s: %s", room.c_str(), e.what());
-        if (carried) flow.jumped(), flow.escape(), flow.main_menu();  // the game may be half way out of its room
+        if (carried) flow_.jumped(), flow_.escape(), flow_.main_menu();  // the game may be half way out of its room
     }
 }
 
 void GameShell::log_menu(bool menu_on) {
-    if (menu_on != menu_was_on) {
+    if (menu_on != menu_was_on_) {
         log_line("Internes Menü %s (Takt %llu, Spieltakt %lld)", menu_on ? "geöffnet" : "geschlossen",
-                 (unsigned long long)clock.tick(), game ? (long long)game->session().ticks() : -1LL);
-        menu_was_on = menu_on, menu_layout.clear();
+                 (unsigned long long)clock_.tick(), game_ ? (long long)game_->session().ticks() : -1LL);
+        menu_was_on_ = menu_on, menu_layout_.clear();
     }
     if (!menu_on) return;
-    std::string layout = geometry_text(imenu.geometry(kOutW, kOutH));
-    if (layout != menu_layout) log_line("Internes Menü %s", layout.c_str()), menu_layout.swap(layout);
+    std::string layout = geometry_text(imenu_.geometry(kOutW, kOutH));
+    if (layout != menu_layout_) log_line("Internes Menü %s", layout.c_str()), menu_layout_.swap(layout);
 }
 
 // Bildbeleg: unter Direct3D 9 das, was die Ausgabe zeigt (Fenstergröße), sonst das Spielbild.
 void GameShell::save_shot(const std::string& f) {
-    if (!opt.headless) win.present(shown);
+    if (!opt_.headless) win_.present(shown_);
     Surface out(1, 1);
-    (win.read_presented(out) ? out : shown).save_bmp(f);
+    (win_.read_presented(out) ? out : shown_).save_bmp(f);
 }
 
 // Aufträge der Zustandsmaschine; `t` ist die Spielzeit, ab der ein Film läuft.
 void GameShell::run_requests(double t) {
-    for (const ShellFlow::Request& r : flow.take_requests()) run_request(r, t);
-    if (flow.state() != State::Movie && video) video.reset();
+    for (const ShellFlow::Request& r : flow_.take_requests()) run_request(r, t);
+    if (flow_.state() != State::Movie && movie_.video) movie_.video.reset();
     open_or_close_credits();
-    if (opt.direct && flow.state() == State::MainMenu) running = false;  // -game: Abspann gezeigt
-    if (flow.state() != logged) {
-        log_line("Ablauf: %s (Takt %llu)", state_name(flow.state()), (unsigned long long)clock.tick());
-        logged = flow.state();
+    if (opt_.direct && flow_.state() == State::MainMenu) running_ = false;  // -game: Abspann gezeigt
+    if (flow_.state() != logged_) {
+        log_line("Ablauf: %s (Takt %llu)", state_name(flow_.state()), (unsigned long long)clock_.tick());
+        logged_ = flow_.state();
     }
 }
 
@@ -780,10 +786,10 @@ void GameShell::run_request(const ShellFlow::Request& r, double t) {
             break;
         case ShellFlow::Request::Kind::NewGame:
             stop_sounds();
-            game.reset(new GameView(data, device));
-            configure(*game);
-            game->start(opt.start);
-            if (opt.start.load.empty()) log_line("Neues Spiel in %s", game->session().room().name.c_str());
+            game_.reset(new GameView(data_, device_));
+            configure(*game_);
+            game_->start(opt_.start);
+            if (opt_.start.load.empty()) log_line("Neues Spiel in %s", game_->session().room().name.c_str());
             jump();
             break;
         case ShellFlow::Request::Kind::LoadGame:
@@ -791,125 +797,125 @@ void GameShell::run_request(const ShellFlow::Request& r, double t) {
             break;
         case ShellFlow::Request::Kind::JoinGame:
             stop_sounds();
-            game = std::make_unique<GameView>(data, device);
-            configure(*game);
+            game_ = std::make_unique<GameView>(data_, device_);
+            configure(*game_);
             jump();
             break;
         case ShellFlow::Request::Kind::EndGame:
-            if (game) coop.close(game.get());
+            if (game_) coop_.close(game_.get());
             end_game();
             break;
         case ShellFlow::Request::Kind::Quit:
-            running = false;
+            running_ = false;
             break;
         case ShellFlow::Request::Kind::GameMovieDone:
-            if (game && !coop.is_guest()) game->session().finish_movie();  // die Logik läuft weiter
+            if (game_ && !coop_.is_guest()) game_->session().finish_movie();  // die Logik läuft weiter
             jump();
             break;
     }
 }
 
 void GameShell::play_movie(const std::string& movie, double t) {
-    video.reset();
-    movie_failed = false;
+    movie_.video.reset();
+    movie_.failed = false;
     try {
-        video.reset(new VideoView(data, movie, false, false));
-        if (device && opt.speed == 1) {  // ab Tempo 2 ist auch das Spiel stumm
+        movie_.video.reset(new VideoView(data_, movie, false, false));
+        if (device_ && opt_.speed == 1) {  // ab Tempo 2 ist auch das Spiel stumm
             // Die AVI bringen eigenen Ton mit: Musik und Stimmen des Raums enden, die Smacker (ohne Ton) lassen sie
             // weiterlaufen.
             if (movie.size() > 4 && movie.compare(movie.size() - 4, 4, ".avi") == 0) stop_sounds();
-            video->start_audio(*device, fixed ? VideoView::Clock::Update : VideoView::Clock::Sound);
+            movie_.video->start_audio(*device_, fixed_ ? VideoView::Clock::Update : VideoView::Clock::Sound);
         }
-        video_start = t;
+        movie_.start = t;
         log_line("Film %s", movie.c_str());
     } catch (const std::exception& e) {
         log_line("Film %s: %s", movie.c_str(), e.what());
-        movie_failed = true;  // fehlender oder kaputter Film: im nächsten Takt weiter
+        movie_.failed = true;  // fehlender oder kaputter Film: im nächsten Takt weiter
     }
 }
 
 void GameShell::load_game(int slot) {
     try {
-        SaveGame g = store.read(slot);
-        std::unique_ptr<GameView> v(new GameView(data, device));
+        SaveGame g = store_.read(slot);
+        std::unique_ptr<GameView> v(new GameView(data_, device_));
         stop_sounds();
         v->load(g.session);
-        game = std::move(v);
-        configure(*game);
+        game_ = std::move(v);
+        configure(*game_);
         log_line("Spielstand %d geladen: \"%s\", %s, Takt %lld", slot + 1, g.info.name.c_str(), g.info.room.c_str(),
                  (long long)g.info.ticks);
         jump();
     } catch (const std::exception& e) {
         log_line("Laden: %s", e.what());
-        flow.load_failed();
+        flow_.load_failed();
         open_page(ui::SaveLoadPage::Mode::Load);
-        page.set_message(failure_message(assets, ui::Own::LoadFailed, e));
+        page_.set_message(failure_message(assets_, ui::Own::LoadFailed, e));
     }
 }
 
 void GameShell::open_or_close_credits() {
-    if (flow.state() == State::Credits && !credits) {
+    if (flow_.state() == State::Credits && !credits_) {
         try {
-            credits.reset(new ui::Credits(data));
+            credits_.reset(new ui::Credits(data_));
             // Musiktabelle der Exe (0x6c6708): CREDITS, volle Lautstärke, einmal (belegt).
-            if (device) device->play_music("credits", 1.0f, false);
+            if (device_) device_->play_music("credits", 1.0f, false);
         } catch (const std::exception& e) {
             log_line("Abspann: %s", e.what());
-            flow.credits_finished();
+            flow_.credits_finished();
         }
-    } else if (flow.state() != State::Credits && credits) {
-        credits.reset();
+    } else if (flow_.state() != State::Credits && credits_) {
+        credits_.reset();
         stop_sounds();
     }
 }
 
 // Co-op, once per step in every state: orders in, states out, or the other way round.
 void GameShell::exchange(bool playing) {
-    if (!game)
-        coop.wait();
+    if (!game_)
+        coop_.wait();
     else
-        game->exchange(playing);
-    if (scripted && game) coop.log_state(*game);
-    if (coop.lost()) {
-        flow.host_gone();
+        game_->exchange(playing);
+    if (scripted_ && game_) coop_.log_state(*game_);
+    if (coop_.lost()) {
+        flow_.host_gone();
         return;
     }
-    if (!game || !coop.is_guest() || host_movie == game->session().story().movie()) return;
-    host_movie = game->session().story().movie();
-    if (host_movie.empty())
-        flow.movie_finished();  // the host has seen it or skipped it
+    if (!game_ || !coop_.is_guest() || host_movie_ == game_->session().story().movie()) return;
+    host_movie_ = game_->session().story().movie();
+    if (host_movie_.empty())
+        flow_.movie_finished();  // the host has seen it or skipped it
     else
-        flow.play_game_movie(host_movie);
+        flow_.play_game_movie(host_movie_);
 }
 
 void GameShell::prepare_window() {
-    if (win.take_mode_changed()) {  // Alt+Enter: Vollbild bleibt für den nächsten Start gespeichert
-        settings.fullscreen = win.mode() != WindowMode::Windowed;
+    if (win_.take_mode_changed()) {  // Alt+Enter: Vollbild bleibt für den nächsten Start gespeichert
+        settings_.fullscreen = win_.mode() != WindowMode::Windowed;
         persist_settings();
     }
     // Maus nur im laufenden Spiel einfangen; Menüs, Filme und Seiten lassen sie frei.
-    win.set_mouse_confined(!opt.direct && flow.state() == State::Playing && !imenu.is_open());
+    win_.set_mouse_confined(!opt_.direct && flow_.state() == State::Playing && !imenu_.is_open());
     // -game: Esc beendet, im Menü und im Handel ist es "zurück"
-    if (opt.direct) win.set_escape_closes(!imenu.is_open() && !(game && game->trade_open()));
+    if (opt_.direct) win_.set_escape_closes(!imenu_.is_open() && !(game_ && game_->trade_open()));
 }
 
 InputFrame GameShell::logic_step(int step, int ticks) {
     StepInput s = read_input(step);
     s.ticks = ticks;
-    if (opt.snapshot_tick == (long long)clock.tick()) snapshots.request(opt.snapshot);
+    if (opt_.snapshot_tick == (long long)clock_.tick()) snapshots_.request(opt_.snapshot);
     update_internal_menu(s);
-    if (s.menu_on && video) video_start += ticks / double(kTicksPerSecond);
+    if (s.menu_on && movie_.video) movie_.start += ticks / double(kTicksPerSecond);
     s.esc = s.in.ui.key(VK_ESCAPE);
     s.t = s.in.ui.time;
     update_state(s);
-    if (flow.state() == State::MainMenu && !game) coop.close(nullptr);  // nobody plays any more
-    exchange(flow.state() == State::Playing && !s.menu_on);
+    if (flow_.state() == State::MainMenu && !game_) coop_.close(nullptr);  // nobody plays any more
+    exchange(flow_.state() == State::Playing && !s.menu_on);
     run_requests(s.t);
-    if (game) game->set_running(flow.state() == State::Playing && !s.menu_on);
-    if (opt.shot_tick == (long long)clock.tick()) s.shots.push_back(opt.shot);
-    if (opt.quit_tick == (long long)clock.tick()) running = false;
+    if (game_) game_->set_running(flow_.state() == State::Playing && !s.menu_on);
+    if (opt_.shot_tick == (long long)clock_.tick()) s.shots.push_back(opt_.shot);
+    if (opt_.quit_tick == (long long)clock_.tick()) running_ = false;
     save_shots(s);
-    for (int i = 0; i < ticks; ++i) clock.step();
+    for (int i = 0; i < ticks; ++i) clock_.step();
     return s.in;
 }
 
@@ -917,19 +923,19 @@ StepInput GameShell::read_input(int step) {
     StepInput s;
     s.in.output_w = view_width(), s.in.output_h = kOutH;
     std::vector<InputEvent> events;
-    if (scripted) {
-        player.step(int64_t(clock.tick()), s.in, s.typed, events);
+    if (scripted_) {
+        player_.step(int64_t(clock_.tick()), s.in, s.typed, events);
     } else {  // Flanken und getippte Zeichen nur im ersten Schritt eines Bilds: ein Tastendruck gilt einmal
-        window_in.read(win, s.in, step == 0 ? WindowInput::Edges::Yes : WindowInput::Edges::No,
-                       settings.left_hand_mouse);
+        window_in_.read(win_, s.in, step == 0 ? WindowInput::Edges::Yes : WindowInput::Edges::No,
+                        settings_.left_hand_mouse);
         if (step == 0) s.typed = typed_from_keys(s.in.ui, s.in.shift);
     }
-    s.in.ui.time = clock.seconds();
-    if (s.in.ui.key(VK_F11) && perf.key(VK_F11, s.in.ctrl)) {  // the press is used up, game and menu do not see it
+    s.in.ui.time = clock_.seconds();
+    if (s.in.ui.key(VK_F11) && perf_.key(VK_F11, s.in.ctrl)) {  // the press is used up, game and menu do not see it
         s.in.ui.key_pressed[VK_F11] = false;
         s.in.key_down[VK_F11] = false;
-        settings.performance_display = perf.level();
-        imenu.refresh(settings);
+        settings_.performance_display = perf_.level();
+        imenu_.refresh(settings_);
         persist_settings();
     }
     take_events(events, s);
@@ -952,13 +958,13 @@ void GameShell::take_events(const std::vector<InputEvent>& events, StepInput& s)
                 s.chronicler = true;
                 break;
             case InputKind::Quit:
-                running = false;
+                running_ = false;
                 break;
             case InputKind::Snapshot:
-                snapshots.request(e.text);
+                snapshots_.request(e.text);
                 break;
             default:
-                pending.push_back(e);
+                pending_.push_back(e);
                 break;
         }
     }
@@ -966,14 +972,14 @@ void GameShell::take_events(const std::vector<InputEvent>& events, StepInput& s)
 
 // Internes Menü (F10): offen gehört ihm die Eingabe, Spiel, Filme und Abspann stehen, die Uhr läuft weiter.
 void GameShell::update_internal_menu(StepInput& s) {
-    const InternalMenu::Result im = imenu.update(s.in, settings, menu_context());
+    const InternalMenu::Result im = imenu_.update(s.in, settings_, menu_context());
     if (im.settings_changed) apply_settings();
-    if (im.dev_changed && game) apply_dev(*game);
+    if (im.dev_changed && game_) apply_dev(*game_);
     if (im.action == InternalMenu::Action::Teleport)
         teleport(im.room, im.gear);
     else if (im.action != InternalMenu::Action::None)
         menu_action(im.action, s.in);
-    s.menu_on = imenu.is_open();
+    s.menu_on = imenu_.is_open();
     log_menu(s.menu_on);
     if (im.consumed) {
         s.in = InternalMenu::withheld(s.in);
@@ -982,7 +988,7 @@ void GameShell::update_internal_menu(StepInput& s) {
 }
 
 void GameShell::update_state(StepInput& s) {
-    switch (flow.state()) {
+    switch (flow_.state()) {
         case State::Movie:
             update_movie(s);
             break;
@@ -1013,159 +1019,159 @@ void GameShell::update_state(StepInput& s) {
             update_credits(s);
             break;
         case State::Quit:
-            running = false;
+            running_ = false;
             break;
     }
 }
 
 bool GameShell::skip_pressed(const StepInput& s) const {
-    return opt.autopilot || s.esc || s.in.ui.key(VK_SPACE) || s.in.ui.key(VK_RETURN) || s.in.ui.left_pressed;
+    return opt_.autopilot || s.esc || s.in.ui.key(VK_SPACE) || s.in.ui.key(VK_RETURN) || s.in.ui.left_pressed;
 }
 
 void GameShell::update_movie(const StepInput& s) {
     if (skip_pressed(s)) {
-        log_line("Film %s übersprungen", flow.movie().c_str());
-        flow.movie_finished();
-    } else if (!video) {
-        if (movie_failed) flow.movie_finished();  // sonst kommt der Film erst mit den Aufträgen dieses Takts
-    } else if (s.t - video_start >= video->duration()) {
-        flow.movie_finished();  // dekodiert wird erst beim Zeichnen
+        log_line("Film %s übersprungen", flow_.movie().c_str());
+        flow_.movie_finished();
+    } else if (!movie_.video) {
+        if (movie_.failed) flow_.movie_finished();  // sonst kommt der Film erst mit den Aufträgen dieses Takts
+    } else if (s.t - movie_.start >= movie_.video->duration()) {
+        flow_.movie_finished();  // dekodiert wird erst beim Zeichnen
     }
 }
 
 void GameShell::update_main_menu(const StepInput& s) {
-    const ui::MenuAction a = menu.update(s.in.ui);
+    const ui::MenuAction a = menu_.update(s.in.ui);
     if (a.kind == ui::MenuAction::NewGame)
-        flow.new_game();
+        flow_.new_game();
     else if (a.kind == ui::MenuAction::Coop) {
-        flow.open_coop();
-        coop.open_page(ui::CoopPage::Mode::MainMenu, settings);
+        flow_.open_coop();
+        coop_.open_page(ui::CoopPage::Mode::MainMenu, settings_);
     } else if (a.kind == ui::MenuAction::Quit)
-        flow.quit();
+        flow_.quit();
     else if (a.kind == ui::MenuAction::SettingsChanged)
-        settings_changed(menu.settings());
-    const ui::MainMenu::Page p = menu.page();
+        settings_changed(menu_.settings());
+    const ui::MainMenu::Page p = menu_.page();
     if (p == ui::MainMenu::Page::Load) {
-        menu.open(ui::MainMenu::Page::Main);
-        flow.open_load();
+        menu_.open(ui::MainMenu::Page::Main);
+        flow_.open_load();
         open_page(ui::SaveLoadPage::Mode::Load);
-    } else if (flow.state() == State::MainMenu &&
+    } else if (flow_.state() == State::MainMenu &&
                (p == ui::MainMenu::Page::Options || p == ui::MainMenu::Page::Prefs || p == ui::MainMenu::Page::Sound)) {
-        flow.open_options();
-    } else if (flow.state() == State::MainOptions && p == ui::MainMenu::Page::Main) {
-        flow.back();
+        flow_.open_options();
+    } else if (flow_.state() == State::MainOptions && p == ui::MainMenu::Page::Main) {
+        flow_.back();
     }
 }
 
 void GameShell::update_save_page(const StepInput& s) {
-    const ui::SavePageAction a = page.update(s.in.ui, s.typed);
+    const ui::SavePageAction a = page_.update(s.in.ui, s.typed);
     if (a.kind == ui::SavePageAction::Back) {
-        flow.back();
-        if (flow.state() == State::GameMenu) game_menu.open(ui::GameMenu::Mode::Pause, flow.save_allowed());
-        if (flow.state() == State::GameOver) game_menu.open(ui::GameMenu::Mode::GameOver, false);
+        flow_.back();
+        if (flow_.state() == State::GameMenu) game_menu_.open(ui::GameMenu::Mode::Pause, flow_.save_allowed());
+        if (flow_.state() == State::GameOver) game_menu_.open(ui::GameMenu::Mode::GameOver, false);
     } else if (a.kind == ui::SavePageAction::Load) {
-        flow.load(a.slot);
+        flow_.load(a.slot);
     } else if (a.kind == ui::SavePageAction::Delete) {
-        const bool ok = store.remove(a.slot);
+        const bool ok = store_.remove(a.slot);
         log_line("Spielstand %d gelöscht: %s", a.slot + 1, ok ? "ja" : "nein");
-        page.set_slots(slot_views(store, assets.strings()));
-    } else if (a.kind == ui::SavePageAction::Save && game) {
+        page_.set_slots(slot_views(store_, assets_.strings()));
+    } else if (a.kind == ui::SavePageAction::Save && game_) {
         save_game(a.slot, a.name);
     }
 }
 
 void GameShell::save_game(int slot, const std::string& name) {
     try {
-        const SaveGame g = save_to_slot(game->session(), store, slot, name, preview);
+        const SaveGame g = save_to_slot(game_->session(), store_, slot, name, preview_);
         log_line("Spielstand %d gespeichert: \"%s\", %s, Takt %lld, %zu Byte Zustand", slot + 1, name.c_str(),
                  g.info.room.c_str(), (long long)g.info.ticks, g.session.size());
-        flow.saved();
-        if (flow.state() == State::GameMenu) game_menu.open(ui::GameMenu::Mode::Pause, flow.save_allowed());
+        flow_.saved();
+        if (flow_.state() == State::GameMenu) game_menu_.open(ui::GameMenu::Mode::Pause, flow_.save_allowed());
     } catch (const std::exception& e) {
         log_line("Speichern: %s", e.what());
-        page.set_message(failure_message(assets, ui::Own::SaveFailed, e));
+        page_.set_message(failure_message(assets_, ui::Own::SaveFailed, e));
     }
 }
 
 void GameShell::update_playing(StepInput& s) {
-    if (s.esc && !opt.direct && !(game && game->trade_open())) {
+    if (s.esc && !opt_.direct && !(game_ && game_->trade_open())) {
         capture_preview(s.in);
-        flow.escape();
-        const bool guest = coop.is_guest();
-        game_menu.open(ui::GameMenu::Mode::Pause, !guest && flow.save_allowed() && game && can_save(game->session()),
-                       !guest);
+        flow_.escape();
+        const bool guest = coop_.is_guest();
+        game_menu_.open(ui::GameMenu::Mode::Pause,
+                        !guest && flow_.save_allowed() && game_ && can_save(game_->session()), !guest);
     } else if (s.chronicler) {
         chronicler_save(s.in);
     } else if (s.end) {
-        flow.game_completed();
-    } else if (game && !s.menu_on) {
+        flow_.game_completed();
+    } else if (game_ && !s.menu_on) {
         play(s);
     }
 }
 
 void GameShell::play(StepInput& s) {
-    for (const InputEvent& e : pending) {
+    for (const InputEvent& e : pending_) {
         try {
-            apply_input_event(game->session(), e, s.in);
+            apply_input_event(game_->session(), e, s.in);
         } catch (const std::exception& ex) {
             log_line("Eingabefolge: %s", ex.what());
         }
     }
-    pending.clear();
-    game->update(s.in, s.ticks);
-    if (game->take_pointer(s.in.output_w, s.in.ui.mouse_x, s.in.ui.mouse_y)) {
-        if (scripted)
-            player.set_mouse(s.in.ui.mouse_x, s.in.ui.mouse_y);
+    pending_.clear();
+    game_->update(s.in, s.ticks);
+    if (game_->take_pointer(s.in.output_w, s.in.ui.mouse_x, s.in.ui.mouse_y)) {
+        if (scripted_)
+            player_.set_mouse(s.in.ui.mouse_x, s.in.ui.mouse_y);
         else
-            win.set_mouse_in(s.in.output_w, s.in.output_h, s.in.ui.mouse_x, s.in.ui.mouse_y);
+            win_.set_mouse_in(s.in.output_w, s.in.output_h, s.in.ui.mouse_x, s.in.ui.mouse_y);
     }
-    if (game->session().room_changes() != rooms_seen) jump();
-    snapshots.step(game->session());
-    if (coop.is_guest()) return;  // what follows is up to the host
+    if (game_->session().room_changes() != rooms_seen_) jump();
+    snapshots_.step(game_->session());
+    if (coop_.is_guest()) return;  // what follows is up to the host
     // Der Autopilot speichert nicht: die Anforderung verfällt, die Seite hielte den Lauf an.
-    if (game->session().story().take_save_request() && !opt.autopilot) chronicler_save(s.in);
-    if (!story_movies.movie.empty()) {
-        flow.play_game_movie(story_movies.movie);
-        story_movies.movie.clear();
-    } else if (story_movies.ended) {
-        story_movies.ended = false;
-        flow.game_completed();
+    if (game_->session().story().take_save_request() && !opt_.autopilot) chronicler_save(s.in);
+    if (!story_movies_.movie.empty()) {
+        flow_.play_game_movie(story_movies_.movie);
+        story_movies_.movie.clear();
+    } else if (story_movies_.ended) {
+        story_movies_.ended = false;
+        flow_.game_completed();
         return;
     }
     // Tod der Gruppe (CombatSystem, nach der Todesanimation) oder Ereignis "die" im Eingabeskript.
-    if (!opt.direct && (s.die || game->party_dead() || party_defeated(game->session()))) {
-        flow.party_defeated();
-        game_menu.open(ui::GameMenu::Mode::GameOver, false);
+    if (!opt_.direct && (s.die || game_->party_dead() || party_defeated(game_->session()))) {
+        flow_.party_defeated();
+        game_menu_.open(ui::GameMenu::Mode::GameOver, false);
     }
 }
 
 void GameShell::update_game_menu(const StepInput& s) {
-    switch (game_menu.update(s.in.ui).kind) {
+    switch (game_menu_.update(s.in.ui).kind) {
         case ui::GameMenuAction::Resume:
-            flow.resume();
+            flow_.resume();
             break;
         case ui::GameMenuAction::Save:
-            flow.open_save();
+            flow_.open_save();
             open_page(ui::SaveLoadPage::Mode::Save);
             break;
         case ui::GameMenuAction::Load:
-            flow.open_load();
+            flow_.open_load();
             open_page(ui::SaveLoadPage::Mode::Load);
             break;
         case ui::GameMenuAction::Coop:
-            flow.open_coop();
-            coop.open_page(ui::CoopPage::Mode::ClosedGame, settings);
+            flow_.open_coop();
+            coop_.open_page(ui::CoopPage::Mode::ClosedGame, settings_);
             break;
         case ui::GameMenuAction::Options:
-            flow.open_options();
-            options.set_settings(to_menu(settings));
-            options.open(ui::MainMenu::Page::Options);
+            flow_.open_options();
+            options_.set_settings(to_menu(settings_));
+            options_.open(ui::MainMenu::Page::Options);
             break;
         case ui::GameMenuAction::MainMenu:
-            flow.main_menu();
+            flow_.main_menu();
             break;
         case ui::GameMenuAction::Quit:
-            flow.quit();
+            flow_.quit();
             break;
         case ui::GameMenuAction::None:
             break;
@@ -1173,28 +1179,28 @@ void GameShell::update_game_menu(const StepInput& s) {
 }
 
 void GameShell::update_game_options(const StepInput& s) {
-    const ui::MenuAction a = options.update(s.in.ui);
-    if (a.kind == ui::MenuAction::SettingsChanged) settings_changed(options.settings());
-    if (options.page() == ui::MainMenu::Page::Main) {
-        flow.back();
-        game_menu.open(ui::GameMenu::Mode::Pause, flow.save_allowed());
+    const ui::MenuAction a = options_.update(s.in.ui);
+    if (a.kind == ui::MenuAction::SettingsChanged) settings_changed(options_.settings());
+    if (options_.page() == ui::MainMenu::Page::Main) {
+        flow_.back();
+        game_menu_.open(ui::GameMenu::Mode::Pause, flow_.save_allowed());
     }
 }
 
 void GameShell::update_coop_page(const StepInput& s) {
-    const Settings before = settings;
-    const CoopShell::Next next = coop.update_page(s.in.ui, s.typed, settings, game.get());
-    if (!(settings == before)) persist_settings();
+    const Settings before = settings_;
+    const CoopShell::Next next = coop_.update_page(s.in.ui, s.typed, settings_, game_.get());
+    if (!(settings_ == before)) persist_settings();
     if (next == CoopShell::Next::Back) {
-        flow.back();
-        if (flow.state() == State::GameMenu) game_menu.open(ui::GameMenu::Mode::Pause, flow.save_allowed());
+        flow_.back();
+        if (flow_.state() == State::GameMenu) game_menu_.open(ui::GameMenu::Mode::Pause, flow_.save_allowed());
     } else if (next == CoopShell::Next::NewGame) {
-        flow.new_game();
+        flow_.new_game();
     } else if (next == CoopShell::Next::SavedGame) {
-        flow.open_load();
+        flow_.open_load();
         open_page(ui::SaveLoadPage::Mode::Load);
-    } else if (coop.may_enter()) {
-        flow.join_game();
+    } else if (coop_.may_enter()) {
+        flow_.join_game();
     }
 }
 
@@ -1202,10 +1208,10 @@ void GameShell::update_credits(const StepInput& s) {
     // Abbrechen ist eigene Zugabe wie bei den Filmen, die Exe liest hier keine Eingabe.
     if (skip_pressed(s)) {
         log_line("Abspann übersprungen");
-        flow.credits_finished();
-    } else if (credits && !s.menu_on) {
-        for (int i = 0; i < s.ticks; ++i) credits->tick();
-        if (credits->done()) flow.credits_finished();
+        flow_.credits_finished();
+    } else if (credits_ && !s.menu_on) {
+        for (int i = 0; i < s.ticks; ++i) credits_->tick();
+        if (credits_->done()) flow_.credits_finished();
     }
 }
 
@@ -1213,55 +1219,56 @@ void GameShell::save_shots(const StepInput& s) {
     if (!s.shots.empty()) render(s.in);
     for (const std::string& f : s.shots) {
         save_shot(f);
-        log_line("Bild gespeichert: %s (%s, Takt %llu%s%s)", f.c_str(), state_name(flow.state()),
-                 (unsigned long long)clock.tick(), game ? ", " : "",
-                 game && game->session().has_room() ? game->session().room().name.c_str() : "");
+        log_line("Bild gespeichert: %s (%s, Takt %llu%s%s)", f.c_str(), state_name(flow_.state()),
+                 (unsigned long long)clock_.tick(), game_ ? ", " : "",
+                 game_ && game_->session().has_room() ? game_->session().room().name.c_str() : "");
     }
 }
 
 // Bild des Zustands nach `shown` (mit Helligkeit).
 void GameShell::render(const InputFrame& in) {
-    const State ds = flow.state();
+    const State ds = flow_.state();
     const int width = view_width();
     const int factor = sharp_factor();
-    if (screen.width() != width * factor || screen.height() != kOutH * factor)
-        screen = Surface(width * factor, kOutH * factor), shown = Surface(width * factor, kOutH * factor);
+    if (screen_.width() != width * factor || screen_.height() != kOutH * factor)
+        screen_ = Surface(width * factor, kOutH * factor), shown_ = Surface(width * factor, kOutH * factor);
     const bool menu_cursor = draw_state(ds, in, factor);
-    imenu.draw(screen, assets);
-    if (menu_cursor || imenu.is_open()) {  // der Zeiger des Spiels bleibt auch über dem Menü (es bedient die Maus)
-        cursor.set_kind(ui::MouseCursor::Arrow);
-        cursor.update(in.ui.time);
-        cursor.draw(screen, assets.palette(), in.ui.mouse_x, in.ui.mouse_y);
+    imenu_.draw(screen_, assets_);
+    if (menu_cursor || imenu_.is_open()) {  // der Zeiger des Spiels bleibt auch über dem Menü (es bedient die Maus)
+        cursor_.set_kind(ui::MouseCursor::Arrow);
+        cursor_.update(in.ui.time);
+        cursor_.draw(screen_, assets_.palette(), in.ui.mouse_x, in.ui.mouse_y);
     }
     // Der Abspann setzt die Palettenstufe der Exe auf 5 (0x49b0b0), vermutet: Helligkeit in der Mitte.
-    apply_brightness(screen, shown, lut, settings.brightness == 50 || ds == State::Credits);
+    apply_brightness(screen_, shown_, lut_, settings_.brightness == 50 || ds == State::Credits);
 }
 
 // Draws state `ds` to `screen`; true if the menu pointer belongs on top.
 bool GameShell::draw_state(State ds, const InputFrame& in, int factor) {
     switch (ds) {
         case State::Movie:
-            screen.clear(0);
+            screen_.clear(0);
             // broken further in: skipped like one that does not open
-            if (video && !video->show(in.ui.time - video_start, screen)) video.reset(), movie_failed = true;
+            if (movie_.video && !movie_.video->show(in.ui.time - movie_.start, screen_))
+                movie_.video.reset(), movie_.failed = true;
             return false;
         case State::MainMenu:
         case State::MainOptions:
-            menu.draw(screen);
+            menu_.draw(screen_);
             return true;
         case State::MainLoad:
             draw_title();
-            page.draw(screen);
+            page_.draw(screen_);
             return true;
         case State::MainCoop:
             draw_title();
-            coop.draw_page(screen);
+            coop_.draw_page(screen_);
             return true;
         case State::Playing:
-            if (game && factor > 1)
-                game->draw_sharp(screen, factor, in);
-            else if (game)
-                game->draw(screen, in, !imenu.is_open());
+            if (game_ && factor > 1)
+                game_->draw_sharp(screen_, factor, in);
+            else if (game_)
+                game_->draw(screen_, in, !imenu_.is_open());
             return false;
         case State::GameMenu:
         case State::GameOver:
@@ -1272,7 +1279,7 @@ bool GameShell::draw_state(State ds, const InputFrame& in, int factor) {
             draw_over_game(ds, in);
             return true;
         case State::Credits:
-            if (credits) credits->draw(screen);
+            if (credits_) credits_->draw(screen_);
             return false;
         case State::Quit:
             break;
@@ -1282,58 +1289,59 @@ bool GameShell::draw_state(State ds, const InputFrame& in, int factor) {
 
 // Nur das Titelbild, ohne die Einträge des Hauptmenüs.
 void GameShell::draw_title() {
-    screen.clear(0);
-    screen.blit(title.image, title.palette, (kOutW - title.image.width) / 2, (kOutH - title.image.height) / 2);
+    screen_.clear(0);
+    screen_.blit(title_.image, title_.palette, (kOutW - title_.image.width) / 2, (kOutH - title_.image.height) / 2);
 }
 
 void GameShell::draw_over_game(State ds, const InputFrame& in) {
-    if (game)
-        game->draw(screen, in, false);
+    if (game_)
+        game_->draw(screen_, in, false);
     else
-        screen.clear(0);
+        screen_.clear(0);
     if (ds == State::GameMenu || ds == State::GameOver)
-        game_menu.draw(screen);
+        game_menu_.draw(screen_);
     else if (ds == State::GameOptions)
-        options.draw(screen);
+        options_.draw(screen_);
     else if (ds == State::GameCoop)
-        coop.draw_page(screen);
+        coop_.draw_page(screen_);
     else
-        page.draw(screen);
+        page_.draw(screen_);
 }
 
 void GameShell::show_frame(const InputFrame& last_in, double wall) {
-    if (!opt.headless) {
+    if (!opt_.headless) {
         render(last_in);
-        perf.frame();
-        win.present(shown);
-        if (!output_logged) output_logged = true, log_line("Ausgabe: %s", win.output_info().c_str());
+        perf_.frame();
+        win_.present(shown_);
+        if (!output_logged_) output_logged_ = true, log_line("Ausgabe: %s", win_.output_info().c_str());
     }
-    if (!shot_done && wall >= opt.shot_at) {
-        if (opt.headless) render(last_in);
-        save_shot(opt.shot);
-        log_line("Bild gespeichert: %s", opt.shot.c_str());
-        shot_done = true;
+    if (!shot_done_ && wall >= opt_.shot_at) {
+        if (opt_.headless) render(last_in);
+        save_shot(opt_.shot);
+        log_line("Bild gespeichert: %s", opt_.shot.c_str());
+        shot_done_ = true;
     }
 }
 
 void GameShell::wait_for_next_frame() {
-    if (opt.headless) return;  // so schnell die CPU kann
-    if (!fixed) {
+    if (opt_.headless) return;  // so schnell die CPU kann
+    if (!fixed_) {
         sleep_ms(5);
         return;
     }
-    const double ahead = clock.seconds() / opt.speed - wall_now();
+    const double ahead = clock_.seconds() / opt_.speed - wall_now();
     if (ahead > 0) sleep_ms(uint32_t(ahead * 1000.0));
 }
 
 void GameShell::finish() {
-    if (!opt.snapshot.empty() && opt.snapshot_tick < 0) snapshots.request(opt.snapshot);  // am Ende des Laufs
-    if (game) snapshots.step(game->session());
-    if (snapshots.waiting())
+    if (!opt_.snapshot.empty() && opt_.snapshot_tick < 0) snapshots_.request(opt_.snapshot);  // am Ende des Laufs
+    if (game_) snapshots_.step(game_->session());
+    if (snapshots_.waiting())
         log_line("Schnappschuss nicht geschrieben: seit der Anforderung konnte nicht gespeichert werden");
-    log_line("%.1f s Spielzeit in %.2f s (%llu Takte)", clock.seconds(), wall_now(), (unsigned long long)clock.tick());
+    log_line("%.1f s Spielzeit in %.2f s (%llu Takte)", clock_.seconds(), wall_now(),
+             (unsigned long long)clock_.tick());
     end_game();
-    log_line("Ablauf beendet in %s", state_name(flow.state()));
+    log_line("Ablauf beendet in %s", state_name(flow_.state()));
 }
 
 }  // namespace
