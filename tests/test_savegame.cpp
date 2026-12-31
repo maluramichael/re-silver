@@ -19,6 +19,7 @@
 #include "game/settings.h"
 #include "game/story.h"
 #include "old_state.h"
+#include "re/inflate.h"
 #include "script/vm.h"
 #include "ui/main_menu.h"
 
@@ -239,7 +240,7 @@ SILVER_TEST(savegame_file_format) {
     throws(bad, "ein Bit gekippt");
     bad = f;
     bad[4] = 2;  // Version 2, Prüfsumme neu
-    const uint32_t c = crc32({bad.data(), bad.size() - 4});
+    const uint32_t c = re::crc32(bad.data(), bad.size() - 4);
     std::memcpy(bad.data() + bad.size() - 4, &c, 4);
     throws(bad, "neuere Formatversion");
     throws(std::vector<uint8_t>(f.begin(), f.begin() + 10), "zu kurz");
@@ -249,7 +250,7 @@ SILVER_TEST(savegame_file_format) {
     const uint8_t extra[] = {'X', 'T', 'R', 'A', 3, 0, 0, 0, 9, 9, 9};
     ext.insert(ext.end(), extra, extra + sizeof(extra));
     ext[8] = 5;
-    const uint32_t c2 = crc32({ext.data(), ext.size()});
+    const uint32_t c2 = re::crc32(ext.data(), ext.size());
     const uint8_t* cp = reinterpret_cast<const uint8_t*>(&c2);
     ext.insert(ext.end(), cp, cp + 4);
     bool ok = true;
@@ -259,7 +260,7 @@ SILVER_TEST(savegame_file_format) {
         ok = false;
     }
     check(ok, "unbekannter Abschnitt wird übergangen");
-    check(crc32({reinterpret_cast<const uint8_t*>("123456789"), 9}) == 0xcbf43926u, "CRC-32 Prüfwert 0xCBF43926");
+    check(re::crc32("123456789", 9) == 0xcbf43926u, "CRC-32 Prüfwert 0xCBF43926");
 }
 
 SILVER_TEST(savegame_preview) {

@@ -24,6 +24,7 @@
 #include "core/file.h"
 #include "game/game_api_impl.h"
 #include "game/game_session.h"
+#include "re/inflate.h"
 #include "script/vm.h"
 
 namespace silver::game {
@@ -645,23 +646,6 @@ SavePreview make_preview(const uint32_t* pixels, int width, int height, int w, i
     return p;
 }
 
-// CRC-32 nach dem verbreiteten Verfahren (Polynom 0xEDB88320 gespiegelt, Start und Ende mit ~0), Tabelle zur Laufzeit.
-uint32_t crc32(ByteView data, uint32_t crc) {
-    static uint32_t table[256];
-    static bool ready = false;
-    if (!ready) {
-        for (uint32_t i = 0; i < 256; ++i) {
-            uint32_t c = i;
-            for (int k = 0; k < 8; ++k) c = (c & 1) ? 0xedb88320u ^ (c >> 1) : c >> 1;
-            table[i] = c;
-        }
-        ready = true;
-    }
-    crc = ~crc;
-    for (size_t i = 0; i < data.size; ++i) crc = table[(crc ^ data.data[i]) & 0xff] ^ (crc >> 8);
-    return ~crc;
-}
-
 std::vector<uint8_t> encode_save(const SaveGame& g) {
     StateWriter w;
     w.raw(tag("RSAV"));
@@ -692,7 +676,7 @@ std::vector<uint8_t> encode_save(const SaveGame& g) {
     for (const SaveItem& it : g.items)
         items.i32(it.owner), items.i32(it.type), items.i32(it.count), items.i32(it.charge), items.u32(it.flags);
     section("ITEM", items.bytes());
-    w.u32(crc32({w.bytes().data(), w.bytes().size()}));
+    w.u32(re::crc32(w.bytes().data(), w.bytes().size()));
     return w.bytes();
 }
 
@@ -700,7 +684,7 @@ SaveGame decode_save(ByteView file, bool info_only) {
     if (file.size < 16) throw std::runtime_error("Spielstand: Datei zu kurz");
     if (file.read<uint32_t>(0) != tag("RSAV")) throw std::runtime_error("Spielstand: keine Spielstandsdatei (Kennung)");
     const uint32_t stored = file.read<uint32_t>(file.size - 4);
-    if (crc32(file.sub(0, file.size - 4)) != stored)
+    if (re::crc32(file.data, file.size - 4) != stored)
         throw std::runtime_error("Spielstand: Prüfsumme falsch (Datei beschädigt)");
     StateReader r = StateReader(file.sub(0, file.size - 4));
     r.u32();

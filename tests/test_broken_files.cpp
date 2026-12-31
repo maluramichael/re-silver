@@ -31,6 +31,7 @@
 #include "core/rnc.h"
 #include "game/game_session.h"
 #include "game/savegame.h"
+#include "re/inflate.h"
 #include "script/game_vars.h"
 #include "script/null_api.h"
 #include "script/vm.h"
@@ -296,7 +297,7 @@ void repair_script(Bytes& b) {
 
 void repair_save(Bytes& b) {
     if (b.size() < 4) return;
-    const uint32_t crc = game::crc32(view(b).sub(0, b.size() - 4));
+    const uint32_t crc = re::crc32(b.data(), b.size() - 4);
     std::memcpy(b.data() + b.size() - 4, &crc, sizeof(crc));
 }
 

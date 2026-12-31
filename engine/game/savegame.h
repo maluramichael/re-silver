@@ -109,8 +109,6 @@ std::vector<uint8_t> encode_save(const SaveGame& g);
 // nicht übernehmen (Liste der Spielstände).
 SaveGame decode_save(ByteView file, bool info_only = false);
 
-uint32_t crc32(ByteView data, uint32_t crc = 0);
-
 // Eine Spielstandsdatei an beliebigem Ort (Plätze von SaveStore, Schnappschüsse game/snapshots.h). Schreiben legt den
 // Ordner an (eine Ebene), schreibt erst eine Zwischendatei und ersetzt dann: ein Absturz zerstört den alten Stand
 // nicht. Lesen wirft wie decode_save.
