@@ -36,6 +36,96 @@ uint32_t tag(const char (&t)[5]) {
            uint32_t(uint8_t(t[3])) << 24;
 }
 
+Actor read_actor(StateReader& r, uint32_t version) {
+    Actor a;
+    a.handle = r.i32(), a.handle_id = r.i32();
+    a.id = r.str();
+    a.hero = r.b(), a.enemy = r.b(), a.gone = r.b();
+    a.stand_anim = r.str(), a.stand_frames = r.u32();
+    a.anim = r.str(), a.anim_frames = r.u32();
+    a.frame = r.f32();
+    a.one_shot = r.b();
+    a.position = r.vec();
+    a.yaw = r.f32();
+    a.path.resize(r.count(12));
+    for (Vec3& p : a.path) p = r.vec();
+    a.path_index = r.u32();
+    a.fly = r.b(), a.running = r.b();
+    a.state = ActorState(r.u8());
+    a.pending_exit = r.i32(), a.follow = r.i32();
+    a.waypoints.resize(r.count(4));
+    for (int& p : a.waypoints) p = r.i32();
+    a.waypoint_index = r.u32();
+    a.move_dir = r.vec(), a.move_dir_active = r.b();
+    if (version >= 26) a.face_point = r.vec(), a.face_active = r.b();
+    a.hp = r.i32(), a.hp_max = r.i32(), a.mp = r.i32(), a.mp_max = r.i32();
+    if (version >= 4) a.time_scale = r.f32();
+    if (version >= 5) {
+        a.shield = r.i32(), a.shield_max = r.i32();
+        a.hold = r.b(), a.dead = r.b();
+        a.engaged = r.i32();
+    }
+    if (version >= 22) a.pending_unlock = r.i32();
+    if (version >= 24) a.player = r.i32();
+    return a;
+}
+
+RoomAnim read_room_anim(StateReader& r, uint32_t version, int64_t tick) {
+    RoomAnim a;
+    a.handle = r.i32(), a.name = r.str(), a.path = r.str();
+    a.x = r.i32(), a.y = r.i32(), a.loop = r.b();
+    a.start_tick = r.i64(), a.frames = r.i32(), a.frame_ms = r.f64();
+    if (version >= 6) a.flag_ptr = r.i32(), a.paused = r.b();
+    if (version >= 14) a.drawn_tick = r.i64();  // älter: 0, also Reihenfolge der Liste wie bisher
+    // Vor 21 stand bei einer wartenden Animation der Takt des Anlegens: sie wartete immer auf dem ersten Bild.
+    if (version < 21 && a.paused) a.start_tick = tick;
+    return a;
+}
+
+std::map<std::pair<std::string, int32_t>, std::array<int32_t, 3>> read_room_memory(StateReader& r, uint32_t version) {
+    std::map<std::pair<std::string, int32_t>, std::array<int32_t, 3>> memory;
+    for (size_t n = r.count(20); n > 0; --n) {
+        std::string k = r.str();
+        const int32_t id = r.i32();
+        std::array<int32_t, 3>& m = memory[std::make_pair(k, id)];
+        if (version >= 6) {
+            for (int32_t& v : m) v = r.i32();
+        } else {
+            // bis Version 5 als Lage (float) gespeichert, die Werte sind ganzzahlig
+            const Vec3 p = r.vec();
+            m = {int32_t(std::lround(p.x)), int32_t(std::lround(p.y)), int32_t(std::lround(p.z))};
+        }
+    }
+    return memory;
+}
+
+CharScripts::Entry read_script_entry(StateReader& r, uint32_t version) {
+    CharScripts::Entry e;
+    e.actor = r.i32(), e.head = r.i32();
+    if (version >= 15) {
+        e.base = r.i32(), e.pc = r.i32(), e.state = r.i32(), e.count = r.i32();
+        e.index = r.i32(), e.rounds = r.i32(), e.partner = r.i32();
+        e.goal.x = r.f32(), e.goal.y = r.f32(), e.goal.z = r.f32();
+    } else {
+        e.base = e.head, e.pc = r.i32(), e.count = r.i32();
+        const bool polling = r.b(), halted = r.b();
+        e.state = polling || halted ? 2 : 1;
+    }
+    e.bad = r.b();
+    return e;
+}
+
+std::vector<HeroTeleport> read_teleports(StateReader& r) {
+    std::vector<HeroTeleport> teleports;
+    for (size_t n = r.count(24); n > 0; --n) {
+        HeroTeleport t;
+        t.pad = r.vec(), t.radius = r.f32(), t.next = r.u32();
+        for (size_t m = r.count(12); m > 0; --m) t.targets.push_back(r.vec());
+        teleports.push_back(std::move(t));
+    }
+    return teleports;
+}
+
 }  // namespace
 
 bool SaveAccess::can_save(const GameSession& s) {
@@ -289,65 +379,16 @@ void SaveAccess::load(GameSession& s, ByteView state, Purpose purpose) {
 
     std::map<int32_t, Actor> actors;
     for (size_t n = r.count(40); n > 0; --n) {
-        Actor a;
-        a.handle = r.i32(), a.handle_id = r.i32();
-        a.id = r.str();
-        a.hero = r.b(), a.enemy = r.b(), a.gone = r.b();
-        a.stand_anim = r.str(), a.stand_frames = r.u32();
-        a.anim = r.str(), a.anim_frames = r.u32();
-        a.frame = r.f32();
-        a.one_shot = r.b();
-        a.position = r.vec();
-        a.yaw = r.f32();
-        a.path.resize(r.count(12));
-        for (Vec3& p : a.path) p = r.vec();
-        a.path_index = r.u32();
-        a.fly = r.b(), a.running = r.b();
-        a.state = ActorState(r.u8());
-        a.pending_exit = r.i32(), a.follow = r.i32();
-        a.waypoints.resize(r.count(4));
-        for (int& p : a.waypoints) p = r.i32();
-        a.waypoint_index = r.u32();
-        a.move_dir = r.vec(), a.move_dir_active = r.b();
-        if (version >= 26) a.face_point = r.vec(), a.face_active = r.b();
-        a.hp = r.i32(), a.hp_max = r.i32(), a.mp = r.i32(), a.mp_max = r.i32();
-        if (version >= 4) a.time_scale = r.f32();
-        if (version >= 5) {
-            a.shield = r.i32(), a.shield_max = r.i32();
-            a.hold = r.b(), a.dead = r.b();
-            a.engaged = r.i32();
-        }
-        if (version >= 22) a.pending_unlock = r.i32();
-        if (version >= 24) a.player = r.i32();
+        const Actor a = read_actor(r, version);
         if (actors.count(a.handle)) throw std::runtime_error("Spielstand: Figur doppelt");
         actors[a.handle] = a;
     }
 
     std::vector<RoomAnim> anims(r.count(20));
-    for (RoomAnim& a : anims) {
-        a.handle = r.i32(), a.name = r.str(), a.path = r.str();
-        a.x = r.i32(), a.y = r.i32(), a.loop = r.b();
-        a.start_tick = r.i64(), a.frames = r.i32(), a.frame_ms = r.f64();
-        if (version >= 6) a.flag_ptr = r.i32(), a.paused = r.b();
-        if (version >= 14) a.drawn_tick = r.i64();  // älter: 0, also Reihenfolge der Liste wie bisher
-        // Vor 21 stand bei einer wartenden Animation der Takt des Anlegens: sie wartete immer auf dem ersten Bild.
-        if (version < 21 && a.paused) a.start_tick = tick;
-    }
+    for (RoomAnim& a : anims) a = read_room_anim(r, version, tick);
     std::vector<Vec3> waypoints(r.count(12));
     for (Vec3& p : waypoints) p = r.vec();
-    std::map<std::pair<std::string, int32_t>, std::array<int32_t, 3>> memory;
-    for (size_t n = r.count(20); n > 0; --n) {
-        std::string k = r.str();
-        const int32_t id = r.i32();
-        std::array<int32_t, 3>& m = memory[std::make_pair(k, id)];
-        if (version >= 6) {
-            for (int32_t& v : m) v = r.i32();
-        } else {
-            // bis Version 5 als Lage (float) gespeichert, die Werte sind ganzzahlig
-            const Vec3 p = r.vec();
-            m = {int32_t(std::lround(p.x)), int32_t(std::lround(p.y)), int32_t(std::lround(p.z))};
-        }
-    }
+    std::map<std::pair<std::string, int32_t>, std::array<int32_t, 3>> memory = read_room_memory(r, version);
     std::map<int32_t, GameSession::LoopSound> loops;
     for (size_t n = r.count(25); n > 0; --n) {
         const int32_t h = r.i32();
@@ -448,21 +489,7 @@ void SaveAccess::load(GameSession& s, ByteView state, Purpose purpose) {
     std::vector<CharScripts::Entry> lists;
     if (version >= 7) {
         const size_t n = r.count(16);
-        for (size_t i = 0; i < n; ++i) {
-            CharScripts::Entry e;
-            e.actor = r.i32(), e.head = r.i32();
-            if (version >= 15) {
-                e.base = r.i32(), e.pc = r.i32(), e.state = r.i32(), e.count = r.i32();
-                e.index = r.i32(), e.rounds = r.i32(), e.partner = r.i32();
-                e.goal.x = r.f32(), e.goal.y = r.f32(), e.goal.z = r.f32();
-            } else {
-                e.base = e.head, e.pc = r.i32(), e.count = r.i32();
-                const bool polling = r.b(), halted = r.b();
-                e.state = polling || halted ? 2 : 1;
-            }
-            e.bad = r.b();
-            lists.push_back(e);
-        }
+        for (size_t i = 0; i < n; ++i) lists.push_back(read_script_entry(r, version));
     }
     ByteView gens_state;
     if (version >= 8) {
@@ -492,14 +519,7 @@ void SaveAccess::load(GameSession& s, ByteView state, Purpose purpose) {
     int64_t local_timer = 0;
     if (version >= 17) local_timer = r.i64();
     std::vector<HeroTeleport> teleports;
-    if (version >= 18) {
-        for (size_t n = r.count(24); n > 0; --n) {
-            HeroTeleport t;
-            t.pad = r.vec(), t.radius = r.f32(), t.next = r.u32();
-            for (size_t m = r.count(12); m > 0; --m) t.targets.push_back(r.vec());
-            teleports.push_back(std::move(t));
-        }
-    }
+    if (version >= 18) teleports = read_teleports(r);
     DoorWatch doors;
     if (version >= 19) doors.frames = r.i32(), doors.index = r.i32(), doors.unreachable = r.i32(), doors.open = r.b();
     if (r.remaining() != 0) throw std::runtime_error("Spielstand: Daten hinter dem Zustand");
