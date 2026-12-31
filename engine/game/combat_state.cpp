@@ -18,6 +18,76 @@ namespace {
 // läuft
 constexpr uint32_t kCombatStateVersion = 23;  // 7: Fighter::behaviour, 8: Geschosse, Schussziel, 9: Sprünge
 
+// `demon_stays`: states 4 and 5 knew of the fire demon only "stays at its place".
+Fighter read_fighter(StateReader& in, uint32_t version, bool& demon_stays) {
+    Fighter f;
+    f.handle = in.i32();
+    f.enemy_type = in.i32();
+    f.prefix = char(in.u8());
+    f.ai_level = in.i32();
+    f.type = in.i32();
+    f.ai = in.b(), f.alarmed = in.b();
+    f.forced = in.i32(), f.target = in.i32();
+    f.weapon = in.i32(), f.shield = in.i32(), f.ranged = in.i32();
+    f.hp_seen = in.i32();
+    const uint8_t phase = in.u8();
+    if (phase > uint8_t(Phase::Parry)) throw std::runtime_error("Kampf im Spielstand: unbekannte Phase");
+    f.phase = Phase(phase);
+    f.phase_start = in.i64();
+    f.phase_frames = in.i32();
+    f.code = in.i32();
+    f.kind = rules::AttackKind(in.u8());
+    f.hit_frame = in.i32();
+    f.hit_done = in.b();
+    f.reach = in.f32(), f.arc_min = in.f32(), f.arc_max = in.f32();
+    f.victim = in.i32();
+    f.shield_until = in.i64();
+    f.next_think = in.i64(), f.cooldown_until = in.i64(), f.repath_at = in.i64(), f.retreat_until = in.i64();
+    f.dead_at = in.i64();
+    f.pending_action = in.i32(), f.pending_target = in.i32();
+    f.pending_until = in.i64();
+    f.hits_taken = in.i32(), f.hits_dealt = in.i32();
+    if (version >= 2) f.second_life = in.b();
+    if (version >= 3) f.halted = in.b();
+    demon_stays = (version == 4 || version == 5) && in.b();
+    if (version >= 5) f.list_off = in.b();
+    if (version >= 7) f.behaviour = in.i32();
+    return f;
+}
+
+Shot read_shot(StateReader& in) {
+    Shot s;
+    s.handle = in.i32(), s.shooter = in.i32(), s.forced = in.i32(), s.item = in.i32(), s.foe = in.b();
+    s.stats.level = in.i32(), s.stats.strength = in.i32(), s.stats.ranged = in.i32(), s.stats.wisdom = in.i32();
+    s.start = in.i64();
+    s.pos.x = in.f32(), s.pos.y = in.f32(), s.pos.z = in.f32();
+    s.vel.x = in.f32(), s.vel.y = in.f32(), s.vel.z = in.f32();
+    return s;
+}
+
+void read_jump(StateReader& in, Fighter& f) {
+    f.tele_list = in.i32(), f.tele_state = in.i32(), f.tele_wait = in.i32();
+    f.tele_since = in.i64();
+    f.tele_to.x = in.f32(), f.tele_to.y = in.f32(), f.tele_to.z = in.f32();
+    f.tele_points.resize(in.count(12));
+    for (Vec3& p : f.tele_points) p.x = in.f32(), p.y = in.f32(), p.z = in.f32();
+}
+
+void read_parry(StateReader& in, uint32_t version, Fighter& f) {
+    f.contact_frame = in.i32(), f.parry_at = in.i64(), f.step_slot = in.i32(), f.evading = in.b();
+    f.rolled.resize(in.count(4));
+    for (int32_t& h : f.rolled) h = in.i32();
+    if (version >= 20) f.asked = in.b(), f.guard = in.b();
+}
+
+void read_circling(StateReader& in, Circling& c) {
+    const uint8_t state = in.u8();
+    if (state > Circling::Step) throw std::runtime_error("Kampf im Spielstand: unknown state on the ring");
+    c.state = Circling::State(state);
+    c.since = in.i64(), c.check_at = in.i64(), c.push_wait = in.i32(), c.limit = in.i32();
+    c.limit_until = in.i64();
+}
+
 }  // namespace
 
 void CombatSystem::write_state(std::vector<uint8_t>& out) const {
@@ -182,43 +252,13 @@ void CombatSystem::read_state(ByteView view, bool apply) {
     DemonRun d;
     int32_t sweep = 0, sweep_wait = 0;
     for (size_t n = in.count(100); n > 0; --n) {
-        Fighter f;
-        f.handle = in.i32();
-        f.enemy_type = in.i32();
-        f.prefix = char(in.u8());
-        f.ai_level = in.i32();
-        f.type = in.i32();
-        f.ai = in.b(), f.alarmed = in.b();
-        f.forced = in.i32(), f.target = in.i32();
-        f.weapon = in.i32(), f.shield = in.i32(), f.ranged = in.i32();
-        f.hp_seen = in.i32();
-        const uint8_t phase = in.u8();
-        if (phase > uint8_t(Phase::Parry)) throw std::runtime_error("Kampf im Spielstand: unbekannte Phase");
-        f.phase = Phase(phase);
-        f.phase_start = in.i64();
-        f.phase_frames = in.i32();
-        f.code = in.i32();
-        f.kind = rules::AttackKind(in.u8());
-        f.hit_frame = in.i32();
-        f.hit_done = in.b();
-        f.reach = in.f32(), f.arc_min = in.f32(), f.arc_max = in.f32();
-        f.victim = in.i32();
-        f.shield_until = in.i64();
-        f.next_think = in.i64(), f.cooldown_until = in.i64(), f.repath_at = in.i64(), f.retreat_until = in.i64();
-        f.dead_at = in.i64();
-        f.pending_action = in.i32(), f.pending_target = in.i32();
-        f.pending_until = in.i64();
-        f.hits_taken = in.i32(), f.hits_dealt = in.i32();
-        if (version >= 2) f.second_life = in.b();
-        if (version >= 3) f.halted = in.b();
-        // Stände 4 und 5 kannten vom Dämon nur "bleibt an seinem Platz": als aufgetaucht weiter.
-        if ((version == 4 || version == 5) && in.b()) {
+        bool demon_stays = false;
+        const Fighter f = read_fighter(in, version, demon_stays);
+        if (demon_stays) {  // als aufgetaucht weiter
             d.handle = f.handle;
             d.state = 3;
             d.hits = f.hits_taken;
         }
-        if (version >= 5) f.list_off = in.b();
-        if (version >= 7) f.behaviour = in.i32();
         if (fighters.count(f.handle)) throw std::runtime_error("Kampf im Spielstand: Kämpfer doppelt");
         fighters[f.handle] = f;
     }
@@ -242,24 +282,13 @@ void CombatSystem::read_state(ByteView view, bool apply) {
         }
         next_shot = in.i32();
         shots.resize(in.count(65));
-        for (Shot& s : shots) {
-            s.handle = in.i32(), s.shooter = in.i32(), s.forced = in.i32(), s.item = in.i32(), s.foe = in.b();
-            s.stats.level = in.i32(), s.stats.strength = in.i32(), s.stats.ranged = in.i32(), s.stats.wisdom = in.i32();
-            s.start = in.i64();
-            s.pos.x = in.f32(), s.pos.y = in.f32(), s.pos.z = in.f32();
-            s.vel.x = in.f32(), s.vel.y = in.f32(), s.vel.z = in.f32();
-        }
+        for (Shot& s : shots) s = read_shot(in);
     }
     if (version >= 9) {
         for (size_t n = in.count(40); n > 0; --n) {
             const auto it = fighters.find(in.i32());
             if (it == fighters.end()) throw std::runtime_error("Kampf im Spielstand: Sprung ohne Kämpfer");
-            Fighter& f = it->second;
-            f.tele_list = in.i32(), f.tele_state = in.i32(), f.tele_wait = in.i32();
-            f.tele_since = in.i64();
-            f.tele_to.x = in.f32(), f.tele_to.y = in.f32(), f.tele_to.z = in.f32();
-            f.tele_points.resize(in.count(12));
-            for (Vec3& p : f.tele_points) p.x = in.f32(), p.y = in.f32(), p.z = in.f32();
+            read_jump(in, it->second);
         }
     }
     RendRun r;
@@ -356,11 +385,7 @@ void CombatSystem::read_state(ByteView view, bool apply) {
         for (size_t n = in.count(25); n > 0; --n) {
             const auto it = fighters.find(in.i32());
             if (it == fighters.end()) throw std::runtime_error("Kampf im Spielstand: Parade ohne Kämpfer");
-            Fighter& f = it->second;
-            f.contact_frame = in.i32(), f.parry_at = in.i64(), f.step_slot = in.i32(), f.evading = in.b();
-            f.rolled.resize(in.count(4));
-            for (int32_t& h : f.rolled) h = in.i32();
-            if (version >= 20) f.asked = in.b(), f.guard = in.b();
+            read_parry(in, version, it->second);
         }
     }
     if (version >= 21) {
@@ -381,14 +406,7 @@ void CombatSystem::read_state(ByteView view, bool apply) {
         }
     }
     if (version >= 23) {
-        for (auto& kv : fighters) {
-            Circling& c = kv.second.circling;
-            const uint8_t state = in.u8();
-            if (state > Circling::Step) throw std::runtime_error("Kampf im Spielstand: unknown state on the ring");
-            c.state = Circling::State(state);
-            c.since = in.i64(), c.check_at = in.i64(), c.push_wait = in.i32(), c.limit = in.i32();
-            c.limit_until = in.i64();
-        }
+        for (auto& kv : fighters) read_circling(in, kv.second.circling);
     }
     if (in.remaining() != 0) throw std::runtime_error("Kampf im Spielstand: Daten hinter dem Zustand");
     if (!apply) return;
