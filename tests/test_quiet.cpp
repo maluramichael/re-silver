@@ -41,7 +41,6 @@ Rule program_rule() {
     return {R"(\b(ShowWindow\w*\s*\(|MessageBox\w*\s*\(|DialogBox\w*\s*\(|CreateDialog\w*\s*\(|SetForegroundWindow)"
             R"(|SWP_SHOWWINDOW|ShellExecute\w*\s*\(|SDL_Show\w+))",
             {{"engine/platform/quiet.h", "", "die Sperre selbst"},
-             {"engine/platform/window.cpp", "SWP_NOACTIVATE | SWP_SHOWWINDOW", "Schaufenster-Kachel, nur mit Aufsicht"},
              {"setup/setup.cpp", "ShellExecuteW(dlg", "Launcher nach der Installation, nur aus dem Dialog"}}};
 }
 

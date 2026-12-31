@@ -4,8 +4,8 @@
 // Nachbauten (re-playbook Abschnitt 3) wird d3d9.dll zur Laufzeit geladen, es gibt kein d3d9.lib und kein D3DX; fehlt
 // DirectX 9 oder ein Gerät, liefert create() nichts samt Grund, und das Fenster zeichnet weiter mit GDI.
 //
-// Immer ein Fenstergerät: auch das "exklusive" Vollbild stellt den Bildschirmmodus über ChangeDisplaySettings um
-// (window.cpp), Direct3D folgt nur der Fenstergröße.
+// Immer ein Fenstergerät: auch das "exklusive" Vollbild stellt der Anvil-Fensterteil per ChangeDisplaySettings um,
+// Direct3D folgt nur der Fenstergröße.
 #include <windows.h>
 
 #include <memory>

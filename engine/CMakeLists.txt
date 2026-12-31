@@ -4,7 +4,7 @@ file(GLOB_RECURSE SILVER_ENGINE_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE
 if(WIN32)
   list(FILTER SILVER_ENGINE_SOURCES EXCLUDE REGEX "(_sdl|_posix)\\.(cpp|h)$")
 else()
-  list(FILTER SILVER_ENGINE_SOURCES EXCLUDE REGEX "(/window|_win32)\\.cpp$")
+  list(FILTER SILVER_ENGINE_SOURCES EXCLUDE REGEX "(_win32)\\.cpp$")
 endif()
 add_library(silver_engine STATIC ${SILVER_ENGINE_SOURCES})
 target_include_directories(silver_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
@@ -27,7 +27,7 @@ if(WIN32)
   # ws2_32: Winsock 2 for co-op (engine/net), on every XP.
   target_link_libraries(silver_engine PUBLIC ws2_32)
 else()
-  # macOS: Fenster, Eingabe und Ton über anvil::sdl (window_sdl.cpp als dünner Adapter, re/audio_output.h), das
+  # macOS: Fenster, Eingabe und Ton über anvil::sdl (re/audio_output.h), das
   # SDL2 aus Homebrew (Paket sdl2) einbindet.
   target_link_libraries(silver_engine PUBLIC anvil::sdl)
 endif()

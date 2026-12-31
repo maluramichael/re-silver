@@ -16,8 +16,6 @@ Presenter::~Presenter() {
 
 void Presenter::close() {
     d3d_.reset();  // before its window
-    if (probe_) DestroyWindow(probe_);
-    probe_ = nullptr;
 }
 
 void Presenter::set_output(bool direct3d, bool smooth) {
@@ -38,23 +36,12 @@ bool Presenter::read_presented(Surface& out) {
     return d3d_ && presented_ && d3d_->read_back(out);
 }
 
-// Target for Direct3D: in background mode the game window is minimised, so a window of its own outside all screens
-// that is never shown and gets neither the focus nor an entry in the taskbar.
-HWND Presenter::output_window(const PresentTarget& target) {
-    if (!target.background) return target.window;
-    if (!probe_)
-        probe_ = CreateWindowExA(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, "STATIC", "", WS_POPUP, re::kBackgroundPos,
-                                 re::kBackgroundPos, target.client.cx, target.client.cy, nullptr, nullptr,
-                                 GetModuleHandleA(nullptr), nullptr);
-    return probe_;
-}
-
 // true: Direct3D is in charge (also when nothing arrived just now), false: GDI draws.
 bool Presenter::present_direct3d(const Surface& s, const PresentTarget& target) {
     presented_ = false;
     if (want_d3d_ && !d3d_tried_) {
         d3d_tried_ = true;
-        d3d_ = D3d9Presenter::create(output_window(target), d3d_note_);
+        d3d_ = D3d9Presenter::create(target.window, d3d_note_);
     }
     if (!d3d_) return false;
     const ViewRect r = fit_view(s.width(), s.height(), target.client.cx, target.client.cy, target.integer);

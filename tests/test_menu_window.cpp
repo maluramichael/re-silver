@@ -150,7 +150,6 @@ struct WinRig {
     explicit WinRig(const MenuRun& run) : win("re-silver menu test", kScreenW, kScreenH) {
         win.set_content_size(kScreenW, kScreenH);
         win.set_escape_closes(false);  // wie die Schleife: Esc ist "zurück"
-        SendMessageA(win.handle(), WM_ACTIVATE, WA_ACTIVE, 0);
         menu.set_allowed(internal_menu_allowed(run));
     }
 
@@ -237,14 +236,12 @@ std::string counts() {
 
 }  // namespace
 
-// (1) F10 als Systemtaste öffnet das Menü, Pfeile und Enter bedienen es, Esc schließt: im minimierten Fenster ohne
-// Fokus.
+// (1) F10 als Systemtaste öffnet das Menü, Pfeile und Enter bedienen es, Esc schließt: im Offscreen-Fenster ohne Fokus.
 SILVER_TEST(menu_window_f10_keys) {
     WinRig r(hidden_run(TestSwitch::On));
-    check(IsIconic(r.win.handle()) != FALSE && GetForegroundWindow() != r.win.handle(),
-          "das Fenster ist minimiert und hat nicht den Fokus");
-    check(MonitorFromWindow(r.win.handle(), MONITOR_DEFAULTTONULL) == nullptr || IsIconic(r.win.handle()) != FALSE,
-          "und liegt auf keinem Bildschirm");
+    check(IsIconic(r.win.handle()) == FALSE && GetForegroundWindow() != r.win.handle(),
+          "das Fenster ist nicht minimiert und hat nicht den Fokus");
+    check(MonitorFromWindow(r.win.handle(), MONITOR_DEFAULTTONULL) == nullptr, "und liegt auf keinem Bildschirm");
     check(!r.menu.is_open(), "zu");
     InternalMenu::Result res = r.f10();
     check(r.menu.is_open() && res.consumed, "F10 (WM_SYSKEYDOWN) öffnet das Menü");

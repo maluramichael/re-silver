@@ -18,7 +18,7 @@ Spielordner: GOG-Fassung 1.23 deutsch, der Ordner mit `silver/`, `fixed.pal` und
 
 | Teil | Windows | macOS |
 |---|---|---|
-| Fenster, Eingabe, Bildausgabe | `engine/platform/window.cpp` (Win32, GDI) | `engine/platform/window_sdl.cpp`, dünner Adapter auf `re::sdl::Window` (anvil::sdl: SDL2, Textur, nearest) |
+| Fenster, Eingabe, Bildausgabe | `engine/platform/window.cpp`, dünne Hülle über Anvil `re::win32::Window` und GDI/Direct3D-Ausgabe | `engine/platform/window.cpp`, dünne Hülle über Anvil `re::sdl::Window` (SDL2, Textur, nearest) |
 | Tastencodes | Virtual-Keys | `re/os.h` (anvil) nimmt die Werte aus `re/vk.h`, `re::sdl::vk_from_key` bildet SDL-Tasten darauf ab |
 | Ton | `re::win32::AudioOutput` (anvil::win32) | `re::sdl::AudioOutput` (anvil::sdl). `audio_device.cpp` nutzt für beide `re::AudioOutput`, das aus dem Mischer zieht |
 | Dateisystem | `re/file.h` (anvil) hinter `core/file.h` | dasselbe, Lesen ohne Rücksicht auf Groß und Klein über `re::native_path` |

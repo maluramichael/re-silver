@@ -2,7 +2,7 @@
 // Vorlage templates/tests/test_display.cpp). Weggelassen, weil re-silver es nicht hat: Mausrad, Kamera-Drehung
 // (vorgerenderte Räume), D3D9-Geräteverlust (GDI).
 //
-// Alle Fälle laufen im Hintergrundmodus (SILVER_BACKGROUND=1, setzt der Test selbst): Fenster minimiert ohne Fokus,
+// Alle Fälle laufen im Hintergrundmodus (SILVER_BACKGROUND=1, setzt der Test selbst): Fenster offscreen ohne Fokus,
 // Eingaben per SendMessage an genau dieses Fenster. Fenstermodi, exklusives Vollbild und Mausfang werden dort nur
 // durchgespielt und vorgemerkt (Window::planned_rect, exclusive_width, clip_rect); kein ClipCursor, kein
 // Moduswechsel (nur CDS_TEST). Geprüft wird also die Entscheidung, und dass nichts systemweit geändert wurde.
@@ -327,7 +327,7 @@ SILVER_TEST(display_input) {
     check(!t.w.key_down('W') && !t.w.key_down(VK_MENU) && !t.w.mouse_left(), "Fokusverlust: alle Tasten los");
 }
 
-// 10. Hintergrundmodus: Fenster nie im Vordergrund, Vordergrund unverändert, minimiert.
+// 10. Hintergrundmodus: Fenster nie im Vordergrund, Vordergrund unverändert, offscreen und nicht minimiert.
 SILVER_TEST(display_background_never_foreground) {
     background_on();
     // Vordergrund gehört nie diesem Prozess. (Gleichheit mit vorher taugt nicht: wer am Rechner arbeitet, wechselt.)
@@ -345,7 +345,7 @@ SILVER_TEST(display_background_never_foreground) {
         never = never && foreign();
     }
     check(never, "Vordergrund nie bei diesem Prozess (10 Proben)");
-    check(IsIconic(w.handle()) != FALSE, "Fenster minimiert");
+    check(IsIconic(w.handle()) == FALSE, "Fenster ist nicht minimiert");
 }
 
 // Karte 3749: Ein Klick auf das Taskleistensymbol (SC_RESTORE) holt das Hintergrundfenster auf den Hauptbildschirm,
@@ -353,7 +353,8 @@ SILVER_TEST(display_background_never_foreground) {
 SILVER_TEST(display_background_reveal) {
     background_on();
     Window w("re-silver test", 320, 240);
-    check(IsIconic(w.handle()) && !MonitorFromWindow(w.handle(), MONITOR_DEFAULTTONULL), "Start: minimiert, außerhalb");
+    check(!IsIconic(w.handle()) && !MonitorFromWindow(w.handle(), MONITOR_DEFAULTTONULL),
+          "Start: nicht minimiert, außerhalb");
     SendMessageA(w.handle(), WM_SYSCOMMAND, SC_RESTORE, 0);
     RECT r = {};
     GetWindowRect(w.handle(), &r);
@@ -365,9 +366,9 @@ SILVER_TEST(display_background_reveal) {
     SendMessageA(w.handle(), WM_CLOSE, 0, 0);
     check(w.pump_messages(), "Schließen beendet den Lauf nicht");
     GetWindowRect(w.handle(), &r);
-    check(IsIconic(w.handle()) && !MonitorFromWindow(w.handle(), MONITOR_DEFAULTTONULL),
-          std::string("Schließen: wieder minimiert und außerhalb, minimiert ") +
-              (IsIconic(w.handle()) ? "ja" : "nein") + ", Lage " + str(r));
+    check(!IsIconic(w.handle()) && !MonitorFromWindow(w.handle(), MONITOR_DEFAULTTONULL),
+          std::string("Schließen: wieder außerhalb, minimiert ") + (IsIconic(w.handle()) ? "ja" : "nein") + ", Lage " +
+              str(r));
     SendMessageA(w.handle(), WM_CLOSE, 0, 0);
     check(!w.pump_messages(), "ohne Aufruf beendet Schließen den Lauf wie vorher");
 }

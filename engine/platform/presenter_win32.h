@@ -20,7 +20,6 @@ struct PresentTarget {
     SIZE client = {};  // size of its client area
     bool integer = true;
     bool blur = true;
-    bool background = false;  // Direct3D shows in a hidden window of its own; a minimised window gets nothing from GDI
     const re::perf::Image* overlay = nullptr;  // the performance display, nullptr: none
 };
 
@@ -40,16 +39,14 @@ public:
 
     bool wants_direct3d() const { return want_d3d_; }
     void present(const Surface& s, const PresentTarget& target);
-    // Frees the Direct3D device and the hidden window. Must happen before the window of present is destroyed.
+    // Frees the Direct3D device before the window of present is destroyed.
     void close();
 
 private:
-    HWND output_window(const PresentTarget& target);
     bool present_direct3d(const Surface& s, const PresentTarget& target);
 
     bool want_d3d_ = false, smooth_ = false, d3d_tried_ = false;
     std::unique_ptr<D3d9Presenter> d3d_;
-    HWND probe_ = nullptr;            // background mode: target for Direct3D, never shown
     bool presented_ = false;          // the last picture arrived through Direct3D
     std::string d3d_note_;            // why GDI, when Direct3D was wanted
     std::vector<uint32_t> backdrop_;  // GDI: picture of the blurred borders
