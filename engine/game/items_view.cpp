@@ -129,7 +129,17 @@ void show_ammo(const ItemSystem& items, int type, bool equipped, ui::ItemView& v
     if (items.ammo(k) <= 0 && !equipped) v.available = false;
 }
 
-ui::ItemView item_view(const ItemSystem& items, int type, const ItemInfo& i, const ItemGroup& g, bool transformed) {
+// One kind of item the party holds: its number, its table entry and the group of its pieces.
+struct HeldKind {
+    int type = 0;
+    const ItemInfo& info;
+    const ItemGroup& group;
+};
+
+ui::ItemView item_view(const ItemSystem& items, const HeldKind& held, bool transformed) {
+    const int type = held.type;
+    const ItemInfo& i = held.info;
+    const ItemGroup& g = held.group;
     ui::ItemView v;
     v.id = g.rep->uid;
     v.icon = icon_of(&i);
@@ -159,8 +169,9 @@ ui::ItemView item_view(const ItemSystem& items, int type, const ItemInfo& i, con
     return v;
 }
 
-void put_on_ring(const ItemSystem& items, int type, const ItemInfo& i, const ui::ItemView& v, ui::PartyView& out) {
-    const int cat = pie_category_of(items, type);
+void put_on_ring(const ItemSystem& items, const HeldKind& held, const ui::ItemView& v, ui::PartyView& out) {
+    const ItemInfo& i = held.info;
+    const int cat = pie_category_of(items, held.type);
     if (cat < 0) return;
     if (cat != int(ui::PieCategory::Backpack))
         out.items[size_t(cat)].push_back(v);
@@ -172,6 +183,30 @@ void put_on_ring(const ItemSystem& items, int type, const ItemInfo& i, const ui:
         out.story.push_back(v);
 }
 
+void show_shield(const ItemSystem& items, const std::string& key, ui::HeroView& hv) {
+    const ItemInstance* sh = items.equipped(key, EquipSlot::Shield);
+    if (!sh) {
+        hv.shield = hv.shield_max = 0;
+        return;
+    }
+    const ItemInfo* i = items.info(sh->type);
+    hv.shield_max = i ? std::max(1, i->value_a) : 1;
+    hv.shield = sh->strength < 0 ? hv.shield_max : sh->strength;
+}
+
+void show_character(const CharacterInfo& c, ui::HeroView& hv) {
+    if (c.has_stats) {
+        hv.level = std::max(1, c.stats.level);
+        hv.strength = c.stats.strength;
+        hv.dexterity = c.stats.dexterity;
+        hv.ranged_skill = c.stats.ranged;
+        hv.constitution = c.stats.constitution;
+        hv.wisdom = c.stats.wisdom;
+        hv.armour = c.stats.armour;
+    }
+    if (!c.display_name.empty()) hv.name = c.display_name;
+}
+
 // Je Held: Schild (Balken), Kugel (neben dem Porträt), Werte aus der GameDatabase.
 void fill_hero_views(const GameSession& s, const ItemSystem& items, const std::vector<std::string>& keys,
                      ui::PartyView& out) {
@@ -179,27 +214,10 @@ void fill_hero_views(const GameSession& s, const ItemSystem& items, const std::v
         ui::HeroView& hv = out.heroes[h];
         const Fighter* f = s.combat() ? s.combat()->fighter(s.party()[h].handle) : nullptr;
         hv.shots = f ? f->shot_limit : -1;
-        if (const ItemInstance* sh = items.equipped(keys[h], EquipSlot::Shield)) {
-            const ItemInfo* i = items.info(sh->type);
-            hv.shield_max = i ? std::max(1, i->value_a) : 1;
-            hv.shield = sh->strength < 0 ? hv.shield_max : sh->strength;
-        } else {
-            hv.shield = hv.shield_max = 0;
-        }
+        show_shield(items, keys[h], hv);
         const ItemInstance* orb = items.equipped(keys[h], EquipSlot::Orb);
         hv.orb = orb && orb->type >= 0 && orb->type < 8 ? orb->type : -1;
-        if (const CharacterInfo* c = items.db().character(keys[h])) {
-            if (c->has_stats) {
-                hv.level = std::max(1, c->stats.level);
-                hv.strength = c->stats.strength;
-                hv.dexterity = c->stats.dexterity;
-                hv.ranged_skill = c->stats.ranged;
-                hv.constitution = c->stats.constitution;
-                hv.wisdom = c->stats.wisdom;
-                hv.armour = c->stats.armour;
-            }
-            if (!c->display_name.empty()) hv.name = c->display_name;
-        }
+        if (const CharacterInfo* c = items.db().character(keys[h])) show_character(*c, hv);
     }
 }
 
@@ -226,13 +244,14 @@ void fill_item_view(const GameSession& s, const ItemSystem& items, int current, 
     for (const auto& kv : groups) {
         const ItemInfo* i = items.info(kv.first);
         if (!i) continue;
-        ui::ItemView v = item_view(items, kv.first, *i, kv.second, transformed);
+        const HeldKind held{kv.first, *i, kv.second};
+        ui::ItemView v = item_view(items, held, transformed);
         if (v.icon.valid() && inventory_place(*i, &v.column, &v.slot)) {
             const int damage = hero && s.combat() ? s.combat()->shown_damage(hero->handle, *i) : 0;
             info_of(*i, std::max(1, kv.second.rep->level), damage, v);
             out.inventory.push_back(v);
         }
-        put_on_ring(items, kv.first, *i, v, out);
+        put_on_ring(items, held, v, out);
     }
     out.gold = st.gold;
     out.arrows = items.ammo("Arrows");
