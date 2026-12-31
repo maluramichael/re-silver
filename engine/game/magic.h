@@ -219,6 +219,9 @@ private:
     const CharStats* stats(const Actor& a) const;  // Grundwerte aus charstat
     CharStats damage_stats(const Actor& a) const;  // laufende Werte für den Schaden
     HeroMagic& magic_of(int32_t handle);
+    void regenerate(int64_t t);
+    void fly_projectiles(int64_t t);
+    void update_effects(int64_t t);
     void release(const Pending& p);
     void hit(const Projectile& p, const Vec3& at);
     void area_effect(int32_t caster, int orb, int level, const Vec3& center);

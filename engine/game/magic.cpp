@@ -877,9 +877,8 @@ void MagicSystem::note_defeat(int32_t handle, bool animate) {
 
 // ---------------------------------------------------------------------------------------------------------
 
-void MagicSystem::tick() {
-    const int64_t t = now();
-    // Magie erholt sich (rules::magic_regen, Handbuch S. 13), Verlangsamung läuft ab.
+// Magie erholt sich (rules::magic_regen, Handbuch S. 13), Verlangsamung läuft ab.
+void MagicSystem::regenerate(int64_t t) {
     for (const PartyMember& m : s_.party_) {
         Actor* a = s_.find(m.handle);
         if (!a || a->mp_max <= 0 || a->mp >= a->mp_max) continue;
@@ -897,18 +896,10 @@ void MagicSystem::tick() {
             ++it;
         }
     }
+}
 
-    // Zauber verlassen die Hand.
-    std::vector<Pending> due;
-    for (auto it = pending_.begin(); it != pending_.end();) {
-        if (t >= it->fire)
-            due.push_back(*it), it = pending_.erase(it);
-        else
-            ++it;
-    }
-    for (const Pending& p : due) release(p);
-
-    // Geschosse fliegen.
+// Geschosse fliegen und treffen.
+void MagicSystem::fly_projectiles(int64_t t) {
     std::vector<Projectile> keep;
     std::vector<std::pair<Projectile, Vec3>> hits;
     for (Projectile& p : projectiles_) {
@@ -948,10 +939,10 @@ void MagicSystem::tick() {
     }
     projectiles_.swap(keep);
     for (const auto& h : hits) hit(h.first, h.second);
+}
 
-    if (enemy_ai) enemy_casting();
-
-    // Effekte: mitgeführte Lage, Töne der Effektskripte, Ende.
+// Effekte: mitgeführte Lage, Töne der Effektskripte, Ende.
+void MagicSystem::update_effects(int64_t t) {
     const FxScriptTables& tables = fx_scripts(s_.data());
     for (Effect& e : effects_) {
         if (e.follow)
@@ -976,6 +967,27 @@ void MagicSystem::tick() {
         else
             ++it;
     }
+}
+
+void MagicSystem::tick() {
+    const int64_t t = now();
+    regenerate(t);
+
+    // Zauber verlassen die Hand.
+    std::vector<Pending> due;
+    for (auto it = pending_.begin(); it != pending_.end();) {
+        if (t >= it->fire)
+            due.push_back(*it), it = pending_.erase(it);
+        else
+            ++it;
+    }
+    for (const Pending& p : due) release(p);
+
+    fly_projectiles(t);
+
+    if (enemy_ai) enemy_casting();
+
+    update_effects(t);
 
     // Besiegte Gegner verlassen nach der Todesanimation den Raum.
     for (auto it = dying_.begin(); it != dying_.end();) {
