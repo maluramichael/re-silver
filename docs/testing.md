@@ -15,7 +15,7 @@ You do not have to finish a region. Ten minutes in one room, looked at closely, 
 
 ## What the current release can play
 
-Release 0.17.0 runs the whole game from a new game to the credits. That is shown by an automated run with the German GOG release (English and Russian were last run with 0.15.0); it gives a hero who is nearly dead and has nothing to eat a heal, so some fights may be harder by hand than in the original. Nobody has played it through by hand yet. Tell us where you get stuck.
+Release 0.18.0 runs the whole game from a new game to the credits. That is shown by an automated run with the German GOG release (English and Russian were last run with 0.15.0); it gives a hero who is nearly dead and has nothing to eat a heal, so some fights may be harder by hand than in the original. Nobody has played it through by hand yet. Tell us where you get stuck.
 
 ## Regions
 

@@ -7,20 +7,22 @@
 
 re-silver is a new engine for Silver (1999). Test build. No compiler needed, but you need your own copy of Silver.
 
-With this release figures stand and walk as they should, conversations look like the original, and Linux and the Steam Deck get a download of their own.
+With this release the modern controls aim with the mouse: the hero looks where you point, the left button strikes and the right button raises the shield.
 
 ## What's new
 
-- **Figures are no longer mirrored:** they stand with their feet apart, walk and fight like in the original, and the sword is in the right hand.
-- **Spoken lines:** portrait and name look like the original, without the frame.
-- **Conversations:** the text stands in a box beside the figure that speaks, with portrait and name, and questions show their cross and tick inside it.
-- **Mouse pointer:** it is the open book while a scene runs.
-- **Names and faces:** characters get the other name and portrait the story gives them.
-- **Inventory:** it has the original sounds, and it shows the damage of your melee weapons.
-- **Dodging:** a dodge halves the damage of a hit, as in the original.
-- **Linux and Steam Deck:** new download `re-silver-linux-x86_64.tar.gz`, no Proton needed. New: it is built and started automatically, but nobody has played it on a real Linux desktop or a Deck yet.
+All of this is in the **modern** controls (switch in the launcher or the F10 menu). The classic controls, as in the original, are unchanged.
 
-Save games from 0.16.0 still load. A game saved with 0.17.0 does not load in older versions.
+- **Aim with the mouse:** the hero faces the pointer, standing and walking, and walks backwards with the original's own animation.
+- **Left button:** quick slash, or a shot with a ranged weapon, at the enemy under the pointer or the nearest one in its direction. On a figure, door, item or chest it talks, leaves, picks up or opens.
+- **Right button:** hold it to raise the shield.
+- **No more click to walk:** you walk with W, A, S, D.
+- **Ring menu:** it opens with R at the pointer.
+- **Keys:** no key has two jobs any more. Next target (T), target spell (Q) and area spell (G) can be bound on the Controls page of the launcher, and the magic orbs are on Ctrl and 1 to 8.
+
+Also: the sound output was rebuilt under the hood. Tell us if sound crackles, lags or is missing.
+
+Save games from 0.17.0 still load. A game saved with 0.18.0 does not load in older versions.
 
 ## What works and what is missing
 
@@ -53,7 +55,7 @@ If your copy of Silver is a version the setup doesn't know, it shows two hashes 
 
 ## Portable
 
-1. Extract `re-silver-0.17.0-portable.zip` to a folder you can write to (not into Program Files).
+1. Extract `re-silver-0.18.0-portable.zip` to a folder you can write to (not into Program Files).
 2. Start `re-silver-launcher.exe`, pick your Silver folder on the front of the box, press Play.
 
 Saves and settings stay in the extracted folder.

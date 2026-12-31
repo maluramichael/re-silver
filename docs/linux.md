@@ -9,7 +9,7 @@ The archive holds one folder `re-silver` with the game `re-silver`, `re-silver-l
 `tools/linux_package.py` builds it in a container with AlmaLinux 8 (`tools/linux/Dockerfile`), runs `silver_test` there without game data and starts it on another distribution. It needs Docker and is the job `linux` of `.github/workflows/build.yml`:
 
 ```
-python3 -I tools/linux_package.py build --version 0.17.0
+python3 -I tools/linux_package.py build --version 0.18.0
 python3 -I tools/linux_package.py try --image debian:12 --data <game folder>
 ```
 
