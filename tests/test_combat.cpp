@@ -907,7 +907,6 @@ SILVER_TEST_DATA(combat_input_modern) {
     out.clear();
     const int32_t g = a.spawn(200);
     point_at(a.s, f, a.s.actor(g)->position);
-    in.update(f, a.s, out);
     f.ui.key_pressed['J'] = true;
     out.clear();
     in.update(f, a.s, out);
@@ -921,6 +920,51 @@ SILVER_TEST_DATA(combat_input_modern) {
     a.run(30);
     check(a.s.actor(g)->hp < a.s.actor(g)->hp_max, "modern: Treffer am Grunt");
 }
+
+namespace {
+
+// The right button raises the shield as long as it is down, but not when a menu or a portrait took the press.
+void check_right_button(ModernInput& modern, const GameSession& s, InputFrame f, int32_t target) {
+    f.ctrl = true;
+    f.ui.right_down = f.ui.right_pressed = true;
+    std::vector<Command> out;
+    int shields = 0;
+    for (int i = 0; i < 10; ++i) {
+        out.clear();
+        modern.update(f, s, out);
+        shields += strikes_at(out, Command::Action::Shield, target);
+        f.ui.right_pressed = false;
+    }
+    check(shields == 10, fmt("right button held: the shield in %.0f of 10 pictures", shields));
+    f.ui.right_down = false;
+    out.clear();
+    modern.update(f, s, out);
+    check(!find_command(out, Command::Kind::Action), "released: no shield and no dodge");
+    f.ctrl = false;
+    f.ui.right_down = true;
+    out.clear();
+    modern.update(f, s, out);
+    check(!find_command(out, Command::Kind::Action), "a press that a menu took raises no shield");
+    f.ui.right_down = false;
+}
+
+void check_click_on_a_figure(ModernInput& modern, const GameData& data) {
+    GameSession village(data);
+    village.start_in("verdante/burntedg");
+    int32_t who = 0;
+    for (const auto& kv : village.actors())
+        if (kv.second.id == "NMAYOR") who = kv.first;
+    check(who && village.can_talk(who), "the mayor of verdante/burntedg can be talked to");
+    if (!who) return;
+    InputFrame f;
+    point_at(village, f, village.actor(who)->position + Vec3{0, 100, 0});
+    const std::vector<Command> out = left_click(modern, village, f);
+    const Command* talk = find_command(out, Command::Kind::Talk);
+    check(talk && talk->target_actor == who && !find_command(out, Command::Kind::Action),
+          "a click on the mayor talks to him and does not strike");
+}
+
+}  // namespace
 
 // Modern controls: the left button strikes at the enemy under or towards the pointer, the right one holds the shield.
 SILVER_TEST_DATA(combat_input_modern_mouse) {
@@ -957,26 +1001,7 @@ SILVER_TEST_DATA(combat_input_modern_mouse) {
     check(strikes_at(left_click(modern, a.s, f), Command::Action::Slash, distant_foe),
           "a click on an enemy ends that choice");
 
-    f.ctrl = true;
-    f.ui.right_down = f.ui.right_pressed = true;
-    int shields = 0;
-    for (int i = 0; i < 10; ++i) {
-        out.clear();
-        modern.update(f, a.s, out);
-        shields += strikes_at(out, Command::Action::Shield, distant_foe);
-        f.ui.right_pressed = false;
-    }
-    check(shields == 10, fmt("right button held: the shield in %.0f of 10 pictures", shields));
-    f.ui.right_down = false;
-    out.clear();
-    modern.update(f, a.s, out);
-    check(!find_command(out, Command::Kind::Action), "released: no shield and no dodge");
-    f.ctrl = false;
-    f.ui.right_down = true;
-    out.clear();
-    modern.update(f, a.s, out);
-    check(!find_command(out, Command::Kind::Action), "a press that a menu took raises no shield");
-    f.ui.right_down = false;
+    check_right_button(modern, a.s, f, distant_foe);
 
     f.ui.key_pressed[0x75] = true;
     out.clear();
@@ -995,19 +1020,7 @@ SILVER_TEST_DATA(combat_input_modern_mouse) {
     check(a.cs->can_shoot(a.david().handle), "David holds a bow");
     point_at(a.s, f, a.s.actor(distant_foe)->position + chest);
     check(strikes_at(left_click(modern, a.s, f), Command::Action::Ranged, distant_foe), "with a bow the click shoots");
-
-    GameSession village(data);
-    village.start_in("verdante/burntedg");
-    int32_t who = 0;
-    for (const auto& kv : village.actors())
-        if (kv.second.id == "NMAYOR") who = kv.first;
-    check(who && village.can_talk(who), "the mayor of verdante/burntedg can be talked to");
-    if (!who) return;
-    point_at(village, f, village.actor(who)->position + Vec3{0, 100, 0});
-    out = left_click(modern, village, f);
-    const Command* talk = find_command(out, Command::Kind::Talk);
-    check(talk && talk->target_actor == who && !find_command(out, Command::Kind::Action),
-          "a click on the mayor talks to him and does not strike");
+    check_click_on_a_figure(modern, data);
 }
 
 // Modern controls: a click on an open door leaves the room. Enemies shut the doors, then the click is a blow.
@@ -1016,16 +1029,16 @@ SILVER_TEST_DATA(combat_input_modern_door) {
     GameSession s(data);
     s.start_in("verdante/davhouse", -1, 2);
     for (int i = 0; i < 5; ++i) s.tick();
-    constexpr int kGarden = 2;
-    const RoomExit* door = s.room().exit(kGarden);
-    check(door && !s.exit_blocked(kGarden), "verdante/davhouse: the door to the garden is open");
+    constexpr int kHouse = 2;
+    const RoomExit* door = s.room().exit(kHouse);
+    check(door && !s.exit_blocked(kHouse), "verdante/davhouse: the door of the house is open");
     if (!door) return;
     InputFrame f;
     point_at(s, f, door->center);
     ModernInput modern;
     std::vector<Command> out = left_click(modern, s, f);
     const Command* leave = find_command(out, Command::Kind::UseExit);
-    check(leave && leave->exit == kGarden && !leave->run && !find_command(out, Command::Kind::Action),
+    check(leave && leave->exit == kHouse && !leave->run && !find_command(out, Command::Kind::Action),
           "a click on the door leaves and does not strike");
     check(modern.hover().kind == Hover::Kind::Exit, "the pointer shows the door");
     out = left_click(modern, s, f);
@@ -1034,7 +1047,7 @@ SILVER_TEST_DATA(combat_input_modern_door) {
 
     const int32_t guard = s.combat()->spawn_enemy(kGrunt, 0, ahead(*s.primary_actor(), 150), 0);
     s.tick();
-    check(s.exit_blocked(kGarden), "an enemy in the room shuts the door");
+    check(s.exit_blocked(kHouse), "an enemy in the room shuts the door");
     out = left_click(modern, s, f);
     check(strikes_at(out, Command::Action::Slash, guard) && !find_command(out, Command::Kind::UseExit),
           "a click on the shut door behind him strikes the enemy");

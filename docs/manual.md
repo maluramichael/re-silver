@@ -42,7 +42,7 @@ Classic, as in the original manual (pages 6, 7, 13, 14):
 | Left click on a door | leave through it |
 | 1, 2, 3 (with Alt to add), `'` | select heroes, all heroes |
 | Tab | next hero |
-| Right click (classic), R (modern) | ring menu: inventory, magic, weapons |
+| Right click | ring menu: inventory, magic, weapons |
 | Ctrl + click on a foe | quick slash, or a shot with a ranged weapon |
 | Ctrl + hold left, move left or right | swing |
 | Ctrl + hold left, move up or down | lunge or backhand |
@@ -56,7 +56,21 @@ Classic, as in the original manual (pages 6, 7, 13, 14):
 | Ctrl+F11 | frame rate display: small, detailed, off |
 | Alt + Enter | window or fullscreen |
 
-Modern (switch in the launcher or the F10 menu): the hero looks at the mouse pointer, W, A, S, D moves, Shift runs, J slash, U and O swing, I lunge, K backhand, L special, Space dodge, E shield, F ranged attack, T changes the target, R opens the ring menu at the pointer (the right button does not open it).
+Modern (switch in the launcher or the F10 menu):
+
+| Input | Action |
+|---|---|
+| Mouse pointer | the hero looks there |
+| Left click | quick slash, or a shot with a ranged weapon, at the enemy under the pointer or the nearest one in its direction |
+| Left click on a figure, a door, an item or a chest | talk, leave, pick up, open |
+| Hold right | shield |
+| W, A, S, D, with Shift | walk, run; walk into a door to leave |
+| J, U, O, I, K, L | slash, swing left, swing right, lunge, backhand, special attack |
+| Space, E, F | dodge, shield (hold), ranged attack |
+| T | next target |
+| R | ring menu at the pointer |
+
+A click on the floor does not walk here, and Ctrl and Shift do nothing with the mouse. While enemies are about the doors are shut, a click there strikes at them. Hero keys, magic level, map and menus are the same as above.
 
 Every key can be changed on the Controls page of the launcher.
 

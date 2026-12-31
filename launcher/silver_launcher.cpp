@@ -340,7 +340,7 @@ void add_controls_page(Model& model) {
     add_setting(model, "controls", Kind::Choice, {"controls", "Controls", "Scheme", "controls"})
         .with_choices({{"classic", "Classic"}, {"modern", "Modern"}})
         .with_default("classic")
-        .with_help("Classic: Ctrl and mouse as in the manual. Modern: WASD and action keys.");
+        .with_help("Classic: Ctrl and mouse as in the manual. Modern: WASD, the mouse strikes and blocks.");
     std::vector<Choice> menu_keys;
     for (const int vk : game::menu_key_choices()) menu_keys.push_back({game::key_name(vk), game::key_name(vk)});
     add_setting(model, "controls", Kind::Choice, {"menu_key", "Menu key", "Scheme", "controls"})

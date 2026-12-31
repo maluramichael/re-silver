@@ -199,33 +199,6 @@ Belegt im Test: ein Grunt in 700 Einheiten bemerkt David, nähert sich und schl�
 
 Welche Datei das Original spielt, steht in keinem Skript (vermutet nach Dateinamen unter `sound/`): Schwerthieb `swrdatt1` bis 3 (ohne Waffe `pwoosh1`), Treffer `swrdhit1` bis 3 und die Stimme des Getroffenen (`davehit1` bis 5, `granhit1` bis 4, `sgrdhit1` bis 3, `imphit`, `golhit`, ...; sonst `hitflesh`), Schild `swrdblk1` bis 4, Ausweichen `whoosh2`, Tod `dvduh`, `granuh`, `sgrddie`, `impdie`, ... (sonst `humandie`), Bogen `bow`, Pfeiltreffer `arrflesh`. Tabelle in `engine/game/combat_sounds.cpp`. Die Wahl unter mehreren Dateien hängt nur von Takt und Figur ab.
 
-## Steuerung
-
-### Klassisch (Handbuch S. 6, 7)
-
-| Eingabe | Befehl |
-|---|---|
-| Strg plus Klick | schneller Hieb (mit Fernwaffe: Schuss) |
-| Strg, linke Taste halten, Maus nach links/rechts | Schwung links/rechts |
-| ... Maus nach vorn (Bildschirm oben) / hinten | Ausfall / Rückhand |
-| Strg, linke Taste lange halten | Spezialangriff (braucht einen ausgerüsteten Spezialangriff, Gegenstände-Baustein) |
-| Strg plus rechte Taste tippen / halten | Ausweichen / Schild (je Takt, solange gehalten) |
-| Umschalt statt Strg | dasselbe mit größerer Zielfläche um den Gegner |
-
-Zahlen (eigene Wahl, das Handbuch nennt keine): Schwung ab 24 Pixel Mausweg, Spezial ab 0,6 s, Tippen bis 0,25 s, Zielfläche Umriss + 6 Pixel, mit Umschalt + 28. Mit Strg oder Umschalt über einem Gegner zeigt der Zeiger das Schwert (Bild 12 von `mouse.spr`). Der Umriss eines Gegners ist das Rechteck aus Fuß- und Kopfpunkt (Breite 60 % der Höhe). Test `combat_input_classic`.
-
-### Modern (Meilenstein 9, erste Fassung)
-
-`silver.exe -game -controls modern`, im Spielablauf `controls=modern` in silver.ini. W/A/S/D bewegt relativ zur Raumkamera (Kameraachsen aus PAK-Abschnitt 5 in die Bodenebene gelegt, `camera_ground_axes`; Bildschirm rechts ist gegen die Kameraachse `right`, weil `CameraProjection::project` spiegelt, `Command::MoveDir`, Gleiten über `NavMesh::slide`), Umschalt rennt; Hineinlaufen in eine Ausgangsschwelle (90 Einheiten) geht hinaus. Aktionstasten mit automatischem Ziel (nächster Feind im Kegel ±70 Grad bis 700, T wechselt): J Schlag, U Schwung links, O Schwung rechts, I Ausfall, K Rückhand, L Spezial, Leertaste Ausweichen, E halten Schild, F Fernkampf, R Kreismenü an der Mauslage (die rechte Taste öffnet es hier nicht). Maus und Tasten des klassischen Schemas bleiben sonst nutzbar. Belegung eigene Wahl, frei änderbar erst mit dem Optionsmenü (Meilenstein 9). Test `combat_input_modern`: W, A, S und D bewegen David in zwei Räumen im Bild in ihre Richtung, J trifft den Grunt im Blickkegel.
-
-**Blick zum Mauszeiger** (eigene Regel, nicht im Original): das Schema schickt in jedem Bild `Command::Face` mit dem Punkt unter dem Mauszeiger, im Stehen und im Gehen. Der Befehl gilt einen Takt wie `MoveDir`, ohne ihn schaut der Held wieder in Laufrichtung. Punkt: der Boden (`floor_point_at`), über Wand und Kulisse der Schnitt mit der Höhe des Helden, denn in gno/boilarea liegen nur 24 von 192 geprüften Mauslagen über Boden. Vorrang haben Zwischenszene und Dialog (Eingabesystem ungleich 1), eine laufende Befehlsliste der Figur, ein Weg, den der Spieler nicht auf den Boden geklickt hat (Ausgang, Gespräch, Aufheben), und jede einmalige Animation (Hieb, Treffer, Ausweichen, Zauber); mit erhobenem Schild dreht er sich mit (`GameSession::faces_point`). `ClassicInput` schickt den Befehl nie. Tests `combat_input_modern_facing`, `combat_face_priority`, `game_face_command`, `game_face_on_a_path`, `game_face_in_dialog`.
-
-**Rückwärtsgang:** liegt die Laufrichtung mehr als 90 Grad neben dem Blick, spielt der Held `chars/anims/stepb.anm` (zurück unter 80 Grad, damit die Beine an der Grenze nicht flackern). Belegt an den Dateien: die Bewegungstabelle der Helden hat keinen Rückwärtsgang. Die Plätze 25 `stepk` (18 Bilder, 48 Einheiten zurück) und 29 `fasthopb` (17 Bilder, 111 Einheiten), mit denen Gegner beim Umkreisen zurückweichen, sind einzelne Schritte ohne Schleifenkennzeichen. `stepb.anm` steht in keiner Tabelle, hat aber Schleifenkennzeichen und 46 Knoten wie `walk.anm`, geht in 40 Bildern 249 Einheiten zurück und endet in der Anfangspose; neun Raumskripte nennen sie (palace/s_throne, rain/temple und andere). Am Bild geprüft an David, Sekune, Vivienne, Jug, Cagen und Chiaro. Die Geschwindigkeit bleibt die des Gehens und Rennens, die Animation läuft entsprechend schneller (Gehen 1,2, Rennen 3,3 Bilder je Takt). Der Werwolf hat keinen eigenen Rückwärtsgang und behält den normalen. Test `game_face_legs`.
-
-### Eingabesystem
-
-davhouse setzt `set_input_system(1)` genau dann, wenn der Spieler handeln soll, und 2 in Zwischenszenen. Ob 2 die Eingabe im Original sperrt, ist offen; der Kern sperrt nicht (`GameSession::input_system()` zum Lesen). Test-Spieler und Autopilot greifen bei 2 nicht an.
-
 ## Übungskampf in verdante/davhouse
 
 Belegt im Test `combat_training_davhouse` (deterministisch, zwei Läufe gleich): neues Spiel, act1 (Großvater: "geh ins Haus und hol dein Schwert", `s_dvdhur`), David geht ins Haus (Ausgang 2) und zurück, davhouse steht auf `room_state` 2. Der Test-Spieler antwortet auf jeden Hinweis mit der verlangten Aktion; das Skript lobt alle sechs Übungen (`E_DvdWel`, `L_DvdWel`, `R_DvdWel`, `S_DvdWel`, `T_DvdWel`, `D_DvdWel`), startet den Übungskampf (`S_DvdPra`, `char_attack(Großvater, David)`), beendet ihn nach fünf Treffern zusammen (`N_DvdJen`: David führt), Jennifer geht Wäsche waschen, Fuge erscheint (`grafug`) und nimmt Jennifer mit, zwei Grunts bleiben und greifen an. David und der Großvater (jetzt Verbündeter mit KI) erschlagen sie; das Skript setzt `room_state` 3 und öffnet Ausgang 0. Nach 2.665 Takten (rund 2:13 min) ist das Skriptende erreicht, David überlebt, genau zwei Figuren sterben.
@@ -294,5 +267,6 @@ Offen: Gruppe der Angriffstabelle je Waffe; Wörter 3, 7 bis 9 der Angriffssätz
 | Laufgruppen (Karte 3467) | `docs/kampf/gruppen-autopilot.md` |
 | Gegnergeneratoren (Karte 3293) | `docs/kampf/gruppen-autopilot.md` |
 | Der Autopilot im Kampf (Karte #3823) | `docs/kampf/gruppen-autopilot.md` |
+| Steuerung: klassisch, modern, Eingabesystem | `docs/kampf/steuerung.md` |
 | Skriptfunktionen | `docs/kampf/skriptfunktionen.md` |
 | Bildbelege | `docs/kampf/bildbelege.md` |

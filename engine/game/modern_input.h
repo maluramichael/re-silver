@@ -25,14 +25,18 @@ public:
 
 private:
     enum class Pick { Nearest, Next };
-    // The steps of update. `under`: the enemy under the pointer, `pointer`: the room point there.
-    static int32_t enemy_at(const GameSession& s, const Actor& hero, int bg_x, int bg_y);
-    void update_target(const InputFrame& in, const GameSession& s, const Actor& hero, int32_t under,
-                       const Vec3& pointer);
-    void left_click(const InputFrame& in, const GameSession& s, int bg_x, int bg_y, std::vector<Command>& out);
+    struct Pointer {
+        int x = 0, y = 0;   // background pixel
+        int32_t enemy = 0;  // the enemy under it
+        Vec3 point;         // the room point there
+    };
+    static Pointer pointer_at(const InputFrame& in, const GameSession& s, const Actor& hero);
+    // The steps of update.
+    void update_target(const InputFrame& in, const GameSession& s, const Actor& hero, const Pointer& pointer);
+    void left_click(const InputFrame& in, const GameSession& s, const Pointer& pointer, std::vector<Command>& out);
     void walk(const InputFrame& in, const GameSession& s, const Actor& hero, std::vector<Command>& out) const;
     void press_actions(const InputFrame& in, std::vector<Command>& out);
-    int32_t pick_target(const GameSession& s, Pick pick, const Vec3& pointer) const;
+    int32_t pick_target(const GameSession& s, Pick pick, const Vec3& towards) const;
     int32_t target_ = 0;
     int32_t chosen_ = 0;       // the target the player picked with T
     bool right_held_ = false;  // the right button went down in the world and is still down

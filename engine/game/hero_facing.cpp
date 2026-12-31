@@ -1,4 +1,4 @@
-// The hero faces the point of Command::Face (modern controls, docs/module-kampf.md "Modern").
+// The hero faces the point of Command::Face (modern controls, docs/kampf/steuerung.md "Modern").
 #include <cmath>
 
 #include "core/angles.h"

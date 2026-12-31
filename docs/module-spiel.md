@@ -96,7 +96,7 @@ Raumzustand: `GameVars` lebt über das ganze Spiel; Raumfelder je "gebiet/raum".
 
 ## Eingabe und Befehle (Koop-Vorarbeit)
 
-Die Logik kennt nur `Command` (Raumkoordinaten, nicht Bildschirm). `ClassicInput` übersetzt nach Handbuch S. 6: Linksklick auf den Boden geht (Mausstrahl auf die Böden), Doppelklick (0,4 s, 8 Pixel, eigene Wahl) läuft, Klick auf eine Türfläche (projiziertes Polygon, 6 Pixel Rand) geht hinaus, 1 bis 3 wählt (mit Alt hinzufügen), `'` wählt alle, Tab macht den nächsten gewählten zum primären Helden, Klick auf ein Porträt wählt (über `ui::Hud`). Strg plus Klick und die Mausgesten des Kampfs, dazu `ModernInput`: `docs/module-kampf.md` (Steuerung). Test `game_input`, `game_party`.
+Die Logik kennt nur `Command` (Raumkoordinaten, nicht Bildschirm). `ClassicInput` übersetzt nach Handbuch S. 6: Linksklick auf den Boden geht (Mausstrahl auf die Böden), Doppelklick (0,4 s, 8 Pixel, eigene Wahl) läuft, Klick auf eine Türfläche (projiziertes Polygon, 6 Pixel Rand) geht hinaus, 1 bis 3 wählt (mit Alt hinzufügen), `'` wählt alle, Tab macht den nächsten gewählten zum primären Helden, Klick auf ein Porträt wählt (über `ui::Hud`). Strg plus Klick und die Mausgesten des Kampfs, dazu `ModernInput`: `docs/kampf/steuerung.md`. Test `game_input`, `game_party`.
 
 Determinismus (Test `game_determinism`): zwei Läufe mit derselben Befehlsfolge (gehen, laufen, Ausgang) ergeben denselben `state_hash` (Raum, Takt, Figuren auf 1/16 Einheit, Gruppe, Ausschnitt, alle globalen Spielvariablen, Musik, Raumanimationen); eine andere Folge einen anderen. Zufall kommt nur aus dem festen Generator der NullApi.
 
@@ -105,7 +105,7 @@ Determinismus (Test `game_determinism`): zwei Läufe mit derselben Befehlsfolge 
 Kommt später: WASD relativ zur Kamera, Umschalt rennt, Aktionstasten für Schlag, Schwünge, Ausfall, Ausweichen, Schild, Zauber, ohne Klicken und Mausschwingen. Vorbereitet ist:
 
 - `Command::Kind::MoveDir` mit Richtung in der Bodenebene und Anteil der Geschwindigkeit (`run` für Rennen), je Takt zu wiederholen; die Logik bewegt ohne Wegsuche über `NavMesh::slide` (Zielpunkt auf einem Boden höchstens 40 Einheiten über oder unter der Figur, sonst nur x oder nur z: Gleiten an Wänden). Test `game_walk`: 40 Takte nach +x bewegen David 304 Einheiten, er bleibt auf dem Boden.
-- `Command::Kind::Face` mit einem Punkt, zu dem der primäre Held schaut, ebenso je Takt zu wiederholen (`docs/module-kampf.md`, Modern).
+- `Command::Kind::Face` mit einem Punkt, zu dem der primäre Held schaut, ebenso je Takt zu wiederholen (`docs/kampf/steuerung.md`, Modern).
 - `Command::Kind::Action` mit `Command::Action` (Slash, SwipeLeft, SwipeRight, Lunge, Backslash, Special, Dodge, Shield, Cast) und optionaler Zielfigur; ohne Ziel soll die Logik den nächsten Gegner im Blickkegel wählen. Heute geht die Aktion an `CombatSink::attack`.
 - `InputScheme` ist die austauschbare Schnittstelle; ein `ModernInput` braucht nur `update(InputFrame, GameSession, Befehle)`. Kamerarelative Richtung: aus `room().projection` (`camera_ground_axes`: Bildschirm rechts und oben in die Bodenebene gelegt).
 

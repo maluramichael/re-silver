@@ -1,4 +1,5 @@
-// Kampfeingabe: Strg-Gesten des klassischen Schemas (Handbuch S. 6 und 7, docs/module-kampf.md). Erzeugt nur Commands.
+// Kampfeingabe: Strg-Gesten des klassischen Schemas (Handbuch S. 6 und 7, docs/kampf/steuerung.md). Erzeugt nur
+// Commands.
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -74,10 +75,9 @@ Command::Action quick_attack(const GameSession& s) {
     return cs && hero && cs->can_shoot(hero->handle) ? Command::Action::Ranged : Command::Action::Slash;
 }
 
-Command act_at(const GameSession& s, Command::Action action, int32_t target, int bg_x, int bg_y) {
-    Command c = Command::act(action, target);
-    if (!target) c.has_point = floor_point_at(s, bg_x, bg_y, c.target);
-    return c;
+Command aimed(const GameSession& s, Command action, int bg_x, int bg_y) {
+    if (!action.target_actor) action.has_point = floor_point_at(s, bg_x, bg_y, action.target);
+    return action;
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -105,7 +105,7 @@ bool ClassicInput::update_combat(const InputFrame& in, const GameSession& s, std
             hover_.actor = under;
         }
     }
-    auto emit = [&](Command::Action a, int32_t target) { out.push_back(act_at(s, a, target, bx, by)); };
+    auto emit = [&](Command::Action a, int32_t target) { out.push_back(aimed(s, Command::act(a, target), bx, by)); };
 
     // Linke Taste
     if (u.left_pressed && combat_key) {

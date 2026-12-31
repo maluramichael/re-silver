@@ -26,6 +26,7 @@ Eine Zeile je Datei. Suchen: `grep -rn <begriff> docs/`. Die Doku ist deutsch, `
 | [`module-gegenstaende.md`](module-gegenstaende.md) | Rucksack, Ausrüstung, Truhen, Schlösser, Handel |
 | [`module-handlung.md`](module-handlung.md) | Spielstart, Raumvarianten, Weltkarte, Filme, Spielende |
 | [`module-kampf.md`](module-kampf.md) | Kampf: Angriffe, Geschosse, KI, Tod, Steuerung, Schaden |
+| [`kampf/steuerung.md`](kampf/steuerung.md) | Klassisches und modernes Schema: Maus, Tasten, Ziel, Vorrang beim Klick; Eingabesystem |
 | [`kampf/bosse.md`](kampf/bosse.md) | Endkämpfe, Feuerdämon, apocalypse, dragade, fangus |
 | [`kampf/ki-arten.md`](kampf/ki-arten.md) | Einzelne KI-Arten: springende Gegner, Rend, Eisdrache, fplguebos, fsamnimp und weitere |
 | [`kampf/gruppen-autopilot.md`](kampf/gruppen-autopilot.md) | Spezialangriffe, Munition, Laufgruppen, Gegnergeneratoren, Autopilot im Kampf |

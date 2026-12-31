@@ -105,8 +105,8 @@ int32_t actor_at(const GameSession& s, int bg_x, int bg_y, int margin);
 bool floor_point_at(const GameSession& s, int bg_x, int bg_y, Vec3& p);
 // The quick attack of the primary hero: a shot with a ranged weapon ready in his hand, else a slash (manual p. 7).
 Command::Action quick_attack(const GameSession& s);
-// An action on a figure, without one on the room point under the background pixel.
-Command act_at(const GameSession& s, Command::Action action, int32_t target, int bg_x, int bg_y);
+// An action without a figure as target gets the room point under the background pixel.
+Command aimed(const GameSession& s, Command action, int bg_x, int bg_y);
 // Waagrechte Richtungen der Raumkamera in der Bodenebene (Länge 1): rechts im Bild und in die Tiefe.
 void camera_ground_axes(const GameSession& s, Vec3& right, Vec3& forward);
 
