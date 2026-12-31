@@ -527,7 +527,103 @@ bool Playthrough::travel(const std::string& room) {
     return fail("kein Kartenort " + room);
 }
 
-// ---- Eine Zeile der Route ----
+bool Playthrough::exit_to(const std::string& target) {
+    if (!until_free()) return false;
+    for (const RoomExit& e : s.room().exits)
+        if (e.target == target) return leave(e.exit);
+    return target.find('/') == std::string::npos ? leave(std::atoi(target.c_str()))
+                                                 : fail("kein Ausgang nach " + target);
+}
+
+// Einmal auf den Ausgang klicken, ohne Raumwechsel zu verlangen.
+bool Playthrough::door(int exit) {
+    if (!until_free()) return false;
+    until([&] { return (s.door_flags(exit) & GameVars::kDoorOpen) != 0; }, 100);
+    s.submit(Command::use_exit(exit, true));
+    tick();
+    return until(  // an einem Schloss: warten, bis der Held dort aufgeschlossen hat
+        [&] {
+            const Actor* h = s.primary_actor();
+            return !h || h->pending_unlock < 0 || !h->moving();
+        },
+        900);
+}
+
+bool Playthrough::walk(const Vec3& to) {
+    if (!until_free()) return false;
+    s.submit(Command::move_to(to, true));
+    tick();
+    return until([&] { return !s.primary_actor() || !s.primary_actor()->moving() || !free_now(); }, 3000);
+}
+
+bool Playthrough::buy(int type, const std::string& name) {
+    const int32_t trader = items_.trader_near(s, 100000);
+    const Actor* p = s.primary_actor();
+    return (trader && p && items_.buy(s, trader, type, ItemSystem::hero_key(*p))) ||
+           fail("Kauf " + name + " ging nicht");
+}
+
+// Klick mit Strg auf eine Figur, bis sie tot oder weg ist.
+bool Playthrough::attack(const std::string& id, int max) {
+    const Actor* t = find_actor(id);
+    if (!t) return fail("keine Figur " + id);
+    const int32_t h = t->handle;
+    int64_t hp = t->hp, since = s.ticks();  // since: the target last lost life
+    return until(
+        [&] {
+            const Actor* x = s.actor(h);
+            if (!x || x->dead) return true;
+            if (x->hp < hp) since = s.ticks(), hp = x->hp;
+            const int32_t goal = harasser(h, s.ticks() - since < kStalled ? kWeak : INT_MAX);
+            if (free_now() && !ap_.dodge_swing(s, goal) && ap_.n % 4 == 0)
+                s.submit(Command::act(Command::Action::Slash, goal));
+            return false;
+        },
+        max);
+}
+
+// Fernzauber der Kugel `orb` auf die Figuren `id`, bis eine Weile keine mehr da ist.
+bool Playthrough::cast(int orb, const std::string& id, int max) {
+    s.submit(Command::select_orb(orb));
+    int calm = 0;
+    return until(
+        [&] {
+            const Actor* x = find_actor(id);
+            calm = x ? 0 : calm + 1;
+            if (x && free_now() && ap_.n % 30 == 0) s.submit(Command::cast(false, x->handle));
+            return calm > 600;
+        },
+        max);
+}
+
+// Strg plus Klick auf eine Zielfläche: Fernzauber der Kugel `orb` auf die Fläche `zone`.
+bool Playthrough::shoot(int orb, const std::string& zone) {
+    if (!until_free()) return false;
+    for (const RoomZone& z : s.room().zones)
+        if (z.type == std::atoi(zone.c_str())) {
+            s.submit(Command::select_orb(orb));
+            tick();
+            s.submit(Command::cast(false, 0, z.center));
+            for (int i = 0; i < 90; ++i) tick();
+            return true;
+        }
+    return fail("keine Fläche " + zone);
+}
+
+// Datenwörter des Raumskripts lesen (nur zum Suchen eines Hängers).
+void Playthrough::words(int first, int last) {
+    for (int w = first; w <= last && uint32_t(w) < s.vm().data_words(); ++w)
+        say(" %d=%d", w, int(s.vm().data_var(uint32_t(w))));
+    say("\n");
+}
+
+// Ausgänge eines beliebigen Raums (zum Planen der Route).
+void Playthrough::exits(const std::string& room) {
+    say("     %s:", room.c_str());
+    for (const auto& e : exits_of(room)) say(" %d=%s", e.first, e.second.c_str());
+    say("\n");
+}
+
 bool Playthrough::command(const std::string& line) {
     std::istringstream in(line);
     std::string verb, a, b, c;
@@ -544,31 +640,10 @@ bool Playthrough::command(const std::string& line) {
     if (verb == "room") return until([&] { return s.room().name == a; }, max_or(b, 20000));
     if (verb == "state") return until([&] { return state_of(a) == std::atoi(b.c_str()); }, max_or(c, 20000));
     if (verb == "go") return go(a);
-    if (verb == "exit") {
-        if (!until_free()) return false;
-        for (const RoomExit& e : s.room().exits)
-            if (e.target == a) return leave(e.exit);
-        return a.find('/') == std::string::npos ? leave(n) : fail("kein Ausgang nach " + a);
-    }
-    if (verb == "door") {  // einmal auf den Ausgang klicken, ohne Raumwechsel zu verlangen
-        if (!until_free()) return false;
-        until([&] { return (s.door_flags(n) & GameVars::kDoorOpen) != 0; }, 100);
-        s.submit(Command::use_exit(n, true));
-        tick();
-        return until(  // an einem Schloss: warten, bis der Held dort aufgeschlossen hat
-            [&] {
-                const Actor* h = s.primary_actor();
-                return !h || h->pending_unlock < 0 || !h->moving();
-            },
-            900);
-    }
-    if (verb == "walk") {
-        if (!until_free()) return false;
-        const Vec3 to{float(std::atof(a.c_str())), float(std::atof(b.c_str())), float(std::atof(c.c_str()))};
-        s.submit(Command::move_to(to, true));
-        tick();
-        return until([&] { return !s.primary_actor() || !s.primary_actor()->moving() || !free_now(); }, 3000);
-    }
+    if (verb == "exit") return exit_to(a);
+    if (verb == "door") return door(n);
+    if (verb == "walk")
+        return walk({float(std::atof(a.c_str())), float(std::atof(b.c_str())), float(std::atof(c.c_str()))});
     if (verb == "zone") return click_zone(n);
     if (verb == "talk") return talk(a);
     if (verb == "answer") return ap_.yes = a != "no", true;
@@ -578,72 +653,20 @@ bool Playthrough::command(const std::string& line) {
     if (verb == "equip") return equip(a == "best" ? best_weapon() : n);
     if (verb == "use") return use(n);
     if (verb == "eat") return eat_up();  // essen, bis die Leiste voll ist (vor einem schweren Kampf)
-    if (verb == "buy") {
-        const int32_t trader = items_.trader_near(s, 100000);
-        const Actor* p = s.primary_actor();
-        return (trader && p && items_.buy(s, trader, n, ItemSystem::hero_key(*p))) || fail("Kauf " + a + " ging nicht");
-    }
+    if (verb == "buy") return buy(n, a);
     if (verb == "fight") return fight(max_or(a, 20000));
     if (verb == "ring") return ring(n);
-    if (verb == "attack") {  // Klick mit Strg auf eine Figur, bis sie tot oder weg ist
-        const Actor* t = find_actor(a);
-        if (!t) return fail("keine Figur " + a);
-        const int32_t h = t->handle;
-        int64_t hp = t->hp, since = s.ticks();  // since: the target last lost life
-        return until(
-            [&] {
-                const Actor* x = s.actor(h);
-                if (!x || x->dead) return true;
-                if (x->hp < hp) since = s.ticks(), hp = x->hp;
-                const int32_t goal = harasser(h, s.ticks() - since < kStalled ? kWeak : INT_MAX);
-                if (free_now() && !ap_.dodge_swing(s, goal) && ap_.n % 4 == 0)
-                    s.submit(Command::act(Command::Action::Slash, goal));
-                return false;
-            },
-            max_or(b, 6000));
-    }
-    if (verb == "cast") {  // Kugel <a>: Fernzauber auf die Figuren <b>, bis eine Weile keine mehr da ist
-        s.submit(Command::select_orb(n));
-        int calm = 0;
-        return until(
-            [&] {
-                const Actor* x = find_actor(b);
-                calm = x ? 0 : calm + 1;
-                if (x && free_now() && ap_.n % 30 == 0) s.submit(Command::cast(false, x->handle));
-                return calm > 600;
-            },
-            max_or(c, 20000));
-    }
-    if (verb == "shoot") {  // Strg plus Klick auf eine Zielfläche: Fernzauber der Kugel <a> auf die Fläche <b>
-        if (!until_free()) return false;
-        for (const RoomZone& z : s.room().zones)
-            if (z.type == std::atoi(b.c_str())) {
-                s.submit(Command::select_orb(n));
-                tick();
-                s.submit(Command::cast(false, 0, z.center));
-                for (int i = 0; i < 90; ++i) tick();
-                return true;
-            }
-        return fail("keine Fläche " + b);
-    }
+    if (verb == "attack") return attack(a, max_or(b, 6000));
+    if (verb == "cast") return cast(n, b, max_or(c, 20000));
+    if (verb == "shoot") return shoot(n, b);
     if (verb == "bot") return ap_.fight = a == "on", true;  // kämpft nebenbei, solange spätere Befehle warten
     if (verb == "travel") return travel(a);
     if (verb == "have") return party_item(n, nullptr) != nullptr || fail("Gegenstand " + a + " fehlt");
     if (verb == "at") return s.room().name == a || fail("nicht in " + a + ", sondern in " + s.room().name);
     if (verb == "ended") return until([&] { return s.story().ended(); }, max_or(a, 40000));
     if (verb == "look") return look(), true;
-    if (verb == "words") {  // Datenwörter des Raumskripts lesen (nur zum Suchen eines Hängers)
-        for (int w = n; w <= std::atoi(b.c_str()) && uint32_t(w) < s.vm().data_words(); ++w)
-            say(" %d=%d", w, int(s.vm().data_var(uint32_t(w))));
-        say("\n");
-        return true;
-    }
-    if (verb == "exits") {  // Ausgänge eines beliebigen Raums (zum Planen der Route)
-        say("     %s:", a.c_str());
-        for (const auto& e : exits_of(a)) say(" %d=%s", e.first, e.second.c_str());
-        say("\n");
-        return true;
-    }
+    if (verb == "words") return words(n, std::atoi(b.c_str())), true;
+    if (verb == "exits") return exits(a), true;
     return fail("unbekannter Befehl " + verb);
 }
 

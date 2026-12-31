@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/vec3.h"
 #include "game/autopilot.h"
 
 namespace silver {
@@ -92,6 +93,15 @@ private:
     bool ring(int delay);
     bool click_zone(int type);
     bool travel(const std::string& room);
+    bool exit_to(const std::string& target);
+    bool door(int exit);
+    bool walk(const Vec3& to);
+    bool buy(int type, const std::string& name);
+    bool attack(const std::string& id, int max);
+    bool cast(int orb, const std::string& id, int max);
+    bool shoot(int orb, const std::string& zone);
+    void words(int first, int last);
+    void exits(const std::string& room);
     bool command(const std::string& line);
     void look() const;
     bool save(const std::string& section);
