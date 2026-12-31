@@ -276,25 +276,32 @@ void draw_font_table(Surface& s, const UiAssets& a, const std::string& name) {
     label.draw(s, a.text_palette(TextColor::Green), 6, 480 - 12, footer);
 }
 
-}  // namespace
+// Die Ansichten von run_ui_view: was die Befehlszeile verlangt, je Takt Eingabe und Bild.
+class UiViewer {
+public:
+    explicit UiViewer(const ViewOptions& opt);
+    int run();
 
-bool ui_view_requested() {
-    for (int i = 1; i < process_argc(); ++i) {
-        std::string a = process_argv()[i];
-        if (a == "-menu" || a == "-ui-demo" || a == "-dialog" || a == "-font" || a == "-map") return true;
-    }
-    return false;
-}
+private:
+    void open_menu();
+    void open_demo();
+    void open_dialog();
+    void open_font();
+    void set_demo_page(const std::string& p);
+    void update(const UiInput& in, double t);
+    void update_menu(const UiInput& in);
+    void update_demo(const UiInput& in, double t);
+    void update_demo_map(const UiInput& in);
+    void update_hud(const UiInput& in, double t);
+    void update_inventory(const UiInput& in, double t);
+    void update_pie(const UiInput& in, double t);
+    void update_map(const UiInput& in);
+    void update_dialog(const UiInput& in);
 
-int run_ui_view() {
-    ViewOptions opt = parse_view_options();
-    log_open(join_path(executable_dir(), "silver.log"));
-    Session ss(opt);
-    const UiAssets& assets = ss.assets;
-    log_line("silver.exe Oberfläche (%s), Daten: %s", opt.view.c_str(), ss.data.root().c_str());
-    Surface screen(640, 480);
-
-    // Zustand der Ansichten
+    Session ss;
+    ViewOptions& opt;
+    const UiAssets& assets;
+    Surface screen{640, 480};
     std::unique_ptr<MainMenu> menu;
     std::unique_ptr<Hud> hud;
     std::unique_ptr<PieMenu> pie;
@@ -308,190 +315,255 @@ int run_ui_view() {
     std::vector<std::string> fonts = {"font", "systfont", "smalfont", "mapfont", "medfont", "sysfont2"};
     size_t font_index = 0;
     DialogScript dialog_script;
+    bool running = true;
+};
 
-    auto set_demo_page = [&](const std::string& p) {
-        pie->open(320, 240);
-        if (p == "orbs") pie->enter(PieCategory::MagicOrbs);
-        if (p == "backpack") pie->enter(PieCategory::Backpack);
-        for (size_t i = 0; i < demo_pages.size(); ++i)
-            if (demo_pages[i] == p) demo_page = i;
-    };
-
-    if (opt.view == "menu") {
-        menu.reset(new MainMenu(assets));
-        std::vector<SaveSlot> slots(10);
-        slots[0] = {"Haven - " + assets.strings().get("REB_CAMP"), true};
-        slots[1] = {"Gno - " + assets.strings().get("LIB_ENT"), true};
-        menu->set_save_slots(slots);
-        const std::string& p = opt.page;
-        if (p == "load")
-            menu->open(MainMenu::Page::Load);
-        else if (p == "options")
-            menu->open(MainMenu::Page::Options);
-        else if (p == "prefs")
-            menu->open(MainMenu::Page::Prefs);
-        else if (p == "sound")
-            menu->open(MainMenu::Page::Sound);
-        else if (p == "quit")
-            menu->open(MainMenu::Page::ConfirmQuit);
-    } else if (opt.view == "demo") {
-        hud.reset(new Hud(assets));
-        pie.reset(new PieMenu(assets));
-        inventory.reset(new InventoryWindow(assets));
+UiViewer::UiViewer(const ViewOptions& o) : ss(o), opt(ss.opt), assets(ss.assets) {
+    log_line("silver.exe Oberfläche (%s), Daten: %s", opt.view.c_str(), ss.data.root().c_str());
+    if (opt.view == "menu")
+        open_menu();
+    else if (opt.view == "demo")
+        open_demo();
+    else if (opt.view == "map")
         map.reset(new WorldMap(assets));
-        party = demo_party();
-        if (!load_room_background(ss.data, "verdante/davhouse", &background))
-            load_room_background(ss.data, "gno/boilarea", &background);
-        set_demo_page(opt.page.empty() ? "pie" : opt.page);
-    } else if (opt.view == "map") {
-        map.reset(new WorldMap(assets));
-    } else if (opt.view == "dialog") {
-        // gebiet/raum[:ereignis[:auslöser[:thema]]]
-        std::vector<std::string> parts;
-        size_t st = 0;
-        while (true) {
-            size_t c = opt.arg.find(':', st);
-            parts.push_back(opt.arg.substr(st, c == std::string::npos ? std::string::npos : c - st));
-            if (c == std::string::npos) break;
-            st = c + 1;
-        }
-        const std::string room = parts[0];
-        const std::string name = room.substr(room.find_last_of('/') + 1);
-        std::vector<uint8_t> eng = read_file(ss.data.path("levels/" + room + "/" + name + ".eng"));
-        Dialog d = parse_dialog({eng.data(), eng.size()});
-        std::string event = parts.size() > 1 ? parts[1] : (d.events.empty() ? "" : d.events[0].name);
-        std::string trigger = parts.size() > 2 ? parts[2] : "";
-        size_t topic = parts.size() > 3 ? size_t(std::atoi(parts[3].c_str())) : 0;
-        for (const std::string& e : dialog_events(d)) log_line("  Ereignis %s", e.c_str());
-        dialog_script = build_dialog(d, event, trigger, topic);
-        dialog.reset(new DialogPanel(assets));
-        dialog->start(dialog_script);
-        load_room_background(ss.data, room, &background);
-        for (const DialogStep& s : dialog_script.steps)
-            log_line("  %s %s %s: %s", s.kind == DialogStep::Action ? "Aktion" : "Antwort", s.name.c_str(),
-                     s.speaker.c_str(), s.text.c_str());
-        for (int i = 0; i < opt.steps && dialog->active(); ++i) {
-            DialogAction a = dialog->advance();
-            while (dialog->active() && a.kind == DialogAction::Action) a = dialog->advance();
-        }
-    } else if (opt.view == "font") {
-        std::string n = opt.arg;
-        size_t slash = n.find_last_of("/\\");
-        if (slash != std::string::npos) n = n.substr(slash + 1);
-        size_t dot = n.find_last_of('.');
-        if (dot != std::string::npos) n = n.substr(0, dot);
-        fonts.insert(fonts.begin(), n);
-        assets.font(n);  // früh laden, damit Fehler vor dem Fenster kommen
-    }
+    else if (opt.view == "dialog")
+        open_dialog();
+    else if (opt.view == "font")
+        open_font();
+}
 
+int UiViewer::run() {
     Window win("Silver (re-silver) Oberfläche", 640 * opt.out.scale, 480 * opt.out.scale);
     win.set_escape_closes(opt.view == "font" || opt.view == "dialog");
     win.set_cursor_hidden(true);
     InputTracker tracker;
     const uint32_t start = tick_ms();
-    bool running = true;
     while (running && win.pump_messages()) {
         const double t = seconds_between(start, tick_ms());
-        UiInput in = tracker.poll(win, screen.width(), screen.height(), opt, t);
+        const UiInput in = tracker.poll(win, screen.width(), screen.height(), opt, t);
         ss.cursor.set_kind(MouseCursor::Arrow);
-
-        if (menu) {
-            const bool on_main = menu->page() == MainMenu::Page::Main;
-            MenuAction a = menu->update(in);
-            if (a.kind == MenuAction::Quit) running = false;
-            if (a.kind == MenuAction::NewGame) log_line("Menü: Neues Spiel");
-            if (a.kind == MenuAction::Load) log_line("Menü: Laden Platz %d", a.slot);
-            if (a.kind == MenuAction::SettingsChanged)
-                log_line("Menü: Einstellungen Helligkeit %d, Dialog %d", menu->settings().brightness,
-                         menu->settings().dialogue);
-            if (on_main && in.key(kKeyEscape)) running = false;
-            menu->draw(screen);
-        } else if (hud) {
-            if (in.key(kKeyNext) || in.key(kKeyPrior)) {
-                size_t n = demo_pages.size();
-                demo_page = (demo_page + (in.key(kKeyNext) ? 1 : n - 1)) % n;
-                set_demo_page(demo_pages[demo_page]);
-            }
-            const std::string& page = demo_pages[demo_page];
-            if (page == "map") {
-                MapAction a = map->update(in);
-                if (a.kind == MapAction::Travel)
-                    log_line("Karte: Reise nach %s/%s", map->locations()[size_t(a.location)].area.c_str(),
-                             map->locations()[size_t(a.location)].room.c_str());
-                if (a.kind == MapAction::Close) set_demo_page("hud");
-                if (map->location_at(in.mouse_x, in.mouse_y) >= 0) ss.cursor.set_kind(MouseCursor::Point);
-                map->draw(screen);
-            } else {
-                draw_background(screen, background);
-                if (page == "hud") {
-                    HudAction a = hud->update(in, party);
-                    if (a.kind == HudAction::SelectHero)
-                        for (size_t i = 0; i < party.heroes.size(); ++i) {
-                            party.heroes[i].primary = int(i) == a.hero;
-                            party.heroes[i].selected = party.heroes[i].selected || int(i) == a.hero;
-                        }
-                    if (in.right_pressed) set_demo_page("pie");
-                    if (in.key(kKeyM)) set_demo_page("map");
-                    if (in.key(kKeyEscape)) running = false;
-                    for (int i = 0; i < int(party.heroes.size()); ++i)
-                        if (hud->portrait_rect(i).contains(in.mouse_x, in.mouse_y))
-                            ss.cursor.set_kind(MouseCursor::Point);
-                    hud->draw(screen, party, t);
-                } else if (page == "inventar") {
-                    hud->draw(screen, party, t);
-                    InventoryAction a = inventory->update(in, party);
-                    if (a.kind == InventoryAction::Close) set_demo_page("pie");
-                    if (a.kind == InventoryAction::OpenMap) set_demo_page("map");
-                    if (a.kind == InventoryAction::CycleHero)
-                        party.current = (party.current + 1) % int(party.heroes.size());
-                    inventory->draw(screen, party);
-                } else {
-                    hud->draw(screen, party, t);
-                    PieAction a = pie->update(in, party);
-                    if (pie->over_center()) ss.cursor.set_kind(MouseCursor::Hero);
-                    if (a.kind == PieAction::Close) set_demo_page("hud");
-                    if (a.kind == PieAction::OpenInventory) set_demo_page("inventar");
-                    if (a.kind == PieAction::CycleHero) party.current = (party.current + 1) % int(party.heroes.size());
-                    if (a.kind == PieAction::Use) {
-                        // Demo-Logik: Ausrüsten schaltet um (bei Waffen, Schilden, Kugeln nur eins zugleich)
-                        log_line("Kreismenü: benutze %d", a.item_id);
-                        auto& list = a.backpack ? party.potions : party.items[size_t(a.category)];
-                        for (ItemView& it : list) it.equipped = it.id == a.item_id ? !it.equipped : false;
-                    }
-                    pie->draw(screen, party);
-                }
-            }
-        } else if (map) {
-            MapAction a = map->update(in);
-            if (a.kind == MapAction::Close) running = false;
-            if (a.kind == MapAction::Travel)
-                log_line("Karte: Reise nach %s/%s", map->locations()[size_t(a.location)].area.c_str(),
-                         map->locations()[size_t(a.location)].room.c_str());
-            if (map->location_at(in.mouse_x, in.mouse_y) >= 0) ss.cursor.set_kind(MouseCursor::Point);
-            map->draw(screen);
-        } else if (dialog) {
-            DialogAction a = dialog->update(in);
-            if (a.kind == DialogAction::Action) log_line("Dialog: Aktion %s", a.name.c_str());
-            if (a.kind == DialogAction::Answer)
-                log_line("Dialog: Antwort %s %s", a.name.c_str(), a.yes ? "ja" : "nein");
-            if (a.kind == DialogAction::Finished || (!dialog->active() && in.left_pressed))
-                dialog->start(dialog_script);
-            draw_background(screen, background);
-            dialog->draw(screen);
-            ss.cursor.set_kind(MouseCursor::Talk);
-        } else if (opt.view == "font") {
-            if (in.key(kKeyNext) || in.key(kKeyPrior)) {
-                font_index = (font_index + (in.key(kKeyNext) ? 1 : fonts.size() - 1)) % fonts.size();
-            }
-            draw_font_table(screen, assets, fonts[font_index]);
-        }
-
+        update(in, t);
         ss.cursor.update(t);
         ss.cursor.draw(screen, assets.palette(), in.mouse_x, in.mouse_y);
         if (!finish_view_frame(win, screen, t, opt.out)) break;
     }
     win.set_cursor_hidden(false);
     return 0;
+}
+
+void UiViewer::open_menu() {
+    menu.reset(new MainMenu(assets));
+    std::vector<SaveSlot> slots(10);
+    slots[0] = {"Haven - " + assets.strings().get("REB_CAMP"), true};
+    slots[1] = {"Gno - " + assets.strings().get("LIB_ENT"), true};
+    menu->set_save_slots(slots);
+    const std::string& p = opt.page;
+    if (p == "load")
+        menu->open(MainMenu::Page::Load);
+    else if (p == "options")
+        menu->open(MainMenu::Page::Options);
+    else if (p == "prefs")
+        menu->open(MainMenu::Page::Prefs);
+    else if (p == "sound")
+        menu->open(MainMenu::Page::Sound);
+    else if (p == "quit")
+        menu->open(MainMenu::Page::ConfirmQuit);
+}
+
+void UiViewer::open_demo() {
+    hud.reset(new Hud(assets));
+    pie.reset(new PieMenu(assets));
+    inventory.reset(new InventoryWindow(assets));
+    map.reset(new WorldMap(assets));
+    party = demo_party();
+    if (!load_room_background(ss.data, "verdante/davhouse", &background))
+        load_room_background(ss.data, "gno/boilarea", &background);
+    set_demo_page(opt.page.empty() ? "pie" : opt.page);
+}
+
+// -dialog gebiet/raum[:ereignis[:auslöser[:thema]]]
+void UiViewer::open_dialog() {
+    std::vector<std::string> parts;
+    size_t st = 0;
+    while (true) {
+        size_t c = opt.arg.find(':', st);
+        parts.push_back(opt.arg.substr(st, c == std::string::npos ? std::string::npos : c - st));
+        if (c == std::string::npos) break;
+        st = c + 1;
+    }
+    const std::string room = parts[0];
+    const std::string name = room.substr(room.find_last_of('/') + 1);
+    std::vector<uint8_t> eng = read_file(ss.data.path("levels/" + room + "/" + name + ".eng"));
+    Dialog d = parse_dialog({eng.data(), eng.size()});
+    std::string event = parts.size() > 1 ? parts[1] : (d.events.empty() ? "" : d.events[0].name);
+    std::string trigger = parts.size() > 2 ? parts[2] : "";
+    size_t topic = parts.size() > 3 ? size_t(std::atoi(parts[3].c_str())) : 0;
+    for (const std::string& e : dialog_events(d)) log_line("  Ereignis %s", e.c_str());
+    dialog_script = build_dialog(d, event, trigger, topic);
+    dialog.reset(new DialogPanel(assets));
+    dialog->start(dialog_script);
+    load_room_background(ss.data, room, &background);
+    for (const DialogStep& s : dialog_script.steps)
+        log_line("  %s %s %s: %s", s.kind == DialogStep::Action ? "Aktion" : "Antwort", s.name.c_str(),
+                 s.speaker.c_str(), s.text.c_str());
+    for (int i = 0; i < opt.steps && dialog->active(); ++i) {
+        DialogAction a = dialog->advance();
+        while (dialog->active() && a.kind == DialogAction::Action) a = dialog->advance();
+    }
+}
+
+void UiViewer::open_font() {
+    std::string n = opt.arg;
+    size_t slash = n.find_last_of("/\\");
+    if (slash != std::string::npos) n = n.substr(slash + 1);
+    size_t dot = n.find_last_of('.');
+    if (dot != std::string::npos) n = n.substr(0, dot);
+    fonts.insert(fonts.begin(), n);
+    assets.font(n);  // früh laden, damit Fehler vor dem Fenster kommen
+}
+
+void UiViewer::set_demo_page(const std::string& p) {
+    pie->open(320, 240);
+    if (p == "orbs") pie->enter(PieCategory::MagicOrbs);
+    if (p == "backpack") pie->enter(PieCategory::Backpack);
+    for (size_t i = 0; i < demo_pages.size(); ++i)
+        if (demo_pages[i] == p) demo_page = i;
+}
+
+void UiViewer::update(const UiInput& in, double t) {
+    if (menu) {
+        update_menu(in);
+    } else if (hud) {
+        update_demo(in, t);
+    } else if (map) {
+        update_map(in);
+    } else if (dialog) {
+        update_dialog(in);
+    } else if (opt.view == "font") {
+        if (in.key(kKeyNext) || in.key(kKeyPrior))
+            font_index = (font_index + (in.key(kKeyNext) ? 1 : fonts.size() - 1)) % fonts.size();
+        draw_font_table(screen, assets, fonts[font_index]);
+    }
+}
+
+void UiViewer::update_menu(const UiInput& in) {
+    const bool on_main = menu->page() == MainMenu::Page::Main;
+    MenuAction a = menu->update(in);
+    if (a.kind == MenuAction::Quit) running = false;
+    if (a.kind == MenuAction::NewGame) log_line("Menü: Neues Spiel");
+    if (a.kind == MenuAction::Load) log_line("Menü: Laden Platz %d", a.slot);
+    if (a.kind == MenuAction::SettingsChanged)
+        log_line("Menü: Einstellungen Helligkeit %d, Dialog %d", menu->settings().brightness,
+                 menu->settings().dialogue);
+    if (on_main && in.key(kKeyEscape)) running = false;
+    menu->draw(screen);
+}
+
+void UiViewer::update_demo(const UiInput& in, double t) {
+    if (in.key(kKeyNext) || in.key(kKeyPrior)) {
+        size_t n = demo_pages.size();
+        demo_page = (demo_page + (in.key(kKeyNext) ? 1 : n - 1)) % n;
+        set_demo_page(demo_pages[demo_page]);
+    }
+    const std::string& page = demo_pages[demo_page];
+    if (page == "map") {
+        update_demo_map(in);
+        return;
+    }
+    draw_background(screen, background);
+    if (page == "hud")
+        update_hud(in, t);
+    else if (page == "inventar")
+        update_inventory(in, t);
+    else
+        update_pie(in, t);
+}
+
+void UiViewer::update_demo_map(const UiInput& in) {
+    MapAction a = map->update(in);
+    if (a.kind == MapAction::Travel)
+        log_line("Karte: Reise nach %s/%s", map->locations()[size_t(a.location)].area.c_str(),
+                 map->locations()[size_t(a.location)].room.c_str());
+    if (a.kind == MapAction::Close) set_demo_page("hud");
+    if (map->location_at(in.mouse_x, in.mouse_y) >= 0) ss.cursor.set_kind(MouseCursor::Point);
+    map->draw(screen);
+}
+
+void UiViewer::update_hud(const UiInput& in, double t) {
+    HudAction a = hud->update(in, party);
+    if (a.kind == HudAction::SelectHero)
+        for (size_t i = 0; i < party.heroes.size(); ++i) {
+            party.heroes[i].primary = int(i) == a.hero;
+            party.heroes[i].selected = party.heroes[i].selected || int(i) == a.hero;
+        }
+    if (in.right_pressed) set_demo_page("pie");
+    if (in.key(kKeyM)) set_demo_page("map");
+    if (in.key(kKeyEscape)) running = false;
+    for (int i = 0; i < int(party.heroes.size()); ++i)
+        if (hud->portrait_rect(i).contains(in.mouse_x, in.mouse_y)) ss.cursor.set_kind(MouseCursor::Point);
+    hud->draw(screen, party, t);
+}
+
+void UiViewer::update_inventory(const UiInput& in, double t) {
+    hud->draw(screen, party, t);
+    InventoryAction a = inventory->update(in, party);
+    if (a.kind == InventoryAction::Close) set_demo_page("pie");
+    if (a.kind == InventoryAction::OpenMap) set_demo_page("map");
+    if (a.kind == InventoryAction::CycleHero) party.current = (party.current + 1) % int(party.heroes.size());
+    inventory->draw(screen, party);
+}
+
+void UiViewer::update_pie(const UiInput& in, double t) {
+    hud->draw(screen, party, t);
+    PieAction a = pie->update(in, party);
+    if (pie->over_center()) ss.cursor.set_kind(MouseCursor::Hero);
+    if (a.kind == PieAction::Close) set_demo_page("hud");
+    if (a.kind == PieAction::OpenInventory) set_demo_page("inventar");
+    if (a.kind == PieAction::CycleHero) party.current = (party.current + 1) % int(party.heroes.size());
+    if (a.kind == PieAction::Use) {
+        // Demo-Logik: Ausrüsten schaltet um (bei Waffen, Schilden, Kugeln nur eins zugleich)
+        log_line("Kreismenü: benutze %d", a.item_id);
+        auto& list = a.backpack ? party.potions : party.items[size_t(a.category)];
+        for (ItemView& it : list) it.equipped = it.id == a.item_id ? !it.equipped : false;
+    }
+    pie->draw(screen, party);
+}
+
+void UiViewer::update_map(const UiInput& in) {
+    MapAction a = map->update(in);
+    if (a.kind == MapAction::Close) running = false;
+    if (a.kind == MapAction::Travel)
+        log_line("Karte: Reise nach %s/%s", map->locations()[size_t(a.location)].area.c_str(),
+                 map->locations()[size_t(a.location)].room.c_str());
+    if (map->location_at(in.mouse_x, in.mouse_y) >= 0) ss.cursor.set_kind(MouseCursor::Point);
+    map->draw(screen);
+}
+
+void UiViewer::update_dialog(const UiInput& in) {
+    DialogAction a = dialog->update(in);
+    if (a.kind == DialogAction::Action) log_line("Dialog: Aktion %s", a.name.c_str());
+    if (a.kind == DialogAction::Answer) log_line("Dialog: Antwort %s %s", a.name.c_str(), a.yes ? "ja" : "nein");
+    if (a.kind == DialogAction::Finished || (!dialog->active() && in.left_pressed)) dialog->start(dialog_script);
+    draw_background(screen, background);
+    dialog->draw(screen);
+    ss.cursor.set_kind(MouseCursor::Talk);
+}
+
+}  // namespace
+
+bool ui_view_requested() {
+    for (int i = 1; i < process_argc(); ++i) {
+        std::string a = process_argv()[i];
+        if (a == "-menu" || a == "-ui-demo" || a == "-dialog" || a == "-font" || a == "-map") return true;
+    }
+    return false;
+}
+
+int run_ui_view() {
+    const ViewOptions opt = parse_view_options();
+    log_open(join_path(executable_dir(), "silver.log"));
+    UiViewer viewer(opt);
+    return viewer.run();
 }
 
 }  // namespace silver
