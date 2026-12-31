@@ -129,7 +129,7 @@ Window or InputPlayer -> InputFrame -> dialog view, item windows, HUD, MagicInpu
                        -> game::Command -> GameSession::submit -> applied in the next tick
 ```
 
-* `InputScheme` (`engine/game/input.h`) has two implementations, `ClassicInput` (mouse, as in the manual) and `ModernInput` (keyboard).
+* `InputScheme` (`engine/game/input.h`) has two implementations, `ClassicInput` (mouse, as in the manual) and `ModernInput` (`engine/game/modern_input.h`, keyboard).
 * Commands carry targets in room coordinates, not screen pixels (`engine/game/command.h`).
 * Not everything is a command yet. Inventory, trading, unlocking, world map travel and click zones call the game systems directly from `app/game_items_ui.cpp` and `app/game_story.cpp`.
 * Input scripts have one parser and one time base (`engine/game/input_script.h`). `engine/game/autopilot.h` clicks through dialogs and movies; the story tests and `-autopilot` use the same code.

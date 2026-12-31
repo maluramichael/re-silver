@@ -6,6 +6,7 @@
 #include "game/command.h"
 #include "game/key_bindings.h"
 #include "ui/ui_input.h"
+#include "world/navigation.h"
 
 namespace silver::game {
 
@@ -33,8 +34,7 @@ struct Hover {
 };
 
 // Austauschbares Eingabeschema: übersetzt Maus und Tasten in Commands. Die Logik kennt nur Commands.
-// Heute: ClassicInput (Handbuch S. 6). Später: ein modernes Schema mit WASD relativ zur Kamera (Command::MoveDir),
-// Umschalt zum Laufen und Aktionstasten (Command::Action ohne Klickziel), docs/module-spiel.md.
+// Schemas: ClassicInput (Handbuch S. 6) und das moderne in game/modern_input.h, docs/module-spiel.md.
 class InputScheme {
 public:
     virtual ~InputScheme() = default;
@@ -76,6 +76,12 @@ public:
     void update(const InputFrame& in, const GameSession& s, std::vector<Command>& out) override;
 
 protected:
+    // Die Schritte von update: Heldentasten, was unter der Maus liegt (füllt hover_, liefert den Bodenpunkt) und
+    // der Klick in die Welt.
+    void select_heroes(const InputFrame& in, std::vector<Command>& out);
+    FloorHit update_hover(const InputFrame& in, const GameSession& s);
+    void click_world(const InputFrame& in, const GameSession& s, const FloorHit& hit, std::vector<Command>& out);
+    void update_shots(const InputFrame& in, std::vector<Command>& out);
     // Strg-Gesten; true, wenn die Maus gerade für den Kampf benutzt wird (dann kein Gehen).
     bool update_combat(const InputFrame& in, const GameSession& s, std::vector<Command>& out);
 
@@ -92,28 +98,11 @@ private:
     double r_time_ = 0;
 };
 
-// Modernes Schema (Meilenstein 9, erste Fassung; engine/game/combat_input.cpp): WASD bewegt relativ zur Raumkamera
-// (Command::MoveDir, Umschalt rennt), Aktionstasten statt Mausgesten mit automatischem Ziel im Blickkegel. Maus und
-// Tasten des klassischen Schemas (Klick gehen, Ausgänge, 1 bis 3, Tab) bleiben nutzbar.
-// Belegung (eigene Wahl): J Schlag, U Schwung links, O Schwung rechts, I Ausfall, K Rückhand, L Spezial,
-// Leertaste Ausweichen, E gehalten Schild, F Fernkampf, T nächstes Ziel.
-class ModernInput : public ClassicInput {
-public:
-    static constexpr float kTargetCone = 70;    // Grad je Seite
-    static constexpr float kTargetRange = 700;  // Raumeinheiten
-    static constexpr float kExitTouch = 90;     // Hineinlaufen in den Ausgang: Abstand zur Schwelle
-
-    void update(const InputFrame& in, const GameSession& s, std::vector<Command>& out) override;
-    int32_t target() const { return target_; }
-
-private:
-    int32_t pick_target(const GameSession& s, bool cycle);
-    int32_t target_ = 0;
-};
-
 // Figur unter einem Hintergrundpixel (Umriss aus Fuß- und Kopfpunkt, Rand margin Pixel), die nächste zur Kamera;
 // ohne Helden der Gruppe und ohne Tote. 0, wenn keine.
 int32_t actor_at(const GameSession& s, int bg_x, int bg_y, int margin);
+// Raumpunkt unter einem Hintergrundpixel: Zielfläche, sonst Boden. false, wenn dort keins von beiden ist.
+bool floor_point_at(const GameSession& s, int bg_x, int bg_y, Vec3& p);
 // Waagrechte Richtungen der Raumkamera in der Bodenebene (Länge 1): rechts im Bild und in die Tiefe.
 void camera_ground_axes(const GameSession& s, Vec3& right, Vec3& forward);
 

@@ -150,16 +150,25 @@ int32_t talk_actor_at(const GameSession& s, int bg_x, int bg_y) {
 
 void ClassicInput::update(const InputFrame& in, const GameSession& s, std::vector<Command>& out) {
     hover_ = Hover();
+    select_heroes(in, out);
+    if (!s.has_room()) return;
+    const FloorHit hit = update_hover(in, s);
+    if (update_combat(in, s, out)) return;  // Strg/Umschalt plus Maus: Kampf (engine/game/combat_input.cpp)
+    click_world(in, s, hit, out);
+}
+
+void ClassicInput::select_heroes(const InputFrame& in, std::vector<Command>& out) {
     const ui::UiInput& u = in.ui;
     if (u.key(keys()[KeyAction::Hero1])) out.push_back(Command::select_hero(0, in.alt));
     if (u.key(keys()[KeyAction::Hero2])) out.push_back(Command::select_hero(1, in.alt));
     if (u.key(keys()[KeyAction::Hero3])) out.push_back(Command::select_hero(2, in.alt));
     if (u.key(keys()[KeyAction::SelectAll])) out.push_back(Command::simple(Command::Kind::SelectAll));
     if (u.key(keys()[KeyAction::CycleHero])) out.push_back(Command::simple(Command::Kind::CycleHero));
-    if (!s.has_room()) return;
+}
 
+FloorHit ClassicInput::update_hover(const InputFrame& in, const GameSession& s) {
     int bx = 0, by = 0;
-    output_to_background(s, in, u.mouse_x, u.mouse_y, bx, by);
+    output_to_background(s, in, in.ui.mouse_x, in.ui.mouse_y, bx, by);
     const int e = exit_at(s, bx, by);
     const int32_t who = talk_actor_at(s, bx, by);
     FloorHit hit;
@@ -175,8 +184,12 @@ void ClassicInput::update(const InputFrame& in, const GameSession& s, std::vecto
         hit = s.room().mesh.raycast(o, d);
         if (hit.hit) hover_.kind = Hover::Kind::Floor;
     }
+    return hit;
+}
 
-    if (update_combat(in, s, out)) return;  // Strg/Umschalt plus Maus: Kampf (engine/game/combat_input.cpp)
+void ClassicInput::click_world(const InputFrame& in, const GameSession&, const FloorHit& hit,
+                               std::vector<Command>& out) {
+    const ui::UiInput& u = in.ui;
     if (!u.left_pressed) return;
     const bool dbl = u.time - last_click_ <= kDoubleClickSeconds &&
                      std::abs(u.mouse_x - last_x_) <= kDoubleClickPixels &&

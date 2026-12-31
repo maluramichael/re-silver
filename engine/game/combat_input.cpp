@@ -1,5 +1,4 @@
-// Kampfeingabe: Strg-Gesten des klassischen Schemas (Handbuch S. 6 und 7) und das erste moderne Schema mit WASD und
-// Aktionstasten (docs/xp-build.md Meilenstein 9, docs/module-kampf.md). Beide erzeugen nur Commands.
+// Kampfeingabe: Strg-Gesten des klassischen Schemas (Handbuch S. 6 und 7, docs/module-kampf.md). Erzeugt nur Commands.
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -59,17 +58,31 @@ void camera_ground_axes(const GameSession& s, Vec3& right, Vec3& forward) {
         forward = {-right.z, 0, right.x};  // Blick senkrecht nach unten: Tiefe quer zu rechts
 }
 
+bool floor_point_at(const GameSession& s, int bg_x, int bg_y, Vec3& p) {
+    if (!s.has_room()) return false;
+    Vec3 o, d;
+    camera_ray(s.room().projection, float(bg_x) + 0.5f, float(bg_y) + 0.5f, o, d);
+    if (strike_zone(s.room().zones, o, o + d * 1e5f, &p)) return true;  // Schuss auf eine Zielfläche
+    const FloorHit hit = s.room().mesh.raycast(o, d);
+    if (hit.hit) p = hit.point;
+    return hit.hit;
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // Klassisch
+
+void ClassicInput::update_shots(const InputFrame& in, std::vector<Command>& out) {
+    // F5 bis F8: Schüsse eines Gefährten beim automatischen Feuern, 1, 3, 5, unbegrenzt (Handbuch S. 7).
+    int shots = 0;
+    if (shots_key(in.ui, keys(), shots)) out.push_back(Command::set_shots(shots));
+}
 
 bool ClassicInput::update_combat(const InputFrame& in, const GameSession& s, std::vector<Command>& out) {
     const ui::UiInput& u = in.ui;
     const bool combat_key = in.ctrl || in.shift;
     const Actor* hero = s.primary_actor();
     const CombatSystem* cs = s.combat();
-    // F5 bis F8: Schüsse eines Gefährten beim automatischen Feuern, 1, 3, 5, unbegrenzt (Handbuch S. 7).
-    int shots = 0;
-    if (shots_key(u, keys(), shots)) out.push_back(Command::set_shots(shots));
+    update_shots(in, out);
     int bx = 0, by = 0;
     output_to_background(s, in, u.mouse_x, u.mouse_y, bx, by);
 
@@ -82,17 +95,9 @@ bool ClassicInput::update_combat(const InputFrame& in, const GameSession& s, std
             hover_.actor = under;
         }
     }
-    auto floor_point = [&](Vec3& p) {
-        Vec3 o, d;
-        camera_ray(s.room().projection, float(bx) + 0.5f, float(by) + 0.5f, o, d);
-        if (strike_zone(s.room().zones, o, o + d * 1e5f, &p)) return true;  // Schuss auf eine Zielfläche
-        FloorHit hit = s.room().mesh.raycast(o, d);
-        if (hit.hit) p = hit.point;
-        return hit.hit;
-    };
     auto emit = [&](Command::Action a, int32_t target) {
         Command c = Command::act(a, target);
-        if (!target) c.has_point = floor_point(c.target);
+        if (!target) c.has_point = floor_point_at(s, bx, by, c.target);
         out.push_back(c);
     };
     const bool ranged = cs && hero && cs->can_shoot(hero->handle);
@@ -144,85 +149,6 @@ bool ClassicInput::update_combat(const InputFrame& in, const GameSession& s, std
         }
     }
     return combat_key || l_active_;
-}
-
-// ---------------------------------------------------------------------------------------------------------
-// Modern
-
-int32_t ModernInput::pick_target(const GameSession& s, bool cycle) {
-    const Actor* hero = s.primary_actor();
-    const CombatSystem* cs = s.combat();
-    if (!hero || !cs) return 0;
-    // Kandidaten im Blickkegel nach Abstand; Wechsel (T) nimmt den nächsten nach dem bisherigen.
-    std::vector<std::pair<float, int32_t>> list;
-    for (const auto& kv : s.actors()) {
-        const Actor& a = kv.second;
-        if (a.dead || a.gone || !cs->hostile(hero->handle, a.handle)) continue;
-        const float d = dist_xz(hero->position, a.position);
-        if (d > kTargetRange * (cycle ? 2.0f : 1.0f)) continue;
-        const float yaw = std::atan2(a.position.x - hero->position.x, a.position.z - hero->position.z) * 180.0f / kPi;
-        if (!cycle && std::fabs(wrap180(yaw - hero->yaw)) > kTargetCone) continue;
-        list.push_back({d, a.handle});
-    }
-    std::sort(list.begin(), list.end());
-    if (list.empty()) return 0;
-    if (!cycle) return list.front().second;
-    for (size_t i = 0; i < list.size(); ++i)
-        if (list[i].second == target_) return list[(i + 1) % list.size()].second;
-    return list.front().second;
-}
-
-void ModernInput::update(const InputFrame& in, const GameSession& s, std::vector<Command>& out) {
-    ClassicInput::update(in, s, out);
-    if (!s.has_room()) return;
-    const ui::UiInput& u = in.ui;
-    const Actor* hero = s.primary_actor();
-    if (!hero) return;
-
-    // Ziel halten, solange es lebt und nah genug ist, sonst neu im Blickkegel wählen.
-    const Actor* t = target_ ? s.actor(target_) : nullptr;
-    if (!t || t->dead || t->gone || dist_xz(t->position, hero->position) > kTargetRange * 2) target_ = 0;
-    if (u.key('T')) target_ = pick_target(s, true);
-    if (!target_) target_ = pick_target(s, false);
-    if (target_) {
-        hover_.kind = Hover::Kind::Enemy;
-        hover_.actor = target_;
-    }
-
-    // WASD relativ zur Kamera (Bildschirm oben = in die Tiefe), Umschalt rennt.
-    Vec3 right, forward;
-    camera_ground_axes(s, right, forward);
-    float mx = 0, mz = 0;
-    if (in.key_down[keys()[KeyAction::Forward]]) mx += forward.x, mz += forward.z;
-    if (in.key_down[keys()[KeyAction::Back]]) mx -= forward.x, mz -= forward.z;
-    if (in.key_down[keys()[KeyAction::Right]]) mx += right.x, mz += right.z;
-    if (in.key_down[keys()[KeyAction::Left]]) mx -= right.x, mz -= right.z;
-    const float len = std::sqrt(mx * mx + mz * mz);
-    if (len > 0.001f) {
-        out.push_back(Command::move_dir({mx / len, 0, mz / len}, in.shift));
-        // Hineinlaufen in einen Ausgang (Meilenstein 9): nahe an der Schwelle und in ihre Richtung unterwegs.
-        for (const RoomExit& e : s.room().exits) {
-            if (s.exit_blocked(e.exit)) continue;
-            const float d = dist_xz(hero->position, e.walk_to);
-            const float dot = (e.walk_to.x - hero->position.x) * mx + (e.walk_to.z - hero->position.z) * mz;
-            if (d < kExitTouch && dot > 0) {
-                out.push_back(Command::use_exit(e.exit, in.shift));
-                break;
-            }
-        }
-    }
-
-    // Aktionstasten mit automatischem Ziel.
-    auto act = [&](Command::Action a) { out.push_back(Command::act(a, target_)); };
-    if (u.key(keys()[KeyAction::Slash])) act(Command::Action::Slash);
-    if (u.key(keys()[KeyAction::SwipeLeft])) act(Command::Action::SwipeLeft);
-    if (u.key(keys()[KeyAction::SwipeRight])) act(Command::Action::SwipeRight);
-    if (u.key(keys()[KeyAction::Lunge])) act(Command::Action::Lunge);
-    if (u.key(keys()[KeyAction::Backslash])) act(Command::Action::Backslash);
-    if (u.key(keys()[KeyAction::Special])) act(Command::Action::Special);
-    if (u.key(keys()[KeyAction::Ranged])) act(Command::Action::Ranged);
-    if (u.key(keys()[KeyAction::Dodge])) act(Command::Action::Dodge);
-    if (in.key_down[keys()[KeyAction::Shield]]) act(Command::Action::Shield);
 }
 
 }  // namespace silver::game

@@ -20,7 +20,8 @@ Stand 02.12.2026, GOG-Fassung 1.23 deutsch, zusammengeführt mit Dialogen, Gegen
 | `engine/game/combat_round.cpp` | attack round: the attackers of one target strike one after another ("Parry roll") |
 | `engine/game/combat_circle.cpp` | foes without a place in the attack round circle their target ("Parry roll") |
 | `engine/game/combat_sounds.cpp` | Kampfgeräusche über `AudioSink::play_named` |
-| `engine/game/combat_input.cpp` | Strg-Gesten von `ClassicInput`, `ModernInput`, `actor_at`, `camera_ground_axes` |
+| `engine/game/combat_input.cpp` | Strg-Gesten von `ClassicInput`, `actor_at`, `floor_point_at`, `camera_ground_axes` |
+| `engine/game/modern_input.h/.cpp` | `ModernInput` |
 | `engine/game/combat_state.cpp` | Kampfzustand im Spielstand (Version 5), Neuaufbau für ältere Stände |
 | `engine/game/animation_set.*` | `CharacterLibrary` nimmt Modell, Bewegung, Werte und Figurnummer aus `engine/gamedata` (Rückfall: Heuristik) |
 | `app/game_combat.h/.cpp` | Waffe und Schild an Figuren außer Helden, Lebensbalken über Gegnern, Rückrufe für Heldentod und Tod der Gruppe (Log), Autopilot `-combat-bot` |

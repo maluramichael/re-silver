@@ -24,6 +24,7 @@
 #include "game/game_session.h"
 #include "game/input.h"
 #include "game/magic.h"
+#include "game/modern_input.h"
 #include "game/savegame.h"
 #include "gamedata/rules.h"
 #include "gamedata/script_refs.h"

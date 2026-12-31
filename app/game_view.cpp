@@ -35,6 +35,7 @@
 #include "game/magic.h"
 #include "game/magic_input.h"
 #include "game/magic_items.h"
+#include "game/modern_input.h"
 #include "game/savegame.h"
 #include "game/story.h"
 #include "game/wide_camera.h"
