@@ -59,7 +59,7 @@ public:
     void set_category_volume(SoundCategory c, float v) { mixer_.set_category_volume(c, v); }
 
     // Dekodierte WAV aus dem Zwischenspeicher (einmal je Pfad), nullptr wenn sie fehlt.
-    std::shared_ptr<const SoundClip> clip(const std::string& rel_path);
+    std::shared_ptr<const re::SoundClip> clip(const std::string& rel_path);
     Mixer& mixer() { return mixer_; }
 
     // Wie weit das Gemischte dem Hörbaren ungefähr voraus ist (Vorlauf des Ringpuffers), 0 ohne Ausgabe. Für die
@@ -72,7 +72,7 @@ private:
     const GameData& data_;
     Mixer mixer_;
     re::Lock cache_lock_;
-    std::map<std::string, std::shared_ptr<const SoundClip>> cache_;  // nullptr = fehlt (schon gemeldet)
+    std::map<std::string, std::shared_ptr<const re::SoundClip>> cache_;  // nullptr = fehlt (schon gemeldet)
     std::map<std::string, bool> reported_;
     SoundHandle music_ = 0;
     std::unique_ptr<re::AudioOutput> out_;  // last member: it goes first, its thread calls the mixer

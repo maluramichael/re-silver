@@ -9,11 +9,11 @@
 namespace silver {
 
 WaveStream::WaveStream(std::shared_ptr<const MappedFile> file) : file_(std::move(file)) {
-    decoder_.reset(new WaveDecoder(WaveInfo::parse(file_->view())));
+    decoder_.reset(new re::WaveDecoder(re::WaveInfo::parse(file_->view())));
 }
 
 WaveStream::WaveStream(std::vector<uint8_t> bytes) : bytes_(std::move(bytes)) {
-    decoder_.reset(new WaveDecoder(WaveInfo::parse({bytes_.data(), bytes_.size()})));
+    decoder_.reset(new re::WaveDecoder(re::WaveInfo::parse({bytes_.data(), bytes_.size()})));
 }
 
 Mixer::Mixer(uint32_t rate) : rate_(rate ? rate : kDefaultRate) {}
@@ -24,7 +24,7 @@ Mixer::Voice* Mixer::find(SoundHandle h) {
     return nullptr;
 }
 
-SoundHandle Mixer::play(std::shared_ptr<const SoundClip> clip, const SoundParams& params) {
+SoundHandle Mixer::play(std::shared_ptr<const re::SoundClip> clip, const SoundParams& params) {
     if (!clip || clip->frames() == 0 || clip->rate == 0) return 0;
     Voice v;
     v.channels = clip->channels;
@@ -38,7 +38,7 @@ SoundHandle Mixer::play(std::shared_ptr<const SoundClip> clip, const SoundParams
 }
 
 void Mixer::start_stream(Voice& v, std::unique_ptr<WaveStream> stream) {
-    WaveDecoder& d = stream->decoder();
+    re::WaveDecoder& d = stream->decoder();
     v.channels = d.channels();
     v.frames = d.frames();
     v.buffer.resize(kStreamChunk * v.channels);
@@ -166,7 +166,7 @@ float Mixer::category_volume(SoundCategory c) {
 }
 
 void Mixer::refill(Voice& v, uint64_t a) {
-    WaveDecoder& d = v.stream->decoder();
+    re::WaveDecoder& d = v.stream->decoder();
     const size_t ch = v.channels;
     size_t keep = 0;
     if (a >= v.window_first && a < v.window_first + v.window_count) {

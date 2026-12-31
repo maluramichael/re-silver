@@ -7,13 +7,13 @@
 
 #include "assets/game_data.h"
 #include "audio/sound_table.h"
-#include "audio/wave.h"
 #include "core/angles.h"
 #include "core/file.h"
 #include "core/fnv.h"
 #include "core/log.h"
 #include "game/camp.h"
 #include "game/game_session.h"
+#include "re/wave.h"
 #include "script/game_vars.h"
 
 namespace silver::game {
@@ -151,7 +151,7 @@ int32_t DialogRunner::speech_duration(const std::string& rel) {
     if (file_exists(path)) {
         try {
             MappedFile f(path);
-            const WaveInfo w = WaveInfo::parse(f.view());
+            const re::WaveInfo w = re::WaveInfo::parse(f.view());
             ticks = int32_t(std::ceil(w.seconds() * kTicksPerSecond));
         } catch (const std::exception& e) {
             log_line("Dialog: Sprache %s: %s", rel.c_str(), e.what());

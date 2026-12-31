@@ -98,17 +98,17 @@ void AudioDevice::stop_music() {
     music_ = 0;
 }
 
-std::shared_ptr<const SoundClip> AudioDevice::clip(const std::string& rel_path) {
+std::shared_ptr<const re::SoundClip> AudioDevice::clip(const std::string& rel_path) {
     const std::string key = cache_key(rel_path);
     {
         re::LockGuard guard(cache_lock_);
         auto it = cache_.find(key);
         if (it != cache_.end()) return it->second;
     }
-    std::shared_ptr<const SoundClip> c;
+    std::shared_ptr<const re::SoundClip> c;
     try {
         const std::vector<uint8_t> bytes = read_file(data_.path(key));
-        c = decode_wave({bytes.data(), bytes.size()});
+        c = re::decode_wave({bytes.data(), bytes.size()});
     } catch (const std::exception& ex) {
         report_once(key, ex.what());
     }

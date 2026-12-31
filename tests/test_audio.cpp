@@ -20,12 +20,12 @@
 #include "audio/audio_device.h"
 #include "audio/mixer.h"
 #include "audio/sound_table.h"
-#include "audio/wave.h"
 #include "check.h"
 #include "core/file.h"
 #include "game/settings.h"
 #include "platform/args.h"
 #include "platform/clock.h"
+#include "re/wave.h"
 
 using namespace silver;
 using silver::test::check;
@@ -62,8 +62,8 @@ std::string fmt(const char* f, ...) {
     return buf;
 }
 
-std::shared_ptr<const SoundClip> make_clip(uint32_t rate, uint16_t channels, std::vector<int16_t> samples) {
-    auto c = std::make_shared<SoundClip>();
+std::shared_ptr<const re::SoundClip> make_clip(uint32_t rate, uint16_t channels, std::vector<int16_t> samples) {
+    auto c = std::make_shared<re::SoundClip>();
     c->rate = rate;
     c->channels = channels;
     c->samples = std::move(samples);
@@ -79,17 +79,6 @@ std::vector<int16_t> render(Mixer& m, size_t frames) {
 }  // namespace
 
 // Alle 3.231 WAV: lesbar, ganz dekodierbar, Zählung der Formate und Blöcke.
-// Russian GOG release: one speech file was written without the two lengths in its header.
-SILVER_TEST(audio_wav_unfinished_header) {
-    const unsigned char bytes[] = {'R',  'I',  'F', 'F', 0,    0,    0, 0, 'W', 'A', 'V', 'E',  // RIFF length 0
-                                   'f',  'm',  't', ' ', 16,   0,    0, 0, 1,   0,   1,   0,    // PCM, mono
-                                   0x22, 0x56, 0,   0,   0x44, 0xac, 0, 0, 2,   0,   16,  0,    // 22050 Hz, 16 bit
-                                   'd',  'a',  't', 'a', 0,    0,    0, 0,                      // data length 0
-                                   1,    0,    2,   0,   3,    0};
-    const WaveInfo w = WaveInfo::parse({bytes, sizeof(bytes)});
-    check(w.frames == 3 && w.data.size == 6, "samples up to the end of the file");
-}
-
 SILVER_TEST_DATA(audio_wav_all) {
     GameData data(game_dir);
     const std::vector<std::string> files = data.find("wav");
@@ -103,15 +92,15 @@ SILVER_TEST_DATA(audio_wav_all) {
         const std::string rel = rel_of(data, files[fi]);
         try {
             MappedFile mf(files[fi]);
-            WaveInfo info = WaveInfo::parse(mf.view());
-            const WaveFormat& f = info.format;
-            ++formats[fmt("%s %u Bit %s %u Hz", f.codec == WaveCodec::Pcm ? "PCM" : "IMA-ADPCM", f.bits,
+            re::WaveInfo info = re::WaveInfo::parse(mf.view());
+            const re::WaveFormat& f = info.format;
+            ++formats[fmt("%s %u Bit %s %u Hz", f.codec == re::WaveCodec::Pcm ? "PCM" : "IMA-ADPCM", f.bits,
                           f.channels == 1 ? "mono" : "stereo", f.rate)];
             std::string order;
             for (const std::string& c : info.chunks) order += (order.empty() ? "" : " ") + c;
             ++chunk_orders[order];
-            (f.codec == WaveCodec::Pcm ? pcm : ima)++;
-            if (f.codec == WaveCodec::ImaAdpcm) {
+            (f.codec == re::WaveCodec::Pcm ? pcm : ima)++;
+            if (f.codec == re::WaveCodec::ImaAdpcm) {
                 if (!info.has_fact)
                     ++no_fact;
                 else if (info.fact_frames < info.block_frames)
@@ -125,7 +114,7 @@ SILVER_TEST_DATA(audio_wav_all) {
             if (!info.loops.empty()) ++with_loops;
             (rel.compare(0, 6, "sound/") == 0 ? in_sound : in_levels)++;
 
-            WaveDecoder dec(info);
+            re::WaveDecoder dec(info);
             pcm_buf.resize(size_t(dec.frames()) * dec.channels());
             const size_t got = dec.read(pcm_buf.data(), dec.frames());
             if (got != dec.frames()) throw std::runtime_error("weniger dekodiert als angegeben");
@@ -140,7 +129,7 @@ SILVER_TEST_DATA(audio_wav_all) {
             // Jede 25. Datei und alle großen: in ungeraden Stücken lesen und mit einem Sprung prüfen.
             if (fi % 25 == 0 || info.seconds() > 60) {
                 ++stream_checked;
-                WaveDecoder s(info);
+                re::WaveDecoder s(info);
                 part.assign(pcm_buf.size(), 0);
                 size_t at = 0, piece = 1;
                 while (size_t n = s.read(part.data() + at * s.channels(), (std::min)(piece, s.frames() - at))) {
@@ -190,7 +179,7 @@ SILVER_TEST_DATA(audio_ima_reference) {
     // Halbbyte 0: 34>>3 = 4: -15, Index 15. Halbbyte 8: 31>>3 = 3 abziehen: -18, Index 14.
     const uint8_t block[] = {0, 0, 0, 0, 0xf7, 0x80};
     int16_t out[5] = {};
-    const size_t n = decode_ima_block({block, sizeof(block)}, 1, out, 5);
+    const size_t n = re::decode_ima_block({block, sizeof(block)}, 1, out, 5);
     check(n == 5 && out[0] == 0 && out[1] == 11 && out[2] == -19 && out[3] == -15 && out[4] == -18,
           fmt("IMA von Hand: 0 11 -19 -15 -18 (%d %d %d %d %d)", out[0], out[1], out[2], out[3], out[4]));
 
@@ -209,7 +198,7 @@ SILVER_TEST_DATA(audio_ima_reference) {
     };
     for (const Ref& r : refs) {
         const std::vector<uint8_t> bytes = read_file(data.path(r.rel));
-        auto clip = decode_wave(view(bytes));
+        auto clip = re::decode_wave(view(bytes));
         const uint32_t h = fnv1a(clip->samples.data(), clip->samples.size());
         check(clip->channels == r.channels && clip->rate == r.rate && clip->frames() == r.frames && h == r.hash,
               fmt("%s gleich audioop (%u Kanäle, %u Hz, %zu Punkte, 0x%08x)", r.rel, clip->channels, clip->rate,
@@ -370,8 +359,8 @@ SILVER_TEST(audio_mixer) {
         SoundParams p;
         p.category = SoundCategory::Music;
         p.loop = true;
-        const SoundHandle h = m.play(std::unique_ptr<WaveStream>(new WaveStream(encode_wav(intro, 3, 1, 44100))),
-                                     std::unique_ptr<WaveStream>(new WaveStream(encode_wav(loop, 2, 1, 44100))), p);
+        const SoundHandle h = m.play(std::unique_ptr<WaveStream>(new WaveStream(re::encode_wav(intro, 3, 1, 44100))),
+                                     std::unique_ptr<WaveStream>(new WaveStream(re::encode_wav(loop, 2, 1, 44100))), p);
         std::vector<int16_t> out = render(m, 4);
         const std::vector<int16_t> rest = render(m, 4);
         out.insert(out.end(), rest.begin(), rest.end());
@@ -395,7 +384,7 @@ SILVER_TEST_DATA(audio_stream_vs_clip) {
                            "levels/gno/entrance/proobv7.wav"};
     for (const char* rel : files) {
         const std::vector<uint8_t> bytes = read_file(data.path(rel));
-        auto clip = decode_wave(view(bytes));
+        auto clip = re::decode_wave(view(bytes));
         // Schleife nur bei kurzen Tönen, damit mehrere Durchläufe in die Prüfung passen.
         const bool loop = clip->seconds() < 3;
         const size_t frames = size_t(44100 * (loop ? 3 * clip->seconds() + 0.5 : 2.0));
@@ -593,7 +582,7 @@ SILVER_TEST_DATA(audio_sound_table) {
     size_t two_part = 0;
     auto describe = [&](const std::string& rel) {
         const std::vector<uint8_t> bytes = read_file(data.path(rel));
-        const WaveInfo info = WaveInfo::parse(view(bytes));
+        const re::WaveInfo info = re::WaveInfo::parse(view(bytes));
         return fmt("%s %.0f s%s", rel.substr(6, rel.size() - 10).c_str(), info.seconds(),
                    info.loops.empty() ? "" : " (smpl-Schleife)");
     };

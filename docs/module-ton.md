@@ -6,7 +6,7 @@ Stand 02.12.2026, GOG-Fassung 1.23 deutsch (Build 22789). Code: `engine/audio/`,
 
 ## Herkunft
 
-- Aufbau von `wave`, `mixer`, `audio_device`, Sperre und COM-Zeiger aus der Gruntz-Engine desselben Autors (`re-gruntz/engine/audio/`, nur gelesen, dort nichts geändert), angepasst: lose WAV-Dateien statt Archiv, IMA-ADPCM, Streaming langer Dateien, Kategorien mit eigener Lautstärke, Musik aus zwei Teilen, Mischrate 44100 Hz.
+- Aufbau von WAV-Leser (heute `re/wave.h` in anvil), `mixer`, `audio_device`, Sperre und COM-Zeiger aus der Gruntz-Engine desselben Autors (`re-gruntz/engine/audio/`, nur gelesen, dort nichts geändert), angepasst: lose WAV-Dateien statt Archiv, IMA-ADPCM, Streaming langer Dateien, Kategorien mit eigener Lautstärke, Musik aus zwei Teilen, Mischrate 44100 Hz.
 - RIFF/WAVE nach der öffentlichen Microsoft-Beschreibung (Multimedia Programming Interface and Data Specifications 1.0, 1991), IMA-ADPCM nach der IMA-Empfehlung von 1992 (Schritt- und Indextabellen) mit dem Blockaufbau von Microsoft (Kennung 0x11).
 - Namen der Skriptfunktionen 162, 189, 200 und die Aufteilung von `sfxdefs.sct` in Tonsätze aus silver-reversing-sct (`docs/catalog/sound.md`, `functions.md`, `out/sfxdefs.tsct`; ohne Lizenz, nur gelesen, nichts übernommen). Die Tabelle selbst liest die Engine aus der Spieldatei.
 - Gegenprobe für den IMA-Dekoder: CPython 3.12 `audioop.adpcm2lin` (fremde Umsetzung derselben IMA-Rechnung, einmalig mit `uv run --no-project --python 3.12 python -I` über ein Skript im Scratchpad gerechnet, Prüfsummen stehen im Test).
@@ -31,7 +31,7 @@ Stand 02.12.2026, GOG-Fassung 1.23 deutsch (Build 22789). Code: `engine/audio/`,
 - Jede IMA-Datei hat einen fact-Block. Bei 3.097 ist er kleiner als das, was die Blöcke ergeben (der letzte Block ist nur teilweise benutzt), bei 89 gleich, nie größer. Der Leser nimmt den fact-Wert als Länge.
 - Blockfolgen: `fmt fact data` (2.719), dazu `LIST` (420), `smpl` (6), beides (41); PCM: `fmt data` mit `LIST` und/oder `smpl`. Die `LIST`-Blöcke sind `INFO` mit Bearbeitungswerkzeug (Sound Forge 4.0 und 4.5), Bearbeiter und Datum (1996 bis 1999), ohne Bedeutung für das Spiel.
 - 70 Dateien haben einen `smpl`-Block, 18 davon mit einer Schleife, alle mit Beginn 0 und Ende nahe dem Dateiende.
-- Russische GOG-Fassung (22.12.2026, Karte 5575): `levels/verdante/exbarrac/vftnm1.wav` hat einen nie abgeschlossenen Kopf (RIFF-Länge 0, data-Länge 0), dahinter liegen 117 volle IMA-Blöcke, der fact-Wert passt. Der Leser nimmt dann alles bis zum Dateiende (Test `audio_wav_unfinished_header`). Ob das Original die Zeile abspielt, ist nicht beobachtet.
+- Russische GOG-Fassung (22.12.2026, Karte 5575): `levels/verdante/exbarrac/vftnm1.wav` hat einen nie abgeschlossenen Kopf (RIFF-Länge 0, data-Länge 0), dahinter liegen 117 volle IMA-Blöcke, der fact-Wert passt. Der Leser nimmt dann alles bis zum Dateiende (Test `wave_unfinished_header` in anvil). Ob das Original die Zeile abspielt, ist nicht beobachtet.
 - Zusammen 16.306 s, davon 3.543 s Stereo mit 44100 Hz (die Musik). Längste Datei `sound/credits.wav` mit 308,9 s.
 - 0xcdcdcdcd als Füllung hinter Zeichenketten in `sfxdefs.sct` (unten) ist das Füllmuster des Debug-Heaps von Visual C++; die Skripte wurden vermutet mit einem Debug-Werkzeug übersetzt.
 
@@ -39,7 +39,7 @@ Stand 02.12.2026, GOG-Fassung 1.23 deutsch (Build 22789). Code: `engine/audio/`,
 
 ## Dekoder
 
-`WaveInfo::parse` liest den Kopf ohne Kopie, `WaveDecoder` dekodiert fortlaufend (`read`, `seek`), `decode_wave` dekodiert ganz zu `SoundClip` (16 Bit verschränkt).
+Der WAV-Leser ist `re/wave.h` aus anvil (Ziel `anvil::audio`, aus dem Leser dieser Engine entstanden). Gegenüber dem früheren eigenen Leser: ein IMA-Schrittindex über 88 im Blockkopf wird auf 88 begrenzt statt abgelehnt, Raten von 1000 bis 192000 Hz gelten, ein zu langer `data`-Block wird auf das Dateiende gekürzt. `re::WaveInfo::parse` liest den Kopf ohne Kopie, `WaveDecoder` dekodiert fortlaufend (`read`, `seek`), `decode_wave` dekodiert ganz zu `SoundClip` (16 Bit verschränkt).
 
 Belegt:
 
@@ -51,7 +51,7 @@ Belegt:
 
 | Datei | Inhalt |
 |---|---|
-| `wave.h/.cpp` | `WaveInfo`, `WaveDecoder`, `decode_ima_block`, `decode_wave`, `encode_wav` (Prüfdateien) |
+| `re/wave.h` (anvil) | `WaveInfo`, `WaveDecoder`, `decode_ima_block`, `decode_wave`, `encode_wav` (Prüfdateien) |
 | `mixer.h/.cpp` | `Mixer`: bis 48 Stimmen, 44100 Hz 16 Bit Stereo, Lautstärke, lineares Panorama, Schleife, lineare Umrechnung der Abtastrate, Kategorien `Effects`, `Speech`, `Music` mit eigener Lautstärke, Gesamtlautstärke, Begrenzung mit Zähler. Kurze Töne als `SoundClip`, lange als `WaveStream` (Fenster von 4.096 Abtastpunkten, beim Mischen dekodiert). Vorspann plus Schleife unter einer Kennung. Kennt kein Gerät, fadensicher |
 | `audio_device.h/.cpp` | `AudioDevice`: Ausgabe über `re::AudioOutput` aus anvil (Windows: DirectSound 8, Ringpuffer 500 ms, eigener Faden füllt alle 10 ms rund 120 ms voraus; sonst SDL2). Effekte unter 256 KB (unter `sound/` alle bis auf 54 Dateien) werden einmal dekodiert und zwischengespeichert, Sprache, Musik und größere Dateien aus der eingeblendeten Datei gestreamt (`MappedFile`). Ohne Soundkarte still weiter (Faden mischt im Takt der Uhr in einen Wegwerfpuffer) |
 | `sound_table.h/.cpp` | Tontabelle aus `sound/sfxdefs.sct`, Pfade für Töne, Musik, Sprache |

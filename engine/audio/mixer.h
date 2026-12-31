@@ -12,8 +12,8 @@
 #include <vector>
 
 #include "audio/pcm_feed.h"
-#include "audio/wave.h"
 #include "re/lock.h"
+#include "re/wave.h"
 
 namespace re {
 class MappedFile;
@@ -42,12 +42,12 @@ class WaveStream {
 public:
     explicit WaveStream(std::shared_ptr<const MappedFile> file);
     explicit WaveStream(std::vector<uint8_t> bytes);
-    WaveDecoder& decoder() { return *decoder_; }
+    re::WaveDecoder& decoder() { return *decoder_; }
 
 private:
     std::shared_ptr<const MappedFile> file_;
     std::vector<uint8_t> bytes_;
-    std::unique_ptr<WaveDecoder> decoder_;
+    std::unique_ptr<re::WaveDecoder> decoder_;
 };
 
 class Mixer {
@@ -66,7 +66,7 @@ public:
 
     uint32_t rate() const { return rate_; }
 
-    SoundHandle play(std::shared_ptr<const SoundClip> clip, const SoundParams& params = {});
+    SoundHandle play(std::shared_ptr<const re::SoundClip> clip, const SoundParams& params = {});
     SoundHandle play(std::unique_ptr<WaveStream> stream, const SoundParams& params = {});
     // Erst `intro` einmal, dann nahtlos `then` (mit params.loop in Schleife), unter derselben Kennung. Für Musik
     // aus zwei Teilen (sound/rainpt1.wav, dann sound/rainpt2.wav; Zuordnung vermutet, docs/module-ton.md).
@@ -100,7 +100,7 @@ private:
     struct Voice {
         SoundHandle handle = 0;
         SoundCategory category = SoundCategory::Effects;
-        std::shared_ptr<const SoundClip> clip;
+        std::shared_ptr<const re::SoundClip> clip;
         std::unique_ptr<WaveStream> stream;
         std::unique_ptr<WaveStream> next;  // folgt, wenn stream zu Ende ist
         std::shared_ptr<PcmFeed> feed;     // nachgeschobener Ton (Film)
@@ -131,7 +131,7 @@ private:
     float master_ = 1.0f;
     bool hold_ = false;
     bool once_per_frame_ = false;
-    std::vector<const SoundClip*> started_;  // in diesem Videobild begonnene Effekte
+    std::vector<const re::SoundClip*> started_;  // in diesem Videobild begonnene Effekte
     float category_volume_[kSoundCategories] = {1.0f, 1.0f, 1.0f, 1.0f};
     SoundHandle next_handle_ = 1;
     re::Lock lock_;

@@ -4,7 +4,7 @@
 #include <climits>
 #include <stdexcept>
 
-#include "audio/wave.h"
+#include "re/wave.h"
 
 namespace silver {
 namespace {
@@ -184,7 +184,7 @@ size_t decode_ima_adpcm_block(ByteView block, int channels, std::vector<int16_t>
     const size_t max_frames = 1 + groups * 8;
     const size_t base = out.size();
     out.resize(base + max_frames * size_t(channels));
-    return decode_ima_block(block, uint16_t(channels), out.data() + base, max_frames);
+    return re::decode_ima_block(block, uint16_t(channels), out.data() + base, max_frames);
 }
 
 size_t decode_ms_adpcm_block(ByteView block, int channels, std::vector<int16_t>& out) {

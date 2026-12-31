@@ -25,13 +25,13 @@
 #include "assets/script.h"
 #include "assets/sprite_sheet.h"
 #include "audio/sound_table.h"
-#include "audio/wave.h"
 #include "check.h"
 #include "core/file.h"
 #include "core/rnc.h"
 #include "game/game_session.h"
 #include "game/savegame.h"
 #include "re/inflate.h"
+#include "re/wave.h"
 #include "script/game_vars.h"
 #include "script/null_api.h"
 #include "script/vm.h"
@@ -213,7 +213,7 @@ void read_unpacked_room(ByteView b) {
 }
 
 void read_wave(ByteView b) {
-    decode_wave(b);
+    re::decode_wave(b);
 }
 
 void read_smacker(ByteView b) {
