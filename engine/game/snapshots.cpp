@@ -39,7 +39,7 @@ void Snapshots::step(const GameSession& s) {
         std::replace(room.begin(), room.end(), '/', '_');
         char number[16];
         std::snprintf(number, sizeof(number), "%03d-", rooms_);
-        write(s, path_join(dir_, number + room + ".sav"));
+        write(s, join_path(dir_, number + room + ".sav"));
     }
 }
 

@@ -61,7 +61,7 @@ Write simple, direct code that reads from top to bottom, and leave every place y
 
 ## Conventions the compiler does not tell you
 
-- Paths are `std::string` in the code page of the process (UTF-8 from Windows 10 1903, `app/utf8.manifest`): never widen them character by character into `std::wstring`, and write `launcher.ini` only after `setup::make_unicode_ini`. Tests `unicode_path_*`, evidence [docs/launcher.md](docs/launcher.md).
+- Paths are UTF-8 `std::string` on every Windows, XP too (file functions: `engine/core/file.h` on anvil `re/file.h`): never widen them character by character into `std::wstring` or pass them to an ANSI function or `fopen`, and write `launcher.ini` only after `setup::make_unicode_ini`. Tests `unicode_path_*`, evidence [docs/launcher.md](docs/launcher.md).
 - Visible texts of the engine itself only through `engine/ui/own_text.cpp` (German and English, language from `silver/language`). Tests `own_text_*`, evidence [docs/module-oberflaeche.md](docs/module-oberflaeche.md).
 - Python only as `uv run --no-project python -I <tool>`.
 - Platform code for macOS and Linux only in `*_sdl` and `*_posix` files (thin adapters on `anvil::sdl`). `engine/platform/os.h` (anvil `re/os.h`) passes `windows.h` through on Windows, so the Windows path stays as it is: build on Windows before a change reaches `master`.

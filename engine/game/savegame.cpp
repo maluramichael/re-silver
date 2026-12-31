@@ -771,15 +771,7 @@ std::string format_play_time(int64_t ticks) {
 // Ablage
 
 void write_save_file(const std::string& path, const SaveGame& g) {
-    const size_t slash = path.find_last_of("\\/");
-    if (slash != std::string::npos) make_directory(path.substr(0, slash));  // gibt es den Ordner schon: kein Fehler
-    const std::string tmp = path + ".tmp";
-    write_file(tmp, encode_save(g));
-    std::remove(path.c_str());
-    if (std::rename(tmp.c_str(), path.c_str()) != 0) {
-        std::remove(tmp.c_str());
-        throw std::runtime_error("Spielstand: kann " + path + " nicht schreiben");
-    }
+    write_file(path, encode_save(g));
 }
 
 SaveGame read_save_file(const std::string& path) {
@@ -790,7 +782,7 @@ SaveGame read_save_file(const std::string& path) {
 SaveStore::SaveStore(std::string dir, int slots) : dir_(std::move(dir)), slots_(slots < 1 ? 1 : slots) {}
 
 std::string SaveStore::default_dir() {
-    return path_join(exe_directory(), "saves");
+    return join_path(executable_dir(), "saves");
 }
 
 void SaveStore::check_slot(int slot) const {
@@ -802,7 +794,7 @@ std::string SaveStore::path(int slot) const {
     check_slot(slot);
     char name[32];
     std::snprintf(name, sizeof(name), "save%02d.sav", slot + 1);
-    return path_join(dir_, name);
+    return join_path(dir_, name);
 }
 
 bool SaveStore::exists(int slot) const {
@@ -842,7 +834,7 @@ SaveGame SaveStore::read(int slot) const {
 }
 
 bool SaveStore::remove(int slot) {
-    return std::remove(path(slot).c_str()) == 0;
+    return file_exists(path(slot)) && remove_file(path(slot));
 }
 
 }  // namespace silver::game

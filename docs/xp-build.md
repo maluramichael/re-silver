@@ -40,7 +40,7 @@ Abhängigkeiten nur von oben nach unten: `app` → `game` → `scene`, `world`, 
 
 | Ort | Inhalt |
 |---|---|
-| `engine/core/` | `bytes.h` (ByteView, ByteReader aus anvil `re/bytes.h`), `file` (lesen, schreiben, MappedFile), `rnc` (RNC ProPack), `log` |
+| `engine/core/` | `bytes.h` (ByteView, ByteReader aus anvil `re/bytes.h`), `file.h` (dünner Kopf auf anvil `re/file.h`, Pfade UTF-8), `rnc` (RNC ProPack), `log` |
 | `engine/assets/` | `game_data` (Spielverzeichnis, Dateisuche, Raumliste), `image` (Palette, RAW), `room_pak` (PAK), `room_data` (Verdeckung, Geometrie, Kamera, Farbwürfel; `docs/module-room.md`), `sprite_sheet` (SPR), `dialogue` (ENG), `model` (CHR), `animation` (ANM/AN2; `docs/module-figuren.md`), `script` (SCT; `docs/module-script.md`) |
 | `engine/gfx/` | `surface` (Bildspeicher, 8-Bit-Bild mit Palette zeichnen, BMP speichern), `rasterizer` (Dreiecke mit Z-Puffer und Textur), `math3d.h`, `model_draw` (Skelettlage, CHR zeichnen) |
 | `engine/platform/` | `window` (Win32-Fenster, Tasten, Maus, Ausgabe per GDI) |

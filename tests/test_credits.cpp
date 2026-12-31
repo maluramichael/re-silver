@@ -29,7 +29,7 @@ std::vector<uint32_t> drawn(const ui::Credits& c) {
 SILVER_TEST_DATA(credits_screen) {
     GameData data(game_dir);
     // Programm aus der Exe der GOG-Fassung: neun Bilder in dieser Folge, 88 Textzeilen, 172 Zeilen.
-    const std::vector<uint8_t> exe = read_file(path_join(data.root(), "silver.exe"));
+    const std::vector<uint8_t> exe = read_file(join_path(data.root(), "silver.exe"));
     const CreditsScript script = parse_exe_credits({exe.data(), exe.size()});
     const CreditsScript fallback = pictures_only_credits();
     bool same = script.pictures.size() == 9 && fallback.pictures.size() == 9;

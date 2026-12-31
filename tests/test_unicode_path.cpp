@@ -38,9 +38,9 @@ void write_text(const std::string& path, const std::string& text) {
 
 SILVER_TEST(unicode_path_settings) {
     check(GetACP() == CP_UTF8, "the ANSI APIs of this process take UTF-8 (Windows 10 1903 or newer)");
-    const std::string dir = path_join(exe_directory(), kName);
-    make_directory(dir);
-    const std::string ini = path_join(dir, "silver.ini");
+    const std::string dir = join_path(executable_dir(), kName);
+    make_dirs(dir);
+    const std::string ini = join_path(dir, "silver.ini");
     Settings s;
     s.brightness = 70;
     save_settings(ini, s);
@@ -49,14 +49,14 @@ SILVER_TEST(unicode_path_settings) {
     check(GetFileAttributesW((wide + L"\\silver.ini").c_str()) != INVALID_FILE_ATTRIBUTES,
           "the folder carries exactly these letters, no question marks");
     remove_file(ini);
-    remove_directory(dir);
+    remove_dir(dir);
 }
 
 SILVER_TEST(unicode_path_launcher_ini) {
     const std::wstring dir = exe_dir_w() + L"\\" + kWideName;
-    const std::string narrow_dir = path_join(exe_directory(), kName);
-    make_directory(narrow_dir);
-    write_text(path_join(narrow_dir, "fixed.pal"), "x");
+    const std::string narrow_dir = join_path(executable_dir(), kName);
+    make_dirs(narrow_dir);
+    write_text(join_path(narrow_dir, "fixed.pal"), "x");
     const std::wstring ini = dir + L"\\launcher.ini";
     DeleteFileW(ini.c_str());
     const auto stored = [&] {
@@ -90,7 +90,7 @@ SILVER_TEST(unicode_path_launcher_ini) {
     GetLocaleInfoW(LOCALE_SYSTEM_DEFAULT, LOCALE_IDEFAULTANSICODEPAGE | LOCALE_RETURN_NUMBER,
                    reinterpret_cast<LPWSTR>(&cp), sizeof(cp) / sizeof(wchar_t));
     MultiByteToWideChar(cp, 0, "C:\\M\xFCller", -1, expected, 64);
-    write_text(path_join(narrow_dir, "launcher.ini"), "[launcher]\r\ngame=C:\\M\xFCller\r\n");
+    write_text(join_path(narrow_dir, "launcher.ini"), "[launcher]\r\ngame=C:\\M\xFCller\r\n");
     run("");
     check(stored() == expected, "an ANSI launcher.ini is converted and keeps its value");
     re::launcher::set_env("SILVER_BACKGROUND", background);
@@ -101,14 +101,13 @@ SILVER_TEST(unicode_path_launcher_ini) {
 }
 
 SILVER_TEST(unicode_path_command_line) {
-    const std::string dir = path_join(exe_directory(), kName);
-    make_directory(dir);
-    write_text(path_join(dir, "fixed.pal"), "x");
-    // The launcher's quoting and Windows' splitting of a whole line, then what the engine makes of the arguments.
-    const std::vector<std::string> args =
-        engine_arguments(re::launcher::split_command_line("-data \"" + dir + "\" -quit 1"));
+    const std::string dir = join_path(executable_dir(), kName);
+    make_dirs(dir);
+    write_text(join_path(dir, "fixed.pal"), "x");
+    // The launcher's quoting and Windows' splitting of a whole line: what the engine gets as arguments.
+    const std::vector<std::string> args = re::launcher::split_command_line("-data \"" + dir + "\" -quit 1");
     check(args.size() == 4 && args[0] == "-data" && args[1] == dir, "the folder after -data is parsed unchanged");
-    check(args.size() > 1 && file_exists(path_join(args[1], "fixed.pal")), "the file functions find the game there");
-    remove_file(path_join(dir, "fixed.pal"));
-    remove_directory(dir);
+    check(args.size() > 1 && file_exists(join_path(args[1], "fixed.pal")), "the file functions find the game there");
+    remove_file(join_path(dir, "fixed.pal"));
+    remove_dir(dir);
 }

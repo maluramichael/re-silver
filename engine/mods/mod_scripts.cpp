@@ -58,7 +58,7 @@ struct ModScripts::Impl {
 
     bool load_source(const ModInfo& mod, std::string& source) {
         try {
-            source = strip_bom_text(read_file(path_join(mod.dir, mod.script)));
+            source = strip_bom_text(read_file(join_path(mod.dir, mod.script)));
             return true;
         } catch (const std::exception& e) {
             ++failed_to_load;

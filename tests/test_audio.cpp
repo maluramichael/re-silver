@@ -36,7 +36,7 @@ ByteView view(const std::vector<uint8_t>& v) {
 }
 
 std::string rel_of(const GameData& data, const std::string& full) {
-    std::string base = data.path("");
+    std::string base = data.path("") + "/";
     std::string rel = full.substr(base.size());
     for (char& c : rel) c = c == '\\' ? '/' : char(std::tolower(static_cast<unsigned char>(c)));
     return rel;

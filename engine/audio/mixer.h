@@ -15,9 +15,13 @@
 #include "audio/wave.h"
 #include "re/lock.h"
 
+namespace re {
+class MappedFile;
+}  // namespace re
+
 namespace silver {
 
-class MappedFile;
+using re::MappedFile;
 
 // Kennung eines laufenden Tons. 0 heißt "kein Ton" (z. B. Datei fehlt). Kennungen werden nicht wiederverwendet.
 using SoundHandle = uint32_t;

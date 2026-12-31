@@ -96,7 +96,7 @@ void roundtrip(const GameData& data, const std::string& what, const Starter& sta
 }
 
 std::string temp_dir(const std::string& name) {
-    return path_join(exe_directory(), name);
+    return join_path(executable_dir(), name);
 }
 
 }  // namespace

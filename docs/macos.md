@@ -21,7 +21,7 @@ Spielordner: GOG-Fassung 1.23 deutsch, der Ordner mit `silver/`, `fixed.pal` und
 | Fenster, Eingabe, Bildausgabe | `engine/platform/window.cpp` (Win32, GDI) | `engine/platform/window_sdl.cpp`, dünner Adapter auf `re::sdl::Window` (anvil::sdl: SDL2, Textur, nearest) |
 | Tastencodes | Virtual-Keys | `re/os.h` (anvil) nimmt die Werte aus `re/vk.h`, `re::sdl::vk_from_key` bildet SDL-Tasten darauf ab |
 | Ton | `audio_device_dsound.cpp` | `audio_device_sdl.cpp`, dünner Adapter auf `re::sdl::AudioOutput` (anvil::sdl, Callback zieht aus dem Mischer) |
-| Dateisystem | `core/file_win32.cpp` | `core/file_posix.cpp` |
+| Dateisystem | `re/file.h` (anvil) hinter `core/file.h` | dasselbe, Lesen ohne Rücksicht auf Groß und Klein über `re::native_path` |
 | Zeit, Kommandozeile | `re/clock.h` (anvil), `platform/args.cpp` über `re::command_line()` | dieselben, `std::chrono` bzw. `main(argc, argv)` |
 | Log, Testrahmen, Speichergrenze | anvil (`anvil::core`, `re_test_main`), Windows-Rahmen | anvil, POSIX-Rahmen (`src/test_main_posix.cpp`, `re::limit_memory`, Watchdog) |
 

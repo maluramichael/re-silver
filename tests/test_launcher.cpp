@@ -72,7 +72,7 @@ struct Temp {
     Temp& operator=(const Temp&) = delete;
     Temp& operator=(Temp&&) = delete;
     // Beside the test program, so that runs of different builds do not meet.
-    explicit Temp(const char* name) : dir(silver::path_join(silver::exe_directory(), std::string("test_") + name)) {
+    explicit Temp(const char* name) : dir(silver::join_path(silver::executable_dir(), std::string("test_") + name)) {
         re::launcher::make_dirs(dir);
     }
     std::string path(const std::string& name) const { return re::launcher::join_path(dir, name); }
@@ -89,8 +89,8 @@ struct Temp {
                                  "mods/b/silver/x", "mods/b/readme.txt", "mods/a/readme.txt"})
             silver::remove_file(path(file));
         for (const char* folder : {"mods/a/silver", "mods/b/silver", "mods/a", "mods/b", "mods"})
-            silver::remove_directory(path(folder));
-        silver::remove_directory(dir);
+            silver::remove_dir(path(folder));
+        silver::remove_dir(dir);
     }
 };
 

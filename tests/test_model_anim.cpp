@@ -344,7 +344,7 @@ SILVER_TEST_DATA(animations) {
         }
         // Skelett der Figur im selben Ordner (chars/<name>/<name>.chr).
         std::string dir = dir_of(f);
-        std::string chr = path_join(dir, dir.substr(dir.find_last_of("\\/") + 1) + ".chr");
+        std::string chr = join_path(dir, dir.substr(dir.find_last_of("\\/") + 1) + ".chr");
         if (!chr_nodes.count(chr)) {
             size_t n = 0;
             if (file_exists(chr)) {

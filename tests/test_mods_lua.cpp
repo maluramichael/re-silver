@@ -76,7 +76,7 @@ struct Mods {
     }
     std::unique_ptr<ModScripts> start(FakeState& state, uint32_t seed = 1,
                                       std::vector<std::string> keys = {"F4"}) const {
-        write_text(path_join(dir, "load_order.txt"), order);
+        write_text(join_path(dir, "load_order.txt"), order);
         const std::shared_ptr<const ModSet> set = ModSet::load(dir, LoadMode::Normal);
         return std::make_unique<ModScripts>(*set, state, seed, std::move(keys));
     }
@@ -283,7 +283,7 @@ SILVER_TEST(mods_lua_script_problems_do_not_crash) {
               {{"main.lua",
                 "\xEF\xBB\xBF"
                 "engine.log('bom ok')"}});
-    write_text(path_join(dir, "load_order.txt"), "noapi\ngone\ndata\nbom\n");
+    write_text(join_path(dir, "load_order.txt"), "noapi\ngone\ndata\nbom\n");
     FakeState st;
     const std::shared_ptr<const ModSet> set = ModSet::load(dir, LoadMode::Normal);
     const ModScripts ms(*set, st, 1, {});

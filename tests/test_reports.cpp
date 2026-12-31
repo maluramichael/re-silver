@@ -40,20 +40,20 @@ struct FakeGame {
     std::vector<std::string> folders;
     std::vector<std::string> files;
 
-    explicit FakeGame(const std::string& name) : dir(path_join(exe_directory(), name)) {
-        const std::string levels = path_join(path_join(dir, "silver"), "levels");
-        folders = {dir, path_join(dir, "silver"), levels, path_join(levels, "global"),
-                   path_join(path_join(levels, "global"), "global")};
-        for (const std::string& folder : folders) make_directory(folder);
+    explicit FakeGame(const std::string& name) : dir(join_path(executable_dir(), name)) {
+        const std::string levels = join_path(join_path(dir, "silver"), "levels");
+        folders = {dir, join_path(dir, "silver"), levels, join_path(levels, "global"),
+                   join_path(join_path(levels, "global"), "global")};
+        for (const std::string& folder : folders) make_dirs(folder);
         for (const std::string& file :
-             {path_join(dir, "fixed.pal"), path_join(levels, "menu.raw"), path_join(folders.back(), "global.eng")}) {
+             {join_path(dir, "fixed.pal"), join_path(levels, "menu.raw"), join_path(folders.back(), "global.eng")}) {
             write_text(file, "x");
             files.push_back(file);
         }
     }
     ~FakeGame() {
         for (const std::string& file : files) remove_file(file);
-        for (size_t i = folders.size(); i > 0; --i) remove_directory(folders[i - 1]);
+        for (size_t i = folders.size(); i > 0; --i) remove_dir(folders[i - 1]);
     }
     FakeGame(const FakeGame&) = delete;
     FakeGame& operator=(const FakeGame&) = delete;
@@ -64,13 +64,13 @@ struct FakeGame {
 // A GameData on the real game folder that lacks one file, by the name relative to the game folder.
 GameData without_file(const std::string& game_dir, const std::string& rel, const std::string& name) {
     GameData data(game_dir);
-    data.set_overlay({{overlay_key(rel), path_join(path_join(exe_directory(), "report_gone"), name)}});
+    data.set_overlay({{overlay_key(rel), join_path(join_path(executable_dir(), "report_gone"), name)}});
     return data;
 }
 
 // All files below a folder of the source tree, as paths relative to the tree.
 void collect(const std::string& dir, std::vector<std::string>& files) {
-    for (const DirEntry& e : list_directory(path_join(SILVER_SOURCE_DIR, dir))) {
+    for (const DirEntry& e : list_directory(join_path(SILVER_SOURCE_DIR, dir))) {
         if (e.is_directory)
             collect(dir + "/" + e.name, files);
         else
@@ -79,7 +79,7 @@ void collect(const std::string& dir, std::vector<std::string>& files) {
 }
 
 std::string source(const std::string& file) {
-    const std::vector<uint8_t> raw = read_file(path_join(SILVER_SOURCE_DIR, file));
+    const std::vector<uint8_t> raw = read_file(join_path(SILVER_SOURCE_DIR, file));
     return {raw.begin(), raw.end()};
 }
 
@@ -207,10 +207,10 @@ SILVER_TEST(report_no_original_content) {
 
 // Portable: settings, saves and mods lie beside the program (the zip of the release holds no more than the programs).
 SILVER_TEST(report_portable_files_beside_program) {
-    const std::string here = exe_directory();
-    check(game::default_settings_path() == path_join(here, "silver.ini"), "silver.ini lies beside the program");
-    check(game::SaveStore::default_dir() == path_join(here, "saves"), "saves lie beside the program");
-    check(mods::default_mods_dir() == path_join(here, "mods"), "mods lie beside the program");
+    const std::string here = executable_dir();
+    check(game::default_settings_path() == join_path(here, "silver.ini"), "silver.ini lies beside the program");
+    check(game::SaveStore::default_dir() == join_path(here, "saves"), "saves lie beside the program");
+    check(mods::default_mods_dir() == join_path(here, "mods"), "mods lie beside the program");
 }
 
 #ifdef _WIN32
@@ -224,7 +224,7 @@ SILVER_TEST(report_portable_game_beside_program) {
 
 // Another edition: a file that only some releases have never stops the start, the log names it.
 SILVER_TEST_DATA(report_other_edition_missing_file) {
-    const std::string log = path_join(exe_directory(), "test_report_edition.log");
+    const std::string log = join_path(executable_dir(), "test_report_edition.log");
     log_open(log);
     {
         const GameData data = without_file(game_dir, "silver/sound/sfxdefs.sct", "sfxdefs.sct");
@@ -262,7 +262,7 @@ SILVER_TEST(report_folder_names_cyrillic_and_space) {
     check(c.state == setup::GameState::Unknown, "the game folder is found");
     check(read_file(GameData(game.dir).fixed_palette()).size() == 1, "a game file is read from it");
 
-    const std::string ini = path_join(game.dir, "silver.ini");
+    const std::string ini = join_path(game.dir, "silver.ini");
     game::Settings settings;
     settings.brightness = 70;
     game::save_settings(ini, settings);
@@ -271,14 +271,14 @@ SILVER_TEST(report_folder_names_cyrillic_and_space) {
     const std::wstring program = widen(game.dir);
     check(setup::write_launcher_game(program, program) && setup::read_launcher_game(program) == program,
           "launcher.ini beside the program keeps the folder");
-    remove_file(path_join(game.dir, "launcher.ini"));
+    remove_file(join_path(game.dir, "launcher.ini"));
 #endif
     remove_file(ini);
 }
 
 // A log that ends early still tells version, system and release.
 SILVER_TEST(report_start_failure_log) {
-    const std::string none = path_join(exe_directory(), "test_report_no_game");
+    const std::string none = join_path(executable_dir(), "test_report_no_game");
     std::vector<std::string> head = setup::log_head(none);
     check(head.size() == 3 && head[0].rfind("re-silver ", 0) == 0 && head[0].size() > 10, "version first");
     check(head[1].rfind("System: ", 0) == 0 && head[1].size() > 10, "then the system: " + head[1]);

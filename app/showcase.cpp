@@ -123,14 +123,14 @@ Options parse_options() {
         else
             throw std::runtime_error("unbekannte Option für das Schaufenster: " + a);
     }
-    if (o.data.empty()) o.data = exe_directory();
+    if (o.data.empty()) o.data = executable_dir();
     // Installiert oder entpackt (re-silver.exe): im eigenen Ordner. Sonst wie die Tests: .local/playthrough neben
     // .local/bin.
     if (o.saves.empty()) {
-        const std::string base = file_exists(path_join(exe_directory(), "re-silver.exe"))
-                                     ? exe_directory()
-                                     : path_join(exe_directory(), "..");
-        o.saves = path_join(base, "playthrough");
+        const std::string base = file_exists(join_path(executable_dir(), "re-silver.exe"))
+                                     ? executable_dir()
+                                     : join_path(executable_dir(), "..");
+        o.saves = join_path(base, "playthrough");
     }
     if (!o.record.empty()) o.speed = 1;  // ab Tempo 2 wäre der Spielton stumm
     return o;
@@ -148,7 +148,7 @@ std::string embedded_route(const std::string& section) {
 }
 #else
 std::string embedded_route(const std::string& section) {
-    const std::vector<uint8_t> bytes = read_file(path_join(path_join(exe_directory(), "routes"), section + ".route"));
+    const std::vector<uint8_t> bytes = read_file(join_path(join_path(executable_dir(), "routes"), section + ".route"));
     return std::string(bytes.begin(), bytes.end());
 }
 #endif
@@ -185,7 +185,7 @@ bool showcase_requested() {
 int run_showcase() {
     re::limit_memory("SILVER_TEST_MEM_MB");  // Speichergrenze wie bei Tests (re-playbook Abschnitt 31)
     Options opt = parse_options();
-    log_open(path_join(exe_directory(), "silver.log"));
+    log_open(join_path(executable_dir(), "silver.log"));
     const GameData data(opt.data);
     log_line("silver.exe Schaufenster, Daten: %s, Tempo %d", data.root().c_str(), opt.speed);
     // Der Durchspiel-Lauf zeigt das Spiel ohne Mods (die Takte sind die des Tests); das Log nennt, was sonst aktiv
@@ -233,7 +233,7 @@ int run_showcase() {
     const SectionSpan span = section_span(opt, sections);
     route.save_dir =
         span.partial ? opt.saves : "";  // Teilläufe: Stände als Dateien, ein späterer Lauf macht dort weiter
-    if (span.partial) make_directory(opt.saves);
+    if (span.partial) make_dirs(opt.saves);
     const ui::UiAssets assets(data);
     Surface screen(out_w, out_h);
     InputFrame in;

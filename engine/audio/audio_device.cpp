@@ -35,9 +35,8 @@ SoundHandle AudioDevice::play(const std::string& rel_path, const SoundParams& pa
     try {
         bool stream = params.category != SoundCategory::Effects;
         if (!stream) {
-            uint64_t bytes = 0;
-            if (!file_size(full, bytes)) throw std::runtime_error("Datei fehlt");
-            stream = bytes >= kStreamBytes;
+            if (!file_exists(full)) throw std::runtime_error("Datei fehlt");
+            stream = re::file_size(re::native_path(full)) >= kStreamBytes;
         }
         if (stream) {
             std::unique_ptr<WaveStream> s(new WaveStream(std::make_shared<const MappedFile>(full)));

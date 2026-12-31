@@ -53,11 +53,11 @@ SILVER_TEST(mods_overlay_priority) {
 
     // Ohne Overlay ändert sich nichts: derselbe Pfad wie immer.
     const GameData plain(w.tmp.sub("game"));
-    check(plain.path("levels/a.txt") == path_join(path_join(plain.root(), "silver"), "levels/a.txt"),
+    check(plain.path("levels/a.txt") == join_path(join_path(plain.root(), "silver"), "levels/a.txt"),
           "ohne Mods: Pfad wie vorher");
     check(read(plain, "levels/a.txt") == "orig-a", "ohne Mods: Datei des Spiels");
 
-    write_text(path_join(w.mods, "load_order.txt"), "modA\nmodB\n");
+    write_text(join_path(w.mods, "load_order.txt"), "modA\nmodB\n");
     const std::shared_ptr<const ModSet> set = ModSet::load(w.mods, LoadMode::Normal);
     check(set->mods().size() == 2 && set->mods()[0].name == "Mod A", "zwei Mods, A zuerst");
     const GameData d = w.data(*set);
@@ -68,11 +68,11 @@ SILVER_TEST(mods_overlay_priority) {
     check(silver::test::read_text(d.fixed_palette()) == "B-pal",
           "fixed.pal im Wurzelordner des Mods ersetzt die Palette");
 
-    write_text(path_join(w.mods, "load_order.txt"), "modB\nmodA\n");
+    write_text(join_path(w.mods, "load_order.txt"), "modB\nmodA\n");
     const GameData d2 = w.data(*ModSet::load(w.mods, LoadMode::Normal));
     check(read(d2, "levels/a.txt") == "B-a", "Reihenfolge getauscht: B gewinnt");
 
-    write_text(path_join(w.mods, "load_order.txt"), "modA\n# modB\n");
+    write_text(join_path(w.mods, "load_order.txt"), "modA\n# modB\n");
     const std::shared_ptr<const ModSet> only_a = ModSet::load(w.mods, LoadMode::Normal);
     const GameData d3 = w.data(*only_a);
     check(only_a->mods().size() == 1 && read(d3, "levels/b.txt") == "orig-b",
@@ -86,7 +86,7 @@ SILVER_TEST(mods_overlay_rooms_and_case) {
     const World w("rooms");
     // Ein Mod liefert ein ganzes Raumarchiv und schreibt die Pfade groß (Windows ist es egal, das Overlay auch).
     write_mod(w.mods, "newroom", "", {{"Silver/Levels/Gno/Boilarea/Boilarea.PAK", "mod-pak"}});
-    write_text(path_join(w.mods, "load_order.txt"), "newroom\n");
+    write_text(join_path(w.mods, "load_order.txt"), "newroom\n");
     const GameData d = w.data(*ModSet::load(w.mods, LoadMode::Normal));
     check(silver::test::read_text(d.room_pak("gno/boilarea")) == "mod-pak", "room_pak findet das Archiv aus dem Mod");
     check(d.room_pak("gno/other") == d.path("levels/gno/other/other.pak"), "andere Räume wie bisher");
@@ -98,7 +98,7 @@ SILVER_TEST(mods_conflicts) {
     write_mod(w.mods, "one", "[mod]\nname = One\n", {{"silver/levels/a.txt", "1"}, {"silver/levels/x.txt", "1x"}});
     write_mod(w.mods, "two", "[mod]\nname = Two\n", {{"silver/levels/A.txt", "2"}, {"silver/levels/y.txt", "2y"}});
     write_mod(w.mods, "three", "[mod]\nname = Three\n", {{"silver/levels/a.txt", "3"}});
-    write_text(path_join(w.mods, "load_order.txt"), "one\ntwo\nthree\n");
+    write_text(join_path(w.mods, "load_order.txt"), "one\ntwo\nthree\n");
     const std::shared_ptr<const ModSet> set = ModSet::load(w.mods, LoadMode::Normal);
     check(set->conflicts().size() == 2, "zwei Mods gegen den obersten: zwei Konflikte");
     check(set->conflicts()[0].file == "silver/levels/a.txt" && set->conflicts()[0].winner == "One" &&
@@ -117,7 +117,7 @@ SILVER_TEST(mods_original_mode_loads_nothing) {
     const World w("original");
     write_mod(w.mods, "m", "[mod]\nname = M\nscript = main.lua\napi = 1\n",
               {{"silver/levels/a.txt", "M"}, {"main.lua", "engine.log('x')"}});
-    write_text(path_join(w.mods, "load_order.txt"), "m\n");
+    write_text(join_path(w.mods, "load_order.txt"), "m\n");
     const std::shared_ptr<const ModSet> normal = ModSet::load(w.mods, LoadMode::Normal);
     check(normal->mods().size() == 1 && normal->overlay().size() == 1, "normal: der Mod ist aktiv");
     const std::shared_ptr<const ModSet> original = ModSet::load(w.mods, LoadMode::Original);
@@ -132,10 +132,10 @@ SILVER_TEST(mods_default_is_no_mods) {
     write_mod(w.mods, "m", "[mod]\nname = M\n", {{"silver/levels/a.txt", "M"}});
     check(ModSet::load(w.mods, LoadMode::Normal)->empty(),
           "ohne load_order.txt: kein Mod, auch wenn ein Ordner da ist");
-    write_text(path_join(w.mods, "load_order.txt"), "# m\n");
+    write_text(join_path(w.mods, "load_order.txt"), "# m\n");
     check(ModSet::load(w.mods, LoadMode::Normal)->empty(), "nur ausgeschaltete Zeilen: kein Mod");
     check(ModSet::load(w.tmp.sub("gibt-es-nicht"), LoadMode::Normal)->empty(), "ohne mods-Ordner: kein Mod");
-    write_text(path_join(w.mods, "load_order.txt"), "fehlt\nm\n");
+    write_text(join_path(w.mods, "load_order.txt"), "fehlt\nm\n");
     const std::shared_ptr<const ModSet> set = ModSet::load(w.mods, LoadMode::Normal);
     check(set->mods().size() == 1 && set->skipped().size() == 1, "fehlender Ordner wird übersprungen und gemeldet");
 }
@@ -164,7 +164,7 @@ SILVER_TEST(mods_scan_and_save) {
     write_mod(w.mods, "zeta", "[mod]\nname = Zeta\n");
     write_mod(w.mods, "alpha", "[mod]\nname = Alpha\nversion = 2\nauthor = Me\ndescription = Does a thing\n");
     write_mod(w.mods, "mid", "");
-    write_text(path_join(w.mods, "load_order.txt"), "# comment\nzeta\n# mid\n");
+    write_text(join_path(w.mods, "load_order.txt"), "# comment\nzeta\n# mid\n");
     std::vector<ModInfo> list = scan_mods(w.mods);
     check(list.size() == 3 && list[0].folder == "zeta" && list[0].enabled && list[1].folder == "mid" &&
               !list[1].enabled && list[2].folder == "alpha" && !list[2].enabled,
@@ -194,7 +194,7 @@ SILVER_TEST(mods_manifest_versions) {
               {{"silver/levels/c.txt", "C"}, {"main.lua", ""}});
     write_mod(w.mods, "nofile", "[mod]\nname = NoFile\nscript = main.lua\napi = 1\n");
     write_mod(w.mods, "fine", "[mod]\nname = Fine\nmin_engine = 0.1\nscript = main.lua\napi = 1\n", {{"main.lua", ""}});
-    write_text(path_join(w.mods, "load_order.txt"), "future\nnewapi\nnoapi\nnofile\nfine\n");
+    write_text(join_path(w.mods, "load_order.txt"), "future\nnewapi\nnoapi\nnofile\nfine\n");
     const std::shared_ptr<const ModSet> set = ModSet::load(w.mods, LoadMode::Normal);
     check(set->mods().size() == 3 && set->skipped().size() == 2, "min_engine und api zu neu: der ganze Mod fällt weg");
     check(set->skipped()[0].find("needs engine 99") != std::string::npos &&

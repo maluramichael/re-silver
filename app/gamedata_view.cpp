@@ -63,7 +63,7 @@ Options parse() {
         else
             throw std::runtime_error("unbekannte Option " + a);
     }
-    if (o.data.empty()) o.data = exe_directory();
+    if (o.data.empty()) o.data = executable_dir();
     if (o.anim_seconds < 0.1) o.anim_seconds = 0.1;
     return o;
 }
@@ -334,7 +334,7 @@ bool gamedata_view_requested() {
 
 int run_gamedata_view() {
     Options opt = parse();
-    log_open(path_join(exe_directory(), "silver.log"));
+    log_open(join_path(executable_dir(), "silver.log"));
     GameData data(opt.data);
     const uint32_t t0 = tick_ms();
     GameDatabase db = load_game_database(data);

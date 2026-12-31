@@ -62,16 +62,16 @@ using State = ShellFlow::State;
 // Ohne -data: neben der Exe, sonst launcher.ini oder GOG (setup/game_check.h, Karte 4030). macOS: neben dem Programm.
 std::string default_data_dir() {
 #ifdef _WIN32
-    std::string exe = exe_directory();
+    std::string exe = executable_dir();
     wchar_t wide[MAX_PATH] = {};
-    MultiByteToWideChar(CP_ACP, 0, exe.c_str(), -1, wide, MAX_PATH);
+    MultiByteToWideChar(CP_UTF8, 0, exe.c_str(), -1, wide, MAX_PATH);
     const std::wstring dir = setup::pick_game_dir(wide, setup::find_gog_dir());
     if (dir == wide) return exe;
-    char narrow[MAX_PATH * 3] = {};  // UTF-8 (app/utf8.manifest): up to three bytes per character
-    WideCharToMultiByte(CP_ACP, 0, dir.c_str(), -1, narrow, sizeof(narrow), nullptr, nullptr);
+    char narrow[MAX_PATH * 3] = {};  // UTF-8: up to three bytes per character
+    WideCharToMultiByte(CP_UTF8, 0, dir.c_str(), -1, narrow, sizeof(narrow), nullptr, nullptr);
     return narrow;
 #else
-    return exe_directory();
+    return executable_dir();
 #endif
 }
 
@@ -297,7 +297,7 @@ bool game_requested() {
 
 int run_game() {
     const Options opt = parse_options();
-    log_open(path_join(exe_directory(), "silver.log"));
+    log_open(join_path(executable_dir(), "silver.log"));
     for (const std::string& line : setup::log_head(opt.data)) log_line("%s", line.c_str());
     // The last "Step:" line of a log that ends early says where the start stopped.
     log_line("Step: settings and mods");

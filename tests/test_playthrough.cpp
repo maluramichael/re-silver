@@ -139,8 +139,8 @@ SILVER_TEST_DATA(showcase_banner) {
 SILVER_TEST_DATA(playthrough) {
     const std::string repo = SILVER_SOURCE_DIR;
     const std::string out = repo + "/.local/playthrough";
-    make_directory(repo + "/.local");
-    make_directory(out);
+    make_dirs(repo + "/.local");
+    make_dirs(out);
     log_open(out + "/playthrough.log");
 
     const GameData data(game_dir);
@@ -150,7 +150,7 @@ SILVER_TEST_DATA(playthrough) {
     if (!seed.empty()) {  // eigener Ordner je Startwert, sonst überschreiben sich die Spielstände der Läufe
         p.s.set_seed(uint32_t(std::strtoul(seed.c_str(), nullptr, 10)));
         p.route.save_dir = out + "/seed" + seed;
-        make_directory(p.route.save_dir);
+        make_dirs(p.route.save_dir);
     }
     const std::string from = env("SILVER_PLAY_FROM"), to = env("SILVER_PLAY_TO");
     bool started = from.empty();
@@ -239,8 +239,8 @@ SILVER_TEST_DATA(playthrough_seeds) {
 // früher.
 SILVER_TEST_DATA(playthrough_resume_equals_full) {
     const std::string dir = std::string(SILVER_SOURCE_DIR) + "/.local/playthrough-resume";
-    make_directory(std::string(SILVER_SOURCE_DIR) + "/.local");
-    make_directory(dir);
+    make_dirs(std::string(SILVER_SOURCE_DIR) + "/.local");
+    make_dirs(dir);
     const GameData data(game_dir);
     const std::vector<std::string>& sections = playthrough_sections();
     constexpr size_t kFrom = 3, kTo = 5;  // ab 04_gno weiter über 05_bibliothek bis 06_keller

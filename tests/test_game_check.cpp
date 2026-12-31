@@ -10,7 +10,7 @@
 #include "widen.h"
 
 using namespace silver::setup;
-using silver::path_join;
+using silver::join_path;
 using silver::test::check;
 using silver::test::widen;
 
@@ -21,7 +21,7 @@ void write(const std::string& path, const std::string& text) {
 }
 
 std::string hash_of(const std::string& content) {
-    const std::string path = path_join(silver::exe_directory(), "test_sha256.bin");
+    const std::string path = join_path(silver::executable_dir(), "test_sha256.bin");
     write(path, content);
     const std::string hash = sha256_file(widen(path));
     silver::remove_file(path);
@@ -38,26 +38,26 @@ SILVER_TEST(setup_sha256) {
           "SHA-256 of 56 letters");
     check(hash_of(std::string(1000000, 'a')) == "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0",
           "SHA-256 of a million letters");
-    check(sha256_file(widen(path_join(silver::exe_directory(), "test_sha256.none"))).empty(), "no file: no hash");
+    check(sha256_file(widen(join_path(silver::executable_dir(), "test_sha256.none"))).empty(), "no file: no hash");
 }
 
 // A copy of the game may spell its files in any case, and Linux tells them apart.
 SILVER_TEST(setup_check_missing_and_any_case) {
-    const std::string dir = path_join(silver::exe_directory(), "test_game_check");
+    const std::string dir = join_path(silver::executable_dir(), "test_game_check");
     const std::vector<std::string> folders = {"", "Silver", "Silver/Levels", "Silver/Levels/Global",
                                               "Silver/Levels/Global/Global"};
     const std::vector<std::string> files = {"Fixed.pal", "Silver/Levels/Menu.raw",
                                             "Silver/Levels/Global/Global/Global.eng"};
-    for (const std::string& folder : folders) silver::make_directory(path_join(dir, folder));
+    for (const std::string& folder : folders) silver::make_dirs(join_path(dir, folder));
     GameCheck c = check_game_dir(widen(dir));
     check(c.state == GameState::Missing && c.missing == L"fixed.pal", "folder without game data: no fixed.pal");
 
-    for (const std::string& file : files) write(path_join(dir, file), "x");
+    for (const std::string& file : files) write(join_path(dir, file), "x");
     c = check_game_dir(widen(dir));
     check(c.state == GameState::Unknown && c.version.empty(), "other files: found, version not known");
 
-    for (const std::string& file : files) silver::remove_file(path_join(dir, file));
-    for (size_t i = folders.size(); i > 0; --i) silver::remove_directory(path_join(dir, folders[i - 1]));
+    for (const std::string& file : files) silver::remove_file(join_path(dir, file));
+    for (size_t i = folders.size(); i > 0; --i) silver::remove_dir(join_path(dir, folders[i - 1]));
 }
 
 // Every known version counts (German, English, Russian), so that the suite runs against all data.

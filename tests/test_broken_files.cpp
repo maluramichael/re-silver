@@ -554,13 +554,13 @@ SILVER_TEST(broken_jpeg_size) {
 }
 
 SILVER_TEST(broken_theora_film) {
-    const Bytes film = read_file(path_join(SILVER_SOURCE_DIR, "tests/data/three_colors.ogv"));
+    const Bytes film = read_file(join_path(SILVER_SOURCE_DIR, "tests/data/three_colors.ogv"));
     read_changed("three_colors.ogv", film, {200, kWholeFile, repair_ogg}, read_theora);
 }
 
 // Three pictures of this size are allocated before the first one is read.
 SILVER_TEST(broken_theora_size) {
-    Bytes film = read_file(path_join(SILVER_SOURCE_DIR, "tests/data/three_colors.ogv"));
+    Bytes film = read_file(join_path(SILVER_SOURCE_DIR, "tests/data/three_colors.ogv"));
     constexpr size_t kPacket = 28, kMacroblocks = kPacket + 10;  // first page, width and height in blocks of 16
     check(std::memcmp(film.data() + kPacket + 1, "theora", 6) == 0, "the film starts with the Theora header");
     film[kMacroblocks] = film[kMacroblocks + 2] = 4;

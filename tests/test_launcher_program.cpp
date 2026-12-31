@@ -10,7 +10,7 @@
 #include "core/file.h"
 #include "re/launcher/system.h"
 
-using silver::path_join;
+using silver::join_path;
 using silver::test::check;
 
 namespace {
@@ -20,7 +20,7 @@ constexpr int kOk = 0, kNoGameData = 3;  // exit codes of the launcher (anvil do
 // Its exit code, -1 if it did not start or hung.
 int run_launcher(std::vector<std::string> args) {
     re::launcher::Run start;
-    start.exe = path_join(silver::exe_directory(), "re-silver-launcher");
+    start.exe = join_path(silver::executable_dir(), "re-silver-launcher");
     args.insert(args.begin(), "-background");
     start.args = args;
     start.capture = true;
@@ -44,11 +44,10 @@ std::string absolute(const std::string& path) {
 }  // namespace
 
 SILVER_TEST(launcher_program_starts) {
-    const std::string picture = path_join(silver::exe_directory(), "test_launcher.png");
+    const std::string picture = join_path(silver::executable_dir(), "test_launcher.png");
     silver::remove_file(picture);
     check(run_launcher({"-tab", "picture", "-shot", picture}) == kOk, "the launcher ends well");
-    uint64_t size = 0;
-    check(silver::file_size(picture, size) && size > 20000, "a picture of its window");
+    check(re::file_size(picture) > 20000, "a picture of its window");
     silver::remove_file(picture);
     check(run_launcher({"-play", "-data", "/nonexistent"}) == kNoGameData, "Play without game data is refused");
 }

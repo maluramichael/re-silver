@@ -471,7 +471,7 @@ void save_settings(const std::string& path, const Settings& s) {
 }
 
 std::string default_settings_path() {
-    return path_join(exe_directory(), "silver.ini");
+    return join_path(executable_dir(), "silver.ini");
 }
 
 ui::MenuSettings to_menu(const Settings& s) {

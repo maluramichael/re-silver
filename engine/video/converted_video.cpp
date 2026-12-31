@@ -14,7 +14,7 @@ std::string converted_video_path(const GameData& data, const std::string& rel, c
     const size_t slash = r.rfind('/');
     const std::string name = slash == std::string::npos ? r : r.substr(slash + 1);
     const std::string folder = slash == std::string::npos ? "" : r.substr(0, slash + 1);
-    if (!dir.empty()) return path_join(dir, name);
+    if (!dir.empty()) return join_path(dir, name);
     return data.path(folder + "re-silver/" + name);
 }
 

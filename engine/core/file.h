@@ -1,64 +1,49 @@
 #pragma once
-#include <cstdint>
+// The engine's file functions on anvil (re/file.h). Every path is UTF-8.
+#include <re/file.h>
+
+#include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/bytes.h"
 
 namespace silver {
 
-// Liest eine ganze Datei. Wirft std::runtime_error mit Pfad, wenn das nicht geht.
-std::vector<uint8_t> read_file(const std::string& path);
-void write_file(const std::string& path, const std::vector<uint8_t>& data);
+using re::executable_dir;
+using re::join_path;
+using re::make_dirs;
+using re::MappedFile;
+using re::remove_dir;
+using re::remove_file;
 
-bool file_exists(const std::string& path);
-// Gibt es diesen Ordner?
-bool directory_exists(const std::string& path);
-// Größe einer Datei in Bytes; false, wenn es sie nicht gibt.
-bool file_size(const std::string& path, uint64_t& size);
+// Reading ignores upper and lower case on macOS and Linux (re::native_path); Windows passes the path through.
+inline bool file_exists(const std::string& path) {
+    return re::file_exists(re::native_path(path));
+}
+inline bool dir_exists(const std::string& path) {
+    return re::dir_exists(re::native_path(path));
+}
+// Throws std::runtime_error naming the path.
+inline std::vector<uint8_t> read_file(const std::string& path) {
+    return re::load_file(re::native_path(path));
+}
 
-// Verbindet zwei Pfadteile mit genau einem Pfadtrenner (Windows: Backslash, sonst Schrägstrich). Eingaben dürfen beide
-// Trenner enthalten.
-std::string path_join(const std::string& a, const std::string& b);
-
-// A UTF-8 string in the encoding these functions take. Windows: the code page of the process, which is UTF-8 from
-// Windows 10 1903 (app/utf8.manifest) and the ANSI one on XP. Goes away with the move to re/file.h (UTF-8 everywhere).
-std::string from_utf8(const std::string& text);
-
-// Verzeichnis der laufenden Exe (ohne abschließenden Trenner).
-std::string exe_directory();
-
-// Legt einen Ordner an (eine Ebene). true auch, wenn es ihn schon gibt.
-bool make_directory(const std::string& path);
-// Löscht eine Datei bzw. einen leeren Ordner. false, wenn es sie nicht gibt oder es nicht ging.
-bool remove_file(const std::string& path);
-bool remove_directory(const std::string& path);
+inline void write_file(const std::string& path, const std::vector<uint8_t>& data) {
+    if (!re::write_file(path, data)) throw std::runtime_error("cannot write file: " + path);
+}
 
 struct DirEntry {
-    std::string name;  // nur der Name, ohne Pfad
+    std::string name;  // without the folder
     bool is_directory = false;
 };
-// Inhalt eines Ordners ohne "." und "..", unsortiert. Leer, wenn es den Ordner nicht gibt.
-std::vector<DirEntry> list_directory(const std::string& dir);
-
-// Nur lesend in den Speicher eingeblendete Datei (große Dateien wie Filme und Raumarchive:
-// einblenden statt einlesen, das System lädt nur die Seiten, die gebraucht werden).
-class MappedFile {
-public:
-    explicit MappedFile(const std::string& path);
-    ~MappedFile();
-    MappedFile(const MappedFile&) = delete;
-    MappedFile& operator=(const MappedFile&) = delete;
-
-    ByteView view() const { return {data_, size_}; }
-    const std::string& path() const { return path_; }
-
-private:
-    std::string path_;
-    void* file_ = nullptr;
-    void* mapping_ = nullptr;
-    const uint8_t* data_ = nullptr;
-    size_t size_ = 0;
-};
+// Files, then folders, each sorted without regard to case. Empty if there is no such folder.
+inline std::vector<DirEntry> list_directory(const std::string& dir) {
+    std::vector<DirEntry> out;
+    for (const bool folders : {false, true})
+        for (std::string& name : re::list_dir(re::native_path(dir), folders)) out.push_back({std::move(name), folders});
+    return out;
+}
 
 }  // namespace silver

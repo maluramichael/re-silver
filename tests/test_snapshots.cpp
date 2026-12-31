@@ -19,10 +19,10 @@ using silver::test::check;
 
 SILVER_TEST_DATA(snapshot_write_load_and_rooms) {
     GameData data(game_dir);
-    const std::string dir = path_join(exe_directory(), "snapshot_test");
-    const std::string file = path_join(dir, "stand.sav");
-    const std::vector<std::string> rooms = {path_join(dir, "001-gno_boilarea.sav"),
-                                            path_join(dir, "002-verdante_davhouse.sav")};
+    const std::string dir = join_path(executable_dir(), "snapshot_test");
+    const std::string file = join_path(dir, "stand.sav");
+    const std::vector<std::string> rooms = {join_path(dir, "001-gno_boilarea.sav"),
+                                            join_path(dir, "002-verdante_davhouse.sav")};
     for (const std::string& f : rooms) remove_file(f);
     remove_file(file);
 
@@ -46,7 +46,7 @@ SILVER_TEST_DATA(snapshot_write_load_and_rooms) {
     // Mitten in einem Dialog geht kein Spielstand: die Anforderung wartet.
     s.debug_goto("verdante/davhouse");
     bool waited = false;
-    std::string late = path_join(dir, "spaet.sav");
+    std::string late = join_path(dir, "spaet.sav");
     remove_file(late);
     for (int i = 0; i < 6000 && !file_exists(late); ++i) {
         s.tick();
@@ -66,5 +66,5 @@ SILVER_TEST_DATA(snapshot_write_load_and_rooms) {
     for (const std::string& f : rooms) remove_file(f);
     remove_file(file);
     remove_file(late);
-    remove_directory(dir);
+    remove_dir(dir);
 }

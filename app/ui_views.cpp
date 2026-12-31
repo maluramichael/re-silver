@@ -79,7 +79,7 @@ ViewOptions parse_view_options() {
         else
             throw std::runtime_error("unbekannte Option " + a);
     }
-    if (o.data.empty()) o.data = exe_directory();
+    if (o.data.empty()) o.data = executable_dir();
     return o;
 }
 
@@ -288,7 +288,7 @@ bool ui_view_requested() {
 
 int run_ui_view() {
     ViewOptions opt = parse_view_options();
-    log_open(path_join(exe_directory(), "silver.log"));
+    log_open(join_path(executable_dir(), "silver.log"));
     Session ss(opt);
     const UiAssets& assets = ss.assets;
     log_line("silver.exe Oberfläche (%s), Daten: %s", opt.view.c_str(), ss.data.root().c_str());

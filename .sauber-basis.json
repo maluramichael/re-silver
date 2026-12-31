@@ -143,8 +143,6 @@
  "engine/audio/wave.cpp|readability-function-cognitive-complexity": 2,
  "engine/audio/wave.cpp|readability-function-size": 2,
  "engine/audio/wave.cpp|readability-identifier-naming": 2,
- "engine/core/file.cpp|misc-const-correctness": 3,
- "engine/core/file.h|cppcoreguidelines-special-member-functions": 2,
  "engine/core/rnc.cpp|cppcoreguidelines-prefer-member-initializer": 2,
  "engine/core/rnc.cpp|misc-const-correctness": 10,
  "engine/core/rnc.cpp|readability-function-cognitive-complexity": 1,

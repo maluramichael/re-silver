@@ -57,7 +57,7 @@ void walk_files(const std::string& dir, const std::string& rel, int depth, std::
     for (const DirEntry& e : list_directory(dir)) {
         const std::string sub_rel = rel + "/" + e.name;
         if (e.is_directory)
-            walk_files(path_join(dir, e.name), sub_rel, depth + 1, out);
+            walk_files(join_path(dir, e.name), sub_rel, depth + 1, out);
         else
             out.push_back(sub_rel);
     }
@@ -69,7 +69,7 @@ std::vector<std::string> overlay_files(const ModInfo& mod) {
     for (const DirEntry& e : list_directory(mod.dir)) {
         const std::string name = lower(e.name);
         if (e.is_directory && name == "silver")
-            walk_files(path_join(mod.dir, e.name), e.name, 0, out);
+            walk_files(join_path(mod.dir, e.name), e.name, 0, out);
         else if (!e.is_directory && (name == "fixed.pal" || name == "options.pal"))
             out.push_back(e.name);
     }
@@ -84,7 +84,7 @@ void apply_script_status(ModInfo& info) {
     if (st == re::ScriptStatus::ApiTooNew) {
         info.participates = false;
     } else if (st == re::ScriptStatus::Ok) {
-        if (file_exists(path_join(info.dir, info.script))) {
+        if (file_exists(join_path(info.dir, info.script))) {
             info.script_ok = true;
             info.note.clear();
         } else {
@@ -96,7 +96,7 @@ void apply_script_status(ModInfo& info) {
 }  // namespace
 
 std::string default_mods_dir() {
-    return path_join(exe_directory(), "mods");
+    return join_path(executable_dir(), "mods");
 }
 
 bool valid_folder_name(const std::string& name) {
@@ -132,9 +132,9 @@ std::string format_load_order(const std::vector<LoadLine>& lines) {
 ModInfo read_mod_info(const std::string& mods_dir, const std::string& folder) {
     ModInfo info;
     info.folder = folder;
-    info.dir = path_join(mods_dir, folder);
+    info.dir = join_path(mods_dir, folder);
     std::string text;
-    info.has_ini = read_text(path_join(info.dir, kModIniFile), text);
+    info.has_ini = read_text(join_path(info.dir, kModIniFile), text);
     const re::ModManifest m = re::ModManifest::parse(text);
     info.name = m.name.empty() ? folder : m.name;
     info.version = m.version;
@@ -158,7 +158,7 @@ std::shared_ptr<const ModSet> ModSet::load(const std::string& mods_dir, LoadMode
         return std::make_shared<const ModSet>();
     }
     std::string text;
-    if (!read_text(path_join(mods_dir, kLoadOrderFile), text)) return std::make_shared<const ModSet>();
+    if (!read_text(join_path(mods_dir, kLoadOrderFile), text)) return std::make_shared<const ModSet>();
     return build(mods_dir, parse_load_order(text));
 }
 
@@ -166,7 +166,7 @@ std::shared_ptr<const ModSet> ModSet::build(const std::string& mods_dir, const s
     auto set = std::make_shared<ModSet>();
     for (const LoadLine& line : lines) {
         if (!line.enabled) continue;
-        if (!valid_folder_name(line.folder) || !directory_exists(path_join(mods_dir, line.folder))) {
+        if (!valid_folder_name(line.folder) || !dir_exists(join_path(mods_dir, line.folder))) {
             set->skipped_.push_back(line.folder + ": folder missing");
             continue;
         }
@@ -187,7 +187,7 @@ void ModSet::scan(const ModInfo& mod) {
         const std::string key = overlay_key(rel);
         const auto owner = owners_.find(key);
         if (owner == owners_.end()) {
-            overlay_[key] = path_join(mod.dir, rel);
+            overlay_[key] = join_path(mod.dir, rel);
             owners_[key] = mod.name;
         } else if (owner->second != mod.name) {
             conflicts_.push_back({key, owner->second, mod.name});
@@ -216,14 +216,14 @@ void ModSet::log_summary() const {
 
 std::vector<ModInfo> scan_mods(const std::string& mods_dir) {
     std::vector<ModInfo> out;
-    if (!directory_exists(mods_dir)) return out;
+    if (!dir_exists(mods_dir)) return out;
     const auto listed = [&out](const std::string& folder) {
         return std::any_of(out.begin(), out.end(), [&](const ModInfo& m) { return lower(m.folder) == lower(folder); });
     };
     std::string text;
-    if (read_text(path_join(mods_dir, kLoadOrderFile), text)) {
+    if (read_text(join_path(mods_dir, kLoadOrderFile), text)) {
         for (const LoadLine& l : parse_load_order(text)) {
-            if (!directory_exists(path_join(mods_dir, l.folder))) continue;  // auch Kommentare, die wie Ordner aussehen
+            if (!dir_exists(join_path(mods_dir, l.folder))) continue;  // auch Kommentare, die wie Ordner aussehen
             out.push_back(read_mod_info(mods_dir, l.folder));
             out.back().enabled = l.enabled;
         }
@@ -245,10 +245,10 @@ std::vector<LoadLine> to_lines(const std::vector<ModInfo>& mods) {
 }
 
 bool save_load_order(const std::string& mods_dir, const std::vector<ModInfo>& mods) {
-    if (!make_directory(mods_dir)) return false;
+    if (!make_dirs(mods_dir)) return false;
     const std::string text = format_load_order(to_lines(mods));
     try {
-        write_file(path_join(mods_dir, kLoadOrderFile), std::vector<uint8_t>(text.begin(), text.end()));
+        write_file(join_path(mods_dir, kLoadOrderFile), std::vector<uint8_t>(text.begin(), text.end()));
     } catch (const std::exception&) {
         return false;
     }

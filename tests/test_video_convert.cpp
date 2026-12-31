@@ -324,7 +324,7 @@ SILVER_TEST(video_convert_path) {
     GameData data(game_dir);
     const std::string p = converted_video_path(data, "intro/intro.avi");
     check(p == data.path("intro/re-silver/intro.avi"), "gewandelte Fassung liegt unter intro/re-silver: " + p);
-    check(converted_video_path(data, "intro\\out2.avi", "D:/filme") == path_join("D:/filme", "out2.avi"),
+    check(converted_video_path(data, "intro\\out2.avi", "D:/filme") == join_path("D:/filme", "out2.avi"),
           "eigener Ordner: <ordner>/<name>.avi");
 }
 
@@ -518,7 +518,7 @@ SILVER_TEST_DATA(video_theora_files) {
 // ffmpeg -f lavfi -i color=red:s=36x20:r=25:d=0.04 -f lavfi -i color=lime:s=36x20:r=25:d=0.04
 // -f lavfi -i color=blue:s=36x20:r=25:d=0.04 -filter_complex concat=n=3 -pix_fmt yuv420p -c:v libtheora -q:v 10
 SILVER_TEST(video_theora_clip) {
-    const std::vector<uint8_t> bytes = read_file(path_join(SILVER_SOURCE_DIR, "tests/data/three_colors.ogv"));
+    const std::vector<uint8_t> bytes = read_file(join_path(SILVER_SOURCE_DIR, "tests/data/three_colors.ogv"));
     TheoraFilm film({bytes.data(), bytes.size()});
     check(film.width() == 36 && film.height() == 20 && film.frame_count() == 3 && film.frames_per_second() == 25.0,
           "Theora: 36x20, 3 Bilder, 25/s");

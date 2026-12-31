@@ -300,7 +300,7 @@ SILVER_TEST_DATA(shell_pages) {
 // Ablauf wie in der Ansicht, ohne Fenster: Neues Spiel, spielen, Speichern über das Spielmenü, Hauptmenü, Laden.
 SILVER_TEST_DATA(shell_save_load_cycle) {
     GameData data(game_dir);
-    SaveStore store(path_join(exe_directory(), "test_saves_shell"), 3);
+    SaveStore store(join_path(executable_dir(), "test_saves_shell"), 3);
     for (int i = 0; i < 3; ++i) store.remove(i);
     ShellFlow f;
     f.start(false);

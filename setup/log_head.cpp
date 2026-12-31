@@ -15,9 +15,8 @@ namespace {
 
 std::wstring wide(const std::string& utf8) {
 #ifdef _WIN32
-    // The ANSI code page of this process is UTF-8 (app/utf8.manifest), older Windows keeps its own.
-    std::wstring out(size_t(MultiByteToWideChar(CP_ACP, 0, utf8.data(), int(utf8.size()), nullptr, 0)), L'\0');
-    if (!out.empty()) MultiByteToWideChar(CP_ACP, 0, utf8.data(), int(utf8.size()), &out[0], int(out.size()));
+    std::wstring out(size_t(MultiByteToWideChar(CP_UTF8, 0, utf8.data(), int(utf8.size()), nullptr, 0)), L'\0');
+    if (!out.empty()) MultiByteToWideChar(CP_UTF8, 0, utf8.data(), int(utf8.size()), &out[0], int(out.size()));
 #else
     std::wstring out;
     for (size_t at = 0; at < utf8.size();) out += static_cast<wchar_t>(re::launcher::ui::next_utf8(utf8, &at));

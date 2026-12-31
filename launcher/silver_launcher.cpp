@@ -450,8 +450,8 @@ void Launcher::declare_mods() {
 }
 
 void Launcher::declare_workshop() {
-    constexpr bool kDeveloperPage = true;
-    model.add_page("workshop", "Workshop", kDeveloperPage);
+    // Not flagged as a developer page: anvil would then read none of its stored switches back.
+    model.add_page("workshop", "Workshop");
     add_switches(model, kDev);
     model.add("workshop", Kind::Text, "extra", "More switches")
         .in_group(kDev)

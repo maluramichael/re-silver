@@ -17,7 +17,7 @@ constexpr size_t kTextColours = 0x60;  // 32 Farben am Anfang der Palette
 
 CreditsScript load_script(const GameData& data) {
     try {
-        const std::vector<uint8_t> exe = read_file(path_join(data.root(), "silver.exe"));
+        const std::vector<uint8_t> exe = read_file(join_path(data.root(), "silver.exe"));
         CreditsScript s = parse_exe_credits({exe.data(), exe.size()});
         for (const CreditsPicture& p : s.pictures)
             if (!file_exists(data.path("levels/credit/" + p.file)))

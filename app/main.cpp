@@ -138,7 +138,7 @@ Options parse_options() {
         else
             throw std::runtime_error("unbekannte Option " + a);
     }
-    if (o.data.empty()) o.data = exe_directory();
+    if (o.data.empty()) o.data = executable_dir();
     return o;
 }
 
@@ -180,7 +180,7 @@ int run() {
     if (ui_view_requested()) return run_ui_view();    // -menu, -ui-demo, -dialog, -font, -map (app/ui_views.h)
     if (gamedata_view_requested()) return run_gamedata_view();  // -gamedata (app/gamedata_view.h)
     Options opt = parse_options();
-    log_open(path_join(exe_directory(), "silver.log"));
+    log_open(join_path(executable_dir(), "silver.log"));
     for (const std::string& line : setup::log_head(opt.data)) log_line("%s", line.c_str());
     GameData data(opt.data);
     log_line("silver.exe, Daten: %s", data.root().c_str());

@@ -15,7 +15,7 @@ std::string lower(std::string s) {
 
 void walk(const std::string& dir, const std::string& ext, std::vector<std::string>& out) {
     for (const DirEntry& e : list_directory(dir)) {
-        const std::string full = path_join(dir, e.name);
+        const std::string full = join_path(dir, e.name);
         if (e.is_directory) {
             walk(full, ext, out);
         } else {
@@ -41,7 +41,7 @@ std::string GameData::path(const std::string& rel) const {
         const auto it = overlay_.find(overlay_key("silver/" + rel));
         if (it != overlay_.end()) return it->second;
     }
-    return path_join(path_join(root_, "silver"), rel);
+    return join_path(join_path(root_, "silver"), rel);
 }
 
 std::string GameData::root_path(const std::string& rel) const {
@@ -49,7 +49,7 @@ std::string GameData::root_path(const std::string& rel) const {
         const auto it = overlay_.find(overlay_key(rel));
         if (it != overlay_.end()) return it->second;
     }
-    return path_join(root_, rel);
+    return join_path(root_, rel);
 }
 
 std::string GameData::room_pak(const std::string& room) const {
@@ -79,7 +79,7 @@ std::vector<std::string> GameData::room_paks(const std::string& room) const {
     const std::string dir = path("levels/" + room);
     for (const DirEntry& e : list_directory(dir)) {
         const size_t dot = e.name.find_last_of('.');
-        // path() statt path_join(dir, ...): eine Mod-Datei gleichen Namens ersetzt das Archiv.
+        // path() statt join_path(dir, ...): eine Mod-Datei gleichen Namens ersetzt das Archiv.
         if (!e.is_directory && dot != std::string::npos && lower(e.name.substr(dot + 1)) == "pak")
             out.push_back(path("levels/" + room + "/" + e.name));
     }
@@ -93,7 +93,7 @@ std::string GameData::fixed_palette() const {
 
 std::vector<std::string> GameData::find(const std::string& extension) const {
     std::vector<std::string> out;
-    walk(path_join(root_, "silver"), lower(extension), out);
+    walk(join_path(root_, "silver"), lower(extension), out);
     std::sort(out.begin(), out.end());
     return out;
 }

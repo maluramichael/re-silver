@@ -31,7 +31,7 @@ std::string lower(std::string s) {
 // Alle Dateien einer Endung als Pfad unter silver/, klein, mit Schrägstrich.
 std::vector<std::string> rel_files(const GameData& data, const char* ext) {
     std::vector<std::string> out;
-    const std::string base = lower(data.path(""));
+    const std::string base = lower(data.path("")) + "/";
     for (const std::string& p : data.find(ext)) {
         std::string l = lower(p);
         for (char& c : l)
