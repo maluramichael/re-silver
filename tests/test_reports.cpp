@@ -204,6 +204,9 @@ SILVER_TEST(report_no_original_content) {
                 std::regex(
                     R"re(FILES "\$\{PROJECT_SOURCE_DIR\}/LICENSE=LICENSE\.txt" "\$\{PROJECT_SOURCE_DIR\}/NOTICE=NOTICE\.txt"\s+ICON)re")),
         "setup payload is the engine, launcher and licences");
+    const std::string installer = without_line_comments(source("setup/setup.cpp"));
+    check(contains(installer, R"(spec.remove = {"silver.log"};)") && !contains(installer, "spec.after_uninstall"),
+          "uninstall removes only the packed files and the log");
 }
 
 // Portable: settings, saves and mods lie beside the program (the zip of the release holds no more than the programs).
