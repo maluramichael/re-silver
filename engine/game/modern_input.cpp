@@ -12,7 +12,8 @@
 
 namespace silver::game {
 
-int32_t ModernInput::pick_target(const GameSession& s, bool cycle) {
+int32_t ModernInput::pick_target(const GameSession& s, Pick pick) const {
+    const bool cycle = pick == Pick::Next;
     const Actor* hero = s.primary_actor();
     const CombatSystem* cs = s.combat();
     if (!hero || !cs) return 0;
@@ -38,20 +39,26 @@ int32_t ModernInput::pick_target(const GameSession& s, bool cycle) {
 void ModernInput::update(const InputFrame& in, const GameSession& s, std::vector<Command>& out) {
     ClassicInput::update(in, s, out);
     if (!s.has_room()) return;
-    const ui::UiInput& u = in.ui;
     const Actor* hero = s.primary_actor();
     if (!hero) return;
+    update_target(in, s, *hero);
+    walk(in, s, *hero, out);
+    press_actions(in, out);
+}
 
+void ModernInput::update_target(const InputFrame& in, const GameSession& s, const Actor& hero) {
     // Ziel halten, solange es lebt und nah genug ist, sonst neu im Blickkegel wählen.
     const Actor* t = target_ ? s.actor(target_) : nullptr;
-    if (!t || t->dead || t->gone || dist_xz(t->position, hero->position) > kTargetRange * 2) target_ = 0;
-    if (u.key('T')) target_ = pick_target(s, true);
-    if (!target_) target_ = pick_target(s, false);
+    if (!t || t->dead || t->gone || dist_xz(t->position, hero.position) > kTargetRange * 2) target_ = 0;
+    if (in.ui.key('T')) target_ = pick_target(s, Pick::Next);
+    if (!target_) target_ = pick_target(s, Pick::Nearest);
     if (target_) {
         hover_.kind = Hover::Kind::Enemy;
         hover_.actor = target_;
     }
+}
 
+void ModernInput::walk(const InputFrame& in, const GameSession& s, const Actor& hero, std::vector<Command>& out) const {
     // WASD relativ zur Kamera (Bildschirm oben = in die Tiefe), Umschalt rennt.
     Vec3 right, forward;
     camera_ground_axes(s, right, forward);
@@ -66,15 +73,18 @@ void ModernInput::update(const InputFrame& in, const GameSession& s, std::vector
         // Hineinlaufen in einen Ausgang (Meilenstein 9): nahe an der Schwelle und in ihre Richtung unterwegs.
         for (const RoomExit& e : s.room().exits) {
             if (s.exit_blocked(e.exit)) continue;
-            const float d = dist_xz(hero->position, e.walk_to);
-            const float dot = (e.walk_to.x - hero->position.x) * mx + (e.walk_to.z - hero->position.z) * mz;
+            const float d = dist_xz(hero.position, e.walk_to);
+            const float dot = (e.walk_to.x - hero.position.x) * mx + (e.walk_to.z - hero.position.z) * mz;
             if (d < kExitTouch && dot > 0) {
                 out.push_back(Command::use_exit(e.exit, in.shift));
                 break;
             }
         }
     }
+}
 
+void ModernInput::press_actions(const InputFrame& in, std::vector<Command>& out) const {
+    const ui::UiInput& u = in.ui;
     // Aktionstasten mit automatischem Ziel.
     auto act = [&](Command::Action a) { out.push_back(Command::act(a, target_)); };
     if (u.key(keys()[KeyAction::Slash])) act(Command::Action::Slash);
