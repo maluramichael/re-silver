@@ -130,6 +130,161 @@ const char* item_kind_name(ItemKind k) {
     return "?";
 }
 
+namespace {
+
+// Geschossmodelle (extra.sct, extra_templates: je 3 Wörter {Name, Zahl, 0} bis Name 0, belegt: 12 Einträge).
+void load_extra_templates(const GameData& data, std::vector<std::string>& out) {
+    DataScript ex(data, "chars/extra.sct");
+    int32_t t = ex.global("extra_templates");
+    for (int i = 0; i < 64 && ex.is_address(t + i * 12); ++i) {
+        int32_t name = ex.word(t, i * 3);
+        if (!ex.is_address(name)) break;
+        out.push_back(ex.str(name));
+    }
+}
+
+// Schadenstabelle (damage.sct, damage_table_pp: Zeiger auf Sätze zu 12 Wörtern bis 0, belegt: 69 Sätze).
+void load_damage_table(const GameData& data, std::vector<std::vector<int32_t>>& out) {
+    DataScript dm(data, "chars/damage.sct");
+    int32_t t = dm.global("damage_table_pp");
+    for (int i = 0; i < 256 && dm.is_address(t + i * 4); ++i) {
+        int32_t p = dm.word(t, i);
+        if (!dm.is_address(p)) break;
+        std::vector<int32_t> rec;
+        rec.reserve(12);
+        for (int k = 0; k < 12; ++k) rec.push_back(dm.word(p, k));
+        out.push_back(rec);
+    }
+}
+
+// chars/items/<name>.chr, sonst chars/<name>/<name>.chr; "" ohne beide.
+std::string item_model(const GameData& data, const std::string& model_name) {
+    const std::string n = lower(model_name);
+    std::string c1 = "chars/items/";
+    c1 += n;
+    c1 += ".chr";
+    std::string c2 = "chars/";
+    c2 += n;
+    c2 += "/";
+    c2 += n;
+    c2 += ".chr";
+    for (const std::string& c : {c1, c2})
+        if (file_exists(data.path(c))) return c;
+    return std::string();
+}
+
+ItemInfo read_item(const DataScript& ds, int32_t table, int id, const std::map<std::string, std::string>& texts,
+                   const std::vector<std::string>& extra_templates) {
+    ItemInfo it;
+    it.id = id;
+    for (int k = 0; k < 24; ++k) it.raw[k] = ds.word(table, id * 24 + k);
+    it.category = int(int16_t(uint16_t(uint32_t(it.raw[0]) >> 16)));
+    it.sub_index = int(uint32_t(it.raw[0]) & 0xffff);
+    it.type = it.raw[1];
+    it.kind = kind_of(it.type);
+    it.flags = it.raw[2];
+    it.stack = it.raw[3];
+    it.element = uint32_t(it.raw[4]);
+    it.hands = it.raw[5];
+    it.hand_node = it.raw[6];
+    it.second_node = it.raw[7];
+    if (ds.is_address(it.raw[8])) it.model_name = ds.str(it.raw[8]);
+    if (ds.is_address(it.raw[9])) it.key = ds.str(it.raw[9]);
+    if (!it.key.empty() && texts.count(it.key)) it.text = texts.at(it.key);
+    if (ds.is_address(it.raw[11]))
+        for (int32_t n : ds.words_until(it.raw[11], -1, 16))
+            it.projectiles.push_back(n >= 0 && size_t(n) < extra_templates.size() ? extra_templates[size_t(n)]
+                                                                                  : "#" + std::to_string(n));
+    it.scale = it.raw[12];
+    it.icon_value = it.raw[13];
+    it.icon = icon_of(it.icon_value);
+    it.reach = it.raw[15];
+    if (ds.is_address(it.raw[18])) it.ground_anim = ds.str(it.raw[18]);
+    if (ds.is_address(it.raw[20])) {
+        if (it.kind == ItemKind::HandWeapon || it.kind == ItemKind::MagicWeapon) {
+            for (int k = 0; k < 4; ++k) it.damage[k] = ds.word(it.raw[20], k);
+            it.has_damage = true;
+        }
+    } else {
+        it.value_a = it.raw[20];
+    }
+    it.value_b = it.raw[21];
+    if (ds.is_address(it.raw[16])) {
+        const double fill = word_as_float(ds.word(it.raw[16], 0));
+        if (fill > 0) it.charge_per_tick = 1 / (6 * fill);
+        it.drain_per_tick = double(word_as_float(ds.word(it.raw[16], 1))) / 100;
+        it.charge_flags = ds.word(it.raw[16], 2);
+    }
+    if (it.kind == ItemKind::Potion || it.kind == ItemKind::Vial) it.potion_index = it.raw[23];
+    return it;
+}
+
+// Zauber: die acht Kugeln sind die ersten acht Einträge (Art 6, belegt). Kugelbilder und Töne nach Dateinamen.
+struct OrbFiles {
+    const char* sprite;
+    const char* sound_prefixes[4];
+};
+const OrbFiles kOrbs[] = {
+    {"fireorb", {"fire", "firarea", "firebal", nullptr}}, {"iceorb", {"ice", "ib", "ic", "freeze"}},
+    {"lifeorb", {"life", "reslife", nullptr, nullptr}},   {"lningorb", {"lstr", "lbeam", "lcast", "thun"}},
+    {"earthorb", {"earth", nullptr, nullptr, nullptr}},   {"acidorb", {"acid", nullptr, nullptr, nullptr}},
+    {"timeorb", {"time", "slow", "fast", nullptr}},       {"lightorb", {"light", "lite", "lht", nullptr}},
+};
+
+// Namen der Töne direkt in sound/, klein und ohne ".wav".
+std::vector<std::string> sound_names(const GameData& data) {
+    std::vector<std::string> sounds;
+    const std::string base = lower(data.path("sound"));
+    for (const std::string& p : data.find("wav")) {
+        std::string l = lower(p);
+        if (l.compare(0, base.size(), base) != 0) continue;
+        size_t slash = l.find_last_of("\\/");
+        std::string f = l.substr(slash + 1);
+        if (l.substr(0, slash) == base) sounds.push_back(f.substr(0, f.size() - 4));
+    }
+    return sounds;
+}
+
+void read_spell_costs(const DataScript& ds, int32_t costs, SpellInfo& s) {
+    if (!ds.is_address(costs)) return;
+    for (int k = 0; k < 3; ++k) {
+        s.cost_ranged[k] = ds.word(costs, k);
+        s.cost_area[k] = ds.word(costs, 3 + k);
+    }
+    int32_t lv = ds.word(costs, 6);
+    for (int k = 0; k < 3 && ds.is_address(lv); ++k) {
+        int32_t p = ds.word(lv, k);
+        if (ds.is_address(p))
+            for (int j = 0; j < 3; ++j) s.level_params[k][j] = ds.word(p, j);
+    }
+}
+
+void pick_damage_records(const std::vector<std::vector<int32_t>>& table, SpellInfo& s) {
+    int nr = 0, na = 0;
+    for (size_t d = 0; d < table.size() && d < 31; ++d) {
+        if (uint32_t(table[d][10]) != s.element || s.element == 0) continue;
+        s.damage_entries.push_back(int(d));
+        if (d < 16 && nr < 3) s.record_ranged[nr++] = int(d);
+        if (d >= 16 && na < 3 && table[d][2] > 0) s.record_area[na++] = int(d);
+    }
+    // Höhere Stufen ohne eigenen Satz behalten den letzten (Licht fern: Satz 15 auf allen drei Stufen).
+    for (int k = 1; k < 3; ++k) {
+        if (s.record_ranged[k] < 0) s.record_ranged[k] = s.record_ranged[k - 1];
+        if (s.record_area[k] < 0) s.record_area[k] = s.record_area[k - 1];
+    }
+}
+
+void add_spell_sounds(const std::vector<std::string>& sounds, const OrbFiles& orb, SpellInfo& s) {
+    for (const std::string& snd : sounds)
+        for (const char* prefix : orb.sound_prefixes)
+            if (prefix && snd.compare(0, std::string(prefix).size(), prefix) == 0) {
+                s.sounds.push_back("sound/" + snd + ".wav");
+                break;
+            }
+}
+
+}  // namespace
+
 void load_items(const GameData& data, GameDatabase& db) {
     std::map<std::string, std::string> texts;
     try {
@@ -137,114 +292,18 @@ void load_items(const GameData& data, GameDatabase& db) {
     } catch (const std::exception& e) {
         db.warnings.push_back(std::string("global.eng: ") + e.what());
     }
-    // Geschossmodelle (extra.sct, extra_templates: je 3 Wörter {Name, Zahl, 0} bis Name 0, belegt: 12 Einträge).
-    {
-        DataScript ex(data, "chars/extra.sct");
-        int32_t t = ex.global("extra_templates");
-        for (int i = 0; i < 64 && ex.is_address(t + i * 12); ++i) {
-            int32_t name = ex.word(t, i * 3);
-            if (!ex.is_address(name)) break;
-            db.extra_templates.push_back(ex.str(name));
-        }
-    }
-    // Schadenstabelle (damage.sct, damage_table_pp: Zeiger auf Sätze zu 12 Wörtern bis 0, belegt: 69 Sätze).
-    {
-        DataScript dm(data, "chars/damage.sct");
-        int32_t t = dm.global("damage_table_pp");
-        for (int i = 0; i < 256 && dm.is_address(t + i * 4); ++i) {
-            int32_t p = dm.word(t, i);
-            if (!dm.is_address(p)) break;
-            std::vector<int32_t> rec;
-            rec.reserve(12);
-            for (int k = 0; k < 12; ++k) rec.push_back(dm.word(p, k));
-            db.damage_table.push_back(rec);
-        }
-    }
+    load_extra_templates(data, db.extra_templates);
+    load_damage_table(data, db.damage_table);
     DataScript ds(data, "chars/items/weapons.sct");
     const int32_t table = ds.global("item_table");
     for (int id = 0; id < 512 && ds.is_address(table + id * 96); ++id) {
         if (ds.word(table, id * 24) == -1) break;
-        ItemInfo it;
-        it.id = id;
-        for (int k = 0; k < 24; ++k) it.raw[k] = ds.word(table, id * 24 + k);
-        it.category = int(int16_t(uint16_t(uint32_t(it.raw[0]) >> 16)));
-        it.sub_index = int(uint32_t(it.raw[0]) & 0xffff);
-        it.type = it.raw[1];
-        it.kind = kind_of(it.type);
-        it.flags = it.raw[2];
-        it.stack = it.raw[3];
-        it.element = uint32_t(it.raw[4]);
-        it.hands = it.raw[5];
-        it.hand_node = it.raw[6];
-        it.second_node = it.raw[7];
-        if (ds.is_address(it.raw[8])) it.model_name = ds.str(it.raw[8]);
-        if (ds.is_address(it.raw[9])) it.key = ds.str(it.raw[9]);
-        if (!it.key.empty() && texts.count(it.key)) it.text = texts[it.key];
-        if (ds.is_address(it.raw[11]))
-            for (int32_t n : ds.words_until(it.raw[11], -1, 16))
-                it.projectiles.push_back(n >= 0 && size_t(n) < db.extra_templates.size() ? db.extra_templates[size_t(n)]
-                                                                                         : "#" + std::to_string(n));
-        it.scale = it.raw[12];
-        it.icon_value = it.raw[13];
-        it.icon = icon_of(it.icon_value);
-        it.reach = it.raw[15];
-        if (ds.is_address(it.raw[18])) it.ground_anim = ds.str(it.raw[18]);
-        if (ds.is_address(it.raw[20])) {
-            if (it.kind == ItemKind::HandWeapon || it.kind == ItemKind::MagicWeapon) {
-                for (int k = 0; k < 4; ++k) it.damage[k] = ds.word(it.raw[20], k);
-                it.has_damage = true;
-            }
-        } else {
-            it.value_a = it.raw[20];
-        }
-        it.value_b = it.raw[21];
-        if (ds.is_address(it.raw[16])) {
-            const double fill = word_as_float(ds.word(it.raw[16], 0));
-            if (fill > 0) it.charge_per_tick = 1 / (6 * fill);
-            it.drain_per_tick = double(word_as_float(ds.word(it.raw[16], 1))) / 100;
-            it.charge_flags = ds.word(it.raw[16], 2);
-        }
-        if (it.kind == ItemKind::Potion || it.kind == ItemKind::Vial) it.potion_index = it.raw[23];
-        if (!it.model_name.empty()) {
-            const std::string n = lower(it.model_name);
-            std::string c1 = "chars/items/";
-            c1 += n;
-            c1 += ".chr";
-            std::string c2 = "chars/";
-            c2 += n;
-            c2 += "/";
-            c2 += n;
-            c2 += ".chr";
-            for (const std::string& c : {c1, c2})
-                if (file_exists(data.path(c))) {
-                    it.model = c;
-                    break;
-                }
-        }
+        ItemInfo it = read_item(ds, table, id, texts, db.extra_templates);
+        if (!it.model_name.empty()) it.model = item_model(data, it.model_name);
         db.items.push_back(it);
     }
 
-    // Zauber: die acht Kugeln sind die ersten acht Einträge (Art 6, belegt). Kugelbilder und Töne nach Dateinamen.
-    const struct {
-        const char* sprite;
-        const char* sound_prefixes[4];
-    } kOrbs[] = {
-        {"fireorb", {"fire", "firarea", "firebal", nullptr}}, {"iceorb", {"ice", "ib", "ic", "freeze"}},
-        {"lifeorb", {"life", "reslife", nullptr, nullptr}},   {"lningorb", {"lstr", "lbeam", "lcast", "thun"}},
-        {"earthorb", {"earth", nullptr, nullptr, nullptr}},   {"acidorb", {"acid", nullptr, nullptr, nullptr}},
-        {"timeorb", {"time", "slow", "fast", nullptr}},       {"lightorb", {"light", "lite", "lht", nullptr}},
-    };
-    std::vector<std::string> sounds;
-    {
-        const std::string base = lower(data.path("sound"));
-        for (const std::string& p : data.find("wav")) {
-            std::string l = lower(p);
-            if (l.compare(0, base.size(), base) != 0) continue;
-            size_t slash = l.find_last_of("\\/");
-            std::string f = l.substr(slash + 1);
-            if (l.substr(0, slash) == base) sounds.push_back(f.substr(0, f.size() - 4));
-        }
-    }
+    const std::vector<std::string> sounds = sound_names(data);
     const int32_t upgrade = ds.global("magic_upgrade_data");
     for (int k = 0; k < 3 && ds.is_address(upgrade); ++k)
         db.golem_levels[k] = {ds.word(upgrade, k * 4 + 1), ds.word(upgrade, k * 4 + 3)};
@@ -260,38 +319,11 @@ void load_items(const GameData& data, GameDatabase& db) {
         s.icon_frame = it.icon.sheet == "p_main" ? it.icon.frame : -1;
         s.orb_sprite = std::string("sprites/") + kOrbs[orb].sprite + ".spr";
         s.projectiles = it.projectiles;
-        if (ds.is_address(it.raw[20])) {
-            for (int k = 0; k < 3; ++k) {
-                s.cost_ranged[k] = ds.word(it.raw[20], k);
-                s.cost_area[k] = ds.word(it.raw[20], 3 + k);
-            }
-            int32_t lv = ds.word(it.raw[20], 6);
-            for (int k = 0; k < 3 && ds.is_address(lv); ++k) {
-                int32_t p = ds.word(lv, k);
-                if (ds.is_address(p))
-                    for (int j = 0; j < 3; ++j) s.level_params[k][j] = ds.word(p, j);
-            }
-        }
+        read_spell_costs(ds, it.raw[20], s);
         for (int k = 0; k < 3 && ds.is_address(upgrade); ++k)
             s.level_factor[k] = word_as_float(ds.word(upgrade, k * 4 + 2));
-        int nr = 0, na = 0;
-        for (size_t d = 0; d < db.damage_table.size() && d < 31; ++d) {
-            if (uint32_t(db.damage_table[d][10]) != s.element || s.element == 0) continue;
-            s.damage_entries.push_back(int(d));
-            if (d < 16 && nr < 3) s.record_ranged[nr++] = int(d);
-            if (d >= 16 && na < 3 && db.damage_table[d][2] > 0) s.record_area[na++] = int(d);
-        }
-        // Höhere Stufen ohne eigenen Satz behalten den letzten (Licht fern: Satz 15 auf allen drei Stufen).
-        for (int k = 1; k < 3; ++k) {
-            if (s.record_ranged[k] < 0) s.record_ranged[k] = s.record_ranged[k - 1];
-            if (s.record_area[k] < 0) s.record_area[k] = s.record_area[k - 1];
-        }
-        for (const std::string& snd : sounds)
-            for (const char* prefix : kOrbs[orb].sound_prefixes)
-                if (prefix && snd.compare(0, std::string(prefix).size(), prefix) == 0) {
-                    s.sounds.push_back("sound/" + snd + ".wav");
-                    break;
-                }
+        pick_damage_records(db.damage_table, s);
+        add_spell_sounds(sounds, kOrbs[orb], s);
         db.spells.push_back(s);
     }
 }
