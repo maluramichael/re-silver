@@ -2,11 +2,11 @@
 
 #include <algorithm>
 
-#include "audio/pcm_feed.h"
+#include "audio/sound_category.h"
 
 namespace silver {
 
-VideoAudio::VideoAudio(Mixer& mixer, double latency_seconds, int track, float volume)
+VideoAudio::VideoAudio(re::Mixer& mixer, double latency_seconds, int track, float volume)
     : mixer_(mixer), latency_(latency_seconds), track_(track), volume_(volume) {}
 
 VideoAudio::~VideoAudio() {
@@ -21,9 +21,9 @@ void VideoAudio::push(const PcmBlock& b) {
         return;
     }
     if (!feed_) {
-        feed_ = std::make_shared<PcmFeed>(b.sample_rate, uint16_t(b.channels));
+        feed_ = std::make_shared<re::PcmFeed>(b.sample_rate, uint16_t(b.channels));
         feed_->push(b.samples, b.frames);  // erst füllen, dann starten: kein Aussetzer am Anfang
-        SoundParams p;
+        re::SoundParams p;
         p.category = SoundCategory::Film;
         p.volume = volume_;
         handle_ = mixer_.play(feed_, p);

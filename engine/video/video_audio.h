@@ -2,13 +2,14 @@
 #include <cstdint>
 #include <memory>
 
-#include "audio/mixer.h"
+#include "re/mixer.h"
+#include "re/pcm_feed.h"
 #include "video/pcm.h"
 
 namespace silver {
 
 // Brücke vom Filmton zum Mischer und Filmuhr. Die Dekoder liefern PCM-Blöcke (video/pcm.h: Smacker über
-// set_audio_callback, AVI über AviAudioDecoder::next); die Brücke kopiert sie in eine PcmFeed (audio/pcm_feed.h),
+// set_audio_callback, AVI über AviAudioDecoder::next); die Brücke kopiert sie in eine re::PcmFeed (re/pcm_feed.h),
 // die als eine Stimme der Kategorie Film im Mischer läuft. Die Filmuhr folgt dem Ton: gespielt ist, was der
 // Mischer schon verarbeitet hat, abzüglich des Vorlaufs des Ausgabepuffers. Ohne Ton (kein Block gekommen) oder
 // nach dem Tonende läuft sie mit der Wanduhr weiter, ohne zu springen. Kennt kein Gerät: Tests mischen mit einem
@@ -16,7 +17,7 @@ namespace silver {
 class VideoAudio {
 public:
     // track: nur diese Tonspur (Smacker 0 bis 6, AVI Nummer des Tonstroms); -1 nimmt die Spur des ersten Blocks.
-    explicit VideoAudio(Mixer& mixer, double latency_seconds = 0.0, int track = -1, float volume = 1.0f);
+    explicit VideoAudio(re::Mixer& mixer, double latency_seconds = 0.0, int track = -1, float volume = 1.0f);
     ~VideoAudio();  // beendet die Stimme
     VideoAudio(const VideoAudio&) = delete;
     VideoAudio& operator=(const VideoAudio&) = delete;
@@ -39,15 +40,15 @@ public:
     bool has_audio() const { return feed_ != nullptr; }
     uint32_t underruns() const;
     uint32_t dropped_blocks() const { return dropped_; }
-    SoundHandle handle() const { return handle_; }
+    re::SoundHandle handle() const { return handle_; }
 
 private:
-    Mixer& mixer_;
+    re::Mixer& mixer_;
     double latency_;
     int track_;
     float volume_;
-    std::shared_ptr<PcmFeed> feed_;
-    SoundHandle handle_ = 0;
+    std::shared_ptr<re::PcmFeed> feed_;
+    re::SoundHandle handle_ = 0;
     bool finished_ = false;
     bool ended_ = false;   // Stimme vorbei, Endlage übernommen
     double offset_ = 0.0;  // Filmzeit minus Wanduhr beim letzten Ablesen des Tons

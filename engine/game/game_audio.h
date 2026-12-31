@@ -39,13 +39,13 @@ public:
     void play_named(const std::string& name, bool has_pos, const Vec3& pos) override;
 
 private:
-    void start(int32_t handle, const std::string& path, const SoundParams& p);
+    void start(int32_t handle, const std::string& path, const re::SoundParams& p);
     void start_entry(int32_t handle, int32_t set, int32_t number, bool loop);
 
     SoundOutput& out_;
     const GameData& data_;
     SoundTable table_;
-    std::map<int32_t, SoundHandle> handles_;  // Kennung der Logik -> Stimme
+    std::map<int32_t, re::SoundHandle> handles_;  // Kennung der Logik -> Stimme
     struct Loop {
         int32_t set = 0, number = 0;
     };

@@ -6,7 +6,7 @@ Stand 02.12.2026, GOG-Fassung 1.23 deutsch (Build 22789). Code: `engine/audio/`,
 
 ## Herkunft
 
-- Aufbau von WAV-Leser (heute `re/wave.h` in anvil), `mixer`, `audio_device`, Sperre und COM-Zeiger aus der Gruntz-Engine desselben Autors (`re-gruntz/engine/audio/`, nur gelesen, dort nichts geändert), angepasst: lose WAV-Dateien statt Archiv, IMA-ADPCM, Streaming langer Dateien, Kategorien mit eigener Lautstärke, Musik aus zwei Teilen, Mischrate 44100 Hz.
+- Aufbau von WAV-Leser und Mischer (heute `re/wave.h` und `re/mixer.h` in anvil), `audio_device`, Sperre und COM-Zeiger aus der Gruntz-Engine desselben Autors (`re-gruntz/engine/audio/`, nur gelesen, dort nichts geändert), angepasst: lose WAV-Dateien statt Archiv, IMA-ADPCM, Streaming langer Dateien, Kategorien mit eigener Lautstärke, Musik aus zwei Teilen, Mischrate 44100 Hz.
 - RIFF/WAVE nach der öffentlichen Microsoft-Beschreibung (Multimedia Programming Interface and Data Specifications 1.0, 1991), IMA-ADPCM nach der IMA-Empfehlung von 1992 (Schritt- und Indextabellen) mit dem Blockaufbau von Microsoft (Kennung 0x11).
 - Namen der Skriptfunktionen 162, 189, 200 und die Aufteilung von `sfxdefs.sct` in Tonsätze aus silver-reversing-sct (`docs/catalog/sound.md`, `functions.md`, `out/sfxdefs.tsct`; ohne Lizenz, nur gelesen, nichts übernommen). Die Tabelle selbst liest die Engine aus der Spieldatei.
 - Gegenprobe für den IMA-Dekoder: CPython 3.12 `audioop.adpcm2lin` (fremde Umsetzung derselben IMA-Rechnung, einmalig mit `uv run --no-project --python 3.12 python -I` über ein Skript im Scratchpad gerechnet, Prüfsummen stehen im Test).
@@ -52,14 +52,15 @@ Belegt:
 | Datei | Inhalt |
 |---|---|
 | `re/wave.h` (anvil) | `WaveInfo`, `WaveDecoder`, `decode_ima_block`, `decode_wave`, `encode_wav` (Prüfdateien) |
-| `mixer.h/.cpp` | `Mixer`: bis 48 Stimmen, 44100 Hz 16 Bit Stereo, Lautstärke, lineares Panorama, Schleife, lineare Umrechnung der Abtastrate, Kategorien `Effects`, `Speech`, `Music` mit eigener Lautstärke, Gesamtlautstärke, Begrenzung mit Zähler. Kurze Töne als `SoundClip`, lange als `WaveStream` (Fenster von 4.096 Abtastpunkten, beim Mischen dekodiert). Vorspann plus Schleife unter einer Kennung. Kennt kein Gerät, fadensicher |
+| `re/mixer.h` (anvil) | `re::Mixer`: 16 Bit Stereo, Lautstärke, lineares Panorama, Schleife, lineare Umrechnung der Abtastrate, Kategorien als Zahl mit eigener Lautstärke, Gesamtlautstärke, Begrenzung mit Zähler. Kurze Töne als `SoundClip`, lange als `re::WaveStream` (beim Mischen dekodiert). Vorspann plus Schleife unter einer Kennung. Kennt kein Gerät, fadensicher |
+| `sound_category.h` | Kategorien `Effects`, `Speech`, `Music`, `Film` und `mixer_config()`: 44100 Hz, bis 48 Stimmen, nur Effekte weichen, angehalten werden Effekte und Sprache |
 | `audio_device.h/.cpp` | `AudioDevice`: Ausgabe über `re::AudioOutput` aus anvil (Windows: DirectSound 8, Ringpuffer 500 ms, eigener Faden füllt alle 10 ms rund 120 ms voraus; sonst SDL2). Effekte unter 256 KB (unter `sound/` alle bis auf 54 Dateien) werden einmal dekodiert und zwischengespeichert, Sprache, Musik und größere Dateien aus der eingeblendeten Datei gestreamt (`MappedFile`). Ohne Soundkarte still weiter (Faden mischt im Takt der Uhr in einen Wegwerfpuffer) |
 | `sound_table.h/.cpp` | Tontabelle aus `sound/sfxdefs.sct`, Pfade für Töne, Musik, Sprache |
 | `re/lock.h`, `re/com_ptr.h` (anvil) | `re::Lock`/`re::LockGuard` (XP-tauglich), besitzender `re::ComPtr` |
 
 44100 Hz als Mischrate, weil 2.185 der 3.231 Dateien so vorliegen, darunter alle Musik und 2.108 der 2.199 Raum-WAV (die übrigen 91: IMA mono 22050 Hz; einmalig mit Python gezählt). Wie das Original mischt (Panorama, Lautstärkekurve, Zahl der Stimmen), ist nicht untersucht.
 
-Belegt im Test (`audio_mixer`, `audio_stream_vs_clip`): Summe zweier Töne exakt, mono und stereo; Begrenzung zählt jeden gekappten Wert; Schleife nahtlos; ausgespielte Töne verschwinden; Panorama und Lautstärke; Kategorien und Gesamtlautstärke; 22050 Hz doppelt so lang mit linearen Zwischenwerten; Höchstzahl der Stimmen; Vorspann dann Schleife über die Grenze zweier Mischaufrufe. Dieselbe Datei als Stream und als ganz dekodierter Ton gemischt ergibt bitgleich dieselbe Ausgabe (fünf Dateien, mit Umrechnung 11025 und 22050 Hz, Stereo, Schleife über mehrere Durchläufe, gemischt in unregelmäßigen Stücken wie im Gerätefaden). `sound/verdante.wav` streamt 5 s aus der eingeblendeten Datei.
+Belegt in anvil (`tests/test_mixer.cpp`): Summe, Begrenzung, Schleife, Panorama, Umrechnung der Abtastrate, Vorspann dann Schleife. Belegt hier (`audio_mixer`, `audio_stream_vs_clip`): Anhalten lässt nur Musik und Film laufen; derselbe Ton mit Kategorielautstärke 100 und 50 hat Spitzen von 20000 und 10000; bei 48 Stimmen weicht der älteste Effekt ohne Schleife. Dieselbe Datei als Stream und als ganz dekodierter Ton gemischt ergibt bitgleich dieselbe Ausgabe (fünf Dateien, mit Umrechnung 11025 und 22050 Hz, Stereo, Schleife über mehrere Durchläufe, gemischt in unregelmäßigen Stücken wie im Gerätefaden). `sound/verdante.wav` streamt 5 s aus der eingeblendeten Datei.
 
 Gerätepfad auf dem Entwicklungsrechner (Windows 11) kurz geprüft: `silver.exe -music rainpt1 -sound sound/hoot.wav -quit 3` öffnet DirectSound mit 44100 Hz und schreibt 3,0 s ohne Aussetzer (Log `Ton: 3.0 s ausgegeben, 0 Aussetzer, 0 begrenzte Werte`), Rückgabe 0. Fehlende Dateien (`-music havenpt1`, `-sound sound/nichtda.wav`) erscheinen einmal im Log, das Programm läuft weiter. Angehört wurde nichts. `dumpbin /imports silver.exe` zeigt zusätzlich nur `DSOUND.dll`, auf XP SP3 vorhanden; winmm wird nicht gebraucht.
 
@@ -84,7 +85,7 @@ Offen: Wort 4 und Wort 5; Bild -2 und die Steuergruppen mit Bild -5 (Werte 50/10
 
 Funktion 200 (`play_bgm`) nennt einen Namen, die Datei ist `sound/<name>.wav` (`music_file`). In allen Skripten 184 Aufrufe mit 27 Namen. 26 finden ihre Datei; `havenpt1` (in `h_torain`) nicht, gemeint ist vermutet `havnbpt1` (Schreibfehler im Original; was das Original dann spielt, ist offen).
 
-Zehn der Namen enden auf 1 und haben einen zweiten Teil mit 2: `fugeapt1` (20 s, dann `fugeapt2` 59 s), `fugebpt1` (16/42), `gnbatpt1` (13/96), `gnocvp1` (43/102), `gudevlp1` (13/98), `havnbpt1` (15/258), `ievlbat1` (6/84), `interpt1` (21/64), `rainpt1` (48/278), `wpalpt1` (8/258). Die Skripte nennen nie den zweiten Teil. Der zweite Teil ist lang, der erste kurz. Unter den genannten Stücken und ihren zweiten Teilen tragen nur `rainpt2`, `wpalpt2`, `gudevlp2`, `sewerpt1` und `deadpt1` eine `smpl`-Schleife, kein erster Teil eines Paars. Daraus vermutet: das Spiel spielt den ersten Teil einmal und dann den zweiten in Schleife. `AudioDevice::play_music` macht es so (`music_loop_file`, `Mixer::play(intro, then, params)`), ohne Gegenprobe am Original.
+Zehn der Namen enden auf 1 und haben einen zweiten Teil mit 2: `fugeapt1` (20 s, dann `fugeapt2` 59 s), `fugebpt1` (16/42), `gnbatpt1` (13/96), `gnocvp1` (43/102), `gudevlp1` (13/98), `havnbpt1` (15/258), `ievlbat1` (6/84), `interpt1` (21/64), `rainpt1` (48/278), `wpalpt1` (8/258). Die Skripte nennen nie den zweiten Teil. Der zweite Teil ist lang, der erste kurz. Unter den genannten Stücken und ihren zweiten Teilen tragen nur `rainpt2`, `wpalpt2`, `gudevlp2`, `sewerpt1` und `deadpt1` eine `smpl`-Schleife, kein erster Teil eines Paars. Daraus vermutet: das Spiel spielt den ersten Teil einmal und dann den zweiten in Schleife. `AudioDevice::play_music` macht es so (`music_loop_file`, `re::Mixer::play(intro, then, params)`), ohne Gegenprobe am Original.
 
 Übrige Musik: `chains` 240 s, `metalon` 300 s, `verdante` 237 s, `gno` 88 s, `sewerpt1` 64 s, `deadpt1`/`deadin1` je 139 s, `dvdsadp1` 61 s, `icetomb` 35 s, `grandad` 27 s, `mushpt1` 13 s, `boatgon` 16 s, kurze Einwürfe `sting2`, `sting3`, `dsting`, `dfight` (4 bis 22 s). Ob Einwürfe in Schleife laufen oder danach die vorige Musik zurückkehrt, ist offen; `play_music` spielt jeden Namen in Schleife. Von keinem Skript genannt: `apocpt1`, `apocpt2`, `outropt1`, `outropt2`, `credits` (309 s). `credits` spielt die Exe im Abspann-Bildschirm einmal (belegt, `docs/module-ablauf.md`); die übrigen sind vermutet Sache der Exe.
 
@@ -96,7 +97,7 @@ Einmalig mit Python gezählt, nicht im Test: 168 WAV in Raumordnern gehören zu 
 
 ## Filmton (Nachtrag 02.12.2026)
 
-`pcm_feed.h/.cpp`: `PcmFeed`, eine Tonquelle, in die ein anderer Faden laufend PCM nachschiebt (Filmton aus `engine/video`). `Mixer::play(std::shared_ptr<PcmFeed>, params)` spielt sie wie einen Stream mit Umrechnung der Abtastrate; leer, aber offen heißt stumm stehen bleiben (Aussetzer gezählt), geschlossen und leer heißt Ende. Der Mischer meldet die gespielte Lage zurück (`frames_played`). Neue Kategorie `SoundCategory::Film` (Kennung 3, `kSoundCategories` jetzt 4) mit eigener Lautstärke. `AudioDevice::latency_seconds()` nennt den Vorlauf des Ringpuffers (120 ms mit DirectSound, 0 still) für die Filmuhr. Benutzt von `engine/video/video_audio.h`, Belege in `docs/module-video.md` (Abschnitt "Filmton und Uhr", Test `video_audio_bridge`).
+`re/pcm_feed.h` (anvil): `re::PcmFeed`, eine Tonquelle, in die ein anderer Faden laufend PCM nachschiebt (Filmton aus `engine/video`). `re::Mixer::play` spielt sie wie einen Stream mit Umrechnung der Abtastrate; leer, aber offen heißt stumm stehen bleiben (Aussetzer gezählt), geschlossen und leer heißt Ende. Der Mischer meldet die gespielte Lage zurück (`frames_played`). Kategorie `SoundCategory::Film` (Kennung 3) mit eigener Lautstärke. `AudioDevice::latency_seconds()` nennt den Vorlauf des Ringpuffers (120 ms mit DirectSound, 0 still) für die Filmuhr. Benutzt von `engine/video/video_audio.h`, Belege in `docs/module-video.md` (Abschnitt "Filmton und Uhr", Test `video_audio_bridge`).
 
 ## Schnittstelle für andere Bausteine
 
@@ -111,11 +112,11 @@ const SoundTable sfx = load_sound_table(data);         // einmal beim Start, sou
 // Raumskript: load_sound_set(s) braucht nichts zu laden; play_loaded_sound(n, mode, s, pos):
 if (const SoundEntry* e = sfx.entry(s, n)) {
     const SoundVariant& v = e->variants[e->random ? rand() % e->variants.size() : 0];
-    SoundParams p; p.loop = mode == -1; p.pan = /* aus pos und Kamera */ 0.0f;
-    SoundHandle h = audio.play(sound_file(v.name), p);  // Rückgabe für stop_playing_sound (293), set_sound_volume (284)
+    re::SoundParams p; p.loop = mode == -1; p.pan = /* aus pos und Kamera */ 0.0f;
+    re::SoundHandle h = audio.play(sound_file(v.name), p);  // Rückgabe für stop_playing_sound (293), set_sound_volume (284)
 }
 audio.play_music("RAINPT1");                           // play_bgm (200): Vorspann, dann rainpt2 in Schleife
-SoundParams speech; speech.category = SoundCategory::Speech;
+re::SoundParams speech; speech.category = SoundCategory::Speech;
 audio.play(speech_file("gno/entrance", reply.name), speech);   // Dialogzeile
 audio.set_category_volume(SoundCategory::Music, 0.7f);  // Optionen
 audio.stop(h); audio.playing(h); audio.set_volume(h, 0.5f); audio.set_pan(h, -0.3f); audio.stop_all();
@@ -124,7 +125,7 @@ audio.stop(h); audio.playing(h); audio.set_volume(h, 0.5f); audio.set_pan(h, -0.
 - `play` gibt 0 zurück, wenn die Datei fehlt oder unlesbar ist (einmal je Pfad ins Log). Kennungen werden nicht wiederverwendet, ein ausgespielter Ton meldet `playing() == false`.
 - Ein `update()` im Spielfaden ist nicht nötig, alle Aufrufe sind fadensicher.
 - Sind 48 Stimmen aktiv, verdrängt ein neuer Ton den ältesten Effekt ohne Schleife; Sprache und Musik werden nie verdrängt.
-- `Mixer` lässt sich ohne Gerät benutzen (`render` in einen Puffer), `WaveDecoder` ohne Mischer.
+- `re::Mixer` lässt sich ohne Gerät benutzen (`render` in einen Puffer), `re::WaveDecoder` ohne Mischer.
 - Bewegungsgeräusche der Figuren (Satz 0, Bildnummern, Ersetzungslisten) braucht die Figurenanimation: beim Bildwechsel die Gruppen des Eintrags mit passendem Bild spielen (vermutet, siehe oben).
 
 ## Integration

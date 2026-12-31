@@ -26,23 +26,23 @@ namespace {
 
 struct FakeOutput : SoundOutput {
     struct Voice {
-        SoundHandle handle = 0;
+        re::SoundHandle handle = 0;
         std::string path;
-        SoundCategory category = SoundCategory::Effects;
+        int category = SoundCategory::Effects;
         bool loop = false;
         double position = 0;  // Sekunden gespielt
     };
     std::vector<Voice> voices;
-    SoundHandle next = 1, music = 0;
+    re::SoundHandle next = 1, music = 0;
     bool hold = false;
 
-    SoundHandle play(const std::string& path, const SoundParams& p = {}) override {
+    re::SoundHandle play(const std::string& path, const re::SoundParams& p = {}) override {
         voices.push_back({next, path, p.category, p.loop, 0});
         return next++;
     }
-    SoundHandle play_music(const std::string& name, float, bool) override {
+    re::SoundHandle play_music(const std::string& name, float, bool) override {
         stop_music();
-        SoundParams p;
+        re::SoundParams p;
         p.category = SoundCategory::Music;
         p.loop = true;
         return music = play("music:" + name, p);
@@ -51,11 +51,11 @@ struct FakeOutput : SoundOutput {
         if (music) stop(music);
         music = 0;
     }
-    void stop(SoundHandle h) override {
+    void stop(re::SoundHandle h) override {
         voices.erase(std::remove_if(voices.begin(), voices.end(), [h](const Voice& v) { return v.handle == h; }),
                      voices.end());
     }
-    void set_volume(SoundHandle, float) override {}
+    void set_volume(re::SoundHandle, float) override {}
     void stop_all() override { voices.clear(), music = 0; }
     void set_hold(bool h) override { hold = h; }
 
@@ -63,9 +63,9 @@ struct FakeOutput : SoundOutput {
         for (Voice& v : voices)
             if (!hold || v.category == SoundCategory::Music) v.position += seconds;
     }
-    const Voice* find(SoundCategory c) const {
+    const Voice* find(int category) const {
         for (const Voice& v : voices)
-            if (v.category == c) return &v;
+            if (v.category == category) return &v;
         return nullptr;
     }
     // Namen der Musik und der Schleifen (der dauerhafte Ton eines Raums), sortiert.
@@ -173,7 +173,7 @@ SILVER_TEST_DATA(timeline_speech_follows_ticks) {
           "die Musik läuft im Menü weiter");
 
     // Zeile überspringen: die alte Stimme endet, die nächste beginnt mit ihrer Zeile.
-    const SoundHandle old = out.find(SoundCategory::Speech)->handle;
+    const re::SoundHandle old = out.find(SoundCategory::Speech)->handle;
     const uint32_t serial = s.dialog().serial();
     s.submit(Command::simple(Command::Kind::DialogNext));
     step(s, out);
@@ -212,7 +212,7 @@ SILVER_TEST_DATA(timeline_load_and_room_change) {
     check(!out.find(SoundCategory::Speech) && out.max_position() == 0, "keine alte Sprache, alles beginnt jetzt");
 
     for (int i = 0; i < 90; ++i) step(s, out);
-    std::vector<SoundHandle> old;
+    std::vector<re::SoundHandle> old;
     for (const FakeOutput::Voice& v : out.voices)
         if (v.category != SoundCategory::Music) old.push_back(v.handle);
     s.debug_goto("verdante/davhouse");

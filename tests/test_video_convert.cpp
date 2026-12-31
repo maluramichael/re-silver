@@ -13,7 +13,7 @@
 #include "platform/os.h"
 
 #include "assets/game_data.h"
-#include "audio/mixer.h"
+#include "audio/sound_category.h"
 #include "check.h"
 #include "core/file.h"
 #include "video/avi.h"
@@ -550,7 +550,7 @@ SILVER_TEST(video_theora_clip) {
 }
 
 SILVER_TEST(video_audio_bridge) {
-    Mixer m(44100);
+    re::Mixer m(mixer_config());
     {
         VideoAudio silent(m, 0.0);
         check(silent.clock(0.25) == 0.25 && silent.clock(0.5) == 0.5 && !silent.has_audio(),
@@ -599,7 +599,7 @@ SILVER_TEST(video_audio_bridge) {
     check(va.clock(0.0) >= va.clock(-1.0) && va.clock(0.0) >= at_end, "Brücke: Uhr steigt nie ab");
 
     // Umrechnung 22050 Hz mono: doppelt so lang, Kategorie Film mit eigener Lautstärke; Vorlauf zieht ab.
-    Mixer m2(44100);
+    re::Mixer m2(mixer_config());
     m2.set_category_volume(SoundCategory::Film, 0.5f);
     VideoAudio v2(m2, 0.05);
     std::vector<int16_t> mono(2205, 1000);
@@ -615,7 +615,7 @@ SILVER_TEST(video_audio_bridge) {
         if (o2[i * 2]) ++nonzero, half = half && o2[i * 2] == 500 && o2[i * 2 + 1] == 500;
     check(nonzero >= 4408 && nonzero <= 4410 && half && m2.voice_count() == 0,
           "Brücke: 0,1 s mit 22050 Hz ergeben " + std::to_string(nonzero) + " Ausgabepunkte, Lautstärke Film 0,5");
-    Mixer m3(44100);
+    re::Mixer m3(mixer_config());
     VideoAudio v3(m3, 0.05);
     v3.push(c);
     m3.render(o2.data(), 4410);  // 2205 Eingabepunkte = 0,1 s

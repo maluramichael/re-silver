@@ -9,7 +9,7 @@
 #include <memory>
 #include <string>
 
-#include "audio/mixer.h"
+#include "audio/sound_category.h"
 #include "audio/sound_output.h"
 #include "re/audio_output.h"
 #include "re/lock.h"
@@ -29,8 +29,7 @@ public:
     static constexpr size_t kStreamBytes = 256 * 1024;
 
     // Never throws for missing hardware. Plays on while the game is not in front.
-    explicit AudioDevice(const GameData& data, uint32_t rate = Mixer::kDefaultRate,
-                         AudioTarget target = AudioTarget::Device);
+    explicit AudioDevice(const GameData& data, AudioTarget target = AudioTarget::Device);
     ~AudioDevice();
     AudioDevice(const AudioDevice&) = delete;
     AudioDevice& operator=(const AudioDevice&) = delete;
@@ -41,26 +40,26 @@ public:
     // Spielt eine WAV, Pfad relativ zu <spiel>/silver: "sound/hoot.wav", "levels/gno/entrance/proobv7.wav"
     // (Groß/klein egal). Kurze Effekte werden einmal dekodiert und zwischengespeichert, Musik, Sprache und
     // große Dateien gestreamt. Fehlt die Datei oder ist sie unlesbar: Meldung ins Log (einmal je Pfad), Rückgabe 0.
-    SoundHandle play(const std::string& rel_path, const SoundParams& params = {}) override;
+    re::SoundHandle play(const std::string& rel_path, const re::SoundParams& params = {}) override;
     // Musik: beendet die laufende Musik und spielt sound/<name>.wav in Schleife (Name wie in play_bgm der
     // Skripte, z. B. "VERDANTE", "rainpt1"; mit oder ohne .wav). Gibt es zu "...1" ein "...2", läuft der erste
     // Teil einmal und der zweite in Schleife (music_loop_file, vermutet). Leerer Name: nur beenden.
-    SoundHandle play_music(const std::string& name, float volume = 1.0f, bool loop = true) override;
+    re::SoundHandle play_music(const std::string& name, float volume = 1.0f, bool loop = true) override;
     void stop_music() override;
-    SoundHandle music() const { return music_; }
+    re::SoundHandle music() const { return music_; }
 
-    void stop(SoundHandle h) override { mixer_.stop(h); }
+    void stop(re::SoundHandle h) override { mixer_.stop(h); }
     void stop_all() override { mixer_.stop_all(); }
     void set_hold(bool hold) override { mixer_.set_hold(hold); }
-    bool playing(SoundHandle h) { return mixer_.playing(h); }
-    void set_volume(SoundHandle h, float volume) override { mixer_.set_volume(h, volume); }
-    void set_pan(SoundHandle h, float pan) { mixer_.set_pan(h, pan); }
+    bool playing(re::SoundHandle h) { return mixer_.playing(h); }
+    void set_volume(re::SoundHandle h, float volume) override { mixer_.set_volume(h, volume); }
+    void set_pan(re::SoundHandle h, float pan) { mixer_.set_pan(h, pan); }
     void set_master_volume(float v) { mixer_.set_master_volume(v); }
-    void set_category_volume(SoundCategory c, float v) { mixer_.set_category_volume(c, v); }
+    void set_category_volume(int category, float v) { mixer_.set_category_volume(category, v); }
 
     // Dekodierte WAV aus dem Zwischenspeicher (einmal je Pfad), nullptr wenn sie fehlt.
     std::shared_ptr<const re::SoundClip> clip(const std::string& rel_path);
-    Mixer& mixer() { return mixer_; }
+    re::Mixer& mixer() { return mixer_; }
 
     // Wie weit das Gemischte dem Hörbaren ungefähr voraus ist (Vorlauf des Ringpuffers), 0 ohne Ausgabe. Für die
     // Filmuhr (engine/video/video_audio.h): gespielt ist, was der Mischer verarbeitet hat, minus diesen Vorlauf.
@@ -70,11 +69,11 @@ private:
     void report_once(const std::string& key, const char* what);
 
     const GameData& data_;
-    Mixer mixer_;
+    re::Mixer mixer_;
     re::Lock cache_lock_;
     std::map<std::string, std::shared_ptr<const re::SoundClip>> cache_;  // nullptr = fehlt (schon gemeldet)
     std::map<std::string, bool> reported_;
-    SoundHandle music_ = 0;
+    re::SoundHandle music_ = 0;
     std::unique_ptr<re::AudioOutput> out_;  // last member: it goes first, its thread calls the mixer
 };
 

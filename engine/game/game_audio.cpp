@@ -34,9 +34,9 @@ void GameAudio::set_running(bool running) {
     out_.set_hold(!running);
 }
 
-void GameAudio::start(int32_t handle, const std::string& path, const SoundParams& p) {
+void GameAudio::start(int32_t handle, const std::string& path, const re::SoundParams& p) {
     if (muted_) return;
-    const SoundHandle h = out_.play(path, p);
+    const re::SoundHandle h = out_.play(path, p);
     if (h) handles_[handle] = h;
 }
 
@@ -46,7 +46,7 @@ void GameAudio::start_entry(int32_t handle, int32_t set, int32_t number, bool lo
     // Zufall nur für den Klang, die Logik sieht ihn nicht.
     const SoundVariant& v = e->variants[e->random ? size_t(std::rand()) % e->variants.size() : 0];
     if (v.name.empty()) return;
-    SoundParams p;
+    re::SoundParams p;
     p.loop = loop;
     // Wort 3 als Lautstärke (vermutet), 100 = voll.
     p.volume = std::max(0.1f, std::min(1.0f, float(v.volume) / 100.0f));
@@ -54,7 +54,7 @@ void GameAudio::start_entry(int32_t handle, int32_t set, int32_t number, bool lo
 }
 
 void GameAudio::play_file(int32_t handle, const std::string& name, bool, const Vec3&) {
-    start(handle, sound_file(name), SoundParams());
+    start(handle, sound_file(name), re::SoundParams());
 }
 
 void GameAudio::play_sound(int32_t handle, int32_t set, int32_t number, bool loop, bool, const Vec3&) {
@@ -83,7 +83,7 @@ void GameAudio::play_music(const std::string& name) {
 }
 
 void GameAudio::play_speech(int32_t handle, const std::string& path) {
-    SoundParams p;
+    re::SoundParams p;
     p.category = SoundCategory::Speech;
     start(handle, path, p);
 }
@@ -96,7 +96,7 @@ void GameAudio::stop_room_sounds() {
 
 void GameAudio::play_named(const std::string& name, bool, const Vec3&) {
     if (muted_ || !file_exists(data_.path(sound_file(name)))) return;
-    SoundParams p;
+    re::SoundParams p;
     p.volume = 0.8f;
     out_.play(sound_file(name), p);
 }

@@ -22,9 +22,13 @@ std::string cache_key(std::string p) {
     return p;
 }
 
+std::shared_ptr<re::PcmSource> open_stream(const std::string& path) {
+    return std::make_shared<re::WaveStream>(std::make_shared<const re::MappedFile>(path));
+}
+
 }  // namespace
 
-AudioDevice::AudioDevice(const GameData& data, uint32_t rate, AudioTarget target) : data_(data), mixer_(rate) {
+AudioDevice::AudioDevice(const GameData& data, AudioTarget target) : data_(data), mixer_(mixer_config()) {
     if (target == AudioTarget::Offline) return;
     re::AudioOutputOptions options;
     options.background_env = "SILVER_BACKGROUND";
@@ -48,7 +52,7 @@ void AudioDevice::report_once(const std::string& key, const char* what) {
     log_line("Ton: %s: %s", key.c_str(), what);
 }
 
-SoundHandle AudioDevice::play(const std::string& rel_path, const SoundParams& params) {
+re::SoundHandle AudioDevice::play(const std::string& rel_path, const re::SoundParams& params) {
     const std::string key = cache_key(rel_path);
     const std::string full = data_.path(key);
     try {
@@ -57,10 +61,7 @@ SoundHandle AudioDevice::play(const std::string& rel_path, const SoundParams& pa
             if (!file_exists(full)) throw std::runtime_error("Datei fehlt");
             stream = re::file_size(re::native_path(full)) >= kStreamBytes;
         }
-        if (stream) {
-            std::unique_ptr<WaveStream> s(new WaveStream(std::make_shared<const MappedFile>(full)));
-            return mixer_.play(std::move(s), params);
-        }
+        if (stream) return mixer_.play(open_stream(full), params);
     } catch (const std::exception& e) {
         report_once(key, e.what());
         return 0;
@@ -68,10 +69,10 @@ SoundHandle AudioDevice::play(const std::string& rel_path, const SoundParams& pa
     return mixer_.play(clip(key), params);
 }
 
-SoundHandle AudioDevice::play_music(const std::string& name, float volume, bool loop) {
+re::SoundHandle AudioDevice::play_music(const std::string& name, float volume, bool loop) {
     stop_music();
     if (name.empty()) return 0;
-    SoundParams p;
+    re::SoundParams p;
     p.category = SoundCategory::Music;
     p.volume = volume;
     p.loop = loop;
@@ -79,10 +80,7 @@ SoundHandle AudioDevice::play_music(const std::string& name, float volume, bool 
     const std::string second = music_loop_file(name);
     if (!second.empty() && file_exists(data_.path(second))) {
         try {
-            std::unique_ptr<WaveStream> a(
-                new WaveStream(std::make_shared<const MappedFile>(data_.path(music_file(name)))));
-            std::unique_ptr<WaveStream> b(new WaveStream(std::make_shared<const MappedFile>(data_.path(second))));
-            music_ = mixer_.play(std::move(a), std::move(b), p);
+            music_ = mixer_.play(open_stream(data_.path(music_file(name))), open_stream(data_.path(second)), p);
             return music_;
         } catch (const std::exception& e) {
             report_once(cache_key(music_file(name)), e.what());

@@ -30,7 +30,7 @@ Die Schleife zählt Logiktakte in `re::Timeline` (30 Hz, höchstens 10 Takte nac
 Befund am Code vor dem Umbau (06.12.2026): Filme liefen nach der Uhr (`-game` auch mit `-input`), HUD-Animationen im freien Spiel nach der Uhr, Sprache und Geräusche spielten im Menü weiter, während die Logik stand, und das Raumarchiv der Darstellung hing davon ab, wie oft gezeichnet wurde.
 
 - **Sprünge** laufen über eine Stelle (`Timeline::jump`): neues Spiel, Laden, Raumwechsel (auch durch `goto`), Ende oder Überspringen eines Films. Angesammelte Zeit verfällt.
-- **Ton** (`game/game_audio.h`): er wird von der Logik angestoßen und hat keine eigene Uhr. Steht die Logik (Spielmenü, Weltkarte), halten Effekte und Sprache an (`Mixer::set_hold`), die Musik läuft weiter (eigene Wahl). Ab `-speed 2` ist er stumm.
+- **Ton** (`game/game_audio.h`): er wird von der Logik angestoßen und hat keine eigene Uhr. Steht die Logik (Spielmenü, Weltkarte), halten Effekte und Sprache an (`re::Mixer::set_hold`), die Musik läuft weiter (eigene Wahl). Ab `-speed 2` ist er stumm.
 - **Darstellung:** `GameView::update` bringt Raumarchiv und Raumanimationen nach jedem Takt auf Stand, auch wenn nicht gezeichnet wird.
 - **Filme** enden nach Bildzahl durch Bildrate (`VideoView::duration`), dekodiert wird erst beim Zeichnen. Der Filmton läuft seit dem 22.12.2026 auch im Spielablauf über das Tongerät des Spiels (`app/game_shell.cpp`, Test `video_game_flow_sound`); vorher rief nur der Betrachter `-video` `start_audio`, Filme im Spiel waren stumm (Karte 5575).
 

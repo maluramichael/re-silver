@@ -210,8 +210,7 @@ int run_showcase() {
     std::unique_ptr<AudioDevice> device;
     const bool recording = !opt.record.empty();
     if (recording || (opt.sound && !opt.mute)) {
-        device = std::make_unique<AudioDevice>(data, Mixer::kDefaultRate,
-                                               recording ? AudioTarget::Offline : AudioTarget::Device);
+        device = std::make_unique<AudioDevice>(data, recording ? AudioTarget::Offline : AudioTarget::Device);
         apply_showcase_audio(*device, opt.music);
         device->mixer().set_once_per_frame(recording && opt.tempo > 1);
         if (recording) device->mixer().set_master_volume(0.5f);  // volle Lautstärke übersteuert den Mix

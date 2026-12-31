@@ -13,7 +13,7 @@ target_link_libraries(silver_engine PUBLIC anvil::core)
 # anvil::lua: Lua 5.4 und Mod-Manifest für die Mods (engine/mods, docs/modding.md). Nur hier gebaut, wo es gebraucht wird;
 # die Lua-Lizenz (MIT) steht in NOTICE und THIRD_PARTY.md.
 target_link_libraries(silver_engine PRIVATE anvil::lua)
-# anvil::audio: WAV with PCM and IMA ADPCM (re/wave.h). PUBLIC: audio/mixer.h includes it.
+# anvil::audio: WAV (re/wave.h), software mixer (re/mixer.h), film sound (re/pcm_feed.h). PUBLIC: audio/sound_category.h includes it.
 target_link_libraries(silver_engine PUBLIC anvil::audio)
 # Theora decoder for the movies (root CMakeLists.txt). PUBLIC: video/theora_film.h includes its headers.
 target_link_libraries(silver_engine PUBLIC silver_theora)

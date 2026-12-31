@@ -18,7 +18,7 @@
 #include "assets/game_data.h"
 #include "assets/script.h"
 #include "audio/audio_device.h"
-#include "audio/mixer.h"
+#include "audio/sound_category.h"
 #include "audio/sound_table.h"
 #include "check.h"
 #include "core/file.h"
@@ -70,7 +70,7 @@ std::shared_ptr<const re::SoundClip> make_clip(uint32_t rate, uint16_t channels,
     return c;
 }
 
-std::vector<int16_t> render(Mixer& m, size_t frames) {
+std::vector<int16_t> render(re::Mixer& m, size_t frames) {
     std::vector<int16_t> out(frames * 2);
     m.render(out.data(), frames);
     return out;
@@ -209,8 +209,8 @@ SILVER_TEST_DATA(audio_ima_reference) {
 // Aufnahme (app/showcase.cpp): ohne Ausgabe und ohne Faden darf nichts außer dem Aufrufer den Mischer ziehen.
 SILVER_TEST_DATA(audio_offline) {
     const GameData data(game_dir);
-    AudioDevice device(data, Mixer::kDefaultRate, AudioTarget::Offline);
-    const SoundHandle h = device.play("sound/hoot.wav");
+    AudioDevice device(data, AudioTarget::Offline);
+    const re::SoundHandle h = device.play("sound/hoot.wav");
     sleep_ms(1500);  // länger als der Ton
     std::vector<int16_t> out(2 * 44100);
     const bool still = device.playing(h);
@@ -225,7 +225,7 @@ SILVER_TEST_DATA(audio_background_is_silent) {
     set_process_env("SILVER_BACKGROUND", "1");
     AudioDevice device(data);
     check(!device.has_output() && device.latency_seconds() == 0.0, "background: no output, no latency");
-    const SoundHandle h = device.play("sound/hoot.wav");
+    const re::SoundHandle h = device.play("sound/hoot.wav");
     check(device.playing(h), "background: the sound starts");
     const double end = now_seconds() + 5.0;
     while (device.playing(h) && now_seconds() < end) sleep_ms(20);
@@ -236,7 +236,7 @@ SILVER_TEST_DATA(audio_background_is_silent) {
 SILVER_TEST_DATA(audio_showcase_nomusic) {
     const GameData data(game_dir);
     for (const bool music : {false, true}) {
-        AudioDevice device(data, Mixer::kDefaultRate, AudioTarget::Offline);
+        AudioDevice device(data, AudioTarget::Offline);
         game::apply_showcase_audio(device, music);
         std::vector<int16_t> out(2 * 44100);
         auto audible = [&]() {
@@ -252,10 +252,10 @@ SILVER_TEST_DATA(audio_showcase_nomusic) {
 
 // Aufnahme über 1x: derselbe Effekt beginnt je Videobild nur einmal, Schleifen und Sprache bleiben unberührt.
 SILVER_TEST(audio_once_per_frame) {
-    Mixer m(44100);
+    re::Mixer m(mixer_config());
     m.set_once_per_frame(true);
     const auto clip = make_clip(44100, 1, {1000, 1000});
-    SoundParams speech;
+    re::SoundParams speech;
     speech.category = SoundCategory::Speech;
     check(m.play(clip) != 0 && m.play(clip) == 0, "zweimal im selben Bild: einmal");
     check(m.play(clip, speech) != 0 && m.play(clip, speech) != 0, "Sprache immer");
@@ -263,116 +263,59 @@ SILVER_TEST(audio_once_per_frame) {
     check(m.play(clip) != 0, "im nächsten Bild wieder");
 }
 
-// Mischer ohne Gerät: Summe, Begrenzung, Schleife, Ende, Panorama, Kategorien, Umrechnung der Abtastrate.
+// The mixer with the settings of the game (audio/sound_category.h). How it mixes is tested in anvil (test_mixer.cpp).
 SILVER_TEST(audio_mixer) {
+    const auto voice = [](int category) {
+        re::SoundParams p;
+        p.category = category;
+        return p;
+    };
     {
-        // Anhalten (die Spiellogik steht): Effekte und Sprache bleiben an ihrer Stelle, Musik spielt weiter.
-        Mixer m(44100);
-        SoundParams music;
-        music.category = SoundCategory::Music;
+        // The game logic stands still: effects and speech wait where they are, music and film go on.
+        re::Mixer m(mixer_config());
         m.play(make_clip(44100, 1, {1000, 2000}));
-        m.play(make_clip(44100, 1, {10, 20}), music);
+        m.play(make_clip(44100, 1, {100, 200}), voice(SoundCategory::Speech));
+        m.play(make_clip(44100, 1, {10, 20}), voice(SoundCategory::Music));
+        m.play(make_clip(44100, 1, {1, 2}), voice(SoundCategory::Film));
         m.set_hold(true);
-        const std::vector<int16_t> held = render(m, 1);
+        const int held = render(m, 1)[0];
         m.set_hold(false);
         const std::vector<int16_t> on = render(m, 2);
-        check(held[0] == 10 && on[0] == 1020 && on[2] == 2000,
-              "angehalten: nur Musik, danach Effekt vom Anfang weiter");
+        check(held == 11 && on[0] == 1122 && on[2] == 2200, "hold: only music and film go on");
     }
     {
-        Mixer m(44100);
-        auto a = make_clip(44100, 1, {1000, 2000, 3000, 4000});
-        auto b = make_clip(44100, 2, {100, -100, 200, -200, 300, -300, 400, -400});
-        m.play(a);
-        m.play(b);
-        const std::vector<int16_t> out = render(m, 6);
-        const std::vector<int16_t> want = {1100, 900, 2200, 1800, 3300, 2700, 4400, 3600, 0, 0, 0, 0};
-        check(out == want, "zwei Töne mono und stereo: Ausgabe ist die Summe, danach Stille");
-        check(m.voice_count() == 0, "ausgespielte Töne sind entfernt (Ende)");
+        // The same clip in two categories, full and half volume.
+        const auto clip = make_clip(44100, 1, {12000, -20000, 8000});
+        re::Mixer m(mixer_config());
+        m.set_category_volume(SoundCategory::Speech, 100 / 100.0f);
+        m.set_category_volume(SoundCategory::Music, 50 / 100.0f);
+        const auto peak = [&](int category) {
+            m.play(clip, voice(category));
+            render(m, 4);
+            int left = 0, right = 0;
+            m.take_peaks(left, right);
+            return left == right ? left : -1;
+        };
+        const int full = peak(SoundCategory::Speech), half = peak(SoundCategory::Music);
+        check(full == 20000 && half == 10000, fmt("category volume 100 and 50: peaks %d and %d", full, half));
     }
     {
-        Mixer m(44100);
-        auto loud = make_clip(44100, 1, {30000, -30000, 30000});
-        m.play(loud);
-        m.play(loud);
-        const std::vector<int16_t> out = render(m, 3);
-        check(out[0] == 32767 && out[1] == 32767 && out[2] == -32768 && out[4] == 32767 && m.clipped() == 6,
-              fmt("Begrenzung auf 16 Bit, 6 Werte gezählt (%llu)", static_cast<unsigned long long>(m.clipped())));
-    }
-    {
-        Mixer m(44100);
-        SoundParams p;
-        p.loop = true;
-        const SoundHandle h = m.play(make_clip(44100, 1, {1, 2, 3}), p);
-        const std::vector<int16_t> out = render(m, 7);
-        bool seamless = true;
-        for (size_t i = 0; i < 7; ++i) seamless = seamless && out[i * 2] == int16_t(1 + i % 3);
-        check(seamless && m.playing(h), "Schleife läuft nahtlos weiter");
-        m.stop(h);
-        check(!m.playing(h) && m.voice_count() == 0, "stop beendet die Schleife");
-    }
-    {
-        Mixer m(44100);
-        SoundParams p;
-        p.pan = -1.0f;
-        m.play(make_clip(44100, 1, {1000}), p);
-        p.pan = 0.5f;
-        p.volume = 0.5f;
-        m.play(make_clip(44100, 1, {0, 1000}), p);
-        const std::vector<int16_t> out = render(m, 2);
-        check(out[0] == 1000 && out[1] == 0 && out[2] == 250 && out[3] == 500,
-              fmt("Panorama links und halb rechts, Lautstärke (%d %d %d %d)", out[0], out[1], out[2], out[3]));
-    }
-    {
-        Mixer m(44100);
-        SoundParams speech;
-        speech.category = SoundCategory::Speech;
-        SoundParams music;
-        music.category = SoundCategory::Music;
-        m.play(make_clip(44100, 1, {1000, 1000, 1000}));
-        m.play(make_clip(44100, 1, {2000, 2000, 2000}), speech);
-        m.play(make_clip(44100, 1, {4000, 4000, 4000}), music);
-        m.set_category_volume(SoundCategory::Music, 0.25f);
-        m.set_category_volume(SoundCategory::Speech, 0.0f);
-        std::vector<int16_t> out = render(m, 1);
-        check(out[0] == 2000, fmt("Kategorien: Musik 0,25, Sprache stumm (%d)", out[0]));
-        m.set_master_volume(0.5f);
-        out = render(m, 1);
-        check(out[0] == 1000, fmt("Gesamtlautstärke 0,5 (%d)", out[0]));
-        m.stop_category(SoundCategory::Music);
-        check(m.voice_count() == 2, "stop_category beendet nur die Musik");
-    }
-    {
-        // 22050 Hz in 44100 Hz: doppelt so lang, Zwischenwerte linear.
-        Mixer m(44100);
-        m.play(make_clip(22050, 1, {0, 1000, 2000}));
-        const std::vector<int16_t> out = render(m, 8);
-        check(out[0] == 0 && out[2] == 500 && out[4] == 1000 && out[6] == 1500 && out[8] == 2000 && out[10] == 2000 &&
-                  out[12] == 0 && m.voice_count() == 0,
-              "22050 Hz: doppelte Länge, lineare Zwischenwerte, danach Ende");
-    }
-    {
-        // Vorspann einmal, dann zweiter Teil in Schleife, unter derselben Kennung (Musik pt1, pt2).
-        const int16_t intro[] = {1, 2, 3};
-        const int16_t loop[] = {7, 8};
-        Mixer m(44100);
-        SoundParams p;
-        p.category = SoundCategory::Music;
-        p.loop = true;
-        const SoundHandle h = m.play(std::unique_ptr<WaveStream>(new WaveStream(re::encode_wav(intro, 3, 1, 44100))),
-                                     std::unique_ptr<WaveStream>(new WaveStream(re::encode_wav(loop, 2, 1, 44100))), p);
-        std::vector<int16_t> out = render(m, 4);
-        const std::vector<int16_t> rest = render(m, 4);
-        out.insert(out.end(), rest.begin(), rest.end());
-        const int16_t want[] = {1, 2, 3, 7, 8, 7, 8, 7};
-        bool same = true;
-        for (size_t i = 0; i < 8; ++i) same = same && out[i * 2] == want[i];
-        check(same && m.playing(h), "Vorspann 1 2 3, dann Schleife 7 8 über die Grenze zweier Aufrufe");
-    }
-    {
-        Mixer m(44100);
-        for (size_t i = 0; i < Mixer::kMaxVoices + 5; ++i) m.play(make_clip(44100, 1, std::vector<int16_t>(100, 1)));
-        check(m.voice_count() == Mixer::kMaxVoices, fmt("höchstens %zu Stimmen", Mixer::kMaxVoices));
+        // All voices used: the oldest effect without loop goes, speech, music and loops stay.
+        const size_t most = mixer_config().max_voices;
+        const auto clip = make_clip(44100, 1, std::vector<int16_t>(100, 1));
+        re::Mixer m(mixer_config());
+        const re::SoundHandle speech = m.play(clip, voice(SoundCategory::Speech));
+        const re::SoundHandle music = m.play(clip, voice(SoundCategory::Music));
+        const re::SoundHandle film = m.play(clip, voice(SoundCategory::Film));
+        re::SoundParams endless;
+        endless.loop = true;
+        const re::SoundHandle loop = m.play(clip, endless);
+        const re::SoundHandle effect = m.play(clip);
+        while (m.voice_count() < most) m.play(clip);
+        check(m.play(clip) != 0 && m.voice_count() == most && !m.playing(effect),
+              fmt("%zu voices: the oldest effect gives way", most));
+        check(m.playing(speech) && m.playing(music) && m.playing(film) && m.playing(loop),
+              "speech, music, film and loops stay");
     }
 }
 
@@ -388,11 +331,11 @@ SILVER_TEST_DATA(audio_stream_vs_clip) {
         // Schleife nur bei kurzen Tönen, damit mehrere Durchläufe in die Prüfung passen.
         const bool loop = clip->seconds() < 3;
         const size_t frames = size_t(44100 * (loop ? 3 * clip->seconds() + 0.5 : 2.0));
-        SoundParams p;
+        re::SoundParams p;
         p.loop = loop;
-        Mixer a(44100), b(44100);
+        re::Mixer a(mixer_config()), b(mixer_config());
         a.play(clip, p);
-        b.play(std::unique_ptr<WaveStream>(new WaveStream(bytes)), p);
+        b.play(std::make_shared<re::WaveStream>(bytes), p);
         std::vector<int16_t> out_a(frames * 2), out_b(frames * 2);
         // In unregelmäßigen Stücken mischen wie der Gerätefaden.
         for (size_t at = 0, piece = 333; at < frames; at += piece, piece = piece * 7 % 4999 + 17) {
@@ -405,11 +348,11 @@ SILVER_TEST_DATA(audio_stream_vs_clip) {
     }
     // Musik streamt aus der eingeblendeten Datei.
     auto file = std::make_shared<const MappedFile>(data.path("sound/verdante.wav"));
-    Mixer m(44100);
-    SoundParams music;
+    re::Mixer m(mixer_config());
+    re::SoundParams music;
     music.category = SoundCategory::Music;
     music.loop = true;
-    const SoundHandle h = m.play(std::unique_ptr<WaveStream>(new WaveStream(file)), music);
+    const re::SoundHandle h = m.play(std::make_shared<re::WaveStream>(file), music);
     std::vector<int16_t> out(44100 * 2);
     long long energy = 0;
     for (int s = 0; s < 5; ++s) {
