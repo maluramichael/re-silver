@@ -181,7 +181,7 @@ Alle re-Nachbauten haben ein gleich aufgebautes Menü für die Einstellungen im 
 | Zeichnen | `engine/ui/menu_canvas.*` | `re::menu::Canvas` auf einem `Surface`: halbdurchsichtige Flächen und die Spielschrift `font.spr` mit denselben Paletten wie das Spielmenü (Grau normal, Braun gewählt) |
 | Maus | `engine/game/internal_menu.*` | Trefferflächen von Reitern und Zeilen aus `Menu::layout` (siehe Maus unten) |
 | Fenster zu Eingabe | `engine/game/window_input.*` | Maus und Tasten des Fensters als `InputFrame` samt Flanken; eine Stelle für die Schleife und für den Fenstertest |
-| Menütaste | `engine/game/key_names.*` | Namen der wählbaren Tasten, Vorgabe F10 |
+| Menütaste | `engine/game/key_bindings.cpp`, `re/key_names.h` (anvil) | Auswahl und Namen der Menütasten, Vorgabe F10 |
 | Einbau | `app/game_shell.cpp` | je Takt `InternalMenu::update`, Anwenden der Änderungen, Aktionen |
 
 **Reiter und Zeilen** (nur Einstellungen aus `Settings`, Beschriftungen englisch):

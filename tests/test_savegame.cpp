@@ -412,6 +412,31 @@ SILVER_TEST(settings_key_bindings) {
     check(binding_key_code("space") == 0x20 && binding_key_code("f12") == 0x7b && binding_key_name('Q') == "Q" &&
               !bindable_key(0x1b) && !bindable_key(0x10),
           "Tastennamen und belegbare Tasten");
+    // All named key values written by 0.15.0, including its OEM plus spelling.
+    const auto reads_legacy_key = [](const std::string& name, int vk) {
+        std::vector<std::string> warnings;
+        const Settings settings = parse_settings("key_hero1=" + name + "\n", &warnings);
+        check(settings.keys[KeyAction::Hero1] == vk && warnings.empty(), "0.15.0 key name: " + name);
+    };
+    for (int vk = '0'; vk <= '9'; ++vk) reads_legacy_key(std::string(1, char(vk)), vk);
+    for (int vk = 'A'; vk <= 'Z'; ++vk) reads_legacy_key(std::string(1, char(vk)), vk);
+    for (int i = 0; i < 10; ++i) reads_legacy_key("Num" + std::to_string(i), 0x60 + i);
+    for (int i = 1; i <= 12; ++i) reads_legacy_key("F" + std::to_string(i), 0x6f + i);
+    const struct {
+        const char* name;
+        int vk;
+    } legacy_keys[] = {
+        {"Space", 0x20},    {"Tab", 0x09},  {"Enter", 0x0d},  {"Backspace", 0x08}, {"PageUp", 0x21},
+        {"PageDown", 0x22}, {"End", 0x23},  {"Home", 0x24},   {"Left", 0x25},      {"Up", 0x26},
+        {"Right", 0x27},    {"Down", 0x28}, {"Insert", 0x2d}, {"Delete", 0x2e},    {"'", 0xde},
+        {",", 0xbc},        {".", 0xbe},    {"-", 0xbd},      {"+", 0xbb},         {"[", 0xdb},
+        {"]", 0xdd},        {";", 0xba},    {"/", 0xbf},      {"\\", 0xdc},        {"`", 0xc0},
+    };
+    for (const auto& key : legacy_keys) reads_legacy_key(key.name, key.vk);
+    const Settings plus = parse_settings("key_hero1=+\n");
+    const std::string canonical = format_settings(plus);
+    check(canonical.find("key_hero1==\r\n") != std::string::npos && parse_settings(canonical).keys == plus.keys,
+          "The old plus spelling is saved as equals and still round-trips");
 }
 
 // Karte 3333: englische Schlüssel. Die Datei einer Fassung bis 0.12.2 wird weiter gelesen.

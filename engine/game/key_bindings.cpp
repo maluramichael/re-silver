@@ -1,23 +1,11 @@
 #include "game/key_bindings.h"
 
-#include <cctype>
-#include <utility>
+#include "game/key_names.h"
+#include "re/key_names.h"
+#include "re/vk.h"
 
 namespace silver::game {
 namespace {
-
-struct NamedKey {
-    int code;
-    const char* name;
-};
-
-constexpr NamedKey kNamed[] = {
-    {0x20, "Space"},    {0x09, "Tab"},  {0x0d, "Enter"},  {0x08, "Backspace"}, {0x21, "PageUp"},
-    {0x22, "PageDown"}, {0x23, "End"},  {0x24, "Home"},   {0x25, "Left"},      {0x26, "Up"},
-    {0x27, "Right"},    {0x28, "Down"}, {0x2d, "Insert"}, {0x2e, "Delete"},    {0xde, "'"},
-    {0xbc, ","},        {0xbe, "."},    {0xbd, "-"},      {0xbb, "+"},         {0xdb, "["},
-    {0xdd, "]"},        {0xba, ";"},    {0xbf, "/"},      {0xdc, "\\"},        {0xc0, "`"},
-};
 
 // Beschriftungen in Latin-1 (Schrift der Oberfläche, wie die Texte aus global.eng).
 struct ActionInfo {
@@ -80,13 +68,6 @@ constexpr ActionInfo kActions[kKeyActionCount] = {
      "Area spell (modern)", 'G'},
 };
 
-bool same(const std::string& a, const std::string& b) {
-    if (a.size() != b.size()) return false;
-    for (size_t i = 0; i < a.size(); ++i)
-        if (std::tolower((unsigned char)a[i]) != std::tolower((unsigned char)b[i])) return false;
-    return true;
-}
-
 }  // namespace
 
 KeyBindings::KeyBindings() {
@@ -120,24 +101,69 @@ std::string action_old_ini_name(KeyAction a) {
 }
 
 std::string binding_key_name(int vk) {
-    if ((vk >= '0' && vk <= '9') || (vk >= 'A' && vk <= 'Z')) return std::string(1, char(vk));
-    if (vk >= 0x70 && vk <= 0x7b) return "F" + std::to_string(vk - 0x6f);
-    if (vk >= 0x60 && vk <= 0x69) return "Num" + std::to_string(vk - 0x60);
-    for (const NamedKey& k : kNamed)
-        if (k.code == vk) return k.name;
-    return std::string();
+    return bindable_key(vk) ? re::key_name(vk) : "";
 }
 
 int binding_key_code(const std::string& name) {
-    for (int vk = 1; vk < 256; ++vk) {
-        const std::string n = binding_key_name(vk);
-        if (!n.empty() && same(n, name)) return vk;
-    }
-    return 0;
+    if (name.size() > 1 && name.front() >= '0' && name.front() <= '9') return 0;
+    const int vk = re::key_from_name(name);
+    return bindable_key(vk) ? vk : 0;
 }
 
 bool bindable_key(int vk) {
-    return vk != 0x1b && !binding_key_name(vk).empty();
+    if ((vk >= '0' && vk <= '9') || (vk >= 'A' && vk <= 'Z') || (vk >= re::kVkF1 && vk <= re::kVkF12) ||
+        (vk >= re::kVkNumpad0 && vk <= re::kVkNumpad9))
+        return true;
+
+    switch (vk) {
+        case re::kVkSpace:
+        case re::kVkTab:
+        case re::kVkReturn:
+        case re::kVkBack:
+        case re::kVkPrior:
+        case re::kVkNext:
+        case re::kVkEnd:
+        case re::kVkHome:
+        case re::kVkLeft:
+        case re::kVkUp:
+        case re::kVkRight:
+        case re::kVkDown:
+        case re::kVkInsert:
+        case re::kVkDelete:
+        case re::kVkOem1:
+        case re::kVkOem2:
+        case re::kVkOem3:
+        case re::kVkOem4:
+        case re::kVkOem5:
+        case re::kVkOem6:
+        case re::kVkOem7:
+        case re::kVkOemComma:
+        case re::kVkOemPeriod:
+        case re::kVkOemMinus:
+        case re::kVkOemPlus:
+            return true;
+        default:
+            return false;
+    }
+}
+
+const std::vector<int>& menu_key_choices() {
+    static const std::vector<int> codes = {re::kVkF4,     re::kVkF9,   re::kVkF10, re::kVkF11,  re::kVkF12,
+                                           re::kVkInsert, re::kVkHome, re::kVkEnd, re::kVkPause};
+    return codes;
+}
+
+std::string key_name(int vk) {
+    for (const int choice : menu_key_choices())
+        if (choice == vk) return re::key_name(vk);
+    return {};
+}
+
+int key_code(const std::string& name) {
+    // The menu setting has always accepted names only.
+    if (!name.empty() && name.front() >= '0' && name.front() <= '9') return -1;
+    const int vk = re::key_from_name(name);
+    return key_name(vk).empty() ? -1 : vk;
 }
 
 }  // namespace silver::game
