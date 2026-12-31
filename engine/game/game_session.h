@@ -355,6 +355,8 @@ private:
     void cycle_hero();
     void set_shots(const Command& c);
     void update_actor(Actor& a);
+    void steer(Actor& a);
+    void step_along(Actor& a);
     void update_camera(bool snap);
     void update_room_anim_flags();
     // control_char_p der Skripte = gesteuerter Held (200 Fundstellen, rain/wiztower und der Chronist fragen danach).

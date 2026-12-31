@@ -419,7 +419,8 @@ void GameSession::update_move_anim(Actor& a, const AnimInfo* backwards) {
     }
 }
 
-void GameSession::update_actor(Actor& a) {
+// Folgen oder Wegpunkte ablaufen.
+void GameSession::steer(Actor& a) {
     const Actor* lead = nullptr;
     float keep = 0;
     // Gefährten folgen dem primären Helden (Handbuch S. 6), Skriptfiguren über char_follow_char.
@@ -458,9 +459,10 @@ void GameSession::update_actor(Actor& a) {
         ++a.waypoint_index;
         if (w >= 0 && size_t(w) < waypoints_.size()) walk_to(a, waypoints_[size_t(w)]);
     }
+}
 
-    const Vec3 before = a.position;
-    const bool facing = faces_point(a);
+// Ein Takt Bewegung: in Richtung (Steuerung) oder den Weg entlang.
+void GameSession::step_along(Actor& a) {
     if (a.move_dir_active) {
         const float len = std::sqrt(a.move_dir.x * a.move_dir.x + a.move_dir.z * a.move_dir.z);
         if (len > 0.001f && room_) {
@@ -488,6 +490,13 @@ void GameSession::update_actor(Actor& a) {
         }
         if (a.path_index >= a.path.size()) finish_path(a);
     }
+}
+
+void GameSession::update_actor(Actor& a) {
+    steer(a);
+    const Vec3 before = a.position;
+    const bool facing = faces_point(a);
+    step_along(a);
     const AnimInfo* backwards = nullptr;
     if (facing) {
         a.yaw = yaw_to(a.position, a.face_point, a.yaw);
