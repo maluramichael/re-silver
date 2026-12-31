@@ -222,8 +222,8 @@ int run() {
     }
 
     Window win("Silver (re-silver)", 640 * opt.out.scale, 480 * opt.out.scale);
-    AudioPreview audio(win.handle(), data, opt.sound, opt.music);
-    if (video_view) video_view->start_audio(win.handle());
+    AudioPreview audio(data, opt.sound, opt.music);
+    if (video_view) video_view->start_audio();
     const uint32_t start = tick_ms();
     bool page_held = false;
     while (win.pump_messages()) {

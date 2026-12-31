@@ -5,9 +5,9 @@
 
 namespace silver {
 
-AudioPreview::AudioPreview(HWND window, const GameData& data, const std::string& sound, const std::string& music) {
+AudioPreview::AudioPreview(const GameData& data, const std::string& sound, const std::string& music) {
     if (sound.empty() && music.empty()) return;
-    device_.reset(new AudioDevice(window, data));
+    device_.reset(new AudioDevice(data));
     if (!music.empty()) {
         if (device_->play_music(music))
             log_line("Musik: %s", music.c_str());

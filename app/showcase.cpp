@@ -210,7 +210,7 @@ int run_showcase() {
     std::unique_ptr<AudioDevice> device;
     const bool recording = !opt.record.empty();
     if (recording || (opt.sound && !opt.mute)) {
-        device = std::make_unique<AudioDevice>(win.handle(), data, Mixer::kDefaultRate,
+        device = std::make_unique<AudioDevice>(data, Mixer::kDefaultRate,
                                                recording ? AudioTarget::Offline : AudioTarget::Device);
         apply_showcase_audio(*device, opt.music);
         device->mixer().set_once_per_frame(recording && opt.tempo > 1);

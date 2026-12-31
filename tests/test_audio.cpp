@@ -24,6 +24,7 @@
 #include "check.h"
 #include "core/file.h"
 #include "game/settings.h"
+#include "platform/args.h"
 #include "platform/clock.h"
 
 using namespace silver;
@@ -219,7 +220,7 @@ SILVER_TEST_DATA(audio_ima_reference) {
 // Aufnahme (app/showcase.cpp): ohne Ausgabe und ohne Faden darf nichts außer dem Aufrufer den Mischer ziehen.
 SILVER_TEST_DATA(audio_offline) {
     const GameData data(game_dir);
-    AudioDevice device(nullptr, data, Mixer::kDefaultRate, AudioTarget::Offline);
+    AudioDevice device(data, Mixer::kDefaultRate, AudioTarget::Offline);
     const SoundHandle h = device.play("sound/hoot.wav");
     sleep_ms(1500);  // länger als der Ton
     std::vector<int16_t> out(2 * 44100);
@@ -229,11 +230,24 @@ SILVER_TEST_DATA(audio_offline) {
           "offline: der Ton wartet auf den Aufrufer und beginnt dann");
 }
 
+// Background run: no device, but the sounds still run at the pace of the clock and end.
+SILVER_TEST_DATA(audio_background_is_silent) {
+    const GameData data(game_dir);
+    set_process_env("SILVER_BACKGROUND", "1");
+    AudioDevice device(data);
+    check(!device.has_output() && device.latency_seconds() == 0.0, "background: no output, no latency");
+    const SoundHandle h = device.play("sound/hoot.wav");
+    check(device.playing(h), "background: the sound starts");
+    const double end = now_seconds() + 5.0;
+    while (device.playing(h) && now_seconds() < end) sleep_ms(20);
+    check(!device.playing(h), "background: the sound ends by itself");
+}
+
 // -showcase-nomusic (re-playbook 42): Musik stumm, Effekte bleiben.
 SILVER_TEST_DATA(audio_showcase_nomusic) {
     const GameData data(game_dir);
     for (const bool music : {false, true}) {
-        AudioDevice device(nullptr, data, Mixer::kDefaultRate, AudioTarget::Offline);
+        AudioDevice device(data, Mixer::kDefaultRate, AudioTarget::Offline);
         game::apply_showcase_audio(device, music);
         std::vector<int16_t> out(2 * 44100);
         auto audible = [&]() {

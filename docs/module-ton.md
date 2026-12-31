@@ -53,7 +53,7 @@ Belegt:
 |---|---|
 | `wave.h/.cpp` | `WaveInfo`, `WaveDecoder`, `decode_ima_block`, `decode_wave`, `encode_wav` (Prüfdateien) |
 | `mixer.h/.cpp` | `Mixer`: bis 48 Stimmen, 44100 Hz 16 Bit Stereo, Lautstärke, lineares Panorama, Schleife, lineare Umrechnung der Abtastrate, Kategorien `Effects`, `Speech`, `Music` mit eigener Lautstärke, Gesamtlautstärke, Begrenzung mit Zähler. Kurze Töne als `SoundClip`, lange als `WaveStream` (Fenster von 4.096 Abtastpunkten, beim Mischen dekodiert). Vorspann plus Schleife unter einer Kennung. Kennt kein Gerät, fadensicher |
-| `audio_device.h/.cpp` | `AudioDevice`: DirectSound 8, Ringpuffer 500 ms, eigener Faden füllt alle 10 ms rund 120 ms voraus. Effekte unter 256 KB (unter `sound/` alle bis auf 54 Dateien) werden einmal dekodiert und zwischengespeichert, Sprache, Musik und größere Dateien aus der eingeblendeten Datei gestreamt (`MappedFile`). Ohne Soundkarte still weiter (Faden mischt im Takt der Uhr in einen Wegwerfpuffer) |
+| `audio_device.h/.cpp` | `AudioDevice`: Ausgabe über `re::AudioOutput` aus anvil (Windows: DirectSound 8, Ringpuffer 500 ms, eigener Faden füllt alle 10 ms rund 120 ms voraus; sonst SDL2). Effekte unter 256 KB (unter `sound/` alle bis auf 54 Dateien) werden einmal dekodiert und zwischengespeichert, Sprache, Musik und größere Dateien aus der eingeblendeten Datei gestreamt (`MappedFile`). Ohne Soundkarte still weiter (Faden mischt im Takt der Uhr in einen Wegwerfpuffer) |
 | `sound_table.h/.cpp` | Tontabelle aus `sound/sfxdefs.sct`, Pfade für Töne, Musik, Sprache |
 | `re/lock.h`, `re/com_ptr.h` (anvil) | `re::Lock`/`re::LockGuard` (XP-tauglich), besitzender `re::ComPtr` |
 
@@ -105,7 +105,7 @@ Einmalig mit Python gezählt, nicht im Test: 168 WAV in Raumordnern gehören zu 
 #include "audio/sound_table.h"
 
 GameData data(dir);
-AudioDevice audio(window.handle(), data);              // wirft nie wegen fehlender Soundkarte
+AudioDevice audio(data);              // wirft nie wegen fehlender Soundkarte
 const SoundTable sfx = load_sound_table(data);         // einmal beim Start, sound/sfxdefs.sct
 
 // Raumskript: load_sound_set(s) braucht nichts zu laden; play_loaded_sound(n, mode, s, pos):
@@ -129,7 +129,7 @@ audio.stop(h); audio.playing(h); audio.set_volume(h, 0.5f); audio.set_pan(h, -0.
 
 ## Integration
 
-- `engine/CMakeLists.txt`: `dsound` ergänzt (für `DirectSoundCreate8`; `dxguid` nicht nötig).
+- `engine/CMakeLists.txt`: `anvil::win32` (Windows, bringt `dsound` mit) oder `anvil::sdl` für `re::AudioOutput`.
 - `app/main.cpp`: nur `-sound <datei>` (einmal) und `-music <name>` (Schleife) eingehängt, Code in `app/audio_preview.h/.cpp`. Beispiel: `silver.exe -data <spiel> -music VERDANTE -sound sound/hoot.wav -quit 5`.
 - `docs/xp-build.md` und `docs/formate.md` nicht angefasst. Beim Zusammenführen dort nachtragen: Meilenstein 6 (teilweise: Dekoder, Mischer, Ausgabe, Tontabelle, Musik, Sprachzuordnung; offen: Hörprobe, Anbindung an Skripte, Dialoge und Animation), Zeile `.wav` in der Bestandstabelle von `formate.md` (IMA-ADPCM, belegt, Verweis hierher), `engine/audio/` in der Tabelle "Aufbau", `-sound`/`-music` bei `app/`, Ton unter "Technik" (DirectSound 8, eigener Faden, 44100 Hz).
 

@@ -15,12 +15,31 @@
 namespace silver {
 namespace {
 
+constexpr int kAheadMs = 120;  // how far ahead of what is audible the mixer runs
+
 std::string cache_key(std::string p) {
     for (char& c : p) c = c == '\\' ? '/' : char(std::tolower(static_cast<unsigned char>(c)));
     return p;
 }
 
 }  // namespace
+
+AudioDevice::AudioDevice(const GameData& data, uint32_t rate, AudioTarget target) : data_(data), mixer_(rate) {
+    if (target == AudioTarget::Offline) return;
+    re::AudioOutputOptions options;
+    options.background_env = "SILVER_BACKGROUND";
+    options.ahead_ms = kAheadMs;
+    out_ = std::make_unique<re::AudioOutput>(
+        mixer_.rate(), [this](int16_t* stereo_frames, size_t frames) { mixer_.render(stereo_frames, frames); },
+        options);
+    log_line("Sound: %s, latency %.0f ms", has_output() ? "output open" : "silent", latency_seconds() * 1000.0);
+}
+
+AudioDevice::~AudioDevice() {
+    if (!out_) return;
+    log_line("Sound: %.1f s played, %u underruns, %llu clipped samples", double(out_->frames_written()) / mixer_.rate(),
+             unsigned(out_->underruns()), static_cast<unsigned long long>(mixer_.clipped()));
+}
 
 void AudioDevice::report_once(const std::string& key, const char* what) {
     re::LockGuard guard(cache_lock_);

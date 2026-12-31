@@ -1,7 +1,5 @@
 {
  "app/showcase.cpp|misc-const-correctness": 1,
- "engine/audio/audio_device_sdl.cpp|cppcoreguidelines-owning-memory": 1,
- "engine/audio/audio_device_sdl.cpp|modernize-make-unique": 1,
  "engine/game/generators.cpp|readability-function-cognitive-complexity": 4,
  "engine/platform/window.h|readability-convert-member-functions-to-static": 2,
  "engine/ui/pie_menu.cpp|cppcoreguidelines-init-variables": 6,

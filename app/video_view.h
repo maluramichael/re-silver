@@ -33,9 +33,9 @@ public:
               const std::string& video_dir = "");
     ~VideoView();
 
-    // Öffnet das Tongerät (window: Fenster für DirectSound, nullptr geht auch) und spielt ab hier den Filmton.
+    // Öffnet das Tongerät und spielt ab hier den Filmton.
     // Ohne Aufruf bleibt der Film stumm und läuft nach der Wanduhr.
-    void start_audio(HWND window);
+    void start_audio();
     // Wonach das Bild läuft: nach der Tonuhr, oder nach der Zeit aus update() (feste Schritte, damit Bilder je Takt
     // gleich bleiben).
     enum class Clock : uint8_t { Sound, Update };

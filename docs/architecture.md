@@ -8,7 +8,7 @@ Build constraints (`CMakeLists.txt`): 32-bit, toolset `v141_xp`, C++17, static r
 
 | Directory | Output | Links | Purpose |
 |---|---|---|---|
-| `engine/` | `silver_engine` (static lib) | `anvil::core`, `anvil::lua` (private), gdi32, user32, dsound (macOS and Linux: `anvil::sdl`) | Everything reusable |
+| `engine/` | `silver_engine` (static lib) | `anvil::core`, `anvil::lua` (private), gdi32, user32, `anvil::win32` (macOS and Linux: `anvil::sdl`) | Everything reusable |
 | `app/` | `silver.exe` | engine | Window loops, drawing the game, developer viewers |
 | `launcher/` | `re-silver-launcher.exe` | `anvil::launcher_ui`, engine, `silver_setup_check` (static lib `silver_launcher`) | What the launcher of anvil shows and starts for Silver |
 | `setup/` | `re-silver-setup.exe` | `silver_setup_check` only | Per-user installer; embeds `silver.exe` and the launcher, no game files |
@@ -43,7 +43,7 @@ A module includes only modules in lower rows, and today only these:
 | `gamedata` | core, assets, script | Characters, items, spells, animation tables read from data scripts; game formulas | `game_database.h`, `rules.h` |
 | `platform` | gfx | Win32 window, input state, picture output (GDI, Direct3D 9), background mode | `window.h`, `presenter_win32.h` |
 | `ui` | core, assets, gfx | Fonts, widgets, HUD, menus, canvas adapter for the internal menu (`menu_canvas.h`), inventory, dialog box, world map, credits screen (its text is read from the installed `silver.exe` at run time) | `ui_assets.h`, `ui_input.h`, `ui_state.h` |
-| `audio` | core, assets, platform | WAV decoding, software mixer, DirectSound device, sound table | `audio_device.h`, `mixer.h` |
+| `audio` | core, assets, platform | WAV decoding, software mixer, sound device (output: `re::AudioOutput` from anvil), sound table | `audio_device.h`, `mixer.h` |
 | `scene` | core, assets, gfx, gamedata, ui | Pre-rendered room plus 3D figures, occlusion, shadows, effects | `room_scene.h` |
 | `video` | core, assets, audio | Smacker, AVI, Theora and Motion JPEG decoding, movie audio and clock | `smacker.h`, `converted_video.h` |
 | `mods` | core, assets, game, script | Mods (`docs/modding.md`): mod folders, `load_order.txt`, `mod.ini` and the file overlay (`mod_set.h`), one Lua machine per mod with the Lua API and events (`mod_scripts.h`, `mod_api.h`), and the glue to a running session (`session_mods.h`). Only here is Lua linked (`anvil::lua`: Lua 5.4 and the manifest reader) | `mod_set.h`, `session_mods.h` |

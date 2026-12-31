@@ -32,7 +32,7 @@ include(cmake/ReCheck.cmake)  # nach den eigenen Einstellungen: ASan- und Leck-B
 # master. Tag anheben: uv run --no-project python -I tools/anvil_bump.py --to latest --cmd "<Bau und Tests>" (macOS:
 # sh tools/build-mac.sh -t, Windows: uv run --no-project python -I tools/build.py; das Spiel hat kein ctest). Lokal live gegen einen
 # Checkout: -DFETCHCONTENT_SOURCE_DIR_ANVIL=<pfad>. Ziele: anvil::core (Log, Testrahmen, Skalierung), anvil::lobby, anvil::lua,
-# anvil::sdl (Fenster, Ton, Tasten; nur außerhalb von Windows).
+# anvil::sdl (Fenster, Ton, Tasten; nur außerhalb von Windows), anvil::win32 (Ton; nur unter Windows).
 include(FetchContent)
 FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.55.1)
 set(ANVIL_BUILD_TESTS OFF)

@@ -1,6 +1,4 @@
 #pragma once
-#include "platform/os.h"
-
 #include <memory>
 #include <string>
 
@@ -14,7 +12,7 @@ class GameData;
 // Tongerät geöffnet. Ohne Soundkarte läuft alles still weiter (engine/audio/audio_device.h).
 class AudioPreview {
 public:
-    AudioPreview(HWND window, const GameData& data, const std::string& sound, const std::string& music);
+    AudioPreview(const GameData& data, const std::string& sound, const std::string& music);
     ~AudioPreview();
     AudioPreview(const AudioPreview&) = delete;
     AudioPreview& operator=(const AudioPreview&) = delete;

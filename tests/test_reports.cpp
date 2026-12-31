@@ -228,10 +228,10 @@ SILVER_TEST_DATA(report_other_edition_missing_file) {
     log_open(log);
     {
         const GameData data = without_file(game_dir, "silver/sound/sfxdefs.sct", "sfxdefs.sct");
-        AudioDevice device(nullptr, data, Mixer::kDefaultRate, AudioTarget::Offline);
+        AudioDevice device(data, Mixer::kDefaultRate, AudioTarget::Offline);
         const game::GameAudio audio(device, data);
         const GameData sound = without_file(game_dir, "silver/sound/hoot.wav", "hoot.wav");
-        AudioDevice other(nullptr, sound, Mixer::kDefaultRate, AudioTarget::Offline);
+        AudioDevice other(sound, Mixer::kDefaultRate, AudioTarget::Offline);
         check(other.play("sound/hoot.wav") == 0, "the missing sound is left out");
     }
     log_open("");

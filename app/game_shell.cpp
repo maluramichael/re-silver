@@ -361,7 +361,7 @@ int run_game() {
     log_line("Step: sound");
     std::unique_ptr<AudioDevice> device;
     if (!opt.mute && !opt.headless) {
-        device.reset(new AudioDevice(win.handle(), data));
+        device.reset(new AudioDevice(data));
         apply_audio_settings(settings, *device);
     }
 

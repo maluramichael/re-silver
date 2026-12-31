@@ -1,13 +1,9 @@
 #pragma once
-// Tonausgabe über DirectSound 8 (dsound.dll, auf XP SP3 immer vorhanden). Ein Ringpuffer von 500 ms, den ein
-// eigener Faden alle 10 ms rund 120 ms vor dem Abspielzeiger aus dem Mischer füllt. Übernommen aus re-gruntz
-// engine/audio/audio_device (derselbe Autor), angepasst an die Dateien von Silver (lose WAV unter silver/
-// statt Archiv, Streaming langer Dateien, Kategorien, Musik).
+// The game's sound: files, cache, streaming and music on top of the mixer. The output itself is re::AudioOutput from
+// anvil (DirectSound on Windows, SDL2 elsewhere); its thread pulls the samples from the mixer.
 //
-// Ohne Soundkarte (oder wenn DirectSound fehlschlägt) bricht nichts ab: das Gerät läuft still weiter, der Faden
-// mischt dann in einen Wegwerfpuffer im Takt der Uhr, damit Töne trotzdem enden und playing() dasselbe meldet
-// wie mit Ausgabe.
-#include <atomic>
+// Without a sound card or in the background mode nothing breaks: the output pulls on at the pace of the clock and
+// drops the samples, so sounds still end and playing() reports the same as with output.
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -15,26 +11,15 @@
 
 #include "audio/mixer.h"
 #include "audio/sound_output.h"
-#include "platform/os.h"
+#include "re/audio_output.h"
 #include "re/lock.h"
-
-#ifdef _WIN32
-#include "re/com_ptr.h"
-
-struct IDirectSound8;
-struct IDirectSoundBuffer;
-#else
-namespace re::sdl {
-class AudioOutput;
-}
-#endif
 
 namespace silver {
 
 class GameData;
 
-// Offline (Aufnahme, app/showcase.cpp): keine Ausgabe und kein Faden, den Mischer zieht allein der Aufrufer,
-// sonst nähme der Faden ihm Tonproben weg.
+// Offline (recording in app/showcase.cpp, tests): no output and no thread, only the caller pulls from the mixer.
+// A thread would take samples away from it.
 enum class AudioTarget : uint8_t { Device, Offline };
 
 class AudioDevice : public SoundOutput {
@@ -43,16 +28,15 @@ public:
     // Sprache gehen immer über den Stream).
     static constexpr size_t kStreamBytes = 256 * 1024;
 
-    // `window`: Fenster für SetCooperativeLevel (nullptr: Desktop). Der Puffer spielt mit DSBCAPS_GLOBALFOCUS
-    // auch ohne Fokus. Wirft nie wegen fehlender Hardware.
-    AudioDevice(HWND window, const GameData& data, uint32_t rate = Mixer::kDefaultRate,
-                AudioTarget output = AudioTarget::Device);
+    // Never throws for missing hardware. Plays on while the game is not in front.
+    explicit AudioDevice(const GameData& data, uint32_t rate = Mixer::kDefaultRate,
+                         AudioTarget target = AudioTarget::Device);
     ~AudioDevice();
     AudioDevice(const AudioDevice&) = delete;
     AudioDevice& operator=(const AudioDevice&) = delete;
 
     // false: keine Ausgabe (still), alles andere funktioniert weiter.
-    bool has_output() const { return output_; }
+    bool has_output() const { return out_ && out_->has_output(); }
 
     // Spielt eine WAV, Pfad relativ zu <spiel>/silver: "sound/hoot.wav", "levels/gno/entrance/proobv7.wav"
     // (Groß/klein egal). Kurze Effekte werden einmal dekodiert und zwischengespeichert, Musik, Sprache und
@@ -80,26 +64,9 @@ public:
 
     // Wie weit das Gemischte dem Hörbaren ungefähr voraus ist (Vorlauf des Ringpuffers), 0 ohne Ausgabe. Für die
     // Filmuhr (engine/video/video_audio.h): gespielt ist, was der Mischer verarbeitet hat, minus diesen Vorlauf.
-    double latency_seconds() const;
-
-    // Für Diagnose.
-#ifdef _WIN32
-    uint64_t frames_written() const { return frames_written_; }
-#else
-    uint64_t frames_written() const;
-#endif
-    uint32_t underruns() const { return underruns_; }
+    double latency_seconds() const { return out_ ? out_->latency_seconds() : 0.0; }
 
 private:
-#ifdef _WIN32
-    void open_direct_sound(HWND window);
-    void start_thread();
-    static unsigned __stdcall thread_main(void* self);
-    void run();
-    void service();
-    void service_silent();
-    void fill(uint32_t offset, uint32_t bytes);
-#endif
     void report_once(const std::string& key, const char* what);
 
     const GameData& data_;
@@ -108,28 +75,7 @@ private:
     std::map<std::string, std::shared_ptr<const SoundClip>> cache_;  // nullptr = fehlt (schon gemeldet)
     std::map<std::string, bool> reported_;
     SoundHandle music_ = 0;
-
-#ifdef _WIN32
-    re::ComPtr<IDirectSound8> ds_;
-    re::ComPtr<IDirectSoundBuffer> primary_;
-    re::ComPtr<IDirectSoundBuffer> buffer_;
-    uint32_t buffer_bytes_ = 0;
-    uint32_t ahead_bytes_ = 0;
-    uint32_t write_pos_ = 0;
-
-    HANDLE stop_event_ = nullptr;
-    HANDLE thread_ = nullptr;
-    LARGE_INTEGER silent_start_ = {}, qpc_freq_ = {};
-    uint64_t silent_frames_ = 0;
-#else
-    // anvil::sdl: das Gerät zieht aus dem Mischer; ohne Gerät mischt es im Takt der Uhr weiter (audio_device_sdl.cpp).
-    std::unique_ptr<re::sdl::AudioOutput> out_;
-#endif
-    std::atomic<bool> output_{false};
-#ifdef _WIN32
-    std::atomic<uint64_t> frames_written_{0};
-#endif
-    std::atomic<uint32_t> underruns_{0};
+    std::unique_ptr<re::AudioOutput> out_;  // last member: it goes first, its thread calls the mixer
 };
 
 }  // namespace silver

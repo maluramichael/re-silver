@@ -132,9 +132,9 @@ VideoView::~VideoView() {
     device_.reset();
 }
 
-void VideoView::start_audio(HWND window) {
+void VideoView::start_audio() {
     try {
-        device_.reset(new AudioDevice(window, data_));
+        device_.reset(new AudioDevice(data_));
         start_audio(*device_, Clock::Sound);
     } catch (const std::exception& e) {
         audio_.reset();
@@ -148,7 +148,7 @@ void VideoView::start_audio(AudioDevice& device, Clock clock) {
     out_ = &device;
     clock_ = clock;
     audio_.reset(new VideoAudio(device.mixer(), device.latency_seconds()));
-    log_line("Filmton über engine/audio (%s, Vorlauf %.0f ms)", device.has_output() ? "DirectSound" : "still",
+    log_line("Filmton über engine/audio (%s, Vorlauf %.0f ms)", device.has_output() ? "Ausgabe offen" : "still",
              device.latency_seconds() * 1000.0);
 }
 
