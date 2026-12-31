@@ -51,7 +51,7 @@ Combat | Death of fighters | combat_death
 Combat | Enemy behaviour | combat_enemy_ai,combat_data
 Combat | Companions fight along | combat_companion
 Combat | Classic controls | combat_input_classic
-Combat | Modern controls | combat_input_modern
+Combat | Modern controls | combat_input_modern,combat_input_modern_facing,game_face_command
 Combat | Training in the grandfather's house | combat_training_davhouse
 Combat | Ranged weapons and ammunition | items_ranged_ammo
 Combat | Special attacks | items_special_attack

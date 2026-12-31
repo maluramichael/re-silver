@@ -705,6 +705,17 @@ SILVER_TEST_DATA(combat_input_classic) {
     check(cmds.size() == 1 && cmds[0].target_actor == g, "Strg plus Klick auf den Gegner: Hieb mit Ziel");
 }
 
+namespace {
+
+// The first command of a kind in the list, nullptr without one.
+const Command* find_command(const std::vector<Command>& list, Command::Kind kind) {
+    for (const Command& c : list)
+        if (c.kind == kind) return &c;
+    return nullptr;
+}
+
+}  // namespace
+
 // Karte #3386: belegte Tasten gelten, die alten nicht mehr.
 SILVER_TEST_DATA(combat_input_rebound) {
     const GameData data(game_dir);
@@ -718,11 +729,11 @@ SILVER_TEST_DATA(combat_input_rebound) {
     InputFrame f;
     f.key_down['W'] = true;
     in.update(f, a.s, out);
-    check(out.empty(), "W bewegt nach der Umbelegung nicht mehr");
+    check(!find_command(out, Command::Kind::MoveDir), "W bewegt nach der Umbelegung nicht mehr");
     f.key_down['W'] = false;
     f.key_down['I'] = true;
     in.update(f, a.s, out);
-    check(out.size() == 1 && out[0].kind == Command::Kind::MoveDir, "I bewegt jetzt vorwärts");
+    check(find_command(out, Command::Kind::MoveDir) != nullptr, "I bewegt jetzt vorwärts");
 
     // Schusszahl (klassisch): umgelegt von F5 auf F9.
     ClassicInput classic;
@@ -740,6 +751,87 @@ SILVER_TEST_DATA(combat_input_rebound) {
     check(out.size() == 1 && out[0].kind == Command::Kind::SetShots, "F9 setzt sie");
 }
 
+// Modern controls: the hero looks at the point under the mouse pointer (Command::Face), except while he strikes.
+SILVER_TEST_DATA(combat_input_modern_facing) {
+    const GameData data(game_dir);
+    Arena a(data);
+    ModernInput modern;
+    ClassicInput classic;
+    std::vector<Command> out;
+    int floors = 0, walls = 0, wrong = 0, off = 0, classic_faces = 0;
+    for (int y = 20; y < 480; y += 40) {
+        for (int x = 20; x < 640; x += 40) {
+            InputFrame f;
+            f.ui.mouse_x = x, f.ui.mouse_y = y;
+            out.clear();
+            classic.update(f, a.s, out);
+            if (find_command(out, Command::Kind::Face)) ++classic_faces;
+            out.clear();
+            modern.update(f, a.s, out);
+            const Command* face = find_command(out, Command::Kind::Face);
+            int bx = 0, by = 0;
+            output_to_background(a.s, f, x, y, bx, by);
+            Vec3 floor;
+            const bool on_floor = floor_point_at(a.s, bx, by, floor);
+            ++(on_floor ? floors : walls);
+            if (!face) {
+                ++wrong;
+                continue;
+            }
+            const float height = a.david().position.y;
+            if (on_floor ? dist_xz(face->target, floor) > 0.01f : std::fabs(face->target.y - height) > 0.5f) ++wrong;
+            for (const Command& c : out) a.s.submit(c);
+            a.s.tick();
+            const Vec3 d = face->target - a.david().position;
+            const float want = std::atan2(d.x, d.z) * 180.0f / 3.14159265f;
+            if (std::fabs(std::remainder(want - a.david().yaw, 360.0f)) > 0.1f) ++off;
+        }
+    }
+    check(floors > 20 && walls > 5, fmt("pointer over floor %.0f times, over walls %.0f times", floors, walls));
+    check(wrong == 0,
+          fmt("Face with the point under the pointer, on walls at the height of the hero (%.0f wrong)", wrong));
+    check(off == 0, fmt("David looks at the point (%.0f times not)", off));
+    check(classic_faces == 0, "the classic scheme never sends Face");
+
+    // The raised shield turns with him.
+    a.cs->equip(a.david().handle, 48);  // woodshld, as in combat_defense
+    const Vec3 side = ahead(a.david(), 300, 90);
+    for (int i = 0; i < 20; ++i) {
+        a.s.submit(Command::act(Command::Action::Shield));
+        if (i >= 15) a.s.submit(Command::face(side));
+        a.s.tick();
+    }
+    const Vec3 to_side = side - a.david().position;
+    const float side_yaw = std::atan2(to_side.x, to_side.z) * 180.0f / 3.14159265f;
+    check(a.david().hold && std::fabs(std::remainder(side_yaw - a.david().yaw, 360.0f)) < 0.1f,
+          "the raised shield turns with the pointer");
+    for (int i = 0; i < 60; ++i) a.s.tick();
+
+    // A blow turns him to the foe, the pointer behind his back waits until it is over.
+    const int32_t g = a.spawn(150);
+    const Vec3 behind = ahead(a.david(), -300);
+    const auto toward = [&](const Vec3& p) {
+        const Vec3 d = p - a.david().position;
+        return std::fabs(std::remainder(std::atan2(d.x, d.z) * 180.0f / 3.14159265f - a.david().yaw, 360.0f));
+    };
+    a.s.submit(Command::face(behind));
+    a.s.submit(Command::act(Command::Action::Slash, g));
+    a.s.tick();
+    check(a.david().one_shot && toward(a.s.actor(g)->position) < 1, "the blow turns David to the grunt");
+    int ticks = 0;
+    bool kept = true;
+    for (; ticks < 200 && a.david().one_shot; ++ticks) {
+        a.s.submit(Command::face(behind));
+        const bool striking = a.david().one_shot;
+        a.s.tick();
+        if (striking && a.david().one_shot) kept = kept && toward(a.s.actor(g)->position) < 5;
+    }
+    check(ticks > 5 && kept, fmt("Face does not turn him during the blow (%.0f ticks)", ticks));
+    a.s.submit(Command::face(behind));
+    a.s.tick();
+    check(toward(behind) < 0.1f, "after it he looks at the pointer again");
+}
+
 // Modernes Schema: WASD relativ zur Kamera, Aktionstasten mit automatischem Ziel.
 SILVER_TEST_DATA(combat_input_modern) {
     GameData data(game_dir);
@@ -751,8 +843,8 @@ SILVER_TEST_DATA(combat_input_modern) {
     in.update(f, a.s, out);
     Vec3 right, forward;
     camera_ground_axes(a.s, right, forward);
-    check(out.size() == 1 && out[0].kind == Command::Kind::MoveDir &&
-              std::fabs(out[0].direction.x - forward.x) < 0.01f && std::fabs(out[0].direction.z - forward.z) < 0.01f,
+    const Command* walk = find_command(out, Command::Kind::MoveDir);
+    check(walk && std::fabs(walk->direction.x - forward.x) < 0.01f && std::fabs(walk->direction.z - forward.z) < 0.01f,
           fmt("W: Richtung in die Tiefe des Bildes (%.2f, %.2f)", forward.x, forward.z));
     // Jede Taste läuft im Bild in ihre Richtung, in Räumen mit verschiedenen Kameras (SIL-6207: A und D vertauscht).
     struct Way {

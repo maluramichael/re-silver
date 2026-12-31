@@ -349,6 +349,7 @@ struct GameView::Impl {
         items_ui.set_keys(keys);
         map_overlay.set_key(keys[game::KeyAction::Map]);
     }
+    std::string last_face;  // Command::Face as last written to the log
     // Neuer Raum ins Protokoll, Darstellung auf den Takt der Session.
     void after_ticks() {
         if (session.has_room() && session.room().name != last_room) {
@@ -597,7 +598,11 @@ void GameView::update(const InputFrame& frame, int ticks) {
     }
     if (m.bot_on && g.has_room()) m.bot.update(g, cmds);
     for (const Command& c : cmds) {
-        log_line("Takt %lld: Befehl %s", (long long)g.ticks(), describe(c).c_str());
+        const std::string text = describe(c);
+        // The modern controls send Face with every picture: the log gets it when the point changes.
+        const bool logged = c.kind == Command::Kind::Face && text == m.last_face;
+        if (c.kind == Command::Kind::Face) m.last_face = text;
+        if (!logged) log_line("Takt %lld: Befehl %s", (long long)g.ticks(), text.c_str());
         g.submit(c);
     }
     if (m.coop.is_guest()) return m.coop.order(g);  // the rest is up to the host, exchange shows it

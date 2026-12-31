@@ -22,6 +22,7 @@ Stand 02.12.2026, GOG-Fassung 1.23 deutsch, zusammengeführt mit Dialogen, Gegen
 | `engine/game/combat_sounds.cpp` | Kampfgeräusche über `AudioSink::play_named` |
 | `engine/game/combat_input.cpp` | Strg-Gesten von `ClassicInput`, `actor_at`, `floor_point_at`, `camera_ground_axes` |
 | `engine/game/modern_input.h/.cpp` | `ModernInput` |
+| `engine/game/hero_facing.cpp` | `Command::Face`: wann der Held zum Mauspunkt schaut, Rückwärtsgang |
 | `engine/game/combat_state.cpp` | Kampfzustand im Spielstand (Version 5), Neuaufbau für ältere Stände |
 | `engine/game/animation_set.*` | `CharacterLibrary` nimmt Modell, Bewegung, Werte und Figurnummer aus `engine/gamedata` (Rückfall: Heuristik) |
 | `app/game_combat.h/.cpp` | Waffe und Schild an Figuren außer Helden, Lebensbalken über Gegnern, Rückrufe für Heldentod und Tod der Gruppe (Log), Autopilot `-combat-bot` |
@@ -217,6 +218,10 @@ Zahlen (eigene Wahl, das Handbuch nennt keine): Schwung ab 24 Pixel Mausweg, Spe
 
 `silver.exe -game -controls modern`, im Spielablauf `controls=modern` in silver.ini. W/A/S/D bewegt relativ zur Raumkamera (Kameraachsen aus PAK-Abschnitt 5 in die Bodenebene gelegt, `camera_ground_axes`; Bildschirm rechts ist gegen die Kameraachse `right`, weil `CameraProjection::project` spiegelt, `Command::MoveDir`, Gleiten über `NavMesh::slide`), Umschalt rennt; Hineinlaufen in eine Ausgangsschwelle (90 Einheiten) geht hinaus. Aktionstasten mit automatischem Ziel (nächster Feind im Kegel ±70 Grad bis 700, T wechselt): J Schlag, U Schwung links, O Schwung rechts, I Ausfall, K Rückhand, L Spezial, Leertaste Ausweichen, E halten Schild, F Fernkampf. Maus und Tasten des klassischen Schemas bleiben nutzbar. Belegung eigene Wahl, frei änderbar erst mit dem Optionsmenü (Meilenstein 9). Test `combat_input_modern`: W, A, S und D bewegen David in zwei Räumen im Bild in ihre Richtung, J trifft den Grunt im Blickkegel.
 
+**Blick zum Mauszeiger** (eigene Regel, nicht im Original): das Schema schickt in jedem Bild `Command::Face` mit dem Punkt unter dem Mauszeiger, im Stehen und im Gehen. Der Befehl gilt einen Takt wie `MoveDir`, ohne ihn schaut der Held wieder in Laufrichtung. Punkt: der Boden (`floor_point_at`), über Wand und Kulisse der Schnitt mit der Höhe des Helden, denn in gno/boilarea liegen nur 24 von 192 geprüften Mauslagen über Boden. Vorrang haben Zwischenszene und Dialog (Eingabesystem ungleich 1), eine laufende Befehlsliste der Figur, ein Weg, den der Spieler nicht auf den Boden geklickt hat (Ausgang, Gespräch, Aufheben), und jede einmalige Animation (Hieb, Treffer, Ausweichen, Zauber); mit erhobenem Schild dreht er sich mit (`GameSession::faces_point`). `ClassicInput` schickt den Befehl nie. Tests `combat_input_modern_facing`, `game_face_command`, `game_face_in_dialog`.
+
+**Rückwärtsgang:** liegt die Laufrichtung mehr als 90 Grad neben dem Blick, spielt der Held `chars/anims/stepb.anm` (zurück unter 80 Grad, damit die Beine an der Grenze nicht flackern). Belegt an den Dateien: die Bewegungstabelle der Helden hat keinen Rückwärtsgang. Die Plätze 25 `stepk` (18 Bilder, 48 Einheiten zurück) und 29 `fasthopb` (17 Bilder, 111 Einheiten), mit denen Gegner beim Umkreisen zurückweichen, sind einzelne Schritte ohne Schleifenkennzeichen. `stepb.anm` steht in keiner Tabelle, hat aber Schleifenkennzeichen und 46 Knoten wie `walk.anm`, geht in 40 Bildern 249 Einheiten zurück und endet in der Anfangspose; neun Raumskripte nennen sie (palace/s_throne, rain/temple und andere). Am Bild geprüft an David, Sekune, Vivienne, Jug, Cagen und Chiaro. Die Geschwindigkeit bleibt die des Gehens und Rennens, die Animation läuft entsprechend schneller (Gehen 1,2, Rennen 3,3 Bilder je Takt). Der Werwolf hat keinen eigenen Rückwärtsgang und behält den normalen.
+
 ### Eingabesystem
 
 davhouse setzt `set_input_system(1)` genau dann, wenn der Spieler handeln soll, und 2 in Zwischenszenen. Ob 2 die Eingabe im Original sperrt, ist offen; der Kern sperrt nicht (`GameSession::input_system()` zum Lesen). Test-Spieler und Autopilot greifen bei 2 nicht an.
@@ -263,7 +268,7 @@ Belegt: Angriffscodes 28 bis 31 und 16/17 mit Plätzen und Übungen; der Übungs
 
 Vermutet: Trefferbild aus Wort 5 (Gegenprobe am Schwertknoten); Bedeutung der Typ-Bits; Rückhand = Drehhieb; Bedeutung von `fn_1`, `fn_2`, `fn_19`, `fn_25`, `fn_47`, `fn_92`, `fn_214`, `freeze_enemy`, `char_attack`; Trefferanimationen nach Richtung; Töne nach Dateinamen.
 
-Eigene Regeln: das befohlene Ausweichen bleibt auf der Stelle, Reichweiten und Winkel, alle Formeln aus `rules.h`, KI-Zahlen, Liegezeit, Gestenschwellen, moderne Belegung, ein Weg für Schaden und Tod (Zaubertreffer wie Hiebe), zerbrochener Schild verschwindet, 2 s bis Game Over.
+Eigene Regeln: das befohlene Ausweichen bleibt auf der Stelle, Reichweiten und Winkel, alle Formeln aus `rules.h`, KI-Zahlen, Liegezeit, Gestenschwellen, moderne Belegung, Blick zum Mauszeiger, ein Weg für Schaden und Tod (Zaubertreffer wie Hiebe), zerbrochener Schild verschwindet, 2 s bis Game Over.
 
 Offen: Gruppe der Angriffstabelle je Waffe; Wörter 3, 7 bis 9 der Angriffssätze; `play_char_ai_script` und die KI-Tabellen der Gegner außer Schlüssel 7; Abstand zwischen Figuren; ob das Eingabesystem 2 die Eingabe sperrt; ob Leichen liegen bleiben; Spezialangriffe der Helden (Ausrüstung im Platz "Spezial", `ItemSystem`, noch nicht an den Kampf angebunden); Lauf auf dem XP-Testrechner (in der Werkstatt).
 

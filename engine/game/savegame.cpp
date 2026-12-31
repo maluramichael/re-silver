@@ -97,6 +97,7 @@ std::vector<uint8_t> SaveAccess::save(const GameSession& s, Purpose purpose) {
         for (int p : a.waypoints) w.i32(p);
         w.u32(uint32_t(a.waypoint_index));
         w.vec(a.move_dir), w.b(a.move_dir_active);
+        w.vec(a.face_point), w.b(a.face_active);  // version 26
         w.i32(a.hp), w.i32(a.hp_max), w.i32(a.mp), w.i32(a.mp_max);
         w.f32(a.time_scale);  // Version 4
         // Version 5: Kampffelder der Figur (Schild, Todesbild halten, tot, Gegner im Kampf).
@@ -307,6 +308,7 @@ void SaveAccess::load(GameSession& s, ByteView state, Purpose purpose) {
         for (int& p : a.waypoints) p = r.i32();
         a.waypoint_index = r.u32();
         a.move_dir = r.vec(), a.move_dir_active = r.b();
+        if (version >= 26) a.face_point = r.vec(), a.face_active = r.b();
         a.hp = r.i32(), a.hp_max = r.i32(), a.mp = r.i32(), a.mp_max = r.i32();
         if (version >= 4) a.time_scale = r.f32();
         if (version >= 5) {

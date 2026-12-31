@@ -9,8 +9,27 @@
 #include "core/angles.h"
 #include "game/combat.h"
 #include "game/game_session.h"
+#include "world/navigation.h"
 
 namespace silver::game {
+
+namespace {
+
+constexpr float kFarthestLook = 20000;  // room units along the ray, for a pointer on the horizon or above it
+
+// Where the ray through a background pixel meets the height of the hero. Most of a picture is wall and backdrop
+// without a floor (gno/boilarea: 7 of 8 pixels), the hero looks there all the same.
+Vec3 level_point(const GameSession& s, int bg_x, int bg_y, float height) {
+    Vec3 origin, direction;
+    camera_ray(s.room().projection, float(bg_x) + 0.5f, float(bg_y) + 0.5f, origin, direction);
+    const float drop = origin.y - height;
+    const bool meets = drop > 0 && -direction.y * kFarthestLook > drop;
+    Vec3 p = origin + direction * (meets ? drop / -direction.y : kFarthestLook);
+    p.y = height;
+    return p;
+}
+
+}  // namespace
 
 int32_t ModernInput::pick_target(const GameSession& s, Pick pick) const {
     const bool cycle = pick == Pick::Next;
@@ -42,6 +61,7 @@ void ModernInput::update(const InputFrame& in, const GameSession& s, std::vector
     const Actor* hero = s.primary_actor();
     if (!hero) return;
     update_target(in, s, *hero);
+    face_pointer(in, s, *hero, out);
     walk(in, s, *hero, out);
     press_actions(in, out);
 }
@@ -56,6 +76,15 @@ void ModernInput::update_target(const InputFrame& in, const GameSession& s, cons
         hover_.kind = Hover::Kind::Enemy;
         hover_.actor = target_;
     }
+}
+
+void ModernInput::face_pointer(const InputFrame& in, const GameSession& s, const Actor& hero,
+                               std::vector<Command>& out) const {
+    int x = 0, y = 0;
+    output_to_background(s, in, in.ui.mouse_x, in.ui.mouse_y, x, y);
+    Vec3 point;
+    if (!floor_point_at(s, x, y, point)) point = level_point(s, x, y, hero.position.y);
+    out.push_back(Command::face(point));
 }
 
 void ModernInput::walk(const InputFrame& in, const GameSession& s, const Actor& hero, std::vector<Command>& out) const {

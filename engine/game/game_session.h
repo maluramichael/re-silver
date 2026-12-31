@@ -78,6 +78,8 @@ struct Actor {
     size_t waypoint_index = 0;
     Vec3 move_dir;  // MoveDir dieses Takts
     bool move_dir_active = false;
+    Vec3 face_point;  // Face of this tick
+    bool face_active = false;
 
     // Lebenspunkte: eine Quelle für Kampf, Magie, Gegenstände und HUD (Schaden und Heilung über game/damage.h bzw.
     // CombatSystem, gespiegelt im Objektfeld character_stats_p + 28). Magie: geführt von MagicSystem.
@@ -93,6 +95,8 @@ struct Actor {
     int32_t engaged = 0;
 
     bool moving() const { return !path.empty() || move_dir_active; }
+    // Both hold for one tick only.
+    void clear_held_commands() { move_dir_active = face_active = false; }
     const AnimationSet* body() const { return look ? look : set; }
     // Das Original ordnet eine Figur nach der Vorsilbe ihrer Kennung ein (belegt, 0x48a4e0): f Gegner, n Nebenfigur,
     // auch wenn create_enemy sie anlegt (Chronist "nchronicl").
@@ -366,7 +370,10 @@ private:
     bool players_near(const RoomExit& exit) const;
     void set_anim(Actor& a, const std::string& path, uint32_t frames, bool one_shot);
     void stand(Actor& a);  // sets the standing animation of the present shape
-    void update_move_anim(Actor& a);
+    // backwards: the animation to play instead of the walk or run (backward_walk), nullptr for none
+    void update_move_anim(Actor& a, const AnimInfo* backwards = nullptr);
+    bool faces_point(const Actor& a) const;                          // game/hero_facing.cpp
+    const AnimInfo* backward_walk(const Actor& a, const Vec3& way);  // game/hero_facing.cpp
     bool walk_to(Actor& a, const Vec3& target, bool straight = false);
     // He is turning into a werewolf or back: neither the player nor the fight moves him.
     bool held(const Actor& a) const;

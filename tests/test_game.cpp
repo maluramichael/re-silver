@@ -10,6 +10,7 @@
 #include "check.h"
 #include "game/animation_set.h"
 #include "game/combat.h"
+#include "game/dialog_runner.h"
 #include "game/game_api_impl.h"
 #include "game/game_session.h"
 #include "game/generators.h"
@@ -256,6 +257,104 @@ SILVER_TEST_DATA(game_walk) {
     const Vec3 p1 = m.primary_actor()->position;
     check(dist_xz(p0, p1) > 20, fmt("MoveDir bewegt David um %.0f Einheiten", dist_xz(p0, p1)));
     check(m.room().mesh.floor_at(p1.x, p1.z, p1.y) >= 0, "MoveDir: David bleibt auf dem Boden");
+}
+
+namespace {
+
+float degrees_off(const Actor& a, const Vec3& point) {
+    const Vec3 d = point - a.position;
+    return std::fabs(std::remainder(std::atan2(d.x, d.z) * 180.0f / 3.14159265f - a.yaw, 360.0f));
+}
+
+}  // namespace
+
+// Command::Face (modern controls): the hero looks at the point, standing and walking, for as long as it is repeated.
+SILVER_TEST_DATA(game_face_command) {
+    const GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("gno/boilarea", -1, 2);
+    for (int i = 0; i < 5; ++i) s.tick();
+    check(s.input_system() == 1, "the player is in control");
+    const Actor& david = *s.primary_actor();
+    const Vec3 from = david.position;
+    for (const Vec3 to : {Vec3{0, 0, 500}, Vec3{500, 0, 0}, Vec3{-300, 0, -400}}) {
+        s.submit(Command::face(from + to));
+        s.tick();
+        check(degrees_off(david, from + to) < 0.1f && dist_xz(david.position, from) < 0.01f &&
+                  david.state == ActorState::Standing,
+              fmt("standing: turned to %.0f, %.0f, still on the spot", to.x, to.z));
+    }
+
+    // To the side, facing up. The point is far, so the angle hardly changes on the way.
+    const Vec3 right = {1, 0, 0};
+    const Vec3 up = from + Vec3{0, 0, 5000};
+    bool kept = true;
+    for (int i = 0; i < 20; ++i) {
+        s.submit(Command::face(up));
+        s.submit(Command::move_dir(right, false));
+        s.tick();
+        kept = kept && degrees_off(david, up) < 0.1f;
+    }
+    check(kept && david.position.x - from.x > 100,
+          fmt("walks %.0f to the right and keeps looking up", david.position.x - from.x));
+    s.submit(Command::move_dir(right, false));
+    s.tick();
+    check(degrees_off(david, david.position + right) < 0.1f, "without Face he looks where he walks");
+
+    // Legs: backwards when the way is more than 90 degrees away from the facing.
+    const auto legs = [&](const Vec3& look, const Vec3& way, bool run) {
+        s.submit(Command::face(david.position + look * 1000.0f));
+        s.submit(Command::move_dir(way, run));
+        s.tick();
+        return david.anim;
+    };
+    check(legs(right, right, false) == david.set->walk, "forwards: " + david.anim);
+    check(legs({0.8f, 0, 0.6f}, right, false) == david.set->walk, "37 degrees: " + david.anim);
+    check(legs(right, {-1, 0, 0}, false) == "chars/anims/stepb.anm", "backwards: " + david.anim);
+    check(legs({0.1f, 0, 1}, {-1, 0, 0}, true) == "chars/anims/stepb.anm", "96 degrees, running: " + david.anim);
+    check(legs({-0.1f, 0, 1}, {-1, 0, 0}, true) == "chars/anims/stepb.anm", "84 degrees, no flicker: " + david.anim);
+    check(legs({-0.5f, 0, 1}, {-1, 0, 0}, true) == david.set->run, "63 degrees: " + david.anim);
+    const float frame = (legs(right, {-1, 0, 0}, true), david.frame);
+    legs(right, {-1, 0, 0}, true);
+    check(std::fabs(david.frame - frame - david.set->run_speed / 6.225f) < 0.1f,
+          fmt("running backwards: %.2f pictures a tick, the feet keep up", david.frame - frame));
+
+    // A click of the player: he walks there and looks at the pointer. The way through a door is not his.
+    for (int i = 0; i < 40; ++i) s.tick();
+    const Vec3 goal = from;
+    const Vec3 look = david.position + Vec3{0, 0, 5000};
+    s.submit(Command::move_to(goal, false));
+    s.submit(Command::face(look));
+    s.tick();
+    check(!david.path.empty() && degrees_off(david, look) < 0.1f, "on a clicked way he looks at the point");
+    const RoomExit* door = usable_exit(s);
+    check(door != nullptr, "a door is open");
+    if (!door) return;
+    s.submit(Command::use_exit(door->exit, false));
+    s.submit(Command::face(look));
+    s.tick();
+    check(!david.path.empty() && degrees_off(david, david.path[david.path_index]) < 1,
+          "on the way through a door he looks ahead");
+}
+
+// Scene and dialog of gno/boilintr: Face changes nothing at all.
+SILVER_TEST_DATA(game_face_in_dialog) {
+    const GameData data(game_dir);
+    GameSession with(data), without(data);
+    with.start_in("gno/boilintr");
+    without.start_in("gno/boilintr");
+    int scene = 0, dialog = 0;
+    bool same = true;
+    for (int i = 0; i < 400 && dialog < 100; ++i) {
+        if (with.input_system() == 1) break;
+        ++(with.dialog().active() ? dialog : scene);
+        with.submit(Command::face(with.primary_actor()->position + Vec3{300, 0, i % 2 ? 300.0f : -300.0f}));
+        with.tick();
+        without.tick();
+        same = same && with.state_hash() == without.state_hash();
+    }
+    check(scene > 50 && dialog >= 100, fmt("%.0f ticks of the scene, %.0f of the dialog", scene, dialog));
+    check(same, "same state with and without Face");
 }
 
 // Karte 3365: Strecke je Spielsekunde (kTicksPerSecond Takte), unabhängig von der Bildrate des Fensters. Das Original

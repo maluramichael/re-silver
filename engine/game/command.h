@@ -20,6 +20,8 @@ struct Command {
         MoveDir,       // primären Helden in Richtung `direction` (waagrecht, Raumkoordinaten) bewegen, solange der
                        // Befehl je Takt wiederholt wird; Länge 0 = anhalten. Gleitet am Rand des Laufnetzes
                        // (NavMesh::slide), keine Wegsuche. Für das moderne Schema (WASD relativ zur Kamera)
+        Face,          // turn the primary hero towards `target`; holds for one tick and is repeated every tick, like
+                       // MoveDir. Scripts, dialogs and attacks go first (GameSession::faces_point)
         Stop,          // primären Helden anhalten
         UseExit,       // primären Helden durch Ausgang `exit` schicken (Klick auf das Ausgangssymbol)
         Action,        // Aktion `action` ohne Klickziel (Ziel: `target_actor`, sonst die Logik wählt den nächsten
@@ -67,7 +69,7 @@ struct Command {
 
     Kind kind = Kind::None;
     int player = 0;    // who gives the order: 0 the host or the only player, from 1 on guests (docs/coop.md)
-    Vec3 target;       // MoveTo: Bodenpunkt in Raumkoordinaten
+    Vec3 target;       // MoveTo, Face: Bodenpunkt in Raumkoordinaten
     Vec3 direction;    // MoveDir: Richtung in der Bodenebene (x, z), Länge 0 bis 1 = Anteil der Geschwindigkeit
     bool run = false;  // MoveTo, MoveDir, UseExit: laufen statt gehen
     int exit = -1;     // UseExit: Ausgangsnummer im Raum (RoomExit::exit)
@@ -118,6 +120,12 @@ struct Command {
         c.kind = Kind::MoveDir;
         c.direction = d;
         c.run = run;
+        return c;
+    }
+    static Command face(const Vec3& point) {
+        Command c;
+        c.kind = Kind::Face;
+        c.target = point;
         return c;
     }
     static Command use_exit(int exit, bool run) {

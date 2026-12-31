@@ -56,7 +56,7 @@ void reset_for_arrival(Actor& a) {
     a.pending_exit = -1;
     a.pending_unlock = -1;
     a.one_shot = false;
-    a.move_dir_active = false;
+    a.clear_held_commands();
 }
 
 }  // namespace
@@ -318,7 +318,7 @@ void GameSession::use_teleport(Actor& a, Vec3 before) {
         a.path.clear();
         a.path_index = 0;
         a.pending_unlock = -1;
-        a.move_dir_active = false;
+        a.clear_held_commands();
         return;
     }
 }
@@ -397,11 +397,13 @@ void GameSession::stand(Actor& a) {
     set_anim(a, a.look ? a.look->stand : a.stand_anim, a.look ? a.look->stand_frames : a.stand_frames, false);
 }
 
-void GameSession::update_move_anim(Actor& a) {
+void GameSession::update_move_anim(Actor& a, const AnimInfo* backwards) {
     const AnimationSet* body = a.body();
     if (!body) return;
     if (a.moving()) {
-        if (a.running && !body->run.empty())
+        if (backwards)
+            set_anim(a, backwards->path, backwards->frames, false);
+        else if (a.running && !body->run.empty())
             set_anim(a, body->run, body->run_frames, false);
         else if (!body->walk.empty())
             set_anim(a, body->walk, body->walk_frames, false);
@@ -422,7 +424,7 @@ void GameSession::update_actor(Actor& a) {
         // Tote bewegen sich nicht; die Todesanimation bleibt auf ihrem letzten Bild (hold).
         a.path.clear();
         a.path_index = 0;
-        a.move_dir_active = false;
+        a.clear_held_commands();
     } else if (input_system_ != 1) {
         // Zwischenszene und Dialog: das Skript führt, niemand folgt von selbst (vermutet; gno/entouter schickt den
         // folgenden Großvater die Treppe hinauf und wartet auf ihn, während David unten stehen bleibt).
@@ -455,6 +457,7 @@ void GameSession::update_actor(Actor& a) {
     }
 
     const Vec3 before = a.position;
+    const bool facing = faces_point(a);
     if (a.move_dir_active) {
         const float len = std::sqrt(a.move_dir.x * a.move_dir.x + a.move_dir.z * a.move_dir.z);
         if (len > 0.001f && room_) {
@@ -482,12 +485,18 @@ void GameSession::update_actor(Actor& a) {
         }
         if (a.path_index >= a.path.size()) finish_path(a);
     }
+    const AnimInfo* backwards = nullptr;
+    if (facing) {
+        a.yaw = yaw_to(a.position, a.face_point, a.yaw);
+        if (a.moving()) backwards = backward_walk(a, a.move_dir_active ? a.move_dir : a.position - before);
+    }
     if (a.hero && !a.dead) use_teleport(a, before);
 
-    update_move_anim(a);
+    update_move_anim(a, backwards);
     // Stehanimation ohne Schleifenkennzeichen (Truhe, flipopen): auf Bild 0 stehen bleiben (#3383).
     if (a.set && !a.look && !a.set->stand_loop && !a.one_shot && a.anim == a.stand_anim) a.frame = -a.time_scale;
-    a.frame += a.time_scale;
+    // The feet keep up with the way: it is faster than the backward walk was made for, running all the more.
+    a.frame += backwards ? speed(a) / backwards->root_motion : a.time_scale;
     if (a.frame >= float(a.anim_frames)) {
         if (a.one_shot && a.hold) {
             a.frame = float(a.anim_frames) - 1.0f;
@@ -499,7 +508,7 @@ void GameSession::update_actor(Actor& a) {
             a.frame = std::fmod(a.frame, float(a.anim_frames));
         }
     }
-    a.move_dir_active = false;
+    a.clear_held_commands();
 }
 
 void GameSession::apply(const Command& c) {
@@ -508,7 +517,7 @@ void GameSession::apply(const Command& c) {
     // Während eines Dialogs (Eingabesystem 4) bewegt der Spieler niemanden (docs/module-dialoge.md).
     if (dialog_->blocks_input() &&
         (c.kind == Command::Kind::MoveTo || c.kind == Command::Kind::MoveDir || c.kind == Command::Kind::UseExit ||
-         c.kind == Command::Kind::Action || c.kind == Command::Kind::Talk))
+         c.kind == Command::Kind::Face || c.kind == Command::Kind::Action || c.kind == Command::Kind::Talk))
         return;
     if (c.kind == Command::Kind::MoveTo || c.kind == Command::Kind::MoveDir || c.kind == Command::Kind::UseExit ||
         c.kind == Command::Kind::Stop) {
@@ -534,6 +543,11 @@ void GameSession::apply(const Command& c) {
             p->running = c.run;
             p->move_dir = {c.direction.x, 0, c.direction.z};
             p->move_dir_active = std::fabs(c.direction.x) + std::fabs(c.direction.z) > 0.001f;
+            break;
+        case Command::Kind::Face:
+            if (!p) break;
+            p->face_point = c.target;
+            p->face_active = true;
             break;
         case Command::Kind::Stop:
             if (!p) break;

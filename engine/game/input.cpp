@@ -22,6 +22,9 @@ std::string describe(const Command& c) {
             std::snprintf(buf, sizeof(buf), "Richtung %.2f %.2f%s", c.direction.x, c.direction.z,
                           c.run ? " laufend" : "");
             break;
+        case Command::Kind::Face:
+            std::snprintf(buf, sizeof(buf), "face %.0f %.0f %.0f", c.target.x, c.target.y, c.target.z);
+            break;
         case Command::Kind::Stop:
             std::snprintf(buf, sizeof(buf), "halt");
             break;
