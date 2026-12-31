@@ -59,6 +59,11 @@ void reset_for_arrival(Actor& a) {
     a.clear_held_commands();
 }
 
+bool withheld_in_dialog(Command::Kind k) {
+    return k == Command::Kind::MoveTo || k == Command::Kind::MoveDir || k == Command::Kind::UseExit ||
+           k == Command::Kind::Face || k == Command::Kind::Action || k == Command::Kind::Talk;
+}
+
 }  // namespace
 
 GameSession::GameSession(const GameData& data, Sinks sinks)
@@ -513,10 +518,7 @@ void GameSession::apply(const Command& c) {
     Actor* p = find(hero_of(c.player));
     if (c.player && (input_system_ != 1 || !guest_may(c.kind))) return;  // not into a scene
     // Während eines Dialogs (Eingabesystem 4) bewegt der Spieler niemanden (docs/module-dialoge.md).
-    if (dialog_->blocks_input() &&
-        (c.kind == Command::Kind::MoveTo || c.kind == Command::Kind::MoveDir || c.kind == Command::Kind::UseExit ||
-         c.kind == Command::Kind::Face || c.kind == Command::Kind::Action || c.kind == Command::Kind::Talk))
-        return;
+    if (dialog_->blocks_input() && withheld_in_dialog(c.kind)) return;
     if (c.kind == Command::Kind::MoveTo || c.kind == Command::Kind::MoveDir || c.kind == Command::Kind::UseExit ||
         c.kind == Command::Kind::Stop) {
         if (!c.player) dialog_->cancel_talk();
@@ -554,33 +556,9 @@ void GameSession::apply(const Command& c) {
             p->pending_exit = -1;
             p->pending_unlock = -1;
             break;
-        case Command::Kind::UseExit: {
-            if (!p || !room_) break;
-            const RoomExit* e = room_->exit(c.exit);
-            if (!e) break;
-            // Auch der Klick auf eine gesperrte Tür zählt (belegt, 0x4aa560): gno/screen3 lässt dann den Wächter
-            // sprechen, rain/wiztower beginnt mit dem Horn.
-            vars_.set_global(GameVars::kClickedDoor, c.exit);
-            // Verschlossen: der Held geht ans Schloss und schließt erst dort auf (belegt, 0x4aa560, 0x4fe110). Durch
-            // die Tür führt erst der nächste Klick; dazwischen läuft das Raumskript (verdante/firetree Skript 3).
-            // Die Exe nimmt den ersten gewählten Helden mit Schlüssel, hier geht der primäre (eigene Regel).
-            Vec3 lock;
-            if (sinks_.items->unlock_point(*this, c.exit, lock)) {
-                p->running = c.run;
-                p->pending_exit = -1;
-                if (!walk_to(*p, lock)) walk_to(*p, lock, true);
-                p->pending_unlock = c.exit;
-                break;
-            }
-            if (exit_blocked(c.exit)) {
-                log_line("Takt %lld: Ausgang %d gesperrt", (long long)tick_, c.exit);
-                break;
-            }
-            p->running = c.run;
-            if (!walk_to(*p, e->walk_to)) walk_to(*p, e->walk_to, true);
-            p->pending_exit = c.exit;
+        case Command::Kind::UseExit:
+            if (p && room_) use_exit(*p, c);
             break;
-        }
         case Command::Kind::Action:
             if (p && c.has_point)
                 sinks_.combat->attack_at(p->handle, c.target_actor, int(c.action), c.target);
@@ -588,27 +566,13 @@ void GameSession::apply(const Command& c) {
                 sinks_.combat->attack(p->handle, c.target_actor, int(c.action));
             break;
         case Command::Kind::SelectHero:
-            if (c.hero < 0 || c.hero >= int(own_heroes())) break;
-            if (c.add) {
-                PartyMember& m = party_[size_t(c.hero)];
-                m.selected = !m.selected || c.hero == primary_;
-            } else {
-                for (size_t i = 0; i < own_heroes(); ++i) party_[i].selected = false;
-                party_[size_t(c.hero)].selected = true;
-                primary_ = c.hero;
-            }
+            select_hero(c);
             break;
         case Command::Kind::SelectAll:
             for (PartyMember& m : party_) m.selected = true;
             break;
         case Command::Kind::CycleHero:
-            for (size_t k = 1; k <= own_heroes(); ++k) {
-                const size_t i = (size_t(primary_) + k) % own_heroes();
-                if (party_[i].selected) {
-                    primary_ = int(i);
-                    break;
-                }
-            }
+            cycle_hero();
             break;
         case Command::Kind::Talk:
             dialog_->talk(c.target_actor);
@@ -631,15 +595,67 @@ void GameSession::apply(const Command& c) {
             magic_->apply(c);
             break;
         case Command::Kind::SetShots:
-            for (const PartyMember& m : party_) {
-                const Actor* a = m.selected ? actor(m.handle) : nullptr;
-                if (a && a->player == c.player && !(sinks_.items && sinks_.items->hero_transformed(*this, *a)))
-                    sinks_.combat->set_auto_shots(m.handle, c.shots);
-            }
+            set_shots(c);
             break;
         default:
             if (p && c.about_items()) sinks_.items->order(*this, p->handle, c);
             break;
+    }
+}
+
+void GameSession::use_exit(Actor& p, const Command& c) {
+    const RoomExit* e = room_->exit(c.exit);
+    if (!e) return;
+    // Auch der Klick auf eine gesperrte Tür zählt (belegt, 0x4aa560): gno/screen3 lässt dann den Wächter sprechen,
+    // rain/wiztower beginnt mit dem Horn.
+    vars_.set_global(GameVars::kClickedDoor, c.exit);
+    // Verschlossen: der Held geht ans Schloss und schließt erst dort auf (belegt, 0x4aa560, 0x4fe110). Durch die Tür
+    // führt erst der nächste Klick; dazwischen läuft das Raumskript (verdante/firetree Skript 3). Die Exe nimmt den
+    // ersten gewählten Helden mit Schlüssel, hier geht der primäre (eigene Regel).
+    Vec3 lock;
+    if (sinks_.items->unlock_point(*this, c.exit, lock)) {
+        p.running = c.run;
+        p.pending_exit = -1;
+        if (!walk_to(p, lock)) walk_to(p, lock, true);
+        p.pending_unlock = c.exit;
+        return;
+    }
+    if (exit_blocked(c.exit)) {
+        log_line("Takt %lld: Ausgang %d gesperrt", (long long)tick_, c.exit);
+        return;
+    }
+    p.running = c.run;
+    if (!walk_to(p, e->walk_to)) walk_to(p, e->walk_to, true);
+    p.pending_exit = c.exit;
+}
+
+void GameSession::select_hero(const Command& c) {
+    if (c.hero < 0 || c.hero >= int(own_heroes())) return;
+    if (c.add) {
+        PartyMember& m = party_[size_t(c.hero)];
+        m.selected = !m.selected || c.hero == primary_;
+        return;
+    }
+    for (size_t i = 0; i < own_heroes(); ++i) party_[i].selected = false;
+    party_[size_t(c.hero)].selected = true;
+    primary_ = c.hero;
+}
+
+void GameSession::cycle_hero() {
+    for (size_t k = 1; k <= own_heroes(); ++k) {
+        const size_t i = (size_t(primary_) + k) % own_heroes();
+        if (party_[i].selected) {
+            primary_ = int(i);
+            return;
+        }
+    }
+}
+
+void GameSession::set_shots(const Command& c) {
+    for (const PartyMember& m : party_) {
+        const Actor* a = m.selected ? actor(m.handle) : nullptr;
+        if (a && a->player == c.player && !(sinks_.items && sinks_.items->hero_transformed(*this, *a)))
+            sinks_.combat->set_auto_shots(m.handle, c.shots);
     }
 }
 

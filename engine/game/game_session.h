@@ -350,6 +350,10 @@ private:
     void place_party_at(const Vec3& pos);
     std::vector<int32_t> travellers() const;
     void apply(const Command& c);
+    void use_exit(Actor& p, const Command& c);
+    void select_hero(const Command& c);
+    void cycle_hero();
+    void set_shots(const Command& c);
     void update_actor(Actor& a);
     void update_camera(bool snap);
     void update_room_anim_flags();
