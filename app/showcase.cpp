@@ -127,8 +127,10 @@ Options parse_options() {
     // Installiert oder entpackt (re-silver.exe): im eigenen Ordner. Sonst wie die Tests: .local/playthrough neben
     // .local/bin.
     if (o.saves.empty()) {
-        const std::string base = file_exists(join_path(executable_dir(), "re-silver.exe"))
-                                     ? executable_dir()
+        // Linux archive: the program is "re-silver" without ".exe".
+        const bool unpacked = file_exists(join_path(executable_dir(), "re-silver.exe")) ||
+                              file_exists(join_path(executable_dir(), "re-silver"));
+        const std::string base = unpacked ? executable_dir()
                                      : join_path(executable_dir(), "..");
         o.saves = join_path(base, "playthrough");
     }

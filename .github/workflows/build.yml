@@ -1,5 +1,5 @@
 # Baut Engine und Setup bei jedem Push und hängt das Setup als Artefakt an; ein Tag v* legt ein GitHub-Release
-# mit dem Setup an. Vorlage: re-playbook/templates/.github/workflows/build.yml (HANDBUCH.md Abschnitt 13).
+# mit dem Setup, dem Portable-Zip und dem Archiv für Linux an. Vorlage: re-playbook/templates/.github/workflows/build.yml (HANDBUCH.md Abschnitt 13).
 # Im Projekt nur den Block env anpassen. Lokal baut tools/build_setup.py dasselbe, Tags setzt tools/release.py.
 name: build
 
@@ -26,6 +26,7 @@ env:
   PROJECT: re-silver  # Setup heißt re-silver-setup.exe und liegt nach dem Build in .local/bin
   XP_TOOLSET: "true"  # "false" für Projekte ohne XP-Ziel oder ohne v141_xp (HANDBUCH.md Abschnitt 1)
   XP_SKIP: ""  # Dritt-DLLs, die das Setup erst ab Windows 7/8 ablegt, z. B. "DDraw.dll,D3DImm.dll" (dgVoodoo)
+  LINUX_ARCHIVE: "1"  # "1": job linux builds the Linux archive with tools/linux_package.py, a release carries it
 
 jobs:
   build:
@@ -127,18 +128,56 @@ jobs:
           path: .local/bin/test-results.json
           if-no-files-found: ignore
 
+  # A job cannot read env in its "if", so this one hands the switch on.
+  switch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      linux: ${{ env.LINUX_ARCHIVE }}
+    steps:
+      - run: "true"
+
+  # The Linux download, built in a container with an old glibc and started on another distribution.
+  linux:
+    needs: switch
+    if: needs.switch.outputs.linux == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the archive, tests without game data
+        run: |
+          case "$GITHUB_REF" in refs/tags/v*) version=${GITHUB_REF_NAME#v} ;; *) version=dev-$(echo "$GITHUB_SHA" | cut -c 1-7) ;; esac
+          python3 -I tools/linux_package.py build --version "$version"
+      - name: Start it on Debian 12
+        run: python3 -I tools/linux_package.py try --image debian:12
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.PROJECT }}-linux
+          path: .local/bin/${{ env.PROJECT }}-linux-x86_64.tar.gz
+          if-no-files-found: error
+
+  # Only a tag, and only when every download of the game is there: a skipped job linux is one the game does not have.
+  release:
+    needs: [build, switch, linux]
+    if: >-
+      !cancelled() && github.ref_type == 'tag' && needs.build.result == 'success' && needs.switch.result == 'success'
+      && (needs.linux.result == 'success' || needs.linux.result == 'skipped')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: ${{ env.PROJECT }}-*
+          path: .local/bin
+          merge-multiple: true
       - name: Release anlegen
-        if: github.ref_type == 'tag'
-        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $version = $env:GITHUB_REF_NAME.TrimStart("v")
-          $notes = "tools/release-notes.md"
-          # Nicht als if-Ausdruck zuweisen: ein Ergebnis mit einem Element wird zum String, und @noteArgs zerlegt ihn
-          # in Einzelzeichen (gh: "no matches found for `-`", re-sacredgold Lauf 47552019871).
-          $noteArgs = @("--generate-notes")
-          if (Test-Path $notes) { $noteArgs = @("--notes-file", $notes) }
+          version=${GITHUB_REF_NAME#v}
+          if [ -f tools/release-notes.md ]; then set -- --notes-file tools/release-notes.md; else set -- --generate-notes; fi
+          if [ "$LINUX_ARCHIVE" = 1 ]; then set -- ".local/bin/$PROJECT-linux-x86_64.tar.gz" "$@"; fi
           # LICENSE und NOTICE als eigene Assets: Apache-2.0 verlangt beide bei jeder Weitergabe (re-nfsu).
-          gh release create $env:GITHUB_REF_NAME ".local/bin/$env:PROJECT-setup.exe" ".local/bin/$env:PROJECT-$version-portable.zip" LICENSE NOTICE --title "$env:PROJECT $version" @noteArgs
-          if ($LASTEXITCODE -ne 0) { throw "gh release create fehlgeschlagen" }
+          gh release create "$GITHUB_REF_NAME" ".local/bin/$PROJECT-setup.exe" ".local/bin/$PROJECT-$version-portable.zip" LICENSE NOTICE --title "$PROJECT $version" "$@"

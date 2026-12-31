@@ -99,7 +99,7 @@ The pictures are from the engine itself and show data of the original game.
 
 ## Get started
 
-1. Download `re-silver-setup.exe` or the portable zip from the [latest release](https://github.com/maluramichael/re-silver/releases/latest).
+1. Windows: download `re-silver-setup.exe` or the portable zip from the [latest release](https://github.com/maluramichael/re-silver/releases/latest).
 2. The setup finds a GOG installation of Silver. With the zip, choose the folder of your installed game in the launcher.
 3. Start the launcher and press Play.
 
@@ -107,7 +107,9 @@ It is made for Windows XP SP3 and later: the program is 32-bit and also runs on 
 
 Something wrong? Open an [issue](https://github.com/maluramichael/re-silver/issues/new/choose) and attach `silver.log`. It lies beside the program (the install folder or the folder you unzipped) and starts with the version, your system and your release of Silver.
 
-macOS and Linux have no download yet, you build the game and its launcher yourself: [macOS](docs/macos.md) (German), [Linux](docs/linux.md). On Linux it has not run on a real desktop yet.
+**Linux and Steam Deck** (from the release after 0.16.0): `re-silver-linux-x86_64.tar.gz`, no Proton needed. Unpack it, start `re-silver-launcher`, choose your Silver folder; the `README.txt` inside has the Steam Deck steps. It has not run on a real Linux desktop or a Deck yet.
+
+macOS has no download yet, you build the game and its launcher yourself: [macOS](docs/macos.md) (German).
 
 ## Documentation
 
@@ -118,7 +120,7 @@ macOS and Linux have no download yet, you build the game and its launcher yourse
 | [Building](docs/building.md) | tools, command line, checks, folders |
 | [Architecture](docs/architecture.md) | how the engine is built |
 | [Launcher](docs/launcher.md), [Modding](docs/modding.md) | every setting, mods and the Lua interface |
-| [Linux](docs/linux.md) | native build on Linux |
+| [Linux](docs/linux.md) | Linux download and native build |
 | [Installer](docs/installer.md), [macOS](docs/macos.md) | setup and release, native build on a Mac (German) |
 | [File formats](docs/formate.md), [all docs](docs/README.md) | formats, engine modules (German) |
 
