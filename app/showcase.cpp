@@ -130,8 +130,7 @@ Options parse_options() {
         // Linux archive: the program is "re-silver" without ".exe".
         const bool unpacked = file_exists(join_path(executable_dir(), "re-silver.exe")) ||
                               file_exists(join_path(executable_dir(), "re-silver"));
-        const std::string base = unpacked ? executable_dir()
-                                     : join_path(executable_dir(), "..");
+        const std::string base = unpacked ? executable_dir() : join_path(executable_dir(), "..");
         o.saves = join_path(base, "playthrough");
     }
     if (!o.record.empty()) o.speed = 1;  // ab Tempo 2 wäre der Spielton stumm
