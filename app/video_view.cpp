@@ -38,11 +38,11 @@ VideoView::VideoView(const GameData& data, const std::string& rel, bool loop, bo
     file_.reset(new MappedFile(data.path(rel)));
     if (ends_with(rel_, ".smk")) {
         smk_.reset(new SmackerDecoder(file_->view()));
-        smk_->set_audio_callback([this](const PcmBlock& b) { on_audio(b); });
+        smk_->set_audio_callback([this](const re::PcmBlock& b) { on_audio(smacker_block(b)); });
         smk_->next_frame(loop_);
         frames_shown_ = 1;
         const SmackerHeader& h = smk_->header();
-        log_line("Film %s: SMK%d %ux%u, %u Bilder, %.2f ms je Bild, Flags %u%s", rel.c_str(), h.version, h.width,
+        log_line("Film %s: SMK%u %ux%u, %u Bilder, %.2f ms je Bild, Flags %u%s", rel.c_str(), h.version, h.width,
                  h.height, h.frames, h.frame_ms(), h.flags, h.has_ring_frame() ? " (Ringbild)" : "");
         if (allow_room) setup_room(data, rel_);
     } else if (ends_with(rel_, ".avi")) {
@@ -296,13 +296,14 @@ bool VideoView::show(double wall_total, Surface& s) {
 
 void VideoView::draw(Surface& s) const {
     if (smk_) {
-        const IndexedImage& img = smk_->image();
+        const IndexedImage img = smacker_picture(*smk_);
+        const Palette pal = smacker_palette(*smk_);
         if (pak_) {
             s.blit(pak_->background.image, pak_->background.palette, -scroll_x_, -scroll_y_);
-            s.blit(img, smk_->palette(), anim_x_ - scroll_x_, anim_y_ - scroll_y_);
+            s.blit(img, pal, anim_x_ - scroll_x_, anim_y_ - scroll_y_);
         } else {
             s.clear(0);
-            s.blit(img, smk_->palette(), (s.width() - img.width) / 2, (s.height() - img.height) / 2);
+            s.blit(img, pal, (s.width() - img.width) / 2, (s.height() - img.height) / 2);
         }
         return;
     }

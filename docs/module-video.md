@@ -1,6 +1,6 @@
 # Modul Video: Smacker-Filme, AVI, Raumanimationen
 
-Stand 02.12.2026, geprüft an der GOG-Fassung 1.23 deutsch (Build 22789). Meilenstein 7. Code: `engine/video/smacker.h/.cpp` (Smacker-Dekoder), `engine/video/avi.h/.cpp` (AVI-Leser, IMA ADPCM), `engine/video/jpeg.h/.cpp` (Baseline-JPEG für die gewandelten Filme), `engine/video/converted_video.h/.cpp` (gewandelte AVI finden und Bild für Bild dekodieren), `engine/video/theora_film.h/.cpp` (Bild aus den `.ogv` der GOG-Fassung), `engine/video/video_audio.h/.cpp` (Filmton an `engine/audio`, Filmuhr), `engine/video/room_anim.h/.cpp` (Lage der Raumanimationen aus den Raumskripten), `engine/video/pcm.h` (Tonschnittstelle), Werkzeug `tools/convert_videos.py`, Ansicht `app/video_view.h/.cpp`, Tests `tests/test_video.cpp` (Filter `smacker`, `avi`, `ima`, `room_anim`) und `tests/test_video_convert.cpp` (Filter `video_convert`, `video_audio`).
+Stand 02.12.2026, geprüft an der GOG-Fassung 1.23 deutsch (Build 22789). Meilenstein 7. Code: `re/smacker.h` aus anvil (Smacker-Dekoder, Ziel `anvil::video`), `engine/video/smacker_frame.h` (seine Ausgabe als Bild, Palette und Tonblock der Engine), `engine/video/avi.h/.cpp` (AVI-Leser, IMA ADPCM), `engine/video/jpeg.h/.cpp` (Baseline-JPEG für die gewandelten Filme), `engine/video/converted_video.h/.cpp` (gewandelte AVI finden und Bild für Bild dekodieren), `engine/video/theora_film.h/.cpp` (Bild aus den `.ogv` der GOG-Fassung), `engine/video/video_audio.h/.cpp` (Filmton an `engine/audio`, Filmuhr), `engine/video/room_anim.h/.cpp` (Lage der Raumanimationen aus den Raumskripten), `engine/video/pcm.h` (Tonschnittstelle), Werkzeug `tools/convert_videos.py`, Ansicht `app/video_view.h/.cpp`, Tests `tests/test_video.cpp` (Filter `smacker`, `avi`, `ima`, `room_anim`) und `tests/test_video_convert.cpp` (Filter `video_convert`, `video_audio`).
 
 "Belegt" heißt: an allen Dateien geprüft und im Test festgehalten, oder am Bild gegengeprüft. "Vermutet" heißt: Deutung ohne Gegenprobe. "Offen" heißt: nicht geklärt.
 
@@ -47,18 +47,20 @@ Videobitstrom: Blöcke zu 4 x 4 Pixeln zeilenweise. Der Type-Baum liefert je Ket
 
 Palette: Länge in 4-Byte-Einheiten im ersten Byte; dann Befehle: Bit 7 = Einträge übernehmen, Bit 6 = Einträge aus der vorigen Palette ab einem Index kopieren, sonst Rot, Grün, Blau zu je 6 Bit. 6 Bit werden mit `(v << 2) | (v >> 4)` auf 8 Bit gebracht (dieselben Werte wie die Tabelle im Wiki).
 
+Der Dekoder liegt in anvil (seit SIL-6593, vorher hier): dort stehen seine Prüfungen an gebauten Filmen (`tests/test_smacker.cpp`), hier die an den echten.
+
 ### Befunde an allen 362 Dateien (Test `smacker_all`, `smacker_known`)
 
 - Die dekodierten Bilder sind festgehalten: je Datei Bildzahl und FNV-1a 64 über Palette und Pixel aller Bilder (ohne Ringbild), Tabelle `tests/data/smacker_frames.tsv` aus GOG 1.23 deutsch (Test `smacker_frame_hashes`; mit `SILVER_SMACKER_HASHES=<Datei>` schreibt er die Tabelle neu).
 
 - Nur `SMK2`, kein `SMK4`. Kein Film hat Ton: alle Tongrößen und Tonraten im Kopf sind 0. Die Engine spielt den Raumton also nicht über die Filme.
 - Kopf + Tabellen + Bäume + Summe der Bildgrößen ergeben bei allen Dateien genau die Dateigröße. Die unteren 2 Bit der Bildgrößen sind überall 0 (das Schlüsselbild-Flag wird nicht benutzt), die Bildarten tragen nur das Palettenbit (370 Palettenblöcke).
-- Alle 21.058 Bilder und die 269 Ringbilder dekodieren; der Videobitstrom jedes Bilds geht bis auf weniger als 32 Bit auf (vermutet: Bilder auf 4 Byte aufgefüllt). Blöcke: Mono 7,7 Mio., Voll 13,6 Mio., Leer 52,7 Mio., Füllung 2,4 Mio.
+- Alle 21.058 Bilder und die 269 Ringbilder dekodieren; der Videobitstrom jedes Bilds geht bis auf weniger als 32 Bit auf (gemessen mit dem früheren eigenen Dekoder, anvil gibt das nicht aus; vermutet: Bilder auf 4 Byte aufgefüllt). Blöcke: Mono 7,7 Mio., Voll 13,6 Mio., Leer 52,7 Mio., Füllung 2,4 Mio.
 - Bildraten: -4166 (24 Bilder/s, 145 Dateien), -7100 (14,1/s, 134), -5555 (18/s, 19), -7142 (11), -6666 (11), -3333 (9), 100 (positiv: 100 ms, 5) und Einzelne. Regel aus dem Wiki: positiv ms je Bild, negativ in 1/100 ms, 0 heißt 10 Bilder/s.
 - Maße: alle durch 4 teilbar; Zwischensequenzen 640 x 480 (silver2), 640 x 224 (outroa, spindown), 656 x 240 (boxrlo, eroom3), 224 x 224 (boat2); Raumanimationen von kleinen Teilen (24 x 32) bis 480 x 436.
 - Flags: 93 Dateien 0, 267 Dateien 1 (Ringbild), 2 Dateien 5 (`chains/bigroom8/torch1`, `torch2`: Ringbild und Bit 2 "Y-verdoppelt"). Belegt für Bit 2: erst mit verdoppelten Zeilen liegen die Fackeln an der Skriptlage deckungsgleich auf dem Hintergrund (ohne Verdopplung war eine verschobene Lage besser). Bit 1 (Y-verschränkt) kommt nicht vor.
 - Ringbild: ein zusätzliches Bild am Ende, Differenz vom letzten zum ersten Bild, damit Schleifen ohne Neustart laufen. In 182 von 269 Dateien ergibt es pixelgleich Bild 0, sonst nur ungefähr (Smacker ist verlustbehaftet, schlechteste Datei 72 % gleiche Pixel). Dass das kein Dekoderfehler ist, zeigt der Abgleich unten: ffmpeg liefert dieselben Ringbilder.
-- Abgleich mit ffmpeg 7.1.1 (einmalig, Skript im Scratchpad, über den Hilfsfall `smacker_dump` im Test): alle 361 Dateien außer `outroa.smk` (zu groß als Rohdatei), 19.288 Bilder einschließlich Ringbild, RGB pixelgleich. `outroa.smk` (2.039 Bilder) ist nur über den aufgehenden Bitstrom belegt.
+- Abgleich mit ffmpeg 7.1.1 (einmalig, Skript im Scratchpad, über den Hilfsfall `smacker_dump` im Test): alle 361 Dateien außer `outroa.smk` (zu groß als Rohdatei), 19.288 Bilder einschließlich Ringbild, RGB pixelgleich. `outroa.smk` (2.039 Bilder) ist nur über den aufgehenden Bitstrom belegt. Der Abgleich lief mit dem früheren eigenen Dekoder; anvil liefert dieselben Prüfsummen (`smacker_frame_hashes`).
 
 Nicht an echten Daten geprüft (kein Film hat Ton): der Tonteil des Dekoders (DPCM 8/16 Bit, Mono/Stereo, roh). Er ist nach Wiki und FFmpeg geschrieben und liefert über `PcmCallback`; Bink-Ton (SMK4) wird abgelehnt. SMK4-Vollblöcke (mit Untermodi) werden abgelehnt.
 

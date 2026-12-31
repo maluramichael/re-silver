@@ -40,7 +40,7 @@
 #include "video/converted_video.h"
 #include "video/jpeg.h"
 #include "video/room_anim.h"
-#include "video/smacker.h"
+#include "video/smacker_frame.h"
 #include "video/theora_film.h"
 #include "world/exits.h"
 #include "world/navigation.h"
@@ -218,7 +218,7 @@ void read_wave(ByteView b) {
 
 void read_smacker(ByteView b) {
     SmackerDecoder decoder(b);
-    decoder.set_audio_callback([](const PcmBlock&) {});
+    decoder.set_audio_callback([](const re::PcmBlock&) {});
     for (int i = 0; i < 6 && decoder.next_frame(true); ++i) {
     }
 }

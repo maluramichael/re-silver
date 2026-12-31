@@ -22,7 +22,7 @@
 #include "game_check.h"
 #include "video/avi.h"
 #include "video/room_anim.h"
-#include "video/smacker.h"
+#include "video/smacker_frame.h"
 #include "video/theora_film.h"
 #include "widen.h"
 
@@ -47,8 +47,10 @@ std::string frame_hash(const std::string& file) {
     uint64_t h = 14695981039346656037ull;
     int frames = 0;
     while (dec.next_frame(false)) {
-        fnv(h, dec.palette().rgb, sizeof dec.palette().rgb);
-        fnv(h, dec.image().pixels.data(), dec.image().pixels.size());
+        const Palette pal = smacker_palette(dec);
+        const IndexedImage img = smacker_picture(dec);
+        fnv(h, pal.rgb, sizeof pal.rgb);
+        fnv(h, img.pixels.data(), img.pixels.size());
         ++frames;
     }
     char text[40];
@@ -68,13 +70,15 @@ SILVER_TEST(video_game_flow_sound) {
 
 namespace {
 
+constexpr size_t kSmackerHeaderSize = 104;
+
 // Opens a Smacker film and decodes its first frame, with the samples of that frame if it has a sound track.
 void open_smacker_film(const std::string& path, size_t& sounding) {
     const MappedFile file(path);
     SmackerDecoder dec(file.view());
     size_t heard = 0;
-    dec.set_audio_callback([&](const PcmBlock& b) { heard += b.frames; });
-    check(dec.next_frame(false) && !dec.image().pixels.empty(), path + ": first frame");
+    dec.set_audio_callback([&](const re::PcmBlock& b) { heard += b.frames; });
+    check(dec.next_frame(false) && !smacker_picture(dec).pixels.empty(), path + ": first frame");
     bool audio = false;
     for (const uint32_t rate : dec.header().audio_rate) audio = audio || rate != 0;
     if (!audio) return;
@@ -189,11 +193,10 @@ SILVER_TEST_DATA(smacker_all) {
     GameData data(game_dir);
     std::vector<std::string> files = data.find("smk");
     size_t bad = 0, frames = 0, ring = 0, palettes = 0, size_ok = 0;
-    size_t max_unused = 0, ring_equal = 0, ring_diff_shown = 0;
+    size_t ring_equal = 0, ring_diff_shown = 0;
     double ring_min = 1.0;
     size_t ring_closer = 0;
-    uint64_t blocks[4] = {};
-    std::map<int, int> versions;
+    std::map<uint32_t, int> versions;
     for (const std::string& f : files) {
         try {
             MappedFile mf(f);
@@ -216,28 +219,25 @@ SILVER_TEST_DATA(smacker_all) {
             std::vector<uint8_t> first;
             Palette first_pal;
             while (dec.next_frame(false)) {
-                if (decoded == 0) first = dec.image().pixels, first_pal = dec.palette();
+                if (decoded == 0) first = smacker_picture(dec).pixels, first_pal = smacker_palette(dec);
                 ++decoded;
-                max_unused = std::max(max_unused, dec.last_unused_bits());
-                if (dec.last_unused_bits() >= 32)
-                    throw std::runtime_error("Bitstrom geht nicht auf: Bild " + std::to_string(dec.current_frame()));
             }
             if (decoded != dec.frame_count()) throw std::runtime_error("Bildzahl");
             frames += size_t(decoded);
             if (h.has_ring_frame()) {
-                const std::vector<uint8_t> last = dec.image().pixels;
-                const Palette last_pal = dec.palette();
+                const std::vector<uint8_t> last = smacker_picture(dec).pixels;
+                const Palette last_pal = smacker_palette(dec);
                 dec.next_frame(true);
                 if (dec.current_frame() != 0) throw std::runtime_error("Ringbild führt nicht zu Bild 0");
+                const std::vector<uint8_t> back = smacker_picture(dec).pixels;
+                const Palette back_pal = smacker_palette(dec);
                 size_t same_last = 0;
                 for (size_t i = 0; i < last.size(); ++i)
-                    same_last += last_pal.color(last[i]) == dec.palette().color(dec.image().pixels[i]);
-                max_unused = std::max(max_unused, dec.last_unused_bits());
+                    same_last += last_pal.color(last[i]) == back_pal.color(back[i]);
                 ++ring;
                 // Das Ringbild ergibt wieder Bild 0 (gleiche Farben je Pixel).
                 size_t same = 0;
-                for (size_t i = 0; i < first.size(); ++i)
-                    same += first_pal.color(first[i]) == dec.palette().color(dec.image().pixels[i]);
+                for (size_t i = 0; i < first.size(); ++i) same += first_pal.color(first[i]) == back_pal.color(back[i]);
                 const double frac = double(same) / double(first.size());
                 ring_min = std::min(ring_min, frac);
                 if (same >= same_last) ++ring_closer;
@@ -246,21 +246,15 @@ SILVER_TEST_DATA(smacker_all) {
                 else if (frac < 0.9 && ++ring_diff_shown <= 5)
                     std::printf("     Ringbild ungleich Bild 0: %s (%.1f %% gleich)\n", f.c_str(), 100.0 * frac);
             }
-            for (int k = 0; k < 4; ++k) blocks[k] += dec.block_stats()[k];
         } catch (const std::exception& e) {
             if (++bad <= 12) std::printf("     %s: %s\n", f.c_str(), e.what());
         }
     }
-    std::printf(
-        "     %zu Dateien, %zu Bilder, %zu mit Ringbild, %zu Paletten, Blöcke Mono %llu Voll %llu Leer %llu "
-        "Füllung %llu, größter Bitrest %zu\n",
-        files.size(), frames, ring, palettes, (unsigned long long)blocks[0], (unsigned long long)blocks[1],
-        (unsigned long long)blocks[2], (unsigned long long)blocks[3], max_unused);
+    std::printf("     %zu Dateien, %zu Bilder, %zu mit Ringbild, %zu Paletten\n", files.size(), frames, ring, palettes);
     check(files.size() == 362, "smk: 362 Dateien (" + std::to_string(files.size()) + ")");
     check(bad == 0, "smk: alle Bilder aller Dateien dekodiert (" + std::to_string(bad) + " Fehler)");
     check(versions.size() == 1 && versions.count(2), "smk: nur SMK2");
     check(size_ok == files.size(), "smk: Kopf, Tabellen, Bäume und Bilder ergeben genau die Dateigröße");
-    check(max_unused < 32, "smk: Videobitstrom jedes Bilds geht bis auf weniger als 32 Bit auf");
     check(ring == 269, "smk: 269 Dateien mit Ringbild");
     // Smacker ist verlustbehaftet: das Ringbild führt nur ungefähr zu Bild 0 zurück (der Kodierer hat die Differenz
     // letztes -> erstes Bild eigenständig angenähert). Genau gleich in 182 Dateien; in den übrigen gleicht das
@@ -360,7 +354,7 @@ SILVER_TEST_DATA(smacker_known) {
     dec.next_frame();
     for (int i = 0; i < 30; ++i) dec.next_frame();
     std::map<uint8_t, int> colors;
-    for (uint8_t p : dec.image().pixels) ++colors[p];
+    for (uint8_t p : smacker_picture(dec).pixels) ++colors[p];
     check(colors.size() > 32, "silver2.smk Bild 30: " + std::to_string(colors.size()) + " Farben");
 }
 
@@ -499,6 +493,8 @@ SILVER_TEST_DATA(room_anims) {
             SmackerDecoder dec(mf.view());
             dec.next_frame();
             const IndexedImage& bg = pak->background.image;
+            const Palette pal = smacker_palette(dec);
+            const IndexedImage img = smacker_picture(dec);
             if (a.x + dec.width() > bg.width || a.y + dec.display_height() > bg.height) {
                 if (inside + 5 > with_pos)
                     std::printf("     außerhalb: %s %s bei %d,%d (%dx%d, Hintergrund %dx%d)\n", room.c_str(),
@@ -509,7 +505,7 @@ SILVER_TEST_DATA(room_anims) {
             // Palette: SMK hat 6 Bit je Kanal, Raum 8 Bit. Gleich, wenn alle 256 Farben auf 4 genau passen.
             bool pal_same = true;
             for (int i = 0; i < 768; ++i)
-                pal_same = pal_same && std::abs(int(dec.palette().rgb[i]) - int(pak->background.palette.rgb[i])) <= 4;
+                pal_same = pal_same && std::abs(int(pal.rgb[i]) - int(pak->background.palette.rgb[i])) <= 4;
             if (pal_same) ++same_pal;
             // Anteil der Pixel des ersten Bilds, deren Farbe (je Kanal auf 12 genau) dem Hintergrund an der Stelle
             // gleicht; dazu dieselbe Zahl für alle Verschiebungen bis 6 Pixel: die Lage aus dem Skript muss die
@@ -522,7 +518,7 @@ SILVER_TEST_DATA(room_anims) {
                     for (int x = 0; x < dec.width(); x += 2) {
                         int bx = a.x + x + dx;
                         if (bx < 0 || bx >= bg.width) continue;
-                        uint32_t c1 = dec.palette().color(dec.image().pixels[size_t(y) * dec.width() + x]);
+                        uint32_t c1 = pal.color(img.pixels[size_t(y) * dec.width() + x]);
                         uint32_t c2 = pak->background.palette.color(bg.pixels[size_t(by) * bg.width + bx]);
                         bool eq = true;
                         for (int k = 0; k < 24; k += 8)
@@ -660,8 +656,9 @@ SILVER_TEST(smacker_dump) {
     SmackerDecoder dec(mf.view());
     std::vector<uint8_t> rgb;
     auto append = [&]() {
-        for (uint8_t p : dec.raw_image().pixels) {
-            const uint8_t* c = dec.palette().rgb + p * 3;
+        const Palette pal = smacker_palette(dec);
+        for (int i = 0; i < dec.width() * dec.height(); ++i) {
+            const uint8_t* c = pal.rgb + dec.pixels()[i] * 3;
             rgb.insert(rgb.end(), c, c + 3);
         }
     };

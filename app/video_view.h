@@ -9,7 +9,7 @@
 #include "core/file.h"
 #include "video/avi.h"
 #include "video/converted_video.h"
-#include "video/smacker.h"
+#include "video/smacker_frame.h"
 
 namespace silver {
 
@@ -19,7 +19,7 @@ class Surface;
 class VideoAudio;
 
 // Filmansicht für Meilenstein 7: silver.exe -video <datei relativ zu silver/> [-loop] [-no-room] [-video-dir <ordner>].
-//   .smk  Smacker (video/smacker.h) im Takt der Bildrate. Liegt die Datei in einem Raumordner und nennt das
+//   .smk  Smacker (anvil re/smacker.h) im Takt der Bildrate. Liegt die Datei in einem Raumordner und nennt das
 //         Raumskript sie in play_2d_anim, erscheint sie an ihrer Lage (SMACKER_X/Y) auf dem Raumhintergrund
 //         (video/room_anim.h), sonst mittig. -loop spielt über das Ringbild endlos.
 //   .avi  Indeo 3.2 wird nicht dekodiert (docs/module-video.md). Das Bild kommt aus der .ogv daneben, die die

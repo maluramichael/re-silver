@@ -15,6 +15,8 @@ target_link_libraries(silver_engine PUBLIC anvil::core)
 target_link_libraries(silver_engine PRIVATE anvil::lua)
 # anvil::audio: WAV (re/wave.h), software mixer (re/mixer.h), film sound (re/pcm_feed.h). PUBLIC: audio/sound_category.h includes it.
 target_link_libraries(silver_engine PUBLIC anvil::audio)
+# anvil::video: the picture and sound of Smacker films (re/smacker.h). PUBLIC: video/smacker_frame.h includes it.
+target_link_libraries(silver_engine PUBLIC anvil::video)
 # Theora decoder for the movies (root CMakeLists.txt). PUBLIC: video/theora_film.h includes its headers.
 target_link_libraries(silver_engine PUBLIC silver_theora)
 if(WIN32)

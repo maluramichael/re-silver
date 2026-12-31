@@ -18,7 +18,7 @@
 #include "game/magic.h"
 #include "script/vm.h"
 #include "video/room_anim.h"
-#include "video/smacker.h"
+#include "video/smacker_frame.h"
 
 namespace silver::game {
 
