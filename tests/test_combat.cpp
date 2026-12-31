@@ -834,6 +834,30 @@ SILVER_TEST_DATA(combat_face_priority) {
     check(degrees_off(a.david(), behind) < 0.1f, "after it he looks at the pointer again");
 }
 
+namespace {
+
+// Puts the mouse on a room point.
+void point_at(const GameSession& s, InputFrame& f, const Vec3& p) {
+    float x = 0, y = 0, depth = 0;
+    s.room().projection.project(p, x, y, depth);
+    f.ui.mouse_x = int(x) - s.scroll_x(), f.ui.mouse_y = int(y) - s.scroll_y();
+}
+
+// One picture of the scheme with the left button just pressed.
+std::vector<Command> left_click(InputScheme& scheme, const GameSession& s, InputFrame f) {
+    f.ui.left_pressed = f.ui.left_down = true;
+    std::vector<Command> out;
+    scheme.update(f, s, out);
+    return out;
+}
+
+bool strikes_at(const std::vector<Command>& list, Command::Action action, int32_t target) {
+    const Command* c = find_command(list, Command::Kind::Action);
+    return c && c->action == action && c->target_actor == target;
+}
+
+}  // namespace
+
 // Modernes Schema: WASD relativ zur Kamera, Aktionstasten mit automatischem Ziel.
 SILVER_TEST_DATA(combat_input_modern) {
     GameData data(game_dir);
@@ -882,11 +906,12 @@ SILVER_TEST_DATA(combat_input_modern) {
     f.key_down['W'] = false;
     out.clear();
     const int32_t g = a.spawn(200);
+    point_at(a.s, f, a.s.actor(g)->position);
     in.update(f, a.s, out);
     f.ui.key_pressed['J'] = true;
     out.clear();
     in.update(f, a.s, out);
-    check(in.target() == g, "Ziel automatisch: der Grunt im Blickkegel");
+    check(in.target() == g, "Ziel automatisch: der Grunt in Richtung des Mauszeigers");
     bool slash = false;
     for (const Command& c : out)
         slash |= c.kind == Command::Kind::Action && c.action == Command::Action::Slash && c.target_actor == g;
@@ -895,6 +920,130 @@ SILVER_TEST_DATA(combat_input_modern) {
     for (const Command& c : out) a.s.submit(c);
     a.run(30);
     check(a.s.actor(g)->hp < a.s.actor(g)->hp_max, "modern: Treffer am Grunt");
+}
+
+// Modern controls: the left button strikes at the enemy under or towards the pointer, the right one holds the shield.
+SILVER_TEST_DATA(combat_input_modern_mouse) {
+    const GameData data(game_dir);
+    Arena a(data);
+    ModernInput modern;
+    InputFrame f;
+    point_at(a.s, f, ahead(a.david(), 150));
+    std::vector<Command> out = left_click(modern, a.s, f);
+    const Command* blow = find_command(out, Command::Kind::Action);
+    check(blow && strikes_at(out, Command::Action::Slash, 0) && blow->has_point,
+          "no enemy: a slash at the floor under the pointer");
+    check(!find_command(out, Command::Kind::MoveTo), "a click on the floor does not walk");
+
+    const int32_t close_foe = a.spawn(200, 60), distant_foe = a.spawn(350, -60);
+    const Vec3 chest{0, 120, 0};
+    point_at(a.s, f, a.s.actor(distant_foe)->position + chest);
+    out = left_click(modern, a.s, f);
+    check(strikes_at(out, Command::Action::Slash, distant_foe) && modern.hover().kind == Hover::Kind::Enemy,
+          "click on an enemy: slash at him, not at the nearer one");
+    for (const int32_t want : {close_foe, distant_foe}) {
+        const Vec3 to = a.s.actor(want)->position - a.david().position;
+        point_at(a.s, f, a.david().position + to * 0.25f);
+        check(strikes_at(left_click(modern, a.s, f), Command::Action::Slash, want),
+              fmt("click towards enemy %.0f, not on him: slash at him", want));
+    }
+    f.ui.key_pressed['T'] = true;
+    out.clear();
+    modern.update(f, a.s, out);
+    f.ui.key_pressed['T'] = false;
+    check(modern.target() == close_foe && strikes_at(left_click(modern, a.s, f), Command::Action::Slash, close_foe),
+          "T chooses the other enemy, the click keeps to him");
+    point_at(a.s, f, a.s.actor(distant_foe)->position + chest);
+    check(strikes_at(left_click(modern, a.s, f), Command::Action::Slash, distant_foe),
+          "a click on an enemy ends that choice");
+
+    f.ctrl = true;
+    f.ui.right_down = f.ui.right_pressed = true;
+    int shields = 0;
+    for (int i = 0; i < 10; ++i) {
+        out.clear();
+        modern.update(f, a.s, out);
+        shields += strikes_at(out, Command::Action::Shield, distant_foe);
+        f.ui.right_pressed = false;
+    }
+    check(shields == 10, fmt("right button held: the shield in %.0f of 10 pictures", shields));
+    f.ui.right_down = false;
+    out.clear();
+    modern.update(f, a.s, out);
+    check(!find_command(out, Command::Kind::Action), "released: no shield and no dodge");
+    f.ctrl = false;
+    f.ui.right_down = true;
+    out.clear();
+    modern.update(f, a.s, out);
+    check(!find_command(out, Command::Kind::Action), "a press that a menu took raises no shield");
+    f.ui.right_down = false;
+
+    f.ui.key_pressed[0x75] = true;
+    out.clear();
+    modern.update(f, a.s, out);
+    f.ui.key_pressed[0x75] = false;
+    const Command* shots = find_command(out, Command::Kind::SetShots);
+    check(shots && shots->shots == 3, "F6 sets three shots");
+
+    ClassicInput classic;
+    point_at(a.s, f, ahead(a.david(), 150));
+    out = left_click(classic, a.s, f);
+    check(find_command(out, Command::Kind::MoveTo) && !find_command(out, Command::Kind::Action),
+          "classic: the same click walks");
+
+    a.cs->equip(a.david().handle, 10);  // short bow
+    check(a.cs->can_shoot(a.david().handle), "David holds a bow");
+    point_at(a.s, f, a.s.actor(distant_foe)->position + chest);
+    check(strikes_at(left_click(modern, a.s, f), Command::Action::Ranged, distant_foe), "with a bow the click shoots");
+
+    GameSession village(data);
+    village.start_in("verdante/burntedg");
+    int32_t who = 0;
+    for (const auto& kv : village.actors())
+        if (kv.second.id == "NMAYOR") who = kv.first;
+    check(who && village.can_talk(who), "the mayor of verdante/burntedg can be talked to");
+    if (!who) return;
+    point_at(village, f, village.actor(who)->position + Vec3{0, 100, 0});
+    out = left_click(modern, village, f);
+    const Command* talk = find_command(out, Command::Kind::Talk);
+    check(talk && talk->target_actor == who && !find_command(out, Command::Kind::Action),
+          "a click on the mayor talks to him and does not strike");
+}
+
+// Modern controls: a click on an open door leaves the room. Enemies shut the doors, then the click is a blow.
+SILVER_TEST_DATA(combat_input_modern_door) {
+    const GameData data(game_dir);
+    GameSession s(data);
+    s.start_in("verdante/davhouse", -1, 2);
+    for (int i = 0; i < 5; ++i) s.tick();
+    constexpr int kGarden = 2;
+    const RoomExit* door = s.room().exit(kGarden);
+    check(door && !s.exit_blocked(kGarden), "verdante/davhouse: the door to the garden is open");
+    if (!door) return;
+    InputFrame f;
+    point_at(s, f, door->center);
+    ModernInput modern;
+    std::vector<Command> out = left_click(modern, s, f);
+    const Command* leave = find_command(out, Command::Kind::UseExit);
+    check(leave && leave->exit == kGarden && !leave->run && !find_command(out, Command::Kind::Action),
+          "a click on the door leaves and does not strike");
+    check(modern.hover().kind == Hover::Kind::Exit, "the pointer shows the door");
+    out = left_click(modern, s, f);
+    leave = find_command(out, Command::Kind::UseExit);
+    check(leave && leave->run, "a double click runs");
+
+    const int32_t guard = s.combat()->spawn_enemy(kGrunt, 0, ahead(*s.primary_actor(), 150), 0);
+    s.tick();
+    check(s.exit_blocked(kGarden), "an enemy in the room shuts the door");
+    out = left_click(modern, s, f);
+    check(strikes_at(out, Command::Action::Slash, guard) && !find_command(out, Command::Kind::UseExit),
+          "a click on the shut door behind him strikes the enemy");
+
+    const Arena empty(data);
+    point_at(empty.s, f, empty.s.room().exits.front().center);
+    out = left_click(modern, empty.s, f);
+    check(modern.hover().kind == Hover::Kind::ExitBlocked && !find_command(out, Command::Kind::Action),
+          "a shut door without an enemy near: no blow");
 }
 
 // Trefferzeitpunkt: im Bild hit_from (Wort 5) ist die Waffenhand weiter vorn als zu Beginn der Animation (Beleg für

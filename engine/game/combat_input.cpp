@@ -68,6 +68,18 @@ bool floor_point_at(const GameSession& s, int bg_x, int bg_y, Vec3& p) {
     return hit.hit;
 }
 
+Command::Action quick_attack(const GameSession& s) {
+    const Actor* hero = s.primary_actor();
+    const CombatSystem* cs = s.combat();
+    return cs && hero && cs->can_shoot(hero->handle) ? Command::Action::Ranged : Command::Action::Slash;
+}
+
+Command act_at(const GameSession& s, Command::Action action, int32_t target, int bg_x, int bg_y) {
+    Command c = Command::act(action, target);
+    if (!target) c.has_point = floor_point_at(s, bg_x, bg_y, c.target);
+    return c;
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // Klassisch
 
@@ -80,8 +92,6 @@ void ClassicInput::update_shots(const InputFrame& in, std::vector<Command>& out)
 bool ClassicInput::update_combat(const InputFrame& in, const GameSession& s, std::vector<Command>& out) {
     const ui::UiInput& u = in.ui;
     const bool combat_key = in.ctrl || in.shift;
-    const Actor* hero = s.primary_actor();
-    const CombatSystem* cs = s.combat();
     update_shots(in, out);
     int bx = 0, by = 0;
     output_to_background(s, in, u.mouse_x, u.mouse_y, bx, by);
@@ -95,12 +105,7 @@ bool ClassicInput::update_combat(const InputFrame& in, const GameSession& s, std
             hover_.actor = under;
         }
     }
-    auto emit = [&](Command::Action a, int32_t target) {
-        Command c = Command::act(a, target);
-        if (!target) c.has_point = floor_point_at(s, bx, by, c.target);
-        out.push_back(c);
-    };
-    const bool ranged = cs && hero && cs->can_shoot(hero->handle);
+    auto emit = [&](Command::Action a, int32_t target) { out.push_back(act_at(s, a, target, bx, by)); };
 
     // Linke Taste
     if (u.left_pressed && combat_key) {
@@ -129,7 +134,7 @@ bool ClassicInput::update_combat(const InputFrame& in, const GameSession& s, std
             l_done_ = true;
         }
         if (!u.left_down || u.left_released) {
-            if (!l_done_) emit(ranged ? Command::Action::Ranged : Command::Action::Slash, l_target_);
+            if (!l_done_) emit(quick_attack(s), l_target_);
             l_active_ = false;
         }
     }

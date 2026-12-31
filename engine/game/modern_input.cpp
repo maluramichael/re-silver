@@ -1,5 +1,4 @@
-// Erstes modernes Schema mit WASD und Aktionstasten (docs/xp-build.md Meilenstein 9, docs/module-kampf.md).
-// Erzeugt nur Commands.
+// The modern scheme: W, A, S, D, the mouse buttons and action keys (docs/module-kampf.md). Produces only Commands.
 #include "game/modern_input.h"
 
 #include <algorithm>
@@ -29,30 +28,32 @@ Vec3 level_point(const GameSession& s, int bg_x, int bg_y, float height) {
     return p;
 }
 
-Command face_pointer(const InputFrame& in, const GameSession& s, const Actor& hero) {
-    int x = 0, y = 0;
-    output_to_background(s, in, in.ui.mouse_x, in.ui.mouse_y, x, y);
+Vec3 pointer_point(const GameSession& s, int bg_x, int bg_y, const Actor& hero) {
     Vec3 point;
-    if (!floor_point_at(s, x, y, point)) point = level_point(s, x, y, hero.position.y);
-    return Command::face(point);
+    return floor_point_at(s, bg_x, bg_y, point) ? point : level_point(s, bg_x, bg_y, hero.position.y);
+}
+
+float yaw_towards(const Actor& from, const Vec3& to) {
+    return std::atan2(to.x - from.position.x, to.z - from.position.z) * 180.0f / kPi;
 }
 
 }  // namespace
 
-int32_t ModernInput::pick_target(const GameSession& s, Pick pick) const {
+int32_t ModernInput::pick_target(const GameSession& s, Pick pick, const Vec3& pointer) const {
     const bool cycle = pick == Pick::Next;
     const Actor* hero = s.primary_actor();
     const CombatSystem* cs = s.combat();
     if (!hero || !cs) return 0;
-    // Kandidaten im Blickkegel nach Abstand; Wechsel (T) nimmt den nächsten nach dem bisherigen.
+    // By distance, in the cone around the pointer. The change of target (T) looks all around and takes the one after
+    // the current.
+    const float aim = yaw_towards(*hero, pointer);
     std::vector<std::pair<float, int32_t>> list;
     for (const auto& kv : s.actors()) {
         const Actor& a = kv.second;
         if (a.dead || a.gone || !cs->hostile(hero->handle, a.handle)) continue;
         const float d = dist_xz(hero->position, a.position);
         if (d > kTargetRange * (cycle ? 2.0f : 1.0f)) continue;
-        const float yaw = std::atan2(a.position.x - hero->position.x, a.position.z - hero->position.z) * 180.0f / kPi;
-        if (!cycle && std::fabs(wrap180(yaw - hero->yaw)) > kTargetCone) continue;
+        if (!cycle && std::fabs(wrap180(yaw_towards(*hero, a.position) - aim)) > kTargetCone) continue;
         list.push_back({d, a.handle});
     }
     std::sort(list.begin(), list.end());
@@ -64,26 +65,51 @@ int32_t ModernInput::pick_target(const GameSession& s, Pick pick) const {
 }
 
 void ModernInput::update(const InputFrame& in, const GameSession& s, std::vector<Command>& out) {
-    ClassicInput::update(in, s, out);
+    hover_ = Hover();
+    select_heroes(in, out);
     if (!s.has_room()) return;
+    update_shots(in, out);
+    update_hover(in, s);
     const Actor* hero = s.primary_actor();
     if (!hero) return;
-    update_target(in, s, *hero);
-    out.push_back(face_pointer(in, s, *hero));
+    int bx = 0, by = 0;
+    output_to_background(s, in, in.ui.mouse_x, in.ui.mouse_y, bx, by);
+    const Vec3 pointer = pointer_point(s, bx, by, *hero);
+    update_target(in, s, *hero, enemy_at(s, *hero, bx, by), pointer);
+    out.push_back(Command::face(pointer));
     walk(in, s, *hero, out);
+    if (in.ui.left_pressed) left_click(in, s, bx, by, out);
     press_actions(in, out);
 }
 
-void ModernInput::update_target(const InputFrame& in, const GameSession& s, const Actor& hero) {
-    // Ziel halten, solange es lebt und nah genug ist, sonst neu im Blickkegel wählen.
-    const Actor* t = target_ ? s.actor(target_) : nullptr;
-    if (!t || t->dead || t->gone || dist_xz(t->position, hero.position) > kTargetRange * 2) target_ = 0;
-    if (in.ui.key('T')) target_ = pick_target(s, Pick::Next);
-    if (!target_) target_ = pick_target(s, Pick::Nearest);
-    if (target_) {
-        hover_.kind = Hover::Kind::Enemy;
-        hover_.actor = target_;
-    }
+int32_t ModernInput::enemy_at(const GameSession& s, const Actor& hero, int bg_x, int bg_y) {
+    const int32_t under = actor_at(s, bg_x, bg_y, kTargetMargin);
+    const CombatSystem* cs = s.combat();
+    return under && cs && cs->hostile(hero.handle, under) ? under : 0;
+}
+
+void ModernInput::update_target(const InputFrame& in, const GameSession& s, const Actor& hero, int32_t under,
+                                const Vec3& pointer) {
+    // The target chosen with T stays until it falls, is too far away or the player clicks on another enemy.
+    const Actor* t = chosen_ ? s.actor(chosen_) : nullptr;
+    if (!t || t->dead || t->gone || dist_xz(t->position, hero.position) > kTargetRange * 2) chosen_ = 0;
+    if (under && in.ui.left_pressed) chosen_ = 0;
+    if (in.ui.key('T')) chosen_ = pick_target(s, Pick::Next, pointer);
+    target_ = chosen_ ? chosen_ : under;
+    if (!target_) target_ = pick_target(s, Pick::Nearest, pointer);
+    // The pointer shows what a left click does. A figure to talk to and an open door keep it, a shut door does not:
+    // doors are shut as long as enemies are about, and there the player fights.
+    if (!target_ || hover_.kind == Hover::Kind::Talk || hover_.kind == Hover::Kind::Exit) return;
+    hover_.kind = Hover::Kind::Enemy;
+    hover_.actor = under ? under : target_;
+}
+
+void ModernInput::left_click(const InputFrame& in, const GameSession& s, int bg_x, int bg_y,
+                             std::vector<Command>& out) {
+    if (hover_.kind == Hover::Kind::Enemy || hover_.kind == Hover::Kind::Floor || hover_.kind == Hover::Kind::None)
+        out.push_back(act_at(s, quick_attack(s), target_, bg_x, bg_y));
+    else
+        click_world(in, s, FloorHit(), out);
 }
 
 void ModernInput::walk(const InputFrame& in, const GameSession& s, const Actor& hero, std::vector<Command>& out) const {
@@ -111,9 +137,8 @@ void ModernInput::walk(const InputFrame& in, const GameSession& s, const Actor& 
     }
 }
 
-void ModernInput::press_actions(const InputFrame& in, std::vector<Command>& out) const {
+void ModernInput::press_actions(const InputFrame& in, std::vector<Command>& out) {
     const ui::UiInput& u = in.ui;
-    // Aktionstasten mit automatischem Ziel.
     auto act = [&](Command::Action a) { out.push_back(Command::act(a, target_)); };
     if (u.key(keys()[KeyAction::Slash])) act(Command::Action::Slash);
     if (u.key(keys()[KeyAction::SwipeLeft])) act(Command::Action::SwipeLeft);
@@ -123,7 +148,9 @@ void ModernInput::press_actions(const InputFrame& in, std::vector<Command>& out)
     if (u.key(keys()[KeyAction::Special])) act(Command::Action::Special);
     if (u.key(keys()[KeyAction::Ranged])) act(Command::Action::Ranged);
     if (u.key(keys()[KeyAction::Dodge])) act(Command::Action::Dodge);
-    if (in.key_down[keys()[KeyAction::Shield]]) act(Command::Action::Shield);
+    // Only a press that reached the world raises the shield, not one that closed a menu or went to a portrait.
+    right_held_ = u.right_down && (right_held_ || u.right_pressed);
+    if (right_held_ || in.key_down[keys()[KeyAction::Shield]]) act(Command::Action::Shield);
 }
 
 }  // namespace silver::game

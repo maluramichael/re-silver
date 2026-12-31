@@ -8,15 +8,15 @@ namespace silver::game {
 
 struct Actor;
 
-// Modernes Schema (Meilenstein 9, erste Fassung; engine/game/modern_input.cpp): WASD bewegt relativ zur Raumkamera
-// (Command::MoveDir, Umschalt rennt), Aktionstasten statt Mausgesten mit automatischem Ziel im Blickkegel. Maus und
-// Tasten des klassischen Schemas (Klick gehen, Ausgänge, 1 bis 3, Tab) bleiben nutzbar. Der Held schaut immer zum
-// Punkt unter dem Mauszeiger (Command::Face).
-// Belegung (eigene Wahl): J Schlag, U Schwung links, O Schwung rechts, I Ausfall, K Rückhand, L Spezial,
-// Leertaste Ausweichen, E gehalten Schild, F Fernkampf, T nächstes Ziel.
+// The modern scheme (engine/game/modern_input.cpp, our own layout): W, A, S, D moves relative to the room camera
+// (Command::MoveDir, Shift runs), the hero always looks at the point under the mouse pointer (Command::Face).
+// Left button: talk to a figure, leave through a door, anywhere else a slash or a shot. Right button held: shield.
+// The attack keys aim at the same target as the left button: J slash, U swing left, O swing right, I lunge, K backhand,
+// L special, Space dodge, E held shield, F ranged attack, T next target. The hero keys are those of the classic scheme,
+// its Ctrl and Shift gestures and the click to walk are off.
 class ModernInput : public ClassicInput {
 public:
-    static constexpr float kTargetCone = 70;    // Grad je Seite
+    static constexpr float kTargetCone = 70;    // degrees to each side of the direction to the pointer
     static constexpr float kTargetRange = 700;  // Raumeinheiten
     static constexpr float kExitTouch = 90;     // Hineinlaufen in den Ausgang: Abstand zur Schwelle
 
@@ -25,12 +25,17 @@ public:
 
 private:
     enum class Pick { Nearest, Next };
-    // Die Schritte von update nach dem klassischen Schema.
-    void update_target(const InputFrame& in, const GameSession& s, const Actor& hero);
+    // The steps of update. `under`: the enemy under the pointer, `pointer`: the room point there.
+    static int32_t enemy_at(const GameSession& s, const Actor& hero, int bg_x, int bg_y);
+    void update_target(const InputFrame& in, const GameSession& s, const Actor& hero, int32_t under,
+                       const Vec3& pointer);
+    void left_click(const InputFrame& in, const GameSession& s, int bg_x, int bg_y, std::vector<Command>& out);
     void walk(const InputFrame& in, const GameSession& s, const Actor& hero, std::vector<Command>& out) const;
-    void press_actions(const InputFrame& in, std::vector<Command>& out) const;
-    int32_t pick_target(const GameSession& s, Pick pick) const;
+    void press_actions(const InputFrame& in, std::vector<Command>& out);
+    int32_t pick_target(const GameSession& s, Pick pick, const Vec3& pointer) const;
     int32_t target_ = 0;
+    int32_t chosen_ = 0;       // the target the player picked with T
+    bool right_held_ = false;  // the right button went down in the world and is still down
 };
 
 }  // namespace silver::game
