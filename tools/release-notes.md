@@ -7,24 +7,20 @@
 
 re-silver is a new engine for Silver (1999). Test build. No compiler needed, but you need your own copy of Silver.
 
-With this release you can play the story together in your home network, merchants sell, and every speaker has a face.
+With this release figures stand and walk as they should, conversations look like the original, and Linux and the Steam Deck get a download of their own.
 
 ## What's new
 
-- **Co-op:** up to three players, the host plays David and his companions, every guest leads one figure. New and only tried with two programs on one computer ([how](https://github.com/maluramichael/re-silver/blob/master/docs/manual.md#co-op)).
-- **Merchants sell:** choose to trade in a conversation and the trade window opens.
-- **Faces:** every dialogue speaker shows the portrait of the original (59 of 60 in the German data, the last one has a name only).
-- **Teleporter for testers:** jump into any room of the game. Tick "Cheats: teleporter for testers" in the launcher, then press F10 ([how](https://github.com/maluramichael/re-silver/blob/master/docs/manual.md#teleporter-for-testers)).
-- **Frame rate display:** Ctrl+F11 switches between small, detailed and off.
-- **Fixed:** with modern controls A now walks left and D walks right on the screen.
-- **Fixed:** a film with a broken picture is skipped instead of ending the game.
-- **Fixed:** damaged game files or save games end in a message instead of a crash.
-- **F10 menu:** Load and Save are greyed out where they do not work.
-- **Launcher:** it opens in front of other windows and remembers its size.
-- **Bug reports:** `silver.log` now starts with the version, your system and your release of Silver.
-- **If you build it yourself:** the launcher now exists on macOS and Linux, and holding a key on macOS no longer opens the accent popup over the game.
+- **Figures are no longer mirrored:** they stand with their feet apart, walk and fight like in the original, and the sword is in the right hand.
+- **Spoken lines:** portrait and name look like the original, without the frame.
+- **Conversations:** the text stands in a box beside the figure that speaks, with portrait and name, and questions show their cross and tick inside it.
+- **Mouse pointer:** it is the open book while a scene runs.
+- **Names and faces:** characters get the other name and portrait the story gives them.
+- **Inventory:** it has the original sounds, and it shows the damage of your melee weapons.
+- **Dodging:** a dodge halves the damage of a hit, as in the original.
+- **Linux and Steam Deck:** new download `re-silver-linux-x86_64.tar.gz`, no Proton needed. New: it is built and started automatically, but nobody has played it on a real Linux desktop or a Deck yet.
 
-Save games from 0.15.0 still load. A game saved with 0.16.0 does not load in older versions.
+Save games from 0.16.0 still load. A game saved with 0.17.0 does not load in older versions.
 
 ## What works and what is missing
 
@@ -39,7 +35,8 @@ More detail: the [README](https://github.com/maluramichael/re-silver#status).
 
 - Windows XP SP3 (32-bit) or newer, also 64-bit Windows 10 and 11 (the program is 32-bit). XP is checked statically (version and imports of the setup), this build has not been run on XP hardware.
 - Silver installed on your PC. The German GOG release 1.23 is the most tested one, the English and Russian ones work too. Other versions may work, the setup tells you if your copy is unknown.
-- macOS and Linux have no download yet, you build the game yourself: [macOS](https://github.com/maluramichael/re-silver/blob/master/docs/macos.md), [Linux](https://github.com/maluramichael/re-silver/blob/master/docs/linux.md).
+- Linux (x86_64, glibc 2.28 or newer, OpenGL 3.3) and Steam Deck: use `re-silver-linux-x86_64.tar.gz`.
+- macOS has no download yet, you build the game yourself: [macOS](https://github.com/maluramichael/re-silver/blob/master/docs/macos.md).
 
 ## Install with the setup
 
@@ -56,10 +53,16 @@ If your copy of Silver is a version the setup doesn't know, it shows two hashes 
 
 ## Portable
 
-1. Extract `re-silver-0.16.0-portable.zip` to a folder you can write to (not into Program Files).
+1. Extract `re-silver-0.17.0-portable.zip` to a folder you can write to (not into Program Files).
 2. Start `re-silver-launcher.exe`, pick your Silver folder on the front of the box, press Play.
 
 Saves and settings stay in the extracted folder.
+
+## Linux and Steam Deck
+
+1. Unpack `re-silver-linux-x86_64.tar.gz` to a folder you can write to.
+2. Copy the folder of your installed game to that computer.
+3. Start `./re-silver-launcher`, choose the folder and press Play. The `README.txt` inside has the Steam Deck steps.
 
 ## Good to know
 

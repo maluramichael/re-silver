@@ -107,7 +107,7 @@ It is made for Windows XP SP3 and later: the program is 32-bit and also runs on 
 
 Something wrong? Open an [issue](https://github.com/maluramichael/re-silver/issues/new/choose) and attach `silver.log`. It lies beside the program (the install folder or the folder you unzipped) and starts with the version, your system and your release of Silver.
 
-**Linux and Steam Deck** (from the release after 0.16.0): `re-silver-linux-x86_64.tar.gz`, no Proton needed. Unpack it, start `re-silver-launcher`, choose your Silver folder; the `README.txt` inside has the Steam Deck steps. It has not run on a real Linux desktop or a Deck yet.
+**Linux and Steam Deck** (from 0.17.0): `re-silver-linux-x86_64.tar.gz`, no Proton needed. Unpack it, start `re-silver-launcher`, choose your Silver folder; the `README.txt` inside has the Steam Deck steps. It has not run on a real Linux desktop or a Deck yet.
 
 macOS has no download yet, you build the game and its launcher yourself: [macOS](docs/macos.md) (German).
 

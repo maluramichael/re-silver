@@ -24,10 +24,8 @@ Game options such as -mute or -scale 2 can be added to it.
 Without -data, re-silver.exe takes the folder you saved in the launcher, then a GOG
 installation.
 
-Steam Deck (not tested yet): in Desktop Mode add re-silver.exe as a non-Steam game, force a
-Proton version under Properties > Compatibility, and put -data "Z:\home\deck\...\Silver"
-(your Silver folder as Proton sees it) into the launch options. Steam starts exactly the exe
-you add, so the launch options are the place for the Silver folder.
+Linux and Steam Deck: there is a download without Proton on the release page,
+re-silver-linux-x86_64.tar.gz.
 
 Windows SmartScreen may warn about the unsigned files the first time: "More info",
 then "Run anyway".

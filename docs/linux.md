@@ -1,6 +1,6 @@
 # Linux build (native, SDL2)
 
-The engine and its launcher build natively on Linux with clang or gcc and SDL2. Linux uses the same POSIX and SDL2 platform parts as macOS ([macos.md](macos.md)). A release carries `re-silver-linux-x86_64.tar.gz` (from the release after 0.16.0); you can also build it yourself.
+The engine and its launcher build natively on Linux with clang or gcc and SDL2. Linux uses the same POSIX and SDL2 platform parts as macOS ([macos.md](macos.md)). A release carries `re-silver-linux-x86_64.tar.gz` (from 0.17.0); you can also build it yourself.
 
 ## The download
 

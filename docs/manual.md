@@ -24,7 +24,7 @@ No installer wanted: download `re-silver-<version>-portable.zip`, extract it any
 
 More in [installer.md](installer.md) (German).
 
-macOS and Linux have no download yet. There you build the game and its launcher yourself: [macos.md](macos.md) (German), [linux.md](linux.md).
+Linux and the Steam Deck have a download of their own, `re-silver-linux-x86_64.tar.gz` ([linux.md](linux.md)). macOS has no download yet, there you build the game and its launcher yourself: [macos.md](macos.md) (German).
 
 ## Launcher
 
