@@ -466,6 +466,7 @@ private:
     int32_t firel_nearest_hole() const;
     Vec3 firel_throw_spot(const Actor& a, const Actor& hero) const;
     // Luftangriffe von apocalypse (engine/game/combat_apoc.cpp).
+    struct ApocStep;
     void apoc_start(Fighter& f, Actor& a, bool second_life);
     void apoc_tick();
     void apoc_blast(const Vec3& at, int record, const Actor& boss);
