@@ -942,14 +942,45 @@ void CombatSystem::apply_hit(Fighter& v, Actor& va, int32_t source, const Vec3& 
                 physical);
 }
 
+bool CombatSystem::ignores_hits(const Fighter& v, const Actor& va) const {
+    return va.dead || va.gone || va.handle == boss_.handle || demon_untouchable(va.handle) || teleporting(v) ||
+           frozen(v) || plague_untouchable(va.handle) || lying(va.handle) || firel_untouchable(va.handle);
+}
+
+// Eigene Regel: ein angehaltener Feind (freeze_enemy, fn_1) wacht auf, wenn er getroffen wird; ausgenommen der
+// Übungskampf und Figuren mit festem Ziel (char_attack), die das Skript führt. Gilt für Hiebe, Pfeile und Zauber.
+// Endgegner nicht: ihr Auftritt beginnt erst mit fn_2 (combat_boss.cpp).
+bool CombatSystem::wakes_when_hit(const Fighter& v, const Actor& va) const {
+    return !v.ai && !v.forced && !(v.type & kTypeSparring) && side(va.handle) == Side::Foe && !boss_kind(v) &&
+           va.handle != rend_.handle && va.handle != drake_.handle && va.handle != apoc_.handle &&
+           !plague_busy(va.handle) && !shaman_busy(va.handle) && !tarra_busy(va.handle) && va.handle != firel_.handle &&
+           va.handle != impboss_.handle && v.enemy_type != 212;
+}
+
+// Trefferanimation nach der Richtung des Angreifers: 21 HitFace (vorn), 65 HitBack, 66 HitL, 67 HitR (gen_anim.sct,
+// Aktion vermutet nach den Namen). Ohne Angreifer von vorn.
+void CombatSystem::play_hit_anim(Fighter& v, Actor& va, const Actor* attacker) {
+    const float from = attacker ? wrap180(yaw_to(va.position, attacker->position, va.yaw) - va.yaw) : 0.0f;
+    int slot = 21;
+    if (std::fabs(from) > 135)
+        slot = 65;
+    else if (from < -45)
+        slot = 66;
+    else if (from > 45)
+        slot = 67;
+    const AnimEntry* e = move_entry(v, slot);
+    if (!e) e = move_entry(v, 21);
+    if (!e) e = move_entry(v, 64);
+    if (const AnimInfo* info = e ? s_->chars_.anim_file(e->file) : nullptr)
+        play_combat_anim(v, va, info->path, info->frames, Phase::Hit, false);
+}
+
 DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, int amount, int32_t code, bool animate,
                                        uint32_t element, bool physical) {
     DamageResult r;
     // Jeder Treffer zählt für das offene Fenster des Eisdrachen, auch ein wirkungsloser.
     if (va.handle == drake_.handle && va.handle != boss_.handle) drake_.hit = true;
-    if (va.dead || va.gone || va.handle == boss_.handle || demon_untouchable(va.handle) || teleporting(v) ||
-        frozen(v) || plague_untouchable(va.handle) || lying(va.handle) || firel_untouchable(va.handle))
-        return r;
+    if (ignores_hits(v, va)) return r;
     if (is_golem(va.handle)) {
         r.valid = true;
         return r;
@@ -989,14 +1020,7 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
              va.id.c_str(), code, r.dealt, hp);
     sound_hit(v, va);
     v.alarmed = true;
-    // Eigene Regel: ein angehaltener Feind (freeze_enemy, fn_1) wacht auf, wenn er getroffen wird; ausgenommen der
-    // Übungskampf und Figuren mit festem Ziel (char_attack), die das Skript führt. Gilt für Hiebe, Pfeile und Zauber.
-    // Endgegner nicht: ihr Auftritt beginnt erst mit fn_2 (combat_boss.cpp).
-    const bool rend = va.handle == rend_.handle;
-    if (!v.ai && !v.forced && !(v.type & kTypeSparring) && side(va.handle) == Side::Foe && !boss_kind(v) && !rend &&
-        va.handle != drake_.handle && va.handle != apoc_.handle && !plague_busy(va.handle) && !shaman_busy(va.handle) &&
-        !tarra_busy(va.handle) && va.handle != firel_.handle && va.handle != impboss_.handle && v.enemy_type != 212)
-        v.ai = true;
+    if (wakes_when_hit(v, va)) v.ai = true;
     if (v.ai && !v.forced && !v.target && aa && !magic_items::unseen(*s_, source)) v.target = source;
     if (spare && !s_->foes().empty()) {
         knock_out(v, va);
@@ -1010,26 +1034,12 @@ DamageResult CombatSystem::book_damage(Fighter& v, Actor& va, int32_t source, in
     if (va.handle == plague_.handle && code >= 20) return r;  // Merker 0x10000
     if (tarra_steady(va.handle) || firel_steady(va.handle) || dragade_steady(va.handle) || impboss_steady(va.handle))
         return r;
-    if (rend) {
+    if (va.handle == rend_.handle) {
         if (!animate || !rend_stunned(va.handle) || code >= 20) return r;
         rend_.flinched = true;  // beendet die Betäubung
     }
     if (!animate || in_special(v)) return r;
-    // Trefferanimation nach der Richtung des Angreifers: 21 HitFace (vorn), 65 HitBack, 66 HitL, 67 HitR
-    // (gen_anim.sct, Aktion vermutet nach den Namen). Ohne Angreifer von vorn.
-    const float from = aa ? wrap180(yaw_to(va.position, aa->position, va.yaw) - va.yaw) : 0.0f;
-    int slot = 21;
-    if (std::fabs(from) > 135)
-        slot = 65;
-    else if (from < -45)
-        slot = 66;
-    else if (from > 45)
-        slot = 67;
-    const AnimEntry* e = move_entry(v, slot);
-    if (!e) e = move_entry(v, 21);
-    if (!e) e = move_entry(v, 64);
-    if (const AnimInfo* info = e ? s_->chars_.anim_file(e->file) : nullptr)
-        play_combat_anim(v, va, info->path, info->frames, Phase::Hit, false);
+    play_hit_anim(v, va, aa);
     struck_while_circling(v, source);
     return r;
 }

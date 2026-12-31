@@ -372,6 +372,9 @@ private:
     // element: die Masken des Ziels (rules::element_damage), 0 = ohne.
     DamageResult book_damage(Fighter& v, Actor& va, int32_t source, int amount, int32_t code, bool animate,
                              uint32_t element = 0, bool physical = false);
+    bool ignores_hits(const Fighter& v, const Actor& va) const;
+    bool wakes_when_hit(const Fighter& v, const Actor& va) const;
+    void play_hit_anim(Fighter& v, Actor& va, const Actor* attacker);
     void kill(Fighter& f, Actor& a);
     void release(Fighter& f, Actor& a);
     void hero_fell(const Actor& a);
