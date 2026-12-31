@@ -163,8 +163,8 @@ void CombatSystem::mine_explodes(const Actor& a) {
 // Ein Takt von Rend nach dem Auftritt: Ziel, Vorrat und die Zustände der Exe.
 struct CombatSystem::RendStep {
     CombatSystem& cs;
-    Fighter* f;
-    Actor* a;
+    Fighter& f;
+    Actor& a;
     RendRun& r;
     const int64_t now;
     const Actor* nearest = nullptr;
@@ -174,21 +174,21 @@ struct CombatSystem::RendStep {
     bool facing = false;
     float radius = 0;
 
-    RendStep(CombatSystem& c, Fighter* fighter, Actor* actor, int64_t tick)
+    RendStep(CombatSystem& c, Fighter& fighter, Actor& actor, int64_t tick)
         : cs(c), f(fighter), a(actor), r(c.rend_), now(tick) {}
 
-    void mask(uint32_t offset, int32_t v) { cs.set_stat(*a, offset, v); }
+    void mask(uint32_t offset, int32_t v) { cs.set_stat(a, offset, v); }
     void play(int slot, bool loop) {
-        if (!f->info || slot >= int(f->info->anims.move.size())) return;
-        const std::string& file = f->info->anims.move[size_t(slot)].file;
+        if (!f.info || slot >= int(f.info->anims.move.size())) return;
+        const std::string& file = f.info->anims.move[size_t(slot)].file;
         if (const AnimInfo* i = file.empty() ? nullptr : cs.s_->chars_.anim_file(file))
-            cs.s_->set_anim(*a, i->path, i->frames, !loop);
+            cs.s_->set_anim(a, i->path, i->frames, !loop);
     }
     void stop() {
-        a->path.clear();
-        a->path_index = 0;
-        a->engaged = 0;
-        f->ai = false;
+        a.path.clear();
+        a.path_index = 0;
+        a.engaged = 0;
+        f.ai = false;
     }
     // 0x465fe0: alles abbrechen, Masken wie im Grundzustand.
     void reset() {
@@ -206,7 +206,7 @@ struct CombatSystem::RendStep {
     bool entrance() {
         if (r.state == kStart) {
             r = {};
-            r.handle = a->handle;
+            r.handle = a.handle;
             mask(112, kHeals);
             mask(168, kDamped);
             cs.s_->input_system_ = 2;
@@ -215,15 +215,15 @@ struct CombatSystem::RendStep {
         }
         if (r.state == kEntryWait) {
             if (now - r.since <= kEnterWait) return true;
-            cs.s_->walk_to(*a, kEntrySpot);
+            cs.s_->walk_to(a, kEntrySpot);
             to(kEntryWalk);
             return true;
         }
         if (r.state == kEntryWalk) {
-            if (a->moving()) return true;
+            if (a.moving()) return true;
             cs.s_->input_system_ = 1;
             play(kAnimEntry, false);
-            f->alarmed = true;
+            f.alarmed = true;
             to(kWaitHero);
             return true;
         }
@@ -235,9 +235,9 @@ struct CombatSystem::RendStep {
         for (const PartyMember& m : cs.s_->party_) {
             const Actor* h = cs.actor(m.handle);
             if (!h || h->dead || h->gone) continue;
-            if (!nearest || gap(*a, *h) < gap(*a, *nearest)) nearest = h;
-            if (reachable && gap(*a, *h) >= gap(*a, *reachable)) continue;
-            if (cs.s_->room_ && cs.s_->room_->mesh.find_path(a->position, h->position).found) reachable = h;
+            if (!nearest || gap(a, *h) < gap(a, *nearest)) nearest = h;
+            if (reachable && gap(a, *h) >= gap(a, *reachable)) continue;
+            if (cs.s_->room_ && cs.s_->room_->mesh.find_path(a.position, h->position).found) reachable = h;
         }
         const bool free_choice =
             r.state == kWaitHero || r.state == kDecide || r.state == kMelee || r.state == kApproach;
@@ -268,10 +268,10 @@ struct CombatSystem::RendStep {
 
     void look_at_target() {
         ammo = r.mode == 0 ? r.ammo : r.mine_ammo;
-        const Vec3 look = heading(a->yaw);
-        const float away = std::max(1.0f, flat(a->position, t->position));
-        facing = (look.x * (t->position.x - a->position.x) + look.z * (t->position.z - a->position.z)) / away > kFacing;
-        radius = f->info && f->info->stats.body_radius > 0 ? float(f->info->stats.body_radius) : 60.0f;
+        const Vec3 look = heading(a.yaw);
+        const float away = std::max(1.0f, flat(a.position, t->position));
+        facing = (look.x * (t->position.x - a.position.x) + look.z * (t->position.z - a.position.z)) / away > kFacing;
+        radius = f.info && f.info->stats.body_radius > 0 ? float(f.info->stats.body_radius) : 60.0f;
     }
 
     void hide() {
@@ -286,18 +286,18 @@ struct CombatSystem::RendStep {
         }
         r.spot = pick;
         reset();
-        cs.s_->walk_to(*a, kHideSpots[pick]);
+        cs.s_->walk_to(a, kHideSpots[pick]);
         to(kWalkAway);
     }
     void spit_now() {
-        cs.face(*a, t->position);
+        cs.face(a, t->position);
         play(kAnimSpit, false);
         r.shot = false;
         to(kSpitting);
     }
     void face_or_spit() {
         if (!facing)
-            cs.face(*a, t->position);
+            cs.face(a, t->position);
         else
             spit_now();
     }
@@ -306,13 +306,13 @@ struct CombatSystem::RendStep {
         mask(116, 0);
         mask(168, kDamped);
         if (!facing) {
-            if (!a->one_shot) r.back = kDecide, to(kTurn);
+            if (!a.one_shot) r.back = kDecide, to(kTurn);
             return;
         }
         if (r.unreachable) {
             to(nearest ? kSpitFar : kHide);
         } else {
-            const float d = gap(*a, *t);
+            const float d = gap(a, *t);
             if (d <= kNear)
                 to(kMelee);
             else if (d <= kFar)
@@ -355,21 +355,21 @@ struct CombatSystem::RendStep {
     }
 
     void spitting() {
-        if (!a->one_shot) {
+        if (!a.one_shot) {
             to(ammo != 0 ? (r.unreachable ? kSpitFar : kSpit) : kDecide);
             return;
         }
-        if (r.shot || a->frame < float(std::min<int>(kSpitFrame, int(a->anim_frames) - 1))) return;
+        if (r.shot || a.frame < float(std::min<int>(kSpitFrame, int(a.anim_frames) - 1))) return;
         r.shot = true;
         const float height =
-            f->info && f->info->stats.body_height > 0 ? float(f->info->stats.body_height) : kDefaultHeight;
-        const Vec3 from = a->position + Vec3{0, height * 2.0f / 3.0f, 0};
+            f.info && f.info->stats.body_height > 0 ? float(f.info->stats.body_height) : kDefaultHeight;
+        const Vec3 from = a.position + Vec3{0, height * 2.0f / 3.0f, 0};
         Vec3 aim = t->position + Vec3{0, kChestHeight, 0};
         if (r.mode == 1)
             aim = mine_spot(from);
         else
             --r.ammo;
-        cs.s_->magic_->enemy_bolt(a->handle, from, aim, 0, kSpitRecord, kLightningOrb, int(kSpitSpeed));
+        cs.s_->magic_->enemy_bolt(a.handle, from, aim, 0, kSpitRecord, kLightningOrb, int(kSpitSpeed));
     }
 
     void spit_far() {
@@ -380,11 +380,11 @@ struct CombatSystem::RendStep {
     }
 
     void walk_away() {
-        if (!a->moving()) to(kDecide);
+        if (!a.moving()) to(kDecide);
         if (ammo <= 0) return;
         if (!reachable)
             stop(), to(kSpitFar);
-        else if (cs.floor_clear(a->position, t->position, radius))
+        else if (cs.floor_clear(a.position, t->position, radius))
             stop(), to(kDecide);
         else if (int(cs.roll() * 121) == 0)
             stop(), to(kSpit);
@@ -393,12 +393,12 @@ struct CombatSystem::RendStep {
     void prepare() {
         // Ein Grad je Takt zum Ziel.
         const float want =
-            std::atan2(t->position.x - a->position.x, t->position.z - a->position.z) * 180.0f / 3.14159265f;
-        float turn = std::fmod(want - a->yaw + 540.0f, 360.0f) - 180.0f;
-        a->yaw += std::max(-1.0f, std::min(1.0f, turn));
+            std::atan2(t->position.x - a.position.x, t->position.z - a.position.z) * 180.0f / 3.14159265f;
+        float turn = std::fmod(want - a.yaw + 540.0f, 360.0f) - 180.0f;
+        a.yaw += std::max(-1.0f, std::min(1.0f, turn));
         // Unter halbem Leben bricht er das Brüllen bei Bild 90 ab.
-        if (a->one_shot && (a->hp * 2 >= a->hp_max || a->frame < float(kCutFrame))) return;
-        if (cs.floor_clear(a->position, t->position, radius)) {
+        if (a.one_shot && (a.hp * 2 >= a.hp_max || a.frame < float(kCutFrame))) return;
+        if (cs.floor_clear(a.position, t->position, radius)) {
             play(kAnimStartRun, false);
             to(kRun);
         } else {
@@ -411,12 +411,12 @@ struct CombatSystem::RendStep {
             r.accel = kAccelTicks;
             r.speed = std::min(r.speed + kSpeedStep, r.cap);
         }
-        const AnimInfo* run = cs.s_->chars_.anim_file(a->anim);
+        const AnimInfo* run = cs.s_->chars_.anim_file(a.anim);
         const float step = (run && run->root_motion > 0 ? run->root_motion : 20.0f) * float(r.speed) / 65536.0f;
-        const Vec3 next = a->position + heading(a->yaw) * step;
+        const Vec3 next = a.position + heading(a.yaw) * step;
         Vec3 g;
-        const bool blocked = !cs.floor_clear(a->position, next + heading(a->yaw) * radius, 0) ||
-                             !cs.s_->room_->mesh.ground(next, g) || std::fabs(g.y - a->position.y) > 40;
+        const bool blocked = !cs.floor_clear(a.position, next + heading(a.yaw) * radius, 0) ||
+                             !cs.s_->room_->mesh.ground(next, g) || std::fabs(g.y - a.position.y) > 40;
         if (blocked) {
             r.speed = kSpeedOne;
             r.cap = std::min(r.cap + kCapStep, kCapMax);
@@ -425,8 +425,8 @@ struct CombatSystem::RendStep {
             to(kCrash);
             return;
         }
-        a->position = g;
-        cs.charge_hits(*a, radius);
+        a.position = g;
+        cs.charge_hits(a, radius);
     }
 
     void state() {
@@ -435,22 +435,22 @@ struct CombatSystem::RendStep {
                 if (now - r.since > kRoarWait) to(kDecide);
                 break;
             case kTurn:
-                cs.face(*a, t->position);
+                cs.face(a, t->position);
                 to(r.back);
                 break;
             case kDecide:
                 decide();
                 break;
             case kMelee:
-                f->ai = true;
-                f->alarmed = true;
-                if (gap(*a, *t) > kNear) stop(), to(kDecide);
+                f.ai = true;
+                f.alarmed = true;
+                if (gap(a, *t) > kNear) stop(), to(kDecide);
                 break;
             case kApproach:
-                if (gap(*a, *t) < kFar && ammo != 0)
+                if (gap(a, *t) < kFar && ammo != 0)
                     stop(), to(kDecide);
                 else
-                    cs.approach(*f, *a, *t, kFar * 0.5f);
+                    cs.approach(f, a, *t, kFar * 0.5f);
                 break;
             case kSpit:
                 spit();
@@ -472,7 +472,7 @@ struct CombatSystem::RendStep {
                 break;
             case kRoar:
                 stop();
-                cs.face(*a, t->position);
+                cs.face(a, t->position);
                 play(kAnimRoar, false);
                 to(kPrepare);
                 break;
@@ -480,7 +480,7 @@ struct CombatSystem::RendStep {
                 prepare();
                 break;
             case kRun:
-                if (a->one_shot) break;
+                if (a.one_shot) break;
                 play(kAnimRun, true);
                 r.accel = kAccelTicks;
                 to(kCharge);
@@ -489,7 +489,7 @@ struct CombatSystem::RendStep {
                 charge();
                 break;
             case kCrash:
-                if (a->one_shot) break;
+                if (a.one_shot) break;
                 play(kAnimDizzy, true);
                 mask(116, kDamped);
                 mask(168, 0);
@@ -498,7 +498,7 @@ struct CombatSystem::RendStep {
                 break;
             case kStunned:
                 if (r.flinched || r.stun-- < 0) {
-                    if (!r.flinched) a->one_shot = false, a->hold = false, play(0, true);
+                    if (!r.flinched) a.one_shot = false, a.hold = false, play(0, true);
                     to(kDecide);
                 }
                 break;
@@ -540,7 +540,7 @@ void CombatSystem::rend_tick() {
     const bool entrance = st == kStart || st == kEntryWait || st == kEntryWalk;
     if (f->halted || (!entrance && s_->enemies_paused())) return;
 
-    RendStep step(*this, f, a, now);
+    RendStep step(*this, *f, *a, now);
     if (step.entrance() || !step.choose_target()) return;
     step.reload();
     step.look_at_target();
