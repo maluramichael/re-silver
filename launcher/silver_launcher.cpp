@@ -421,9 +421,8 @@ void Launcher::declare() {
     own.beside_only = true;
     own.read_unattended = true;  // the game folder the setup stored
     add_ini(own);
-    // The game reads launcher.ini with the profile functions of Windows: without a UTF-16 mark umlauts break.
 #ifdef _WIN32
-    if (!background()) setup::make_unicode_ini(widen(join_path(dir(), "launcher.ini")), setup::IniUse::Read);
+    if (!background()) setup::upgrade_ansi_ini(widen(join_path(dir(), "launcher.ini")));
 #endif
 
     model.add("", Kind::Path, "game_dir", "Silver folder").stored("own", "launcher", "game").as_switch("-data");
@@ -500,14 +499,6 @@ std::vector<std::string> Launcher::arguments() {
     if (valid_room(room)) start = {"-game", room};
     out.insert(out.begin(), start.begin(), start.end());
     return out;
-}
-
-bool Launcher::save() {
-    // A portable copy has no launcher.ini yet: it starts as UTF-16, which the game's profile functions read.
-#ifdef _WIN32
-    if (!background()) setup::make_unicode_ini(widen(join_path(dir(), "launcher.ini")), setup::IniUse::Write);
-#endif
-    return re::launcher::Launcher::save();
 }
 
 // silver.ini is read and written by the engine's own functions: its old key names, clamping and canonical spelling

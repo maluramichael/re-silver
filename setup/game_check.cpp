@@ -3,6 +3,9 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <wincrypt.h>
+
+#include <re/file.h>
+#include <re/ini.h>
 #else
 #include <sys/stat.h>
 
@@ -69,6 +72,22 @@ std::wstring join(std::wstring dir, const wchar_t* rel) {
     return dir + rel;
 }
 
+#ifdef _WIN32
+std::string utf8(const std::wstring& w) {
+    const int n = WideCharToMultiByte(CP_UTF8, 0, w.data(), int(w.size()), nullptr, 0, nullptr, nullptr);
+    std::string out(size_t(n), '\0');
+    if (n > 0) WideCharToMultiByte(CP_UTF8, 0, w.data(), int(w.size()), &out[0], n, nullptr, nullptr);
+    return out;
+}
+
+std::wstring wide(const std::string& s) {
+    const int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), int(s.size()), nullptr, 0);
+    std::wstring out(size_t(n), L'\0');
+    if (n > 0) MultiByteToWideChar(CP_UTF8, 0, s.data(), int(s.size()), &out[0], n);
+    return out;
+}
+#endif
+
 }  // namespace
 
 #ifdef _WIN32
@@ -130,36 +149,18 @@ GameCheck check_game_dir(const std::wstring& dir) {
 }
 
 #ifdef _WIN32
-void make_unicode_ini(const std::wstring& path, IniUse use) {
-    const bool create = use == IniUse::Write;
+void upgrade_ansi_ini(const std::wstring& path) {
+    const std::string file = utf8(path);
     std::string old;
-    HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
-    if (f != INVALID_HANDLE_VALUE) {
-        char buf[4096];
-        DWORD got = 0;
-        while (ReadFile(f, buf, sizeof(buf), &got, nullptr) && got > 0) old.append(buf, got);
-        CloseHandle(f);
-    } else if (!create || GetLastError() != ERROR_FILE_NOT_FOUND) {
+    if (!re::read_file(file, &old) || old.compare(0, 2, "\xFF\xFE") == 0) return;
+    if (old.empty() || MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, old.data(), int(old.size()), nullptr, 0) > 0)
         return;
-    }
-    if (old.compare(0, 2, "\xFF\xFE") == 0) return;
-    bool ascii = true;
-    for (const char c : old) ascii = ascii && static_cast<unsigned char>(c) < 128;
-    if (ascii && !create) return;
-    std::wstring text = L"\xFEFF";
-    if (!old.empty()) {
-        DWORD cp = CP_ACP;  // the system code page, even in a process whose own is UTF-8
-        GetLocaleInfoW(LOCALE_SYSTEM_DEFAULT, LOCALE_IDEFAULTANSICODEPAGE | LOCALE_RETURN_NUMBER,
-                       reinterpret_cast<LPWSTR>(&cp), sizeof(cp) / sizeof(wchar_t));
-        std::wstring body(old.size(), L'\0');  // never more UTF-16 units than bytes
-        body.resize(size_t(MultiByteToWideChar(cp, 0, old.data(), int(old.size()), &body[0], int(body.size()))));
-        text += body;
-    }
-    f = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (f == INVALID_HANDLE_VALUE) return;  // read-only folder: the next write reports it
-    DWORD put = 0;
-    WriteFile(f, text.data(), DWORD(text.size()) * DWORD(sizeof(wchar_t)), &put, nullptr);
-    CloseHandle(f);
+    DWORD cp = CP_ACP;  // the system code page, even in a process whose own is UTF-8 (anvil's from_ansi takes CP_ACP)
+    GetLocaleInfoW(LOCALE_SYSTEM_DEFAULT, LOCALE_IDEFAULTANSICODEPAGE | LOCALE_RETURN_NUMBER,
+                   reinterpret_cast<LPWSTR>(&cp), sizeof(cp) / sizeof(wchar_t));
+    std::wstring text(old.size(), L'\0');  // never more UTF-16 units than bytes
+    text.resize(size_t(MultiByteToWideChar(cp, 0, old.data(), int(old.size()), &text[0], int(text.size()))));
+    re::write_file(file, "\xEF\xBB\xBF" + utf8(text));  // read-only folder: stays as it is
 }
 
 std::wstring find_gog_dir() {
@@ -178,17 +179,20 @@ std::wstring find_gog_dir() {
 }
 
 std::wstring read_launcher_game(const std::wstring& exe_dir) {
-    wchar_t game[MAX_PATH] = {};
     const std::wstring file = join(exe_dir, L"launcher.ini");
-    make_unicode_ini(file, IniUse::Read);
-    GetPrivateProfileStringW(L"launcher", L"game", L"", game, MAX_PATH, file.c_str());
-    return game;
+    upgrade_ansi_ini(file);
+    re::IniFile ini;
+    ini.load(utf8(file));
+    return wide(ini.get("launcher", "game").value_or(""));
 }
 
 bool write_launcher_game(const std::wstring& exe_dir, const std::wstring& game_dir) {
     const std::wstring file = join(exe_dir, L"launcher.ini");
-    make_unicode_ini(file, IniUse::Write);  // a game folder outside the code page survives
-    return WritePrivateProfileStringW(L"launcher", L"game", game_dir.c_str(), file.c_str()) != 0;
+    upgrade_ansi_ini(file);
+    re::IniFile ini;
+    ini.load(utf8(file));
+    ini.set("launcher", "game", utf8(game_dir));
+    return ini.save(utf8(file));
 }
 
 std::wstring pick_game_dir(const std::wstring& exe_dir, const std::wstring& gog_dir) {

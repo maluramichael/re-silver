@@ -10,7 +10,7 @@ On Windows setup and the portable zip put it beside `re-silver.exe`; the shortcu
 ## Where it writes
 
 - **`silver.ini`** beside the exe: the engine's settings. Read and written with the engine's own `parse_settings` and `format_settings` (`engine/game/settings.*`), so old German key names, clamping and spelling are the same as in the game. Only a changed control is written; unknown keys are dropped then, as when the engine saves.
-- **`launcher.ini`** beside the exe, section `[launcher]`: `game`, `room`, `new_game`, `extra` and the lasting start switches. It is UTF-16 with a byte order mark, so the game reads folders with umlauts or Cyrillic letters with the Windows profile functions (SIL-5950); an older ANSI file is converted when read. Tests `unicode_path_*`, `launcher_reads_and_writes_both_ini_files`.
+- **`launcher.ini`** beside the exe, section `[launcher]`: `game`, `room`, `new_game`, `extra` and the lasting start switches. Launcher, setup and game read and write it with `re::IniFile` (anvil `re/ini.h`): an existing file keeps its encoding (release 0.15.0 wrote UTF-16), a new one is UTF-8 (SIL-7813). An ANSI file of release 0.14.0 or older is converted to UTF-8 when read (`setup::upgrade_ansi_ini`), because anvil cannot read the system code page under the UTF-8 manifest (SIL-5950). Tests `unicode_path_*`, `launcher_reads_and_writes_both_ini_files`.
 - **`mods\load_order.txt`**: order and ticks of the mod list.
 - Without a stored folder it looks for the GOG installation and then beside the launcher. A stored folder that fails the check is replaced by one of these, if one passes.
 

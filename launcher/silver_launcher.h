@@ -31,7 +31,6 @@ class Launcher : public re::launcher::Launcher {
 public:
     using re::launcher::Launcher::Launcher;
 
-    bool save() override;
     // The command line of re-silver.exe. Never -background or -headless: a game from the launcher has a window.
     std::vector<std::string> arguments() override;
 

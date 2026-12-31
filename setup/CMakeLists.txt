@@ -12,7 +12,7 @@ if(NOT WIN32)
   return()  # macOS and Linux need only the check of the game folder, for the launcher
 endif()
 target_sources(silver_setup_check PRIVATE self_delete.cpp self_delete.h)
-target_link_libraries(silver_setup_check PUBLIC advapi32)
+target_link_libraries(silver_setup_check PUBLIC advapi32 PRIVATE anvil::core)
 
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/payload-$<CONFIG>.rc"
      CONTENT "2000 RCDATA \"$<TARGET_FILE:silver>\"\n2001 RCDATA \"$<TARGET_FILE:re_silver_launcher>\"\n2002 RCDATA \"${PROJECT_SOURCE_DIR}/LICENSE\"\n2003 RCDATA \"${PROJECT_SOURCE_DIR}/NOTICE\"\n")

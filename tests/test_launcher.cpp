@@ -287,19 +287,9 @@ SILVER_TEST(launcher_reads_and_writes_both_ini_files) {
     for (const char* line : {"brightness=70", "window=borderless", "key_map=none", "key_hero1=K", "width=2560",
                              "height=1080", "original_mode=yes"})
         check(ini.find(line) != std::string::npos, std::string("silver.ini: ") + line);
-#ifdef _WIN32
-    // UTF-8 (app/utf8.manifest), the profile function answers in UTF-16.
-    wchar_t stored[MAX_PATH] = {};
-    const std::string own = t.path("launcher.ini");
-    std::wstring wide_own(size_t(MultiByteToWideChar(CP_UTF8, 0, own.c_str(), -1, nullptr, 0)), L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, own.c_str(), -1, &wide_own[0], int(wide_own.size()));
-    GetPrivateProfileStringW(L"launcher", L"game", L"?", stored, MAX_PATH, wide_own.c_str());
-    check(std::wstring(stored) == L"C:\\Spiele\\Silb\u00E4r", "the game reads the folder from launcher.ini");
-#else
     re::launcher::IniFile own_ini;
     own_ini.parse(t.read("launcher.ini"));
     check(own_ini.get("launcher", "game") == folder, "launcher.ini keeps the folder as UTF-8");
-#endif
     const Started again(t.dir, {});
     check(again.box.model.value("key_hero1") == "K" && again.box.model.value("resolution") == "2560x1080",
           "and the launcher reads it all back");
