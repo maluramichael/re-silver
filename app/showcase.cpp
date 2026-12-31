@@ -198,8 +198,8 @@ public:
     void finish_recording();
 
 private:
-    double wall() const { return now_seconds() - start; }
-    bool expired() const { return opt.quit_after > 0 && wall() >= opt.quit_after; }
+    double wall() const { return now_seconds() - start_; }
+    bool expired() const { return opt_.quit_after > 0 && wall() >= opt_.quit_after; }
     void take_shot();
     void record(const std::vector<std::string>& lines);
     void drop_sound();
@@ -208,93 +208,93 @@ private:
     void on_tick(int total);
     void hold_end(bool ok);
 
-    const Options& opt;
-    Window& win;
-    AudioDevice* const device;
-    GameView& view;
-    GameSession& session;
-    Playthrough& route;
-    const ui::UiAssets& assets;
-    const bool recording;
-    Surface screen{kOutW, kOutH};
-    InputFrame in;
-    re::VideoRecorder recorder;
-    re::VideoPacer pacer;
-    std::vector<int16_t> sound;  // Ton eines Bildes, Stereo
-    Surface video;
-    long long small_rooms = 0;  // Bilder aus Räumen, die nur 640 Pixel breit sind
-    long long spoken = 0;       // Takte mit gesprochener Dialogzeile, immer ein Bild je Takt
-    double start = 0;
-    long long ticks = 0, base_tick = 0;
-    double base_time = 0;
-    bool shot_done;
-    Surface banner{960, 540};  // Einblendung in halber Videogröße, doppelt eingesetzt
+    const Options& opt_;
+    Window& win_;
+    AudioDevice* const device_;
+    GameView& view_;
+    GameSession& session_;
+    Playthrough& route_;
+    const ui::UiAssets& assets_;
+    const bool recording_;
+    Surface screen_{kOutW, kOutH};
+    InputFrame in_;
+    re::VideoRecorder recorder_;
+    re::VideoPacer pacer_;
+    std::vector<int16_t> sound_;  // Ton eines Bildes, Stereo
+    Surface video_;
+    long long small_rooms_ = 0;  // Bilder aus Räumen, die nur 640 Pixel breit sind
+    long long spoken_ = 0;       // Takte mit gesprochener Dialogzeile, immer ein Bild je Takt
+    double start_ = 0;
+    long long ticks_ = 0, base_tick_ = 0;
+    double base_time_ = 0;
+    bool shot_done_;
+    Surface banner_{960, 540};  // Einblendung in halber Videogröße, doppelt eingesetzt
     // Leerlauf (der Held steht, niemand verliert Lebenspunkte, kein Dialog, kein Film) wird vorgespult: der Fahrer
     // wartet an manchen Stellen minutenlang (Tür, die erst ein Skript öffnet). Die Takte bleiben dieselben wie im
     // Test, nur Uhr und Zeichnen fallen weg. Die Aufnahme (1x, ohne Einblendung) schneidet Leerlauf ab der zehnten
     // Sekunde heraus.
-    const int idle_after;
-    int idle = 0;
-    long long skipped = 0, health = 0;
-    Vec3 stood;
+    const int idle_after_;
+    int idle_ = 0;
+    long long skipped_ = 0, health_ = 0;
+    Vec3 stood_;
 };
 
 ShowcaseRun::ShowcaseRun(const Options& o, Window& w, AudioDevice* d, GameView& v, Playthrough& r,
                          const ui::UiAssets& a)
-    : opt(o),
-      win(w),
-      device(d),
-      view(v),
-      session(v.session()),
-      route(r),
-      assets(a),
-      recording(!o.record.empty()),
-      pacer(o.tempo),
-      video(recording ? kVideoW : 1, recording ? kVideoH : 1),
-      shot_done(o.shot.empty()),
-      idle_after((recording ? 10 : 5) * kTicksPerSecond) {
-    in.output_w = kOutW, in.output_h = kOutH;
-    in.ui.mouse_x = in.ui.mouse_y = -1000;  // kein Zeiger im Bild
-    if (recording) {
+    : opt_(o),
+      win_(w),
+      device_(d),
+      view_(v),
+      session_(v.session()),
+      route_(r),
+      assets_(a),
+      recording_(!o.record.empty()),
+      pacer_(o.tempo),
+      video_(recording_ ? kVideoW : 1, recording_ ? kVideoH : 1),
+      shot_done_(o.shot.empty()),
+      idle_after_((recording_ ? 10 : 5) * kTicksPerSecond) {
+    in_.output_w = kOutW, in_.output_h = kOutH;
+    in_.ui.mouse_x = in_.ui.mouse_y = -1000;  // kein Zeiger im Bild
+    if (recording_) {
         re::VideoFormat format;
         format.width = kVideoW, format.height = kVideoH, format.fps = kTicksPerSecond;
-        format.audio_rate = int(device->mixer().rate());
+        format.audio_rate = int(device_->mixer().rate());
         format.pixels = "bgr0";
-        if (!recorder.open(opt.record, format)) throw std::runtime_error("Aufnahme: " + recorder.error());
+        if (!recorder_.open(opt_.record, format)) throw std::runtime_error("Aufnahme: " + recorder_.error());
     }
-    start = now_seconds();
+    start_ = now_seconds();
 }
 
 bool ShowcaseRun::play(const std::vector<std::string>& routes, SectionSpan span, int total) {
     const std::vector<std::string>& sections = playthrough_sections();
-    route.print = [](const std::string& line) { log_line("%s", line.c_str()); };
-    route.before_load = [this]() {
-        if (device) device->stop_all(), device->set_hold(false);
-        view.reset_view();
+    route_.print = [](const std::string& line) { log_line("%s", line.c_str()); };
+    route_.before_load = [this]() {
+        if (device_) device_->stop_all(), device_->set_hold(false);
+        view_.reset_view();
     };
-    route.on_tick = [this, total]() { on_tick(total); };
+    route_.on_tick = [this, total]() { on_tick(total); };
 
     bool ok = true;
     try {
         std::vector<std::string> last;
-        if (span.first > 0 && !route.load(sections[span.first - 1]))
-            ok = false, last = {"Abbruch: " + route.error(), "Hilfen: " + std::to_string(route.helps())};
+        if (span.first > 0 && !route_.load(sections[span.first - 1]))
+            ok = false, last = {"Abbruch: " + route_.error(), "Hilfen: " + std::to_string(route_.helps())};
         for (size_t i = span.first; i < span.stop && last.empty(); ++i) {
-            log_line("Schaufenster: Abschnitt %s ab Bild %lld", sections[i].c_str(), recorder.frames());
-            if (ok = route.run(sections[i], routes[i]); !ok)
-                last = {"Abbruch: " + (route.failure().empty() ? route.error() : route.failure()),
-                        "Hilfen: " + std::to_string(route.helps())};
+            log_line("Schaufenster: Abschnitt %s ab Bild %lld", sections[i].c_str(), recorder_.frames());
+            if (ok = route_.run(sections[i], routes[i]); !ok)
+                last = {"Abbruch: " + (route_.failure().empty() ? route_.error() : route_.failure()),
+                        "Hilfen: " + std::to_string(route_.helps())};
         }
-        if (last.empty()) last = {route.finished()};
-        for (const std::string& line : last) log_line("Schaufenster: %s (Takt %lld)", line.c_str(), ticks);
-        if (recording)  // 5 s auf dem letzten Bild
-            for (int i = 0; i < 5 * kTicksPerSecond; ++i) record({route.status(total).front()});
+        if (last.empty()) last = {route_.finished()};
+        for (const std::string& line : last) log_line("Schaufenster: %s (Takt %lld)", line.c_str(), ticks_);
+        if (recording_)  // 5 s auf dem letzten Bild
+            for (int i = 0; i < 5 * kTicksPerSecond; ++i) record({route_.status(total).front()});
         else
             show(last);
-        if (!shot_done) take_shot();
+        if (!shot_done_) take_shot();
         hold_end(ok);
     } catch (const Closed&) {
-        log_line("Schaufenster beendet nach %lld Takten, davon %lld vorgespult", ticks, skipped);
+        log_line("Schaufenster beendet nach %lld Takten, davon %lld vorgespult", ticks_, skipped_);
     }
     return ok;
 }
@@ -303,109 +303,110 @@ bool ShowcaseRun::play(const std::vector<std::string>& routes, SectionSpan span,
 // Hintergrund sieht niemand zu.
 void ShowcaseRun::hold_end(bool ok) {
     const double kEndHold = 10.0, ended = wall();
-    while (!background_mode() && !expired() && (opt.hold || !ok || wall() - ended < kEndHold) && win.pump_messages()) {
-        win.present(screen);
+    while (!background_mode() && !expired() && (opt_.hold || !ok || wall() - ended < kEndHold) &&
+           win_.pump_messages()) {
+        win_.present(screen_);
         sleep_ms(50);
     }
 }
 
 void ShowcaseRun::finish_recording() {
-    if (!recording) return;
-    if (!recorder.finish()) throw std::runtime_error("Aufnahme: " + recorder.error());
+    if (!recording_) return;
+    if (!recorder_.finish()) throw std::runtime_error("Aufnahme: " + recorder_.error());
     log_line(
         "Aufnahme: %s, %lld Bilder (%lld aus 640 Pixel breiten Räumen), %lld Takte, davon %lld Leerlauf "
         "herausgeschnitten, %lld Takte mit Sprache, Tempo %.2f, Musik %s",
-        opt.record.c_str(), recorder.frames(), small_rooms, ticks, skipped, spoken, opt.tempo,
-        opt.music ? "an" : "aus");
+        opt_.record.c_str(), recorder_.frames(), small_rooms_, ticks_, skipped_, spoken_, opt_.tempo,
+        opt_.music ? "an" : "aus");
 }
 
 void ShowcaseRun::take_shot() {
-    (recording ? video : screen).save_bmp(opt.shot);
-    log_line("Bild gespeichert: %s (Schaufenster, Takt %lld)", opt.shot.c_str(), ticks);
-    shot_done = true;
+    (recording_ ? video_ : screen_).save_bmp(opt_.shot);
+    log_line("Bild gespeichert: %s (Schaufenster, Takt %lld)", opt_.shot.c_str(), ticks_);
+    shot_done_ = true;
 }
 
 // Aufnahme: Breitbild in 1920x1080 mit dem Schritt des Fahrers oben rechts.
 void ShowcaseRun::record(const std::vector<std::string>& lines) {
-    in.ui.time = double(ticks) / kTicksPerSecond;
-    small_rooms += view.draw_hd(video, in) == 640;
-    const ui::Rect box = ui::draw_showcase_banner(banner, assets, lines);
+    in_.ui.time = double(ticks_) / kTicksPerSecond;
+    small_rooms_ += view_.draw_hd(video_, in_) == 640;
+    const ui::Rect box = ui::draw_showcase_banner(banner_, assets_, lines);
     for (int y = 2 * box.y; y < 2 * box.bottom(); ++y)
         for (int x = 2 * box.x; x < 2 * box.right(); ++x)
-            video.pixels()[size_t(y) * kVideoW + x] = banner.pixels()[size_t(y / 2) * 960 + x / 2];
-    sound.resize(recorder.samples_due() * 2);
-    device->mixer().render(sound.data(), sound.size() / 2);
-    device->mixer().next_frame();
-    if (!recorder.frame(video.pixels(), size_t(kVideoW) * kVideoH * 4, sound.data()))
-        throw std::runtime_error("Aufnahme: " + recorder.error());
+            video_.pixels()[size_t(y) * kVideoW + x] = banner_.pixels()[size_t(y / 2) * 960 + x / 2];
+    sound_.resize(recorder_.samples_due() * 2);
+    device_->mixer().render(sound_.data(), sound_.size() / 2);
+    device_->mixer().next_frame();
+    if (!recorder_.frame(video_.pixels(), size_t(kVideoW) * kVideoH * 4, sound_.data()))
+        throw std::runtime_error("Aufnahme: " + recorder_.error());
 }
 
 // Herausgeschnittener Leerlauf: der Ton läuft im Mischer weiter und wird verworfen. Bei Takten, die nur das Tempo
 // auslässt, bleibt der Mischer stehen: er zählt in Videozeit, Tonhöhe und Länge bleiben (re-playbook 42).
 void ShowcaseRun::drop_sound() {
-    sound.resize(recorder.samples_due() * 2);
-    device->mixer().render(sound.data(), sound.size() / 2);
+    sound_.resize(recorder_.samples_due() * 2);
+    device_->mixer().render(sound_.data(), sound_.size() / 2);
 }
 
 void ShowcaseRun::show(const std::vector<std::string>& lines) {
-    in.ui.time = double(ticks) / kTicksPerSecond;
-    view.draw(screen, in, true);
-    ui::draw_showcase_banner(screen, assets, lines);
-    win.present(screen);
+    in_.ui.time = double(ticks_) / kTicksPerSecond;
+    view_.draw(screen_, in_, true);
+    ui::draw_showcase_banner(screen_, assets_, lines);
+    win_.present(screen_);
 }
 
 bool ShowcaseRun::idling() {
-    const Actor* h = session.primary_actor();
+    const Actor* h = session_.primary_actor();
     long long hp = 0;
-    for (const auto& kv : session.actors()) hp += kv.second.hp;
-    const bool still = h && session.input_system() == 1 && !session.dialog().active() &&
-                       session.story().movie().empty() && h->position.x == stood.x && h->position.z == stood.z &&
-                       hp == health;
-    if (h) stood = h->position;
-    health = hp;
-    idle = still ? idle + 1 : 0;
-    return idle > idle_after;
+    for (const auto& kv : session_.actors()) hp += kv.second.hp;
+    const bool still = h && session_.input_system() == 1 && !session_.dialog().active() &&
+                       session_.story().movie().empty() && h->position.x == stood_.x && h->position.z == stood_.z &&
+                       hp == health_;
+    if (h) stood_ = h->position;
+    health_ = hp;
+    idle_ = still ? idle_ + 1 : 0;
+    return idle_ > idle_after_;
 }
 
 // Je Takt ein Bild; die Uhr bremst nur, Rückstand (Laden, Fenster gezogen) wird nicht nachgeholt.
 void ShowcaseRun::on_tick(int total) {
     constexpr int kIdleFrame = 30;
-    if (!win.pump_messages()) throw Closed();
-    ++ticks;
-    view.follow();
+    if (!win_.pump_messages()) throw Closed();
+    ++ticks_;
+    view_.follow();
     // Im Hintergrund sieht niemand zu: gezeichnet wird nur das Bild, das aufgenommen wird.
-    const bool shot = !shot_done && ticks == opt.shot_tick;
+    const bool shot = !shot_done_ && ticks_ == opt_.shot_tick;
     const bool skip = idling();
-    if (recording) {
-        const DialogRunner& talk = session.dialog();
+    if (recording_) {
+        const DialogRunner& talk = session_.dialog();
         const bool speech =
-            talk.phase() == DialogPhase::Line && session.ticks() - talk.line_start() < int64_t(talk.speech_ticks());
-        spoken += speech;
+            talk.phase() == DialogPhase::Line && session_.ticks() - talk.line_start() < int64_t(talk.speech_ticks());
+        spoken_ += speech;
         if (skip)
-            ++skipped, drop_sound();
-        else if (speech || pacer.step())  // gesprochene Zeilen in 1x, sonst schneidet das Tempo die Sprache ab
-            record({route.status(total).front()});  // im Video nur der Schritt
+            ++skipped_, drop_sound();
+        else if (speech || pacer_.step())  // gesprochene Zeilen in 1x, sonst schneidet das Tempo die Sprache ab
+            record({route_.status(total).front()});  // im Video nur der Schritt
         if (shot) take_shot();
-        if (ticks == opt.quit_tick || expired()) throw Closed();
+        if (ticks_ == opt_.quit_tick || expired()) throw Closed();
         return;
     }
-    if (shot || (!background_mode() && (!skip || ticks % kIdleFrame == 0))) {
-        std::vector<std::string> lines = route.status(total);
+    if (shot || (!background_mode() && (!skip || ticks_ % kIdleFrame == 0))) {
+        std::vector<std::string> lines = route_.status(total);
         if (skip) lines.push_back("wartet, spult vor");
         show(lines);
     }
     if (shot) take_shot();
-    if (ticks == opt.quit_tick || expired()) throw Closed();
+    if (ticks_ == opt_.quit_tick || expired()) throw Closed();
     if (skip) {
-        ++skipped;
-        base_tick = ticks, base_time = wall();
+        ++skipped_;
+        base_tick_ = ticks_, base_time_ = wall();
         return;
     }
-    const double ahead = double(ticks - base_tick) / (double(kTicksPerSecond) * opt.speed) - (wall() - base_time);
+    const double ahead = double(ticks_ - base_tick_) / (double(kTicksPerSecond) * opt_.speed) - (wall() - base_time_);
     if (ahead > 0)
         sleep_ms(uint32_t(ahead * 1000.0));
     else if (ahead < -0.25)
-        base_tick = ticks, base_time = wall();
+        base_tick_ = ticks_, base_time_ = wall();
 }
 
 }  // namespace
