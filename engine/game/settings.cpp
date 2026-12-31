@@ -135,6 +135,17 @@ bool parse_key_binding(KeyBindings& keys, const std::string& key, const std::str
     return false;
 }
 
+// A silver.ini from before these actions does not name them. Their default gives way to a key that the file has on
+// another action, so no key of an older file gets a second job (release 0.16.0 does not know any of the four).
+void yield_new_defaults(KeyBindings& keys, const std::vector<IniLine>& lines) {
+    for (const KeyAction a : {KeyAction::RingMenu, KeyAction::NextTarget, KeyAction::CastTarget, KeyAction::CastArea}) {
+        const std::string name = action_ini_name(a);
+        if (std::any_of(lines.begin(), lines.end(), [&](const IniLine& l) { return l.key == name; })) continue;
+        for (int i = 0; i < kKeyActionCount; ++i)
+            if (i != int(a) && keys.vk[i] == keys[a]) keys.vk[int(a)] = 0;
+    }
+}
+
 }  // namespace
 
 bool Settings::operator==(const Settings& o) const {
@@ -356,6 +367,7 @@ Settings parse_settings(const std::string& text, std::vector<std::string>* warni
             warn(msg);
         }
     }
+    yield_new_defaults(s.keys, lines);
     return s;
 }
 

@@ -39,7 +39,7 @@ int32_t ModernInput::pick_target(const GameSession& s, Pick pick, const Vec3& to
     const Actor* hero = s.primary_actor();
     const CombatSystem* cs = s.combat();
     if (!hero || !cs) return 0;
-    // By distance, in the cone around the pointer. The change of target (T) looks all around and takes the one after
+    // By distance, in the cone around the pointer. The change of target looks all around and takes the one after
     // the current.
     const float aim = yaw_towards(*hero, towards);
     std::vector<std::pair<float, int32_t>> list;
@@ -61,7 +61,7 @@ int32_t ModernInput::pick_target(const GameSession& s, Pick pick, const Vec3& to
 
 void ModernInput::update(const InputFrame& in, const GameSession& s, std::vector<Command>& out) {
     hover_ = Hover();
-    select_heroes(in, out);
+    if (!in.ctrl) select_heroes(in, out);  // Ctrl and a digit choose an orb (game/magic_input.cpp)
     if (!s.has_room()) return;
     update_shots(in, out);
     update_hover(in, s);
@@ -86,11 +86,12 @@ ModernInput::Pointer ModernInput::pointer_at(const InputFrame& in, const GameSes
 }
 
 void ModernInput::update_target(const InputFrame& in, const GameSession& s, const Actor& hero, const Pointer& pointer) {
-    // The target chosen with T stays until it falls, is too far away or the player clicks on another enemy.
+    // The target chosen with KeyAction::NextTarget stays until it falls, is too far away or the player clicks on
+    // another enemy.
     const Actor* t = chosen_ ? s.actor(chosen_) : nullptr;
     if (!t || t->dead || t->gone || dist_xz(t->position, hero.position) > kTargetRange * 2) chosen_ = 0;
     if (pointer.enemy && in.ui.left_pressed) chosen_ = 0;
-    if (in.ui.key('T')) chosen_ = pick_target(s, Pick::Next, pointer.point);
+    if (in.ui.key(keys()[KeyAction::NextTarget])) chosen_ = pick_target(s, Pick::Next, pointer.point);
     target_ = chosen_ ? chosen_ : pointer.enemy;
     if (!target_) target_ = pick_target(s, Pick::Nearest, pointer.point);
     // The pointer shows what a left click does. A figure to talk to and an open door keep it, a shut door does not:

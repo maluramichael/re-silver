@@ -68,11 +68,13 @@ Modern (switch in the launcher or the F10 menu):
 | J, U, O, I, K, L | slash, swing left, swing right, lunge, backhand, special attack |
 | Space, E, F | dodge, shield (hold), ranged attack |
 | T | next target |
+| Q, G | spell at the nearest enemy in front of the hero, spell around the hero |
+| Ctrl + 1 to 8 | magic orb: fire, ice, life, lightning, earth, acid, time, light |
 | R | ring menu at the pointer |
 
 A click on the floor does not walk here, and Ctrl and Shift do nothing with the mouse. While enemies are about the doors are shut, a click there strikes at them. Hero keys, magic level, map and menus are the same as above.
 
-Every key can be changed on the Controls page of the launcher.
+Each key has one job. Every key can be changed on the Controls page of the launcher, only Ctrl + digit and the mouse buttons are fixed.
 
 ## Teleporter for testers
 

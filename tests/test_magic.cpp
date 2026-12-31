@@ -21,6 +21,7 @@
 #include "game/magic.h"
 #include "game/magic_fx.h"
 #include "game/magic_input.h"
+#include "game/modern_input.h"
 #include "gamedata/game_database.h"
 #include "gfx/surface.h"
 #include "scene/effects_particles.h"
@@ -555,8 +556,59 @@ SILVER_TEST_DATA(magic_enemy_cast) {
           fmt("David getroffen nach %.0f Takten, Leben %.0f", t, s.actor(d)->hp));
 }
 
+namespace {
+
+// One press of a key in the modern scheme.
+std::vector<Command> modern_keys(const GameSession& s, int key, const KeyBindings& keys = KeyBindings(),
+                                 bool ctrl = false) {
+    InputFrame f;
+    f.ui.key_pressed[key] = true;
+    f.ctrl = ctrl;
+    std::vector<Command> list;
+    MagicInput input(MagicInput::Scheme::Modern);
+    input.set_keys(keys);
+    input.update(f, s, list);
+    return list;
+}
+
+// A plain digit selects a hero, with Ctrl it chooses an orb and nothing else.
+void check_modern_digits(const GameSession& s) {
+    check(modern_keys(s, '2').empty(), "modern: a plain 2 chooses no orb");
+    const std::vector<Command> orb = modern_keys(s, '2', KeyBindings(), true);
+    check(orb.size() == 1 && orb[0].kind == Command::Kind::SelectOrb && orb[0].orb == 1,
+          "modern: Ctrl plus 2 wählt Eis");
+    InputFrame f;
+    f.ui.key_pressed['2'] = true;
+    const auto selects = [&](bool ctrl) {
+        f.ctrl = ctrl;
+        ModernInput heroes;
+        std::vector<Command> list;
+        heroes.update(f, s, list);
+        return std::count_if(list.begin(), list.end(),
+                             [](const Command& c) { return c.kind == Command::Kind::SelectHero; });
+    };
+    check(selects(true) == 0, "modern: Ctrl plus 2 selects no hero");
+    check(selects(false) == 1, "modern: a plain 2 selects the second hero");
+}
+
+// G casts around the hero, E holds only the shield, rebound keys cast.
+void check_modern_spell_keys(const GameSession& s) {
+    const std::vector<Command> area = modern_keys(s, 'G');
+    check(area.size() == 1 && area[0].kind == Command::Kind::CastSpell && area[0].area, "modern: G casts around");
+    check(modern_keys(s, 'E').empty(), "modern: E only holds the shield, it casts nothing");
+    KeyBindings bound;
+    bound.assign(KeyAction::CastTarget, 'V');
+    bound.assign(KeyAction::CastArea, 'B');
+    check(modern_keys(s, 'Q', bound).empty() && modern_keys(s, 'G', bound).empty(),
+          "modern: the old keys are free after rebinding");
+    const std::vector<Command> target = modern_keys(s, 'V', bound), around = modern_keys(s, 'B', bound);
+    check(target.size() == 1 && !target[0].area && around.size() == 1 && around[0].area, "modern: rebound keys cast");
+}
+
+}  // namespace
+
 // Bedienung: Strg plus Klick auf einen Gegner wirkt den Fernzauber auf ihn, auf den Helden die Fläche; ohne Kugel
-// gehört der Klick nicht der Magie. Modern: Taste 1 bis 8 wählt, Q zielt auf den Gegner vorn.
+// gehört der Klick nicht der Magie. Modern: Strg und 1 bis 8 wählt, Q zielt auf den Gegner vorn, G wirkt die Fläche.
 SILVER_TEST_DATA(magic_input) {
     GameData data(game_dir);
     GameSession s(data);
@@ -583,21 +635,14 @@ SILVER_TEST_DATA(magic_input) {
     out.clear();
     m.equip(d->handle, -1);
     check(!mi.update(in, s, out) && out.empty(), "ohne Kugel: Klick bleibt beim Kampf");
-    MagicInput modern(MagicInput::Scheme::Modern);
-    InputFrame k;
-    k.ui.key_pressed['2'] = true;
-    out.clear();
-    modern.update(k, s, out);
-    check(out.size() == 1 && out[0].kind == Command::Kind::SelectOrb && out[0].orb == 1, "modern: Taste 2 wählt Eis");
+    check_modern_digits(s);
     m.equip(d->handle, 3);
     s.actor_mut(d->handle)->yaw = 90;  // Blick nach +x, der Gegner steht bei +350
-    InputFrame q;
-    q.ui.key_pressed['Q'] = true;
-    out.clear();
-    modern.update(q, s, out);
-    check(out.size() == 1 && out[0].target_actor == e, "modern: Q zielt auf den Gegner vorn");
+    check_modern_spell_keys(s);
+    const std::vector<Command> q = modern_keys(s, 'Q');
+    check(q.size() == 1 && q[0].target_actor == e, "modern: Q zielt auf den Gegner vorn");
     // Befehlsweg: CastSpell über die Session.
-    s.submit(out[0]);
+    s.submit(q[0]);
     for (int i = 0; i < 20; ++i) s.tick();
     check(count(m, MagicEvent::Kind::Cast) == 1 && count(m, MagicEvent::Kind::Hit, e) == 1,
           "Blitz über Befehl gewirkt und getroffen");

@@ -69,6 +69,15 @@ constexpr ActionInfo kActions[kKeyActionCount] = {
     {"dodge", "ausweichen", "Ausweichen (modern)", "Dodge (modern)", 0x20},
     {"shield", "schild", "Schild (modern)", "Shield (modern)", 'E'},
     {"ring_menu", "kreismenue", "Kreismen\xfc (modern)", "Ring menu (modern)", 'R'},
+    {"next_target", "naechstes_ziel",
+     "N\xe4"
+     "chstes Ziel (modern)",
+     "Next target (modern)", 'T'},
+    {"cast_target", "fernzauber", "Fernzauber (modern)", "Ranged spell (modern)", 'Q'},
+    {"cast_area", "flaechenzauber",
+     "Fl\xe4"
+     "chenzauber (modern)",
+     "Area spell (modern)", 'G'},
 };
 
 bool same(const std::string& a, const std::string& b) {

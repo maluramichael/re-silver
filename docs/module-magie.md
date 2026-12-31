@@ -17,7 +17,7 @@ Stand 02.12.2026, GOG-Fassung 1.23 deutsch (Build 22789). Code: `engine/game/mag
 | `engine/game/magic.h/.cpp` | `MagicSystem`: Kugeln der Gruppe, ausgerüstete Kugel und Stufe je Held, Zaubern (Kosten, Abklingzeit, Zauberanimation), Geschosse, Flächenzauber, Wirkung (Schaden, Heilung, Verlangsamung, Licht), Gegner mit Kugel, Effekte der Raumskripte, Töne |
 | `engine/game/magic_fx.h/.cpp` | Effektskripte aus `fxscrdef.sct` lesen und abspielen (Licht- und Ausblendstufe, Töne) |
 | `engine/game/magic_api.cpp` | Skriptfunktionen 64, 232, 244, 246, 286 als Methoden von `GameApiImpl` |
-| `engine/game/magic_input.h/.cpp` | `MagicInput`: Bedienung klassisch (Strg plus Klick, F1 bis F3, 8) und modern (1 bis 8, Q, E) |
+| `engine/game/magic_input.h/.cpp` | `MagicInput`: Bedienung klassisch (Strg plus Klick, F1 bis F3, 8) und modern (Strg plus 1 bis 8, Q, G) |
 | `engine/game/damage.h/.cpp` | `apply_damage`, `apply_heal`, `is_defeated`: schmale Schnittstelle für Magie und Kampf, geht an `CombatSystem::take_damage`/`heal` |
 | `engine/scene/effects_sprite.h/.cpp` | Effektblätter laden, Alpha-Tabellen, Billboards mit Raumkamera und Verdeckung, Striche, Lichtstufe |
 | `engine/scene/effects_particles.h/.cpp` | Teilchen ohne Zustand für RAIN, SNOW, DRIP, SJET, FIRE, FHOLE, SPARK, ROCKFALL, WISP und eigene (AREA, DOOR, TELE, HEAL) |
@@ -136,9 +136,9 @@ Klassisch (Handbuch S. 13, 14; `MagicInput::Scheme::Classic`), nur wenn der prim
 - F1, F2, F3: Stufe 1 bis 3 (höchstens die erreichte), 8: zuletzt benutzte Kugel.
 - Die Kugel wählt das Kreismenü (Untermenü Kugeln, `ui::PieMenu`, `PieAction::Use`) mit `Command::select_orb`; das Kreismenü ist im Spiel noch nicht angebunden (Baustein Gegenstände).
 
-Modern (vorbereitet, `Scheme::Modern`, Schalter `-magic-modern`): 1 bis 8 wählen Kugel 1 bis 8, Q wirkt den Fernzauber auf den nächsten Gegner im Blickkegel (90 Grad, 1.500 Einheiten), E den Flächenzauber, F1 bis F3 die Stufe. Test `magic_input`.
+Modern (`Scheme::Modern`, mit der modernen Steuerung oder dem Schalter `-magic-modern`): Strg plus 1 bis 8 wählt Kugel 1 bis 8 (die Ziffer allein wählt keine Kugel, mit Strg wählt sie weder einen Helden noch die vorige Waffe, Magie oder Fernwaffe), Q (`KeyAction::CastTarget`) wirkt den Fernzauber auf den nächsten Gegner im Blickkegel (90 Grad, 1.500 Einheiten), G (`KeyAction::CastArea`) den Flächenzauber, F1 bis F3 die Stufe. Q und G sind änderbar, E hält nur den Schild. Eigene Belegung. Test `magic_input`.
 
-Aufruf: `silver.exe -data <spiel> -game palace/s_throne -orbs 0,1,3,4 [-orb-level 1..3] [-enemy fsgrunt:450,-1300] [-magic-modern]`. `-orbs all` gibt alle acht, die erste wird ausgerüstet; `-enemy name:x,z` (mit der Nummer aus `chartemp.sct` statt des Namens auch mit deren KI-Stufe) legt einen Gegner auf den Boden an (Prüfhilfe). Eingabeskript zusätzlich: `ctrlclick,x,y` (Klick mit Strg), `orb,n[,stufe]` (Kugel wählen), `key,f1` bis `key,f8`.
+Aufruf: `silver.exe -data <spiel> -game palace/s_throne -orbs 0,1,3,4 [-orb-level 1..3] [-enemy fsgrunt:450,-1300] [-magic-modern]`. `-orbs all` gibt alle acht, die erste wird ausgerüstet; `-enemy name:x,z` (mit der Nummer aus `chartemp.sct` statt des Namens auch mit deren KI-Stufe) legt einen Gegner auf den Boden an (Prüfhilfe). Eingabeskript zusätzlich: `ctrlclick,x,y` (Klick mit Strg), `orb,n[,stufe]` (Kugel wählen), `key,f1` bis `key,f8`, `ctrl,1` und `ctrl,0` um `key,1` (Strg plus Ziffer).
 
 ## Für den Spielstand
 

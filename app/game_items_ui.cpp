@@ -317,7 +317,8 @@ bool GameItemsUi::update_trade(const InputFrame& in, GameSession& g) {
 bool GameItemsUi::update_world(InputFrame& in, GameSession& g) {
     const ui::UiInput& u = in.ui;
     // Schnelltasten (Handbuch S. 14): 7 letzte Waffe, 8 letzte Magie, 9 letzte Fernwaffe in die Hand.
-    if (const Actor* p = g.primary_actor()) {
+    // Modern: Ctrl and a digit choose an orb (engine/game/magic_input.cpp), the digit does nothing else then.
+    if (const Actor* p = modern_ && in.ctrl ? nullptr : g.primary_actor()) {
         const std::pair<int, EquipSlot> keys[] = {{keys_[game::KeyAction::LastWeapon], EquipSlot::Weapon},
                                                   {keys_[game::KeyAction::LastMagic], EquipSlot::Orb},
                                                   {keys_[game::KeyAction::LastRanged], EquipSlot::Ranged}};

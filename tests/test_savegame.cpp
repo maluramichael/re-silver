@@ -388,6 +388,14 @@ SILVER_TEST(settings_key_bindings) {
               k[KeyAction::ShotsAll] == 0x77 && k[KeyAction::LastWeapon] == '7' && k[KeyAction::LastRanged] == '9' &&
               k[KeyAction::Map] == 'M',
           "Vorgaben der rechten Hand nach Handbuch S. 14: F1 bis F3, F5 bis F8, 7 bis 9, M");
+    check(k[KeyAction::NextTarget] == 'T' && k[KeyAction::CastTarget] == 'Q' && k[KeyAction::CastArea] == 'G' &&
+              k[KeyAction::Shield] == 'E',
+          "next target and the two spells have their own keys");
+    for (int i = 0; i < kKeyActionCount; ++i)
+        for (int j = i + 1; j < kKeyActionCount; ++j)
+            check(k.vk[i] == 0 || k.vk[i] != k.vk[j],
+                  "two actions share a default key: " + action_ini_name(KeyAction(i)) + ", " +
+                      action_ini_name(KeyAction(j)));
     k.assign(KeyAction::Slash, 'W');  // W hatte "Vorwärts": die bekommt das J der Aktion Schlag
     check(k[KeyAction::Slash] == 'W' && k[KeyAction::Forward] == 'J',
           "doppelte Taste: die andere Aktion bekommt die alte");
@@ -538,6 +546,27 @@ SILVER_TEST(settings_ini) {
     check(!mm.modern_controls && mod_back.controls == Settings::ControlScheme::Modern &&
               classic_back.controls == Settings::ControlScheme::Classic,
           "Steuerschema im Optionsmenü hin und zurück");
+
+    // The key lines of a silver.ini that the build before the actions next_target, cast_target and cast_area wrote,
+    // with the slash bound to G: every line keeps its meaning, the area spell (default G) stays unbound.
+    const std::vector<std::string> before = {
+        "key_hero1=1",     "key_hero2=2",      "key_hero3=3",       "key_all_heroes='", "key_next_hero=Tab",
+        "key_magic1=F1",   "key_magic2=F2",    "key_magic3=F3",     "key_missile1=F5",  "key_missile2=F6",
+        "key_missile3=F7", "key_missile4=F8",  "key_last_weapon=7", "key_last_spell=8", "key_last_ranged=9",
+        "key_map=M",       "key_forward=W",    "key_back=S",        "key_left=A",       "key_right=D",
+        "key_slash=G",     "key_swing_left=U", "key_swing_right=O", "key_thrust=I",     "key_backhand=K",
+        "key_special=L",   "key_ranged=F",     "key_dodge=Space",   "key_shield=E",     "key_ring_menu=R"};
+    std::string old_file = "[controls]\r\ncontrols=modern\r\n";
+    for (const std::string& line : before) old_file += line + "\r\n";
+    w.clear();
+    const Settings older = parse_settings(old_file, &w);
+    const std::string rewritten = format_settings(older);
+    std::string changed;
+    for (const std::string& line : before)
+        if (rewritten.find("\n" + line + "\r") == std::string::npos) changed += " " + line;
+    check(changed.empty() && w.empty() && older.keys[KeyAction::NextTarget] == 'T' &&
+              older.keys[KeyAction::CastTarget] == 'Q' && older.keys[KeyAction::CastArea] == 0,
+          "older silver.ini keeps its keys, a taken default gives way:" + changed);
 
     const std::string path = temp_dir("test_silver.ini");
     save_settings(path, s);

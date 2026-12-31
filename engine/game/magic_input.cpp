@@ -9,8 +9,6 @@
 namespace silver::game {
 
 namespace {
-constexpr int kKeyQ = 0x51;
-constexpr int kKeyE = 0x45;
 constexpr int kMouseRanged = 34;  // ui::MouseCursor::RangedMagic
 constexpr int kMouseArea = 33;    // ui::MouseCursor::AreaMagic
 
@@ -71,13 +69,13 @@ bool MagicInput::update(const InputFrame& in, const GameSession& s, std::vector<
         if (in.ui.key(keys_.vk[int(KeyAction::Magic1) + k])) out.push_back(Command::select_orb(-1, k));
     if (scheme_ == Scheme::Modern) {
         for (int k = 0; k < kOrbCount; ++k)
-            if (in.ui.key('1' + k)) out.push_back(Command::select_orb(k));
+            if (in.ctrl && in.ui.key('1' + k)) out.push_back(Command::select_orb(k));
         if (s.magic().equipped(p->handle) >= 0) {
-            if (in.ui.key(kKeyQ)) {
+            if (in.ui.key(keys_[KeyAction::CastTarget])) {
                 const int32_t t = enemy_in_front(s);
                 if (t) out.push_back(Command::cast(false, t));
             }
-            if (in.ui.key(kKeyE)) out.push_back(Command::cast(true));
+            if (in.ui.key(keys_[KeyAction::CastArea])) out.push_back(Command::cast(true));
         }
         return false;
     }

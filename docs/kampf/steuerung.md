@@ -17,7 +17,7 @@ Zahlen (eigene Wahl, das Handbuch nennt keine): Schwung ab 24 Pixel Mausweg, Spe
 
 ## Modern
 
-`silver.exe -game -controls modern`, im Spielablauf `controls=modern` in silver.ini. Belegung eigene Wahl. Die Tasten sind im Optionsmenü und im Launcher änderbar (`engine/game/key_bindings.cpp`), T, die Ziffern der Kugeln und die Maustasten sind fest.
+`silver.exe -game -controls modern`, im Spielablauf `controls=modern` in silver.ini. Belegung eigene Wahl. Die Tasten sind im Optionsmenü und im Launcher änderbar (`engine/game/key_bindings.cpp`), Strg plus Ziffer für die Kugeln und die Maustasten sind fest. Keine Taste hat zwei Aufgaben (Test `settings_key_bindings`).
 
 | Eingabe | Befehl |
 |---|---|
@@ -29,11 +29,13 @@ Zahlen (eigene Wahl, das Handbuch nennt keine): Schwung ab 24 Pixel Mausweg, Spe
 | J, U, O, I, K, L | Schlag, Schwung links, Schwung rechts, Ausfall, Rückhand, Spezial |
 | Leertaste, E halten, F | Ausweichen, Schild, Fernkampf |
 | T | nächstes Ziel |
+| Q, G | Fernzauber auf den nächsten Gegner vorn, Flächenzauber (`docs/module-magie.md`) |
+| Strg plus 1 bis 8 | Kugel 1 bis 8 wählen |
 | R | Kreismenü an der Mauslage |
-| 1 bis 3, `'`, Tab, F5 bis F8 | Helden und Schusszahl wie klassisch |
+| 1 bis 3, `'`, Tab, F5 bis F8 | Helden und Schusszahl wie klassisch, bei gehaltenem Strg nicht |
 
 - **Kein Gehen per Klick**, und die Gesten mit Strg und Umschalt gibt es hier nicht (`ClassicInput::update_combat` läuft nicht).
-- **Ziel**, dasselbe für Maus und Aktionstasten: der Feind unter dem Zeiger (`actor_at`), sonst der nächste im Kegel von 70 Grad je Seite um die Richtung vom Helden zum Zeiger, bis 700 Einheiten. Ohne Ziel geht der Hieb der Maus zum Bodenpunkt unter dem Zeiger. Ein mit T gewähltes Ziel bleibt, bis es fällt, weiter als 1.400 Einheiten weg ist oder ein anderer Feind angeklickt wird.
+- **Ziel**, dasselbe für Maus und Aktionstasten: der Feind unter dem Zeiger (`actor_at`), sonst der nächste im Kegel von 70 Grad je Seite um die Richtung vom Helden zum Zeiger, bis 700 Einheiten. Ohne Ziel geht der Hieb der Maus zum Bodenpunkt unter dem Zeiger. Ein mit T (`KeyAction::NextTarget`) gewähltes Ziel bleibt, bis es fällt, weiter als 1.400 Einheiten weg ist oder ein anderer Feind angeklickt wird.
 - **Vorrang beim Klick:** erst nehmen Dialog, offene Fenster, Gegenstände, Truhen und Porträts den Klick (`GameView::update`), dann Figur zum Ansprechen, offener Ausgang, Hieb. Ein gesperrter Ausgang nimmt ihn nur, wenn kein Feind als Ziel da ist: im Kampf sind die Türen zu (`engine/game/doors.cpp`), dort soll der Klick treffen. Der Zeiger zeigt, was der Klick tut.
 - **Rechte Taste:** vor dem Schema nehmen sie nur die Weltkarte, Handel, Inventar und Kreismenü (schließen, zurücklegen) und das Porträt (Held dazu). Damit der Rest eines solchen Drucks keinen Schild hebt, zählt sie erst ab einem Druck, der im Schema ankommt.
 - W/A/S/D gilt relativ zur Raumkamera (Kameraachsen aus PAK-Abschnitt 5 in die Bodenebene gelegt, `camera_ground_axes`; Bildschirm rechts ist gegen die Kameraachse `right`, weil `CameraProjection::project` spiegelt, `Command::MoveDir`, Gleiten über `NavMesh::slide`).
