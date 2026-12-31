@@ -20,9 +20,9 @@ target_link_libraries(silver_engine PUBLIC anvil::video)
 # Theora decoder for the movies (root CMakeLists.txt). PUBLIC: video/theora_film.h includes its headers.
 target_link_libraries(silver_engine PUBLIC silver_theora)
 if(WIN32)
-  # gdi32/user32: Fenster und Bildausgabe per StretchDIBits (engine/platform/present_gdi_win32.cpp), auf jedem XP vorhanden.
+  # GDI and Win32 window messages elsewhere in the engine, available on XP.
   target_link_libraries(silver_engine PUBLIC gdi32 user32)
-  # anvil::win32: sound output (re/audio_output.h) on DirectSound 8, on every XP SP3.
+  # anvil::win32: Win32 window, GDI and Direct3D 9 presentation, DirectSound 8 output.
   target_link_libraries(silver_engine PUBLIC anvil::win32)
   # ws2_32: Winsock 2 for co-op (engine/net), on every XP.
   target_link_libraries(silver_engine PUBLIC ws2_32)

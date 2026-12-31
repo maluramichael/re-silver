@@ -47,8 +47,8 @@ Window::Window(const std::string& title, int client_width, int client_height, co
         }
     }
 #ifdef _WIN32
+    options.oversize = background_mode() && !tile;
     window_ = std::make_unique<re::win32::Window>(title, client_width, client_height, options);
-    presenter_ = std::make_unique<Presenter>();
     window_->set_event_hook([this](const void* raw) {
         const MSG& msg = *static_cast<const MSG*>(raw);
         if (msg.message == WM_ACTIVATE)
@@ -99,20 +99,16 @@ void Window::present(const Surface& surface) {
     content_h_ = surface.height();
     window_->set_content_size(surface.width(), surface.height());
 #ifdef _WIN32
-    const re::perf::Image* overlay = overlay_ ? overlay_->image(width(), height()) : nullptr;
-    presenter_->present(
-        surface, {reinterpret_cast<HWND>(window_->native_handle()), {width(), height()}, integer_, blur_, overlay});
-#else
-    window_->present(surface.pixels(), surface.width(), surface.height());
+    if (present_direct3d(surface)) return;
 #endif
+    window_->present(surface.pixels(), surface.width(), surface.height());
 }
 
 void Window::set_overlay(re::perf::Display* overlay) {
 #ifdef _WIN32
     overlay_ = overlay;
-#else
-    window_->set_overlay(overlay);
 #endif
+    window_->set_overlay(overlay);
 }
 
 int Window::fitting_scale(int src_w, int src_h) {
@@ -127,6 +123,7 @@ void Window::set_mode(WindowMode mode) {
     window_->set_mode(mode);
 #ifdef _WIN32
     armed_ = mode != WindowMode::Windowed && !tiled_;
+    resize_background_client();
 #endif
 }
 void Window::set_content_size(int width, int height) {
@@ -153,23 +150,31 @@ void Window::set_fullscreen_kind(WindowMode mode) {
     window_->set_fullscreen_kind(mode);
 }
 bool Window::take_mode_changed() {
-    return window_->take_mode_changed();
+    const bool changed = window_->take_mode_changed();
+#ifdef _WIN32
+    if (changed) resize_background_client();
+#endif
+    return changed;
 }
 
 void Window::set_presentation(bool integer, bool blur_borders) {
     integer_ = integer;
 #ifdef _WIN32
-    blur_ = blur_borders;
-    (void)integer;
-    (void)blur_borders;
-#else
-    window_->set_presentation(integer, blur_borders);
+    d3d9_options_.integer_scale = integer;
+    if (d3d9_) d3d9_->set_options(d3d9_options_);
 #endif
+    window_->set_presentation(integer, blur_borders);
 }
 
 void Window::set_output(bool direct3d, bool smooth) {
 #ifdef _WIN32
-    presenter_->set_output(direct3d, smooth);
+    if (want_d3d9_ != direct3d) {
+        want_d3d9_ = direct3d;
+        d3d9_.reset();
+        presented_d3d9_ = false;
+    }
+    d3d9_options_.smooth = smooth;
+    if (d3d9_) d3d9_->set_options(d3d9_options_);
 #else
     (void)direct3d;
     (void)smooth;
@@ -178,20 +183,19 @@ void Window::set_output(bool direct3d, bool smooth) {
 
 std::string Window::output_info() const {
 #ifdef _WIN32
-    return presenter_->output_info();
+    if (d3d9_ && d3d9_->ok()) return "Direct3D 9";
+    return want_d3d9_ ? "GDI (Direct3D 9 unavailable)" : "GDI";
 #else
     return "SDL";
 #endif
 }
 
+#ifndef _WIN32
 bool Window::read_presented(Surface& out) {
-#ifdef _WIN32
-    return presenter_->read_presented(out);
-#else
     (void)out;
     return false;
-#endif
 }
+#endif
 
 void Window::set_mouse_confined(bool want) {
 #ifdef _WIN32

@@ -7,8 +7,7 @@
 #include "re/perf.h"
 #include "re/window_types.h"
 #ifdef _WIN32
-#include "platform/present_gdi_win32.h"
-#include "platform/presenter_win32.h"
+#include "re/win32/present_d3d9.h"
 #include "re/win32/window.h"
 #else
 #include "re/sdl/window.h"
@@ -72,9 +71,15 @@ private:
     int content_h_ = 480;
     re::Rect tile_ = {};
 #ifdef _WIN32
+    bool present_direct3d(const Surface& surface);
+    void resize_background_client();
+
     std::unique_ptr<re::win32::Window> window_;
-    std::unique_ptr<Presenter> presenter_;
-    bool blur_ = true;
+    std::unique_ptr<re::win32::D3d9Presenter> d3d9_;
+    re::win32::D3d9PresentOptions d3d9_options_ = {false, true, false, false};
+    std::vector<uint32_t> overlay_pixels_;
+    bool want_d3d9_ = false;
+    bool presented_d3d9_ = false;
     bool key_events_[256] = {};
     bool left_event_ = false;
     bool right_event_ = false;

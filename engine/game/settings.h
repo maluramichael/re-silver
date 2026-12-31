@@ -61,8 +61,7 @@ struct Settings {
         return aspect == Aspect::Wide16x9 ? 854 : 768;
     }
     Aspect aspect = Aspect::Classic4x3;  // Spielansicht: breite Räume zeigen mehr (view_max_width)
-    // Direct3D 9 zeigt das Bild nur an und skaliert es auf der Grafikkarte (platform/present_d3d9_win32.h); Vorgabe
-    // GDI. filter Smooth: bilinear statt Punkt, nur mit Direct3D (GDI streckt immer als Punkt), Edge wirkt nicht.
+    // Direct3D 9 scales the finished picture on the GPU. GDI is the default. Smooth uses bilinear filtering on D3D9.
     bool direct3d = false;
     Filter filter = Filter::Pixel;
     // Szene in Ausgabeauflösung: Faktor 1 (aus) bis 4. Figuren, Boden und Schatten werden mit dem Faktor gerastert

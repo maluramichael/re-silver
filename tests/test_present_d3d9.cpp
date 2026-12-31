@@ -1,7 +1,4 @@
-// Direct3D-9-Anzeige (engine/platform/present_d3d9_win32.h): Gerät auf einem verborgenen Fenster (nie gezeigt,
-// außerhalb des Bildschirms), Bild zurücklesen (GetRenderTargetData), dazu der Vergleich mit GDI. Kein Fenster wird
-// sichtbar. Gibt es kein Gerät (keine Sitzung, getrennte RDP-Verbindung), meldet der Lauf die Fälle als übersprungen
-// mit Grund: im Spiel bleibt es dann bei GDI. Filter: present_d3d9
+// Direct3D 9 integration tests on hidden windows. The reference comes from Anvil's GDI presenter in a memory DC.
 #ifdef _WIN32
 #include <windows.h>
 
@@ -15,21 +12,23 @@
 #include <vector>
 
 #include "check.h"
+#include "d3d9_calls.h"
+#include "gdi_picture.h"
 #include "gfx/surface.h"
-#include "gfx/viewport.h"
-#include "platform/present_d3d9_win32.h"
 #include "platform/window.h"
 #include "re/perf.h"
 
 using namespace silver;
+using re::win32::D3d9Presenter;
 using silver::test::check;
 
 namespace {
 
-constexpr bool kWholeSteps = true;  // present_surface(): ganzzahlig
-constexpr bool kPoint = false;      // present(): Punktabtastung
-constexpr bool kDirect3d = true;    // set_output()
-constexpr bool kPlain = false;      // present_surface(): ohne ganzzahlige Skalierung, ohne unscharfe Ränder
+constexpr bool kWholeSteps = true;
+constexpr bool kPoint = false;    // present(): Punktabtastung
+constexpr bool kDirect3d = true;  // set_output()
+constexpr bool kGdi = false;
+constexpr bool kPlain = false;
 constexpr uint32_t kRed = 0xFF0000, kGreen = 0x00FF00, kBlue = 0x0000FF, kYellow = 0xFFFF00;
 
 HWND hidden_window(int w, int h) {
@@ -43,10 +42,9 @@ HWND hidden_window(int w, int h) {
 const char* d3d9_missing() {
     static const std::string reason = [] {
         HWND hwnd = hidden_window(16, 16);
-        std::string why = "kein Hilfsfenster";
-        const bool made = hwnd && D3d9Presenter::create(hwnd, why) != nullptr;
+        const bool made = hwnd && D3d9Presenter(hwnd, {false}).ok();
         if (hwnd) DestroyWindow(hwnd);
-        return made ? std::string() : "ein Direct3D-9-Gerät: " + why;
+        return made ? std::string() : "no Direct3D 9 device";
     }();
     return reason.empty() ? nullptr : reason.c_str();
 }
@@ -64,58 +62,6 @@ Surface four_fields() {
     return src;
 }
 
-ViewRect rect(int x, int y, int w, int h) {
-    ViewRect r;
-    r.x = x, r.y = y, r.w = w, r.h = h;
-    return r;
-}
-
-int first_edge_x(const Surface& s, int y, int from, int to) {
-    for (int x = from; x < to; ++x)
-        if (px(s, x, y) != px(s, x - 1, y)) return x;
-    return -1;
-}
-
-int first_edge_y(const Surface& s, int x, int from, int to) {
-    for (int y = from; y < to; ++y)
-        if (px(s, x, y) != px(s, x, y - 1)) return y;
-    return -1;
-}
-
-// 16x16 auf 80x40 in der Mitte eines 160x100 Fensters: vier Farben, schwarze Ränder.
-void check_centered(D3d9Presenter& p, const Surface& src) {
-    if (!p.present(src, rect(40, 30, 80, 40), SIZE{160, 100}, kPoint)) return;
-    Surface back(1, 1);
-    check(p.read_back(back) && back.width() == 160 && back.height() == 100, "Zeichenfläche folgt der Fenstergröße");
-    if (back.width() != 160 || back.height() != 100) return;
-    check(px(back, 41, 31) == kRed && px(back, 118, 31) == kGreen && px(back, 41, 68) == kBlue &&
-              px(back, 118, 68) == kYellow,
-          "Punktabtastung: jedes Feld eine Farbe, ohne Mischung");
-    const int ex = first_edge_x(back, 40, 41, 120), ey = first_edge_y(back, 60, 31, 70);
-    check(ex == 80 && ey == 50,
-          "Feldgrenzen genau in der Mitte (x " + std::to_string(ex) + ", y " + std::to_string(ey) + ")");
-    check(px(back, 5, 5) == 0 && px(back, 155, 95) == 0 && px(back, 39, 50) == 0 && px(back, 120, 50) == 0,
-          "Ränder schwarz");
-}
-
-// Ganzzahlig vergrößert ragt das Bild über den Rand (x, y negativ): der Teil im Fenster stimmt weiter.
-void check_cropped(D3d9Presenter& p, const Surface& src) {
-    const bool shown = p.present(src, rect(-20, -10, 200, 120), SIZE{160, 100}, kPoint);
-    check(shown, "über den Rand ragendes Rechteck wird gekürzt gezeigt");
-    Surface back(1, 1);
-    if (!shown || !p.read_back(back) || back.width() != 160 || back.height() != 100) return;
-    check(px(back, 0, 0) == kRed && px(back, 159, 0) == kGreen && px(back, 0, 99) == kBlue &&
-              px(back, 159, 99) == kYellow,
-          "gekürztes Ziel: Quellausschnitt im selben Verhältnis");
-}
-
-void check_resize(D3d9Presenter& p, HWND hwnd, const Surface& src) {
-    SetWindowPos(hwnd, nullptr, 0, 0, 200, 120, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-    Surface back(1, 1);
-    if (p.present(src, rect(0, 0, 200, 120), SIZE{200, 120}, kPoint) && p.read_back(back))
-        check(back.width() == 200 && back.height() == 120, "nach Größenänderung 200x120");
-}
-
 double average_ms(int n, const std::function<void()>& frame) {
     using Clock = std::chrono::steady_clock;
     frame();  // warm
@@ -124,7 +70,7 @@ double average_ms(int n, const std::function<void()>& frame) {
     return std::chrono::duration<double, std::milli>(Clock::now() - t0).count() / n;
 }
 
-// Referenz: derselbe Weg wie ohne Direct3D (present_surface), in ein Speicherbild in Fenstergröße.
+// The GDI fallback in an off-screen memory picture of the client size.
 Surface gdi_picture(const Surface& src, int w, int h) {
     Surface out(w, h);
     BITMAPINFO bi = {};
@@ -135,7 +81,8 @@ Surface gdi_picture(const Surface& src, int w, int h) {
     if (mem && bmp) {
         HGDIOBJ old = SelectObject(mem, bmp);
         std::vector<uint32_t> scratch;
-        present_surface(mem, w, h, src, kWholeSteps, kPlain, scratch);
+        re::win32::draw_picture(mem, {src.pixels(), src.width(), src.height()}, {w, h, kWholeSteps, kPlain}, nullptr,
+                                scratch);
         GdiFlush();
         std::memcpy(out.pixels(), bits, static_cast<size_t>(w) * static_cast<size_t>(h) * 4);
         SelectObject(mem, old);
@@ -156,21 +103,59 @@ int differences(const Surface& a, const Surface& b) {
 }  // namespace
 
 RE_TEST_NEEDS(present_d3d9, d3d9_missing()) {
-    HWND hwnd = hidden_window(160, 100);
-    check(hwnd != nullptr, "Hilfsfenster");
-    if (!hwnd) return;
-    std::string why;
-    std::unique_ptr<D3d9Presenter> p = D3d9Presenter::create(hwnd, why);
-    check(p != nullptr, "Gerät angelegt: " + why);
-    if (p) {
-        const Surface src = four_fields();
-        check_centered(*p, src);
-        check_cropped(*p, src);
-        check_resize(*p, hwnd, src);
-        check(!p->failed(), "nach den Fällen nicht dauerhaft kaputt: " + p->error());
-    }
-    p.reset();
-    DestroyWindow(hwnd);
+    Window w("present_d3d9_resize", 320, 240);
+    w.set_presentation(kWholeSteps, kPlain);
+    w.set_output(kDirect3d, kPoint);
+    const Surface src = four_fields();
+    w.present(src);
+    Surface got(1, 1);
+    check(w.read_presented(got) && got.width() == 320 && got.height() == 240, "initial Direct3D client size");
+
+    RECT outer = {};
+    GetWindowRect(w.handle(), &outer);
+    SetWindowPos(w.handle(), nullptr, 0, 0, outer.right - outer.left + 40, outer.bottom - outer.top + 20,
+                 SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    w.present(src);
+    check(w.read_presented(got) && got.width() == 360 && got.height() == 260, "readback follows client resize");
+    if (got.width() == 360 && got.height() == 260)
+        check(differences(got, gdi_picture(src, 360, 260)) == 0, "resized picture agrees with GDI");
+
+    w.set_output(kGdi, kPoint);
+    w.present(src);
+    check(w.output_info() == "GDI" && !w.read_presented(got), "switching to GDI invalidates Direct3D readback");
+    w.set_output(kDirect3d, kPoint);
+    w.present(src);
+    check(w.read_presented(got), "switching back creates a working Direct3D device");
+
+    w.set_mode(WindowMode::Borderless);
+    w.present(src);
+    check(w.read_presented(got) && got.width() == w.width() && got.height() == w.height(),
+          "hidden borderless readback has the planned client size");
+    w.set_mode(WindowMode::Windowed);
+    w.present(src);
+    check(w.read_presented(got) && got.width() == 320 && got.height() == 240,
+          "switching back restores the original window size");
+}
+
+SILVER_TEST(present_d3d9_fallback) {
+    using re::win32::exchange_d3d9_calls;
+    struct RestoreCalls {
+        const re::win32::D3d9Calls before =
+            exchange_d3d9_calls({[]() -> IDirect3D9* { return nullptr; }, nullptr, nullptr});
+        RestoreCalls() = default;
+        ~RestoreCalls() { exchange_d3d9_calls(before); }
+        RestoreCalls(const RestoreCalls&) = delete;
+        RestoreCalls& operator=(const RestoreCalls&) = delete;
+        RestoreCalls(RestoreCalls&&) = delete;
+        RestoreCalls& operator=(RestoreCalls&&) = delete;
+    };
+    const RestoreCalls restore;
+    Window w("present_d3d9_fallback", 160, 100);
+    w.set_output(kDirect3d, kPoint);
+    w.present(four_fields());
+    Surface got(1, 1);
+    check(w.output_info() == "GDI (Direct3D 9 unavailable)" && !w.read_presented(got),
+          "a missing Direct3D device selects GDI without a stale readback");
 }
 
 // Der ganze Weg der Ausgabe im Hintergrundmodus (darin läuft der Testlauf): Window ohne sichtbares Fenster, Direct3D 9
@@ -250,20 +235,22 @@ SILVER_TEST(present_d3d9_timing) {
     if (mem && bmp) {
         HGDIOBJ old = SelectObject(mem, bmp);
         std::vector<uint32_t> scratch;
-        gdi_ms = average_ms(n, [&] { present_surface(mem, dw, dh, src, kPlain, kPlain, scratch); });
+        gdi_ms = average_ms(n, [&] {
+            re::win32::draw_picture(mem, {src.pixels(), sw, sh}, {dw, dh, kPlain, kPlain}, nullptr, scratch);
+        });
         SelectObject(mem, old);
     }
     if (bmp) DeleteObject(bmp);
     if (mem) DeleteDC(mem);
     double d3d_ms = -1;
     HWND hwnd = hidden_window(dw, dh);
-    std::string why;
-    std::unique_ptr<D3d9Presenter> p = hwnd ? D3d9Presenter::create(hwnd, why) : nullptr;
-    const ViewRect r = fit_view(sw, sh, dw, dh, kPlain);
-    if (p && p->present(src, r, SIZE{dw, dh}, kPoint))
-        d3d_ms = average_ms(n, [&] { p->present(src, r, SIZE{dw, dh}, kPoint); });
-    p.reset();
-    if (hwnd) DestroyWindow(hwnd);
+    if (hwnd) {
+        {
+            D3d9Presenter p(hwnd, {false});
+            if (p.present(src.pixels(), sw, sh)) d3d_ms = average_ms(n, [&] { p.present(src.pixels(), sw, sh); });
+        }
+        DestroyWindow(hwnd);
+    }
     char line[200];
     std::snprintf(line, sizeof(line),
                   "Ausgabe 3416x1920 nach 3840x2160: GDI %.1f ms, Direct3D 9 %.1f ms (negativ: nicht messbar)", gdi_ms,

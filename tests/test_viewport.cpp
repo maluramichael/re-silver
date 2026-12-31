@@ -2,7 +2,9 @@
 // Einpassen, unscharfe Ränder und die Ausgabe in einen Speicher-DC ohne Fenster.
 #include "platform/os.h"
 
-#ifndef _WIN32
+#ifdef _WIN32
+#include "gdi_picture.h"
+#else
 #include <SDL.h>
 #endif
 
@@ -197,7 +199,7 @@ SILVER_TEST(viewport_present) {
           "Randbild links dunkelrot (" + std::to_string((left >> 16) & 0xff) + ")");
     check((right & 0xff) > 40 && ((right >> 16) & 0xff) == 0, "Randbild rechts dunkelblau");
 
-#ifdef _WIN32  // present_surface zeichnet per GDI in einen Speicher-DC
+#ifdef _WIN32
     for (int blur = 0; blur < 2; ++blur) {
         const int w = 1600, h = 900;
         BITMAPINFO bi = {};
@@ -216,7 +218,7 @@ SILVER_TEST(viewport_present) {
         }
         HGDIOBJ old = SelectObject(dc, bmp);
         std::fill(static_cast<uint32_t*>(bits), static_cast<uint32_t*>(bits) + w * h, 0x00ff00ffu);  // Magenta
-        present_surface(dc, w, h, s, true, blur != 0, backdrop);
+        re::win32::draw_picture(dc, {s.pixels(), s.width(), s.height()}, {w, h, true, blur != 0}, nullptr, backdrop);
         GdiFlush();
         const uint32_t* px = static_cast<const uint32_t*>(bits);
         auto at = [&](int x, int y) { return px[y * w + x] & 0xffffff; };

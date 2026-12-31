@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "check.h"
+#include "gdi_picture.h"
 #include "gfx/surface.h"
 #include "gfx/viewport.h"
 #include "platform/window.h"
@@ -294,7 +295,7 @@ SILVER_TEST(display_borders) {
             return;
         }
         HGDIOBJ old = SelectObject(dc, bmp);
-        present_surface(dc, w, h, s, true, blur != 0, scratch);
+        re::win32::draw_picture(dc, {s.pixels(), s.width(), s.height()}, {w, h, true, blur != 0}, nullptr, scratch);
         GdiFlush();
         const uint32_t* px = static_cast<const uint32_t*>(bits);
         auto at = [&](int x, int y) { return px[y * w + x] & 0xffffff; };

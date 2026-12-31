@@ -10,7 +10,7 @@
 #include "gfx/surface.h"
 #include "re/perf.h"
 #ifdef _WIN32
-#include "platform/window.h"
+#include "gdi_picture.h"
 #endif
 
 using namespace silver;
@@ -80,7 +80,7 @@ namespace {
 
 constexpr bool kWholeSteps = true, kBlurredBorders = true;
 
-// present_surface into a memory picture of the window's size.
+// The Anvil GDI presenter into a memory picture of the window's size.
 Surface gdi_window(const Surface& src, int w, int h, const re::perf::Image* overlay) {
     Surface out(w, h);
     BITMAPINFO bi = {};
@@ -91,7 +91,8 @@ Surface gdi_window(const Surface& src, int w, int h, const re::perf::Image* over
     if (mem && bmp) {
         HGDIOBJ old = SelectObject(mem, bmp);
         std::vector<uint32_t> scratch;
-        present_surface(mem, w, h, src, kWholeSteps, kBlurredBorders, scratch, overlay);
+        re::win32::draw_picture(mem, {src.pixels(), src.width(), src.height()}, {w, h, kWholeSteps, kBlurredBorders},
+                                overlay, scratch);
         GdiFlush();
         std::memcpy(out.pixels(), bits, static_cast<size_t>(w) * static_cast<size_t>(h) * 4);
         SelectObject(mem, old);

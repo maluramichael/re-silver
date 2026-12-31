@@ -16,6 +16,8 @@ if(NOT WIN32)
   add_dependencies(silver_test re_silver_launcher silver)
 endif()
 if(WIN32)
+  # Compare the real Anvil GDI path in an off-screen memory DC and simulate D3D9 device failures.
+  target_include_directories(silver_test PRIVATE "${anvil_SOURCE_DIR}/win32")
   target_link_libraries(silver_test PRIVATE shell32)
   # Same code page as the game, so the path tests see what the game sees.
   target_sources(silver_test PRIVATE ${CMAKE_SOURCE_DIR}/app/utf8.manifest)
