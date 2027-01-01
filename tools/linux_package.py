@@ -51,7 +51,7 @@ DATA_ARGS = ("-room", "gno/boilarea")  # added with --data
 LOG = "silver.log"  # the log of the game beside the program
 READY = "System: Linux"  # in the log: the game got this far (without data it never opens a window picture)
 MISSING = "fixed.pal"  # in the log without game data: it names the missing file (case does not matter)
-MISSING_EXIT = 1  # exit code of the game without game data
+MISSING_EXIT = 3  # exit code of the game without game data (kExitNoGame in app/start_options.h)
 
 IMAGE = f"{PROJECT}-linux-build"
 BUILD = ".local/build-linux-package"
