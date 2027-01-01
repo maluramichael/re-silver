@@ -139,4 +139,11 @@ if ! env "$background=1" SDL_AUDIODRIVER=dummy nice "$program" "$BUILD/no-game" 
   fail "tests failed, whole output in $log"
 fi
 tail -n 2 "$log"
-echo "check: all good (format, tidy, asan)"
+# The cases with game data that the change can break (tools/affected.py), the cheapest 90 s of them, only where the game
+# data is (game_dir of .local/machine.json, as tools/affected_rules.py reads it).
+game=$(uv run --no-project python -I -c "import sys; sys.path.insert(0, 'tools'); import affected_rules; print(affected_rules.GAME)" < /dev/null)
+if [ -f tools/affected.py ] && [ -n "$game" ] && [ -f "$game/fixed.pal" ]; then
+  echo "== check: affected"
+  uv run --no-project python -I tools/affected.py --run --budget 90 < /dev/null || fail "tests of the change failed (tools/affected.py)"
+fi
+echo "check: all good (format, tidy, asan, affected)"

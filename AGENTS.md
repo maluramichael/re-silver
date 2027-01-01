@@ -24,6 +24,8 @@ re-silver is an engine of its own in C++ for Silver (1999). It runs down to Wind
 
 Tests that need game data are skipped without it: report the number of skipped cases. On macOS and Linux `fixed.pal` and `silver.exe` of the game have to lie beside its `silver/` folder. More in [docs/building.md](docs/building.md).
 
+`uv run --no-project python -I tools/affected.py` lists the cases your change can break, each with its reason, `--run` builds and runs them, the push hook the cheapest 90 s of them (`--explain <case>`, `--full`; how it chooses: the head of [tools/affected.py](tools/affected.py)).
+
 See a change without opening a window (needs game data):
 
 ```
