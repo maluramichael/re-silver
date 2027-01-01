@@ -14,6 +14,9 @@
 #include "assets/sprite_sheet.h"
 #include "check.h"
 #include "core/file.h"
+#include "game/animation_set.h"
+#include "game/game_session.h"
+#include "game/magic.h"
 #include "gamedata/data_script.h"
 #include "gamedata/game_database.h"
 #include "gamedata/rules.h"
@@ -407,4 +410,15 @@ SILVER_TEST(gamedata_rules) {
     check(rules::orb_level(0) == 0 && rules::orb_level(20) == 1 && rules::orb_level(60) == 2,
           "Kugelstufen nach Einsätzen");
     check(rules::xp_for_level(1) == 0 && rules::xp_for_level(2) == 200, "Erfahrung je Stufe");
+}
+
+// One load of the database per game folder and process, about a second each: the session's characters, magic and the
+// game view (app/game_view.cpp) share it. Before, each kept a copy of its own, and the first spell loaded another one.
+SILVER_TEST_DATA(gamedata_loaded_once) {
+    const GameData data(game_dir);
+    game::GameSession s(data);
+    const GameDatabase& db = shared_game_database(data);
+    check(s.characters().database() == &db, "the characters of the session use the shared database");
+    check(&s.magic().db() == &db, "magic uses the shared database");
+    check(&shared_game_database(GameData(game_dir)) == &db, "another GameData of the same folder gets the same one");
 }
