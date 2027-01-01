@@ -46,6 +46,7 @@
 #include "room_scene_view.h"
 #include "script_trace.h"
 #include "showcase.h"
+#include "start_options.h"
 #include "ui/own_text.h"
 #include "ui_views.h"
 #include "video_view.h"
@@ -57,6 +58,7 @@ namespace {
 
 struct Options {
     std::string data;
+    std::string log;
     std::string room;
     std::string raw;
     std::string sprite;
@@ -86,11 +88,13 @@ Options parse_options() {
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
         auto next = [&]() -> std::string {
-            if (i + 1 >= argc) throw std::runtime_error("Wert fehlt nach " + a);
+            if (i + 1 >= argc) throw BadOption("Wert fehlt nach " + a);
             return argv[++i];
         };
         if (a == "-data")
             o.data = next();
+        else if (a == "-log")
+            o.log = option_path(a, next());
         else if (a == "-room")
             o.room = next();
         else if (a == "-raw")
@@ -136,7 +140,7 @@ Options parse_options() {
         else if (a == "-background")
             continue;  // wirkt über SILVER_BACKGROUND (app/main.cpp)
         else
-            throw std::runtime_error("unbekannte Option " + a);
+            throw BadOption("unbekannte Option " + a);
     }
     if (o.data.empty()) o.data = executable_dir();
     return o;
@@ -171,16 +175,18 @@ int run() {
     // Automatische Läufe (Bildbeleg, Zeitlimit, Eingabeskript) im Hintergrund: kein Vollbild, kein Fokus, Maus frei
     // (platform/window.h, hides_window). Von Hand: -background oder SILVER_BACKGROUND=1.
     const std::vector<std::string> args(process_argv() + 1, process_argv() + process_argc());
-    if (hides_window(args, std::getenv("SILVER_BACKGROUND"))) set_process_env("SILVER_BACKGROUND", "1");
+    const bool query = !args.empty() && (args.front() == "-version" || args.front() == "-check");
+    if (query || hides_window(args, std::getenv("SILVER_BACKGROUND"))) set_process_env("SILVER_BACKGROUND", "1");
 #ifdef _WIN32
     quiet::no_error_dialogs();
 #endif
+    if (const auto result = run_start_query(args)) return *result;
     if (showcase_requested()) return run_showcase();  // -showcase (app/showcase.h)
     if (game_requested()) return run_game();          // Vorgabe ohne Ansicht (platform/start_mode.h)
     if (ui_view_requested()) return run_ui_view();    // -menu, -ui-demo, -dialog, -font, -map (app/ui_views.h)
     if (gamedata_view_requested()) return run_gamedata_view();  // -gamedata (app/gamedata_view.h)
     Options opt = parse_options();
-    log_open(join_path(executable_dir(), "silver.log"));
+    open_start_log(opt.log);
     for (const std::string& line : setup::log_head(opt.data)) log_line("%s", line.c_str());
     GameData data(opt.data);
     log_line("silver.exe, Daten: %s", data.root().c_str());
@@ -272,18 +278,24 @@ static std::string error_box_text(const char* what) {
 }
 
 static int run_app() {
+    int failure = kExitFailed;
+    std::string message;
     try {
         return run();
+    } catch (const BadOption& e) {
+        write_cli_line(e.what(), true);
+        return kExitBadOption;
+    } catch (const NoGameData& e) {
+        failure = kExitNoGame;
+        message = e.what();
     } catch (const std::exception& e) {
-        log_line("Fehler: %s", e.what());
-        // Unbeaufsichtigt (Hintergrundmodus: -shot, -quit, -input, SILVER_BACKGROUND ..., oder -showcase): kein Dialog,
-        // der den Lauf aufhält oder beim Arbeiten aufgeht.
-        bool unattended = background_mode();
-        for (int i = 1; i < process_argc(); ++i)
-            unattended = unattended || std::string(process_argv()[i]) == "-showcase";
-        if (!unattended) show_error_box("silver.exe", error_box_text(e.what()).c_str());
-        return 1;
+        message = e.what();
     }
+    log_line("Fehler: %s", message.c_str());
+    bool unattended = background_mode();
+    for (int i = 1; i < process_argc(); ++i) unattended = unattended || std::string(process_argv()[i]) == "-showcase";
+    if (!unattended) show_error_box("silver.exe", error_box_text(message.c_str()).c_str());
+    return failure;
 }
 
 #ifdef _WIN32

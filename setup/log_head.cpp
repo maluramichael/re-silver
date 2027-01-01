@@ -63,9 +63,21 @@ std::string edition(const GameCheck& c) {
 
 }  // namespace
 
+std::string version_line() {
+    return std::string("re-silver ") + SILVER_VERSION;
+}
+
+Edition edition_of(const std::string& game_dir) {
+    const GameCheck check = check_game_dir(wide(game_dir));
+    return {check.state != GameState::Missing, edition(check)};
+}
+
+std::vector<std::string> log_head(const Edition& edition) {
+    return {version_line(), "System: " + system_name(), "Edition: " + edition.text};
+}
+
 std::vector<std::string> log_head(const std::string& game_dir) {
-    return {std::string("re-silver ") + SILVER_VERSION, "System: " + system_name(),
-            "Edition: " + edition(check_game_dir(wide(game_dir)))};
+    return log_head(edition_of(game_dir));
 }
 
 }  // namespace silver::setup

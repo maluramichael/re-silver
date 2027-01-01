@@ -29,6 +29,7 @@
 #include "platform/window.h"
 #include "re/mem_limit.h"
 #include "re/video_recorder.h"
+#include "start_options.h"
 #include "ui/showcase_banner.h"
 #include "ui/ui_assets.h"
 
@@ -40,6 +41,7 @@ namespace {
 
 struct Options {
     std::string data;
+    std::string log;
     RECT tile = {};
     bool tile_given = false;
     int speed = 1;
@@ -92,7 +94,7 @@ Options parse_options() {
     for (int i = 1; i < process_argc(); ++i) {
         const std::string a = process_argv()[i];
         auto next = [&]() -> std::string {
-            if (i + 1 >= process_argc()) throw std::runtime_error("Wert fehlt nach " + a);
+            if (i + 1 >= process_argc()) throw BadOption("Wert fehlt nach " + a);
             return process_argv()[++i];
         };
         if (a == "-showcase" || a == "-background")
@@ -108,6 +110,8 @@ Options parse_options() {
             o.hold = true;
         else if (a == "-data")
             o.data = next();
+        else if (a == "-log")
+            o.log = option_path(a, next());
         else if (a == "-mute")
             o.mute = true;
         else if (take_run_option(o, a, next))
@@ -121,7 +125,7 @@ Options parse_options() {
         else if (a == "-quit")
             o.quit_after = std::atof(next().c_str());
         else
-            throw std::runtime_error("unbekannte Option für das Schaufenster: " + a);
+            throw BadOption("unbekannte Option für das Schaufenster: " + a);
     }
     if (o.data.empty()) o.data = executable_dir();
     // Installiert oder entpackt (re-silver.exe): im eigenen Ordner. Sonst wie die Tests: .local/playthrough neben
@@ -420,7 +424,7 @@ bool showcase_requested() {
 int run_showcase() {
     re::limit_memory("SILVER_TEST_MEM_MB");  // Speichergrenze wie bei Tests (re-playbook Abschnitt 31)
     Options opt = parse_options();
-    log_open(join_path(executable_dir(), "silver.log"));
+    open_start_log(opt.log);
     const GameData data(opt.data);
     log_line("silver.exe Schaufenster, Daten: %s, Tempo %d", data.root().c_str(), opt.speed);
     // Der Durchspiel-Lauf zeigt das Spiel ohne Mods (die Takte sind die des Tests); das Log nennt, was sonst aktiv

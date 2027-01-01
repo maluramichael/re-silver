@@ -43,6 +43,7 @@
 #include "platform/window.h"
 #include "re/perf.h"
 #include "re/timeline.h"
+#include "start_options.h"
 #include "ui/credits.h"
 #include "ui/cursor.h"
 #include "ui/game_menu.h"
@@ -79,6 +80,8 @@ namespace {
 
 struct Options {
     std::string data;
+    std::string log;
+    std::string mods_dir;
     bool direct = false;  // -game: sofort im Spiel, ohne Menüs und silver.ini
     GameStart start;
     bool skip_intro = false;  // -skipintro (auch -no-intro): Firmenlogo und Intro überspringen, überstimmt silver.ini
@@ -117,7 +120,7 @@ Options parse_options() {
     for (int i = 1; i < process_argc(); ++i) {
         const std::string a = process_argv()[i];
         auto next = [&]() -> std::string {
-            if (i + 1 >= process_argc()) throw std::runtime_error("Wert fehlt nach " + a);
+            if (i + 1 >= process_argc()) throw BadOption("Wert fehlt nach " + a);
             return process_argv()[++i];
         };
         auto number = [&]() { return std::atoi(next().c_str()); };
@@ -128,6 +131,10 @@ Options parse_options() {
             if (i + 1 < process_argc() && process_argv()[i + 1][0] != '-') o.start.room = process_argv()[++i];
         } else if (a == "-data")
             o.data = next();
+        else if (a == "-log")
+            o.log = option_path(a, next());
+        else if (a == "-mods")
+            o.mods_dir = option_path(a, next());
         else if (a == "-skipintro" || a == "-no-intro")
             o.skip_intro = true;
         else if (a == "-playintro")
@@ -209,11 +216,10 @@ Options parse_options() {
         else if (a == "-magic-modern")
             o.magic_modern = true;
         else
-            throw std::runtime_error("unbekannte Option für das Spiel: " + a);
+            throw BadOption("unbekannte Option für das Spiel: " + a);
     }
-    if (o.snapshot_tick >= 0 && o.snapshot.empty())
-        throw std::runtime_error("-snapshot-tick braucht -snapshot datei.sav");
-    if (o.shot_tick >= 0 && o.shot.empty()) throw std::runtime_error("-shot-tick braucht -shot datei.bmp");
+    if (o.snapshot_tick >= 0 && o.snapshot.empty()) throw BadOption("-snapshot-tick braucht -snapshot datei.sav");
+    if (o.shot_tick >= 0 && o.shot.empty()) throw BadOption("-shot-tick braucht -shot datei.bmp");
     if (o.data.empty()) o.data = default_data_dir();
     if (o.saves.empty()) o.saves = SaveStore::default_dir();
     if (o.ini.empty()) o.ini = default_settings_path();
@@ -310,9 +316,10 @@ Settings start_settings(const Options& opt, bool persist) {
 
 // Mods (docs/modding.md): im Original-Modus nichts. Die Dateien überlagern vor dem ersten Lesen der Spieldaten, die
 // Lua-Skripte gehen an jedes neue GameView (configure). Entscheidung beim Start, eine Änderung gilt ab dem nächsten.
-std::shared_ptr<const mods::ModSet> load_mods(const Settings& settings, GameData& data) {
-    std::shared_ptr<const mods::ModSet> mod_set = mods::ModSet::load(
-        mods::default_mods_dir(), settings.original_mode ? mods::LoadMode::Original : mods::LoadMode::Normal);
+std::shared_ptr<const mods::ModSet> load_mods(const Options& opt, const Settings& settings, GameData& data) {
+    std::shared_ptr<const mods::ModSet> mod_set =
+        mods::ModSet::load(opt.mods_dir.empty() ? mods::default_mods_dir() : opt.mods_dir,
+                           settings.original_mode ? mods::LoadMode::Original : mods::LoadMode::Normal);
     mod_set->log_summary();
     data.set_overlay(mod_set->overlay());
     return mod_set;
@@ -1353,8 +1360,10 @@ bool game_requested() {
 
 int run_game() {
     const Options opt = parse_options();
-    log_open(join_path(executable_dir(), "silver.log"));
-    for (const std::string& line : setup::log_head(opt.data)) log_line("%s", line.c_str());
+    open_start_log(opt.log);
+    const setup::Edition edition = setup::edition_of(opt.data);
+    for (const std::string& line : setup::log_head(edition)) log_line("%s", line.c_str());
+    if (!edition.found) throw NoGameData(edition.text);
     // The last "Step:" line of a log that ends early says where the start stopped.
     log_line("Step: settings and mods");
     GameData data(opt.data);
@@ -1362,7 +1371,7 @@ int run_game() {
     // sollen die Einstellungen des Spielers nicht ändern (re-playbook Abschnitt 18). -game liest sie nie.
     const bool persist = opt.ini_given || (!opt.direct && !background_mode());
     Settings settings = start_settings(opt, persist);
-    const std::shared_ptr<const mods::ModSet> mod_set = load_mods(settings, data);
+    const std::shared_ptr<const mods::ModSet> mod_set = load_mods(opt, settings, data);
     log_start(opt, data);
 
     const int scale = window_scale(opt, settings);

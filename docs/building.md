@@ -63,6 +63,27 @@ uv run --no-project python -I tools/hidden.py --timeout 60 .local/bin/silver.exe
 
 To play a build by hand: `uv run --no-project python -I tools/try.py`.
 
+### Interface for launchers
+
+The engine supports the following stable options. Future versions may add to this interface.
+
+| Command or option | Result |
+|---|---|
+| `-version` | Prints one line, `re-silver <version>`, to stdout and exits. |
+| `-check -data <folder>` | Checks the edition and reads the data needed to start. Prints one line with the known edition, `unknown (...)` for usable data from an unrecognised edition, or the first missing or unreadable requirement. |
+| `-mods <folder>` | Reads the game's mods and their `load_order.txt` from this folder. The default is the `mods` folder beside the executable. |
+| `-log <file>` | Writes the startup and runtime log here and creates missing parent folders. The default is `silver.log` beside the executable. |
+
+`-version` and `-check` are standalone commands. Both use UTF-8 output and run without a window, dialogs or file writes. On Windows, capture stdout with a pipe or redirect it to a file because the engine uses the Windows GUI subsystem.
+
+Exit codes are **0** for success, **1** for a runtime failure, **2** for an invalid command or option, and **3** for missing game data. For `-check`, a folder with incomplete data also returns **3**. An unknown edition that passes the data check returns **0**.
+
+Pass `-data`, `-ini`, `-saves`, `-mods` and `-log` together to keep player files outside a signed or read-only program folder. Quote paths containing spaces.
+
+Run the interface test with `uv run --no-project python -I tests/test_command_line.py <engine> --data "<game folder>"`. The two checks that need installed game data are skipped when `--data` is omitted.
+
+### Developer views
+
 `-room` shows the decoded room data: Page Up and Down step through all rooms, arrow keys scroll, `-overlay` draws the geometry (Tab cycles it). Other views: `-model chars/david/david.chr -anim chars/anims/run.anm`, `-raw levels/menu.raw`, `-sprite sprites/mouse.spr`. Options: `-scale 2`, `-shot out.bmp -shot-at 1 -quit 2`.
 
 ## Folders

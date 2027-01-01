@@ -19,6 +19,7 @@
 #include "core/log.h"
 #include "gfx/surface.h"
 #include "platform/window.h"
+#include "start_options.h"
 #include "ui/cursor.h"
 #include "ui/dialog_box.h"
 #include "ui/hud.h"
@@ -36,6 +37,7 @@ using namespace silver::ui;
 
 struct ViewOptions {
     std::string data;
+    std::string log;
     std::string view;  // menu, demo, dialog, font, map
     std::string arg;   // Dialog oder Schrift
     std::string page;  // -menu-page / -ui-page
@@ -49,11 +51,13 @@ ViewOptions parse_view_options() {
     for (int i = 1; i < process_argc(); ++i) {
         std::string a = process_argv()[i];
         auto next = [&]() -> std::string {
-            if (i + 1 >= process_argc()) throw std::runtime_error("Wert fehlt nach " + a);
+            if (i + 1 >= process_argc()) throw BadOption("Wert fehlt nach " + a);
             return process_argv()[++i];
         };
         if (a == "-data")
             o.data = next();
+        else if (a == "-log")
+            o.log = option_path(a, next());
         else if (a == "-menu")
             o.view = "menu";
         else if (a == "-ui-demo")
@@ -77,7 +81,7 @@ ViewOptions parse_view_options() {
         else if (a == "-background")
             continue;  // wirkt über SILVER_BACKGROUND (app/main.cpp)
         else
-            throw std::runtime_error("unbekannte Option " + a);
+            throw BadOption("unbekannte Option " + a);
     }
     if (o.data.empty()) o.data = executable_dir();
     return o;
@@ -561,7 +565,7 @@ bool ui_view_requested() {
 
 int run_ui_view() {
     const ViewOptions opt = parse_view_options();
-    log_open(join_path(executable_dir(), "silver.log"));
+    open_start_log(opt.log);
     UiViewer viewer(opt);
     return viewer.run();
 }

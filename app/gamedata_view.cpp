@@ -23,6 +23,7 @@
 #include "gfx/surface.h"
 #include "model_view.h"
 #include "platform/window.h"
+#include "start_options.h"
 #include "ui/ui_assets.h"
 #include "view_loop.h"
 
@@ -31,6 +32,7 @@ namespace {
 
 struct Options {
     std::string data;
+    std::string log;
     std::string what = "all";
     double anim_seconds = 2.0;
     bool sheet = false;  // -gamedata-sheet: Animationen einer Figur als Kachelbild
@@ -43,11 +45,13 @@ Options parse() {
     for (int i = 1; i < process_argc(); ++i) {
         std::string a = process_argv()[i];
         auto next = [&]() -> std::string {
-            if (i + 1 >= process_argc()) throw std::runtime_error("Wert fehlt nach " + a);
+            if (i + 1 >= process_argc()) throw BadOption("Wert fehlt nach " + a);
             return process_argv()[++i];
         };
         if (a == "-data")
             o.data = next();
+        else if (a == "-log")
+            o.log = option_path(a, next());
         else if (a == "-gamedata") {
             if (i + 1 < process_argc() && process_argv()[i + 1][0] != '-') o.what = next();
         } else if (a == "-gamedata-anim-s")
@@ -61,7 +65,7 @@ Options parse() {
         else if (a == "-background")
             continue;  // wirkt über SILVER_BACKGROUND (app/main.cpp)
         else
-            throw std::runtime_error("unbekannte Option " + a);
+            throw BadOption("unbekannte Option " + a);
     }
     if (o.data.empty()) o.data = executable_dir();
     if (o.anim_seconds < 0.1) o.anim_seconds = 0.1;
@@ -334,7 +338,7 @@ bool gamedata_view_requested() {
 
 int run_gamedata_view() {
     Options opt = parse();
-    log_open(join_path(executable_dir(), "silver.log"));
+    open_start_log(opt.log);
     GameData data(opt.data);
     const uint32_t t0 = tick_ms();
     GameDatabase db = load_game_database(data);

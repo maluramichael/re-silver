@@ -100,6 +100,8 @@ jobs:
           $version = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME.TrimStart("v") } else { "dev-$($env:GITHUB_SHA.Substring(0, 7))" }
           python -I tools/build_setup.py --version $version
           if ($LASTEXITCODE -ne 0) { throw "tools/build_setup.py fehlgeschlagen" }
+          python -I tests/test_command_line.py .local/bin/silver.exe
+          if ($LASTEXITCODE -ne 0) { throw "Launcher interface test failed" }
 
       # Setup samt eingebetteter PEs: x86, höchstens 5.1, nur Importe, die XP SP3 exportiert (HANDBUCH.md Abschnitt 1).
       - name: XP-Prüfung des Setups
