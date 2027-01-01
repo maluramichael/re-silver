@@ -1,5 +1,7 @@
 # Building
 
+How to build re-silver, an unofficial fan-made engine for Silver, from source.
+
 Not needed to play. How the code is put together: [architecture.md](architecture.md).
 
 ## Windows

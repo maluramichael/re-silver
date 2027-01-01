@@ -149,13 +149,13 @@ Die Taverne nimmt David das Schwert aus der Hand (`char_remove_magic_and_weapons
 - Zauber enden nicht an Wänden (die Exe schon): ihre Bahn ist nicht die der Exe, `docs/module-magie.md`.
 - 52: ob ein Raum eine mit 52 gemerkte Figur (meist der Chronist) beim Wiederkommen selbst noch einmal anlegt, ist nicht geprüft.
 - Gold: für die Überfahrt (Schritt 24) reicht das Gold des Laufs erst mit der Truhe in chains/room3.
-- Türregel: Gegner in Sonderzuständen der Exe (immer erreichbar) sind nicht nachgebaut, siehe `docs/module-gegenstaende.md`.
+- Türregel: Gegner in Sonderzuständen der Exe (immer erreichbar) sind nicht umgesetzt, siehe `docs/module-gegenstaende.md`.
 - deadgate/boneyrd3 wartet ohne Gefährten für immer (das Skript lässt nur einen Gefährten sprechen). Ob das Original dort ebenso hängt, ist nicht geprüft.
 - Teleportfelder: der Effekt der Exe (`0x50c5e0`) fehlt, der Held steht sofort am Ziel; "nur beim Betreten" ist eigene Regel gegen das Hin und Her.
 - Der Kampf-Bot bleibt auch in rain/rayjoin, chains/hall, chains/cells und deadgate/shipdock an unerreichbaren Gegnern hängen, die Routen schalten ihn auf den Wegen ab.
 - fangus bewacht in der Exe die Tür und hat eigene Angriffe und einen eigenen Tod; hier kämpft er mit der eigenen KI.
 - fyimpboss (KI-Art 3) hat seine KI (`docs/module-kampf.md`), kommt aber in keiner Route vor: gno/libarea5 wird im Lauf nicht gekämpft.
-- Abspann-Bildschirm (`docs/module-ablauf.md`): nachgebaut, offen ist die Lage der Bilder. Die GOG-Exe liest die x/y-Werte ihrer Bildtabelle nicht, und ein Aufruf, der das Bild auf den Schirm bringt, fand sich statisch nicht. Zu klären nur am laufenden Original.
+- Abspann-Bildschirm (`docs/module-ablauf.md`): umgesetzt, offen ist die Lage der Bilder. Die GOG-Exe liest die x/y-Werte ihrer Bildtabelle nicht, und ein Aufruf, der das Bild auf den Schirm bringt, fand sich statisch nicht. Zu klären nur am laufenden Original.
 - Ein Treffer bricht hier den Gehbefehl eines Helden ab (23_chains klickt deshalb zweimal). Ob die Exe das auch tut, ist nicht geprüft.
 - Raumanimationen mit Merker 0x80000000 zeigen in der Exe vor dem Start kein Bild (0x506f10), hier das erste.
 - verdante/swamp3: Truhe geplündert, ob der Endkampf dort vollständig abläuft, ist nicht geprüft.

@@ -94,7 +94,7 @@ Verweistabelle (silver-sct `link.md`): oberes Byte ist die Art, die unteren 24 B
 - `0xc0`: das Datenwort trägt eine Datenwortnummer (Zeiger auf Zeichenketten und Felder). Belegt: alle zeigen in den Datenabschnitt.
 - Andere Arten kommen nicht vor (belegt).
 
-Wie lang eine Datenvariable ist und welchen Typ sie hat, steht nicht in der Datei. silver-sct schätzt Grenzen aus dem Abstand der Verweise; das ist eine Näherung und hier nicht nachgebaut (offen). Beispiel `levels/map.sct`: 29 Kartenorte zu je 9 Wörtern, beginnend mit Zeigern auf Gebiet, Raum und Namen (`haven`, `h_campbt`, `REB_CAMP`), abgeschlossen mit -1 (im Test).
+Wie lang eine Datenvariable ist und welchen Typ sie hat, steht nicht in der Datei. silver-sct schätzt Grenzen aus dem Abstand der Verweise; das ist eine Näherung und hier nicht umgesetzt (offen). Beispiel `levels/map.sct`: 29 Kartenorte zu je 9 Wörtern, beginnend mit Zeigern auf Gebiet, Raum und Namen (`haven`, `h_campbt`, `REB_CAMP`), abgeschlossen mit -1 (im Test).
 
 ## Besonderheiten der Originaldaten
 
@@ -115,4 +115,4 @@ Belegt (Leser oder Test, alle 461 Dateien): Kopf, Prüfsumme, lückenlose Abschn
 
 Vermutet (nach silver-sct, nicht selbst geprüft): Skript 0 läuft beim Laden des Raums, Skript 1 in jedem Takt, Skript 2 beim Verlassen; Auswertung der Ausdrücke von links nach rechts; while mit Durchlaufgrenze; Bedeutung der Spielvariablen und Funktionsnummern laut Katalog; Zeichensatz Windows-1252.
 
-Offen: Vorrang der Operatoren; Typen und Grenzen der Datenvariablen; zweiter Wert des Funktionsverweises `0 8`; Verhalten bei Else ohne If und bei den verschachtelten Skripten in `black_in.sct`; warum `swampy.sct` kein Prüfsummenwort hat; Bedeutung der meisten Funktionen (die Engine muss sie nachbauen, das ist Arbeit für die Integration).
+Offen: Vorrang der Operatoren; Typen und Grenzen der Datenvariablen; zweiter Wert des Funktionsverweises `0 8`; Verhalten bei Else ohne If und bei den verschachtelten Skripten in `black_in.sct`; warum `swampy.sct` kein Prüfsummenwort hat; Bedeutung der meisten Funktionen (die Engine muss sie umsetzen, das ist Arbeit für die Integration).

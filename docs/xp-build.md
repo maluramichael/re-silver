@@ -13,7 +13,7 @@ Nur gelesen, nichts kopiert, nichts aus den Klonen ausgeführt.
 | Quelle | Stand | Lizenz | Wofür |
 |---|---|---|---|
 | silvie von Lucas Petitiot (Asset-Extraktor in C), github.com/othias/silvie | `8f1c7eb` | GPL-3.0 | Feldfolgen von RAW, PAK, SPR, ENG, CHR; Schlüssel der ENG-Verknüpfung. Wegen GPL nur Formatwissen übernommen, Code eigenständig |
-| dernc von Jon Skeet (in silvie enthalten) | | | Ablauf von RNC ProPack Methode 1, eigenständig nachgebaut (`core/rnc.cpp`) |
+| dernc von Jon Skeet (in silvie enthalten) | | | Ablauf von RNC ProPack Methode 1, eigenständig umgesetzt (`core/rnc.cpp`) |
 | silver-reversing-sct von nadavshemesh, github.com/nadavshemesh/silver-reversing-sct | `b4a1a8d` | keine angegeben | SCT-Skriptformat (`docs/sct/*.md`), Kataloge für Gegenstände, Gegner, Figuren, Räume, Töne, Spielvariablen und Skriptfunktionen. Enthält Exes, die nicht ausgeführt werden |
 | Eigene Funde dieses Repos (2018) | `classes/silver.CT`, `classes/silver.reclass`, `patches/window_mode` | Apache-2.0 | Lage von Spielerwerten im Speicher der Original-Exe (Lebenspunkte, Mana), Fenstermodus über einen d3d9-Proxy. Für die Engine nur als Hinweis auf Spielwerte |
 | Vortrag "Game Reverse Engineering 101" des Autors, github.com/maluramichael/silver-reverse-engineering-presentation | `6dd5da8` | Apache-2.0 | Hintergrund: Lebenspunkte als 4-Byte-Ganzzahl, Gegnerliste neben dem markierten Gegner. Keine Formatbeschreibungen |

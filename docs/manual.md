@@ -1,5 +1,7 @@
 # Manual
 
+re-silver is an unofficial fan-made engine for Silver. It brings no game files, you play with your own copy of the game.
+
 ## What you need
 
 Your own installed copy of Silver (1999). re-silver reads its files and never changes them.

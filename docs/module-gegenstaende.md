@@ -189,7 +189,7 @@ Umsetzung (`ItemSystem::loot`, `request_loot`, `tick_chests`; Tests `items_locke
 
 Unsichtbare Truhen (Karte 3476). Belegt: `btreasure9` steht in 20 Räumen, das Skript ruft danach Funktion 170 (`0x48f690`). Sie setzt `object_p + 28` Bit 22 und einen besonderen Zeichenmodus an den Polygonen des Modells (`0x490150`). Mit Bit 22 ist die Truhe nicht anklickbar (`0x48c598`) und nicht zu öffnen (`0x50d168`). Sichtbar macht sie der Ring der Sicht: `0x512e90` ("maintain_equipped_ring", Wort 13 des Gegenstands = 56, das ist Gegenstand 77) startet an allen Objekten mit Bit 22 ein Einblenden, an dessen Ende `0x48ef50` das Bit löscht. Die Skripte finden die Truhe über ihre Figurnummer 0x170009 wieder: eine Ziffer am Ende der Kennung zählt zur Nummer (`0x4ca1e0`).
 
-Umsetzung (Test `items_hidden_chest`): unsichtbare Truhen werden nicht gezeichnet und nicht angeboten, der angelegte Ring deckt sie sofort auf (ohne Einblenden). Offen: wie der Zeichenmodus des Originals aussieht (vielleicht ein schwaches Flimmern statt ganz unsichtbar); der Ring-Fall 56 deckt im Original auch unsichtbare Gegner auf, das ist hier nicht nachgebaut.
+Umsetzung (Test `items_hidden_chest`): unsichtbare Truhen werden nicht gezeichnet und nicht angeboten, der angelegte Ring deckt sie sofort auf (ohne Einblenden). Offen: wie der Zeichenmodus des Originals aussieht (vielleicht ein schwaches Flimmern statt ganz unsichtbar); der Ring-Fall 56 deckt im Original auch unsichtbare Gegner auf, das ist hier nicht umgesetzt.
 
 Raumwechsel (Karte 3476). Belegt: Figuren mit Vorsilbe b stehen in einer eigenen Liste (`0x48a4e0`); beim Verlassen schreibt `0x4cc4a0` jede mit Gebiet und Raum in die Figurengeschichte (`0x4cbe00`: Zustand, Merker, Lage, Inventar), beim Betreten entsteht sie wieder. Dass das vor dem Raumskript geschieht, folgt aus den Skripten (adesew11 fragt in Skript 0 nach der Truhe); den Aufrufer in der Exe habe ich nicht verfolgt. Umsetzung `game/char_history.*` (Spielstand Version 11): die Truhe behält ihre Kennung, damit Zustand, Schloss und Inhalt gelten bleiben. Tests `items_chest_survives_room_change`, `items_no_second_chest_on_revisit` (alle Räume mit Truhen). Eigene Regel: legt ein Skript seine Truhe bei jedem Betreten neu an (lmetalon/metleft, solange der Raum nicht geräumt ist), ersetzt die neue die gemerkte; im Original stünden vermutlich zwei deckungsgleich da. Wird der Raum beim Aufklappen verlassen, fliegt der Rest beim Zurückkommen heraus (eigene Wahl).
 
@@ -197,7 +197,7 @@ Ton beim Kopfschütteln: belegt `0x5100c0`, Funktion 162 mit Tonnummer 102 aus S
 
 Offen:
 
-- Der Filter beim Abwerfen (`0x50e750`: Waffen, von denen die Gruppe schon genug hat, verfallen, Bögen werden zu Köchern) ist nicht nachgebaut.
+- Der Filter beim Abwerfen (`0x50e750`: Waffen, von denen die Gruppe schon genug hat, verfallen, Bögen werden zu Köchern) ist nicht umgesetzt.
 
 ## Schlösser (`door_key.sct`)
 
@@ -238,7 +238,7 @@ Belegt an der GOG-Exe 1.23, gebaut in `engine/game/doors.cpp`, Tests `game_doors
 - Eigene Regel (Karte 4093): ist die Gegnerliste leer, setzt die Engine die Zahl der unerreichbaren Gegner auf 0. Die Exe lässt sie stehen (`0x4ab2ab`): starb der letzte Gegner, nachdem ein unerreichbarer gezählt war, vergleicht sie 0 für immer mit der alten Zahl, und der Raum bleibt zu (gefunden in chains/room2, Durchspiel-Lauf mit Startwert 12).
 - Gelöscht wird Merker 2 beim Raumwechsel (`0x4fec80`), beim Anlegen eines Gegners (`0x48a4e0`) und wenn `set_char_type` eine Figur zum Gegner macht (`0x49c220`).
 - `open_all_doors` (`0x7f6d30`) hält die Prüfung an. Es heißt nur so: jeder Raumwechsel setzt es auf 0 zurück (`0x4fe1d0`).
-- Nicht nachgebaut: die Exe zählt Gegner in Sonderzuständen immer als erreichbar (Typbit `0x40000` und zwei Felder, gesetzt von einzelnen Endgegner-Auftritten wie `0x4534e1`), und `0x50d640` (Aufrufer `0x50d10f`) macht eine Figur zum Gegner; was dort geschieht, ist nicht geklärt. `0x4ab9c0` verlangt vor dem Durchgang zusätzlich `0x497c90` je Held, nicht untersucht.
+- Nicht umgesetzt: die Exe zählt Gegner in Sonderzuständen immer als erreichbar (Typbit `0x40000` und zwei Felder, gesetzt von einzelnen Endgegner-Auftritten wie `0x4534e1`), und `0x50d640` (Aufrufer `0x50d10f`) macht eine Figur zum Gegner; was dort geschieht, ist nicht geklärt. `0x4ab9c0` verlangt vor dem Durchgang zusätzlich `0x497c90` je Held, nicht untersucht.
 
 ## Gold, Munition
 

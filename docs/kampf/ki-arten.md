@@ -160,6 +160,6 @@ Spielstand: Kampffassung 18 (Zustand, Zähler, Ziel, letztes Bild, Gehen), älte
 
 ## Weitere KI-Arten (Karte 3583)
 
-Alle Endgegner-KIs der Tabelle `0x6b6e50`, die ein Raum der Spieldaten anlegt, sind nachgebaut (Art 3 fyimpboss, 8, 10, 11, 12, 13, 14, 16, 18, 19). Alles andere kämpft mit der eigenen KI der Engine.
+Alle Endgegner-KIs der Tabelle `0x6b6e50`, die ein Raum der Spieldaten anlegt, sind umgesetzt (Art 3 fyimpboss, 8, 10, 11, 12, 13, 14, 16, 18, 19). Alles andere kämpft mit der eigenen KI der Engine.
 
 Angriffslust (`ai_level`): `chartemp.sct` führt je Gegnertyp die KI-Art, bei einer Art einen Wert und Paare bis -1, dann Verhaltensmodule [Nummer, Wert, Paare, -1] bis -1 (Exe `0x451900`). Die Stufe ist der Wert von Modul 7. Vorher las die Engine das erste Paar mit Schlüssel 7 und bekam bei Art 14 die Sprungwahrscheinlichkeit (40, 50, 100) und bei `fplguebos` 75. Test `gamedata_enemies`.

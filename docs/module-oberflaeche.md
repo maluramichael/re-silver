@@ -85,7 +85,7 @@ Hintergrund `levels/menu.raw`. Die Texte stehen in `global.eng`, Ereignis MENU: 
 
 - Hauptmenü: START "Neues Spiel", LOAD "Laden", OPTIONS "Optionen", QUIT "Spiel beenden" (Handbuch S. 4 nennt START und LOAD).
 - Laden: Liste der Spielstände (EMPTY "<Leer>"), LOAD, BACK.
-- Optionen: PREFS "Einstellungen", SOUND, CON_KEY "Tastatur konfigurieren" (eigener Nachbau, Karte #3386: 33 Zeilen in zwei Spalten, Zeile anklicken, Taste drücken, Esc bricht ab, doppelte Taste tauscht, "Standard" stellt zurück; Beschriftungen und Vorgaben aus `engine/game/key_bindings.cpp`, die Seite selbst kennt keine Tastenliste, `ui/key_rows.h`), BACK. Belegt: Titel "Tastatur konfigurieren", Tastennamen und die Aktionsnamen (MAGIC1 bis 3, MISSILE1 bis 4, LST_WEAP, LST_MAGI, LST_RANG, MAP) stehen in `global.eng`; Vorgaben F1 bis F3, F5 bis F8, 7 bis 9 und M nach Handbuch S. 14. Nicht belegt: Aussehen der Original-Seite (Originalbilder fehlen). Nicht belegbar, weil re-silver sie nicht als Taste auswertet: Kampfmodus, Dialog überspringen, Scrollen, Pause, Zerstreuen. Die moderne Steuerung belegt Strg plus 1 bis 8 fest mit den Kugeln.
+- Optionen: PREFS "Einstellungen", SOUND, CON_KEY "Tastatur konfigurieren" (eigene Umsetzung, Karte #3386: 33 Zeilen in zwei Spalten, Zeile anklicken, Taste drücken, Esc bricht ab, doppelte Taste tauscht, "Standard" stellt zurück; Beschriftungen und Vorgaben aus `engine/game/key_bindings.cpp`, die Seite selbst kennt keine Tastenliste, `ui/key_rows.h`), BACK. Belegt: Titel "Tastatur konfigurieren", Tastennamen und die Aktionsnamen (MAGIC1 bis 3, MISSILE1 bis 4, LST_WEAP, LST_MAGI, LST_RANG, MAP) stehen in `global.eng`; Vorgaben F1 bis F3, F5 bis F8, 7 bis 9 und M nach Handbuch S. 14. Nicht belegt: Aussehen der Original-Seite (Originalbilder fehlen). Nicht belegbar, weil re-silver sie nicht als Taste auswertet: Kampfmodus, Dialog überspringen, Scrollen, Pause, Zerstreuen. Die moderne Steuerung belegt Strg plus 1 bis 8 fest mit den Kugeln.
 - Einstellungen (Handbuch S. 5): BRIGHT (Schieber), MENU_SET, ENERGY (ALWAYS/BATTLES), AUTO_RAN, DIALOGUE (COM_TEXT, COM_SPE, COM_D&S), LFTMOUSE. Dazu eine eigene sechste Zeile "Steuerung" (Klassisch oder Modern, Karte #3299, nicht im Original, ohne ENG-Text; schaltet `Settings::controls` und wirkt sofort wie `controls=` in silver.ini; `-controls modern` auf der Kommandozeile bleibt davor; im Original-Modus gilt immer klassisch). Test `ui_menu_controls`.
 - Sound: SFX_VOL, MUS_VOL, SPEC_VOL als Schieber.
 - Beenden: SURE "Sind Sie sicher?", YES, NO.
@@ -98,7 +98,7 @@ Handbuch S. 8: oben links die Porträts, der direkt gesteuerte Held grün, weite
 
 ## Kreismenü, Inventar, Zauberauswahl (`ui/pie_menu`, `ui/inventory`)
 
-Silver has no inventory window in the usual sense but a ring menu (manual p. 10 to 12). It is rebuilt field by field after the exe (GOG 1.23, card 3562). Proven there, tests `ui_pie_geometry` and `ui_pie_menu`:
+Silver has no inventory window in the usual sense but a ring menu (manual p. 10 to 12). It is written field by field after the exe (GOG 1.23, card 3562). Proven there, tests `ui_pie_geometry` and `ui_pie_menu`:
 
 - **Structure** (`0x4f3fc0`, titles `0x4f43a0`): always eight slots, from the top clockwise. Root: food, orbs, ranged, magic items, backpack, shields, hand weapons, specials. Backpack: inventory, potions, keys, then five places for story items. Items keep their own slot (low bits of word 0 of the `item_table`), keys and story items take the next free one.
 - **Place** (`0x4f44f0`, `0x4f5b00`): the centre is the mouse position on opening, kept 100 pixels inside 640 x 480. Near an edge the pointer moves to the centre too (`0x4f6020` always writes the centre back to the mouse; `PieMenu::open`, `Window::set_mouse_in`, with `-input` `InputPlayer::set_mouse`). Slots at radius 60, stars at 82, green gem at 40, wedge up to 80. The scene is not darkened.
@@ -134,7 +134,7 @@ Belegt (Adressen der Exe):
 
 Eigene Regeln: Linksklick auf einen Gegenstand benutzt ihn, Ziehen auf ein Porträt (erscheint beim Ziehen oben links) gibt ihn ab, Loslassen sonst oberhalb der Spalten legt ihn vor dem Helden ab. Pfeile und Brandpfeile erscheinen ab einem Stück (das Original merkt sich, ob die Gruppe sie je hatte). Großes Porträt je Held aus `bigports` nach Ansicht (vermutet: Cagen 5, Chiaro 41, David 1, Vivienne 45, Jug 2, Sekune 11).
 
-Nicht nachgebaut: die Zusatzzeichnung über einer Kugel unter der Maus (`c_items` 12), die Sperre der Karte mit grauem Zeiger, wenn Reisen gerade nicht geht.
+Nicht umgesetzt: die Zusatzzeichnung über einer Kugel unter der Maus (`c_items` 12), die Sperre der Karte mit grauem Zeiger, wenn Reisen gerade nicht geht.
 
 ## Dialoge (`ui/dialog_box`)
 

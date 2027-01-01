@@ -1,6 +1,6 @@
 # Help us test
 
-You need your own copy of the game and an evening. No code, no tools. The best testers are people who remember how Silver played.
+re-silver is an unofficial fan-made engine for Silver, and it gets better with every fan who tries it. You need your own copy of the game and an evening. No code, no tools. The best testers are people who remember how Silver played.
 
 The automated run knows that the game can be finished. It does not know whether a sword fight feels right. That is what we ask you for.
 

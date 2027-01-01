@@ -1,6 +1,6 @@
 # Architecture
 
-re-silver reads the data files of an installed copy of Silver (1999) and runs the game with its own code. This page is a map of the source tree. Details and evidence for each subsystem are in the German `docs/module-*.md` files and in the header comments, which are also German. [README.md](README.md) in this folder indexes all docs.
+re-silver is an unofficial fan-made engine for Silver (1999). It reads the data files of an installed copy and runs the game with its own code. This page is a map of the source tree. Details and evidence for each subsystem are in the German `docs/module-*.md` files and in the header comments, which are also German. [README.md](README.md) in this folder indexes all docs.
 
 Build constraints (`CMakeLists.txt`): 32-bit, toolset `v141_xp`, C++17, static runtime, `/W4 /WX`, Windows XP as the minimum. `/Zc:threadSafeInit-` is set, so do not rely on thread-safe initialization of local statics.
 
@@ -14,7 +14,7 @@ Build constraints (`CMakeLists.txt`): 32-bit, toolset `v141_xp`, C++17, static r
 | `setup/` | `re-silver-setup.exe` | `silver_setup_check` only | Per-user installer; embeds `silver.exe` and the launcher, no game files |
 | `tests/` | `silver_test.exe` | engine, both helper libs | All tests in one program |
 | `tools/` | scripts | | Build, code check, release, progress chart, video conversion, XP test run, speed-mode probe |
-| anvil (not in this repo) | `anvil::core`, `anvil::sdl` (macOS, Linux) | | Code shared with the other re-implementations, fetched by CMake (`FetchContent`) from [anvil](https://github.com/maluramichael/anvil) on a fixed tag: log, background mode, `re::Timeline`, screen scaling, test framework with memory limit and leak check, on macOS and Linux the SDL2 window, audio output and key map. Raise the tag with `uv run --no-project python -I tools/anvil_bump.py --to latest --cmd "uv run --no-project python -I tools/build.py"` (macOS: `--cmd "sh tools/build-mac.sh -t"`; the game has no ctest, so `--cmd` is what gates the bump) |
+| anvil (not in this repo) | `anvil::core`, `anvil::sdl` (macOS, Linux) | | Code shared with our other engines, fetched by CMake (`FetchContent`) from [anvil](https://github.com/maluramichael/anvil) on a fixed tag: log, background mode, `re::Timeline`, screen scaling, test framework with memory limit and leak check, on macOS and Linux the SDL2 window, audio output and key map. Raise the tag with `uv run --no-project python -I tools/anvil_bump.py --to latest --cmd "uv run --no-project python -I tools/build.py"` (macOS: `--cmd "sh tools/build-mac.sh -t"`; the game has no ctest, so `--cmd` is what gates the bump) |
 
 `classes/` and `patches/` are notes and a patch for the original executable. They are not part of the build.
 
@@ -180,7 +180,7 @@ New `.cpp` and `.h` files are picked up by a glob anywhere under `engine/`, and 
 | A start option | The `parse_options` of the mode in `app/` | Unknown options are errors. Game options need `-shell`, `-game` or `-load` to reach the game parser. Add a row to `kDevSwitches` (`launcher/silver_launcher.cpp`) or an exemption; `launcher_covers_engine` fails otherwise. Mark a one-shot switch with `once` and add it to `launcher_one_shot_switches` |
 | A Lua event or function for mods | `kModEvents` (`mods/mod_scripts.h`) and the emit in `mod_scripts.cpp`, or `api_functions()` in `mods/mod_api.cpp`; a row in `docs/modding.md` in the same commit (`mods_interface_*` fails otherwise). Only add, never rename; a break needs a new `kLuaApiVersion` |
 | A test | `tests/test_*.cpp`, `SILVER_TEST` or `SILVER_TEST_DATA` | Name the case in `progress/features.txt` if it proves a feature. Cases must be repeatable (the leak build runs each twice) |
-| Code the other re-implementations need too | Not here: it belongs in anvil | Add it to anvil, tag it, then `tools/anvil_bump.py` |
+| Code our other engines need too | Not here: it belongs in anvil | Add it to anvil, tag it, then `tools/anvil_bump.py` |
 
 ## Build and test
 

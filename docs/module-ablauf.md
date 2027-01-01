@@ -55,7 +55,7 @@ Vermutet:
 - Die Schrift wird senkrecht auf 0 bis 479 beschnitten.
 - Die Stufe 5 ist die Helligkeit in der Mitte; die Engine lässt dort ihren Helligkeitsregler weg.
 
-Eigene Zugaben: Abbrechen mit Esc, Leertaste, Eingabe oder Klick (der Autopilot bricht sofort ab); ohne lesbare Exe die Abstände der Bilder. Nicht nachgebaut: das Ausblenden der Musik bei Marke -1 (sie ist dann schon zu Ende) und das erneute Zeigen von `silver2.smk` beim Rückweg ins Menü.
+Eigene Zugaben: Abbrechen mit Esc, Leertaste, Eingabe oder Klick (der Autopilot bricht sofort ab); ohne lesbare Exe die Abstände der Bilder. Nicht umgesetzt: das Ausblenden der Musik bei Marke -1 (sie ist dann schon zu Ende) und das erneute Zeigen von `silver2.smk` beim Rückweg ins Menü.
 
 ### Was vor dem Menü läuft
 
@@ -83,7 +83,7 @@ Texte aus global.eng, Ereignis MENU (belegt vorhanden): CONTINUE "Weiter", SAVE 
 
 ## Spielstände (`engine/game/savegame.h`)
 
-Eigenes Format; das Format des Originals ist unbekannt und wird nicht nachgebaut.
+Eigenes Format; das Format des Originals ist unbekannt und wird nicht umgesetzt.
 
 ```
 "RSAV", u32 Formatversion (1), u32 Zahl der Abschnitte
@@ -172,7 +172,7 @@ Spielablauf und `-game` laufen durch dieselbe Schleife und dasselbe `GameView` (
 
 ## Internes Menü (F10, `engine/game/internal_menu.h`)
 
-Alle re-Nachbauten haben ein gleich aufgebautes Menü für die Einstellungen im laufenden Spiel (re-playbook Abschnitt 37, Gerüst `re/menu.h` aus anvil: Reiter, Zeilen als Tabelle, Navigation, Werte). Esc bleibt das Spielmenü des Originals, daran ändert das Menü nichts. Die Menütaste ist F10 und einstellbar (silver.ini `menu_key`, Zeile "Menu key" im Reiter Controls des Menüs, Auswahl auf der Seite Controls des Launchers). Sie öffnet und schließt das Menü im Spiel und in den Menüs und Filmen des Ablaufs; auf Seiten wie Laden und Speichern wirkt sie auch, denn jede Taste der Auswahl ist dort unbelegt.
+Alle re-Engines haben ein gleich aufgebautes Menü für die Einstellungen im laufenden Spiel (re-playbook Abschnitt 37, Gerüst `re/menu.h` aus anvil: Reiter, Zeilen als Tabelle, Navigation, Werte). Esc bleibt das Spielmenü des Originals, daran ändert das Menü nichts. Die Menütaste ist F10 und einstellbar (silver.ini `menu_key`, Zeile "Menu key" im Reiter Controls des Menüs, Auswahl auf der Seite Controls des Launchers). Sie öffnet und schließt das Menü im Spiel und in den Menüs und Filmen des Ablaufs; auf Seiten wie Laden und Speichern wirkt sie auch, denn jede Taste der Auswahl ist dort unbelegt.
 
 | Teil | Datei | Aufgabe |
 |---|---|---|

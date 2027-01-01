@@ -1,6 +1,6 @@
 # For coding agents
 
-re-silver is an engine of its own in C++ for Silver (1999). It runs down to Windows XP, reads the data files of the player's own copy and recreates the game mechanics: no code from the original executable, no hooks, no original DLLs. The long goal is an open Silver engine, as KeeperFX is for Dungeon Keeper. People read [CONTRIBUTING.md](CONTRIBUTING.md); this file is the short version for you, plus what you would otherwise search for.
+re-silver is an unofficial fan-made engine for Silver (1999), written from scratch in C++. It runs down to Windows XP, reads the data files of the player's own copy and runs the game mechanics with its own code: no code from the original executable, no hooks, no original DLLs. The long goal is an open Silver engine, as KeeperFX is for Dungeon Keeper. People read [CONTRIBUTING.md](CONTRIBUTING.md); this file is the short version for you, plus what you would otherwise search for.
 
 ## Hard limits
 

@@ -1,5 +1,7 @@
 # Doku-Index
 
+Dokumentation von re-silver, einer inoffiziellen Fan-Engine für Silver.
+
 Eine Zeile je Datei. Suchen: `grep -rn <begriff> docs/`. Die Doku ist deutsch, `architecture.md`, `building.md`, `coop.md`, `launcher.md`, `linux.md`, `manual.md`, `modding.md`, `testing.md` und `progress.md` sind englisch. Pfade wie `docs/catalog/`, `docs/sct/` oder `docs/console/` in den Modul-Docs meinen das fremde Repo silver-sct, nicht diesen Ordner.
 
 ## Überblick und Plan

@@ -1,6 +1,6 @@
 # Contributing
 
-You do not have to write code. Playing a region and telling us what is off is the most useful thing right now: [docs/testing.md](docs/testing.md).
+re-silver is an unofficial fan project, and everyone who likes the game can help. You do not have to write code. Playing a region and telling us what is off is the most useful thing right now: [docs/testing.md](docs/testing.md).
 
 **Play in your language.** re-silver runs with the German, English and Russian GOG releases, and we cannot judge all of them. Wrong or missing speech, cut off texts, broken accents, a clumsy translation: tell us, or fix it in a pull request.
 

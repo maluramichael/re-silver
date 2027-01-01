@@ -74,4 +74,4 @@ Saves and settings stay in the extracted folder.
 - Uninstall the setup version through Windows "Installed apps" or the "Uninstall" button in the setup. Save games are kept.
 - If the setup says your version is unknown, please open an issue with the two SHA256 values it shows. The setup log is `%TEMP%\re-silver-setup.log`.
 
-Silver is one of the classics we are rebuilding. You can find all of them on [games.devnetik.de](https://games.devnetik.de).
+Silver is one of the classics we write fan engines for. You can find all of them on [games.devnetik.de](https://games.devnetik.de).
