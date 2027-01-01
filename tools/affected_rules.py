@@ -14,7 +14,11 @@ TESTS = r"tests/[^/]+\.cpp$"  # the test sources, each with its cases
 CASE = r"^(?:SILVER_TEST|SILVER_TEST_DATA|RE_TEST|RE_TEST_DATA|RE_TEST_NEEDS)\((\w+)\)"  # tests/check.h
 # Outside Windows tests/test_launcher_program.cpp starts the launcher and silver, looked for beside the test.
 STARTS = {r"tests/test_launcher_program\.cpp$": ("launcher/main.cpp", "app/main.cpp")}
-SMOKE: tuple[str, ...] = ()  # every case without game data runs anyway, in one process
+# Cases without game data that read program sources as text (SILVER_SOURCE_DIR): a C++ file of the program folders
+# selects them here, not by a rule, so that the record still decides for it. They run with every --run anyway.
+SMOKE = ("^quiet_windows_and_starts$", "^report_no_original_content$", "^launcher_covers_engine$",
+         "^start_mode_knows_all_viewer_options$", "^own_text_no_literals$", "^video_game_flow_sound$",
+         "^report_movies_broken_film_skipped$", "^mods_interface_events$")
 
 # The normal build of the project, so --run finds what the work before it has built.
 PROGRAM = {"win32": ".local/bin/silver_test.exe", "darwin": ".local/bin-mac/silver_test",
@@ -37,30 +41,6 @@ GAME = machine.config(required=False).get("game_dir", "")
 GAME_FILE = "fixed.pal"
 ENV = {"SILVER_BACKGROUND": "1"}
 CASE_TIMEOUT_S = 1900  # the program ends a case after 1800 s itself (anvil src/test_main.cpp, SILVER_TEST_TIMEOUT_S)
-
-
-def program_text(root: Path, match: re.Match) -> tuple[str, ...]:
-    """Cases that read files of the program folders as text: every file (quiet_windows_and_starts, and the C++ files
-    for report_no_original_content), some files for one case each."""
-    path = match.string
-    cases = ["^quiet_windows_and_starts$"]
-    if re.search(r"\.(cpp|h|inl)$", path):
-        cases.append("^report_no_original_content$")
-    if re.search(r"\.(png|jpe?g|ico|bmp|gif|webp)$", path):
-        cases.append("^report_no_original_content$")  # listed in docs/herkunft.md
-    if re.match(r"app/[^/]+\.cpp$", path):
-        cases += ["^launcher_covers_engine$", "^start_mode_knows_all_viewer_options$"]
-    if re.match(r"app/game_[^/]+\.cpp$|engine/ui/[^/]+$", path):
-        cases.append("^own_text_no_literals$")
-    if path in ("app/game_shell.cpp", "app/video_view.cpp"):
-        cases += ["^video_game_flow_sound$", "^report_movies_broken_film_skipped$"]
-    if path == "engine/game/settings.cpp":
-        cases.append("^launcher_covers_engine$")
-    if path == "engine/mods/mod_scripts.cpp":
-        cases.append("^mods_interface_events$")
-    if path == "setup/setup.cpp":
-        cases.append("^report_no_original_content$")
-    return tuple(dict.fromkeys(cases))
 
 
 def test_files(root: Path, match: re.Match) -> tuple[str, ...]:
@@ -94,6 +74,7 @@ RULES = (
     (r"tools/(affected|affected_rules|build|run_tests|machine|check_names)\.py$|tools/build-(mac|linux)\.sh$",
      EVERYTHING, "builds or runs the tests"),
     (r"tools/", ("^quiet_windows_and_starts$",), "tool, its own tests are tools/test_*.py; read as text by the test"),
-    (r"(engine|app|launcher|setup)/", program_text, "read as text by the tests"),
-    (r"tests/", test_files, "read at run time by the tests"),
+    (r"(engine|app|launcher|setup)/(?!.*\.(cpp|h)$)", ("^quiet_windows_and_starts$", "^report_no_original_content$"),
+     "resource of a program, read as text by the tests"),
+    (r"tests/(?!.*\.(cpp|h)$)", test_files, "read at run time by the tests"),
 )
