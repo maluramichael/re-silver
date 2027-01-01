@@ -3,6 +3,7 @@
     uv run --no-project python -I tools/build.py [--no-test] [--version x.y.z] [--game <folder>] [--jobs n]
 
 The tests run in several processes at once (tools/run_tests.py, --jobs, default 8), the results are those of a full run.
+A case that depends on the state an earlier one leaves shows only when all run in one process (docs/building.md).
 
 --version sets the number in the setup (release, docs/installer.md), without it the last one stays. Where re-silver is
 installed by its setup, a tested build of master replaces re-silver.exe and the setup there.

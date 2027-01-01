@@ -14,6 +14,8 @@ This builds `silver.exe`, the launcher, the setup and `silver_test.exe` into `.l
 
 The tests run through `tools/run_tests.py`: one process per case, eight at a time (`--jobs`), the longest first, and `playthrough_seeds` split over seven processes. It writes the same `.local/bin/test-results.json` as a run of `silver_test.exe` without a filter. After a small change, build with `--no-test` and run only the cases it touches: `uv run --no-project python -I tools/run_tests.py items_` (all cases whose name contains `items_`) or `=items_inventory_columns` (exactly that case).
 
+The price: every case starts in a fresh process, so `build.py` no longer notices a case that depends on what an earlier one left behind, or that spoils it for a later one (a cache of the game database, a log or environment variable not restored, a leak across cases). All cases in one process still run in CI (without game data), in `tools/build_setup.py --full` and by hand with `SILVER_BACKGROUND=1 .local/bin/silver_test.exe "<path to installed Silver>"`; do that after a change to shared state.
+
 ```
 uv run --no-project python -I tools/slice.py --game "<path to installed Silver>"
 ```
