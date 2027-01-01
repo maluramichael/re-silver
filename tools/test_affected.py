@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ENGINE = Path(__file__).resolve().parent / "affected.py"
@@ -234,6 +235,19 @@ class Budget(Repo):
         self.assertEqual(chosen[0], "quick")
         self.assertEqual(len(chosen) + len(left), 100)
         self.assertLess(len(chosen), 10)
+
+    def test_each_case_at_once_gets_its_own_copy_of_the_program(self):
+        program = self.repo / "prog.exe"
+        program.write_bytes(b"x")
+        with mock.patch.object(self.engine.project, "COPIES", False, create=True):
+            with self.engine.copies(program, "slots") as lend, lend() as first:
+                self.assertEqual(first, (program, self.repo))  # the program itself, in the repo
+        with mock.patch.object(self.engine.project, "COPIES", True, create=True), \
+                self.engine.copies(program, "slots") as lend:
+            with lend() as (a, folder_a), lend() as (b, folder_b):
+                self.assertNotEqual(folder_a, folder_b)
+                self.assertEqual((a.parent, b.parent, a.name, a.read_bytes()), (folder_a, folder_b, "prog.exe", b"x"))
+        self.assertFalse((self.repo / ".local/affected/slots").exists())
 
     def test_a_green_state_counts_before_and_after_its_commit(self):
         self.write("src/new.cpp", "int fresh() { return 1; }\n")

@@ -36,9 +36,11 @@ tools/affected_rules.py. Standard library only, for Windows, macOS and Linux (th
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import os
+import queue
 import re
 import shutil
 import subprocess
@@ -403,8 +405,8 @@ def make_record(game: str, log: Path) -> bool:
 
     def one(case: str):
         begin = time.monotonic()
-        with open(log.parent / f"case-{case}.log", "wb") as out:
-            code, ran = debug([str(program), game or str(empty_game()), f"={case}"], maps, seconds, cwd=ROOT, env=env,
+        with open(log.parent / f"case-{case}.log", "wb") as out, lend() as (copy, folder):
+            code, ran = debug([str(copy), game or str(empty_game()), f"={case}"], maps, seconds, cwd=folder, env=env,
                               stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)
         files = set()
         for exe, rvas in ran.items():
@@ -414,7 +416,7 @@ def make_record(game: str, log: Path) -> bool:
         return case, code, files, time.monotonic() - begin
 
     last = nearest_record()
-    with ThreadPoolExecutor(JOBS) as pool:
+    with copies(program, "record-slots") as lend, ThreadPoolExecutor(JOBS) as pool:
         for case, code, files, seconds_taken in pool.map(one, longest_first(names, last.seconds if last else {})):
             cases[case] = sorted(files)
             times[case] = round(seconds_taken, 1)
@@ -443,6 +445,34 @@ def empty_game() -> Path:
     folder = ROOT / ".local/affected/no-game"
     folder.mkdir(parents=True, exist_ok=True)
     return folder
+
+
+@contextlib.contextmanager
+def copies(program: Path, name: str):
+    """Gives a function that lends one program for one case. With the project setting COPIES each of the JOBS cases at
+    once runs its own copy of `program` in a folder of its own, also its working folder: cases that write fixed names
+    beside the program would else meet. Without it every case runs `program` itself in ROOT."""
+    if not setting("COPIES", False):
+        yield lambda: contextlib.nullcontext((program, ROOT))
+        return
+    folder = ROOT / ".local/affected" / name
+    free: queue.Queue = queue.Queue()
+    for i in range(JOBS):
+        (folder / str(i)).mkdir(parents=True, exist_ok=True)
+        free.put(Path(shutil.copy2(program, folder / str(i) / program.name)))
+
+    @contextlib.contextmanager
+    def lend():
+        copy = free.get()
+        try:
+            yield copy, copy.parent
+        finally:
+            free.put(copy)
+
+    try:
+        yield lend
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 # --- Selection ---------------------------------------------------------------------------------------------------
@@ -596,11 +626,12 @@ def remembered(key: str, write: bool = False, file: str = "green.txt") -> bool:
     return key in known
 
 
-def run_program(args: list[str], seconds: float) -> tuple[int | None, str]:
-    """Runs the test program and gives exit code and output; at the time limit it ends with everything it started and
-    the exit code is None."""
+def run_program(args: list[str], seconds: float, program: Path | None = None, cwd: Path = ROOT
+                ) -> tuple[int | None, str]:
+    """Runs the test program (or a copy of it) and gives exit code and output; at the time limit it ends with everything
+    it started and the exit code is None."""
     env = {**os.environ, **setting("ENV", {})}
-    process = subprocess.Popen([str(ROOT / setting("PROGRAM")), *args], cwd=ROOT, stdin=subprocess.DEVNULL,
+    process = subprocess.Popen([str(program or ROOT / setting("PROGRAM")), *args], cwd=cwd, stdin=subprocess.DEVNULL,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env,
                                creationflags=0x4000 if sys.platform == "win32" else 0)  # below normal priority
     try:
@@ -666,18 +697,21 @@ def run(cases: list[str] | None, log: Path, budget: float = 0) -> tuple[bool, li
             out.write("\n==== chosen, but not run\n" + "\n".join(left) + "\n")
 
     def one(case: str) -> tuple[str, int | None, str]:
-        return (case, *run_program([game if case in need_data else str(empty_game()), f"={case}"], seconds))
+        with lend() as (copy, folder):
+            return (case, *run_program([game if case in need_data else str(empty_game()), f"={case}"], seconds, copy,
+                                       folder))
 
-    with ThreadPoolExecutor(JOBS) as pool:
-        for case, code, text in pool.map(one, longest_first(chosen, seconds_of)):
-            with log.open("a", encoding="utf-8") as out:
-                out.write(f"\n==== {case}: exit {code}\n{text}")
-            if code != 0:
-                print("\n".join(line for line in text.splitlines() if line.startswith("FAIL"))[-2000:])
-                red.add(case)
-    for case in sorted(red):
-        again = case.startswith("(") or one(case)[1] != 0
-        print(f"affected: FAIL {case}" + ("" if again else ", passed when repeated: flaky, still red"))
+    with copies(ROOT / setting("PROGRAM"), "slots") as lend:
+        with ThreadPoolExecutor(JOBS) as pool:
+            for case, code, text in pool.map(one, longest_first(chosen, seconds_of)):
+                with log.open("a", encoding="utf-8") as out:
+                    out.write(f"\n==== {case}: exit {code}\n{text}")
+                if code != 0:
+                    print("\n".join(line for line in text.splitlines() if line.startswith("FAIL"))[-2000:])
+                    red.add(case)
+        for case in sorted(red):
+            again = case.startswith("(") or one(case)[1] != 0
+            print(f"affected: FAIL {case}" + ("" if again else ", passed when repeated: flaky, still red"))
     print(f"affected: {len(chosen)} of {len(need_data)} cases with game data and all without, "
           f"build {built - begin:.0f} s, tests {time.monotonic() - built:.0f} s")
     return not red, left
