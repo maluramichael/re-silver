@@ -5,8 +5,8 @@
 First step of tools/build.py. All modules share one namespace. Two different classes of the same name violate the One
 Definition Rule; the linker says nothing for classes and inline functions and silently takes one of them (re-sacredgold:
 RasterVertex in engine/model and engine/world, crash in the hero selection, fixed in d272186). Checked are definitions
-in column 0 of headers (struct/class/enum/union Name { or :). Nested types (indented) and types in .cpp files (anonymous
-namespaces) are left out.
+in column 0 of headers (struct/class/enum/union Name { or :). Nested types (indented, or defined outside as Outer::Inner)
+and types in .cpp files (anonymous namespaces) are left out.
 
 Template: re-playbook/templates/tools/check_names.py (handbook 17), copied unchanged.
 """
@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-TYPE = re.compile(r"(?:struct|class|union|enum(?:\s+class)?)\s+([A-Za-z_]\w*)\s*(?:final\s*)?[:{]", re.ASCII)
+TYPE = re.compile(r"(?:struct|class|union|enum(?:\s+class)?)\s+([A-Za-z_]\w*)\s*(?:final\s*)?(?:\{|:(?!:))", re.ASCII)
 OPEN = re.compile(r"namespace\s+([A-Za-z_][\w:]*)\s*\{", re.ASCII)
 CLOSE = re.compile(r"\}\s*//\s*namespace")
 

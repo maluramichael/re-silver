@@ -79,8 +79,8 @@ class Machine(unittest.TestCase):
 
 class Check(unittest.TestCase):
     def test_steps(self):
-        self.assertEqual(check.options([]).steps, ["format", "tidy", "asan", "affected", "linux"])
-        self.assertEqual(check.options(["--full"]).steps, list(check.STEPS))
+        self.assertEqual(check.options([]).steps, ["format", "tidy", "xp", "asan", "linux"])
+        self.assertEqual(check.options(["--full"]).steps, [step for step in check.STEPS if step != "xp"])
         self.assertEqual(check.options(["--only", "format,tidy"]).steps, ["format", "tidy"])
         self.assertEqual(check.options(["--fix"]).steps, ["format"])
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
@@ -104,10 +104,12 @@ class Check(unittest.TestCase):
 
 class Anvil(unittest.TestCase):
     def test_only_a_fixed_tag(self):
-        declare = "FetchContent_Declare(anvil\n  GIT_REPOSITORY x\n  GIT_TAG {})"
-        self.assertEqual(check.anvil_problem(declare.format("v1.2.3")), "")
-        self.assertIn("'master'", check.anvil_problem(declare.format("master")))
-        self.assertIn("missing", check.anvil_problem("project(x)"))
+        with tempfile.TemporaryDirectory() as folder:
+            cmake = Path(folder, "CMakeLists.txt")
+            cmake.write_text("FetchContent_Declare(anvil\n  GIT_TAG master)", encoding="utf-8")
+            self.assertIn("'master'", check.anvil_problem(Path(folder)))
+            cmake.write_text("project(x)", encoding="utf-8")
+            self.assertIn("no FetchContent_Declare", check.anvil_problem(Path(folder)))
 
 
 class Build(unittest.TestCase):

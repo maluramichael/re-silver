@@ -192,7 +192,8 @@ New `.cpp` and `.h` files are picked up by a glob anywhere under `engine/`, and 
 
 | Step | What |
 |---|---|
-| `format` | `clang-format` (`.clang-format`) over all own code without changing it, plus a check that `FetchContent_Declare(anvil ...)` pins a tag `vX.Y.Z` (never master) |
+| `format` | `clang-format` (`.clang-format`) over all own code without changing it, plus the repo gates: `tools/check_family.py`, `tools/anvil_first.py`, unused parameters, and `FetchContent_Declare(anvil ...)` pinning a tag `vX.Y.Z` (never master) |
+| `xp` | release build with the XP toolset; skipped while `tools/build.py` has no `compile_release()` |
 | `tidy` | `clang-tidy` (`.clang-tidy`) over the `.cpp` files changed against `origin/master`, `--all` for everything |
 | `asan` | AddressSanitizer build and the tests; game data only with `--full` |
 | `leak` | Debug build, every test case runs twice, memory kept by the second run fails it. Only with `--full` or `--only leak` |

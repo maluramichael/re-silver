@@ -19,7 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sauber  # noqa: E402
 
-CHECK_PY = 'ARCH = "x64"\nFOLDERS = "engine|tests"\nEXTENSIONS = "c|cpp|h"\n'
+CHECK_PS1 = '$Arch = "x64"\n$Folders = "engine|tests"\n$Extensions = "c|cpp|h"\n'
 
 CLEAN = """\
 #pragma once
@@ -64,7 +64,7 @@ class SauberTest(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.repo = Path(self.tmp.name)
-        self.write("tools/check.py", CHECK_PY)
+        self.write("tools/check.ps1", CHECK_PS1)
         self.write("engine/game/door.h", CLEAN)
         self.write("engine/game/dirty.h", DIRTY)
         self.write("engine/core/other.cpp", OTHER)
@@ -93,6 +93,13 @@ class SauberTest(unittest.TestCase):
         files = sauber.git_lines(self.repo, "ls-files")
         return {(f.file, f.line, f.rule) for f in sauber.text_checks(self.repo, [f for f in files if f.startswith("engine/")])}
 
+    def test_settings_come_from_check_py_else_from_check_ps1(self) -> None:
+        self.assertEqual(sauber.check_setting(self.repo, "FOLDERS"), "engine|tests")  # a game not ported yet
+        self.assertEqual(sauber.check_script(self.repo), "tools/check.ps1")
+        self.write("tools/check.py", 'ARCH = "x86"  # comment\nFOLDERS = "engine"\nEXTENSIONS = "cpp"\n')
+        self.assertEqual([sauber.check_setting(self.repo, n) for n in ("ARCH", "FOLDERS", "EXTENSIONS")],
+                         ["x86", "engine", "cpp"])
+
     def test_every_rule_fires_where_planted(self) -> None:
         expected = {
             ("engine/game/dirty.h", 1, "sauber-schicht"),
@@ -115,6 +122,26 @@ class SauberTest(unittest.TestCase):
     def test_german_sentence_with_semicolon_is_not_code(self) -> None:
         self.assertEqual([], sauber.check_comment("x.cpp", 1, "Kein Befehl springt zurück; alle nach $1856;"))
         self.assertEqual([], sauber.check_comment("x.cpp", 1, "3001:06=33;3002:06=00;"))
+
+    def test_windows_names_are_found_in_code_only(self) -> None:
+        code = ("float near = 0;\n"
+                "const double aim = 1, far = dist(a, b);\n"
+                "// too near, too far\n"
+                "/* near\n   far */ int nearest = 0;\n"
+                'say("near \\" far"); char quote = \'"\';\n'
+                'say(R"(a "near" b)"); bool is_far = near_door;\n'
+                "return !near;\n")
+        found = sauber.check_windows_names("x.cpp", code.splitlines())
+        self.assertEqual([(1, "near"), (2, "far"), (8, "near")], [(f.line, f.message.split()[0]) for f in found])
+
+    def test_gate_fails_on_a_variable_named_near(self) -> None:
+        self.assertEqual(0, self.run_sauber("--update"))
+        self.write("tests/test_door.cpp", "float near = 0;\n")
+        git(self.repo, "add", ".")
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            code = sauber.main(["--repo", str(self.repo), "--only", "text", "--gate"])
+        self.assertEqual(1, code)
+        self.assertRegex(out.getvalue(), r"== tests/test_door\.cpp \(1\)\n +1  \[sauber-windows-name\] near")
 
     def test_gate_blocks_new_findings_only(self) -> None:
         self.assertEqual(1, self.run_sauber("--gate"))  # ohne Basis kein stilles Grün
@@ -189,6 +216,93 @@ class SauberTest(unittest.TestCase):
             self.assertEqual(1, run("--gate"))  # the file of the Mac does not loosen Windows
         finally:
             sauber.tidy_checks, sauber.WINDOWS = old
+
+    def gate_with_database(self, compiled: list[str], gate: bool = True) -> tuple[int, list[str], str]:
+        """The gate (or the plain run) with a stand-in for clang-tidy: exit code, the .cpp it was given, the output."""
+        database = [{"file": str(self.repo / f)} for f in compiled]
+        self.write(f"{sauber.DATABASE}/compile_commands.json", json.dumps(database))
+        given: list[str] = []
+        old = sauber.tidy_checks
+        sauber.tidy_checks = lambda _repo, cpp, *_: given.extend(cpp) or []
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                code = sauber.main(["--repo", str(self.repo), "--only", "tidy", *(["--gate"] if gate else [])])
+        finally:
+            sauber.tidy_checks = old
+        return code, given, out.getvalue()
+
+    def commit_as_master(self) -> None:
+        self.write(".gitignore", ".local/\n")
+        self.write(sauber.BASIS, "{}\n")
+        self.write("engine/game/near_door.h", '#include "game/door.h"\n')
+        self.write("engine/game/uses_door.cpp", '#include "game/near_door.h"\n')
+        self.commit("start")
+        git(self.repo, "update-ref", "refs/remotes/origin/master", "HEAD")
+
+    def commit(self, text: str) -> None:
+        git(self.repo, "add", ".")
+        git(self.repo, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", text)
+
+    def test_gate_checks_a_changed_header_through_a_cpp_that_includes_it(self) -> None:
+        self.commit_as_master()
+        self.write("engine/game/door.h", CLEAN + "\n")
+        self.commit("header only")
+        code, given, _ = self.gate_with_database(["engine/game/uses_door.cpp", "engine/core/a.cpp"])
+        self.assertEqual((0, ["engine/game/uses_door.cpp"]), (code, given))
+
+    def test_gate_stops_at_a_file_this_platform_does_not_compile(self) -> None:
+        self.commit_as_master()
+        self.write("engine/core/other.cpp", OTHER + "\n")
+        self.commit("other platform")
+        code, given, text = self.gate_with_database(["engine/core/a.cpp"])
+        self.assertEqual((1, []), (code, given))
+        self.assertIn("--gate --files engine/core/other.cpp", text)
+        os.environ["SAUBER_CHECKED_ELSEWHERE"] = "engine/core/other.cpp"
+        try:
+            self.assertEqual(0, self.gate_with_database(["engine/core/a.cpp"])[0])
+        finally:
+            del os.environ["SAUBER_CHECKED_ELSEWHERE"]
+
+    def test_tidy_skip_keeps_files_from_clang_tidy_only(self) -> None:
+        self.write("tests/crowd/hook.cpp", '#include "game/door.h"\n// TODO: hook\n')
+        self.commit_as_master()
+        self.write("tests/crowd/hook.cpp", '#include "game/door.h"\n// TODO: hook 2\n')
+        self.write("engine/game/door.h", CLEAN + "\n")
+        self.commit("excluded file and a header it includes")
+        reader, hook = "engine/game/uses_door.cpp", "tests/crowd/hook.cpp"
+
+        for setting in ("", '$TidySkip = ""\n'):  # as before: the hook reads the header, and stops the gate if not compiled
+            self.write("tools/check.ps1", CHECK_PS1 + setting)
+            self.assertEqual((0, [hook]), self.gate_with_database([reader, hook])[:2])
+            self.assertEqual((1, []), self.gate_with_database([reader])[:2])
+
+        self.write("tools/check.ps1", CHECK_PS1 + '$TidySkip = "[\\\\/]Crowd[\\\\/]"  # .NET regex, ignores case\n')
+        self.assertEqual((0, [reader]), self.gate_with_database([reader, hook])[:2])
+        self.assertEqual((0, [reader]), self.gate_with_database([reader])[:2])
+        _, given, _ = self.gate_with_database([reader, hook], gate=False)
+        self.assertIn(reader, given)
+        self.assertNotIn(hook, given)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            sauber.main(["--repo", str(self.repo), "--only", "text", "--files", hook])
+        self.assertIn("[sauber-todo]", out.getvalue())
+
+    def test_tidy_skip_of_check_py(self) -> None:
+        self.write("tools/check.py", 'TIDY_SKIP = "/crowd/"  # foreign code\n')
+        self.assertEqual(sauber.without_tidy_skip(self.repo, ["a/Crowd/x.cpp", "a/y.cpp"]), ["a/y.cpp"])
+
+    def test_gate_compares_with_master_not_with_the_pushed_card_branch(self) -> None:
+        self.commit_as_master()
+        git(self.repo, "checkout", "-q", "-b", "karte/1")
+        self.write("engine/core/a.cpp", BLOCK + "\n")
+        self.commit("pushed with RE_CHECK_SKIP=1")
+        git(self.repo, "update-ref", "refs/remotes/origin/karte/1", "HEAD")
+        git(self.repo, "config", "remote.origin.url", "unused")
+        git(self.repo, "config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*")
+        git(self.repo, "config", "branch.karte/1.remote", "origin")
+        git(self.repo, "config", "branch.karte/1.merge", "refs/heads/karte/1")
+        self.assertTrue(sauber.git_lines(self.repo, "rev-parse", "@{push}"))
+        _, given, _ = self.gate_with_database(["engine/core/a.cpp"])
+        self.assertEqual(["engine/core/a.cpp"], given)
 
     def test_a_rebased_card_branch_has_only_its_own_file_changed(self) -> None:
         def commit(file: str) -> None:

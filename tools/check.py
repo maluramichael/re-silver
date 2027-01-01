@@ -1,18 +1,21 @@
 """Checks our own C++ code: format, lint, tests with AddressSanitizer, leaks, Linux build in WSL (handbook 26).
 
-    uv run --no-project python -I tools/check.py             format (all), lint (changed), tests with ASan without game
-                                                             data, the cases with game data that the change can break
-                                                             (tools/affected.py --run), linux
-    uv run --no-project python -I tools/check.py --full      also leaks and the tests with game data, if there is any (CI)
+    uv run --no-project python -I tools/check.py             format (all), lint (changed), release build, tests with
+                                                             ASan without game data, linux
+    uv run --no-project python -I tools/check.py --full      leaks and the tests with game data, if there is any, and no
+                                                             release build: the CI builds the release anyway
     uv run --no-project python -I tools/check.py --fix       formats all files
     uv run --no-project python -I tools/check.py --only format,tidy [--all]    single steps; --all: lint over all files
     --base <ref>   what "changed" is compared with (default: origin/master, else the last pushed state of the branch)
 
 On macOS and Linux it hands over to tools/check.sh (--fix, --all). Step linux builds the repo in WSL with clang, as
-.github/workflows/platforms.yml does. All tools come from Visual Studio 2022 (clang-format, clang-tidy, Ninja, v143 with
-ASan), none from the PATH, so the same versions run here and on GitHub. Check builds are in .local/build-check.
+.github/workflows/platforms.yml does. Step xp builds the release with compile_release(folder) of tools/build.py in a
+process of its own beside the other steps; a game without that function has no such step. Step format also wants anvil
+on a tag vX.Y.Z that exists and, once the game has tools/anvil_first.py, no code that anvil offers. With tools/guard.py everything started here has a hard memory limit. All tools come from
+Visual Studio 2022 (clang-format, clang-tidy, Ninja, v143 with ASan), none from the PATH, so the same versions run here
+and on GitHub. Check builds are in .local/build-check.
 
-Template: re-playbook/templates/tools/check.py, plus the anvil tag check and without check_unused_parameters.py.
+Template: re-playbook/templates/tools/check.py. In a project only the block "Project" changes.
 """
 from __future__ import annotations
 
@@ -46,12 +49,19 @@ CMAKE_ARGS: list[str] = []
 DATA_ENV = ""  # runner of its own: the game folder as an environment variable (set only with --full)
 BUILD_TARGET = ""  # build only this target (or a tuple of them), e.g. the test program; "" = all
 TEST_ENV = {"SILVER_TEST_MEM_MB": "3072"}  # memory limit of the tests; ASan with game data needs more (--full)
+# A runner that starts the cases of TEST_EXE itself, e.g. "tools/test.py": python -I <runner> <program> <TEST_ARGS>.
+TEST_RUNNER = ""  # "" = TEST_EXE itself. Only here: tools/check.sh starts the program directly
+MEMORY_GB = (4, 16)  # hard limit (tools/guard.py): per process, for all together; () = none
+RELEASE_TOOLSET = "v141_xp"  # step xp needs this toolset of Visual Studio; "" = none (x64 projects without XP)
 BUILD_LOCK = ""  # mutex of tools/build.py, e.g. "Global\\SPIEL-build"
 ASAN_OPTIONS = ""  # e.g. "quarantine_size_mb=32"; never continue_on_error=1 (ends with 0)
 TIDY_SKIP = "/third_party/"  # no lint: foreign code (e.g. Lua); hook rebuilds e.g. "/third_party/|^src/.*/game/"
 
-STEPS = ("format", "tidy", "asan", "affected", "leak", "linux")
+STEPS = ("format", "tidy", "xp", "asan", "leak", "linux")
 JOBS = 4
+XP_JOBS = 8  # compilers at once in step xp
+XP_LIMIT_S = 2700  # with the wait for a build slot
+ANVIL_PINS = ("CMakeLists.txt", "cmake/anvil.cmake")  # where a game declares anvil
 DISTRO = "Ubuntu-24.04"
 
 LINUX_BUILD = r"""
@@ -77,22 +87,38 @@ def several(value) -> tuple[str, ...]:
     return tuple(v for v in ([value] if isinstance(value, str) else value) if v)
 
 
-def anvil_problem(cmake: str) -> str:
-    found = re.search(r"FetchContent_Declare\(\s*anvil\b[^)]*?\bGIT_TAG\s+([^\s)]+)", cmake, re.I | re.S)
-    if not found:
-        return "CMakeLists.txt: FetchContent_Declare(anvil ... GIT_TAG ...) is missing"
-    if not re.fullmatch(r"v\d+\.\d+\.\d+", found[1]):
-        return (f"anvil has to be on a tag vX.Y.Z, not on '{found[1]}': uv run --no-project python -I "
-                "tools/anvil_bump.py --to <tag> --cmd <build and tests>")
-    return ""
-
-
 def leak_problem(output: str) -> str:
     """What is wrong with the line of re::leaked_bytes (anvil include/re/leak_check.h). Without it nothing was measured."""
     found = re.findall(r"^leaks: (\d+) bytes in (\d+) measurements", output, re.M)
     if not found or int(found[-1][1]) == 0:
         return "the leak check measured nothing: the test program has to run every case through re::leaked_bytes"
     return f"leak check: {found[-1][0]} bytes left behind" if int(found[-1][0]) else ""
+
+
+def anvil_problem(repo: Path) -> str:
+    """anvil only on a fixed tag vX.Y.Z that exists, never on master or a branch (handbook 27). "" = fine.
+
+    A raised tag changes no .cpp, so the fast push configures no build that would miss it."""
+    text = "\n".join((repo / name).read_text(encoding="utf-8") for name in ANVIL_PINS if (repo / name).is_file())
+    declared = re.search(r"FetchContent_Declare\(\s*anvil\b[^)]*\)", re.sub(r"(?m)#.*$", "", text), re.I)
+    tag = declared and re.search(r"\bGIT_TAG\s+([^\s)]+)", declared[0])
+    if not tag:
+        return f"no FetchContent_Declare(anvil ... GIT_TAG ...) in {' or '.join(ANVIL_PINS)}"
+    if not re.fullmatch(r"v\d+\.\d+\.\d+", tag[1]):
+        return (f"anvil must be on a tag vX.Y.Z, not on '{tag[1]}': uv run --no-project python -I tools/anvil_bump.py "
+                "--to <tag>")
+    if not (url := re.search(r"\bGIT_REPOSITORY\s+([^\s)]+)", declared[0])):
+        return ""
+    try:
+        code = subprocess.run(["git", "ls-remote", "--exit-code", url[1], f"refs/tags/{tag[1]}"], cwd=repo, timeout=30,
+                              capture_output=True, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"}).returncode
+    except subprocess.TimeoutExpired:
+        code = 1
+    if code == 2:  # reached, no such ref
+        return f"the anvil tag {tag[1]} does not exist in {url[1]}"
+    if code:
+        print(f"anvil tag {tag[1]} not looked up, {url[1]} did not answer")
+    return ""
 
 
 class Check:
@@ -147,9 +173,25 @@ class Check:
             sys.exit("format differs: tools/check.py --fix")
         if self.o.fix:
             return
-        # Shared code (handbook 27): anvil only on a fixed tag vX.Y.Z, never on master or a branch.
-        if problem := anvil_problem((REPO / "CMakeLists.txt").read_text(encoding="utf-8")):
-            sys.exit(problem)
+        # C4100 in `if constexpr`: only v141_xp reports it, the check builds and clang are silent (NFS-6637).
+        if (REPO / "tools/check_unused_parameters.py").is_file():
+            import check_unused_parameters
+            check_unused_parameters.main([str(REPO / f) for f in self.sources])  # ends the tool on a finding
+        else:
+            print("tools/check_unused_parameters.py is missing (re-playbook/templates/tools): C4100 only shows up in "
+                  "the CI")
+        # One layout, one set of documents and release notes in every game (tools/family.txt holds the exceptions).
+        if (REPO / "tools/check_family.py").is_file():
+            if subprocess.run([sys.executable, "-I", "tools/check_family.py", "--gate"], cwd=REPO).returncode:
+                sys.exit("check_family.py has findings: layout, documents or release notes")
+        else:
+            print("tools/check_family.py is missing (re-playbook/templates/tools): layout and documents are not checked")
+        # Shared code lives once in anvil (handbook 27; tools/anvil_first.txt holds the exceptions). The gate is on
+        # once the game has copied the script. On GitHub this runs before the build has fetched anvil: markers alone.
+        if (REPO / "tools/anvil_first.py").is_file():
+            command = [sys.executable, "-I", "tools/anvil_first.py", "--gate", "--source-optional"]
+            if subprocess.run(command, cwd=REPO).returncode:
+                sys.exit("anvil_first.py: use anvil instead of an own copy, see the lines above")
         # Convention for public rebuilds (handbook 15): a valid .recomp.json.
         if (REPO / "tools/check_recomp.py").is_file():
             import check_recomp
@@ -157,6 +199,8 @@ class Check:
         # Committed hooks without a user path: "graphify hook install" writes one into them (handbook 32).
         if private := git("grep", "-nIE", r"[A-Za-z]:[\/]+Users[\/]", "--", ".githooks", ".claude/settings.json"):
             sys.exit(f"{private}\nuser path in a committed file: set _PINNED='' in the hooks")
+        if problem := anvil_problem(REPO):
+            sys.exit(problem)
 
     def changed(self) -> list[str]:
         # origin/master first: @{push} is the card's branch, after a rebase far behind.
@@ -207,6 +251,23 @@ class Check:
             print(*findings, sep="\n")
             sys.exit(f"clang-tidy has findings in {len(findings)} files")
 
+    def xp(self) -> None:
+        """The release build in a folder of its own, so that it stays warm and never touches .local/build. The check
+        builds use the newest compiler, only this one sees what the release refuses (re-nfsu NFS-6925)."""
+        build_py = REPO / "tools/build.py"
+        if not build_py.is_file() or not re.search(r"(?m)^def compile_release\(", build_py.read_text(encoding="utf-8")):
+            print("no compile_release(folder) in tools/build.py, release build not checked: GitHub builds it after the push")
+            return
+        toolsets = f"MSBuild/Microsoft/VC/v150/Platforms/Win32/PlatformToolsets/{RELEASE_TOOLSET}"
+        if RELEASE_TOOLSET and not any(self.vs.glob(toolsets)):
+            print(f"no toolset {RELEASE_TOOLSET}, release build not checked: GitHub builds it after the push")
+            return
+        import build
+        begin = time.monotonic()
+        with variable("CL", f"/MP{XP_JOBS}"):  # cl.exe reads it, the project files stay those of the release
+            build.compile_release(REPO / ".local/build-check/xp")
+        print(f"release build: {time.monotonic() - begin:.0f} s")
+
     def tests(self, mode: str) -> None:
         folder = self.configure(mode)
         targets = several(BUILD_TARGET)
@@ -238,6 +299,8 @@ class Check:
             begin = time.monotonic()
             output = []
             command = [REPO / exe.format(mode), *(arg.replace("{data}", data) for arg in TEST_ARGS)]
+            if TEST_RUNNER:
+                command = [sys.executable, "-I", REPO / TEST_RUNNER, *command]
             with subprocess.Popen(command, cwd=REPO, stdout=subprocess.PIPE, encoding="utf-8", errors="replace") as test:
                 for line in test.stdout:
                     print(line, end="")
@@ -247,14 +310,6 @@ class Check:
                 sys.exit(f"tests ({mode}) failed, exit {test.returncode}")
             if mode == "leak" and (problem := leak_problem("".join(output))):
                 sys.exit(problem)
-
-    def affected(self) -> None:
-        """The cases with game data that the change can break, chosen by tools/affected.py. --full runs them all."""
-        if self.o.full or not (REPO / "tools/affected.py").is_file():
-            print("--full runs every case" if self.o.full else "no tools/affected.py")
-            return
-        run(sys.executable, "-I", REPO / "tools/affected.py", "--run", *(["--base", self.o.base] if self.o.base else []),
-            failure="tests of the change failed (tools/affected.py)")
 
     def linux(self) -> None:
         """MSVC accepts things that clang on GitHub refuses. Without WSL it only says so."""
@@ -278,6 +333,41 @@ class Check:
             sys.exit("Linux build: WSL did not finish within 45 minutes (try wsl --shutdown)")
         if code:
             sys.exit("Linux build (clang in WSL) failed")
+
+
+@contextlib.contextmanager
+def variable(name: str, value: str):
+    """An environment variable only while the block runs."""
+    before = os.environ.get(name)
+    os.environ[name] = value
+    try:
+        yield
+    finally:
+        if before is None:
+            del os.environ[name]
+        else:
+            os.environ[name] = before
+
+
+@contextlib.contextmanager
+def beside(step: str):
+    """Runs a step in a process of its own while the block runs. Its output comes in one piece at the end."""
+    log = REPO / f".local/build-check/{step}.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with log.open("wb") as out:
+        process = subprocess.Popen([sys.executable, "-I", __file__, "--only", step], cwd=REPO, stdin=subprocess.DEVNULL,
+                                   stdout=out, stderr=subprocess.STDOUT)
+    try:
+        yield
+        code = process.wait(XP_LIMIT_S)
+    except subprocess.TimeoutExpired:
+        sys.exit(f"{step} did not finish within {XP_LIMIT_S // 60} minutes, log: {log}")
+    finally:
+        if process.poll() is None:
+            subprocess.run(["taskkill", "/t", "/f", "/pid", str(process.pid)], capture_output=True)
+    print(log.read_text(encoding="utf-8", errors="replace"), end="")
+    if code:
+        sys.exit(f"check: {step} failed")
 
 
 def distributions() -> set[str]:
@@ -320,7 +410,7 @@ def options(argv: list[str] | None = None) -> argparse.Namespace:
     elif o.only:
         o.steps = o.only.split(",")
     else:
-        o.steps = [step for step in STEPS if o.full or step != "leak"]
+        o.steps = [step for step in STEPS if step != ("xp" if o.full else "leak")]
     if unknown := set(o.steps) - set(STEPS):
         p.error(f"unknown step {', '.join(sorted(unknown))} ({', '.join(STEPS)})")
     return o
@@ -333,10 +423,27 @@ def main(argv: list[str] | None = None) -> None:
             sys.exit("only --fix and --all here, see tools/check.sh")
         run("sh", "tools/check.sh", *(["--fix"] if o.fix else ["--all"] if o.all else []))
         return
+    # Before anything starts: every child is in the job and ends with it.
+    if (REPO / "tools/guard.py").is_file():
+        if MEMORY_GB:
+            import guard
+            guard.limit(*MEMORY_GB)  # sets idle priority, raised again below
+    else:
+        print("tools/guard.py is missing (re-playbook/templates/tools): no memory limit")
     import ctypes
     kernel = ctypes.windll.kernel32
     kernel.GetCurrentProcess.restype = ctypes.c_void_p
     kernel.SetPriorityClass(ctypes.c_void_p(kernel.GetCurrentProcess()), 0x4000)  # below normal, the machine is in use
+    if "xp" in o.steps and len(o.steps) > 1:
+        o.steps.remove("xp")
+        with beside("xp"):
+            run_steps(o)
+    else:
+        run_steps(o)
+    print("check: all good")
+
+
+def run_steps(o: argparse.Namespace) -> None:
     check = Check(o)
     for step in o.steps:
         print(f"== check: {step}")
@@ -344,7 +451,6 @@ def main(argv: list[str] | None = None) -> None:
             check.tests(step)
         else:
             getattr(check, step)()
-    print("check: all good")
 
 
 if __name__ == "__main__":

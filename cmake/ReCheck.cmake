@@ -4,6 +4,8 @@
 # Der Wächter auf das Toolset (v141_xp, 32 Bit; Abschnitt 1) muss die Prüf-Builds durchlassen:
 #   if(NOT RE_CHECK AND NOT ...) message(FATAL_ERROR ...)
 # RE_CHECK steht beim ersten Lauf schon im Cache, weil check.py es mit -D übergibt.
+# Setzt ein Ziel selbst RUNTIME_OUTPUT_DIRECTORY, gewinnt die Zieleigenschaft und TEST_EXE in check.py zeigt ins
+# Leere: dort in Prüf-Builds (if(RE_CHECK)) weglassen.
 # Ninja bettet eine als Quelle gelistete .manifest, die auch in der .rc steht, doppelt ein (CVT1100):
 #   set_source_files_properties(x.manifest PROPERTIES HEADER_FILE_ONLY ON)
 set(RE_CHECK "" CACHE STRING "leer (normaler Build), asan oder leak; nur über tools/check.py")

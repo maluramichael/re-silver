@@ -1,4 +1,4 @@
-"""Tests für anvil_bump.py: `uv run --no-project python -I tools/test_anvil_bump.py` (7 Fälle, ohne Netz)."""
+"""Tests für anvil_bump.py: `uv run templates/tools/test_anvil_bump.py` (11 Fälle, ohne Netz)."""
 
 from __future__ import annotations
 
@@ -29,6 +29,12 @@ class BumpTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
         self.root = Path(self.dir.name)
+        self.block("", "")  # a game fills the block in its copy of the tool
+
+    def block(self, command: str, other: str):
+        patch = mock.patch.multiple(ab, CHECK_COMMAND=command, CHECK_COMMAND_OTHER=other)
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def tearDown(self):
         self.dir.cleanup()
@@ -85,6 +91,32 @@ class BumpTest(unittest.TestCase):
             self.assertEqual(ab.main(["--root", str(self.root), "--to", "v7.0.0"]), 2)
             self.assertEqual(ab.main(["--root", str(self.root), "--to", "latest", "--dry-run"]), 0)
         self.assertEqual(p.read_text(), ONE_LINE)
+
+    def test_empty_block_runs_cmake(self):
+        for system in ("nt", "posix"):
+            commands = ab.check_commands(None, system)
+            self.assertEqual([c[0] for c in commands], ["cmake", "cmake", "ctest"])
+
+    def test_check_command_is_used_on_every_system(self):
+        self.block("build one", "")
+        self.assertEqual(ab.check_commands(None, "nt"), ["build one"])
+        self.assertEqual(ab.check_commands(None, "posix"), [["build", "one"]])
+
+    def test_other_command_is_used_outside_windows(self):
+        self.block("build win", "sh check.sh")
+        self.assertEqual(ab.check_commands(None, "nt"), ["build win"])
+        self.assertEqual(ab.check_commands(None, "posix"), [["sh", "check.sh"]])
+        self.assertEqual(ab.check_commands("own", "posix"), [["own"]])
+
+    def test_failing_block_restores_the_old_tag_and_cmd_wins(self):
+        p = self.write(ONE_LINE)
+        fail = f"{Path(sys.executable).as_posix()} -c \"raise SystemExit(1)\""
+        self.block(fail, "")
+        with mock.patch.object(ab, "remote_tags", return_value=["v0.1.0", "v0.2.0"]):
+            self.assertEqual(ab.main(["--root", str(self.root), "--to", "latest"]), 1)
+            self.assertEqual(p.read_text(), ONE_LINE)
+            ok = f"{Path(sys.executable).as_posix()} -c pass"
+            self.assertEqual(ab.main(["--root", str(self.root), "--to", "latest", "--cmd", ok]), 0)
 
 
 if __name__ == "__main__":

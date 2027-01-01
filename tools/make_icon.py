@@ -40,22 +40,24 @@ def colour(text: str) -> tuple[int, int, int]:
 
 
 def installed(family: str) -> str:
-    """The file of the bold face as Windows registered it, "" elsewhere: georgiab.ttf is not to be guessed."""
+    """The file as Windows registered it, the bold face first, "" elsewhere: georgiab.ttf is not to be guessed."""
     if sys.platform != "win32":
         return ""
     import winreg
     for root in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
-        try:
-            with winreg.OpenKey(root, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts") as key:
-                return winreg.QueryValueEx(key, f"{family} Bold (TrueType)")[0]
-        except OSError:
-            pass
+        for face in (f"{family} Bold", family):  # Impact has no bold face
+            try:
+                with winreg.OpenKey(root, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts") as key:
+                    return winreg.QueryValueEx(key, f"{face} (TrueType)")[0]
+            except OSError:
+                pass
     return ""
 
 
 def font(family: str) -> ImageFont.FreeTypeFont:
     compact = family.replace(" ", "_")
-    for name in (family, installed(family), f"{family} Bold.ttf", f"{compact}_Bold.ttf", f"{family}.ttf"):
+    # The family itself comes after the bold files: macOS finds "Arial" as Arial.ttf, the regular face.
+    for name in (installed(family), f"{family} Bold.ttf", f"{compact}_Bold.ttf", family, f"{family}.ttf"):
         if not name:
             continue
         try:
@@ -109,9 +111,9 @@ def frame(size: int, letter: str = LETTER, family: str = FONT, top: str = TOP, b
     bordered(image, (inset, inset, s - inset, s - inset), s * 0.18, max(FINE, s / 24), colour(accent),
              gradient(s, colour(top), colour(bottom)))
     if size <= 24:
-        # Small: only "re", red on the light tile.
-        pad = s * 0.14
-        image.paste(RED, mask=text_mask(s, "re", "Arial", pad, pad * 1.3, s - 2 * pad, s - 2.6 * pad))
+        # Small: only "re" on a red badge over the whole tile (red on dark is too weak at 16 px).
+        image.paste(RED, mask=rounded(s, (s * 0.12, s * 0.2, s * 0.88, s * 0.8), s * 0.14))
+        image.paste(WHITE, mask=text_mask(s, "re", "Arial", s * 0.2, s * 0.3, s * 0.6, s * 0.4))
     else:
         image.paste(colour(accent), mask=text_mask(s, letter, family, s * 0.13, s * 0.1, s * 0.56, s * 0.62))
         w, h = s * 0.58, s * 0.38

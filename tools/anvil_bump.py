@@ -7,15 +7,16 @@
 Vorlage: re-playbook/templates/tools/anvil_bump.py (HANDBUCH.md Abschnitt 27). Nur Standardbibliothek, Aufruf mit
 `uv run tools/anvil_bump.py`. Das Spiel bindet anvil per FetchContent auf einen festen Tag ein:
 
-    FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.1.0)
+    FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.3.0)
 
   anvil_bump.py                        zeigt den eingetragenen und den neuesten Tag (ändert nichts)
   anvil_bump.py --to latest            neuesten Tag eintragen, dann Bau und Tests
   anvil_bump.py --to v0.2.0            diesen Tag eintragen (muss in anvil vorhanden sein)
   anvil_bump.py --to latest --dry-run  nur zeigen, was geändert würde
-  anvil_bump.py --to latest --cmd "uv run --no-project python -I tools/check.py --only asan"   eigener Prüfbefehl
+  anvil_bump.py --to latest --cmd "uv run --no-project python -I tools/check.py --full"   eigener Prüfbefehl
 
-Ohne --cmd läuft cmake im Ordner build/anvil-bump (configure, build, ctest). Schlägt der Befehl fehl, wird der alte Tag
+A game sets its own check in the block 'Project' (CHECK_COMMAND, CHECK_COMMAND_OTHER), --cmd wins over it.
+Ohne --cmd und mit leerem Block läuft cmake im Ordner build/anvil-bump (configure, build, ctest). Schlägt der Befehl fehl, wird der alte Tag
 wieder eingetragen und der Exitcode ist 1: ein Spiel läuft nie mit einem Tag, der seine Tests bricht.
 Lokal live gegen einen Checkout, ohne Tag: -DFETCHCONTENT_SOURCE_DIR_ANVIL=<pfad>.
 """
@@ -23,8 +24,8 @@ Lokal live gegen einen Checkout, ohne Tag: -DFETCHCONTENT_SOURCE_DIR_ANVIL=<pfad
 from __future__ import annotations
 
 import argparse
-import os
 import re
+import os
 import shlex
 import subprocess
 import sys
@@ -35,6 +36,10 @@ REPO = "https://github.com/maluramichael/anvil.git"
 DECLARE = re.compile(r"FetchContent_Declare\(\s*anvil\b(?P<body>.*?)\)", re.IGNORECASE | re.DOTALL)
 TAG = re.compile(r"(?P<head>\bGIT_TAG\s+)(?P<tag>\S+)")
 SEMVER = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
+
+# Project. The command that checks a raised tag, run like --cmd. Both empty: cmake configure, build and ctest.
+CHECK_COMMAND = "uv run --no-project python -I tools/build.py"
+CHECK_COMMAND_OTHER = "sh tools/build-mac.sh -t"
 
 
 def tag_key(tag: str) -> tuple[int, int, int]:
@@ -95,10 +100,17 @@ def default_commands() -> list[list[str]]:
     ]
 
 
+def check_commands(cmd: str | None, system: str) -> list[str | list[str]]:
+    """--cmd, else the block 'Project' for this system (os.name), else cmake and ctest."""
+    line = cmd or (system != "nt" and CHECK_COMMAND_OTHER) or CHECK_COMMAND
+    if not line:
+        return default_commands()
+    # Unter Windows nimmt CreateProcess die Zeile selbst auseinander; shlex würde die \ in Pfaden schlucken.
+    return [line if system == "nt" else shlex.split(line)]
+
+
 def run_checks(root: Path, cmd: str | None) -> bool:
-    # On Windows CreateProcess splits the line itself; shlex would swallow the \ in paths.
-    commands = [(cmd if os.name == "nt" else shlex.split(cmd))] if cmd else default_commands()
-    for c in commands:
+    for c in check_commands(cmd, os.name):
         print("$", c if isinstance(c, str) else " ".join(c), flush=True)
         if subprocess.run(c, cwd=root).returncode != 0:
             return False

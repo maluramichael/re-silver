@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
 import subprocess
 import sys
 import time
@@ -47,6 +48,19 @@ def config(repo: Path = REPO, required: bool = True) -> dict:
     if required:
         sys.exit("no machine settings: copy tools/machine.example.json to .local/machine.json and fill it in")
     return {}
+
+
+def game_folder(mac: str, repo: Path = REPO) -> Path:
+    """The game data: "game_dir" of machine.json, else .local/game of this work tree or of the main one, else on a Mac
+    the folder `mac` ("~/Games/<game>", where the build script takes it)."""
+    set_dir = config(repo, required=False).get("game_dir")
+    if set_dir:
+        return Path(set_dir).expanduser()
+    main = main_worktree(repo) / ".local/game"
+    for folder in (repo / ".local/game", main):
+        if folder.exists():
+            return folder
+    return Path(os.path.expanduser(mac)) if sys.platform == "darwin" else main
 
 
 def run(*command: str | Path, failure: str = "") -> None:
