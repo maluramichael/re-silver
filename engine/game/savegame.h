@@ -120,9 +120,7 @@ std::string format_save_time(int64_t saved_at);
 // "1:02:03" aus Takten.
 std::string format_play_time(int64_t ticks);
 
-// Ablage der Spielstände: ein Ordner mit save01.sav bis saveNN.sav. Vorgabe <exe>/saves (docs/module-ablauf.md:
-// XP kennt kein Benutzerverzeichnis für Spiele, das Spiel läuft aus seinem eigenen Ordner, silver.ini liegt
-// daneben; ein Ordner ist leicht zu sichern und zu löschen).
+// Spielstände save01.sav bis saveNN.sav in einem Ordner (Vorgabe siehe docs/launcher.md).
 class SaveStore {
 public:
     struct Entry {

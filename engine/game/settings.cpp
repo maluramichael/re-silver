@@ -9,6 +9,7 @@
 
 #include "audio/audio_device.h"
 #include "core/file.h"
+#include "core/player_files.h"
 #include "ui/main_menu.h"
 
 namespace silver::game {
@@ -483,7 +484,10 @@ void save_settings(const std::string& path, const Settings& s) {
 }
 
 std::string default_settings_path() {
-    return join_path(executable_dir(), "silver.ini");
+    const std::string dir = executable_dir();
+    const std::string existing = re::data_file(kPlayerAppId, dir, kSettingsFile);
+    // Keep writing to the user copy once it has taken precedence over the portable settings.
+    return existing == join_path(dir, kSettingsFile) ? player_files(dir).settings() : existing;
 }
 
 ui::MenuSettings to_menu(const Settings& s) {

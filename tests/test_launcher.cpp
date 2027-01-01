@@ -13,6 +13,7 @@
 
 #include "check.h"
 #include "core/file.h"
+#include "core/player_files.h"
 #include "platform/start_mode.h"
 #include "re/launcher/system.h"
 #include "silver_launcher.h"
@@ -148,6 +149,13 @@ std::string uncovered_keys(const re::launcher::Model& model, const Words& keys) 
 }
 
 }  // namespace
+
+SILVER_TEST(report_start_failure) {
+    const Temp t("report_start_failure");
+    const Started launch(t.dir);
+    check(launch.box.info.id == silver::kPlayerAppId, "launcher and engine use the same user folder");
+    check(launch.box.info.log_file == silver::player_files(t.dir).log(), "launcher offers the engine's log");
+}
 
 SILVER_TEST(launcher_command_line) {
     const Temp t("launcher-line");

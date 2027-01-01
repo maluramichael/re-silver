@@ -11,6 +11,8 @@
 #include <re/file.h>
 #include <re/sha256.h>
 
+#include "core/player_files.h"
+
 namespace silver::setup {
 namespace {
 
@@ -115,10 +117,10 @@ std::wstring find_gog_dir() {
 }
 
 std::wstring read_launcher_game(const std::wstring& exe_dir) {
-    const std::wstring file = join(exe_dir, L"launcher.ini");
-    upgrade_ansi_ini(file);
+    const std::string file = re::data_file(kPlayerAppId, utf8(exe_dir), kLauncherSettingsFile);
+    upgrade_ansi_ini(wide(file));
     re::IniFile ini;
-    ini.load(utf8(file));
+    ini.load(file);
     return wide(ini.get("launcher", "game").value_or(""));
 }
 

@@ -19,8 +19,8 @@ namespace silver::game {
 
 // Einstellungen (docs/module-ablauf.md). Die ersten Felder sind die des Originals nach Handbuch S. 5 ("Setting up
 // options", "Sound"; Beschriftungen in global.eng); "Once set, all settings are automatically saved": die Engine
-// schreibt sie bei jeder Änderung nach <exe>/silver.ini. Eine Schwierigkeitsstufe hat das Original nicht (belegt:
-// weder Handbuch S. 5 noch die 313 Menütexte in global.eng nennen eine).
+// schreibt sie bei jeder Änderung in silver.ini (Ablage: docs/launcher.md). Eine Schwierigkeitsstufe hat das Original
+// nicht (belegt: weder Handbuch S. 5 noch die 313 Menütexte in global.eng nennen eine).
 struct Settings {
     enum class Dialogue : int { Text = 0, Speech = 1, Both = 2 };             // COM_TEXT, COM_SPE, COM_D&S
     enum class ControlScheme : int { Classic = 0, Modern = 1 };               // Meilenstein 9 (vorbereitet)
@@ -111,7 +111,7 @@ bool skip_startup_movies(const Settings& s, bool force_skip, bool force_play);
 // Fehlt die Datei, gelten die Vorgaben.
 Settings load_settings(const std::string& path, std::vector<std::string>* warnings = nullptr);
 void save_settings(const std::string& path, const Settings& s);
-std::string default_settings_path();  // <exe>/silver.ini
+std::string default_settings_path();  // where changes to the default silver.ini are saved
 
 // Abgleich mit dem Optionsmenü (ui::MainMenu).
 ui::MenuSettings to_menu(const Settings& s);

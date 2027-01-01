@@ -28,7 +28,7 @@ Linux and the Steam Deck have a download of their own, `re-silver-linux-x86_64.t
 
 ## Launcher
 
-The start page holds the Silver folder with the result of its check, and Play. Behind it: Game, Picture, Sound, Controls, Mods and Workshop (test switches, for one start). Every setting is listed in [launcher.md](launcher.md). What you change in the game is stored in `silver.ini` next to the program.
+The start page holds the Silver folder with the result of its check, and Play. Behind it: Game, Picture, Sound, Controls, Mods and Workshop (test switches, for one start). Every setting is listed in [launcher.md](launcher.md). The game stores your settings in `silver.ini` next to the program. If that folder is read-only, settings, saves, the log and mods use the [user folder](launcher.md#where-it-writes).
 
 **Original mode** turns every addition off: saving at the chronicler only, intro movies, classic controls, no mods.
 
@@ -92,7 +92,7 @@ A jump writes no savegame. The room starts in its first state, so story scenes a
 
 ## Saving
 
-20 slots with a preview picture, in `saves\` next to the program. The original saves at the chronicler only; re-silver also lets you save from the game menu unless you switch "Allow saving anywhere" off.
+20 slots with a preview picture, in `saves/` under the [program or user folder](launcher.md#where-it-writes). You can save at the chronicler or from the game menu. Switch "Allow saving anywhere" off to save only at the chronicler, as in the original.
 
 ## Co-op
 
@@ -125,4 +125,4 @@ Replace game files and run Lua scripts that react to the game, managed on the Mo
 
 ## Trouble
 
-`silver.log` next to the program says what went wrong. Report it with the [bug form](https://github.com/maluramichael/re-silver/issues/new/choose) or in the [Discord](https://malura.de/go/discord?ref=re-silver).
+`silver.log` in the [program or user folder](launcher.md#where-it-writes) says what went wrong. If Play fails during startup, choose **Open the log** in the launcher. Report it with the [bug form](https://github.com/maluramichael/re-silver/issues/new/choose) or in the [Discord](https://malura.de/go/discord?ref=re-silver).

@@ -123,10 +123,10 @@ Belegt (Test `savegame_exact`): vier Läufe (neues Spiel in davhouse mit Stand b
 ### Plätze und Ablage
 
 - 20 Plätze, `save01.sav` bis `save20.sav`. Das Handbuch nennt keine Zahl, aber "To scroll through the saved game slots, use the up and down cursor keys": es gibt mehr Plätze, als die Liste zeigt (13 sichtbar). Die Zahl ist eigene Wahl (offen).
-- Ordner `<exe>/saves` (Option `-saves`). Begründung: XP hat für Spiele keinen eigenen Benutzerordner, das Spiel läuft aus seinem Ordner, `silver.ini` liegt daneben, der Ordner ist leicht zu sichern. Auf neueren Windows-Fassungen in einem schreibgeschützten Ordner (Programme) schlägt das Schreiben mit Meldung fehl; dann `-saves` setzen.
+- Ordner `saves/` neben dem Programm oder im Benutzerordner, falls das Programmverzeichnis schreibgeschützt ist (`SaveStore::default_dir`, Test `report_folder_names_no_write_rights`). Mit `-saves` lässt sich ein eigener Ordner wählen.
 - Geschrieben wird erst eine Zwischendatei, dann ersetzt (ein Abbruch beim Schreiben zerstört den alten Stand nicht).
 
-## Einstellungen (`engine/game/settings.h`, `<exe>/silver.ini`)
+## Einstellungen (`engine/game/settings.h`, `silver.ini`)
 
 Handbuch S. 5: alle Einstellungen werden automatisch gespeichert; die Engine schreibt silver.ini bei jeder Änderung im Optionsmenü. Eigene einfache Datei, Schlüssel in ASCII:
 

@@ -10,6 +10,7 @@
 
 #include <algorithm>
 
+#include "core/player_files.h"
 #include "game/key_bindings.h"
 #include "game/settings.h"
 #include "game_check.h"
@@ -384,7 +385,7 @@ bool valid_room(const std::string& room) {
 }
 
 Info info() {
-    return {"re-silver", "re-silver", SILVER_VERSION, "SILVER", {"re-silver", "silver"}};
+    return {kPlayerAppId, "re-silver", SILVER_VERSION, "SILVER", {"re-silver", "silver"}};
 }
 
 ui::Theme theme() {
@@ -413,16 +414,15 @@ std::string View::key_name(const ui::KeyInput& input) const {
 
 void Launcher::declare() {
     texts.language = "en";  // the labels of this game have no other language, a mix of two reads badly
-    // silver.ini lies beside the program, where the engine reads it; unattended runs neither read nor write it.
-    IniSpec silver_ini{"silver", "silver.ini"};
-    silver_ini.beside_only = true;
-    add_ini(silver_ini);
-    IniSpec own{"own", "launcher.ini"};
-    own.beside_only = true;
+    const PlayerFiles files = player_files(dir());
+    // An absolute path keeps an old user log from shadowing the new portable log.
+    info.log_file = files.log();
+    add_ini({"silver", kSettingsFile});
+    IniSpec own{"own", kLauncherSettingsFile};
     own.read_unattended = true;  // the game folder the setup stored
     add_ini(own);
 #ifdef _WIN32
-    if (!background()) setup::upgrade_ansi_ini(widen(join_path(dir(), "launcher.ini")));
+    if (!background()) setup::upgrade_ansi_ini(widen(ini_path(own)));
 #endif
 
     model.add("", Kind::Path, "game_dir", "Silver folder").stored("own", "launcher", "game").as_switch("-data");
@@ -430,13 +430,12 @@ void Launcher::declare() {
     add_picture_page(model);
     add_sound_page(model);
     add_controls_page(model);
-    declare_mods();
+    declare_mods(files.mods());
     declare_workshop();
 }
 
-void Launcher::declare_mods() {
+void Launcher::declare_mods(const std::string& mods_dir) {
     model.add_page("mods", "Mods");
-    const std::string mods_dir = join_path(dir(), "mods");
     use_mods(mods_dir, mods::kEngineVersion, mods::kLuaApiVersion);
     model.add("mods", Kind::List, "mods", "Load order")
         .with_help("The upper one wins. Put mod folders (docs/modding.md) into " + mods_dir + " and press Reload.")

@@ -72,7 +72,7 @@ The engine supports the following stable options. Future versions may add to thi
 | `-version` | Prints one line, `re-silver <version>`, to stdout and exits. |
 | `-check -data <folder>` | Checks the edition and reads the data needed to start. Prints one line with the known edition, `unknown (...)` for usable data from an unrecognised edition, or the first missing or unreadable requirement. |
 | `-mods <folder>` | Reads the game's mods and their `load_order.txt` from this folder. The default is the `mods` folder beside the executable. |
-| `-log <file>` | Writes the startup and runtime log here and creates missing parent folders. The default is `silver.log` beside the executable. |
+| `-log <file>` | Writes the startup and runtime log here and creates missing parent folders. The default is `silver.log` in the [program or user folder](launcher.md#where-it-writes). |
 
 `-version` and `-check` are standalone commands. Both use UTF-8 output and run without a window, dialogs or file writes. On Windows, capture stdout with a pipe or redirect it to a file because the engine uses the Windows GUI subsystem.
 

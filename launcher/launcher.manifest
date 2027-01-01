@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<!-- asInvoker: Der Launcher braucht keine Adminrechte, er schreibt nur silver.ini und launcher.ini neben der Exe.
+<!-- asInvoker: Der Launcher braucht keine Adminrechte. Ablage der Einstellungen: docs/launcher.md.
      Common Controls 6 für Windows-Optik, dpiAware gegen unscharfe Schrift. -->
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <assemblyIdentity type="win32" name="re-silver.Launcher" version="1.0.0.0" processorArchitecture="x86"/>

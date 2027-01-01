@@ -4,7 +4,7 @@ The engine and its launcher build natively on Linux with clang or gcc and SDL2. 
 
 ## The download
 
-The archive holds one folder `re-silver` with the game `re-silver`, `re-silver-launcher`, `routes/` (for `-showcase`), `README.txt` and the licences. SDL2 is built into the programs; they need glibc 2.28 or newer and OpenGL. `silver.ini`, `launcher.ini`, `saves/`, `silver.log` and `mods/` are written beside the programs, as on Windows (`executable_dir()`).
+The archive holds one folder `re-silver` with the game `re-silver`, `re-silver-launcher`, `routes/` (for `-showcase`), `README.txt` and the licences. The programs include SDL2 and need glibc 2.28 or newer and OpenGL. Settings, saves, the log and mods use the [program or user folder](launcher.md#where-it-writes).
 
 `tools/linux_package.py` builds it in a container with AlmaLinux 8 (`tools/linux/Dockerfile`), runs `silver_test` there without game data and starts it on another distribution. It needs Docker and is the job `linux` of `.github/workflows/build.yml`:
 

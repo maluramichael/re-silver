@@ -14,9 +14,10 @@ Russian ones work too.
    automatically, otherwise press Browse.
 3. Press Play.
 
-Everything re-silver writes (silver.ini, launcher.ini, saves\, silver.log, mods\) stays
-in this folder. To move or remove re-silver, move or delete the folder. Nothing is
-written to the registry or the Start menu.
+Settings, saves, the log and mods stay in this folder while it is writable. If it
+is read-only, re-silver writes them under %APPDATA%\re-silver. To move or remove
+the portable copy, move or delete its folder. Nothing is written to the registry
+or the Start menu.
 
 Without the launcher (for example from another launcher):
   re-silver.exe -data "<Silver folder>"

@@ -22,6 +22,7 @@
 
 #include "assets/game_data.h"
 #include "core/file.h"
+#include "core/player_files.h"
 #include "game/game_api_impl.h"
 #include "game/game_session.h"
 #include "re/inflate.h"
@@ -788,7 +789,7 @@ SaveGame read_save_file(const std::string& path) {
 SaveStore::SaveStore(std::string dir, int slots) : dir_(std::move(dir)), slots_(slots < 1 ? 1 : slots) {}
 
 std::string SaveStore::default_dir() {
-    return join_path(executable_dir(), "saves");
+    return player_files().saves();
 }
 
 void SaveStore::check_slot(int slot) const {

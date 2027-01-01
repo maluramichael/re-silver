@@ -1,6 +1,6 @@
 # Launcher
 
-As of 2026-12-26. `re-silver-launcher` (`.exe` on Windows, source `launcher/`; also built on macOS and [Linux](linux.md)) is the window where players choose settings instead of typing switches (re-playbook section 11). It is the launcher of [anvil](https://github.com/maluramichael/anvil) (`anvil::launcher` and its view, `anvil::launcher_ui`): window, widgets, ini handling, mod list and messages come from there (anvil `docs/launcher.md`, `docs/launcher-ui.md`). This repo only declares what belongs to Silver:
+`re-silver-launcher` (`.exe` on Windows, source in `launcher/`) lets players choose settings in a window. Anvil supplies the window, widgets, ini handling, mod list and messages through `anvil::launcher` and `anvil::launcher_ui` (anvil `docs/launcher.md` and `docs/launcher-ui.md`). The launcher also builds on macOS and [Linux](linux.md). This repo declares the parts specific to Silver.
 
 - `launcher/silver_launcher.cpp`: pages and controls, the two ini files, the game folder check, key names, pictures, the command line of `re-silver.exe`.
 - `launcher/art/title.png` (the start page, edge to edge), `lettering.png` (the logo) and `spine.png` (the DVD spine beside the settings pages), plus `docs/images/icon.png`, all built into the exe. The pictures are composed from the artwork of the original game; the raw art is not in the repository.
@@ -9,12 +9,16 @@ On Windows setup and the portable zip put it beside `re-silver.exe`; the shortcu
 
 ## Where it writes
 
-- **`silver.ini`** beside the exe: the engine's settings. Read and written with the engine's own `parse_settings` and `format_settings` (`engine/game/settings.*`), so old German key names, clamping and spelling are the same as in the game. Only a changed control is written; unknown keys are dropped then, as when the engine saves.
-- **`launcher.ini`** beside the exe, section `[launcher]`: `game`, `room`, `new_game`, `extra` and the lasting start switches. Launcher, setup and game read and write it with `re::IniFile` (anvil `re/ini.h`): an existing file keeps its encoding (release 0.15.0 wrote UTF-16), a new one is UTF-8 (SIL-7813). An ANSI file of release 0.14.0 or older is converted to UTF-8 when read (`setup::upgrade_ansi_ini`), because anvil cannot read the system code page under the UTF-8 manifest (SIL-5950). Tests `unicode_path_*`, `launcher_reads_and_writes_both_ini_files`.
+The launcher and game keep their files beside the program when its folder is writable. If it is read-only, they write to `%APPDATA%\re-silver` on Windows, `~/Library/Application Support/re-silver` on macOS, or `$XDG_CONFIG_HOME/re-silver` on Linux (`~/.config/re-silver` if unset). Existing files stay in place. If there are settings in both folders, the user copy takes precedence. The shared path policy is in `engine/core/player_files.h` and anvil's `re/user_dir.h`. Tests `report_folder_names_no_write_rights` and `report_portable_files_beside_program` cover the two choices.
+
+- **`silver.ini`** holds the engine's settings. The launcher uses the engine's `parse_settings` and `format_settings` (`engine/game/settings.*`) for old German key names, clamping and spelling. When a control changes, both the launcher and the game drop unknown keys when saving.
+- **`launcher.ini`**, section `[launcher]`, holds `game`, `room`, `new_game`, `extra` and the lasting start switches. Launcher, setup and game use `re::IniFile` (anvil `re/ini.h`): an existing file keeps its encoding (release 0.15.0 wrote UTF-16), a new one is UTF-8 (SIL-7813). An ANSI file of release 0.14.0 or older is converted to UTF-8 when read (`setup::upgrade_ansi_ini`), because anvil cannot read the system code page under the UTF-8 manifest (SIL-5950). Tests `unicode_path_*`, `launcher_reads_and_writes_both_ini_files`.
 - **`mods\load_order.txt`**: order and ticks of the mod list.
 - Without a stored folder it looks for the GOG installation and then beside the launcher. A stored folder that fails the check is replaced by one of these, if one passes.
 
-**`silver.log`** begins with the version, the system and the release of Silver (`setup::log_head`, `setup/log_head.cpp`), and the game writes a `Step:` line before each part of its start: the last one in a log that ends early says where it stopped. Tests `report_start_failure_log*`, `tests/test_reports.cpp`.
+**`silver.log`** begins with the version, the system and the release of Silver (`setup::log_head`, `setup/log_head.cpp`), and the game writes a `Step:` line before each part of its start: the last one in a log that ends early says where it stopped. If the game exits with an error within ten seconds of Play, the launcher shows the path and offers **Open the log**. Tests `report_start_failure` and `report_start_failure_log*`.
+
+The game stores saves in `saves/`. Explicit `-ini`, `-saves`, `-log` and `-mods` paths override the corresponding game defaults.
 
 **One-time switches are not stored** (re-playbook section 11): they go along with the next Play and never into `launcher.ini`, also not when typed under "More switches". Capture, input, autopilot, snapshot, speed and showcase switches are of this kind: an ordinary start must not run unseen, quit by itself, play itself, overwrite files, begin at an old state or run fast and silent. Test `launcher_one_shot_switches` lists them.
 

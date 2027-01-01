@@ -6,6 +6,7 @@
 #include "assets/image.h"
 #include "core/file.h"
 #include "core/log.h"
+#include "core/player_files.h"
 #include "game/game_session.h"
 #include "gamedata/game_database.h"
 #include "log_head.h"
@@ -53,7 +54,7 @@ std::string option_path(const std::string& option, std::string value) {
 void open_start_log(const std::string& path) {
     if (!path.empty() && !make_dirs(re::parent_dir(path)))
         throw std::runtime_error("Cannot create log folder: " + path);
-    log_open(path.empty() ? join_path(executable_dir(), "silver.log") : path);
+    log_open(path.empty() ? player_files().log() : path);
     if (!path.empty() && !re::file_exists(path)) throw std::runtime_error("Cannot open log: " + path);
 }
 

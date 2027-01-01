@@ -4,11 +4,14 @@
 #include <string>
 #include <vector>
 
+#include <re/user_dir.h>
+
 #include "assets/game_data.h"
 #include "audio/audio_device.h"
 #include "check.h"
 #include "core/file.h"
 #include "core/log.h"
+#include "core/player_files.h"
 #include "game/game_audio.h"
 #include "game/game_session.h"
 #include "game/savegame.h"
@@ -207,6 +210,19 @@ SILVER_TEST(report_no_original_content) {
     const std::string installer = without_line_comments(source("setup/setup.cpp"));
     check(contains(installer, R"(spec.remove = {"silver.log"};)") && !contains(installer, "spec.after_uninstall"),
           "uninstall removes only the packed files and the log");
+}
+
+SILVER_TEST(report_folder_names_no_write_rights) {
+    const std::string program = "program";
+    const std::string user = "user";
+    for (const bool writable : {true, false}) {
+        const std::string& expected = writable ? program : user;
+        const PlayerFiles files{re::choose_data_dir(program, user, writable)};
+        check(files.settings() == join_path(expected, "silver.ini"), "settings follow the selected folder");
+        check(files.saves() == join_path(expected, "saves"), "saves follow the selected folder");
+        check(files.log() == join_path(expected, "silver.log"), "log follows the selected folder");
+        check(files.mods() == join_path(expected, "mods"), "mods follow the selected folder");
+    }
 }
 
 // Portable: settings, saves and mods lie beside the program (the zip of the release holds no more than the programs).

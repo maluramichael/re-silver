@@ -47,7 +47,7 @@ protected:
     void pressed(const std::string& id, re::launcher::Progress& progress) override;
 
 private:
-    void declare_mods();
+    void declare_mods(const std::string& mods_dir);
     void declare_workshop();
 };
 

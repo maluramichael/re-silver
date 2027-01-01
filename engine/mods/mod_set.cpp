@@ -6,6 +6,7 @@
 
 #include "core/file.h"
 #include "core/log.h"
+#include "core/player_files.h"
 #include "re/mod_manifest.h"
 
 namespace silver::mods {
@@ -96,7 +97,7 @@ void apply_script_status(ModInfo& info) {
 }  // namespace
 
 std::string default_mods_dir() {
-    return join_path(executable_dir(), "mods");
+    return player_files().mods();
 }
 
 bool valid_folder_name(const std::string& name) {

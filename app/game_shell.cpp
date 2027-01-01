@@ -21,6 +21,7 @@
 #include "coop/protocol.h"
 #include "core/file.h"
 #include "core/log.h"
+#include "core/player_files.h"
 #include "game/game_session.h"
 #include "game/input.h"
 #include "game/input_script.h"
@@ -302,8 +303,10 @@ void apply_performance_display(re::perf::Display& perf, const Settings& settings
 // silver.ini (only with `persist`), then what the command line overrides.
 Settings start_settings(const Options& opt, bool persist) {
     std::vector<std::string> warnings;
-    Settings settings = persist ? load_settings(opt.ini, &warnings) : Settings();
-    for (const std::string& w : warnings) log_line("%s: %s", opt.ini.c_str(), w.c_str());
+    const std::string ini =
+        persist && !opt.ini_given ? re::data_file(kPlayerAppId, executable_dir(), kSettingsFile) : opt.ini;
+    Settings settings = persist ? load_settings(ini, &warnings) : Settings();
+    for (const std::string& w : warnings) log_line("%s: %s", ini.c_str(), w.c_str());
     if ((opt.sharp >= 2 && opt.sharp <= 4) || opt.sharp == -1) settings.sharp = std::max(opt.sharp, 0);
     if (opt.output == "gdi" || opt.output == "d3d9") settings.direct3d = opt.output == "d3d9";
     parse_resolution(opt.res, settings.output_width, settings.output_height);
