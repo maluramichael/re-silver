@@ -60,7 +60,8 @@ Rule starter_rule() {
          {"tools/test_tools.py", "\"git\"", "git, kein Spiel"},
          {"tools/test_tools.py", "sys.executable", "Python, hält eine Sperre"},
          {"tools/desktop_link.py", "\"powershell\"", "schreibt die Verknüpfung"},
-         {"tools/convert_videos.py", "subprocess.run(command", "ffmpeg und ffprobe"}}};
+         {"tools/convert_videos.py", "subprocess.run(command", "ffmpeg und ffprobe"},
+         {"tools/release.py", "subprocess.run(args", "git und gh, kein Spiel"}}};
 }
 
 // Dateien in tools/ und tests/, die eines der Programme nennen.
