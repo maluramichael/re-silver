@@ -2,7 +2,8 @@
 
     uv run --no-project python -I tools/build.py [--no-test] [--version x.y.z] [--game <folder>] [--jobs n]
 
-The tests run in several processes at once (tools/run_tests.py, --jobs, default 8), the results are those of a full run.
+The tests run in several processes at once (tools/run_tests.py, --jobs, default 8 or fewer on fewer threads), the
+results are those of a full run.
 A case that depends on the state an earlier one leaves shows only when all run in one process (docs/building.md).
 
 --version sets the number in the setup (release, docs/installer.md), without it the last one stays. Where re-silver is
@@ -62,7 +63,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--no-test", action="store_true")
     p.add_argument("--version", help="for the setup; without it the last one stays")
     p.add_argument("--game", metavar="FOLDER")
-    p.add_argument("--jobs", type=int, default=run_tests.JOBS, help="test processes at once")
+    p.add_argument("--jobs", type=int, help="test processes at once, default as tools/run_tests.py")
     o = p.parse_args(argv)
     if not machine.WINDOWS:
         sys.exit("tools/build.py builds the Windows programs with Visual Studio; on macOS: sh tools/build-mac.sh -t")
@@ -85,7 +86,8 @@ def main(argv: list[str] | None = None) -> None:
     if o.no_test:
         return
     # Test windows minimised, without focus and sound (platform/window.h): run_tests sets SILVER_BACKGROUND.
-    if run_tests.main([*(["--game", o.game] if o.game else []), "--jobs", str(o.jobs)]):
+    options = [*(["--game", o.game] if o.game else []), *(["--jobs", str(o.jobs)] if o.jobs is not None else [])]
+    if run_tests.main(options):
         sys.exit("silver_test failed")
     install(bin_, installed_folder())
 
