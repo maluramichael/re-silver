@@ -5,6 +5,7 @@ import json
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -90,9 +91,10 @@ class WholeRun(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
 
-    def run_all(self, outputs: dict[str, tuple[str, int]]) -> tuple[int, str]:
+    def run_all(self, outputs: dict[str, tuple[str, int]], program=None) -> tuple[int, str]:
         printed = io.StringIO()
-        with mock.patch.object(run_tests.subprocess, "run", test_program(outputs)), contextlib.redirect_stdout(printed):
+        with mock.patch.object(run_tests.subprocess, "run", program or test_program(outputs)), \
+                contextlib.redirect_stdout(printed):
             code = run_tests.run(self.exe, "game", "", 2)
         return code, printed.getvalue()
 
@@ -111,6 +113,39 @@ class WholeRun(unittest.TestCase):
         self.assertIn("BESTANDEN (0 Fehler, 0 übersprungen)", printed)
         self.assertNotIn(b"\r", (self.dir / "results").read_bytes(), "LF like anvil's write_results, also on Windows")
         self.assertFalse((self.dir / "slots_dir").exists(), "the copies of the program are removed")
+
+    def test_each_job_runs_its_own_copy_in_its_own_slot(self):
+        # The cases write fixed names beside the program and under its test-temp (unicode_path_*), so a job must not
+        # run the program in .local/bin itself, and two jobs at once must never share a slot.
+        cases = {c: (PASSED.format(c), 0) for c in ("a", "b", "c", "d")}
+        answer = test_program(cases)
+        lock, busy, calls = threading.Lock(), set(), []
+        first_two_together = threading.Barrier(2, timeout=10)
+
+        def run(command: list[str], cwd=None, **kwargs) -> subprocess.CompletedProcess:
+            if command[1:] == ["--list"]:
+                return answer(command, **kwargs)
+            program = Path(command[0])
+            with lock:
+                calls.append((program, Path(cwd), program.is_file(), program in busy))
+                busy.add(program)
+                first = len(calls) <= 2
+            if first:
+                first_two_together.wait()  # both slots are in use at the same time
+            with lock:
+                busy.discard(program)
+            return answer(command, **kwargs)
+
+        code, _ = self.run_all(cases, run)
+        self.assertEqual(code, 0)
+        self.assertEqual(len(calls), len(cases))
+        for program, cwd, existed, shared in calls:
+            self.assertEqual(program.parent.parent, self.dir / "slots_dir", f"{program} is not a slot copy")
+            self.assertEqual(program.name, self.exe.name)
+            self.assertTrue(existed, f"{program} was copied before it ran")
+            self.assertEqual(cwd, program.parent, "the case runs in its own slot")
+            self.assertFalse(shared, f"{program} ran twice at once")
+        self.assertEqual(len({program for program, *_ in calls}), 2, "one slot per job at once")
 
     def test_output_is_utf8(self):
         # Under -I Python ignores PYTHONIOENCODING and writes cp1252 into a pipe or file; machine.py, imported by
