@@ -30,7 +30,7 @@ Linux and the Steam Deck have a download of their own, `re-silver-linux-x86_64.t
 
 ## Launcher
 
-The start page holds the Silver folder with the result of its check, and Play. Behind it: Game, Picture, Sound, Controls, Mods and Workshop (test switches, for one start). Every setting is listed in [launcher.md](launcher.md). The game stores your settings in `silver.ini` next to the program. If that folder is read-only, settings, saves, the log and mods use the [user folder](launcher.md#where-it-writes).
+The start page holds the Silver folder with the result of its check, and Play. Behind it: Game, Picture, Sound, Controls, and Mods. Every setting is listed in [launcher.md](launcher.md). The game stores your settings in `silver.ini` next to the program. If that folder is read-only, settings, saves, the log and mods use the [user folder](launcher.md#where-it-writes).
 
 **Original mode** turns every addition off: saving at the chronicler only, intro movies, classic controls, no mods.
 

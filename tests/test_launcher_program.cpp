@@ -53,6 +53,6 @@ SILVER_TEST(launcher_program_starts) {
 }
 
 SILVER_TEST_DATA(launcher_program_plays) {
-    check(run_launcher({"-play", "-data", absolute(game_dir), "-set", "quit=3"}) == kOk,
+    check(run_launcher({"-play", "-data", absolute(game_dir), "-set", "-mute", "-set", "-quit=3"}) == kOk,
           "Play starts the game, and it ends by the chosen switch");
 }

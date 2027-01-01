@@ -15,6 +15,7 @@
 #include "core/file.h"
 #include "core/player_files.h"
 #include "platform/start_mode.h"
+#include "re/launcher/standard.h"
 #include "re/launcher/system.h"
 #include "silver_launcher.h"
 
@@ -56,6 +57,13 @@ const std::set<std::string> without_control = {
     "-background", "-headless",
     // The start of the command line (-shell, -game [room]); the intro switches follow silver.ini (skip_intro).
     "-shell", "-game", "-skipintro", "-playintro", "-no-intro",
+    // Developer and test-run overrides use -set -NAME[=VALUE] for one start.
+    "-mute", "-input", "-shot", "-shot-at", "-quit", "-shot-tick", "-quit-tick", "-speed", "-scale", "-controls",
+    "-sharp", "-output", "-res", "-snapshot-tick", "-load", "-snapshot", "-snapshot-dir", "-saves", "-ini", "-arrive",
+    "-state", "-hero", "-enemy", "-item", "-equip", "-gold", "-drop", "-orbs", "-orb-level", "-magic-modern",
+    "-showcase", "-showcase-sound", "-showcase-hold", "-showcase-window", "-showcase-speed", "-showcase-record",
+    "-showcase-tempo", "-showcase-nomusic", "-combat-bot", "-autopilot", "-autopilot-seed", "-autopilot-from",
+    "-autopilot-to", "-autopilot-saves",
     // Co-op is opened and joined on its page in the game (docs/coop.md).
     "-coop-host", "-coop-join",
     // Independent launchers query the engine and supply their own storage paths (docs/building.md).
@@ -66,7 +74,10 @@ const std::set<std::string> without_control = {
     "-menu", "-ui-demo", "-map", "-dialog", "-font", "-menu-page", "-ui-page", "-ui-steps", "-mouse", "-gamedata",
     "-gamedata-anim-s", "-gamedata-sheet", "-gamedata-page"};
 // intro, aufloesung: old keys without effect. fullscreen, fullscreen_exclusive: the control "window" (window=...).
-const std::set<std::string> keys_without_control = {"intro", "aufloesung", "fullscreen", "fullscreen_exclusive"};
+const std::set<std::string> keys_without_control = {
+    "intro",          "aufloesung", "fullscreen", "fullscreen_exclusive",
+    "developer_tabs",  // Developer-only in-game tabs, enabled from silver.ini.
+};
 
 struct Temp {
     std::string dir;
@@ -88,8 +99,8 @@ struct Temp {
         check(re::launcher::write_file(path(name), text), "written: " + name);
     }
     ~Temp() {
-        for (const char* file : {"silver.ini", "launcher.ini", "test.ini", "mods/load_order.txt", "mods/a/silver/x",
-                                 "mods/b/silver/x", "mods/b/readme.txt", "mods/a/readme.txt"})
+        for (const char* file : {"silver.ini", "launcher.ini", "test.ini", "command.txt", "mods/load_order.txt",
+                                 "mods/a/silver/x", "mods/b/silver/x", "mods/b/readme.txt", "mods/a/readme.txt"})
             silver::remove_file(path(file));
         for (const char* folder : {"mods/a/silver", "mods/b/silver", "mods/a", "mods/b", "mods"})
             silver::remove_dir(path(folder));
@@ -159,38 +170,19 @@ SILVER_TEST(report_start_failure) {
 
 SILVER_TEST(launcher_command_line) {
     const Temp t("launcher-line");
-    Started s(t.dir);
-    check(s.line() == "-shell -data C:\\g", "nothing chosen: the game as usual: " + s.line());
-    s.set("mute", "1");
-    s.set("room", "gno/boilarea");
-    s.set("shot", "C:\\my pictures\\a.bmp");
-    s.set("shot_at", "2.5");
-    s.set("quit", "4");
-    s.set("hero", " hbeth  hjug ");
-    s.set("extra", "-scale 2");
-    check(s.line() ==
-              "-game gno/boilarea -data C:\\g -mute -shot C:\\my pictures\\a.bmp -shot-at 2.5 -quit 4 "
-              "-hero hbeth -hero hjug -scale 2",
-          "start room, capture, time limit, one switch per item, more switches last: " + s.line());
-    s.set("showcase", "1");
-    s.set("showcase_speed", "4");
-    s.set("autopilot_seed", "3");
-    s.set("autopilot_from", "06_keller");
-    check(s.line() ==
-              "-data C:\\g -mute -shot C:\\my pictures\\a.bmp -quit 4 -showcase -showcase-speed 4 "
-              "-autopilot-seed 3 -autopilot-from 06_keller",
-          "watching takes the folder, -mute, picture, end, seed and its own switches only: " + s.line());
-    s.set("showcase", "0");
-    s.set("room", "gno/x -mute");
-    check(s.line().rfind("-shell ", 0) == 0, "an invalid room is not passed");
-    check(!s.box.problems().empty(), "and blocks Play");
-    s.set("room", "");
-    s.set("new_game", "1");
-    check(s.line().rfind("-game -data ", 0) == 0, "into the game without a room");
-    using launcher::valid_room;
-    check(valid_room("gno/boilarea") && valid_room("rain/cld_rd_3") && !valid_room("gno") && !valid_room("a/b/c") &&
-              !valid_room("gno/boil area") && !valid_room("gno/x -quit") && !valid_room("/x") && !valid_room(""),
-          "room name: area/room, nothing can be smuggled in");
+    const auto command = [&](Words args) {
+        args.insert(args.end(), {"-background", "-data", "C:\\g", "-dump", t.path("command.txt")});
+        Started s(t.dir, args);
+        check(s.box.run_switches() == 0, "dump engine command line");
+        return t.read("command.txt");
+    };
+    check(command({}) == "-shell -data C:\\g\n", "default starts the game as usual");
+    check(command({"-set", "-game=gno/boilarea", "-set", "-mute", "-set", "-hero=hbeth", "-set", "-hero=hjug", "-set",
+                   "-shot=one picture.bmp"}) ==
+              "-shell -data C:\\g -game gno/boilarea -mute -hero hbeth -hero hjug -shot \"one picture.bmp\"\n",
+          "developer arguments retain order, repeated switches and spaces");
+    check(command({"-set", "-showcase", "-set", "-autopilot-seed=3"}) == "-data C:\\g -showcase -autopilot-seed 3\n",
+          "showcase receives its own arguments");
 }
 
 SILVER_TEST(launcher_covers_engine) {
@@ -199,6 +191,11 @@ SILVER_TEST(launcher_covers_engine) {
           "switches read from app/*.cpp (" + std::to_string(found.size()) + ")");
     const Temp t("launcher-covers");
     Started s(t.dir);
+    const auto& model = s.box.model;
+    std::string page_problems;
+    for (const auto& problem : re::launcher::standard_problems(model)) page_problems += "\n" + problem;
+    re::test::check(re::launcher::standard_problems(model).empty(), "standard launcher pages" + page_problems);
+    check(model.find("cheats") && model.find("cheats")->kind == Kind::Check, "Cheats is a checkbox");
     Words want;
     for (const std::string& name : found)
         if (!without_control.count(name)) want.push_back(name);
@@ -237,44 +234,20 @@ SILVER_TEST(launcher_never_hides_the_game) {
         check(!hidden(s.box.arguments()), "no control hides the game: " + c.id);
     }
     check(!hidden(s.box.arguments()), "all of them together neither");
-    s.set("showcase", "0");  // it would drop "More switches"
-    s.set("extra", "-headless -scale 2 -background");
-    check(!hidden(s.box.arguments()) && s.line().find("-scale 2") != std::string::npos, "the rest goes along");
     check(hidden({"-shell", "-background"}) && hidden({"-shell", "-headless"}), "counter-probe: both are noticed");
 }
 
 // One-time switches (re-playbook section 11): for this start, never in launcher.ini.
 SILVER_TEST(launcher_one_shot_switches) {
-    const std::set<std::string> expected = {
-        "-combat-bot",      "-autopilot",       "-autopilot-seed", "-autopilot-from", "-autopilot-to",
-        "-autopilot-saves", "-input",           "-shot",           "-shot-at",        "-quit",
-        "-shot-tick",       "-quit-tick",       "-speed",          "-load",           "-snapshot",
-        "-snapshot-tick",   "-snapshot-dir",    "-showcase",       "-showcase-sound", "-showcase-window",
-        "-showcase-speed",  "-showcase-record", "-showcase-tempo", "-showcase-hold",  "-showcase-nomusic"};
     const Temp t("launcher-once");
-    // A launcher.ini of a version that still kept everything.
     t.write("launcher.ini",
-            "[launcher]\r\nshot=old.bmp\r\nquit=4\r\nbackground=1\r\nmute=1\r\n"
-            "extra=-quit-tick 9 -scale 3 -headless\r\n");
-    Started s(t.dir, {});
-    std::set<std::string> once;
-    for (const Control& c : s.box.model.controls())
-        if (is_switch_control(c) && c.ini.empty()) once.insert(c.arg.on.empty() ? c.arg.name : c.arg.on[0]);
-    check(once == expected, "exactly these " + std::to_string(expected.size()) + " switches are for one start");
-    check(s.box.model.value("shot").empty() && s.box.model.value("quit").empty() && s.box.model.checked("mute") &&
-              s.box.model.value("extra") == "-scale 3",
-          "old leftovers are not read, the rest is: " + s.box.model.value("extra"));
-    for (const Control& c : s.box.model.controls())
-        if (is_switch_control(c)) s.set(c.id, c.kind == Kind::Check ? "1" : "7");
-    s.set("extra", "-shot \"one picture.bmp\" -controls modern -autopilot");
+            "[launcher]\r\nshot=old.bmp\r\nquit=4\r\nmute=1\r\n"
+            "room=gno/boilarea\r\nnew_game=1\r\nextra=-quit-tick 9 -scale 3 -headless\r\n");
+    Started s(t.dir, {"-set", "-shot=one picture.bmp", "-set", "-autopilot"});
     check(s.box.save(), "saved");
-    Started again(t.dir, {});
-    for (const Control& c : again.box.model.controls()) {
-        if (!is_switch_control(c)) continue;
-        const std::string want = c.ini.empty() ? c.initial : c.kind == Kind::Check ? "1" : "7";
-        check(c.value == want, "stored unless for one start: " + c.id + "=" + c.value);
-    }
-    check(again.box.model.value("extra") == "-controls modern", "the other switches of the line stay");
+    check(t.read("launcher.ini").find("one picture.bmp") == std::string::npos, "developer arguments are not stored");
+    Started again(t.dir, {"-data", "C:\\g"});
+    check(again.line() == "-shell -data C:\\g", "legacy developer values do not affect Play");
 }
 
 // The files of a player keep working: silver.ini with old German key names goes through the engine's parser, and
