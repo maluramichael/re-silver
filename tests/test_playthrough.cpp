@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <numeric>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -211,9 +212,12 @@ std::vector<uint32_t> play_seeds(const std::string& range) {
 // processes at once. Empty: all seeds. A shard that is malformed or keeps no seed is an error, not a green run.
 bool keep_shard(std::vector<uint32_t>& seeds, const std::string& shard) {
     if (shard.empty()) return true;
+    // strtoul alone would also take "/7" (no digits: 0), " 1/7" and "+1/7".
+    const auto digit = [](const char* p) { return *p >= '0' && *p <= '9'; };
+    if (!digit(shard.c_str())) return false;
     char* end = nullptr;
     const unsigned long index = std::strtoul(shard.c_str(), &end, 10);
-    const unsigned long count = *end == '/' ? std::strtoul(end + 1, &end, 10) : 0;
+    const unsigned long count = *end == '/' && digit(end + 1) ? std::strtoul(end + 1, &end, 10) : 0;
     if (*end != '\0' || count == 0 || index >= count || index >= seeds.size()) return false;
     std::vector<uint32_t> kept;
     for (size_t i = index; i < seeds.size(); i += count) kept.push_back(seeds[i]);
@@ -222,6 +226,29 @@ bool keep_shard(std::vector<uint32_t>& seeds, const std::string& shard) {
 }
 
 }  // namespace
+
+// Each shard alone stays green as long as it keeps one seed, so only this case notices shards that together drop or
+// repeat a seed, and a malformed SILVER_PLAY_SHARD that would still play something.
+SILVER_TEST(playthrough_shards_cover_every_seed) {
+    const std::vector<uint32_t> all = play_seeds("");
+    for (size_t count = 1; count <= all.size(); ++count) {
+        std::multiset<uint32_t> played;
+        for (size_t index = 0; index < count; ++index) {
+            std::vector<uint32_t> seeds = all;
+            check(keep_shard(seeds, num(index) + "/" + num(count)), "shard " + num(index) + "/" + num(count));
+            played.insert(seeds.begin(), seeds.end());
+        }
+        check(played == std::multiset<uint32_t>(all.begin(), all.end()), "every seed once in " + num(count) + " shards");
+    }
+    std::vector<uint32_t> seeds = all;
+    check(keep_shard(seeds, "") && seeds == all, "no shard: all seeds");
+    for (const char* shard : {"/7", " 1/7", "+1/7", "-1/7", "1/+7", "1/ 7", "1", "1/", "1/7x", "7/7", "0/0", "x"}) {
+        seeds = all;
+        check(!keep_shard(seeds, shard), std::string("malformed shard ") + shard);
+    }
+    seeds = all;
+    check(!keep_shard(seeds, num(all.size()) + "/" + num(all.size() + 1)), "a shard without a seed");
+}
 
 // Der ganze Lauf mit den Startwerten 1 bis 10, 22, 42 und 52 des Zufalls (docs/durchspielen.md, silver.exe
 // -autopilot-seed): er hängt nicht an einem einzigen Würfelverlauf. Spielstände im Speicher, Ende im Abspann, Heilungen
