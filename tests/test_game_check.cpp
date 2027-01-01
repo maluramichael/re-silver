@@ -24,8 +24,9 @@ void write(const std::string& path, const std::string& text) {
 }  // namespace
 
 // check_game_dir names the edition by the SHA-256 of silver.exe and global.eng (anvil re/sha256.h). Anvil's own cases
-// (sha256_known_vectors, sha256_of_a_file) hash 0, 3 and 1000000 bytes, whose length fits into the last block; 56
-// bytes do not, their padding needs a block of its own (FIPS 180-2, second example).
+// (sha256_known_vectors, sha256_of_a_file) hash 0, 3 and 1000000 bytes, which leave 0 or 3 bytes in the last block.
+// A remainder of 56 to 63 bytes leaves room for the 0x80 but not for the 8-byte length, which then needs a further
+// block: 56 letters, FIPS 180-2, second example.
 SILVER_TEST(setup_sha256) {
     const std::string path = join_path(silver::executable_dir(), "test_sha256.bin");
     write(path, "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq");
