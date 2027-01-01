@@ -209,7 +209,8 @@ std::vector<uint32_t> play_seeds(const std::string& range) {
 }
 
 // SILVER_PLAY_SHARD=<i>/<n> keeps every n-th seed from the i-th on, so that tools/run_tests.py plays the seeds in n
-// processes at once. Empty: all seeds. A shard that is malformed or keeps no seed is an error, not a green run.
+// processes at once. Empty: all seeds. A malformed shard is an error, not a green run. A shard may keep no seed: the
+// runner always starts n shards and does not know how many seeds SILVER_PLAY_SEEDS names.
 bool keep_shard(std::vector<uint32_t>& seeds, const std::string& shard) {
     if (shard.empty()) return true;
     // strtoul alone would also take "/7" (no digits: 0), " 1/7" and "+1/7".
@@ -218,7 +219,7 @@ bool keep_shard(std::vector<uint32_t>& seeds, const std::string& shard) {
     char* end = nullptr;
     const unsigned long index = std::strtoul(shard.c_str(), &end, 10);
     const unsigned long count = *end == '/' && digit(end + 1) ? std::strtoul(end + 1, &end, 10) : 0;
-    if (*end != '\0' || count == 0 || index >= count || index >= seeds.size()) return false;
+    if (*end != '\0' || count == 0 || index >= count) return false;
     std::vector<uint32_t> kept;
     for (size_t i = index; i < seeds.size(); i += count) kept.push_back(seeds[i]);
     seeds = kept;
@@ -227,19 +228,24 @@ bool keep_shard(std::vector<uint32_t>& seeds, const std::string& shard) {
 
 }  // namespace
 
-// Each shard alone stays green as long as it keeps one seed, so only this case notices shards that together drop or
+// Each shard alone stays green, also one without a seed, so only this case notices shards that together drop or
 // repeat a seed, and a malformed SILVER_PLAY_SHARD that would still play something.
 SILVER_TEST(playthrough_shards_cover_every_seed) {
-    const std::vector<uint32_t> all = play_seeds("");
-    for (size_t count = 1; count <= all.size(); ++count) {
-        std::multiset<uint32_t> played;
-        for (size_t index = 0; index < count; ++index) {
-            std::vector<uint32_t> seeds = all;
-            check(keep_shard(seeds, num(index) + "/" + num(count)), "shard " + num(index) + "/" + num(count));
-            played.insert(seeds.begin(), seeds.end());
+    // Also fewer seeds than shards: SILVER_PLAY_SEEDS=60-62 are 3 seeds, 2 are 1, 2, 22, 42 and 52.
+    for (const char* range : {"", "60-62", "2"}) {
+        const std::vector<uint32_t> listed = play_seeds(range);
+        for (size_t count = 1; count <= listed.size() + 8; ++count) {
+            std::multiset<uint32_t> played;
+            for (size_t index = 0; index < count; ++index) {
+                std::vector<uint32_t> seeds = listed;
+                check(keep_shard(seeds, num(index) + "/" + num(count)), "shard " + num(index) + "/" + num(count));
+                played.insert(seeds.begin(), seeds.end());
+            }
+            check(played == std::multiset<uint32_t>(listed.begin(), listed.end()),
+                  "every seed of '" + std::string(range) + "' once in " + num(count) + " shards");
         }
-        check(played == std::multiset<uint32_t>(all.begin(), all.end()), "every seed once in " + num(count) + " shards");
     }
+    const std::vector<uint32_t> all = play_seeds("");
     std::vector<uint32_t> seeds = all;
     check(keep_shard(seeds, "") && seeds == all, "no shard: all seeds");
     for (const char* shard : {"/7", " 1/7", "+1/7", "-1/7", "1/+7", "1/ 7", "1", "1/", "1/7x", "7/7", "0/0", "x"}) {
@@ -247,7 +253,7 @@ SILVER_TEST(playthrough_shards_cover_every_seed) {
         check(!keep_shard(seeds, shard), std::string("malformed shard ") + shard);
     }
     seeds = all;
-    check(!keep_shard(seeds, num(all.size()) + "/" + num(all.size() + 1)), "a shard without a seed");
+    check(keep_shard(seeds, num(all.size()) + "/" + num(all.size() + 1)) && seeds.empty(), "a shard without a seed");
 }
 
 // Der ganze Lauf mit den Startwerten 1 bis 10, 22, 42 und 52 des Zufalls (docs/durchspielen.md, silver.exe
@@ -257,8 +263,10 @@ SILVER_TEST(playthrough_shards_cover_every_seed) {
 SILVER_TEST_DATA(playthrough_seeds) {
     if (!env("SILVER_PLAY_SEED").empty()) return;
     std::vector<uint32_t> seeds = play_seeds(env("SILVER_PLAY_SEEDS"));
+    // Shards may keep no seed, so without this a range like 5-3 would be green in every shard.
+    if (seeds.empty()) return check(false, "SILVER_PLAY_SEEDS=" + env("SILVER_PLAY_SEEDS") + " names no seed");
     if (!keep_shard(seeds, env("SILVER_PLAY_SHARD")))
-        return check(false, "SILVER_PLAY_SHARD=" + env("SILVER_PLAY_SHARD") + " is not <i>/<n> with a seed in it");
+        return check(false, "SILVER_PLAY_SHARD=" + env("SILVER_PLAY_SHARD") + " is not <i>/<n> with i < n");
     const GameData data(game_dir);
     for (const uint32_t seed : seeds) {
         Run p(data);
