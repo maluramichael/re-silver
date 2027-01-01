@@ -1,7 +1,7 @@
 # Silver-Engine für Windows XP. Bauen: uv run --no-project python -I tools/build.py
 # Visual Studio 2022 mit Toolset v141_xp (C++17, Windows SDK 7.1A, XP SP3 als Mindestversion), Aufbau wie re-gruntz.
 cmake_minimum_required(VERSION 3.20)
-project(silver LANGUAGES C CXX)
+project(silver VERSION 0.18.0 LANGUAGES C CXX)
 
 # Windows: nur mit dem XP-Toolset (tools/build.py). Die Prüf-Builds von tools/check.py (RE_CHECK, Ninja mit v143,
 # 32 Bit) sind ausgenommen. macOS (Apple Silicon) baut nativ mit clang und SDL2 (tools/build-mac.sh, docs/macos.md),

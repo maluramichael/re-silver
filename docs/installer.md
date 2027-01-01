@@ -43,7 +43,7 @@ Ist re-silver per Setup installiert (Apps-Eintrag `HKCU\...\Uninstall\re-silver`
 
 - `.github/workflows/build.yml`: Bei jedem Push nach `master` (außer reinen Doku-Pushes) baut GitHub auf `windows-2022` mit nachinstalliertem v141_xp und SDK 7.1A Engine und Setup über `tools/build_setup.py` und hängt `re-silver-setup.exe` als Artefakt an. Ein Tag `v*` legt zusätzlich das GitHub-Release mit dem Setup an, Text aus `tools/release-notes.md`.
 - `tools/build_setup.py [--version x.y.z] [--full]`: derselbe Ablauf lokal. Tests laufen im Hintergrundmodus gegen einen leeren Ordner (`.local/no-game`); Fälle mit Spieldaten (`SILVER_TEST_DATA`) melden sich als übersprungen, alle anderen müssen bestehen. `--full` lässt zusätzlich alle Fälle gegen `game_dir` aus `.local/machine.json` laufen.
-- `tools/release.py x.y.z [--dry-run]`: prüft den Stand (sauber, gleich `origin/master`, Tag frei), setzt das Tag und pusht es an beide Push-Adressen; den Rest macht der Workflow. Gepusht wird am Ende einer Welle.
+- `tools/release.py [--dry-run]`: setzt das Tag `v<Version>` aus `project(silver VERSION x.y.z)` in `CMakeLists.txt` auf den gepushten `origin/master`, vorher die Version dort und `## New since <letzte Version>` in `tools/release-notes.md` anheben. Es verlangt einen sauberen Stand, ein freies Tag, einen grünen Build auf GitHub und dessen Artefakte `re-silver-setup`, `re-silver-portable`, `re-silver-linux` (Beleg: `tools/release.py`); den Rest macht der Workflow. Gepusht wird am Ende einer Welle.
 
 ## Der ganze Weg in einem Lauf (Karte 5699)
 
