@@ -7,6 +7,7 @@
 #include "check.h"
 #include "core/file.h"
 #include "game_check.h"
+#include "re/sha256.h"
 #include "widen.h"
 
 using namespace silver::setup;
@@ -21,6 +22,17 @@ void write(const std::string& path, const std::string& text) {
 }
 
 }  // namespace
+
+// check_game_dir names the edition by the SHA-256 of silver.exe and global.eng (anvil re/sha256.h). Anvil's own cases
+// (sha256_known_vectors, sha256_of_a_file) hash 0, 3 and 1000000 bytes, whose length fits into the last block; 56
+// bytes do not, their padding needs a block of its own (FIPS 180-2, second example).
+SILVER_TEST(setup_sha256) {
+    const std::string path = join_path(silver::executable_dir(), "test_sha256.bin");
+    write(path, "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq");
+    check(re::sha256_file(path) == "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
+          "SHA-256 of 56 letters, padding in a second block");
+    silver::remove_file(path);
+}
 
 // A copy of the game may spell its files in any case, and Linux tells them apart.
 SILVER_TEST(setup_check_missing_and_any_case) {
