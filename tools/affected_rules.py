@@ -40,9 +40,10 @@ CACHE = {"win32": ".local/build/CMakeCache.txt", "darwin": ".local/build-mac/CMa
 GAME = machine.config(required=False).get("game_dir", "")
 GAME_FILE = "fixed.pal"
 ENV = {"SILVER_BACKGROUND": "1"}
-# Cases write fixed names beside the program (tests/test_unicode_path.cpp): each case at once gets its own copy, as in
-# tools/run_tests.py. Without it unicode_path_launcher_ini failed in the record beside unicode_path_settings.
-COPIES = True
+# Cases write fixed names beside the program (tests/test_unicode_path.cpp): each case at once runs in a folder of its
+# own with the program alone, as in tools/run_tests.py. Without it unicode_path_launcher_ini failed in the record beside
+# unicode_path_settings.
+SLOT_FILES = ()
 CASE_TIMEOUT_S = 1900  # the program ends a case after 1800 s itself (anvil src/test_main.cpp, SILVER_TEST_TIMEOUT_S)
 
 

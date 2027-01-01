@@ -18,6 +18,8 @@ names of a rename, the old state of a deleted file. The selection is the union o
      program and the programs it starts (linker map, Windows), and keeps per case the source files whose functions ran,
      in the git folder, shared by all work trees. A changed .cpp selects the cases that ran it; a changed header the
      cases that ran a file including it; a .cpp with global data also the cases that ran a file including its header.
+     A case that --record ends at CASE_TIMEOUT_S is not red: what it runs is unknown, so every change that selects a
+     case selects it too, but no budget has room for it.
      The changes since the record count too. Without a record, or for a file or case it does not know: the include
      graph, read with a regex, where a test reaches the code behind every header it reaches (that is nearly all).
   B  RULES of the project for what no compiler sees: data files, files a test reads as text, tools.
@@ -31,7 +33,8 @@ Why the budget: a few cases take most of the time and run nearly all code, so ne
 re-freelancer the cheapest 90 s of the selection noticed all 32 faults of its proof, the whole selection took 410 s.
 
 Template: re-playbook/templates/tools/affected.py, copied unchanged; the project's table and settings are in
-tools/affected_rules.py. Standard library only, for Windows, macOS and Linux (the record only on Windows).
+tools/affected_rules.py, also those for a test program that differs (SLOT_FILES, SERIAL, COMMAND, ...). Standard
+library only, for Windows, macOS and Linux (the record only on Windows).
 """
 from __future__ import annotations
 
@@ -47,6 +50,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -139,6 +143,17 @@ def texts(commit: str | None) -> dict[str, str]:
     return found
 
 
+def cases_in(text: str) -> list[str]:
+    """The cases a test source declares. CASE of the project is a pattern, or a function of the text where a macro
+    builds the name."""
+    return project.CASE(text) if callable(project.CASE) else re.findall(project.CASE, text, re.M)
+
+
+def other_cases() -> dict[str, tuple[str, bool]]:
+    """The cases that are programs of their own (OTHER_CASES of the project): {case: (its file, needs game data)}."""
+    return setting("OTHER_CASES", lambda root: {})(ROOT)
+
+
 class Graph:
     """Who includes whom, which .cpp implements which header, and which cases each test source holds. Built over the
     sources of the work tree and of the base commit, so a deleted or renamed file keeps its old links."""
@@ -156,12 +171,15 @@ class Graph:
         for cpp, headers in self.owners.items():
             for header in headers:
                 self.uses[header].add(cpp)
-        self.cases: dict[str, list[str]] = {name: re.findall(project.CASE, text, re.M)
+        self.cases: dict[str, list[str]] = {name: cases_in(text)
                                             for name, text in sources[0].items() if re.match(project.TESTS, name)}
+        for case, (file, _) in other_cases().items():
+            self.cases.setdefault(file, []).append(case)
+        self.source_of = {case: test_source for test_source, names in self.cases.items() for case in names}
         for pattern, entries in getattr(project, "STARTS", {}).items():  # a test that starts a program needs all of it
             for test_source in self.cases:
                 if re.match(pattern, test_source):
-                    self.uses[test_source] |= set(entries) & self.files
+                    self.uses.setdefault(test_source, set()).update(set(entries) & self.files)
         self.reach = {t: self.closure(t, self.uses) for t in self.cases}
         self.header_closure: dict[str, dict[str, str]] = {}
 
@@ -217,27 +235,30 @@ class Graph:
 
 # --- The record: what each case ran (Windows) -------------------------------------------------------------------
 
-def read_map(path: Path) -> tuple[dict[int, str], int | None, set[str]]:
+def read_map(path: Path) -> tuple[dict[int, str], int | None, set[str], set[int]]:
     """From a linker map of MSVC: {relative address: object} of the functions that belong to their object, the address
-    of main, and the objects with global data. Left out: inline functions (a header's, placed in any object that uses
-    it) and the initialisers of globals (??__E, ??__F), which every process runs before main."""
+    of main, the objects with global data, and the addresses of exit. Left out: inline functions (a header's, placed in
+    any object that uses it) and the initialisers of globals (??__E, ??__F), which every process runs before main."""
     text = path.read_text(encoding="latin-1")
     base = int(re.search(r"Preferred load address is ([0-9a-fA-F]+)", text)[1], 16)
     publics = text.split(" Static symbols")[0]
-    functions, main = {}, None
+    functions, main, ends = {}, None, set()
     for m in re.finditer(r"^ [0-9a-f]{4}:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{8,16}) f (i )?\s*(\S+)$", text, re.M):
         if m[1] in ("_main", "main", "_wmain", "wmain", "_WinMain@16", "WinMain", "_wWinMain@16", "wWinMain"):
             main = int(m[2], 16) - base
+        if m[1] in ("_exit", "exit"):  # of the C runtime, 32 and 64 bit: main returned or the program ends
+            ends.add(int(m[2], 16) - base)
         if not m[3] and not m[1].startswith(("??__E", "??__F")):
             functions[int(m[2], 16) - base] = m[4]
     data = set(re.findall(r"^ 000[2-9]:[0-9a-f]{8}\s+\?[^?\s]\S*@@[23]\S*\s+[0-9a-f]{8,16}\s{5}(\S+)$", publics, re.M))
-    return functions, main, data
+    return functions, main, data, ends
 
 
 def debug(command: list[str], maps: dict, seconds: float, **popen) -> tuple[int | None, dict[str, set[int]]]:
     """Runs `command` and the programs it starts under a debugger that sets a breakpoint on every function of `maps`
-    ({exe name: (functions, main, data)}) once main starts and takes it away at the first stop. Gives the exit code
-    (None after `seconds`) and the functions that ran, per exe. Costs a fraction of a second per process."""
+    ({exe name: (functions, main, data, ends)}) once main starts and takes it away at the first stop. Gives the exit
+    code (None after `seconds`) and the functions that ran before exit, per exe: the destructors of globals after it
+    run in every case. Costs a fraction of a second per process."""
     import ctypes
     import struct
     from ctypes import wintypes
@@ -285,12 +306,15 @@ def debug(command: list[str], maps: dict, seconds: float, **popen) -> tuple[int 
                                env={**popen.pop("env", os.environ), "_NO_DEBUG_HEAP": "1"}, **popen)
     event = ctypes.create_string_buffer(256)
     running, waiting, ran = {}, {}, {}  # pid -> (handle, base, saved bytes, functions ran, wow64); pid -> functions
+    ending: dict[int, set[int] | None] = {}  # pid -> the addresses of exit, None once it reached one
     until, main_ended, code = time.monotonic() + seconds, False, None
     while not (main_ended and not running):
-        if not k.WaitForDebugEvent(event, 1000):
-            if time.monotonic() > until:
-                subprocess.run(["taskkill", "/t", "/f", "/pid", str(process.pid)], capture_output=True)
-                until, code = float("inf"), -1
+        arrived = k.WaitForDebugEvent(event, 1000)
+        if time.monotonic() > until:  # also while events keep coming, and children whose parent is gone
+            pids = [a for p in {process.pid, *running} for a in ("/pid", str(p))]
+            subprocess.run(["taskkill", "/t", "/f", *pids], capture_output=True)
+            until, code = float("inf"), -1
+        if not arrived:
             continue
         kind, pid, tid = struct.unpack_from("<III", event, 0)
         answer = 0x10002  # DBG_CONTINUE
@@ -302,7 +326,7 @@ def debug(command: list[str], maps: dict, seconds: float, **popen) -> tuple[int 
             k.CloseHandle(file)
             wow = wintypes.BOOL()
             k.IsWow64Process(handle, ctypes.byref(wow))
-            functions, main, _ = maps.get(name, ({}, None, set()))
+            functions, main, _, ending[pid] = maps.get(name, ({}, None, set(), set()))
             running[pid] = (handle, base, {}, ran.setdefault(name, set()), bool(wow.value))
             waiting[pid] = functions if main is not None else None
             arm(handle, base, [main] if main is not None else functions, running[pid][2])
@@ -318,7 +342,10 @@ def debug(command: list[str], maps: dict, seconds: float, **popen) -> tuple[int 
                         k.FlushInstructionCache(handle, address, 1)
                         saved[address] = None
                     resume_at(tid, address, wow)
-                    functions.add(address - base)  # main too: a file with only main ran as well
+                    if ending[pid] is not None and address - base in ending[pid]:
+                        ending[pid] = None
+                    if ending[pid] is not None:
+                        functions.add(address - base)  # main too: a file with only main ran as well
                     if waiting.get(pid) is not None:
                         arm(handle, base, waiting.pop(pid), saved)
             else:
@@ -335,14 +362,16 @@ def debug(command: list[str], maps: dict, seconds: float, **popen) -> tuple[int 
 
 class Record:
     """What each case ran at one commit: {case: source files}, the sources linked into the programs, and the sources
-    with global data. None of the sources: a case that failed while recorded."""
+    with global data. A case that failed while recorded is not in it, one that reached the time limit has no sources and
+    is in `over`."""
 
     def __init__(self, data: dict):
         self.commit = data["commit"]
         self.cases = {case: set(files) for case, files in data["cases"].items() if case not in data["failed"]}
         self.linked = set(data["linked"])
         self.data = set(data["data"])
-        self.seconds: dict[str, float] = data.get("seconds", {})  # what each case took
+        self.over = set(data.get("over", []))  # older records do not say
+        self.seconds: dict[str, float] = {**data.get("seconds", {}), **dict.fromkeys(self.over, float("inf"))}
         self.files = set(git("ls-tree", "-r", "--name-only", self.commit).splitlines())
 
     def built(self, path: str, graph: Graph) -> bool:
@@ -357,122 +386,114 @@ def records() -> Path:
 
 
 def nearest_record(head: str = "HEAD") -> Record | None:
-    """The record of the nearest commit that `head` contains."""
+    """The record whose commit differs from `head` in the fewest files. `head` need not contain it: every difference
+    counts as a change (selection_for), so a record also holds after a rebase, as long as git still has its commit."""
     best = None
     for file in records().glob("record-*.json"):
         commit = file.stem.removeprefix("record-")
-        if subprocess.run(["git", "merge-base", "--is-ancestor", commit, head], cwd=ROOT).returncode == 0:
-            distance = int(git("rev-list", "--count", f"{commit}..{head}").strip() or 0)
+        if subprocess.run(["git", "cat-file", "-e", commit + "^{commit}"], cwd=ROOT, capture_output=True).returncode == 0:
+            distance = len(changed(commit, head))
             if best is None or distance < best[0]:
                 best = (distance, file)
     return Record(json.loads(best[1].read_text(encoding="utf-8"))) if best else None
 
 
 def sources_of(objects: set[str], build: Path, graph: Graph) -> dict[str, set[str]]:
-    """Object of a map ('freelancer_engine:battle.obj', 'test_x.obj') -> the sources of that name. Objects of foreign
-    libraries (the runtime, fetched dependencies) have none. Two sources of one name both count."""
+    """Object of a program's map ('freelancer_engine:battle.obj', 'test_x.obj') -> the sources of that name. Objects of
+    foreign libraries (the runtime, fetched dependencies) have none. Of several sources with one name only those count
+    that lie in the top folder most objects of the same library (or of the program itself) come from: main.obj of the
+    tests is tests/main.cpp, not app/main.cpp. All count if none lies there. Call it with the objects of one program."""
     own = {p.stem for p in build.rglob("*.lib") if "_deps" not in p.parts}
     by_stem: dict[str, set[str]] = {}
     for source in graph.files:
         if not source.endswith(".h"):
             by_stem.setdefault(source.rpartition("/")[2].rpartition(".")[0].lower(), set()).add(source)
     found = {}
+    folders: dict[str, Counter] = {}  # library -> how many of its objects come from which top folder
     for obj in objects:
         library, _, name = obj.rpartition(":")
         if library and library not in own:
             continue
         stem = name.lower().removesuffix(".obj").removesuffix(".cpp").removesuffix(".mm")
         found[obj] = by_stem.get(stem, set())
+        if len(found[obj]) == 1:
+            folders.setdefault(library, Counter())[min(found[obj]).partition("/")[0]] += 1
+    for obj, candidates in found.items():
+        count = folders.get(obj.rpartition(":")[0])
+        if len(candidates) > 1 and count:
+            home = {folder for folder, n in count.items() if n == max(count.values())}
+            found[obj] = {s for s in candidates if s.partition("/")[0] in home} or candidates
     return found
 
 
-def make_record(game: str, log: Path) -> bool:
-    """Runs every case under the debugger and stores what each ran. Also a full run: False if a case failed."""
+def make_record(game: str, log: Path) -> tuple[bool, list[str]]:
+    """Runs every case under the debugger and stores what each ran. Also a full run: gives whether no case failed, and
+    the cases that CASE_TIMEOUT_S ended, which neither failed nor passed."""
     build_dir, program = ROOT / project.RECORD_DIR, ROOT / project.RECORD_PROGRAM
     for command in project.RECORD_BUILD:
         if subprocess.run(command, cwd=ROOT, stdin=subprocess.DEVNULL).returncode:
             print("affected: build for the record failed", file=sys.stderr)
-            return False
+            return False, []
     commit = git("rev-parse", "HEAD").strip()
     clean = not git("status", "--porcelain", "--untracked-files=no").strip()
     maps = {p.with_suffix(".exe").name.lower(): read_map(p) for p in program.parent.glob("*.map")}
     graph = Graph([texts(None)])
-    sources = sources_of({o for functions, _, data in maps.values() for o in [*functions.values(), *data]}, build_dir, graph)
-    names = subprocess.run([str(program), "--list"], cwd=ROOT, capture_output=True, encoding="utf-8").stdout.split()
-    env = {**os.environ, **setting("ENV", {})}
+    sources = {exe: sources_of({*functions.values(), *data}, build_dir, graph)
+               for exe, (functions, _, data, _) in maps.items()}
+    names = list_cases(program)
     seconds = setting("CASE_TIMEOUT_S", 3600)
-    cases, failed, times = {}, [], {}
+    cases, failed, over, times = {}, [], [], {}
+    slots = Slots(program)
 
     def one(case: str):
-        begin = time.monotonic()
-        with open(log.parent / f"case-{case}.log", "wb") as out, lend() as (copy, folder):
-            code, ran = debug([str(copy), game or str(empty_game()), f"={case}"], maps, seconds, cwd=folder, env=env,
-                              stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)
+        with slots.take() as (copy, folder), open(case_log(log, case), "wb") as out:
+            begin = time.monotonic()
+            command, env = case_command(copy, game, case)
+            code, ran = debug(command, maps, seconds, cwd=folder, env=env, stdin=subprocess.DEVNULL, stdout=out,
+                              stderr=subprocess.STDOUT)
         files = set()
         for exe, rvas in ran.items():
             functions = maps.get(exe, ({},))[0]
             for obj in {functions[rva] for rva in rvas}:
-                files |= sources.get(obj, set())
+                files |= sources.get(exe, {}).get(obj, set())
         return case, code, files, time.monotonic() - begin
 
     last = nearest_record()
-    with copies(program, "record-slots") as lend, ThreadPoolExecutor(JOBS) as pool:
-        for case, code, files, seconds_taken in pool.map(one, longest_first(names, last.seconds if last else {})):
+    with ThreadPoolExecutor(JOBS) as pool:
+        for case, code, files, seconds_taken in in_turn(pool, one, chains(names, last.seconds if last else {},
+                                                                          graph.source_of)):
             cases[case] = sorted(files)
             times[case] = round(seconds_taken, 1)
-            if code != 0:
+            if code is None:
+                over.append(case)
+                cases[case] = []  # what it would have run later is unknown
+                print(f"affected: OVER {case} (ended after {seconds} s, runs with every change)")
+            elif code != 0:
                 failed.append(case)
                 print(f"affected: FAIL {case} (exit {code})")
     with log.open("w", encoding="utf-8") as out:
         for case in names:
-            part = log.parent / f"case-{case}.log"
+            part = case_log(log, case)
             out.write(f"\n==== {case}\n" + part.read_text(encoding="utf-8", errors="replace"))
             part.unlink()
     if clean:
         records().mkdir(exist_ok=True)
-        data = {"commit": commit, "cases": cases, "failed": failed, "seconds": times,
-                "linked": sorted(set().union(*sources.values())),
-                "data": sorted({s for functions, _, objs in maps.values() for o in objs for s in sources.get(o, ())})}
+        data = {"commit": commit, "cases": cases, "failed": failed, "over": over, "seconds": times,
+                "linked": sorted({s for objects in sources.values() for found in objects.values() for s in found}),
+                "data": sorted({s for exe, (_, _, objects, _) in maps.items() for o in objects
+                                for s in sources[exe].get(o, ())})}
         (records() / f"record-{commit}.json").write_text(json.dumps(data, indent=0) + "\n", encoding="utf-8")
         for old in sorted(records().glob("record-*.json"), key=lambda p: p.stat().st_mtime)[:-KEEP]:
             old.unlink()
-    print(f"affected: recorded {len(cases)} cases, {len(failed)} failed" + ("" if clean else
-          ", not kept: the work tree has changes"))
-    return not failed
+    print(f"affected: recorded {len(cases)} cases, {len(failed)} failed, {len(over)} over the limit of {seconds} s" +
+          ("" if clean else ", not kept: the work tree has changes"))
+    return not failed, over
 
 
 def empty_game() -> Path:
     folder = ROOT / ".local/affected/no-game"
     folder.mkdir(parents=True, exist_ok=True)
     return folder
-
-
-@contextlib.contextmanager
-def copies(program: Path, name: str):
-    """Gives a function that lends one program for one case. With the project setting COPIES each of the JOBS cases at
-    once runs its own copy of `program` in a folder of its own, also its working folder: cases that write fixed names
-    beside the program would else meet. Without it every case runs `program` itself in ROOT."""
-    if not setting("COPIES", False):
-        yield lambda: contextlib.nullcontext((program, ROOT))
-        return
-    folder = ROOT / ".local/affected" / name
-    free: queue.Queue = queue.Queue()
-    for i in range(JOBS):
-        (folder / str(i)).mkdir(parents=True, exist_ok=True)
-        free.put(Path(shutil.copy2(program, folder / str(i) / program.name)))
-
-    @contextlib.contextmanager
-    def lend():
-        copy = free.get()
-        try:
-            yield copy, copy.parent
-        finally:
-            free.put(copy)
-
-    try:
-        yield lend
-    finally:
-        shutil.rmtree(folder, ignore_errors=True)
 
 
 # --- Selection ---------------------------------------------------------------------------------------------------
@@ -500,7 +521,7 @@ def by_record(path: str, graph: Graph, record: Record) -> dict[str, str]:
     else:
         users = {path: f"ran {path}"}
         if path in record.data:  # its global data is read where its header is read
-            for header in graph.owners.get(path, ()):
+            for header in sorted(graph.owners.get(path, ())):
                 users.update({s: f"ran {s}, which reads {header}, the header of data in {path}"
                               for s in record.linked if header in graph.included_by(s) and s not in users})
     chosen = {}
@@ -514,7 +535,9 @@ def by_record(path: str, graph: Graph, record: Record) -> dict[str, str]:
 def select(paths: list[str], graph: Graph | None, record: Record | None = None) -> Selection:
     s = Selection()
     silent = []
-    test_of = {case: t for t, names in (graph.cases.items() if graph else ()) for case in names}
+    test_of = graph.source_of if graph else {}
+    over = dict.fromkeys(sorted(record.over.intersection(test_of)) if record else (),
+                         "over the time limit of the record, runs with every change")
     for path in paths:
         rule = rule_for(path)
         chosen: dict[str, str] = {}
@@ -525,7 +548,7 @@ def select(paths: list[str], graph: Graph | None, record: Record | None = None) 
             known = record is not None and (path in record.linked or path.endswith(".h") and any(
                 path in graph.included_by(f) for f in record.linked))
             if known:
-                chosen = by_record(path, graph, record)
+                chosen = {**by_record(path, graph, record), **over}
             for test_source, reached in graph.reach.items():  # cases the record does not know, or all without one
                 if path in reached:
                     for case in graph.cases[test_source]:
@@ -552,6 +575,8 @@ def select(paths: list[str], graph: Graph | None, record: Record | None = None) 
             continue
         if not chosen:
             silent.append(path)
+        elif over:
+            chosen = {**over, **chosen}
         for case, why in chosen.items():
             s.cases.setdefault(case, why)
         s.lines.append(f"{path}: {len(chosen)} cases")
@@ -626,28 +651,118 @@ def remembered(key: str, write: bool = False, file: str = "green.txt") -> bool:
     return key in known
 
 
-def run_program(args: list[str], seconds: float, program: Path | None = None, cwd: Path = ROOT
-                ) -> tuple[int | None, str]:
-    """Runs the test program (or a copy of it) and gives exit code and output; at the time limit it ends with everything
-    it started and the exit code is None."""
-    env = {**os.environ, **setting("ENV", {})}
-    process = subprocess.Popen([str(program or ROOT / setting("PROGRAM")), *args], cwd=cwd, stdin=subprocess.DEVNULL,
-                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env,
+def list_cases(program: Path) -> list[str]:
+    """Every case once: a name that two test sources share runs both of them in one process."""
+    names = setting("LIST", lambda p: subprocess.run([str(p), "--list"], cwd=ROOT, capture_output=True,
+                                                     encoding="utf-8").stdout.split())(program)
+    return list(dict.fromkeys([*names, *sorted(other_cases())]))
+
+
+def case_command(program: Path, game: str, case: str) -> tuple[list[str], dict[str, str]]:
+    """Command and whole environment of one case ("": every case that needs no game data). `game` is the folder of the
+    game data, "" without. COMMAND of the project (the same arguments -> command, variables) says it for a program with
+    other arguments. A variable that it or ENV sets to None is taken away."""
+    call = setting("COMMAND", lambda p, g, c: ([str(p), g or str(empty_game()), *([f"={c}"] if c else [])], {}))
+    command, variables = call(program, game, case)
+    env = {**os.environ, **setting("ENV", {}), **variables}
+    return command, {name: value for name, value in env.items() if value is not None}
+
+
+def case_log(log: Path, case: str) -> Path:
+    """The log of one case beside `log`; the name of a case may hold characters that a file name cannot."""
+    readable = re.sub(r"[^A-Za-z0-9_.-]", "_", case)[:60]
+    return log.parent / f"case-{readable}-{hashlib.sha1(case.encode()).hexdigest()[:8]}.log"
+
+
+class Slots:
+    """Where the JOBS cases at once start the test program: all where it lies, in ROOT. Cases that write files of fixed
+    names beside the program would meet there: with SLOT_FILES of the project (patterns of the files beside the program
+    that its cases need, () for none) each runs in a folder of its own with links to the program and those files, which
+    is also its working folder and holds nothing of the case before."""
+
+    def __init__(self, program: Path):
+        self.free: queue.SimpleQueue = queue.SimpleQueue()
+        patterns = setting("SLOT_FILES")
+        if patterns is None:
+            for _ in range(JOBS):
+                self.free.put((program, ROOT))
+            return
+        files = {program, *(f for pattern in patterns for f in program.parent.glob(pattern) if f.is_file())}
+        self.keep = {f.name for f in files}
+        for number in range(JOBS):
+            folder = ROOT / f".local/affected/slot-{number}"
+            folder.mkdir(parents=True, exist_ok=True)
+            for file in files:
+                link(file, folder / file.name)
+            self.free.put((folder / program.name, folder))
+
+    @contextlib.contextmanager
+    def take(self):
+        program, folder = self.free.get()
+        try:
+            for entry in folder.iterdir() if folder != ROOT else ():
+                if entry.is_dir():
+                    shutil.rmtree(entry, ignore_errors=True)
+                elif entry.name not in self.keep:
+                    with contextlib.suppress(OSError):  # still open in a program that a case left running
+                        entry.unlink()
+            yield program, folder
+        finally:
+            self.free.put((program, folder))
+
+
+def link(source: Path, target: Path) -> None:
+    """A hard link, else a copy; a new one when the build has written a new file."""
+    if target.exists():
+        if os.path.samefile(source, target):
+            return
+        target.unlink()
+    try:
+        os.link(source, target)
+    except OSError:
+        shutil.copy2(source, target)
+
+
+def run_seconds() -> float:
+    """The time limit of a case in a run: a project can end a long case much earlier in --record."""
+    return setting("RUN_TIMEOUT_S", setting("CASE_TIMEOUT_S", 3600))
+
+
+def run_program(command: list[str], seconds: float, env: dict[str, str], folder: Path) -> tuple[int | None, str]:
+    """Runs a command in `folder` and gives exit code and output; at the time limit it ends with everything it started
+    and the exit code is None."""
+    process = subprocess.Popen(command, cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, env=env,
                                creationflags=0x4000 if sys.platform == "win32" else 0)  # below normal priority
+    code = None
     try:
         output = process.communicate(timeout=seconds)[0]
-        return process.returncode, output.decode("utf-8", "replace")
+        code = process.returncode
     except subprocess.TimeoutExpired:
         if sys.platform == "win32":
             subprocess.run(["taskkill", "/t", "/f", "/pid", str(process.pid)], capture_output=True)
         else:
             process.kill()
-        return None, process.communicate()[0].decode("utf-8", "replace")
+        output = process.communicate()[0]
+    return code, output.decode("utf-8", "replace").replace("\r\n", "\n")  # the C runtime of Windows writes CRLF
 
 
-def longest_first(cases: list[str], seconds: dict[str, float]) -> list[str]:
-    """The slowest case starts first, else it would start late and alone decide the end. Unknown ones before it."""
-    return sorted(cases, key=lambda c: -seconds.get(c, 1e9))
+def chains(cases: list[str], seconds: dict[str, float], source_of: dict[str, str]) -> list[list[str]]:
+    """Lists of cases, each list for one process after another, JOBS lists at once. Every case is a list of its own; the
+    cases that one pattern of SERIAL finds (in their name or the path of their test source) share a file of a fixed name
+    and form one. The slowest list starts first, else it would start late and alone decide the end, and a case without a
+    time before it."""
+    lists: dict[str, list[str]] = {}
+    for case in sorted(cases, key=lambda c: -seconds.get(c, 1e9)):
+        shared = (p for p in setting("SERIAL", ()) if re.search(p, case) or re.search(p, source_of.get(case, "")))
+        lists.setdefault(next(shared, case), []).append(case)
+    return sorted(lists.values(), key=lambda chain: -sum(seconds.get(c, 1e9) for c in chain))
+
+
+def in_turn(pool: ThreadPoolExecutor, one, lists: list[list[str]]):
+    """The results of one(case) for every case of `lists`."""
+    for results in pool.map(lambda chain: [one(case) for case in chain], lists):
+        yield from results
 
 
 def within(cases: list[str], seconds: dict[str, float], budget: float) -> tuple[list[str], list[str]]:
@@ -664,57 +779,94 @@ def within(cases: list[str], seconds: dict[str, float], budget: float) -> tuple[
 
 def run(cases: list[str] | None, log: Path, budget: float = 0) -> tuple[bool, list[str]]:
     """Builds, runs every case without game data in one process (seconds), then the chosen cases with game data (None:
-    all), each in a process of its own, JOBS at once. A failed case runs once more alone, to say flaky or real.
-    Gives whether all were green and the chosen cases that did not run, over the budget or without game data."""
+    all) and the chosen ones of other programs, each in a process of its own, JOBS at once. A failed case runs once more
+    alone, to say flaky or real. Gives whether all were green and the chosen cases that did not run, over the budget or
+    without game data."""
     begin = time.monotonic()
     for command in setting("BUILD"):
         if subprocess.run(command, cwd=ROOT, stdin=subprocess.DEVNULL).returncode:
             print("affected: build failed", file=sys.stderr)
             return False, []
     built = time.monotonic()
-    seconds = setting("CASE_TIMEOUT_S", 3600)
-    code, output = run_program([str(empty_game())], seconds)
+    if setting("RUN_CASES"):
+        return run_cases(cases, log, budget, built - begin)
+    program, seconds = ROOT / setting("PROGRAM"), run_seconds()
+    command, env = case_command(program, "", "")
+    code, output = run_program(command, seconds, env, ROOT)
     log.write_text(output, encoding="utf-8")
-    need_data = re.findall(r"^== (\w+) \(", output, re.M)  # the cases it skipped without game data
-    red = {m[1] for m in re.finditer(r"^== (\w+)\n(?:(?!== ).*\n)*?FAIL", output, re.M)}
+    skipped = re.findall(setting("SKIPPED", r"^== (\w+) \("), output, re.M)  # the cases it skipped without game data
+    red = set(re.findall(setting("FAILED", r"^== (\w+)\n(?:(?!== ).*\n)*?FAIL"), output, re.M))
     if code != 0 and not red:
         red = {"(the run without game data, exit %s)" % code}
-    game = game_folder()
-    chosen = [c for c in need_data if cases is None or c in cases]
+    others = other_cases()
+    need_data = {*skipped, *(case for case, (_, data) in others.items() if data)}
+    single = list(dict.fromkeys([*skipped, *others]))
+    chosen = [c for c in single if cases is None or c in cases]
     left: list[str] = []
+    game = game_folder()
+    if not game and need_data.intersection(chosen):
+        left = [c for c in chosen if c in need_data]
+        chosen = [c for c in chosen if c not in need_data]
+        print(f"affected: no game data in {project.GAME}: {len(left)} chosen cases with game data did not run")
     record = nearest_record()
     seconds_of = record.seconds if record else {}
-    if chosen and not game:
-        print(f"affected: no game data in {project.GAME}: {len(chosen)} chosen cases with game data did not run")
-        chosen, left = [], chosen
-    elif budget:
-        chosen, left = within(chosen, seconds_of, budget)
-    if chosen and left:
+    if budget:
+        chosen, over = within(chosen, seconds_of, budget)
+        left += over
+    note_left(left, log, budget if game else 0)
+    slots = Slots(program)
+
+    def one(case: str) -> tuple[str, int | None, str]:
+        with slots.take() as (copy, folder):
+            command, env = case_command(copy, game if case in need_data else "", case)
+            return (case, *run_program(command, seconds, env, folder))
+
+    source_of = Graph([texts(None)]).source_of if setting("SERIAL") else {}
+    with ThreadPoolExecutor(JOBS) as pool:
+        for case, code, text in in_turn(pool, one, chains(chosen, seconds_of, source_of)):
+            with log.open("a", encoding="utf-8") as out:
+                out.write(f"\n==== {case}: exit {code}\n{text}")
+            if code != 0:
+                print("\n".join(line for line in text.splitlines() if line.startswith("FAIL"))[-2000:])
+                red.add(case)
+    for case in sorted(red):
+        again = case.startswith("(the run") or one(case)[1] != 0
+        print(f"affected: FAIL {case}" + ("" if again else ", passed when repeated: flaky, still red"))
+    print(f"affected: {len(chosen)} of {len(single)} cases with game data and all without, "
+          f"build {built - begin:.0f} s, tests {time.monotonic() - built:.0f} s")
+    return not red, left
+
+
+def run_cases(cases: list[str] | None, log: Path, budget: float, build_seconds: float) -> tuple[bool, list[str]]:
+    """Runs the chosen cases with the command that RUN_CASES of the project gives for them (None: all), for example
+    ctest, which starts a process per case and keeps apart those that share folders or ports. Its exit code decides, its
+    output names the failed cases."""
+    begin = time.monotonic()
+    record = nearest_record()
+    listed = list_cases(ROOT / setting("PROGRAM"))
+    chosen = [c for c in listed if cases is None or c in cases]
+    chosen, left = within(chosen, record.seconds if record else {}, budget) if budget else (chosen, [])
+    command = setting("RUN_CASES")(None if cases is None and not left else chosen)
+    _, env = case_command(ROOT / setting("PROGRAM"), "", "")
+    code, output = run_program(command, run_seconds(), env, ROOT) if chosen else (0, "")
+    log.write_text(output, encoding="utf-8")
+    note_left(left, log, budget)
+    if code != 0:
+        print("\n".join(line for line in output.splitlines() if "FAIL" in line or "***" in line)[-3000:])
+        print(f"affected: FAIL, {command[0]} exit {code}")
+    print(f"affected: {len(chosen)} of {len(listed)} cases, build {build_seconds:.0f} s, "
+          f"tests {time.monotonic() - begin:.0f} s")
+    return code == 0, left
+
+
+def note_left(left: list[str], log: Path, budget: float) -> None:
+    """Names the chosen cases that do not run in the log, and says so if it is the budget."""
+    if left and budget:
         print(f"affected: {len(left)} chosen cases do not fit into {budget:.0f} s and did not run, names in the log "
               "(--run runs them)")
     if left:
         with log.open("a", encoding="utf-8") as out:
             out.write("\n==== chosen, but not run\n" + "\n".join(left) + "\n")
-
-    def one(case: str) -> tuple[str, int | None, str]:
-        with lend() as (copy, folder):
-            return (case, *run_program([game if case in need_data else str(empty_game()), f"={case}"], seconds, copy,
-                                       folder))
-
-    with copies(ROOT / setting("PROGRAM"), "slots") as lend:
-        with ThreadPoolExecutor(JOBS) as pool:
-            for case, code, text in pool.map(one, longest_first(chosen, seconds_of)):
-                with log.open("a", encoding="utf-8") as out:
-                    out.write(f"\n==== {case}: exit {code}\n{text}")
-                if code != 0:
-                    print("\n".join(line for line in text.splitlines() if line.startswith("FAIL"))[-2000:])
-                    red.add(case)
-        for case in sorted(red):
-            again = case.startswith("(") or one(case)[1] != 0
-            print(f"affected: FAIL {case}" + ("" if again else ", passed when repeated: flaky, still red"))
-    print(f"affected: {len(chosen)} of {len(need_data)} cases with game data and all without, "
-          f"build {built - begin:.0f} s, tests {time.monotonic() - built:.0f} s")
-    return not red, left
 
 
 # --- Command -----------------------------------------------------------------------------------------------------
@@ -775,10 +927,10 @@ def main(argv: list[str] | None = None) -> int:
     if o.full or o.record:
         if o.record and sys.platform != "win32":
             sys.exit("affected: the record needs Windows (linker map and debugger)")
-        ok, left = (make_record(game_folder(), log), []) if o.record else run(None, log)
+        ok, left = make_record(game_folder(), log) if o.record else run(None, log)
         if ok and clean and not left:
             remembered(full_key, write=True, file="full.txt")
-        print(f"affected: full run {'green' if ok else 'red'}, log {log}")
+        print(f"affected: {'record' if o.record else 'full run'} {'green' if ok else 'red'}, log {log}")
         return 0 if ok else 1
     head = None
     budget = o.budget or (setting("PUSH_SECONDS", PUSH_SECONDS) if o.pre_push else 0)
