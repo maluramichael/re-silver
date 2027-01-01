@@ -335,6 +335,13 @@ void load_enemies(const GameData& data, GameDatabase& db);
 void load_script_refs(const GameData& data, GameDatabase& db);
 void load_hero_table(const GameData& data, GameDatabase& db);
 
+const GameDatabase& shared_game_database(const GameData& data) {
+    static std::map<std::string, std::unique_ptr<GameDatabase>> cache;
+    std::unique_ptr<GameDatabase>& db = cache[data.root()];
+    if (!db) db.reset(new GameDatabase(load_game_database(data)));
+    return *db;
+}
+
 GameDatabase load_game_database(const GameData& data) {
     GameDatabase db;
     load_anim_tables(data, db);

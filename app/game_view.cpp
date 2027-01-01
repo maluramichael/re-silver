@@ -308,7 +308,7 @@ constexpr int64_t kGameOverDelayTicks = 40;  // Todesanimation des letzten Helde
 struct GameView::Impl {
     Impl(const GameData& d, SoundOutput* sound)
         : data(d),
-          db(load_game_database(d)),
+          db(shared_game_database(d)),
           items(db, load_items_data(d)),
           audio(sound ? new GameAudio(*sound, d) : nullptr),
           coop(audio.get()),
@@ -368,7 +368,7 @@ struct GameView::Impl {
     }
 
     const GameData& data;
-    const GameDatabase db;
+    const GameDatabase& db;
     ItemSystem items;
     std::unique_ptr<GameAudio> audio;
     CoopLink coop;  // vor der Session: sie spielt ihre Töne hinein

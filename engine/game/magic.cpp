@@ -88,13 +88,6 @@ const OrbVisual& visual(int orb) {
     return v[std::max(0, std::min(kOrbCount - 1, orb))];
 }
 
-const GameDatabase& database(const GameData& data) {
-    static std::map<std::string, std::unique_ptr<GameDatabase>> cache;
-    std::unique_ptr<GameDatabase>& p = cache[data.root()];
-    if (!p) p.reset(new GameDatabase(load_game_database(data)));
-    return *p;
-}
-
 float dist(const Vec3& a, const Vec3& b) {
     const Vec3 d = a - b;
     return std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
@@ -116,7 +109,7 @@ MagicSystem::MagicSystem(GameSession& s) : s_(s) {}
 MagicSystem::~MagicSystem() = default;
 
 const GameDatabase& MagicSystem::db() const {
-    return database(s_.data());
+    return shared_game_database(s_.data());
 }
 
 const SpellInfo* MagicSystem::spell(int orb) const {

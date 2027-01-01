@@ -251,19 +251,11 @@ AnimationSet CharacterLibrary::resolve(const std::string& id) {
 const GameDatabase* CharacterLibrary::database() {
     if (db_tried_) return db_;
     db_tried_ = true;
-    // Ein Laden je Spielverzeichnis und Prozess: die Datenbank ist unveränderlich, Sessions teilen sie.
-    static std::map<std::string, std::unique_ptr<GameDatabase>> cache;
-    auto it = cache.find(data_.root());
-    if (it == cache.end()) {
-        std::unique_ptr<GameDatabase> db;
-        try {
-            db.reset(new GameDatabase(load_game_database(data_)));
-        } catch (const std::exception& e) {
-            log_line("Spieldaten (engine/gamedata): %s, Rückfall auf die Heuristik", e.what());
-        }
-        it = cache.emplace(data_.root(), std::move(db)).first;
+    try {
+        db_ = &shared_game_database(data_);
+    } catch (const std::exception& e) {
+        log_line("Spieldaten (engine/gamedata): %s, Rückfall auf die Heuristik", e.what());
     }
-    db_ = it->second.get();
     return db_;
 }
 
