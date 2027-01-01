@@ -14,14 +14,16 @@
 # 3. Hat sich dadurch etwas geändert, hält der Hook den Push an: committen und erneut pushen.
 # 4. tools/shots.py --check: Galerie im README passt zu docs/images/shots.txt, alle Bilder da. Die Bilder selbst
 #    erzeugt tools/shots.py (braucht Spieldaten), das gehört zum Ende jeder Welle, die etwas Sichtbares ändert.
-# 5. tools/check.py: Format und Lint der geänderten Dateien (Abschnitt 26). A game without it still has tools/check.ps1,
+# 5. The tests of the check scripts themselves (tools/test_tools.py, tools/test_check.py, each only if it exists), then
+#    tools/check.py: Format und Lint der geänderten Dateien (Abschnitt 26). A game without it still has tools/check.ps1,
 #    which then takes its place.
 # 6. tools/sauber.py --gate: keine Datei schlechter als .sauber-basis.json, neue Dateien sauber (Abschnitt 35,
 #    code/08-pruefungen.md). clang-tidy nur über die geänderten .cpp.
 #    RE_CHECK_SKIP=1 git push überspringt 5 und 6, nur wenn der Rechner gerade nicht bauen darf; die CI prüft 5
 #    trotzdem, 6 nicht (sauber.py läuft nur hier, Entscheidung vom 08.12.2026).
-# On Windows check.py runs only format and the lint of the changed files here. The builds and the tests with
-# AddressSanitizer run on GitHub after the push (build.yml: check.py --full), a release is built only after them.
+# On Windows check.py runs only format, the lint of the changed files and, where the game has compile_release() in
+# tools/build.py, the release build (step xp) here. The builds and the tests with AddressSanitizer run on GitHub after the
+# push (build.yml: check.py --full), a release is built only after them.
 # The whole check by hand: uv run --no-project python -I tools/check.py
 rules="$(cd "$(dirname "$0")" && pwd)/re-history"
 if [ ! -f "$rules" ]; then echo "pre-push: $rules fehlt (aus re-playbook/templates/.githooks/ kopieren)" >&2; exit 1; fi
@@ -52,7 +54,8 @@ if [ -f tools/progress.py ] && grep -q -- '--record' tools/progress.py; then
   files="README.md docs/progress.md docs/progress.svg docs/progress-dark.svg progress/results.json progress/verlauf.csv"
   # Inhalt vergleichen, nicht den Status: mit core.autocrlf=true meldet status frisch geschriebene LF-Dateien als
   # geändert, auch wenn der Inhalt gleich ist.
-  if ! git diff --quiet -- $files; then
+  # A file that was never committed (the first dark chart) shows only as untracked.
+  if ! git diff --quiet -- $files || [ -n "$(git ls-files --others --exclude-standard -- $files)" ]; then
     echo "pre-push: Fortschritt veraltet. tools/progress.py ist gelaufen, bitte committen und erneut pushen:" >&2
     git status --short -- $files >&2
     exit 1
@@ -66,15 +69,36 @@ fi
 if { [ -f tools/check.py ] || [ -f tools/check.ps1 ]; } && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
   # Git startet den Hook je Push-Adresse neu (origin mit zwei Push-Adressen): ein sauberer, schon geprüfter Baum läuft
   # nicht zweimal (re-sacredgold f95bd69). Mit uncommitteten Änderungen wird immer geprüft und nichts gemerkt.
+  # The state is what the checks look at: the tree, this hook and the installed Visual Studio. Beside it stands the commit
+  # the changed files were counted from: a later one means fewer files (the first address moves origin/master). A refused
+  # state is remembered for ten seconds, enough for the other address of the same push and never in the way of a second try.
   tree=""
+  base=$(git merge-base HEAD origin/master 2>/dev/null)
   # Inhalt vergleichen, nicht den Status (siehe oben: progress.py hat eben Dateien neu geschrieben).
-  git diff --quiet HEAD && [ -z "$(git ls-files --others --exclude-standard)" ] && tree=$(git rev-parse 'HEAD^{tree}')
-  if [ -n "$tree" ] && [ "$(cat .local/check-passed.txt 2>/dev/null)" = "$tree" ]; then
+  git diff --quiet HEAD && [ -z "$(git ls-files --others --exclude-standard)" ] && tree=$({
+    git rev-parse 'HEAD^{tree}'
+    cat "$0" "$rules" "${ALLUSERSPROFILE:-}"/Microsoft/VisualStudio/Packages/_Instances/*/state.json
+  } 2>/dev/null | git hash-object --stdin)
+  if [ -n "$tree" ] && read -r passed since 2>/dev/null < .local/check-passed.txt && [ "$passed" = "$tree" ] &&
+    git merge-base --is-ancestor "$since" "$base" 2>/dev/null; then
     echo "pre-push: dieser Stand ist schon geprüft" >&2
+  elif read -r refused when 2>/dev/null < .local/check-failed.txt && [ "$refused" = "$tree" ] && [ $(($(date +%s) - when)) -lt 10 ]; then
+    echo "pre-push: refused for the other push address just now, the findings are above" >&2
+    exit 1
   else
+    if [ -n "$tree" ]; then trap 'mkdir -p .local && echo "$tree $(date +%s)" > .local/check-failed.txt' EXIT; fi
+    # Seconds, no build: without them a change of check.py breaks its tests unseen (re-nfsu NFS-6961).
+    for test in tools/test_tools.py tools/test_check.py; do
+      if [ -f $test ]; then
+        uv run --no-project python -I $test < /dev/null >&2 || { echo "pre-push: $test failed" >&2; exit 1; }
+      fi
+    done
     if [ $windows = 1 ]; then
       if [ -f tools/check.py ]; then
-        uv run --no-project python -I tools/check.py --only format,tidy < /dev/null >&2 || { echo "pre-push: tools/check.py fehlgeschlagen" >&2; exit 1; }
+        steps=format,tidy
+        # The hook comes from the main work tree: a branch whose check.py has no step xp keeps the two steps.
+        if grep -q '^STEPS = .*"xp"' tools/check.py; then steps=$steps,xp; fi
+        uv run --no-project python -I tools/check.py --only $steps < /dev/null >&2 || { echo "pre-push: tools/check.py fehlgeschlagen" >&2; exit 1; }
       else  # not ported yet
         pwsh -NoProfile -File tools/check.ps1 -Only format,tidy < /dev/null >&2 || { echo "pre-push: tools/check.ps1 fehlgeschlagen" >&2; exit 1; }
       fi
@@ -91,7 +115,13 @@ if { [ -f tools/check.py ] || [ -f tools/check.ps1 ]; } && [ "${RE_CHECK_SKIP:-0
         uv run --no-project python -I tools/sauber.py --gate $only < /dev/null >&2 || { echo "pre-push: tools/sauber.py --gate $only: fix the findings above" >&2; exit 1; }
       fi
     fi
-    if [ -n "$tree" ]; then mkdir -p .local && echo "$tree" > .local/check-passed.txt; fi
+    # The cases the pushed commits can break, the cheapest 90 s of them. Elsewhere check.sh runs them itself.
+    if [ $windows = 1 ] && [ -f tools/affected.py ]; then
+      printf '%s\n' "$refs" | uv run --no-project python -I tools/affected.py --pre-push >&2 ||
+        { echo "pre-push: tests of the change failed, log .local/affected/last.log" >&2; exit 1; }
+    fi
+    trap - EXIT
+    if [ -n "$tree" ]; then mkdir -p .local && echo "$tree $base" > .local/check-passed.txt; fi
   fi
 fi
 pass_on "$@"
