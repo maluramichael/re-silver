@@ -57,6 +57,8 @@ const std::set<std::string> without_control = {
     "-shell", "-game", "-skipintro", "-playintro", "-no-intro",
     // Co-op is opened and joined on its page in the game (docs/coop.md).
     "-coop-host", "-coop-join",
+    // Independent launchers query the engine and supply their own storage paths (docs/building.md).
+    "-version", "-check", "-mods", "-log",
     // Viewers for single files (app/main.cpp, ui_views, gamedata_view).
     "-room", "-raw", "-sprite", "-model", "-anim", "-model-yaw", "-overlay", "-sound", "-music", "-video", "-video-dir",
     "-video-start", "-loop", "-no-room", "-actor", "-nav", "-nav-path", "-nav-exit", "-scroll", "-script-trace",
