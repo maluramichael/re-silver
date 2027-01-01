@@ -422,3 +422,32 @@ SILVER_TEST_DATA(gamedata_loaded_once) {
     check(&s.magic().db() == &db, "magic uses the shared database");
     check(&shared_game_database(GameData(game_dir)) == &db, "another GameData of the same folder gets the same one");
 }
+
+// A folder whose database does not load is tried once per process, as before the shared database: every session asks
+// again, and a new attempt would cost about a second each time. So the second call throws the first error, even when
+// the folder has changed in between and a new load would fail in another way.
+SILVER_TEST(gamedata_failed_load_is_kept) {
+    const std::string dir = join_path(executable_dir(), "test_broken_database");
+    const std::string anims = join_path(dir, "silver/chars/anims");
+    const std::string table = join_path(anims, "gen_anim.sct");
+    remove_file(table);  // left over by a crashed run
+    const GameData data(dir);
+    auto error = [&data] {
+        try {
+            shared_game_database(data);
+        } catch (const std::exception& e) {
+            return std::string(e.what());
+        }
+        return std::string();
+    };
+    const std::string first = error();
+    check(!first.empty(), "a folder without gen_anim.sct does not load");
+    make_dirs(anims);
+    write_file(table, std::vector<uint8_t>(16, 0xFF));
+    const std::string second = error();
+    check(second == first, "the same error again, not a new load: " + second);
+    check(game::CharacterLibrary(data).database() == nullptr, "the characters fall back to the heuristic");
+    remove_file(table);
+    for (const std::string& folder : {anims, join_path(dir, "silver/chars"), join_path(dir, "silver"), dir})
+        remove_dir(folder);
+}

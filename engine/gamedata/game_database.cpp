@@ -336,10 +336,22 @@ void load_script_refs(const GameData& data, GameDatabase& db);
 void load_hero_table(const GameData& data, GameDatabase& db);
 
 const GameDatabase& shared_game_database(const GameData& data) {
-    static std::map<std::string, std::unique_ptr<GameDatabase>> cache;
-    std::unique_ptr<GameDatabase>& db = cache[data.root()];
-    if (!db) db = std::make_unique<GameDatabase>(load_game_database(data));
-    return *db;
+    struct Loaded {
+        std::unique_ptr<GameDatabase> db;
+        std::exception_ptr failure;
+    };
+    static std::map<std::string, Loaded> cache;
+    const auto added = cache.emplace(data.root(), Loaded());
+    Loaded& loaded = added.first->second;
+    if (added.second) {
+        try {
+            loaded.db = std::make_unique<GameDatabase>(load_game_database(data));
+        } catch (...) {
+            loaded.failure = std::current_exception();
+        }
+    }
+    if (loaded.failure) std::rethrow_exception(loaded.failure);
+    return *loaded.db;
 }
 
 GameDatabase load_game_database(const GameData& data) {

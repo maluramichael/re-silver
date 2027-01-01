@@ -254,7 +254,10 @@ const GameDatabase* CharacterLibrary::database() {
     try {
         db_ = &shared_game_database(data_);
     } catch (const std::exception& e) {
-        log_line("Spieldaten (engine/gamedata): %s, Rückfall auf die Heuristik", e.what());
+        // Every session and resolve_animations ask again; the line once per folder and process is enough.
+        static std::set<std::string> reported;
+        if (reported.insert(data_.root()).second)
+            log_line("Spieldaten (engine/gamedata): %s, Rückfall auf die Heuristik", e.what());
     }
     return db_;
 }

@@ -400,7 +400,7 @@ struct GameDatabase {
 GameDatabase load_game_database(const GameData& data);
 // The database of this game folder, loaded once per process: it never changes, so sessions, magic and the game view
 // share it. Keyed by the folder; the overlay of mods is set once before the first read (app/game_shell.cpp). Throws
-// like load_game_database, and then tries again on the next call.
+// like load_game_database; a folder that failed is not loaded again, every later call throws the same error.
 const GameDatabase& shared_game_database(const GameData& data);
 
 // Aktion zu einem Platz der allgemeinen Tabellen (vermutet, Begründung in docs/module-spieldaten.md).
