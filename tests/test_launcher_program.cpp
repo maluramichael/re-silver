@@ -2,7 +2,7 @@
 // Play without game data and starts the game with what was chosen. Always unattended: no window, no sound, and the
 // player's ini files are neither read nor written.
 #include <cstdio>
-#include <cstdlib>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -35,10 +35,9 @@ int run_launcher(std::vector<std::string> args) {
 
 // The launcher runs the game in its own folder, so a relative game folder would not be found.
 std::string absolute(const std::string& path) {
-    char* full = realpath(path.c_str(), nullptr);
-    const std::string out = full ? full : path;
-    std::free(full);
-    return out;
+    std::error_code error;
+    const auto full = std::filesystem::canonical(path, error);
+    return error ? path : full.string();
 }
 
 }  // namespace
