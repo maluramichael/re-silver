@@ -207,6 +207,20 @@ std::vector<uint32_t> play_seeds(const std::string& range) {
     return seeds;
 }
 
+// SILVER_PLAY_SHARD=<i>/<n> keeps every n-th seed from the i-th on, so that tools/run_tests.py plays the seeds in n
+// processes at once. Empty: all seeds. A shard that is malformed or keeps no seed is an error, not a green run.
+bool keep_shard(std::vector<uint32_t>& seeds, const std::string& shard) {
+    if (shard.empty()) return true;
+    char* end = nullptr;
+    const unsigned long index = std::strtoul(shard.c_str(), &end, 10);
+    const unsigned long count = *end == '/' ? std::strtoul(end + 1, &end, 10) : 0;
+    if (*end != '\0' || count == 0 || index >= count || index >= seeds.size()) return false;
+    std::vector<uint32_t> kept;
+    for (size_t i = index; i < seeds.size(); i += count) kept.push_back(seeds[i]);
+    seeds = kept;
+    return true;
+}
+
 }  // namespace
 
 // Der ganze Lauf mit den Startwerten 1 bis 10, 22, 42 und 52 des Zufalls (docs/durchspielen.md, silver.exe
@@ -215,8 +229,11 @@ std::vector<uint32_t> play_seeds(const std::string& range) {
 // (Test playthrough), dann entfällt dieser hier.
 SILVER_TEST_DATA(playthrough_seeds) {
     if (!env("SILVER_PLAY_SEED").empty()) return;
+    std::vector<uint32_t> seeds = play_seeds(env("SILVER_PLAY_SEEDS"));
+    if (!keep_shard(seeds, env("SILVER_PLAY_SHARD")))
+        return check(false, "SILVER_PLAY_SHARD=" + env("SILVER_PLAY_SHARD") + " is not <i>/<n> with a seed in it");
     const GameData data(game_dir);
-    for (const uint32_t seed : play_seeds(env("SILVER_PLAY_SEEDS"))) {
+    for (const uint32_t seed : seeds) {
         Run p(data);
         p.s.set_seed(seed);
         p.route.print = [](const std::string&) {};
