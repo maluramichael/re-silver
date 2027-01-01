@@ -57,7 +57,6 @@ Rule starter_rule() {
          {".github/workflows/build.yml", "Start-Process -FilePath cmd.exe", "vs_installer, kein Spiel"},
          {".github/workflows/build.yml", "vswhere.exe", "Visual Studio suchen"},
          {"tools/try.py", "subprocess.Popen(", "Anspielen von Hand, mit Absicht sichtbar"},
-         {"tools/build.py", "silver_test.exe", "Testprogramm, schützt sich selbst"},
          {"tools/test_tools.py", "\"git\"", "git, kein Spiel"},
          {"tools/test_tools.py", "sys.executable", "Python, hält eine Sperre"},
          {"tools/desktop_link.py", "\"powershell\"", "schreibt die Verknüpfung"},

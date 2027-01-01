@@ -12,6 +12,8 @@ uv run --no-project python -I tools/build.py --game "<path to installed Silver>"
 
 This builds `silver.exe`, the launcher, the setup and `silver_test.exe` into `.local/bin` and runs the tests against the game data. Without `--game` it takes `game_dir` from `.local/machine.json` (copy `tools/machine.example.json`). No game files are part of this repository.
 
+The tests run through `tools/run_tests.py`: one process per case, eight at a time (`--jobs`), the longest first, and `playthrough_seeds` split over seven processes. It writes the same `.local/bin/test-results.json` as a run of `silver_test.exe` without a filter. After a small change, build with `--no-test` and run only the cases it touches: `uv run --no-project python -I tools/run_tests.py items_` (all cases whose name contains `items_`) or `=items_inventory_columns` (exactly that case).
+
 ```
 uv run --no-project python -I tools/slice.py --game "<path to installed Silver>"
 ```

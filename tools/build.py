@@ -1,6 +1,8 @@
 """Builds silver.exe, launcher, setup and silver_test.exe (Release, Win32, v141_xp) to .local/bin and runs the tests.
 
-    uv run --no-project python -I tools/build.py [--no-test] [--version x.y.z] [--game <folder>]
+    uv run --no-project python -I tools/build.py [--no-test] [--version x.y.z] [--game <folder>] [--jobs n]
+
+The tests run in several processes at once (tools/run_tests.py, --jobs, default 8), the results are those of a full run.
 
 --version sets the number in the setup (release, docs/installer.md), without it the last one stays. Where re-silver is
 installed by its setup, a tested build of master replaces re-silver.exe and the setup there.
@@ -11,15 +13,14 @@ macOS: sh tools/build-mac.sh.
 from __future__ import annotations
 
 import argparse
-import os
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_names
 import machine
+import run_tests
 from machine import REPO, git, run
 
 BUILT = ("app/Release/silver.exe", "tests/Release/silver_test.exe", "setup/Release/re-silver-setup.exe",
@@ -60,6 +61,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--no-test", action="store_true")
     p.add_argument("--version", help="for the setup; without it the last one stays")
     p.add_argument("--game", metavar="FOLDER")
+    p.add_argument("--jobs", type=int, default=run_tests.JOBS, help="test processes at once")
     o = p.parse_args(argv)
     if not machine.WINDOWS:
         sys.exit("tools/build.py builds the Windows programs with Visual Studio; on macOS: sh tools/build-mac.sh -t")
@@ -81,10 +83,8 @@ def main(argv: list[str] | None = None) -> None:
     print(f"built to {bin_}: {', '.join(Path(exe).name for exe in BUILT)}")
     if o.no_test:
         return
-    game = o.game or machine.config()["game_dir"]
-    # Test windows minimised, without focus and sound (platform/window.h).
-    env = {**os.environ, "SILVER_BACKGROUND": "1"}
-    if subprocess.run([str(bin_ / "silver_test.exe"), game], env=env).returncode:
+    # Test windows minimised, without focus and sound (platform/window.h): run_tests sets SILVER_BACKGROUND.
+    if run_tests.main([*(["--game", o.game] if o.game else []), "--jobs", str(o.jobs)]):
         sys.exit("silver_test failed")
     install(bin_, installed_folder())
 
