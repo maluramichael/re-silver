@@ -1,12 +1,12 @@
 # For coding agents
 
-re-silver is an engine of its own in C++ for Silver (1999). It runs down to Windows XP, reads the data files of the player's own copy and rebuilds the game: no code from the original executable, no hooks, no original DLLs. The long goal is an open Silver engine, as KeeperFX is for Dungeon Keeper. People read [CONTRIBUTING.md](CONTRIBUTING.md); this file is the short version for you, plus what you would otherwise search for.
+re-silver is an engine of its own in C++ for Silver (1999). It runs down to Windows XP, reads the data files of the player's own copy and recreates the game mechanics: no code from the original executable, no hooks, no original DLLs. The long goal is an open Silver engine, as KeeperFX is for Dungeon Keeper. People read [CONTRIBUTING.md](CONTRIBUTING.md); this file is the short version for you, plus what you would otherwise search for.
 
 ## Hard limits
 
 - Everything checked in is public, also the whole history. Never credentials, tokens, machine names, local paths or internal addresses. What is not public goes below `.local/` (gitignored), machine settings into `.local/machine.json` (template `tools/machine.example.json`).
 - Never add game files, original programs, DLLs, memory dumps, Ghidra project folders or decompiler output, also not renamed or translated line by line. Your user may decompile their own copy and you may read the result to understand the behaviour. Then write new code in the structure of this engine and name program and address as the source, for example `silver.exe 0x45E400`. Check `git status` before every commit; `tools/check_files.py` checks the types.
-- Other people's code is for reading only, copy nothing (silvie is GPL-3.0, silver-sct has no license). Rebuild format knowledge cleanly and name its origin in the code comment or in `docs/`. Run nothing from a clone of someone else's repository (silver-sct contains executables).
+- Other people's code is for reading only, copy nothing (silvie is GPL-3.0, silver-sct has no license). Write format knowledge down cleanly in our own code and name its origin in the code comment or in `docs/`. Run nothing from a clone of someone else's repository (silver-sct contains executables).
 - Never download the game or ask for a download. Game data is read only and is not copied; its folder is `game_dir` in `.local/machine.json`.
 - Keep proven and guessed apart: proven means checked against real files and written into a test. Say what is a guess, in the comment and in the docs.
 - Never start `silver.exe`, the launcher or the setup directly, not even to try something in a terminal: always through `tools/hidden.py`. New windows, messages and dialogs only through `engine/platform/quiet.h` (test `quiet_windows_and_starts`).
@@ -48,7 +48,7 @@ To play a build by hand: `tools/try.py`.
 
 ## Code quality
 
-Write simple, direct code that reads from top to bottom, and leave every place you work in a little cleaner than you found it. Read these two before larger work, they hold for all our game rebuilds: [50 C++ mistakes and how to avoid them](https://github.com/maluramichael/anvil/blob/master/docs/cpp-rules.md) and [clean code](https://github.com/maluramichael/anvil/blob/master/docs/clean-code.md) (structure, managers, ECS, call chains, comments). What this file says about this project goes first.
+Write simple, direct code that reads from top to bottom, and leave every place you work in a little cleaner than you found it. Read these two before larger work, they hold for all our game engines: [50 C++ mistakes and how to avoid them](https://github.com/maluramichael/anvil/blob/master/docs/cpp-rules.md) and [clean code](https://github.com/maluramichael/anvil/blob/master/docs/clean-code.md) (structure, managers, ECS, call chains, comments). What this file says about this project goes first.
 
 - Search before you write: use or extend the helper that exists. The same logic or value in two places becomes one, when both change for the same reason.
 - Do not let huge files and functions grow. Put new code into a file of its own and move out the part you work on, by topic.
