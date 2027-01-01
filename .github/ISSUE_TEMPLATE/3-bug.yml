@@ -11,6 +11,7 @@ body:
       description: And what you did just before.
     validations:
       required: true
+  # game:start
   - type: input
     id: level
     attributes:
@@ -18,6 +19,7 @@ body:
       placeholder: Haven, haven/h_camptp, at the fire
     validations:
       required: false
+  # game:end
   - type: textarea
     id: log
     attributes:
@@ -30,6 +32,7 @@ body:
     attributes:
       label: Screenshots or clip
       description: Drag them in here. Best are two of the same spot, the original and ours.
+  # game:start
   - type: dropdown
     id: language
     attributes:
@@ -37,6 +40,7 @@ body:
       options: [German, English, Russian, Other]
     validations:
       required: true
+  # game:end
   - type: input
     id: version
     attributes:
@@ -44,6 +48,7 @@ body:
       description: Bottom left in the launcher.
     validations:
       required: true
+  # game:start
   - type: dropdown
     id: game
     attributes:
@@ -56,3 +61,4 @@ body:
     attributes:
       label: System and controls
       placeholder: Windows 11, classic controls
+  # game:end

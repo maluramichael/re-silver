@@ -4,13 +4,20 @@ re-silver is an unofficial fan-made engine for Silver (1999), written from scrat
 
 ## Hard limits
 
+- Never add game files, original programs or decompiler output, also not renamed or translated line by line. Your user may decompile their own copy and you may read the result to understand the behaviour. Then write down in words what it does, and write new code from that, in the structure of this engine. Name program and address as the source, for example `silver.exe 0x45E400`.
+- Never download the game or ask for a download. Without game data, work with the tests that need none.
+- Do not invent how the original behaves. Look in `docs/`, measure, or ask your user. Mark what is a guess as a guess, in the code comment and in the pull request.
+- Do not claim a test, a level or a screenshot you did not run. Say what is untested.
+- Do not open issues or pull requests without your user having read them.
+
+## More limits of this project
+
 - Everything checked in is public, also the whole history. Never credentials, tokens, machine names, local paths or internal addresses. What is not public goes below `.local/` (gitignored), machine settings into `.local/machine.json` (template `tools/machine.example.json`).
-- Never add game files, original programs, DLLs, memory dumps, Ghidra project folders or decompiler output, also not renamed or translated line by line. Your user may decompile their own copy and you may read the result to understand the behaviour. Then write new code in the structure of this engine and name program and address as the source, for example `silver.exe 0x45E400`. Check `git status` before every commit; `tools/check_files.py` checks the types.
+- Game files also means DLLs, memory dumps and Ghidra project folders. Check `git status` before every commit; `tools/check_files.py` checks the types.
 - Other people's code is for reading only, copy nothing (silvie is GPL-3.0, silver-sct has no license). Write format knowledge down cleanly in our own code and name its origin in the code comment or in `docs/`. Run nothing from a clone of someone else's repository (silver-sct contains executables).
-- Never download the game or ask for a download. Game data is read only and is not copied; its folder is `game_dir` in `.local/machine.json`.
-- Keep proven and guessed apart: proven means checked against real files and written into a test. Say what is a guess, in the comment and in the docs.
+- Game data is read only and is not copied; its folder is `game_dir` in `.local/machine.json`.
+- Keep proven and guessed apart: proven means checked against real files and written into a test.
 - Never start `silver.exe`, the launcher or the setup directly, not even to try something in a terminal: always through `tools/hidden.py`. New windows, messages and dialogs only through `engine/platform/quiet.h` (test `quiet_windows_and_starts`).
-- Do not claim a test or a screenshot you did not run. Do not open issues or pull requests your user has not read.
 
 ## Build and test
 
@@ -58,11 +65,12 @@ Write simple, direct code that reads from top to bottom, and leave every place y
 - A variable earns its line when it names something new, is used more than once or is expensive. No leftovers in the diff.
 - A comment says only what the code cannot: a trap, a reason, the source of a fact, an oddity of the original. Never what the next line does. Comments get old, so read the code itself, and change or delete the comment together with the code.
 - A clean-up changes no behaviour and gets its own commit. Anything larger or elsewhere: tell your user and suggest a pull request of its own.
-- Changed a lot? Run the tests of the modules you changed and of those that use them, and compare with the state before. A test that passed before and fails now is yours to fix, not to adapt or skip. Try `uv run --no-project python -I tools/sauber.py` too, it lists long files, duplicates and wrong layers. It is a hint: old findings elsewhere can stay.
+- Changed a lot? Run the tests of the modules you changed and of those that use them, and compare with the state before. A test that passed before and fails now is yours to fix, not to adapt or skip.
 - Everything others see is in English: code, names, comments, commits, branches, issues, pull requests, reviews, messages to other developers and their agents. What you talk about with your own user is up to you.
 
 ## Conventions the compiler does not tell you
 
+- Try `uv run --no-project python -I tools/sauber.py` after larger work: it lists long files, duplicates and wrong layers. It is a hint, old findings elsewhere can stay.
 - Paths are UTF-8 `std::string` on every Windows, XP too (file functions: `engine/core/file.h` on anvil `re/file.h`): never widen them character by character into `std::wstring` or pass them to an ANSI function or `fopen`, and read and write ini files with `re::IniFile` (anvil `re/ini.h`), not the Windows profile functions. Tests `unicode_path_*`, evidence [docs/launcher.md](docs/launcher.md).
 - Visible texts of the engine itself only through `engine/ui/own_text.cpp` (German and English, language from `silver/language`). Tests `own_text_*`, evidence [docs/module-oberflaeche.md](docs/module-oberflaeche.md).
 - Python only as `uv run --no-project python -I <tool>`.

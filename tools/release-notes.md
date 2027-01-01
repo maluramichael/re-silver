@@ -9,7 +9,7 @@ re-silver is a new engine for Silver (1999). Test build. No compiler needed, but
 
 With this release the modern controls aim with the mouse: the hero looks where you point, the left button strikes and the right button raises the shield.
 
-## What's new
+## New since 0.17.0
 
 All of this is in the **modern** controls (switch in the launcher or the F10 menu). The classic controls, as in the original, are unchanged.
 

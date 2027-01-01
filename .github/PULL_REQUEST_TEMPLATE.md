@@ -8,7 +8,9 @@
 
 ## Tested
 
+<!-- game:start -->
 <!-- Region or room, language, system, version of the game (GOG, disc). What did you not test? -->
+<!-- game:end -->
 
 ## Screenshots
 

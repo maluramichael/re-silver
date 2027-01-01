@@ -1,0 +1,5 @@
+# Wanted differences from the family layout (tools/check_family.py): <rule> <path or word>  <reason>
+layout classes  older findings on the original: Cheat Engine table and ReClass project
+layout patches  older findings on the original: the d3d9 proxy of 2018
+names re-silver-setup  anvil_add_setup(NAME re-silver) builds it, the rule does not know that call
+gate reports  2027-01-01 SIL-7824

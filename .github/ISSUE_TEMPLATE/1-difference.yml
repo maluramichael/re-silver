@@ -4,6 +4,7 @@ body:
   - type: markdown
     attributes:
       value: Screenshots always help. Please do not attach game files.
+  # game:start
   - type: input
     id: level
     attributes:
@@ -19,6 +20,7 @@ body:
       options: [Feel and controls, Speed, Health and damage, Mechanics, Enemies, Story and scenes, Sound and music, Picture, Language]
     validations:
       required: true
+  # game:end
   - type: textarea
     id: here
     attributes:
@@ -45,6 +47,7 @@ body:
     attributes:
       label: Screenshots or clip
       description: Drag them in here. Best are two of the same spot, the original and ours.
+  # game:start
   - type: dropdown
     id: language
     attributes:
@@ -52,6 +55,7 @@ body:
       options: [German, English, Russian, Other]
     validations:
       required: true
+  # game:end
   - type: input
     id: version
     attributes:
@@ -59,6 +63,7 @@ body:
       description: Bottom left in the launcher.
     validations:
       required: true
+  # game:start
   - type: dropdown
     id: game
     attributes:
@@ -71,6 +76,7 @@ body:
     attributes:
       label: System and controls
       placeholder: Windows 11, classic controls
+  # game:end
   - type: checkboxes
     id: credit
     attributes:
