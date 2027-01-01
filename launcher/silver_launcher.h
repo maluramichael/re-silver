@@ -1,6 +1,6 @@
 // What re-silver-launcher adds to the launcher of anvil (re::launcher, design "title picture"): the controls of this
 // game, its two ini files, its game folder, its key names and its pictures. Window and widgets are anvil's
-// (docs/launcher.md). One control per setting of silver.ini and per start switch of re-silver.exe
+// (docs/launcher.md). Player settings and engine switch coverage
 // (tests/test_launcher.cpp holds this).
 #pragma once
 #include <optional>
@@ -15,9 +15,6 @@ re::launcher::Info info();
 // Colours, icon and the three pictures of launcher/art: title picture, lettering, spine.
 re::launcher::ui::Theme theme();
 
-// A line "area/room": letters, digits and '_' with exactly one slash, so that no switch can hide in it.
-bool valid_room(const std::string& room);
-
 // The box, storing keys under the names of silver.ini.
 class View : public re::launcher::ui::BoxView {
 public:
@@ -31,12 +28,11 @@ class Launcher : public re::launcher::Launcher {
 public:
     using re::launcher::Launcher::Launcher;
 
-    // The command line of re-silver.exe. Never -background or -headless: a game from the launcher has a window.
+    // Default shell arguments, before anvil adds explicit developer switches.
     std::vector<std::string> arguments() override;
 
 protected:
     void declare() override;
-    void loaded() override;
     std::vector<std::string> folder_candidates() override;
     re::launcher::FolderState check_folder(const std::string& folder) override;
     std::optional<std::string> read_value(const re::launcher::Control& control, const re::launcher::IniFile& ini,
@@ -48,7 +44,6 @@ protected:
 
 private:
     void declare_mods(const std::string& mods_dir);
-    void declare_workshop();
 };
 
 }  // namespace silver::launcher

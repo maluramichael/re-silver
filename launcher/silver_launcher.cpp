@@ -15,8 +15,8 @@
 #include "game/settings.h"
 #include "game_check.h"
 #include "mods/mod_set.h"
-#include "re/launcher/command.h"
 #include "re/launcher/performance.h"
+#include "re/launcher/standard.h"
 
 extern const unsigned char silver_title[], silver_lettering[], silver_spine[], silver_icon[];
 extern const unsigned int silver_title_size, silver_lettering_size, silver_spine_size, silver_icon_size;
@@ -56,97 +56,6 @@ std::string narrow(const std::wstring& w) {
 }
 #endif
 
-// A game with one of these has no window, and after the launcher has closed only the task manager ends it (SIL-6035).
-bool hides_the_game(const std::string& word) {
-    return word == "-background" || word == "-headless";
-}
-
-// The start switches of re-silver.exe, one row each. Once switches (capture, input, autopilot, snapshot, speed) are for
-// one start and never stored: the next start would repeat them.
-struct DevSwitch {
-    const char* sw = nullptr;
-    const char* id = nullptr;  // -set ID=VALUE; the key in launcher.ini unless `key` says otherwise
-    const char* group = nullptr;
-    const char* label = nullptr;
-    char kind = 'f';  // 'f' flag, 'v' value, 'l' one switch per word
-    bool once = false;
-    const char* key = nullptr;
-};
-
-constexpr const char* kRun = "Playthrough";
-constexpr const char* kDev = "Developer";
-constexpr const char* kStart = "Start state";
-
-constexpr DevSwitch kDevSwitches[] = {
-    {"-mute", "mute", kDev, "No sound", 'f'},
-    {"-input", "input", kDev, "Input script or @file", 'v', true},
-    {"-shot", "shot", kDev, "Screenshot .bmp", 'v', true},
-    {"-shot-at", "shot_at", kDev, "Screenshot at second", 'v', true},
-    {"-quit", "quit", kDev, "Quit after seconds", 'v', true},
-    {"-shot-tick", "shot_tick", kDev, "Screenshot at tick", 'v', true},
-    {"-quit-tick", "quit_tick", kDev, "Quit at tick", 'v', true},
-    {"-speed", "speed", kDev, "Speed factor", 'v', true},
-    {"-scale", "scale", kDev, "Window factor", 'v'},
-    {"-controls", "start_controls", kDev, "classic/modern", 'v', false, "controls"},
-    {"-sharp", "start_sharp", kDev, "Sharp figures 2 to 4", 'v', false, "sharp"},
-    {"-output", "output", kDev, "gdi/d3d9", 'v'},
-    {"-res", "res", kDev, "Resolution WxH", 'v'},
-    {"-snapshot-tick", "snapshot_tick", kDev, "Snapshot at tick", 'v', true},
-    {"-load", "load", kDev, "Load snapshot", 'v', true},
-    {"-snapshot", "snapshot", kDev, "Write snapshot", 'v', true},
-    {"-snapshot-dir", "snapshot_dir", kDev, "Snapshot per room, folder", 'v', true},
-    {"-saves", "saves", kDev, "Savegame folder", 'v'},
-    {"-ini", "ini", kDev, "Settings file", 'v'},
-    {"-arrive", "arrive", kStart, "Arrive by exit", 'v'},
-    {"-state", "state", kStart, "Room state", 'v'},
-    {"-hero", "hero", kStart, "Companions", 'l'},
-    {"-enemy", "enemy", kStart, "Enemies name:x,z", 'l'},
-    {"-item", "item", kStart, "Give items", 'l'},
-    {"-equip", "equip", kStart, "Equip items", 'l'},
-    {"-gold", "gold", kStart, "Gold", 'v'},
-    {"-drop", "drop", kStart, "Drop items", 'l'},
-    {"-orbs", "orbs", kStart, "Orbs: all or 0,1", 'v'},
-    {"-orb-level", "orb_level", kStart, "Orb level", 'v'},
-    {"-magic-modern", "magic_modern", kStart, "Modern magic keys", 'f'},
-    {"-showcase", "showcase", kRun, "Watch the playthrough", 'f', true},
-    {"-showcase-sound", "showcase_sound", kRun, "with sound", 'f', true},
-    {"-showcase-hold", "showcase_hold", kRun, "keep open", 'f', true},
-    {"-showcase-window", "showcase_window", kRun, "Tile", 'v', true},
-    {"-showcase-speed", "showcase_speed", kRun, "Speed", 'v', true},
-    {"-showcase-record", "showcase_record", kRun, "Record MP4", 'v', true},
-    {"-showcase-tempo", "showcase_tempo", kRun, "Video speed", 'v', true},
-    {"-showcase-nomusic", "showcase_nomusic", kRun, "Video without music", 'f', true},
-    {"-combat-bot", "combat_bot", kRun, "Combat autopilot for David", 'f', true},
-    {"-autopilot", "autopilot", kRun, "Click through dialogues", 'f', true},
-    {"-autopilot-seed", "autopilot_seed", kRun, "Random seed", 'v', true},
-    {"-autopilot-from", "autopilot_from", kRun, "Run from section", 'v', true},
-    {"-autopilot-to", "autopilot_to", kRun, "Run to section", 'v', true},
-    {"-autopilot-saves", "autopilot_saves", kRun, "Section saves folder", 'v', true},
-};
-
-// Watching plays its own route: besides the folder only these go along, anything else is refused by the engine.
-bool goes_with_showcase(const std::string& sw) {
-    return sw == "-mute" || sw == "-shot" || sw == "-shot-tick" || sw == "-quit" || sw == "-quit-tick" ||
-           sw.rfind("-autopilot-", 0) == 0 || sw.rfind("-showcase", 0) == 0;
-}
-
-// The line of "More switches" without the switches that are for one start only or hide the game.
-std::string kept_switches(const std::string& line) {
-    const std::vector<std::string> words = split_command_line(line);
-    std::vector<std::string> kept;
-    for (size_t i = 0; i < words.size(); ++i) {
-        if (hides_the_game(words[i])) continue;
-        const DevSwitch* once = nullptr;
-        for (const DevSwitch& s : kDevSwitches)
-            if (s.once && words[i] == s.sw) once = &s;
-        if (!once)
-            kept.push_back(words[i]);
-        else if (once->kind != 'f')
-            ++i;
-    }
-    return kept.size() == words.size() ? line : join_command_line(kept);
-}
-
 // One control per key of silver.ini: the key is the control's id, the section the one format_settings writes.
 struct Setting {
     const char* key = nullptr;
@@ -164,7 +73,7 @@ Control& add_flag(Model& model, const char* page, const Setting& s) {
 }
 
 void add_game_page(Model& model) {
-    model.add_page("game", "Game");
+    add_standard_page(model, "game");
     add_flag(model, "game", {"skip_intro", "Skip the intro movies", "Start", "flow"})
         .with_default("yes")
         .with_help("Logo and intro. A click or Esc skips a running movie anyway.");
@@ -289,7 +198,7 @@ void add_rendering_settings(Model& model) {
 }
 
 void add_picture_page(Model& model) {
-    model.add_page("picture", "Picture");
+    add_standard_page(model, "picture");
     add_window_settings(model);
     add_setting(model, "picture", Kind::Choice, {"aspect", "Picture", "Screen", "display"})
         .with_choices({{"4:3", "4:3 (original)"},
@@ -310,7 +219,7 @@ void add_picture_page(Model& model) {
 }
 
 void add_sound_page(Model& model) {
-    model.add_page("sound", "Sound");
+    add_standard_page(model, "sound");
     for (const Setting& s :
          {Setting{"sfx_volume", "Effects", "Volume", "sound"}, Setting{"music_volume", "Music", "Volume", "sound"},
           Setting{"speech_volume", "Speech", "Volume", "sound"}})
@@ -337,7 +246,7 @@ void add_key_bindings(Model& model) {
 }
 
 void add_controls_page(Model& model) {
-    model.add_page("controls", "Controls");
+    add_standard_page(model, "controls");
     add_setting(model, "controls", Kind::Choice, {"controls", "Controls", "Scheme", "controls"})
         .with_choices({{"classic", "Classic"}, {"modern", "Modern"}})
         .with_default("classic")
@@ -354,35 +263,7 @@ void add_controls_page(Model& model) {
     add_key_bindings(model);
 }
 
-void add_switches(Model& model, const char* group) {
-    for (const DevSwitch& s : kDevSwitches) {
-        if (std::string(group) != s.group) continue;
-        Control& c = model
-                         .add("workshop", s.kind == 'f' ? Kind::Check : Kind::Text, s.id,
-                              std::string(s.label) + " (" + s.sw + ")")
-                         .in_group(group);
-        if (s.kind == 'f')
-            c.as_flag({s.sw});
-        else
-            c.as_switch(s.sw, s.kind == 'l' ? Form::Each : Form::Value);
-        if (!s.once) c.stored("own", "launcher", s.key ? s.key : s.id);
-        if (!goes_with_showcase(s.sw)) c.passed_when([](const Model& m) { return !m.checked("showcase"); });
-    }
-}
-
 }  // namespace
-
-bool valid_room(const std::string& room) {
-    int slashes = 0;
-    for (const char c : room) {
-        const bool word = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
-        if (c == '/')
-            ++slashes;
-        else if (!word)
-            return false;
-    }
-    return slashes == 1 && room.front() != '/' && room.back() != '/';
-}
 
 Info info() {
     return {kPlayerAppId, "re-silver", SILVER_VERSION, "SILVER", {"re-silver", "silver"}};
@@ -431,11 +312,10 @@ void Launcher::declare() {
     add_sound_page(model);
     add_controls_page(model);
     declare_mods(files.mods());
-    declare_workshop();
 }
 
 void Launcher::declare_mods(const std::string& mods_dir) {
-    model.add_page("mods", "Mods");
+    add_standard_page(model, "mods");
     use_mods(mods_dir, mods::kEngineVersion, mods::kLuaApiVersion);
     model.add("mods", Kind::List, "mods", "Load order")
         .with_help("The upper one wins. Put mod folders (docs/modding.md) into " + mods_dir + " and press Reload.")
@@ -447,35 +327,6 @@ void Launcher::declare_mods(const std::string& mods_dir) {
     model.add("mods", Kind::Button, "reload_mods", "Reload");
 }
 
-void Launcher::declare_workshop() {
-    // Not flagged as a developer page: anvil would then read none of its stored switches back.
-    model.add_page("workshop", "Workshop");
-    add_switches(model, kDev);
-    model.add("workshop", Kind::Text, "extra", "More switches")
-        .in_group(kDev)
-        .with_help("Capture, input, autopilot, snapshot and speed switches are not saved.")
-        .stored("own", "launcher", "extra");  // appended by arguments()
-    add_flag(model, "workshop", {"developer_tabs", "Developer tabs in the in-game menu", kDev, "flow"})
-        .with_default("no")
-        .with_help("Never in original mode.");
-    model.add("workshop", Kind::Text, "room", "Room area/name (-game)")
-        .in_group(kStart)
-        .stored("own", "launcher", "room")
-        .with_check([this](const Model&, const std::string& v) {
-            return v.empty() || valid_room(v) ? std::string() : tr("The start room must look like gno/boilarea.");
-        });
-    model.add("workshop", Kind::Check, "new_game", "Start in the game, without menus (-game)")
-        .in_group(kStart)
-        .stored("own", "launcher", "new_game");
-    add_switches(model, kStart);
-    add_switches(model, kRun);
-}
-
-void Launcher::loaded() {
-    Control* extra = model.find("extra");
-    extra->value = kept_switches(extra->value);
-}
-
 void Launcher::pressed(const std::string& id, Progress&) {
     if (id != "reload_mods") return;
     mods.scan(mods.dir());  // keeps unsaved ticks and order
@@ -483,20 +334,12 @@ void Launcher::pressed(const std::string& id, Progress&) {
 }
 
 std::vector<std::string> Launcher::arguments() {
-    std::vector<std::string> out = model.arguments();  // -data, then the switches in page order
-    const bool show = model.checked("showcase");
-    if (!show) {
-        // A settings file named to the launcher is the game's too, so that it starts with what was chosen here.
-        if (!switches().ini.empty() && model.value("ini").empty()) out.insert(out.end(), {"-ini", switches().ini});
-        // "More switches" come last: the engine takes the later one, so a typed switch beats the field.
-        for (std::string& word : split_command_line(model.value("extra"))) out.push_back(std::move(word));
-    }
-    out.erase(std::remove_if(out.begin(), out.end(), hides_the_game), out.end());
-    if (show) return out;
-    const std::string room = model.find("room")->normalized();
-    std::vector<std::string> start{model.checked("new_game") ? "-game" : "-shell"};
-    if (valid_room(room)) start = {"-game", room};
-    out.insert(out.begin(), start.begin(), start.end());
+    auto out = model.arguments();
+    // Showcase has its own parser and accepts neither -shell nor -ini.
+    for (const auto& setting : switches().set)
+        if (setting.first == "-showcase") return out;
+    out.insert(out.begin(), "-shell");
+    if (!switches().ini.empty()) out.insert(out.end(), {"-ini", switches().ini});
     return out;
 }
 
@@ -510,11 +353,8 @@ std::optional<std::string> Launcher::read_value(const Control& control, const In
 }
 
 bool Launcher::write_value(const Control& control, IniFile& ini, const std::string& ini_id) {
+    if (ini_id != "silver") return re::launcher::Launcher::write_value(control, ini, ini_id);
     std::string value = control.normalized();
-    if (ini_id != "silver") {
-        if (control.id != "extra") return re::launcher::Launcher::write_value(control, ini, ini_id);
-        return ini.set("launcher", "extra", kept_switches(value));
-    }
     std::string lines;
     if (control.size_pair) {
         int width = 0, height = 0;
