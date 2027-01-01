@@ -5,7 +5,8 @@
 The test program runs its cases one after the other (anvil src/test_main.cpp); this script starts it once per case
 with the exact filter "=name" and keeps --jobs of them running, the longest first by the times of the last run. Each
 slot has its own copy of the program in .local/bin/run/<slot>, because the cases write fixed names beside it and under
-its test-temp. The case playthrough_seeds is played in SHARDS processes (SILVER_PLAY_SHARD, tests/test_playthrough.cpp).
+its test-temp; the slots are removed after the run. The case playthrough_seeds is played in SHARDS processes
+(SILVER_PLAY_SHARD, tests/test_playthrough.cpp).
 Without a filter it writes .local/bin/test-results.json as the program itself would (tools/progress.py --record).
 The filter means what it means to the program: a part of the name, or "=name" for exactly one case.
 Exit code 1 when a case fails, crashes or nothing ran.
@@ -119,13 +120,12 @@ def results_json(cases: list[str], outcomes: list[Outcome]) -> str:
 
 
 def slot_programs(exe: Path, count: int) -> list[Path]:
-    """A copy of the test program per slot, refreshed when the build changed it."""
+    """A copy of the test program per slot."""
     programs = []
     for i in range(count):
         target = SLOTS_DIR / str(i) / exe.name
         target.parent.mkdir(parents=True, exist_ok=True)
-        if not target.is_file() or target.stat().st_mtime != exe.stat().st_mtime or target.stat().st_size != exe.stat().st_size:
-            shutil.copy2(exe, target)
+        shutil.copy2(exe, target)
         programs.append(target)
     return programs
 
@@ -142,9 +142,7 @@ def run(exe: Path, game: str, filter_: str, jobs: int) -> int:
     todo = jobs_for(cases, last_times)
     if not filter_:
         RESULTS.unlink(missing_ok=True)  # after a crash no old state may be recorded
-    free = slot_programs(exe, min(jobs, len(todo)))
     env = {**os.environ, "SILVER_BACKGROUND": "1"}
-    print(f"{len(cases)} cases in {len(todo)} processes, {len(free)} at once")
     begin = time.monotonic()
     outcomes: list[Outcome] = []
 
@@ -155,21 +153,28 @@ def run(exe: Path, game: str, filter_: str, jobs: int) -> int:
                               creationflags=NO_WINDOW)
         return Outcome(job, done.stdout, done.returncode, time.monotonic() - start)
 
-    with ThreadPoolExecutor(len(free)) as pool:
-        running = {}
-        while todo or running:
-            while todo and free:
-                program = free.pop()
-                running[pool.submit(one, todo.pop(0), program)] = program
-            finished, _ = wait(running, return_when=FIRST_COMPLETED)
-            for future in finished:
-                free.append(running.pop(future))
-                o = future.result()
-                outcomes.append(o)
-                state = "übersprungen" if o.skipped() else "FAIL" if o.failures() else "ok"
-                print(f"{time.monotonic() - begin:6.1f} s  {state:<4} {o.job.label} ({o.seconds:.1f} s)", flush=True)
-                if o.failures():  # the whole output of a failed case at once, not at the end
-                    print(o.output.rstrip() + f"\n     exit {o.code}\n", flush=True)
+    try:
+        free = slot_programs(exe, min(jobs, len(todo)))
+        print(f"{len(cases)} cases in {len(todo)} processes, {len(free)} at once")
+        with ThreadPoolExecutor(len(free)) as pool:
+            running = {}
+            while todo or running:
+                while todo and free:
+                    program = free.pop()
+                    running[pool.submit(one, todo.pop(0), program)] = program
+                finished, _ = wait(running, return_when=FIRST_COMPLETED)
+                for future in finished:
+                    free.append(running.pop(future))
+                    o = future.result()
+                    outcomes.append(o)
+                    state = "übersprungen" if o.skipped() else "FAIL" if o.failures() else "ok"
+                    print(f"{time.monotonic() - begin:6.1f} s  {state:<4} {o.job.label} ({o.seconds:.1f} s)", flush=True)
+                    if o.failures():  # the whole output of a failed case at once, not at the end
+                        print(o.output.rstrip() + f"\n     exit {o.code}\n", flush=True)
+    finally:
+        # A copy of the program per slot (7 MB) and the leftovers of its cases. A file that a stray process still
+        # holds stays until the next run.
+        shutil.rmtree(SLOTS_DIR, ignore_errors=True)
 
     times = {**last_times}
     for case in cases:
@@ -177,7 +182,7 @@ def run(exe: Path, game: str, filter_: str, jobs: int) -> int:
         times[case] = round(sum(spent), 1)
     TIMES.write_text(json.dumps(times, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     if not filter_:
-        RESULTS.write_text(results_json(cases, outcomes), encoding="utf-8")
+        RESULTS.write_text(results_json(cases, outcomes), encoding="utf-8", newline="\n")  # LF, as anvil writes it
         print(f"Results: {RESULTS}")
     failed = sorted({o.job.label for o in outcomes if o.failures()})
     skipped = sorted({o.job.case for o in outcomes if o.skipped()})

@@ -1,8 +1,13 @@
 """uv run --no-project python -I tools/test_run_tests.py"""
+import contextlib
+import io
 import json
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import run_tests
@@ -15,6 +20,17 @@ def outcome(case: str, output: str, code: int = 0, env: dict | None = None) -> O
 
 
 PASSED = "== {0}\nok   a\n     0.1 s\nBESTANDEN (0 Fehler, 0 übersprungen)\n"
+FAILED = "== {0}\nFAIL Müller Жук\nFEHLGESCHLAGEN (1 Fehler, 0 übersprungen)\n"
+
+
+def test_program(outputs: dict[str, tuple[str, int]]):
+    """Stands in for subprocess.run of silver_test.exe: --list names the cases, "=name" answers with output and code."""
+    def run(command: list[str], **_) -> subprocess.CompletedProcess:
+        if command[1:] == ["--list"]:
+            return subprocess.CompletedProcess(command, 0, "".join(case + "\n" for case in outputs))
+        output, code = outputs[command[2].removeprefix("=")]
+        return subprocess.CompletedProcess(command, code, output)
+    return run
 
 
 class RunTests(unittest.TestCase):
@@ -60,6 +76,46 @@ class RunTests(unittest.TestCase):
         empty = run_tests.results_json(["a"], [outcome("a", PASSED.format("a"))])
         self.assertEqual(empty, '{\n  "failures": 0,\n  "cases": {\n    "a": true\n  },\n  "skipped": [\n  ],\n'
                                 '  "progress": {\n  }\n}\n')
+
+
+class WholeRun(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.dir = Path(temp.name)
+        self.exe = self.dir / "silver_test.exe"
+        self.exe.write_bytes(b"MZ")
+        for name in ("SLOTS_DIR", "TIMES", "RESULTS"):
+            patcher = mock.patch.object(run_tests, name, self.dir / name.lower())
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def run_all(self, outputs: dict[str, tuple[str, int]]) -> tuple[int, str]:
+        printed = io.StringIO()
+        with mock.patch.object(run_tests.subprocess, "run", test_program(outputs)), contextlib.redirect_stdout(printed):
+            code = run_tests.run(self.exe, "game", "", 2)
+        return code, printed.getvalue()
+
+    def test_a_failed_case_fails_the_run(self):
+        code, printed = self.run_all({"a": (PASSED.format("a"), 0), "report_x": (FAILED.format("report_x"), 1),
+                                      "crash": ("== crash\n", 3)})
+        self.assertEqual(code, 1, "exit code of run() and so of build.py")
+        self.assertIn("FAIL crash\nFAIL report_x\nFEHLGESCHLAGEN (2 Fehler, 0 übersprungen)", printed)
+        self.assertIn("FAIL Müller Жук", printed, "the output of the failed case")
+        results = json.loads((self.dir / "results").read_text(encoding="utf-8"))
+        self.assertEqual(results["cases"], {"a": True, "report_x": False, "crash": False})
+
+    def test_a_green_run(self):
+        code, printed = self.run_all({"a": (PASSED.format("a"), 0), "b": (PASSED.format("b"), 0)})
+        self.assertEqual(code, 0)
+        self.assertIn("BESTANDEN (0 Fehler, 0 übersprungen)", printed)
+        self.assertNotIn(b"\r", (self.dir / "results").read_bytes(), "LF like anvil's write_results, also on Windows")
+        self.assertFalse((self.dir / "slots_dir").exists(), "the copies of the program are removed")
+
+    def test_output_is_utf8(self):
+        # Under -I Python ignores PYTHONIOENCODING and writes cp1252 into a pipe or file; machine.py, imported by
+        # run_tests, switches to UTF-8, so a failed case with Cyrillic in its output cannot end in UnicodeEncodeError.
+        self.assertEqual(sys.stdout.encoding, "utf-8")
 
 
 if __name__ == "__main__":
