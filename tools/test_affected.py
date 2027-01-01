@@ -254,6 +254,17 @@ class Budget(Repo):
         self.write("src/new.cpp", "int fresh() { return 2; }\n")
         self.assertNotEqual(self.engine.content(), before)
 
+    def test_a_change_in_the_moment_of_the_commit_counts(self):
+        """Same size and time as in the index: git looks into such a file only if the index is not newer than it."""
+        git(self.repo, "update-index", "--refresh")  # the files of the copied repo are new to its index
+        before, file = self.engine.content(), self.repo / "src/menu.cpp"
+        text, moment = file.read_text(encoding="utf-8"), file.stat().st_mtime_ns
+        file.write_text(text.replace("return 3", "return 4"), encoding="utf-8")
+        self.assertNotEqual(file.read_text(encoding="utf-8"), text)
+        for path in (file, self.repo / ".git/index"):
+            os.utime(path, ns=(moment, moment))
+        self.assertNotEqual(self.engine.content(), before)
+
 
 PROGRAM = '''"""A test program with a command line of its own: the case in argv, the game folder in PROBE_GAME."""
 import os

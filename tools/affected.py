@@ -623,7 +623,7 @@ def content() -> str:
     with tempfile.TemporaryDirectory() as folder:
         copy = Path(folder) / "index"
         if index.is_file():
-            shutil.copyfile(index, copy)
+            shutil.copy2(index, copy)  # with its time, by which git finds a change made in the same moment
         env = {**os.environ, "GIT_INDEX_FILE": str(copy)}
         subprocess.run(["git", "add", "-A"], cwd=ROOT, env=env, capture_output=True, check=True)
         return subprocess.run(["git", "write-tree"], cwd=ROOT, env=env, capture_output=True, check=True,
