@@ -65,6 +65,10 @@ Window::Window(const std::string& title, int client_width, int client_height, co
     });
 #else
     window_ = std::make_unique<re::sdl::Window>(title, client_width, client_height, options);
+    window_->set_event_hook([this](const void* event) {
+        held_.handle(event);
+        return false;  // the window sees it too
+    });
 #endif
     tiled_ = tile != nullptr;
     window_->set_escape_closes(false);
@@ -305,7 +309,7 @@ bool Window::key_down(int key) const {
 #ifdef _WIN32
     return window_->key_down(key) || key_events_[key & 0xff];
 #else
-    return window_->key_down(key);
+    return held_.down(key);
 #endif
 }
 int Window::mouse_x() const {

@@ -19,7 +19,7 @@ Spielordner: GOG-Fassung 1.23 deutsch, der Ordner mit `silver/`, `fixed.pal` und
 | Teil | Windows | macOS |
 |---|---|---|
 | Fenster, Eingabe, Bildausgabe | `engine/platform/window.cpp`, dünne Hülle über Anvil `re::win32::Window` und GDI/Direct3D-Ausgabe | `engine/platform/window.cpp`, dünne Hülle über Anvil `re::sdl::Window` (SDL2, Textur, nearest) |
-| Tastencodes | Virtual-Keys | `re/os.h` (anvil) nimmt die Werte aus `re/vk.h`, `re::sdl::vk_from_key` bildet SDL-Tasten darauf ab |
+| Tastencodes | Virtual-Keys | `re/os.h` (anvil) nimmt die Werte aus `re/vk.h`, `engine/platform/keys_sdl.h` bildet SDL-Tasten darauf ab: über `re::sdl::vk_from_key`, dazu nach der Lage Tasten, deren Zeichen dort fehlt (Umlaute, Kyrillisch, französische Ziffernreihe). Tests `keys_sdl_*` |
 | Ton | `re::win32::AudioOutput` (anvil::win32) | `re::sdl::AudioOutput` (anvil::sdl). `audio_device.cpp` nutzt für beide `re::AudioOutput`, das aus dem Mischer zieht |
 | Dateisystem | `re/file.h` (anvil) hinter `core/file.h` | dasselbe, Lesen ohne Rücksicht auf Groß und Klein über `re::native_path` |
 | Zeit, Kommandozeile | `re/clock.h` (anvil), `platform/args.cpp` über `re::command_line()` | dieselben, `std::chrono` bzw. `main(argc, argv)` |

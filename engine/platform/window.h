@@ -10,6 +10,7 @@
 #include "re/win32/present_d3d9.h"
 #include "re/win32/window.h"
 #else
+#include "platform/keys_sdl.h"
 #include "re/sdl/window.h"
 #endif
 
@@ -95,6 +96,7 @@ private:
     re::perf::Display* overlay_ = nullptr;
 #else
     std::unique_ptr<re::sdl::Window> window_;
+    HeldKeys held_;
 #endif
 };
 
