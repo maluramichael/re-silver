@@ -80,6 +80,8 @@ public:
     // Beliebiges Skript sofort ausführen (Figurenskripte, Tests). Ein angehaltener Lauf bleibt angehalten und wird
     // von diesem Aufruf nicht berührt; wartet das Skript selbst, wird der Aufruf ohne Warten fortgesetzt.
     Status run(uint32_t script);
+    // Calls a function outside of a script, with addresses of this script as arguments (command lists of figures).
+    int32_t call(uint32_t function, const int32_t* args, size_t argc);
     bool waiting() const { return !pending_.frames.empty(); }
 
     // Für GameApi während eines Aufrufs: Lauf vor dieser Anweisung anhalten, im nächsten Takt wiederholen.

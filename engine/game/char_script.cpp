@@ -170,7 +170,7 @@ int CharScripts::roll(const Entry& r, int lo, int hi) const {
 }
 
 int32_t CharScripts::call(uint32_t function, std::initializer_list<int32_t> args) {
-    return call_game_function(*s_.api_, function, args.begin(), args.size());
+    return s_.vm_->call(function, args.begin(), args.size());
 }
 
 bool CharScripts::start_op(Entry& r, Actor& a) {
